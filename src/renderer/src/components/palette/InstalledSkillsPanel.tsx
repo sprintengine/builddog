@@ -472,7 +472,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                         >
                           {entry.kind === 'skill' ? (
                             <span className="flex min-w-0 items-center gap-2.5 px-2">
-                              <SkillMark name={entry.skill.name} size={SKILL_ROW_MARK_SIZE} />
+                              <SkillMark
+                                name={entry.skill.name}
+                                pluginArtwork={entry.skill.pluginArtwork}
+                                size={SKILL_ROW_MARK_SIZE}
+                              />
                               <span className="block min-w-0">
                                 <span className="block truncate text-heading">{entry.skill.name}</span>
                                 <span className="block truncate text-micro text-[color:var(--text-muted)]">

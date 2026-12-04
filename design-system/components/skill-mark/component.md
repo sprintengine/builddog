@@ -8,8 +8,9 @@ one (owner ruling 2026-12-03).
 
 The glyph is picked in shared code, `skillGlyph(name)` in
 `packages/conversation-timeline/src/skillGlyphs.ts`, and reads the name alone.
-Nothing is stored or sent, and the same skill looks the same on this computer,
-a paired machine and the phone.
+Nothing about the glyph is stored or sent, and the same skill looks the same on
+this computer, a paired machine and the phone. Only a plugin's own artwork
+travels with the skill (see Usage).
 
 ## Anatomy
 
@@ -29,8 +30,9 @@ The order is fixed, and the first that answers wins:
 1. **The plugin's logo.** A skill shipped inside a plugin that has a logo or
    an icon of its own wears it, drawn by the extension icon. A repository
    owner's avatar is not a plugin's logo and does not count, and the app's
-   own built-in skills wear their glyph like any other skill. No place draws
-   this rung yet (see Known drift).
+   own built-in skills wear their glyph like any other skill. The plugin's
+   glyph is drawn before its picture, on the extension icon's paper plate,
+   and the picture only when it is an https address.
 2. **A glyph a word picked.** Fifty glyphs carry words, about 600 in all, in a
    list ordered from specific to generic; each word belongs to one glyph. The
    name is read after its last `:`, split at `-`, `_`, spaces, dots and
@@ -61,10 +63,18 @@ request, the calendar, the bell, the server) because the pink tile says
 
 ## Usage
 
-- **Every skill, every surface.** The Skills card and its recent chips, the
-  MCP card's plugin skills, the Extensions page's Skills tab, the composer's
-  pickers and the phone use this mark. A second way of drawing a skill is how
-  two surfaces start disagreeing.
+- **Every skill, every surface.** The catalogue, a skill's page, the
+  palette, the Skills card and its recent chips, the MCP card's plugin
+  skills, the Extensions page's Skills tab, the composer's pickers and the
+  phone use this mark. A second way of drawing a skill is how two surfaces
+  start disagreeing.
+- **The skill's machine says which plugin it came from.** The catalogue reads
+  a skill's plugin off its source's scan. Everywhere else a skill arrives as
+  an installed copy or as a CLI's command, so the machine that has the skill
+  reads the same scans and puts the plugin's artwork on it
+  (`pluginArtwork` on `WorkspaceSkill` and on a skill's command). That is
+  how a paired machine and the phone, which only see the skill's name, draw
+  the same logo. Every client checks the artwork again before drawing it.
 - **One hue.** Every glyph is the Skills pink (`sem.color.pill.skills`).
   Colour does not tell skills apart and is never re-tinted per skill.
 - **One size per surface.** A list picks a size and holds it for every row,
@@ -83,20 +93,20 @@ request, the calendar, the bell, the server) because the pink tile says
 
 ## Known drift
 
-- **No skill wears its plugin's logo yet.** Only the catalogue, a skill's
-  page and the palette could tell which plugin a skill came from. The
-  Extensions page, the Skills and MCP cards, the composer's pickers and the
-  phone could not, because the installed-skill inventory (`WorkspaceSkill`)
-  and a chat's skill list do not say. So the same skill wore its plugin's
-  logo in one place and its glyph one click later. Until the plugin travels
-  with the skill, across the wire for a paired machine and the phone too,
-  every place draws the glyph. `skillArtwork` is the lookup that the logo
-  will come back through.
+- **A plugin that no listed source holds keeps its skills' glyphs.** The
+  artwork is read from the scans of the sources in the catalogue. A plugin
+  installed into a CLI from a marketplace that is not one of those sources
+  has no scan here, so its skills wear the glyph their names pick.
 
 ## Shipped implementation
 
-- Desktop: `src/renderer/src/components/ui/SkillMark.tsx` (`SkillMark`).
-- Phone: `mobile/src/components/glyphs/SkillMark.tsx`.
+- Desktop: `src/renderer/src/components/ui/SkillMark.tsx` (`SkillMark`, with
+  `pluginArtwork` or a ready `logo`).
+- Phone: `mobile/src/components/glyphs/SkillMark.tsx` (`artwork`).
+- Which artwork a skill wears, and the checks on it:
+  `packages/conversation-protocol/src/skillArtwork.ts`. Finding a skill's
+  plugin: `src/shared/skill-plugin-artwork.ts`, run on the skill's machine by
+  `src/server/core/studio-skill-artwork.ts`.
 - The picking and the drawings: `packages/conversation-timeline/src/skillGlyphs.ts`,
   mirrored one file each in `glyphs/skill-*.svg` (word glyphs) and
   `glyphs/skill-shape-*.svg` (hashed shapes); a test keeps the two the same.

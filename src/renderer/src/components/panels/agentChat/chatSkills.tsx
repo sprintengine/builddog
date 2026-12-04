@@ -28,7 +28,7 @@ import {
   type ChatSkillUse,
 } from '../../../../../../packages/conversation-timeline/src/public'
 import type { ConversationCommand } from '../../../../../shared/conversation/commands'
-import type { WorkspaceSkill } from '../../../../../shared/electron-api'
+import type { SkillPluginArtwork, WorkspaceSkill } from '../../../../../shared/electron-api'
 import {
   LOCAL_SKILL_SOURCE_ID_PREFIX,
   OFFICIAL_PLUGINS_SKILL_SOURCE_ID,
@@ -48,6 +48,8 @@ export type ChatSkillEntry = ChatSkill & {
   key: string
   /** The text its CLI reads for it where that is not `/name` (`$name ` for a Codex skill). */
   insertText?: string
+  /** Its plugin's glyph or picture, which its mark wears (`SkillMark`). */
+  pluginArtwork?: SkillPluginArtwork
   /**
    * The app's own inventory entry, for a skill the CLI has not listed: picking
    * it attaches it to the next message rather than typing it.
@@ -97,12 +99,17 @@ export function chatSkillEntries(
     listed.add(key)
     const known = byName.get(key)
     const from = known ? skillSourceName(known) : undefined
+    // The machine the chat runs on puts the artwork on the command; a list
+    // from a machine built before that has none, and the inventory's copy
+    // of the same skill still knows it.
+    const pluginArtwork = command.pluginArtwork ?? known?.pluginArtwork
     entries.push({
       key: `cli:${command.name}`,
       name: command.name,
       ...(command.description ? { description: command.description } : {}),
       ...(command.insertText !== undefined ? { insertText: command.insertText } : {}),
       ...(from ? { from } : {}),
+      ...(pluginArtwork ? { pluginArtwork } : {}),
     })
   }
   // The bare names of what plugins bring (`plugin:name` as `name`), for a
@@ -128,6 +135,7 @@ export function chatSkillEntries(
       name: skill.name,
       ...(skill.description ? { description: skill.description } : {}),
       ...(from ? { from } : {}),
+      ...(skill.pluginArtwork ? { pluginArtwork: skill.pluginArtwork } : {}),
       attach: skill,
     })
   }
@@ -339,7 +347,7 @@ export function ChatSkillsCard({
                     <ChatPill
                       hue="skills"
                       aria-expanded={undefined}
-                      glyph={<SkillMark name={skill.name} size={CHIP_MARK} />}
+                      glyph={<SkillMark name={skill.name} pluginArtwork={skill.pluginArtwork} size={CHIP_MARK} />}
                       onClick={() => onPick(skill)}
                       data-chat-skill-recent={skill.name}
                       className="!pl-1"
@@ -391,7 +399,7 @@ export function ChatSkillsCard({
                           onClick={() => onPick(skill)}
                           className="min-w-0"
                         >
-                          <SkillMark name={skill.name} size={ROW_MARK} />
+                          <SkillMark name={skill.name} pluginArtwork={skill.pluginArtwork} size={ROW_MARK} />
                           <span className="flex min-w-0 flex-1 flex-col text-left">
                             <span className="truncate text-[color:var(--text-strong)]">
                               {chatSkillShortName(skill.name)}

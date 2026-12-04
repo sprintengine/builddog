@@ -9,7 +9,8 @@
 import assert from 'node:assert/strict'
 
 import type { ScannedPlugin, SkillSource } from '../../../../../../../shared/skills'
-import { extensionIconProps, pluginArtwork, pluginsByFolder, skillArtwork, sourceArtwork } from './pluginArtwork'
+import { pluginsByFolder } from '../../../../../../../shared/skill-plugin-artwork'
+import { extensionIconProps, pluginArtwork, skillArtwork, sourceArtwork } from './pluginArtwork'
 import { test } from 'vitest'
 
 test('pluginArtwork', async () => {

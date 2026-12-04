@@ -3,6 +3,7 @@
 // package. Pure, so the regression suite reads what the sheet draws.
 
 import { insertChatSkill, type ChatSkillInsert } from "../../../../packages/conversation-timeline/src/public";
+import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { splitQuoteDraft } from "./quoteLogic";
 
 /**
@@ -24,7 +25,10 @@ export function skillIntoDraft(text: string, skill: ChatSkillInsert): string {
 export type SkillsRead =
   | { state: "idle" }
   | { state: "loading" }
-  | { state: "ready"; skills: readonly { name: string; description?: string; insertText?: string }[] }
+  | {
+      state: "ready";
+      skills: readonly { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork }[];
+    }
   | { state: "failed"; message: string };
 
 /** The count the Skills pill shows: none until the sheet has read the list once. */

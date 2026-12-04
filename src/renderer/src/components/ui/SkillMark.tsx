@@ -1,13 +1,12 @@
 // The mark every skill wears beside its name. A skill from a plugin with a logo
-// is to wear that logo (through ExtensionIcon), and `logo` is how it is drawn;
-// every other skill wears a glyph read off its name, on the Skills pink: one a
-// word in the name picked, or a shape the name hashed to, a shade quieter
-// (owner ruling 2026-12-03).
+// wears that logo (through ExtensionIcon); every other skill wears a glyph read
+// off its name, on the Skills pink: one a word in the name picked, or a shape
+// the name hashed to, a shade quieter (owner ruling 2026-12-03).
 //
-// For now no place passes a logo, so a skill wears its glyph everywhere. Only
-// some places knew a skill's plugin, and the same skill wore a logo in one
-// and a glyph in the next. The logo comes back once every client, the phone
-// included, knows which plugin a skill came from (`skillArtwork`).
+// Every place passes the plugin's artwork it has: the catalogue its scanned
+// plugin, and every other place the `pluginArtwork` that the skill's machine
+// put on the installed skill or on the CLI's command. The phone's SkillMark
+// draws the same artwork by the same rules.
 //
 // Which glyph is `skillGlyph` in the shared timeline package, the same code
 // the phone runs, so a skill looks the same on every client with nothing
@@ -15,7 +14,7 @@
 //
 // Spec: design-system/components/skill-mark/component.md.
 
-import React, { type JSX } from 'react'
+import React, { useState, type JSX } from 'react'
 
 import {
   SKILL_GLYPH_STROKE,
@@ -23,6 +22,8 @@ import {
   skillGlyph,
   type SkillGlyphShape,
 } from '../../../../../packages/conversation-timeline/src/skillGlyphs'
+import { pickConversationSkillArtwork } from '../../../../../packages/conversation-protocol/src/skillArtwork'
+import type { SkillPluginArtwork } from '../../../../shared/electron-api'
 import { ExtensionIcon } from './ExtensionIcon'
 
 /**
@@ -38,6 +39,17 @@ export type SkillLogo = {
 
 function hasLogo(logo: SkillLogo | null | undefined): logo is SkillLogo {
   return Boolean(logo && (logo.icon || logo.glyph || logo.mark))
+}
+
+/**
+ * A plugin's artwork as the logo the mark draws: its glyph first, then its
+ * https picture, which brings its own ground. Checked again here, because
+ * the artwork may have come from another machine.
+ */
+function skillLogoOf(artwork: SkillPluginArtwork | null | undefined): SkillLogo | null {
+  const pick = pickConversationSkillArtwork(artwork)
+  if (!pick) return null
+  return pick.kind === 'glyph' ? { glyph: pick.glyph } : { icon: pick.url, iconPlated: true }
 }
 
 /** One element of a skill glyph's drawing, stroked in the ink around it. */
@@ -82,19 +94,44 @@ function SkillGlyphDrawing({
 
 export function SkillMark({
   name,
-  logo,
+  logo: given,
+  pluginArtwork,
   size = 24,
 }: {
   /** The skill's name; a `plugin:` prefix is ignored. */
   name: string
-  /** Its plugin's logo, when it has one. */
+  /** Its plugin's logo, when it has one, drawn as it is. */
   logo?: SkillLogo | null
+  /** Its plugin's artwork (`icon`, `logo`), when it has some: the logo when `logo` is not given. */
+  pluginArtwork?: SkillPluginArtwork | null
   /** The tile's side in CSS pixels; one size per surface. */
   size?: number
 }): JSX.Element {
+  const [failed, setFailed] = useState<string | null>(null)
+  const logo = hasLogo(given) ? given : skillLogoOf(pluginArtwork)
   if (hasLogo(logo)) {
     const { icon, iconPlated, glyph, mark } = logo
-    return <ExtensionIcon name={name} size={size} icon={icon} iconPlated={iconPlated} glyph={glyph} mark={mark} />
+    if (icon && !glyph && !mark) {
+      // A picture brings its own ground and fills the tile. One that will not
+      // load falls back to the skill's glyph below, never to the plugin's
+      // letters, as on the phone.
+      if (failed !== icon)
+        return (
+          <img
+            src={icon}
+            alt=""
+            aria-hidden
+            width={size}
+            height={size}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(icon)}
+            className="pointer-events-none shrink-0 select-none rounded-lg object-contain"
+          />
+        )
+    } else {
+      return <ExtensionIcon name={name} size={size} icon={icon} iconPlated={iconPlated} glyph={glyph} mark={mark} />
+    }
   }
   const pick = skillGlyph(name)
   const shape = pick.kind === 'shape'

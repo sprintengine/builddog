@@ -217,6 +217,13 @@ test('extensionsInstalled', async () => {
     assert.equal(rows[0].key, 'skill:frontend-design')
     assert.deepEqual(rows[0].chips, ['Skill'], 'provenance carries no chip')
     assert.deepEqual(rows[1].chips, ['Skill', 'Update available'], 'the second chip is a state the user can act on')
+    assert.equal(rows[0].pluginArtwork, undefined, 'a skill with no plugin has no artwork to wear')
+    const [fromPlugin] = skillsToInstalled([skill({ id: 'send', name: 'send', pluginArtwork: { icon: '🛰️' } })])
+    assert.deepEqual(
+      fromPlugin.pluginArtwork,
+      { icon: '🛰️' },
+      "a plugin's skill keeps its plugin's artwork for its mark",
+    )
   }
 
   // --- populated state -------------------------------------------------------

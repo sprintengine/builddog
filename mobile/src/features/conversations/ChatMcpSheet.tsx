@@ -8,6 +8,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, typography, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
+import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import {
   chatSkillShortName,
   mcpPillOf,
@@ -35,7 +36,7 @@ import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
 
 const words = copy.panels.agentChat.chatMcp;
 
-type Skill = { name: string; description?: string; insertText?: string };
+type Skill = { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork };
 
 /** The name a server is shown by, as on the desktop: the app's own by the app's name, a plugin's without its plugin. */
 const shownName = (id: string) => (id === STUDIO_SERVER ? words.appServer : mcpServerName(id));
@@ -242,7 +243,7 @@ function ServerDetail({
                   },
                 ]}
               >
-                <SkillMark name={skill.name} size={18} />
+                <SkillMark name={skill.name} artwork={skill.pluginArtwork} size={18} />
                 <Text style={styles.chipText}>{chatSkillShortName(skill.name)}</Text>
               </Pressable>
             ))}

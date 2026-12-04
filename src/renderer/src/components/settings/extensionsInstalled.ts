@@ -18,7 +18,7 @@ import type {
   ThirdPartyModuleListResult,
 } from '../../../../shared/modules/manifest'
 import { isApproved } from './extensionsModel'
-import type { WorkspaceSkill } from '../../../../shared/electron-api'
+import type { SkillPluginArtwork, WorkspaceSkill } from '../../../../shared/electron-api'
 import type { McpServerConfig } from '../../../../shared/workspace'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -74,6 +74,8 @@ export type InstalledExtension = {
    *  available', 'Disabled'). Transport and provenance are plumbing and live
    *  in the detail surfaces, never on the row. */
   chips: string[]
+  /** A skill's plugin glyph or picture, which its mark wears (`SkillMark`). */
+  pluginArtwork?: SkillPluginArtwork
 }
 
 type InstalledExtensionGroup = {
@@ -204,6 +206,7 @@ export function skillsToInstalled(skills: WorkspaceSkill[]): InstalledExtension[
       // bundled, so "Custom" on nearly every row was the default dressed as an
       // exception. The second chip, when there is one, is a state to act on.
       chips: [EXTENSION_KIND_LABEL.skill, ...(skill.installState === 'update-available' ? ['Update available'] : [])],
+      ...(skill.pluginArtwork ? { pluginArtwork: skill.pluginArtwork } : {}),
     }))
 }
 

@@ -201,6 +201,14 @@ export interface ThemeColors {
    * Skills pill; never body text.
    */
   pillSkills: string;
+  /**
+   * `--icon-chip-bg`, `--icon-chip-border` and `--icon-chip-ink`: the paper
+   * plate a plugin's glyph sits on, as a skill's mark wears it. Light in every
+   * theme, as on the desktop, so a publisher's mark reads on dark too.
+   */
+  iconChipBg: string;
+  iconChipBorder: string;
+  iconChipInk: string;
 }
 
 // Dark — near black, every grey neutral (R = G = B), matched to the desktop's
@@ -302,6 +310,9 @@ const darkColors: ThemeColors = {
   chartOther: "#949494",
   bgWell: "rgba(252,252,252,0.06)",
   pillSkills: "#ec7fb2",
+  iconChipBg: "#f4f4f4",
+  iconChipBorder: "rgba(12,12,16,0.12)",
+  iconChipInk: "#3c3c44",
 };
 
 // Light — the site's white page. Cards are white on white and lift on a faint
@@ -406,6 +417,9 @@ const lightColors: ThemeColors = {
   chartOther: "#808088",
   bgWell: "rgba(32,36,40,0.05)",
   pillSkills: "#c23b7e",
+  iconChipBg: "#f4f4f4",
+  iconChipBorder: "rgba(12,12,16,0.12)",
+  iconChipInk: "#3c3c44",
 };
 
 export type ThemeName = "light" | "dark";

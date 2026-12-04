@@ -7,6 +7,7 @@ import { SkillMark } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
+import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { chatSkillShortName, chatSkillsCard } from "../../../../packages/conversation-timeline/src/public";
 import { useSkillUses } from "../../storage/skillUses";
 import type { SkillsRead } from "./chatSkillsLogic";
@@ -19,7 +20,7 @@ import type { SkillsRead } from "./chatSkillsLogic";
 
 const words = copy.panels.agentChat.chatSkills;
 
-type Skill = { name: string; description?: string; insertText?: string };
+type Skill = { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork };
 
 /** The hue at a strength, as the pills mix their wash: `#rrggbb` plus alpha. */
 function wash(hex: string, alpha: number): string {
@@ -78,7 +79,7 @@ export function ChatSkillsSheet({
                   },
                 ]}
               >
-                <SkillMark name={skill.name} size={18} />
+                <SkillMark name={skill.name} artwork={skill.pluginArtwork} size={18} />
                 <Text style={styles.chipText}>{chatSkillShortName(skill.name)}</Text>
               </Pressable>
             ))}
@@ -107,7 +108,7 @@ export function ChatSkillsSheet({
               onPress={() => pick(skill)}
               style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
             >
-              <SkillMark name={skill.name} size={28} />
+              <SkillMark name={skill.name} artwork={skill.pluginArtwork} size={28} />
               <View style={styles.rowText}>
                 <Text numberOfLines={1} style={styles.name}>
                   {chatSkillShortName(skill.name)}

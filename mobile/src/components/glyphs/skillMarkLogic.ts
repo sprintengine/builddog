@@ -7,6 +7,7 @@ import {
   skillGlyph,
   type SkillGlyphPick,
 } from "../../../../packages/conversation-timeline/src/skillGlyphs";
+import { glyphGraphemeCount } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { withAlpha } from "../../theme/tokens";
 
 export type SkillMarkPaint = {
@@ -50,4 +51,13 @@ export function skillMarkPaint(
     ink: mixHex(colors.pillSkills, colors.textMuted, 0.75),
     ground: withAlpha(colors.pillSkills, 0.07),
   };
+}
+
+/**
+ * The size a plugin's glyph is printed at in a tile of `size`: larger when it
+ * is one thing (an emoji), the monogram's size when it is two, as the
+ * desktop's ExtensionIcon sizes it.
+ */
+export function skillLogoGlyphSize(glyph: string, size: number): number {
+  return Math.round(size * (glyphGraphemeCount(glyph) > 1 ? 0.42 : 0.58));
 }
