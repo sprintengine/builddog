@@ -197,14 +197,13 @@ export function NewChatScreen({
   // desktop's own New chat opens it. It is sent only where it is offered
   // (`worktreeOffered`).
   const [worktreeOn, setWorktreeOn] = useState(true);
-  // The project where the person turned the switch here: the desktop's memory
-  // no longer moves it there.
-  const worktreeTurnedAt = useRef<string | null>(null);
+  // Each place (desktop and project) where the person turned the switch here,
+  // with how they left it: the desktop's memory no longer moves it there, and
+  // coming back finds it as it was left.
+  const worktreeTurned = useRef(new Map<string, boolean>());
+  // A turn made before the place's folder was read, written once it is.
+  const pendingWorktreeTurn = useRef<{ place: string; on: boolean } | null>(null);
   const placeKey = `${target.deviceId}\n${target.workspaceId}`;
-  // The switch as it stands, for a turn made before the project's folder was
-  // known, which is written once it is.
-  const worktreeOnNow = useRef(worktreeOn);
-  worktreeOnNow.current = worktreeOn;
   const [preset, setPreset] = useState<PermissionPreset | null>(null);
   const [sheet, setSheet] = useState<"model" | "access" | "machine" | "schedule" | null>(initialSheet ?? null);
   // The schedule while New is a scheduled agent; null while it starts a chat.
@@ -276,23 +275,26 @@ export function NewChatScreen({
     if (!api) return;
     let cancelled = false;
     setPlace({ hue: null, folderPath: null, checkout: null, git: null });
-    // A new place opens the switch on until its desktop says otherwise.
-    if (worktreeTurnedAt.current !== placeKey) setWorktreeOn(true);
+    // A place opens the switch as the person left it here, else on until its
+    // desktop says otherwise.
+    setWorktreeOn(worktreeTurned.current.get(placeKey) ?? true);
     void (async () => {
       const listed = await api.listWorkspaces().catch(() => null);
       const workspace = listed?.ok ? (listed.data ?? []).find((entry) => entry.workspaceId === target.workspaceId) : undefined;
       if (cancelled) return;
       setPlace((current) => ({ ...current, hue: workspace?.projectHue ?? null, folderPath: workspace?.folderPath ?? null }));
       const folderPath = workspace?.folderPath ?? null;
-      if (folderPath && worktreeTurnedAt.current === placeKey) {
+      const pending = pendingWorktreeTurn.current;
+      if (folderPath && pending?.place === placeKey) {
         // Turned while the folder was still being read: remember it now.
-        void api.rememberNewChatWorktree(folderPath, worktreeOnNow.current).catch(() => null);
-      } else if (folderPath) {
+        pendingWorktreeTurn.current = null;
+        void api.rememberNewChatWorktree(folderPath, pending.on).catch(() => null);
+      } else if (folderPath && !worktreeTurned.current.has(placeKey)) {
         void api
           .readNewChatMemory(folderPath)
           .catch(() => null)
           .then((memory) => {
-            if (cancelled || worktreeTurnedAt.current === placeKey) return;
+            if (cancelled || worktreeTurned.current.has(placeKey)) return;
             setWorktreeOn(rememberedWorktreeOn(memory));
           });
       }
@@ -622,8 +624,9 @@ export function NewChatScreen({
     const next = !worktreeOn;
     setWorktreeOn(next);
     // The project's next new chats open the switch here too, on every client.
-    worktreeTurnedAt.current = placeKey;
+    worktreeTurned.current.set(placeKey, next);
     if (api && place.folderPath) void api.rememberNewChatWorktree(place.folderPath, next).catch(() => null);
+    else pendingWorktreeTurn.current = { place: placeKey, on: next };
     if (state.status === "error" && state.code === "worktree_unavailable") setState({ status: "editing" });
   };
   const pickMachine = () => {

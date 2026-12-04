@@ -3151,6 +3151,42 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    await check('coming back to a machine finds the switch as the person turned it there', async () => {
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      seedStore()
+      resetRememberedMachineForTests()
+      resetNewChatDraftsForTests()
+      writeNewChatDraft('win-return', { prompt: '' })
+      meshConnections = [machine('m1', 'Air')]
+      machineBrowse = worktreeMachineBrowse
+      machineCheckout = checkoutWithWorktrees
+      newChatMemory.worktree.clear()
+      try {
+        const view = await remoteRender({ draftKey: 'win-return' })
+        await settle()
+        const chip = () => view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        const turn = () =>
+          click(
+            [...view.container.querySelectorAll('button')].find(
+              (button) => button.getAttribute('aria-label') === 'Run in a worktree',
+            ),
+          )
+        assert.equal(chip(), 'on')
+        await turn()
+        assert.equal(chip(), 'off', 'turned off for this computer’s project')
+        await pickMachine(view, 'Air')
+        await settle()
+        assert.equal(chip(), 'on', 'the other machine’s project opens as it remembers, on')
+        await pickMachine(view, 'This device')
+        await settle()
+        assert.equal(chip(), 'off', 'and back here it is as the person left it')
+        view.unmount()
+      } finally {
+        newChatMemory.worktree.clear()
+        resetNewChatDraftsForTests()
+      }
+    })
+
     await check(
       'a parked draft with words in it keeps its switch on another machine whose memory says off',
       async () => {

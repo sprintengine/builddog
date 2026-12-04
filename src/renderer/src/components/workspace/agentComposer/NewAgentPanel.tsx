@@ -686,11 +686,16 @@ export default function NewAgentPanel({
     }),
     [modelMachineRoute, modelMachineName],
   )
+  // A folder typed for another machine, once that machine says it is a
+  // repository there (set further down, where the typing is read): the
+  // project the memory is about when no project of its own was picked.
+  const [settledTypedFolder, setSettledTypedFolder] = React.useState<string | null>(null)
+  const memoryFolder = modelFolder || settledTypedFolder
   // Where the switch was last left in this project, on the machine the chat
   // will run on (owner ruling 2026-12-03): on unless it was turned off there.
   const worktreeMemoryPlace = React.useMemo(
-    () => (worktreeDoor && modelFolder && !extensionMode ? { target: chatMachineTarget, folder: modelFolder } : null),
-    [worktreeDoor, modelFolder, extensionMode, chatMachineTarget],
+    () => (worktreeDoor && memoryFolder && !extensionMode ? { target: chatMachineTarget, folder: memoryFolder } : null),
+    [worktreeDoor, memoryFolder, extensionMode, chatMachineTarget],
   )
   const worktreePlaceKey = newChatWorktreePlaceKey(worktreeMemoryPlace)
   const worktreeMemory = useNewChatWorktreeMemory(worktreeMemoryPlace)
@@ -700,13 +705,16 @@ export default function NewAgentPanel({
   // and must not pin the switch against what the project remembers.
   const draftKeepsWorktree =
     draft?.worktreeName !== undefined && (newChatDraftHasContent(draft) || Boolean(draft.worktreeName))
-  // Where the switch is the person's own rather than the memory's: the place
-  // where they turned it or typed a name, or everywhere for a draft that
-  // keeps its own position.
-  const ownWorktree = React.useRef<{ everywhere: boolean; place: string | null }>({
+  // Where the switch is the person's own rather than the memory's: each place
+  // where they turned it or typed a name, with how they left it there, or
+  // everywhere for a draft that keeps its own position.
+  const ownWorktree = React.useRef<{ everywhere: boolean; places: Map<string, string | null> }>({
     everywhere: draftKeepsWorktree,
-    place: null,
+    places: new Map(),
   })
+  // The place the switch was last set for, so coming back to a place sets it
+  // once and a later change of memory there does not.
+  const worktreeSetFor = React.useRef<string | null>(null)
   const composer = useAgentComposer({
     modelScope,
     ...(hostAvailability ? { availability: { map: hostAvailability.map, status: hostAvailability.status } } : {}),
@@ -754,8 +762,17 @@ export default function NewAgentPanel({
   const setComposerWorktreeName = composer.setWorktreeName
   const rememberedWorktree = worktreeMemory.remembered
   React.useEffect(() => {
-    if (worktreePlaceKey === null || rememberedWorktree === null) return
-    if (ownWorktree.current.everywhere || ownWorktree.current.place === worktreePlaceKey) return
+    if (worktreePlaceKey === null || ownWorktree.current.everywhere) return
+    const arrived = worktreeSetFor.current !== worktreePlaceKey
+    const own = ownWorktree.current.places
+    if (own.has(worktreePlaceKey)) {
+      // Back where the person left it: as they left it, once.
+      if (arrived) setComposerWorktreeName(own.get(worktreePlaceKey) ?? null)
+      worktreeSetFor.current = worktreePlaceKey
+      return
+    }
+    if (rememberedWorktree === null) return
+    worktreeSetFor.current = worktreePlaceKey
     // On keeps a name already typed; off drops it, as turning the chip off does.
     setComposerWorktreeName((current) => (rememberedWorktree ? (current ?? '') : null))
   }, [worktreePlaceKey, rememberedWorktree, setComposerWorktreeName])
@@ -769,7 +786,11 @@ export default function NewAgentPanel({
       setComposerWorktreeName(next)
       if (!worktreeDoor) return
       const turned = (next !== null) !== (composerWorktreeName !== null)
-      if (turned || next) ownWorktree.current.place = worktreePlaceKey
+      const own = ownWorktree.current.places
+      if (worktreePlaceKey !== null && (turned || next || own.has(worktreePlaceKey))) {
+        own.set(worktreePlaceKey, next)
+        worktreeSetFor.current = worktreePlaceKey
+      }
       if (turned) rememberWorktree(next !== null)
     },
     [setComposerWorktreeName, worktreeDoor, composerWorktreeName, worktreePlaceKey, rememberWorktree],
@@ -1165,6 +1186,13 @@ export default function NewAgentPanel({
   // Whether that folder is a git repository there, asked of that machine once the typing pauses.
   const [typedFolderGit, setTypedFolderGit] = React.useState<{ key: string; git: boolean } | null>(null)
   const typedFolderKey = typingFolder && !folderProblem && remoteRoute ? `${remoteRoute}\u0000${typedFolderSent}` : null
+  // The typed folder, once its machine says it is a repository there, is the
+  // project whose Worktree memory New chat follows.
+  const typedRepository =
+    typedFolderKey !== null && typedFolderGit?.key === typedFolderKey && typedFolderGit.git ? typedFolderSent : null
+  React.useEffect(() => {
+    setSettledTypedFolder(typedRepository)
+  }, [typedRepository])
   React.useEffect(() => {
     if (!typedFolderKey || !remoteRoute) return
     let cancelled = false
