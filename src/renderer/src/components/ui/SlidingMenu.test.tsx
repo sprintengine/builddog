@@ -442,3 +442,141 @@ test('a row that slides can be the value in force: a checked radio, where focus 
   )
   assert.equal(document.activeElement, rows[1], 'focus lands on the value in force')
 })
+
+test('a menu whose pages are not all one width takes each page’s width as it slides, and none without one', () => {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  const render = (width: number | undefined) =>
+    React.act(() => {
+      root.render(
+        <SlidingMenu
+          width={width}
+          page={(id) =>
+            id === 'list'
+              ? { title: 'List', content: <MenuItem onClick={() => undefined}>One</MenuItem>, width: 420 }
+              : id === 'plain'
+                ? { title: 'Plain', content: <MenuItem onClick={() => undefined}>Two</MenuItem> }
+                : null
+          }
+          root={
+            <>
+              <SlidingMenuRow to="list">List</SlidingMenuRow>
+              <SlidingMenuRow to="plain">Plain</SlidingMenuRow>
+            </>
+          }
+        />,
+      )
+    })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  render(256)
+  React.act(() => focusSlidingMenu(surface))
+  const viewport = () => surface.querySelector<HTMLElement>('[data-sliding-menu]')!
+  // Held inside the window, so a phone's width never cuts a page off.
+  const px = () => /^min\((\d+)px,/.exec(viewport().style.width)?.[1]
+  assert.equal(px(), '256', 'the first page’s width')
+  assert.match(viewport().style.width, /100vw/, 'never wider than the window')
+  const rowNamed = (name: string) =>
+    Array.from(surface.querySelectorAll<HTMLButtonElement>('[data-sliding-menu-to]')).find(
+      (row) => row.dataset.slidingMenuTo === name,
+    )!
+  React.act(() => rowNamed('list').click())
+  assert.equal(px(), '420', 'a page that names its width')
+  React.act(() => surface.querySelector<HTMLButtonElement>('[data-active="true"] [data-sliding-menu-back]')!.click())
+  assert.equal(px(), '256', 'back at the first page’s width')
+  React.act(() => rowNamed('plain').click())
+  assert.equal(px(), '256', 'a page that names none keeps the menu’s')
+  React.act(() => surface.querySelector<HTMLButtonElement>('[data-active="true"] [data-sliding-menu-back]')!.click())
+  // A menu that names no width leaves it to its surface, as every menu did.
+  render(undefined)
+  assert.equal(viewport().style.width, '', 'no width of its own')
+})
+
+test('a field with no row after it keeps its arrows (a code among a list’s buttons)', () => {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  React.act(() => {
+    root.render(
+      <SlidingMenu
+        initialPath={['pair']}
+        page={(id) =>
+          id === 'pair'
+            ? {
+                title: 'Remote',
+                content: (
+                  <div>
+                    <input aria-label="Code" />
+                    <button type="button">Allow</button>
+                  </div>
+                ),
+              }
+            : null
+        }
+        root={<SlidingMenuRow to="pair">Remote</SlidingMenuRow>}
+      />,
+    )
+  })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  React.act(() => focusSlidingMenu(surface))
+  const field = surface.querySelector<HTMLInputElement>('[data-active="true"] input')!
+  React.act(() => field.focus())
+  for (const key of ['ArrowUp', 'ArrowDown']) {
+    const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    React.act(() => {
+      field.dispatchEvent(event)
+    })
+    assert.equal(document.activeElement, field, `${key} stays in the field`)
+    assert.equal(event.defaultPrevented, false, `${key} still moves the caret`)
+  }
+})
+
+test('a page that the host stops offering while it is open goes back to the page above it', () => {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  const render = (offered: boolean) =>
+    React.act(() => {
+      root.render(
+        <SlidingMenu
+          page={(id) =>
+            offered && id === 'machines'
+              ? { title: 'Machines', content: <MenuItem onClick={() => undefined}>build-box</MenuItem> }
+              : null
+          }
+          root={
+            <>
+              <MenuItem onClick={() => undefined}>Usage</MenuItem>
+              {offered ? <SlidingMenuRow to="machines">Machines</SlidingMenuRow> : null}
+            </>
+          }
+        />,
+      )
+    })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  render(true)
+  React.act(() => focusSlidingMenu(surface))
+  React.act(() => surface.querySelector<HTMLButtonElement>('[data-sliding-menu-to="machines"]')!.click())
+  assert.equal(surface.querySelector<HTMLElement>('[data-sliding-menu]')?.dataset.depth, '2')
+  // The last machine goes, and with it the row and its page.
+  render(false)
+  assert.equal(surface.querySelector<HTMLElement>('[data-sliding-menu]')?.dataset.depth, '1', 'back at the first page')
+  const active = surface.querySelector<HTMLElement>('[data-sliding-menu-page][data-active="true"]')!
+  assert.equal(active.dataset.slidingMenuPage, 'root')
+  assert.equal(document.activeElement?.textContent, 'Usage', 'focus is on the first page, not the body')
+})

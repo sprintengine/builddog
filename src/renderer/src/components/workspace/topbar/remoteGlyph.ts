@@ -18,6 +18,13 @@ import {
 // module that owns the surface is still the one you can import them from.
 
 /**
+ * The width of the account menu's Remote page: a machine's row holds its name,
+ * its state and an action. Said here, beside the row's other words, so the row
+ * does not pull the page's module into the boot chunk to read it.
+ */
+export const REMOTE_PAGE_WIDTH = 360
+
+/**
  * The glyph's state, derived once so the trigger and its tests agree. The
  * tone vocabulary is the app's (owner ruling 2026-09-05): the GLYPH ITSELF is
  * green while this Studio is serving or something is connected, amber while

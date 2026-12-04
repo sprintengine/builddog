@@ -87,7 +87,7 @@ async function renderOpenMenu(props: { openUsage?: () => void; setAccountOpen?: 
         logout={() => {}}
         openSettings={() => {}}
         settingsOpen={false}
-        remoteRow={{ meta: null, onSelect: () => {} }}
+        remoteRow={{ meta: null, content: null }}
         openUsage={props.openUsage}
       />,
     )

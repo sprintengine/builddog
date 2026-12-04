@@ -5835,9 +5835,6 @@ export const en = {
         ]
           .filter(Boolean)
           .join(', '),
-      sessions: 'Sessions',
-      remote: 'Remote',
-      processes: 'Processes',
       leftBehind: (count: number) => `${count} left behind`,
       playingSound: (count: number) => (count === 1 ? '1 playing sound' : `${count} playing sound`),
     },
@@ -7400,7 +7397,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/topbar/RemotePopover.tsx
       remotePopover: {
-        remote: 'Remote',
         noMachinesConnected: 'No machines connected.',
         scanTheTailnetAndPair: 'Scan the tailnet and pair another machine',
         notConnectedToTailscaleNothing: 'Not connected to Tailscale — nothing to scan',
@@ -7436,7 +7432,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/topbar/SessionsPopover.tsx
       sessionsPopover: {
-        sessions: 'Sessions',
         noSessions: 'No sessions',
         starredWorkspace: 'Starred workspace',
         stopAllSessionsIn: (length: unknown, label: unknown) => `Stop all ${length} sessions in ${label}`,
@@ -7449,7 +7444,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/topbar/ProcessesPopover.tsx
       processesPopover: {
-        processes: 'Processes',
         nothingRunning: 'No agent processes are running',
         nothingRunningBody: 'When an agent leaves a program or browser tab open, it will be listed here.',
         notOnWindows: 'BuildDog cannot list the programs its agents start on Windows yet.',
