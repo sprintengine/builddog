@@ -877,15 +877,15 @@ export default function WorkspaceManager() {
   const paneOwnsCaptionCorner = paneStripOwnsCaptionCorner({ open: paneOwnsRightEdge, maximised: paneMaximised })
   // At a phone's width (owner decision 5, phase 9 spec 7.2) the sidebar, with
   // the rail, and the content take turns at the full width: the sidebar
-  // toggle switches between them, and choosing a chat, New chat or another
-  // surface shows the content again. The desktop's own collapsed state is left
+  // toggle switches between them, and choosing a chat, New chat, another
+  // surface or a section of Settings shows the content again. The desktop's own collapsed state is left
   // as it was, so a phone does not fold the sidebar of the desktop app.
   const [narrowSidebarShown, setNarrowSidebarShown] = useState(false)
   const narrowViewportRef = useRef(narrowViewport)
   narrowViewportRef.current = narrowViewport
   useEffect(() => {
     setNarrowSidebarShown(false)
-  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface])
+  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection])
   // The collapsed sidebar shown at the window's left edge (Settings ▸
   // Appearance). It goes away on the same moves that hand a phone's screen
   // back to the content: choosing a chat, New chat, another surface.

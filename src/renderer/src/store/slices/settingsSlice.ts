@@ -1389,12 +1389,15 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         return
       }
       set((state) => {
+        // A plain open of the page already showing (the rail glyph, the
+        // shortcut) stays on the section the person is on.
+        const keptSection = state.activeGlobalSurface === SETTINGS_SURFACE_ID ? state.settingsOverlay.initialTab : null
         // The page is a door like any other, so it opens by the one rule doors
         // open by (which closes any modal, and writes a history step's sidebar),
         // in the same change as the section it shows: the window never draws
         // the page on the section it is leaving.
         showGlobalSurface(state, SETTINGS_SURFACE_ID, target)
-        state.settingsOverlay.initialTab = opts?.initialTab ?? null
+        state.settingsOverlay.initialTab = opts?.initialTab ?? keptSection
         state.settingsOverlay.checkForUpdatesRequestId = opts?.checkForUpdates ? Date.now() : null
         if (opts?.agentsMachine) {
           lastAgentsMachineRequestId = Math.max(lastAgentsMachineRequestId + 1, Date.now())

@@ -893,12 +893,14 @@ export default function SettingsPanel({
 
   // If the active tab is no longer visible (e.g. the Mobile module was disabled
   // while its tab was active), fall back to the first visible tab so the panel
-  // body never goes blank on a hidden tab.
+  // body never goes blank on a hidden tab. The panel's own state only: written
+  // back, the swap would be a history entry of its own, and Back to the hidden
+  // section would swap and add it again, so Back could never leave Settings.
   useEffect(() => {
     if (!visibleSettingsTabs.some((tab) => tab.id === activeSettingsTab)) {
-      showSettingsTab(visibleSettingsTabs[0]?.id ?? 'general')
+      setActiveSettingsTab(visibleSettingsTabs[0]?.id ?? 'general')
     }
-  }, [visibleSettingsTabs, activeSettingsTab, showSettingsTab])
+  }, [visibleSettingsTabs, activeSettingsTab])
   // Keyed by tab id; contributed `module-section:*` ids join the built-ins, so
   // the map is open-keyed rather than a closed SettingsTabId record.
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -1089,8 +1091,6 @@ export default function SettingsPanel({
   const backgroundModeDescriptor = getSettingDescriptor('keep-running-in-background')
   const telemetryDescriptor = getSettingDescriptor('telemetry-enabled')
 
-  const selectSettingsTab = showSettingsTab
-
   const onSettingsTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
       const keyToIndex: Record<string, number> = {
@@ -1158,7 +1158,7 @@ export default function SettingsPanel({
                 tab={tab}
                 active={activeSettingsTab === tab.id}
                 badge={tab.id === 'general' ? updateBadges.general : tab.id === 'agents' ? updateBadges.agents : null}
-                onClick={() => selectSettingsTab(tab.id)}
+                onClick={() => showSettingsTab(tab.id)}
                 onKeyDown={(event) => onSettingsTabKeyDown(event, tabIndexById.get(tab.id) ?? 0)}
               />
             ))}

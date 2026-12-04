@@ -1702,10 +1702,15 @@ test('a plain open of Settings starts on General, with nothing left from an earl
   carrier.activeGlobalSurface = null // left by opening a chat, not by closing the page
   slice.openGlobalSurface(SETTINGS_SURFACE_ID)
   assert.deepEqual(carrier.settingsOverlay, { initialTab: null, checkForUpdatesRequestId: null })
-  // Opening it again while it shows keeps the section the person is on.
+  // Opening it again while it shows (the rail glyph, the shortcut) keeps the
+  // section the person is on; a deep link still moves it.
   slice.setSettingsSection('remote')
   slice.openGlobalSurface(SETTINGS_SURFACE_ID)
   assert.equal(carrier.settingsOverlay.initialTab, 'remote')
+  slice.openSettingsOverlay()
+  assert.equal(carrier.settingsOverlay.initialTab, 'remote', 'the glyph on an open page keeps its section')
+  slice.openSettingsOverlay({ initialTab: 'agents' })
+  assert.equal(carrier.settingsOverlay.initialTab, 'agents')
 })
 
 test('a modal request for Settings or Usage opens the page', () => {
