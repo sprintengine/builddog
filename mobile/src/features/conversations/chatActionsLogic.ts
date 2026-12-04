@@ -87,6 +87,18 @@ export function messageCarriesUploads(message: ChatActionMessage): boolean {
   return !!(entry.attachments?.length || entry.storedAttachments?.length || entry.files?.length);
 }
 
+/**
+ * What tapping a message on Fork from… or Rewind to… does: the page's own
+ * action, or, for a message with pictures or files, an explanation that the
+ * desktop does this one (the phone would give it back without them).
+ */
+export function messagePressAction(
+  message: ChatActionMessage,
+  page: "fork" | "rewind",
+): "explain" | "fork" | "rewind" {
+  return messageCarriesUploads(message) ? "explain" : page;
+}
+
 /** A message's words for its row: on one line, its spacing collapsed, the row clamping it to two. */
 export function messageRowText(text: string): string {
   const collapsed = text.replace(/\s+/gu, " ").trim();

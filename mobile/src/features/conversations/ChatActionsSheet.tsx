@@ -5,7 +5,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import {
-  messageCarriesUploads,
+  messagePressAction,
   messageRowText,
   messageTimeLabel,
   phoneMenuActions,
@@ -175,7 +175,6 @@ export function ChatActionsPageView({
         // round 11). A message with pictures or files is listed as it is, and
         // a tap says why the phone leaves it to the desktop: the phone would
         // give it back without them.
-        const uploads = messageCarriesUploads(message);
         const time = messageTimeLabel(message.createdAt, now, phoneWords.yesterday);
         const text = messageRowText(message.text);
         return (
@@ -186,12 +185,13 @@ export function ChatActionsPageView({
             label={text}
             labelLines={2}
             onPress={() => {
-              if (uploads) {
+              const action = messagePressAction(message, page);
+              if (action === "explain") {
                 Alert.alert(phoneWords.withPicturesTitle, phoneWords.withPicturesBody);
                 return;
               }
               onDone();
-              if (page === "fork") model.onFork(message);
+              if (action === "fork") model.onFork(message);
               else model.onRewind(message);
             }}
             readAs={time ? `${time}, ${text}` : text}

@@ -12,6 +12,7 @@ const {
   messageRowText,
   messageCarriesUploads,
   messageTimeLabel,
+  messagePressAction,
 } = require(
   path.join(buildRoot, "src/features/conversations/chatActionsLogic.js"),
 );
@@ -114,4 +115,10 @@ test("a message with pictures or files is told apart, so the phone leaves its re
   assert.equal(messageCarriesUploads(withPicture), true);
   assert.equal(messageCarriesUploads(withFile), true);
   assert.equal(messageCarriesUploads(plain), false);
+  // Tapped, it explains rather than forking or rewinding without its pictures.
+  for (const page of ["fork", "rewind"]) {
+    assert.equal(messagePressAction(withPicture, page), "explain");
+    assert.equal(messagePressAction(withFile, page), "explain");
+    assert.equal(messagePressAction(plain, page), page);
+  }
 });
