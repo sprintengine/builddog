@@ -13,7 +13,14 @@ export type CommandKind =
   | 'format'
   | 'network'
   | 'script'
-export type CommandLabel = { label: string; program: string; kind: CommandKind; target?: string }
+export type CommandLabel = {
+  label: string
+  program: string
+  kind: CommandKind
+  target?: string
+  /** Every file a reading command (`cat`, `sed -n`, `head` …) reads, as written: a chat marks the knowledge base's. */
+  files?: string[]
+}
 
 // `redirect` marks `>`, `2>`, `>&`, `<`, `<<` and the like: the word after one
 // is where a stream goes, never an argument of the command.
@@ -425,8 +432,9 @@ function classify(
     const written = stdoutTarget(operators)
     if (written) return labeled(`Wrote ${basename(written)}`, program, 'write', written)
     const files = targetAfterOptions(args.slice(lower === 'sed' ? 3 : 1), valueOptions)
-    if (files.length > 1) return labeled(`Read ${files.length} files`, program, 'read')
-    return labeled(`Read ${basename(files[0] ?? 'input')}`, program, 'read', files[0])
+    const read = files.length ? { files } : {}
+    if (files.length > 1) return { ...labeled(`Read ${files.length} files`, program, 'read'), ...read }
+    return { ...labeled(`Read ${basename(files[0] ?? 'input')}`, program, 'read', files[0]), ...read }
   }
   if (SEARCHERS.has(lower)) {
     const explicitIndex = args.findIndex((arg) => arg === '-e' || arg === '--regexp')

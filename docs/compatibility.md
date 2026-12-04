@@ -1019,6 +1019,11 @@ string, still read and still written by an older window) to a
 reads the settings, so its terminal launches and its Settings see no knowledge
 base rather than a wrong one; a client that sees no `knowledge-base` on a
 machine says in words that the machine needs an update, and offers no kind.
+A step's `tool_started` may carry `knowledge` (2026-12-04): the machine that
+runs the chat marks a read inside its knowledge folder, or a call to its
+knowledge MCP server, so every view draws it as the knowledge base's. It needs
+no capability. A view built before it draws the step as any other, and a chat
+on a machine built before it carries no mark, so its steps read as they did.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only

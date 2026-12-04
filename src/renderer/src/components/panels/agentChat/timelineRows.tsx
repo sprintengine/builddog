@@ -32,6 +32,8 @@ import {
 import { ConversationFileLink, ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
 import { openFileSurface } from '../../../utils/openFileSurface'
 import { stepWentWrong, ToolRow, toolGlyphInk, toolPresentationInput } from './toolRows/ToolRow'
+import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
+import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
 import { UserMessageFold } from './userMessageFold'
 import { AgentNoticeRows } from './agentNoticeRow'
@@ -741,11 +743,11 @@ export const WorkTimeline = memo(function WorkTimeline({
               run.shown ? (
                 <WorkTimelineStep key={run.shown.id} tool={run.shown} />
               ) : (
-                <WorkTimelineGroup key={run.tools[0].id} tools={run.tools} />
+                <WorkTimelineSteps key={run.tools[0].id} tools={run.tools} />
               ),
             )
           ) : (
-            <WorkTimelineGroup tools={part.tools} />
+            <WorkTimelineSteps tools={part.tools} />
           )}
         </React.Fragment>
       ))}
@@ -772,6 +774,28 @@ function turnRuns(
   }
   return runs
 }
+
+// A run of steps as it is drawn: the reads from the chat's knowledge base and
+// its searches stand as rows of their own between the folds of the rest, so
+// using the knowledge base is never folded out of sight (owner ruling
+// 2026-12-03). A run that never used it is the one fold it always was.
+const WorkTimelineSteps = memo(function WorkTimelineSteps({ tools }: { tools: TranscriptToolEntry[] }) {
+  const runs = useMemo(() => (usesKnowledge(tools) ? splitKnowledgeRuns(tools) : null), [tools])
+  if (!runs) return <WorkTimelineGroup tools={tools} />
+  return (
+    <>
+      {runs.map((run) =>
+        run.kind === 'reads' ? (
+          <KnowledgeReadsRow key={run.tools[0].id} tools={run.tools} />
+        ) : run.kind === 'search' ? (
+          <KnowledgeSearchRow key={run.tools[0].id} tool={run.tools[0]} />
+        ) : (
+          <WorkTimelineGroup key={run.tools[0].id} tools={run.tools} />
+        ),
+      )}
+    </>
+  )
+}, sameSteps)
 
 // What a collapsed group says about itself: the kind of step it is mostly made
 // of (its glyph) and how many of its steps went wrong, a lane's own steps and a

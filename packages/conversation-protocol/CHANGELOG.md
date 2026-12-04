@@ -4,6 +4,16 @@
 
 ### Added
 
+- **`knowledge` on `ConversationToolStartedPayload`**: the machine that runs
+  a chat marks a step that used the chat's knowledge base, a read of files
+  inside its folder (`{ kind: 'read', files }`, each file absolute and where
+  it is in the knowledge base) or a call to its MCP server
+  (`{ kind: 'search' }`). `classifyKnowledgeStep` makes the mark,
+  `readKnowledgeStep` reads it back, and `knowledgeSearchQuestion` and
+  `knowledgeSearchSources` read a search's question and the sources it
+  returned. A reader built before it draws the step as any other.
+- **`files` on a reading command's `CommandLabel`**: every file a `cat`,
+  `sed -n`, `head` or the like reads, as written.
 - **`models` on `ConversationCapabilities`**: the models a chat's agent
   itself offers (an ACP agent's model option), by the id it switches to, as
   its session last reported them. Present, a picker lists these and nothing

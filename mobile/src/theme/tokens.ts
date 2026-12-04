@@ -195,6 +195,12 @@ export interface ThemeColors {
    * Skills pill; never body text.
    */
   pillSkills: string;
+  /**
+   * `--sem-color-pill-knowledge`: the knowledge base's purple, the desktop's
+   * own values. The knowledge glyph on a step that used the chat's knowledge
+   * base; never body text.
+   */
+  pillKnowledge: string;
 }
 
 // Dark — near black, every grey neutral (R = G = B), matched to the desktop's
@@ -293,6 +299,7 @@ const darkColors: ThemeColors = {
   chartOther: "#949494",
   bgWell: "rgba(252,252,252,0.06)",
   pillSkills: "#ec7fb2",
+  pillKnowledge: "#b57cf2",
 };
 
 // Light — the site's white page. Cards are white on white and lift on a faint
@@ -394,6 +401,7 @@ const lightColors: ThemeColors = {
   chartOther: "#808088",
   bgWell: "rgba(32,36,40,0.05)",
   pillSkills: "#c23b7e",
+  pillKnowledge: "#8957e5",
 };
 
 export type ThemeName = "light" | "dark";

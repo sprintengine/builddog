@@ -39,6 +39,8 @@ import {
 } from "./subagentLogic";
 import { cliForChatProvider } from "./launchLogic";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
+import { KnowledgeList, KnowledgeReadsRow, KnowledgeStepGlyph } from "./KnowledgeStepRows";
+import { knowledgeSearchHead, knowledgeSourcesIn, knowledgeStepRuns } from "./knowledgeStepLogic";
 import type { usePhoneConversation } from "./usePhoneConversation";
 import { copy } from "../../../../src/shared/copy";
 
@@ -83,7 +85,16 @@ const toolDetails = createToolDetailCache();
  * its step without the step being opened. Memoised: an agent's page and an
  * open fold draw many, and a step that has not changed stays as drawn.
  */
-export const ToolStepRow = memo(function ToolStepRow({ tool, source }: { tool: RowTool; source: StepDetailSource }) {
+export const ToolStepRow = memo(function ToolStepRow({
+  tool,
+  source,
+  knowledge = false,
+}: {
+  tool: RowTool;
+  source: StepDetailSource;
+  /** A search of the chat's knowledge base: its glyph and question, opening onto the sources it returned. */
+  knowledge?: boolean;
+}) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -91,7 +102,13 @@ export const ToolStepRow = memo(function ToolStepRow({ tool, source }: { tool: R
   const cacheKey = `${chat}\0${tool.id}`;
   const [detail, setDetail] = useState<ToolDetail | null>(() => toolDetails.get(cacheKey) ?? null);
   const [fetchState, setFetchState] = useState<ToolDetailState>({ kind: "ready" });
-  const step = toolStep(tool);
+  const plain = toolStep(tool);
+  const search = useMemo(() => (knowledge ? knowledgeSearchHead(tool) : null), [knowledge, tool]);
+  const step = search ? { ...plain, label: search.label, detail: search.aside ? `· ${search.aside}` : "" } : plain;
+  const sources = useMemo(
+    () => (search ? (detail ? knowledgeSourcesIn(detail.output) : search.sources) : []),
+    [search, detail],
+  );
   const picture = source.images ? toolPicture(tool) : null;
   const expandsToPicture = picture?.placement === "expanded";
   const running = tool.status === "running";
@@ -133,8 +150,14 @@ export const ToolStepRow = memo(function ToolStepRow({ tool, source }: { tool: R
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
       >
-        <ToolKindGlyph kind={step.kind} color={step.live ? colors.accentPrimary : colors.textSubtle} />
-        <Text style={[styles.stepLabel, step.live ? styles.stepLabelLive : null]}>{step.label}</Text>
+        {search ? (
+          <KnowledgeStepGlyph live={search.live} failed={search.failed} />
+        ) : (
+          <ToolKindGlyph kind={step.kind} color={step.live ? colors.accentPrimary : colors.textSubtle} />
+        )}
+        <Text numberOfLines={search ? 1 : undefined} style={[styles.stepLabel, search ? styles.knowledgeLabel : null, step.live ? styles.stepLabelLive : null]}>
+          {step.label}
+        </Text>
         <Text numberOfLines={1} style={styles.stepPath}>
           {step.detail}
         </Text>
@@ -147,6 +170,8 @@ export const ToolStepRow = memo(function ToolStepRow({ tool, source }: { tool: R
       ) : null}
       {open && expandsToPicture && picture && source.images ? (
         <ConversationPicture images={source.images} picture={picture} toolUseId={tool.id} />
+      ) : open && sources.length ? (
+        <KnowledgeList items={sources} />
       ) : open ? (
         <ToolOutputPanel tool={tool} detail={detail} state={fetchState} />
       ) : null}
@@ -161,6 +186,27 @@ export const ToolStepRow = memo(function ToolStepRow({ tool, source }: { tool: R
  * pictures Codex generated: they are what their steps were for.
  */
 export function ToolGroup({ tools, source }: { tools: RowTool[]; source: StepDetailSource }) {
+  // The reads from the chat's knowledge base and its searches stand as rows of
+  // their own between the folds of the rest, as the desktop draws them: using
+  // the knowledge base is what they are there to show (owner ruling 2026-12-03).
+  const runs = useMemo(() => knowledgeStepRuns(tools), [tools]);
+  if (!runs) return <StepFold tools={tools} source={source} />;
+  return (
+    <>
+      {runs.map((run) =>
+        run.kind === "reads" ? (
+          <KnowledgeReadsRow key={run.tools[0].id} tools={run.tools} />
+        ) : run.kind === "search" ? (
+          <ToolStepRow key={run.tools[0].id} tool={run.tools[0]} source={source} knowledge />
+        ) : (
+          <StepFold key={run.tools[0].id} tools={run.tools} source={source} />
+        ),
+      )}
+    </>
+  );
+}
+
+function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSource }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -738,6 +784,7 @@ const createStyles = ({ colors }: Theme) =>
     },
     stepLabel: { ...typography.body, fontSize: 14, color: colors.textDefault },
     stepLabelLive: { color: colors.textPrimary },
+    knowledgeLabel: { flexShrink: 1, color: colors.textMuted },
     stepPath: {
       flexShrink: 1,
       fontFamily: monoFontFamily,
