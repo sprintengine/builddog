@@ -31,6 +31,11 @@ import { copy } from '../../../../../shared/copy'
 
 const words = copy.workspace.agentComposer.remoteProjectPicker
 
+/** A folder as typed, without its spaces around or the slash at its end. */
+function folderOf(text: string): string {
+  return text.trim().replace(/(.)[\\/]+$/u, '$1')
+}
+
 /** Another environment New chat is aimed at, and what it has said so far. */
 export type RemoteTargetState = {
   /** Its route and name (`environmentRouteOf`). */
@@ -102,8 +107,13 @@ export function MachineFolders({
     project.repository
       ? resolveProjectColor(projectColors, projectColorKey({ folderPath: null, repository: project.repository }))
       : null
-  const typed = query.trim().replace(/(.)[\\/]+$/u, '$1')
+  const typed = folderOf(query)
   const needle = typed.toLowerCase()
+  // The folder typed for this machine before is offered again as a row while
+  // the field is empty, so that going back to a folder does not mean typing
+  // its whole path again.
+  const remembered = folderOf(typedFolder)
+  const offered = typed || remembered
   const listed = listing && listing.error === null ? listing.projects : null
   // Changing the machine keeps the project where it can: its copy there leads.
   const inHandKey = listed && inHandFolder ? remoteProjectOfFolder(listed, inHandFolder)?.key : null
@@ -114,26 +124,47 @@ export function MachineFolders({
           ...listed.filter((project) => project.key !== inHandKey),
         ]
       : listed
-  // A full path typed that is one of the projects there picks that project,
-  // which a chat can stand in; any other full path is a folder there.
-  const listedAt = projects && typed ? remoteProjectOfFolder(projects, typed) : null
+  // A full path that is one of the projects there picks that project, which a
+  // chat can stand in; any other full path is a folder there.
+  const listedAt = projects && offered ? remoteProjectOfFolder(projects, offered) : null
   const typedProject = listedAt?.workspaceId ? listedAt : null
-  const folderTyped =
-    listing?.takesFolder === true && !typedProject && typed !== '' && typedFolderProblem(typed, machineName) === null
+  const folderOffered =
+    listing?.takesFolder === true &&
+    !typedProject &&
+    offered !== '' &&
+    typedFolderProblem(offered, machineName) === null
+  // A path narrows the list as a name does: the projects under it stay.
   const shown =
     projects === null
       ? null
-      : needle && !folderTyped
+      : needle
         ? projects.filter(
             (project) =>
               project.name.toLowerCase().includes(needle) || project.folderPath.toLowerCase().includes(needle),
           )
         : projects
   const fieldShown = projects !== null && (projects.length > 0 || listing?.takesFolder === true)
-  const pickTyped = () => onPick(REMOTE_TYPED_FOLDER, typed)
+  // The field comes in with the machine's answer, after the page was focused.
+  // Focus is moved to it only from the back arrow, where the page put it for
+  // want of a field, or from outside the page, so a row the person has
+  // reached already keeps it.
+  const fieldRef = React.useRef<HTMLInputElement>(null)
+  React.useEffect(() => {
+    const field = fieldRef.current
+    if (!fieldShown || !field) return
+    const page = field.closest<HTMLElement>('[data-sliding-menu-page]')
+    if (page?.dataset.active === 'false') return
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (!active || !page?.contains(active) || active.dataset.slidingMenuBack === 'true') {
+      field.focus({ preventScroll: true })
+    }
+  }, [fieldShown])
+  const pickTyped = () => onPick(REMOTE_TYPED_FOLDER, offered)
   const onEnter = () => {
+    // Enter in an empty field picks nothing, not even the folder offered from before.
+    if (typed === '') return
     if (typedProject) onPick(typedProject)
-    else if (folderTyped) pickTyped()
+    else if (folderOffered) pickTyped()
     else if (shown && shown.length === 1 && needle) onPick(shown[0]!)
     else if (listing?.takesFolder && typed) setProblem(typedFolderProblem(typed, machineName))
   }
@@ -161,6 +192,7 @@ export function MachineFolders({
       {fieldShown ? (
         <div className="px-1.5 pb-1">
           <Input
+            ref={fieldRef}
             type="text"
             size="sm"
             data-sliding-menu-autofocus="true"
@@ -194,23 +226,23 @@ export function MachineFolders({
       ) : listing.error !== null ? (
         <div className="px-2.5 py-1.5 text-meta text-[color:var(--tone-error)]">{listing.error}</div>
       ) : null}
-      {folderTyped ? (
+      {folderOffered ? (
         // The folder typed, as a row to click as well as an Enter to press: a
         // touch screen has no Enter to find.
         <MenuOption
           role="menuitemradio"
-          selected={typedPicked && typed === typedFolder.trim().replace(/(.)[\\/]+$/u, '$1')}
+          selected={typedPicked && offered === remembered}
           data-menu-item="true"
           data-typed-folder-option="true"
           tabIndex={-1}
           onClick={pickTyped}
           icon={<FolderTypeIcon className="icon-xs shrink-0" color={null} />}
         >
-          <FrontTruncatedText text={typed} className="font-mono" />
+          <FrontTruncatedText text={offered} className="font-mono" />
         </MenuOption>
       ) : null}
       {shown?.map(row)}
-      {shown !== null && shown.length === 0 && !folderTyped && (needle || !listing?.takesFolder) ? (
+      {shown !== null && shown.length === 0 && !folderOffered && (needle || !listing?.takesFolder) ? (
         <div className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
           {needle ? words.noMatchingProjects : words.noProjectsOpenThere}
         </div>

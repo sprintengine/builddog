@@ -108,10 +108,9 @@ export function MachineScopePicker({
   projectName?: string | null
   /**
    * Another machine's page: where on it the chat runs. `close` closes the
-   * menu, for the pick that ends it. Absent leaves another machine one click,
-   * as this computer's are.
+   * menu, for the pick that ends it.
    */
-  folders?: (environment: EnvironmentEntry, close: () => void) => React.ReactNode
+  folders: (environment: EnvironmentEntry, close: () => void) => React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
   // The popover's own close, which hands focus back to the trigger: a pick
@@ -132,7 +131,7 @@ export function MachineScopePicker({
     const state = availability?.(environment) ?? { state: 'none' as const }
     // A machine without the project in hand slides to its folders all the
     // same: a folder picked there is the answer the one-click row could not give.
-    const slides = Boolean(folders) && !environmentOnThisComputer(environment)
+    const slides = !environmentOnThisComputer(environment)
     const refused = Boolean(reason) || state.state === 'unreachable'
     const pickable = !refused && (slides || state.state !== 'lacks')
     const isSelected = route === selectedRoute
@@ -191,7 +190,6 @@ export function MachineScopePicker({
     )
   }
   const page = (id: string): SlidingMenuPage | null => {
-    if (!folders) return null
     const environment = away.find((entry) => machinePageId(environmentRouteOf(entry)) === id)
     if (!environment) return null
     return {

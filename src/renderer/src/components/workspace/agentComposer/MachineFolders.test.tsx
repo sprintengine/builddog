@@ -127,7 +127,10 @@ test('a full path typed is a row to click and what Enter takes; a project’s ow
   type(field(view.root), '/home/dev/notes/')
   const typedRow = view.root.querySelector<HTMLElement>('[data-typed-folder-option="true"]')
   assert.ok(typedRow, 'the folder typed is offered as a row')
-  assert.deepEqual(rows(view.root), ['/home/dev/app', '/home/dev/site'], 'a path filters nothing away')
+  assert.deepEqual(rows(view.root), [], 'a path narrows the list to the projects under it')
+  type(field(view.root), '/home/dev/si')
+  assert.deepEqual(rows(view.root), ['/home/dev/site'])
+  type(field(view.root), '/home/dev/notes/')
   enter(field(view.root))
   assert.deepEqual(view.picks.at(-1), { key: REMOTE_TYPED_FOLDER.key, folder: '/home/dev/notes' })
 
@@ -190,4 +193,52 @@ test('while it is asked, and when it cannot answer, it says so; a machine that t
 
   const empty = mount({ listing: { projects: [], takesFolder: false, error: null } })
   assert.match(empty.root.textContent ?? '', /No projects open on that machine\./u)
+})
+
+test('the folder typed for the machine before is offered as a row, unticked, while the field is empty', () => {
+  const view = mount({ typedFolder: '/home/dev/notes' })
+  assert.equal(field(view.root).value, '', 'the field stays free for a search')
+  const offered = view.root.querySelector<HTMLElement>('[data-typed-folder-option="true"]')
+  assert.equal(offered?.textContent, '/home/dev/notes')
+  assert.equal(offered?.getAttribute('aria-checked'), 'false')
+  enter(field(view.root))
+  assert.deepEqual(view.picks, [], 'Enter in an empty field picks nothing')
+  act(() => offered!.click())
+  assert.deepEqual(view.picks, [{ key: REMOTE_TYPED_FOLDER.key, folder: '/home/dev/notes' }])
+  type(field(view.root), 'sit')
+  assert.equal(view.root.querySelector('[data-typed-folder-option="true"]'), null, 'a search hides it')
+})
+
+test('the field takes focus when the machine answers, if the page had only its back arrow to focus', () => {
+  const container = document.createElement('div')
+  container.setAttribute('data-sliding-menu-page', 'machine')
+  container.setAttribute('data-active', 'true')
+  const back = document.createElement('button')
+  back.dataset.slidingMenuBack = 'true'
+  container.appendChild(back)
+  const host = document.createElement('div')
+  container.appendChild(host)
+  document.body.appendChild(container)
+  const root = createRoot(host)
+  const render = (listing: ComponentProps<typeof MachineFolders>['listing']) =>
+    act(() => {
+      root.render(
+        <MachineFolders
+          machineName="build-box"
+          listing={listing}
+          pickedKey={null}
+          typedFolder=""
+          noProjectOffered
+          onPick={() => undefined}
+        />,
+      )
+    })
+  unmounts.push(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+  render(null)
+  back.focus()
+  render({ projects: remoteProjectsOf([workspace('w1', '/home/dev/app')]), takesFolder: true, error: null })
+  assert.equal(document.activeElement, field(container), 'typing goes into the field')
 })

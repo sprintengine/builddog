@@ -1113,9 +1113,12 @@ export default function NewAgentPanel({
   // Where on another machine the chat runs, picked on that machine's page of
   // the machine chip or in the project chip while it is the machine aimed at:
   // one of its projects, no project, or a folder typed for it. The machine
-  // already aimed at keeps its answer and changes only where on it.
+  // already aimed at keeps its answer and changes only where on it, unless it
+  // had not answered: a machine that was asleep when it was aimed at, and has
+  // since listed its folders on its page, is asked again so that the project
+  // chip drops the old "Unavailable".
   const chooseMachineFolder = (target: EnvironmentTarget, picked: RemoteProject, folder?: string): void => {
-    if (remoteTarget?.target.route !== target.route) {
+    if (remoteTarget?.target.route !== target.route || remoteTarget.error !== null || !remoteTarget.reached) {
       pickRemoteMachine(target, activeIdentity, true, { picked, folder })
       return
     }

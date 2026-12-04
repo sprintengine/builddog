@@ -2525,6 +2525,45 @@ test('NewAgentPanel', async () => {
     })
 
     await check(
+      'a machine asleep when New chat opened on it is asked again when a folder is picked on its page',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        let awake = true
+        machineBrowse = (id) => ({
+          connectionId: id,
+          reachable: awake,
+          unreachableReason: awake ? null : 'Air is asleep.',
+          unauthorized: false,
+          scopes: [],
+          workspaces: [workspace('w1', 'alpha'), workspace('w2', 'beta')],
+          gaps: [],
+        })
+        // Air is the session's machine, and it is asleep when New chat opens again.
+        const first = await remoteRender()
+        await settle()
+        await pickMachine(first, 'Air', 'beta')
+        first.unmount()
+        // Asleep: the window's connection to it is gone, and it does not answer a new one.
+        awake = false
+        const { closeEnvironmentStudio } = await import('../../../studio/environmentStudio')
+        closeEnvironmentStudio('tailnet:m1', (dom.window as unknown as { api: never }).api)
+        const view = await remoteRender()
+        await settle()
+        assert.ok(view.text().includes('Unavailable'), 'the machine aimed at is not answering')
+        // It wakes, and its page lists its folders again; picking one there asks
+        // it again rather than keeping the old "Unavailable".
+        awake = true
+        await pickMachine(view, 'Air', 'alpha')
+        await settle()
+        assert.ok(buttonWithText(view.container, 'alpha'), 'the folder picked on its page is the one shown')
+        assert.equal(view.text().includes('Unavailable'), false, 'the machine answered this time')
+        view.unmount()
+      },
+    )
+
+    await check(
       'a remote launch carries its attached images as bytes, and refuses a second submit while one is in flight',
       async () => {
         seedStore()
