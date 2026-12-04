@@ -44,6 +44,7 @@ import {
 } from '../../../utils/useSkillInAgent'
 import { showToast } from '../../../store/toastStore'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
+import { SkillMark } from '../../ui/SkillMark'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import { PluginIcon } from '../../settings/BrowseStorefront'
 import { APPROVAL_PRESENTATION } from '../../settings/ThirdPartyModuleList'
@@ -648,6 +649,9 @@ function InstalledRow({
       icon={
         item.kind === 'mcp' ? (
           <ExtensionIcon slug={mcpIconSlug(item.id)} name={item.name} size={36} />
+        ) : item.kind === 'skill' ? (
+          // The mark a skill wears in every place: its plugin's, else its glyph.
+          <SkillMark name={item.name} pluginArtwork={item.pluginArtwork} size={36} />
         ) : (
           <PluginIcon iconUrl={null} name={item.name} size={36} />
         )
