@@ -88,6 +88,7 @@ import { SkillsPillGlyph } from './chatSkills'
 import { McpPillButton, type ChatMcpPill } from './chatMcp'
 
 const words = copy.panels.agentChat.chatPills
+const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
 const workflowWords = copy.panels.agentChat.workflows
 const skillWords = copy.panels.agentChat.chatSkills
 
@@ -165,8 +166,8 @@ export type ChatPillsInput = {
   /** The paired machine its servers run on, for a chat there. */
   serversElsewhere?: { machineName: string }
   scheduled: ChatPillScheduled | null
-  /** The workflows the chat's agent started, as the chat last heard of them. */
-  workflows: readonly ConversationWorkflow[]
+  /** The workflows the chat's agent started, as the chat last heard of them; none when absent. */
+  workflows?: readonly ConversationWorkflow[]
   /** Opens a workflow's board in place of the chat. Absent where this view cannot. */
   onOpenWorkflow?: (workflow: ConversationWorkflow) => void
 }
@@ -196,7 +197,7 @@ export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
     pullRequests,
     localServers,
     scheduled,
-    workflows,
+    workflows = NO_WORKFLOWS,
   } = input
   const agents = useMemo(() => {
     // A workflow's agents, and the agents those started through the
