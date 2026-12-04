@@ -135,8 +135,16 @@ test('an older row says its day as well as its time', () => {
   expect(logTimeLabel(new Date(2026, 11, 3, 9, 5).toISOString(), NOW)).toMatch(/3 Dec|Dec 3/)
 })
 
-test('arriving from a toast opens the failure it named, not the newest row', () => {
+test('arriving from a toast opens the failure it named, not the newest row, and brings it into view', () => {
+  const scrolled: string[] = []
+  const proto = HTMLElement.prototype as unknown as { scrollIntoView?: unknown }
+  const before = proto.scrollIntoView
+  proto.scrollIntoView = function (this: HTMLElement) {
+    scrolled.push(this.getAttribute('data-log-entry') ?? '')
+  }
   render(ENTRIES, { openId: 'mcp' })
+  proto.scrollIntoView = before
+  expect(scrolled).toEqual(['mcp'])
   expect(rowButton('mcp').getAttribute('aria-expanded')).toBe('true')
   expect(rowButton('push').getAttribute('aria-expanded')).toBe('false')
 })

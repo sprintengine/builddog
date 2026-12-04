@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import type { AppNotification } from '../../../../shared/workspace'
 import { useNotificationStore } from '../../store/notificationStore'
@@ -203,6 +203,7 @@ export function LogSettingsView({
                   open={entry.id === effectiveOpenId}
                   onToggle={() => setOpenId(entry.id === effectiveOpenId ? null : entry.id)}
                   resolveActions={resolveActions}
+                  reveal={entry.id === initialOpenId}
                   now={now}
                 />
               ))}
@@ -219,18 +220,28 @@ function LogRow({
   open,
   onToggle,
   resolveActions,
+  reveal,
   now,
 }: {
   entry: AppNotification
   open: boolean
   onToggle: () => void
   resolveActions: (entry: AppNotification) => ResolvedNotificationAction[]
+  /** The row a toast's Open the log named: brought into view as the page shows it. */
+  reveal: boolean
   now?: Date
 }): JSX.Element {
   const where = logEntryWhere(entry)
   const detailsId = `log-entry-${entry.id}`
+  const rowRef = useRef<HTMLLIElement>(null)
+  // As the row mounts: a request remounts the page (its `key`), so a press
+  // while the log is scrolled elsewhere brings the row back too. `reveal` holds
+  // still for the life of the page, so this runs once.
+  useEffect(() => {
+    if (reveal) rowRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [reveal])
   return (
-    <li data-log-entry={entry.id} data-open={open ? 'true' : undefined}>
+    <li ref={rowRef} data-log-entry={entry.id} data-open={open ? 'true' : undefined}>
       <RowButton density="bleed" aria-expanded={open} aria-controls={open ? detailsId : undefined} onClick={onToggle}>
         <span className="grid w-full grid-cols-[5.5rem_4.5rem_6rem_minmax(0,1fr)] items-baseline gap-3 px-2 py-1">
           <span className="font-mono text-micro tabular-nums text-[color:var(--text-subtle)]">
