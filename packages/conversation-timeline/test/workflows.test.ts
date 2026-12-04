@@ -272,3 +272,36 @@ test('folding the same report again hands back an equal list', () => {
   const twice = foldWorkflow(once, workflow({ agents: [agent(0, 'running')] }))
   assert.deepEqual(twice, once)
 })
+
+test("a Workflow call stands on its own, out of the turn's folds and their failure count", async () => {
+  const { stepShownToUser, turnFoldFailures } = await import('../src/turnFolds.js')
+  const call = {
+    kind: 'tool' as const,
+    id: 'toolu_flow',
+    turnId: 't',
+    name: 'Workflow',
+    status: 'done' as const,
+    children: [
+      {
+        kind: 'tool' as const,
+        id: workflowLaneId('task_1', 0),
+        turnId: 't',
+        name: 'Agent',
+        status: 'done' as const,
+        subagentLane: true,
+        children: [
+          {
+            kind: 'tool' as const,
+            id: 'bash',
+            turnId: 't',
+            name: 'Bash',
+            status: 'done' as const,
+            outputStatus: 'error' as const,
+          },
+        ],
+      },
+    ],
+  }
+  assert.equal(stepShownToUser(call), true)
+  assert.equal(turnFoldFailures([call]), 0)
+})
