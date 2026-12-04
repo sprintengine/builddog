@@ -49,7 +49,8 @@ function wash(hex: string, alpha: number): string {
 }
 
 /**
- * The chat's MCP servers on the desktop, read as the chat opens, again when
+ * The chat's MCP servers on the desktop, where the chat runs there (its
+ * worktree when it has one), read as the chat opens, again when
  * `refreshKey` moves (a turn started or ended, which is when the CLI reports
  * them), when the app comes back to the front, and on `reread`. A failed read
  * keeps what the last one said; an answer for a chat left behind is dropped.
@@ -57,6 +58,7 @@ function wash(hex: string, alpha: number): string {
 export function usePhoneMcpServers(
   api: Pick<WorkspacesApi, "readMcpServers"> | null,
   workspaceId: string,
+  agentId: string,
   cli: string | null,
   refreshKey: unknown,
 ): { read: McpRead; reread: () => void } {
@@ -66,16 +68,16 @@ export function usePhoneMcpServers(
     if (!api || !cli || !workspaceId) return;
     const ask = ++asked.current;
     setRead((current) => (current.state === "ready" ? current : { state: "loading" }));
-    void api.readMcpServers(workspaceId, cli).then((answer) => {
+    void api.readMcpServers(workspaceId, cli, agentId).then((answer) => {
       if (ask !== asked.current) return;
       setRead((current) =>
         nextMcpRead(current, answer.ok ? { ok: true, data: answer.data ?? [] } : { ok: false, message: answer.message ?? "" }),
       );
     });
-  }, [api, cli, workspaceId]);
+  }, [api, cli, workspaceId, agentId]);
   useEffect(() => {
     setRead({ state: "idle" });
-  }, [api, cli, workspaceId]);
+  }, [api, cli, workspaceId, agentId]);
   useEffect(() => {
     reread();
   }, [reread, refreshKey]);

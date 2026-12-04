@@ -11,7 +11,9 @@
 // The servers are the chat's CLI's in the chat's folder, with what a running
 // chat on that CLI last reported about each: read through the capability
 // answer for a chat here, and through `workspaces.extensions` for a chat on a
-// paired machine, which answers from that machine's own report. The ordering,
+// paired machine, which answers from that machine's own report. The chat's id
+// goes with that read, so the machine answers for the folder the chat runs
+// in, as `conversationWorkingRoot` names it there. The ordering,
 // the search and the reading of a tool's untrusted words are the shared rules
 // in the timeline package (`chatMcp.ts`), which the phone runs too.
 
@@ -65,8 +67,8 @@ export type ChatMcpPlace = {
   cli: string | null
   /** The chat's folder, read through this window's own Studio. */
   folder: string | null
-  /** A chat that only a paired machine can list: that machine's project. */
-  paired?: { route: string; workspaceId: string; machineName?: string } | null
+  /** A chat that only a paired machine can list: that machine's project, and the chat there. */
+  paired?: { route: string; workspaceId: string; agentId?: string; machineName?: string } | null
 }
 
 export type ChatMcpServers = {
@@ -87,6 +89,7 @@ export function useChatMcpServers(place: ChatMcpPlace, refreshKey: unknown): Cha
   const { cli, folder } = place
   const route = place.paired?.route ?? null
   const workspaceId = place.paired?.workspaceId ?? null
+  const agentId = place.paired?.agentId ?? null
   const machineName = place.paired?.machineName ?? ''
   const [state, setState] = useState<Omit<ChatMcpServers, 'reread'>>({ servers: null, loading: false, error: null })
   const [asked, setAsked] = useState(0)
@@ -95,7 +98,7 @@ export function useChatMcpServers(place: ChatMcpPlace, refreshKey: unknown): Cha
 
   useEffect(() => {
     setState({ servers: null, loading: false, error: null })
-  }, [cli, folder, route, workspaceId])
+  }, [cli, folder, route, workspaceId, agentId])
 
   useEffect(() => {
     if (!readable || !cli) return
@@ -103,8 +106,9 @@ export function useChatMcpServers(place: ChatMcpPlace, refreshKey: unknown): Cha
     setState((current) => ({ ...current, loading: true }))
     const answer: Promise<{ ok: true; servers: AgentMcpServer[] } | { ok: false; message: string }> =
       route && workspaceId
-        ? environmentWorkspaceExtensions({ route, name: machineName }, workspaceId, cli).then((reply) =>
-            reply.ok ? { ok: true, servers: reply.extensions.servers } : { ok: false, message: reply.message },
+        ? environmentWorkspaceExtensions({ route, name: machineName }, workspaceId, cli, agentId ?? undefined).then(
+            (reply) =>
+              reply.ok ? { ok: true, servers: reply.extensions.servers } : { ok: false, message: reply.message },
           )
         : agentSkillsApi
             .agentCapabilities({ workspaceRoot: folder!, pluginId: cli })
@@ -127,7 +131,7 @@ export function useChatMcpServers(place: ChatMcpPlace, refreshKey: unknown): Cha
     return () => {
       cancelled = true
     }
-  }, [readable, cli, folder, route, workspaceId, machineName, refreshKey, asked])
+  }, [readable, cli, folder, route, workspaceId, agentId, machineName, refreshKey, asked])
 
   useEffect(() => {
     if (!readable || typeof window === 'undefined') return

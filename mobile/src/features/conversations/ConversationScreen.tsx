@@ -1271,7 +1271,13 @@ export function ConversationScreen({
   // each connected and its tools, for the MCP pill: read as the chat opens and
   // again as a turn starts and ends, since a turn is when the CLI reports them.
   const [mcpOpen, setMcpOpen] = useState(false);
-  const mcpServers = usePhoneMcpServers(workspacesApi ?? null, thread.workspaceId, chatCli ?? null, chat.pills.activeTurn);
+  const mcpServers = usePhoneMcpServers(
+    workspacesApi ?? null,
+    thread.workspaceId,
+    thread.agentId,
+    chatCli ?? null,
+    chat.pills.activeTurn,
+  );
   const mcpPillFacts = phoneMcpPill(mcpServers.read, mcpServersReportedBy(chatCli));
   const mcpPill = mcpPillFacts
     ? {

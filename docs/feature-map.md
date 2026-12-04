@@ -63,7 +63,8 @@ record of use and insertion are `packages/conversation-timeline/src/chatSkills.t
 state in words and, for the one selected, its tools with read-only and destructive marked and the skills its plugin
 brings, with Sign in or Retry where the chat's CLI can): `src/renderer/src/components/panels/agentChat/chatMcp.tsx` on
 the pills' card, wired in `AgentChatView.tsx`. The servers come from `agentCapabilities.resolve` for a chat here and
-`workspaces.extensions` for one on a paired machine, both answered from `src/main/mcp-server-status/registry.ts`,
+`workspaces.extensions` for one on a paired machine, named by the chat so that machine reads where the chat runs (its
+worktree when it has one, `src/server/workspaces/studio-workspace-reads.ts`), both answered from `src/main/mcp-server-status/registry.ts`,
 which keeps each connected server's tools as the Claude and Codex runtimes report them
 (`claude-agent-provider.ts`, `codex-conversation-provider.ts`). The ordering, search and the reading of a tool's
 untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the phone reads too

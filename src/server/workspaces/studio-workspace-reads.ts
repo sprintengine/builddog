@@ -2,6 +2,7 @@ import { getGitRepoRoot } from '../../main/git'
 import { readBranchName, resolveTrunk } from '../../main/git-branch-span'
 import { getGitBranches } from '../../main/git-read-models'
 import { listGitWorktrees } from '../../main/git-worktree-list'
+import { conversationWorkingRoot } from '../../shared/agent-state'
 import type { WorkspaceExtensions } from '../../shared/workspace-extensions'
 import type { WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import { isThisMachinesChat } from './studio-workspace-list'
@@ -41,11 +42,17 @@ export type StudioWorkspaceReads = {
     workspaceId: string,
     options: { ownOnly: boolean },
   ): Promise<{ ok: true; checkout: { workspaceId: string } & FolderCheckout } | StudioWorkspaceReadRefusal>
-  /** What a chat in a project can use; with `cli`, that CLI's MCP servers there too. */
+  /**
+   * What a chat in a project can use; with `cli`, that CLI's MCP servers there
+   * too. With `agentId`, read where that chat runs: its worktree when it was
+   * started in one (`conversationWorkingRoot`), since its CLI reports its
+   * servers under that folder. A chat the project does not hold reads the
+   * project's folder.
+   */
   extensions(
     workspaceId: string,
     cli: string | null,
-    options: { ownOnly: boolean },
+    options: { ownOnly: boolean; agentId?: string | null },
   ): Promise<{ ok: true; extensions: { workspaceId: string } & WorkspaceExtensions } | StudioWorkspaceReadRefusal>
 }
 
@@ -94,7 +101,11 @@ async function readFolderCheckout(folder: string): Promise<FolderCheckout> {
 export function createStudioWorkspaceReads(deps: StudioWorkspaceReadsDeps): StudioWorkspaceReads {
   const readCheckout = deps.readCheckout ?? readFolderCheckout
 
-  function folderOf(workspaceId: string, ownOnly: boolean): { folder: string } | StudioWorkspaceReadRefusal {
+  function folderOf(
+    workspaceId: string,
+    ownOnly: boolean,
+    agentId?: string | null,
+  ): { folder: string } | StudioWorkspaceReadRefusal {
     const workspace = deps.snapshot().state.workspaces.find((candidate) => candidate.id === workspaceId)
     if (!workspace || (ownOnly && !isThisMachinesChat(workspace)))
       return {
@@ -108,7 +119,8 @@ export function createStudioWorkspaceReads(deps: StudioWorkspaceReadsDeps): Stud
         code: 'workspace_without_folder',
         message: `Workspace "${workspaceId}" has no usable folder path in this app session; open it in the app first.`,
       }
-    return { folder: workspace.folderPath }
+    const agent = agentId && Object.hasOwn(workspace.agents, agentId) ? workspace.agents[agentId] : null
+    return { folder: conversationWorkingRoot(agent, workspace.folderPath) ?? workspace.folderPath }
   }
 
   return {
@@ -117,8 +129,8 @@ export function createStudioWorkspaceReads(deps: StudioWorkspaceReadsDeps): Stud
       if (!('folder' in found)) return found
       return { ok: true, checkout: { workspaceId, ...(await readCheckout(found.folder)) } }
     },
-    async extensions(workspaceId, cli, { ownOnly }) {
-      const found = folderOf(workspaceId, ownOnly)
+    async extensions(workspaceId, cli, { ownOnly, agentId }) {
+      const found = folderOf(workspaceId, ownOnly, agentId)
       if (!('folder' in found)) return found
       return { ok: true, extensions: { workspaceId, ...(await deps.readExtensions(found.folder, cli)) } }
     },

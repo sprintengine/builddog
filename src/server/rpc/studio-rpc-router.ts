@@ -2089,9 +2089,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       options.discovery
         ? discovered(await options.discovery.checkout(workspaceId), voice)
         : unserved('workspaces.checkout'),
-    'workspaces.extensions': async ({ workspaceId, cli }, { voice }) =>
+    'workspaces.extensions': async ({ workspaceId, cli, agentId }, { voice }) =>
       options.discovery
-        ? discovered(await options.discovery.extensions(workspaceId, cli), voice)
+        ? discovered(await options.discovery.extensions(workspaceId, cli, agentId), voice)
         : unserved('workspaces.extensions'),
     'hosts.list': async (asked) =>
       options.hosts ? { ok: true, result: await options.hosts.list(asked) } : unserved('hosts.list'),
