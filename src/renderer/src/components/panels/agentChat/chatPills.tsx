@@ -24,15 +24,25 @@ import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState, 
 import {
   CHAT_STATUS_PILLS,
   chatPillsSaying,
+  childAgentLanes,
+  collectAgentLanes,
   deriveTaskList,
   liveAgentsForPill,
   pullRequestsForPill,
   runningPillOf,
   tasksPillShows,
+  withoutWorkflowTasks,
+  workflowPillOf,
   type ChatStatusPillId,
   type TodoStepStatus,
+  type WorkflowPill,
 } from '../../../../../../packages/conversation-timeline/src/public'
-import type { ConversationBackgroundTask, ConversationGoal } from '../../../../../shared/conversation-runtime'
+import type {
+  ConversationBackgroundTask,
+  ConversationGoal,
+  ConversationWorkflow,
+  ConversationWorkflowAgent,
+} from '../../../../../shared/conversation-runtime'
 import { subagentEnded } from '../../../../../shared/conversation/subagentStatus'
 import { CONVERSATION_GOAL_STATUS_WORDS } from '../../../../../shared/conversation/goal'
 import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
@@ -53,6 +63,7 @@ import {
   PullRequestGlyph,
   RowButton,
   Tooltip,
+  WorkflowGlyph,
   WorkingMark,
   chatPillInk,
   type ChatPillHue,
@@ -76,6 +87,8 @@ import { SkillsPillGlyph } from './chatSkills'
 import { McpPillButton, type ChatMcpPill } from './chatMcp'
 
 const words = copy.panels.agentChat.chatPills
+const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
+const workflowWords = copy.panels.agentChat.workflows
 const skillWords = copy.panels.agentChat.chatSkills
 
 /**
@@ -99,19 +112,28 @@ export type ChatSkillsPill = {
 /** The hue each pill wears: agents green, tasks blue, pull request copper, running teal, scheduled lime. */
 const HUE: Readonly<Record<ChatStatusPillId, ChatPillHue>> = {
   agents: 'agents',
+  workflow: 'workflow',
   tasks: 'tasks',
   pr: 'pr',
   running: 'running',
   scheduled: 'scheduled',
 }
 
-/** A live sub-agent, a chat of its own Studio started or a lane inside the agent's turn. */
+/**
+ * A live sub-agent: a chat of its own Studio started, a lane inside the
+ * agent's turn, or an agent of a workflow. Every one is listed whatever
+ * started it (owner, 2026-12-03), tagged with its workflow or with the agent
+ * that started it.
+ */
 type LiveAgent = {
   key: string
   live: boolean
   name: string
   cli: AgentCli | null
-  source: { kind: 'chat'; subagent: StudioSubagent } | { kind: 'lane'; lane: TranscriptToolEntry }
+  source:
+    | { kind: 'chat'; subagent: StudioSubagent }
+    | { kind: 'lane'; lane: TranscriptToolEntry; startedBy?: string }
+    | { kind: 'workflow'; workflow: ConversationWorkflow; agent: ConversationWorkflowAgent }
 }
 
 export type ChatPillScheduled = {
@@ -143,6 +165,10 @@ export type ChatPillsInput = {
   /** The paired machine its servers run on, for a chat there. */
   serversElsewhere?: { machineName: string }
   scheduled: ChatPillScheduled | null
+  /** The workflows the chat's agent started, as the chat last heard of them; none when absent. */
+  workflows?: readonly ConversationWorkflow[]
+  /** Opens a workflow's board in place of the chat. Absent where this view cannot. */
+  onOpenWorkflow?: (workflow: ConversationWorkflow) => void
 }
 
 /** What the row and the small pill beside the "+" both read. */
@@ -151,6 +177,7 @@ export type ChatPillFacts = {
   agents: LiveAgent[]
   tasks: ReturnType<typeof deriveTaskList>
   running: ReturnType<typeof runningPillOf<StudioLocalServer>>
+  workflow: WorkflowPill | null
   pullRequests: BranchPullRequest[]
   shown: Record<ChatStatusPillId, boolean>
   /** How many pills have something to say. */
@@ -159,35 +186,86 @@ export type ChatPillFacts = {
 
 /** Reads the pills' facts once per change of what they read. */
 export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
-  const { entries, activeTurn, goal, backgroundTasks, subagents, laneCli, pullRequests, localServers, scheduled } =
-    input
-  const agents = useMemo(
-    () =>
-      liveAgentsForPill<LiveAgent>([
-        ...subagents.map((subagent): LiveAgent => ({
-          key: `chat:${subagent.id}`,
-          live: !subagentEnded(subagent.status),
-          name: subagent.name,
-          cli: subagent.cli,
-          source: { kind: 'chat', subagent },
-        })),
-        ...directAgentLanes(entries).map((lane): LiveAgent => ({
-          key: `lane:${lane.id}`,
-          live: lane.status === 'running',
-          name: laneName(lane),
+  const {
+    entries,
+    activeTurn,
+    goal,
+    backgroundTasks,
+    subagents,
+    laneCli,
+    pullRequests,
+    localServers,
+    scheduled,
+    workflows = NO_WORKFLOWS,
+  } = input
+  const agents = useMemo(() => {
+    // A workflow's agents, and the agents those started through the
+    // runtime's own agent tool, which are lanes inside theirs.
+    const lanes = collectAgentLanes(entries)
+    // Every agent below a workflow's agent, however deep, tagged with the
+    // one that started it, and listed while it runs even after the
+    // workflow's own agent has ended.
+    const startedBelow = (lane: TranscriptToolEntry, by: string): LiveAgent[] =>
+      childAgentLanes(lane).flatMap((child): LiveAgent[] => [
+        {
+          key: `lane:${child.id}`,
+          live: child.status === 'running',
+          name: laneName(child),
           cli: laneCli,
-          source: { kind: 'lane', lane },
-        })),
-      ]),
-    [subagents, entries, laneCli],
-  )
+          source: { kind: 'lane', lane: child, startedBy: by },
+        },
+        ...startedBelow(child, laneName(child)),
+      ])
+    const fromWorkflows = workflows.flatMap((workflow) =>
+      workflow.agents.flatMap((agent): LiveAgent[] => {
+        const lane = lanes.find((candidate) => candidate.id === agent.laneId)
+        return [
+          ...(agent.state === 'running'
+            ? [
+                {
+                  key: `workflow:${agent.laneId}`,
+                  live: true,
+                  name: agent.label,
+                  cli: laneCli,
+                  source: { kind: 'workflow', workflow, agent } as const,
+                },
+              ]
+            : []),
+          ...(lane ? startedBelow(lane, agent.label) : []),
+        ]
+      }),
+    )
+    return liveAgentsForPill<LiveAgent>([
+      ...subagents.map((subagent): LiveAgent => ({
+        key: `chat:${subagent.id}`,
+        live: !subagentEnded(subagent.status),
+        name: subagent.name,
+        cli: subagent.cli,
+        source: { kind: 'chat', subagent },
+      })),
+      ...directAgentLanes(entries).map((lane): LiveAgent => ({
+        key: `lane:${lane.id}`,
+        live: lane.status === 'running',
+        name: laneName(lane),
+        cli: laneCli,
+        source: { kind: 'lane', lane },
+      })),
+      ...fromWorkflows,
+    ])
+  }, [subagents, entries, laneCli, workflows])
   const tasks = useMemo(() => deriveTaskList(entries, activeTurn), [entries, activeTurn])
-  const running = useMemo(() => runningPillOf(localServers, backgroundTasks), [localServers, backgroundTasks])
+  // A workflow has a pill of its own, so the Running pill leaves it out.
+  const running = useMemo(
+    () => runningPillOf(localServers, withoutWorkflowTasks(backgroundTasks, workflows)),
+    [localServers, backgroundTasks, workflows],
+  )
+  const workflow = useMemo(() => workflowPillOf(workflows), [workflows])
   const sortedPullRequests = useMemo(() => pullRequestsForPill(pullRequests), [pullRequests])
   const scheduledCount = scheduled?.messages.length ?? 0
   return useMemo(() => {
     const shown: Record<ChatStatusPillId, boolean> = {
       agents: agents.length > 0,
+      workflow: workflow !== null,
       tasks: tasksPillShows(tasks, goal),
       pr: sortedPullRequests.length > 0,
       running: running !== null,
@@ -198,11 +276,12 @@ export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
       agents,
       tasks,
       running,
+      workflow,
       pullRequests: sortedPullRequests,
       shown,
       saying: chatPillsSaying(shown),
     }
-  }, [input, agents, tasks, goal, running, sortedPullRequests, scheduledCount])
+  }, [input, agents, tasks, goal, running, workflow, sortedPullRequests, scheduledCount])
 }
 
 /** Up to three harness logos, sideways, the way stacks run (owner ruling 2026-11-30). */
@@ -293,16 +372,22 @@ function AgentsCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
             density="row"
             onClick={() => {
               if (agent.source.kind === 'chat') open?.({ kind: 'chat', agentId: agent.source.subagent.id })
+              else if (agent.source.kind === 'workflow')
+                open?.({ kind: 'lane', laneId: agent.source.agent.laneId, label: agent.name })
               else open?.({ kind: 'lane', laneId: agent.source.lane.id, label: agent.name })
             }}
           >
             <span className="flex shrink-0">
               {agent.cli ? <SubagentIcon cli={agent.cli} /> : <ToolKindGlyph kind="subagent" />}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[color:var(--text-strong)]">{agent.name}</span>
+            <span className="min-w-0 truncate text-[color:var(--text-strong)]">{agent.name}</span>
+            <AgentTag agent={agent} />
+            <span className="min-w-0 flex-1" />
             <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">
               {agent.source.kind === 'chat' ? (
                 <SubagentStatusWords subagent={agent.source.subagent} />
+              ) : agent.source.kind === 'workflow' ? (
+                (agent.source.agent.lastStep ?? workflowWords.state.running)
               ) : (
                 <LaneStatus lane={agent.source.lane} />
               )}
@@ -311,6 +396,27 @@ function AgentsCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** What started an agent, beside its name: its workflow, or the agent that started it. */
+function AgentTag({ agent }: { agent: LiveAgent }): JSX.Element | null {
+  const tag =
+    agent.source.kind === 'workflow'
+      ? (agent.source.workflow.name ?? workflowWords.workflow)
+      : agent.source.kind === 'lane' && agent.source.startedBy
+        ? words.startedBy(agent.source.startedBy)
+        : null
+  if (!tag) return null
+  return (
+    <span className="flex min-w-0 shrink items-center gap-1 rounded-[var(--radius-sm)] border border-[color:var(--border-default)] px-1.5 text-micro text-[color:var(--text-subtle)]">
+      {agent.source.kind === 'workflow' ? (
+        <span className="flex shrink-0" style={{ color: chatPillInk('workflow') }}>
+          <WorkflowGlyph className="icon-xs" />
+        </span>
+      ) : null}
+      <span className="truncate">{tag}</span>
+    </span>
   )
 }
 
@@ -515,6 +621,20 @@ function pillFace(
         tip: `${words.agentsWorking(facts.agents.length)} · ${names}`,
       }
     }
+    case 'workflow': {
+      const pill = facts.workflow!
+      const name = pill.workflow.name ?? workflowWords.workflow
+      return {
+        glyph: <WorkflowGlyph className="icon-sm" />,
+        label: workflowWords.workflow,
+        // With no agent list from the runtime there is nothing to count.
+        ...(pill.workflow.agentsReported
+          ? { count: pill.total > 0 ? `${pill.done}/${pill.total}` : workflowWords.running(pill.running) }
+          : {}),
+        name: workflowWords.pill(name, pill.done, pill.total, pill.running),
+        tip: pill.workflow.description ? `${name} · ${pill.workflow.description}` : name,
+      }
+    }
     case 'tasks': {
       const { tasks } = facts
       const goal = facts.input.goal
@@ -583,6 +703,9 @@ function cardHead(
   switch (id) {
     case 'agents':
       return { title: words.agentsWorking(facts.agents.length), sub: words.agentsSub, panel: true }
+    case 'workflow':
+      // Its pill opens the board, never a card.
+      return { title: workflowWords.workflow, panel: false }
     case 'tasks':
       return {
         title: facts.tasks ? (
@@ -769,7 +892,13 @@ export const ChatPillsRow = memo(function ChatPillsRow({
                 glyph={face.glyph}
                 label={face.label}
                 count={face.count}
-                onClick={() => toggle(id)}
+                onClick={() => {
+                  // The Workflow pill goes to the board, a page of its own.
+                  if (id === 'workflow' && facts.workflow) {
+                    setOpenId(null)
+                    facts.input.onOpenWorkflow?.(facts.workflow.workflow)
+                  } else toggle(id)
+                }}
               >
                 {face.body}
               </ChatPill>

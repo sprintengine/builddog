@@ -2,6 +2,21 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (workflows)
+
+- `ConversationProjection.workflows`: the workflows the chat's agent started,
+  each folded from its `workflow_updated` reports by `foldWorkflow`, so a
+  state never moves back on the same attempt, a retry keeps its phase, and a
+  workflow that ended (or whose process did, at `session_started`) has no
+  agent still queued or running. `workflowBoard`, `workflowPhaseMarks`,
+  `workflowSegments`, `workflowAgentLine`, `workflowPillOf`,
+  `liveWorkflowAgents`, `workflowOfLane` and `withoutWorkflowTasks` lay it out
+  as the board and the pills draw it. `CHAT_STATUS_PILLS` gains `workflow`,
+  after `agents`.
+- A Workflow call is no longer read as an agent lane because it has children:
+  its children are its agents' lanes, and `deriveConversationRows` leaves them
+  off the rows (they are opened from the board).
+
 ### Changed (contract)
 
 - A turn reads in the order it happened, on every client: what the agent said

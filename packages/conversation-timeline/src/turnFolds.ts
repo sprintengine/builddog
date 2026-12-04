@@ -20,7 +20,16 @@ import { stepWentWrong } from './stepOutcome.js'
  */
 export function stepShownToUser(tool: TranscriptToolEntry): boolean {
   if (tool.outputStatus === 'error') return false
-  return tool.name === 'GenerateImage' || isPluginOffer(tool) || isFileView(tool)
+  return tool.name === 'GenerateImage' || isPluginOffer(tool) || isFileView(tool) || isWorkflowCall(tool)
+}
+
+/**
+ * A workflow the agent started: one row that opens its board, never folded,
+ * and whose agents' steps are theirs rather than the turn's (a step that went
+ * wrong inside one is not the turn's failure).
+ */
+export function isWorkflowCall(tool: TranscriptToolEntry): boolean {
+  return tool.name === 'Workflow' && !tool.subagentLane
 }
 
 // The Studio MCP server's id (`STUDIO_MCP_SERVER_ID` in the app's

@@ -268,3 +268,29 @@ test("a working turn's newest thinking is the open box where it happened, and th
     'meta',
   ])
 })
+
+test("a workflow's agents are lanes to open, not cards under its call", () => {
+  const projection = projectConversation([
+    event('user_message', 1, { text: 'build', commandId: 'send-1' }),
+    event('turn_started', 2, { turnId: 't' }),
+    event('tool_started', 3, { toolUseId: 'toolu_flow', name: 'Workflow', turnId: 't' }),
+    event('tool_started', 4, {
+      toolUseId: 'workflow:task_1:0',
+      name: 'Agent',
+      kind: 'subagent',
+      subagentLane: true,
+      parentToolUseId: 'toolu_flow',
+      input: { description: 'item-a' },
+    }),
+    event('tool_started', 5, { toolUseId: 'toolu_read', name: 'Read', parentToolUseId: 'workflow:task_1:0' }),
+  ])
+  const rows = deriveConversationRows(projection)
+  assert.equal(
+    rows.rows.some((row) => row.kind === 'agent'),
+    false,
+  )
+  assert.deepEqual(
+    rows.lanes.map((lane) => [lane.id, lane.parentId, lane.task]),
+    [['workflow:task_1:0', 'toolu_flow', 'item-a']],
+  )
+})

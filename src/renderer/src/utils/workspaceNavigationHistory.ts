@@ -21,7 +21,17 @@
 import type { SidebarSection } from '../store/slices/settingsSlice'
 
 export type NavHistoryEntry = (
-  | { readonly kind: 'workspace'; readonly id: string }
+  | {
+      readonly kind: 'workspace'
+      readonly id: string
+      /**
+       * A workflow's board the chat shows in its place, and what was opened
+       * from it (`boardLocation` in agentChat/subagentViewStack.ts). The board
+       * is a stop of its own (owner, 2026-12-03), so Back from it returns to
+       * the chat; absent, the chat itself.
+       */
+      readonly view?: string
+    }
   | {
       readonly kind: 'surface'
       readonly id: string
@@ -70,9 +80,11 @@ export const WORKSPACE_NAVIGATION_HISTORY_CAP = 50
 /** Whether two entries are the same place: the same page and view, whatever the sidebar beside it. */
 export function sameNavLocation(a: NavHistoryEntry | null | undefined, b: NavHistoryEntry): boolean {
   if (!a || a.kind !== b.kind || a.id !== b.id) return false
-  // Two views of one door are two places; a door with no views compares as it
-  // always did (both sides carry `undefined`).
-  return a.kind !== 'surface' || a.view === (b as { view?: string }).view
+  // Two views of one door are two places, and so are a chat and a board in
+  // its place; anything with no views compares as it always did (both sides
+  // carry `undefined`).
+  if (a.kind === 'new-chat') return true
+  return a.view === (b as { view?: string }).view
 }
 
 /**

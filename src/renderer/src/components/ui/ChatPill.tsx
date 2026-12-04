@@ -15,7 +15,8 @@ import React, { useCallback, useLayoutEffect, useRef, type JSX } from 'react'
 
 import { FOCUS_RING_CLASS } from './tokens'
 
-export type ChatPillHue = 'agents' | 'tasks' | 'pr' | 'running' | 'scheduled' | 'mcp' | 'skills' | 'knowledge'
+export type ChatPillHue =
+  'agents' | 'workflow' | 'tasks' | 'pr' | 'running' | 'scheduled' | 'mcp' | 'skills' | 'knowledge'
 
 /** The hue's ink, for a glyph drawn in a pill's colour outside the pill (its card's rows). */
 export function chatPillInk(hue: ChatPillHue): string {

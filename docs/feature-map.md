@@ -73,6 +73,21 @@ untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the p
 `src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
 `mobile/src/features/conversations/chatMcp.regression.test.js`.
 
+**Workflows** (a Claude Code workflow the chat's agent ran: a sand Workflow pill while it runs, and its board in
+place of the chat, a stop on the window's history, with its phases, counts, time, tokens and Stop, then its agents
+queued, running and done; a card opens a pop-out whose agents open as chats; the Agents pill lists every live
+sub-agent, tagged with its workflow or with the agent that started it): what the SDK reports, read by
+`src/main/providers/claude-workflows.ts` (the `workflow_progress` list on the workflow's task frames, and each
+agent's transcript in the run's folder, as lanes under the Workflow call) and carried as `workflow_updated`. The
+merge, the board's columns and the pill are `packages/conversation-timeline/src/workflows.ts`, which the phone
+reads too. The desktop's board is `src/renderer/src/components/panels/agentChat/workflowBoard.tsx`, opened through
+`subagentViewStack.ts` (`boardLocation` for the history); the phone's is
+`mobile/src/features/conversations/ConversationWorkflowScreen.tsx`. Tests:
+`src/main/providers/claude-workflows.test.ts`, `claude-agent-provider-workflows.test.ts`,
+`packages/conversation-timeline/test/workflows.test.ts`, `src/renderer/src/components/panels/agentChat/workflowBoard.test.tsx`,
+`src/renderer/src/components/workspace/windowNavigationBoard.test.ts`,
+`mobile/src/features/conversations/chatPills.regression.test.js`.
+
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code

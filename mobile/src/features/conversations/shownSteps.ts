@@ -23,7 +23,7 @@ export type ShownCards = {
 };
 
 /** Which card a step is drawn as here, or null for its ordinary step. */
-export type ShownCard = "file-view" | "plugin-offer";
+export type ShownCard = "file-view" | "plugin-offer" | "workflow";
 
 /**
  * The card a step is drawn as. A call that failed is its step, as on the
@@ -34,6 +34,8 @@ export type ShownCard = "file-view" | "plugin-offer";
 export function shownCard(tool: Pick<RowTool, "name" | "serverName" | "status">, cards: ShownCards): ShownCard | null {
   if (tool.status === "error") return null;
   if (isPluginOffer(tool)) return "plugin-offer";
+  // A workflow the agent started: one row that opens its board.
+  if (tool.name === "Workflow") return "workflow";
   if (cards.fileViews && isFileView(tool)) return "file-view";
   return null;
 }

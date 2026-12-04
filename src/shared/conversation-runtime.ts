@@ -48,6 +48,11 @@ export type {
   ConversationTurnCompletedPayload,
   ConversationTurnRetryingPayload,
   ConversationTurnUsage,
+  ConversationWorkflow,
+  ConversationWorkflowAgent,
+  ConversationWorkflowAgentState,
+  ConversationWorkflowPhase,
+  ConversationWorkflowStatus,
 } from '../../packages/conversation-protocol/src/public'
 // Who a `user_message` came from when it was not the person (`origin`).
 export {

@@ -416,6 +416,9 @@ export function deriveConversationRows(
       toolGroup = { kind: 'tools', id: `tools:${tool.id}`, tools: [step], turn }
       rows.push(toolGroup)
     }
+    // A workflow's agents are read on its board, not laid out under its call:
+    // a workflow of twenty agents would otherwise be twenty cards here.
+    if (tool.name === 'Workflow') return
     // Calls nested under a call that is not an agent are its turn's steps.
     for (const child of tool.children ?? []) placeStep(child, turn)
   }

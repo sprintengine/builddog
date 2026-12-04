@@ -215,6 +215,28 @@ export function KnowledgeGlyph({ className }: GlyphProps): React.JSX.Element {
 }
 
 /**
+ * Two steps joined into a third: a workflow, a script that runs agents in
+ * phases. The Workflow pill, the conversation's Workflow row and the board's
+ * header, in the workflow's sand. `glyphs/workflow.svg`.
+ */
+export function WorkflowGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
+      <rect x="2" y="2.6" width="4" height="3.4" rx="0.9" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="10" y="2.6" width="4" height="3.4" rx="0.9" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="6" y="10" width="4" height="3.4" rx="0.9" stroke="currentColor" strokeWidth="1.3" />
+      <path
+        d="M6 4.3h4M12 6v1.6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6M8 8.6V10"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
  * A bound book with a bookmark: a repository. A knowledge base kept as a
  * GitHub repository. `glyphs/repository.svg`.
  */

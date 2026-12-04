@@ -62,6 +62,7 @@ import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
 import { CompactionDivider, HandoffDivider, TurnMeta } from './turnMeta'
 import { CommandOutputRow } from './commandOutputRow'
 import { ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
 import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './forkFromHere'
@@ -893,6 +894,10 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
   )
 }, sameSteps)
 export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool: TranscriptToolEntry }) {
+  // A workflow is one row that opens its board; its agents' lanes are read
+  // there, not under the call.
+  if (tool.name === 'Workflow' && !tool.subagentLane)
+    return <WorkflowRow tool={tool} fallback={<ToolRow tool={tool} />} />
   if (tool.subagentLane) return <SubagentLane tool={tool} />
   if (isSubagentStart(tool)) return <SubagentStartRow tool={tool} />
   // A plugin the agent offered is a card for the person, not a step of its

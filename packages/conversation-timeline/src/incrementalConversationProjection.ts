@@ -1,3 +1,4 @@
+import { foldWorkflow, readWorkflow } from './workflows.js'
 import type { ConversationEvent } from './protocol.js'
 import { isBackgroundLaunchAck, readSubagentStatus } from './subagents.js'
 import { applyPromptCacheEvent } from './promptCache.js'
@@ -220,6 +221,7 @@ function reconcileProjection(previous: ConversationProjection, next: Conversatio
     backgroundTasks: sameValue(previous.backgroundTasks, next.backgroundTasks, -1)
       ? previous.backgroundTasks
       : next.backgroundTasks,
+    workflows: sameValue(previous.workflows, next.workflows, -1) ? previous.workflows : next.workflows,
     goal: sameValue(previous.goal, next.goal) ? previous.goal : next.goal,
     promptCache: sameValue(previous.promptCache, next.promptCache) ? previous.promptCache : next.promptCache,
   }
@@ -383,6 +385,13 @@ function fastProjection(
   event: ConversationEvent,
   batch: Batch | null,
 ): ConversationProjection | null {
+  // A workflow's report changes the workflow and nothing else: it is folded
+  // here rather than by refolding the whole log every few seconds it runs.
+  if (event.type === 'workflow_updated') {
+    const workflow = readWorkflow(event.payload)
+    if (!workflow) return state.projection
+    return { ...state.projection, workflows: foldWorkflow(state.projection.workflows, workflow) }
+  }
   const turnId = readString(event.payload, 'turnId')
   // A notice rides on whichever event followed it; only the fold reads it.
   if (readString(event.payload, 'notice')) return null
@@ -515,6 +524,7 @@ const FAST_TYPES: ReadonlySet<string> = new Set([
   'subagent_status',
   'subagent_message',
   'usage_updated',
+  'workflow_updated',
 ])
 function mayApplyFast(event: ConversationEvent): boolean {
   return FAST_TYPES.has(event.type)
