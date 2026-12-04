@@ -87,9 +87,49 @@ export function messageCarriesUploads(message: ChatActionMessage): boolean {
   return !!(entry.attachments?.length || entry.storedAttachments?.length || entry.files?.length);
 }
 
-/** A message's text for its row: its first line, the whole of it read out. */
+/**
+ * What tapping a message on Fork from… or Rewind to… does: the page's own
+ * action, or, for a message with pictures or files, an explanation that the
+ * desktop does this one (the phone would give it back without them).
+ */
+export function messagePressAction(
+  message: ChatActionMessage,
+  page: "fork" | "rewind",
+): "explain" | "fork" | "rewind" {
+  return messageCarriesUploads(message) ? "explain" : page;
+}
+
+/** A message's words for its row: on one line, its spacing collapsed, the row clamping it to two. */
 export function messageRowText(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return "…";
-  return trimmed.split("\n", 1)[0]!;
+  const collapsed = text.replace(/\s+/gu, " ").trim();
+  return collapsed || "…";
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Calendar days between two instants in local time; rounded, as a day across a clock change is 23 or 25 hours. */
+function calendarDaysBetween(earlier: number, later: number): number {
+  const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+  return Math.round((midnight(later) - midnight(earlier)) / DAY_MS);
+}
+
+/**
+ * When a message was sent, worded as the desktop's Fork from… and Rewind to…
+ * word it: the clock alone today, "Yesterday" and then the weekday within the
+ * week, and the date past that, with the year once it is not this one.
+ * `yesterday` is the word, from the copy file.
+ */
+export function messageTimeLabel(createdAt: number | undefined, now: number, yesterday: string): string {
+  if (createdAt === undefined || !Number.isFinite(createdAt)) return "";
+  const clock = new Date(createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const days = calendarDaysBetween(createdAt, now);
+  if (days === 0) return clock;
+  if (days === 1) return `${yesterday} ${clock}`;
+  if (days > 1 && days < 7) return `${new Date(createdAt).toLocaleDateString([], { weekday: "short" })} ${clock}`;
+  const sameYear = new Date(createdAt).getFullYear() === new Date(now).getFullYear();
+  const day = new Date(createdAt).toLocaleDateString(
+    [],
+    sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" },
+  );
+  return `${day}, ${clock}`;
 }
