@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { copy } from '../../../shared/copy'
 
 import type {
   ContainerCreateRequest,
@@ -70,6 +71,8 @@ export type ContainerMachinesDeps = {
   loginsVolume?: string
   /** "this Mac", or an SSH machine's label. */
   hostLabel(host: ContainerHost): string
+  /** Whether this build has the server a container runs; false in a checkout that skipped the server build. */
+  hasServer?(): boolean
   log?(message: string): void
   now?(): number
   timing?: Partial<typeof TIMING>
@@ -98,6 +101,7 @@ const lastLine = (result: HostResult): string =>
 export class ContainerMachines {
   private readonly timing: typeof TIMING
   private readonly log: (message: string) => void
+  private toldNoServer = false
 
   constructor(private readonly deps: ContainerMachinesDeps) {
     this.timing = { ...TIMING, ...deps.timing }
@@ -130,6 +134,24 @@ export class ContainerMachines {
    * and what is in it, or why that image cannot be worked out.
    */
   async status(host: ContainerHost, context: string | null = null): Promise<DockerStatus> {
+    const status = await this.dockerStatus(host, context)
+    return this.serverMissing() ? { ...status, noServer: true } : status
+  }
+
+  /**
+   * Whether this build lacks the server a container runs. How to fix that is
+   * a developer's, so it goes to the log once, never into a window.
+   */
+  private serverMissing(): boolean {
+    if (this.deps.hasServer?.() ?? true) return false
+    if (!this.toldNoServer) {
+      this.toldNoServer = true
+      this.log('This build has no server to install in a container (run npm run build:server:wsl in a checkout).')
+    }
+    return true
+  }
+
+  private async dockerStatus(host: ContainerHost, context: string | null): Promise<DockerStatus> {
     const where = this.deps.hostLabel(host)
     const planned = await this.plannedImage()
     const plan = planned.ok
@@ -205,6 +227,7 @@ export class ContainerMachines {
         ok: false,
         message: `${request.clone.trim()} is not a repository address. Use https://…, git@host:owner/repo, or owner/repo for GitHub.`,
       }
+    if (this.serverMissing()) return { ok: false, message: copy.server.noServerInBuild.container }
     const planned = await this.plannedImage()
     if (!planned.ok) return { ok: false, message: planned.message }
     const image = planned.image

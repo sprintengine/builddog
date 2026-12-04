@@ -10,16 +10,18 @@ import {
   PrimaryButton,
   SegmentedControl,
   Select,
+  Tooltip,
   useConfirmDialog,
   WorkingMark,
 } from '../ui'
+import { publishDiagnosticSync } from '../../utils/diagnostics'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
 // Containers in Settings › Machines and New chat (docs/design/container-chats.md).
 // A container is a machine: its row is the machine list's, as an SSH
 // machine's is. What is a container's own is here: New container (where it
-// runs, Docker there in words, its name, a repository to clone), and a
+// runs, Docker there in a word, its name, a repository to clone), and a
 // container's detail (where it runs, a clone, Delete, which first says what
 // exists only in it).
 
@@ -37,7 +39,6 @@ export type ContainerApi = Pick<
 >
 
 const MUTED = 'text-body leading-5 text-[color:var(--text-muted)]'
-const COMPACT_MUTED = 'text-meta leading-snug text-[color:var(--text-muted)]'
 const COMPACT_LABEL = 'w-14 shrink-0 text-meta font-medium text-[color:var(--text-subtle)]'
 const FIELD = 'w-60 max-w-full'
 
@@ -68,30 +69,50 @@ function hostOf(value: string): ContainerHost {
   return value === 'local' ? { kind: 'local' } : { kind: 'ssh', machine: value.slice('ssh:'.length) }
 }
 
-/** The agents an image has, each with its version, and the ones set up in Studio it cannot have. */
-function ImageAgents({ plan, compact }: { plan: ContainerImagePlan; compact: boolean }): React.JSX.Element {
-  const muted = compact ? COMPACT_MUTED : MUTED
+/**
+ * Docker on the host in one quiet word beside where it runs: "Colima" or
+ * "Docker" while it answers, else what is wrong ("Stopped", "No Docker").
+ * The full sentence, with its version, is the word's tooltip.
+ */
+export function dockerWord(status: DockerStatus): string {
+  const words = copy.settings.containerMachinesSection.dockerWord
+  if (status.state !== 'ready') return words[status.state]
+  return status.context === 'colima' || status.context?.startsWith('colima-') ? words.colima : words.docker
+}
+
+/**
+ * Why Make container is off, for its tooltip; null when it can be pressed.
+ * Docker's own sentence when it does not answer, so the reason is never a
+ * guess.
+ */
+export function whyNotMake(status: DockerStatus | null, label: string): string | null {
+  const words = copy.settings.containerMachinesSection
+  if (!status) return words.lookingForDocker
+  if (status.noServer) return copy.server.noServerInBuild.container
+  if (status.state !== 'ready') return status.words
+  if (status.imageProblem) return status.imageProblem
+  if (!label.trim()) return words.giveItAName
+  return null
+}
+
+/** A failure in one line, as the form shows it; the whole of it goes to the log. */
+export function firstLine(message: string): string {
   return (
-    <div data-container-agents="true" className="space-y-1">
-      <p className={muted}>
-        {plan.agents.length > 0
-          ? `Agents: ${plan.agents.map((agent) => `${agent.name} (${agent.version})`).join(', ')}, and the GitHub CLI.`
-          : 'No agent is set up in BuildDog, so a container gets only git and the GitHub CLI. Set one up in Settings › Agents.'}
-      </p>
-      {plan.refused.map((each) => (
-        <p key={each.cli} className={muted}>
-          {each.why}
-        </p>
-      ))}
-    </div>
+    message
+      .split('\n')
+      .find((line) => line.trim())
+      ?.trim() ?? message
   )
 }
 
 /**
- * New container: where it runs, Docker there in words (with Start Colima
- * where Colima is stopped), its name and a repository to clone into it.
- * Making one can take minutes (the first image build on a machine), and the
- * new machine's row says each step while it does.
+ * New container: where it runs, with Docker there in a word, its name and a
+ * repository to clone into it, and Make container (owner, 2026-12-04: "just
+ * Runs on and the selector, name and the box, clone and the box"). What Docker
+ * says in full is the word's tooltip, why Make container is off is the
+ * button's, and a failure is one line with the whole of it in the log. Making
+ * one can take minutes (the first image build on a machine), and the new
+ * machine's row says each step while it does.
  */
 export function NewContainerForm({
   api,
@@ -115,6 +136,7 @@ export function NewContainerForm({
    */
   compact?: boolean
 }): React.JSX.Element {
+  const words = copy.settings.containerMachinesSection
   const hosts = containerHosts(machines)
   const nameId = useId()
   const cloneId = useId()
@@ -127,13 +149,8 @@ export function NewContainerForm({
   const [clone, setClone] = useState('')
   const [making, setMaking] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [note, setNote] = useState<string | null>(null)
   // Asked again after a container is made: its image is built there now.
   const [asked, setAsked] = useState(0)
-  const where =
-    hostValue === 'local'
-      ? thisComputerWords()
-      : (hosts.find((each) => each.value === hostValue)?.label ?? thisComputerWords())
 
   useEffect(() => {
     let cancelled = false
@@ -147,7 +164,7 @@ export function NewContainerForm({
         if (!cancelled)
           setStatus({
             state: 'unreachable',
-            words: error instanceof Error ? error.message : 'Docker could not be asked.',
+            words: error instanceof Error ? error.message : String(error),
             imageReady: false,
             canStart: null,
           })
@@ -166,24 +183,34 @@ export function NewContainerForm({
     }
   }
 
+  // One line on the form; the whole of it, with where and what, in the log.
+  const failed = (message: string) => {
+    setProblem(firstLine(message))
+    publishDiagnosticSync({ level: 'warning', source: 'workspace', title: words.makeContainer, message })
+  }
+
   const make = async () => {
     setMaking(true)
     setProblem(null)
-    setNote(null)
     try {
       const made = await api.containerCreate({ host: hostOf(hostValue), label, clone: clone.trim() || null })
       if (!made.ok) {
-        setProblem(made.message)
+        failed(made.message)
         return
       }
-      if (made.cloneFailed) setNote(`${label.trim()} is made, but the clone did not work: ${made.cloneFailed}`)
       const madeLabel = label.trim()
+      // Made all the same: the line says so, and the log says why the clone did not work.
+      if (made.cloneFailed) {
+        const said = copy.workspace.agentComposer.containerMenu.cloneFailed(madeLabel)
+        setProblem(said)
+        publishDiagnosticSync({ level: 'warning', source: 'workspace', title: said, message: made.cloneFailed })
+      }
       setLabel('')
       setClone('')
       setAsked((count) => count + 1)
       onMade?.({ id: made.id, label: madeLabel, folder: made.folder, cloneFailed: made.cloneFailed ?? null })
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      failed(error instanceof Error ? error.message : String(error))
     } finally {
       setMaking(false)
     }
@@ -193,9 +220,8 @@ export function NewContainerForm({
   const step = making
     ? machines.find((machine) => machine.container && machine.label === label.trim() && machine.working)?.stateText
     : null
-  const dockerWords = starting ? `Starting Colima on ${where}…` : (status?.words ?? `Looking for Docker on ${where}…`)
-
-  const canMake = !making && status?.state === 'ready' && Boolean(label.trim()) && !status.imageProblem
+  const offBecause = making ? null : whyNotMake(status, label)
+  const canMake = !making && offBecause === null
   // Enter in either field makes the container once it can be made, as the
   // button would. The Enter that confirms composed text is the input
   // method's, not a submit.
@@ -207,14 +233,12 @@ export function NewContainerForm({
 
   const hostControl =
     hosts.length === 0 ? (
-      <span className={compact ? 'text-meta text-[color:var(--text-muted)]' : MUTED}>
-        {copy.settings.containerMachinesSection.addAnSSHMachineWith}
-      </span>
+      <span className={compact ? 'text-meta text-[color:var(--text-muted)]' : MUTED}>{words.addAnSSHMachineWith}</span>
     ) : compact && hosts.length <= 2 ? (
       // Two places at most fit the menu's width as segments, the way the
       // custom schedule's repeat does; more than that is a dropdown.
       <SegmentedControl
-        ariaLabel={copy.settings.containerMachinesSection.whereTheContainerRuns}
+        ariaLabel={words.whereTheContainerRuns}
         size="sm"
         items={hosts.map((host) => ({ ...host, disabled: making }))}
         value={hostValue}
@@ -223,37 +247,40 @@ export function NewContainerForm({
       />
     ) : (
       <Select
-        ariaLabel={copy.settings.containerMachinesSection.whereTheContainerRuns}
+        ariaLabel={words.whereTheContainerRuns}
         items={hosts}
         value={hostValue}
         onChange={(value) => setHostValue(value)}
         disabled={making}
       />
     )
-  const docker = (
-    <span
-      data-container-docker={status?.state ?? 'checking'}
-      className={compact ? 'flex flex-col items-start gap-1.5' : 'flex flex-col items-end gap-1.5'}
-    >
-      <span
-        className={`inline-flex items-center gap-1.5 text-[color:var(--text-muted)] ${compact ? 'text-meta' : 'text-body'}`}
-      >
-        {!status || starting ? (
-          <WorkingMark
-            label={
-              starting
-                ? copy.settings.containerMachinesSection.startingColima
-                : copy.settings.containerMachinesSection.lookingForDocker
-            }
-          />
-        ) : null}
-        <span>{dockerWords}</span>
-      </span>
-      {status?.canStart === 'colima' && !starting ? (
+  // Docker there, beside where it runs: the working mark while it is asked,
+  // Start Colima where Colima is stopped, else one word with the sentence as
+  // its tooltip.
+  const docker =
+    hosts.length === 0 ? null : !status || starting ? (
+      <WorkingMark label={starting ? words.startingColima : words.lookingForDocker} />
+    ) : status.canStart === 'colima' ? (
+      <Tooltip content={status.words} multiline>
         <OutlineButton size="xs" data-menu-item={compact ? 'true' : undefined} onClick={() => void startDocker()}>
-          {copy.settings.containerMachinesSection.startColima}
+          {words.startColima}
         </OutlineButton>
-      ) : null}
+      </Tooltip>
+    ) : (
+      <Tooltip content={status.words} multiline>
+        <span
+          tabIndex={0}
+          data-container-docker={status.state}
+          className={`shrink-0 text-meta ${status.state === 'ready' ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--tone-warn)]'}`}
+        >
+          {dockerWord(status)}
+        </span>
+      </Tooltip>
+    )
+  const runsOn = (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="min-w-0">{hostControl}</span>
+      {docker}
     </span>
   )
   const nameField = (
@@ -279,7 +306,7 @@ export function NewContainerForm({
       value={clone}
       onChange={(event) => setClone(event.target.value)}
       onKeyDown={makeOnEnter}
-      placeholder={copy.settings.containerMachinesSection.ownerRepoOrAddress}
+      placeholder={words.ownerRepoOrAddress}
       size={compact ? 'sm' : 'md'}
       variant="well"
       fullWidth={compact}
@@ -288,32 +315,55 @@ export function NewContainerForm({
       {...(compact ? { 'data-menu-item': 'true' } : {})}
     />
   )
-  const notes = (
-    <>
-      {status?.image ? <ImageAgents plan={status.image} compact={compact} /> : null}
-      {status?.imageProblem ? <InlineNotice tone="warn" title={status.imageProblem} /> : null}
-      {status?.state === 'ready' && !status.imageReady ? (
-        <p className={compact ? COMPACT_MUTED : MUTED}>
-          {copy.settings.containerMachinesSection.theFirstContainerOn}
-          {where}
-          {copy.settings.containerMachinesSection.buildsStudioSImageWhich}
-        </p>
-      ) : null}
-      {problem ? <InlineNotice tone="warn" title={problem} /> : null}
-      {note ? <InlineNotice tone="warn" title={note} /> : null}
-    </>
-  )
-  const progress = making ? (
+  // The one line under the fields: the step while it is being made, or what went wrong.
+  const said = making ? (
     <span className="inline-flex min-w-0 items-center gap-1.5 text-meta text-[color:var(--text-muted)]">
-      <WorkingMark label={copy.settings.containerMachinesSection.makingTheContainer} />
-      <span className="min-w-0 truncate">{step ?? `Making the container on ${where}…`}</span>
+      <WorkingMark label={words.makingTheContainer} />
+      <span className="min-w-0 truncate">{step ?? words.makingTheContainer}</span>
+    </span>
+  ) : problem ? (
+    // One line of what went wrong, wrapped rather than cut, so how to fix it is never lost.
+    <span
+      role="alert"
+      data-container-problem=""
+      className="line-clamp-3 min-w-0 break-words text-meta text-[color:var(--tone-error)]"
+    >
+      {problem}
     </span>
   ) : null
+  // A disabled button hears no pointer, so the tooltip that says why it is off
+  // listens on a span around it, and the button lets the pointer through.
+  const makeButton = (
+    <Tooltip content={offBecause ?? ''} suppressed={offBecause === null} multiline>
+      {/* Focusable while it is off, so the keyboard reaches the reason too. */}
+      <span className="inline-flex" data-container-make="" tabIndex={offBecause === null ? undefined : 0}>
+        {compact ? (
+          <PrimaryButton
+            size="sm"
+            disabled={!canMake}
+            data-menu-item="true"
+            className="disabled:pointer-events-none"
+            onClick={() => void make()}
+          >
+            {words.makeContainer}
+          </PrimaryButton>
+        ) : (
+          <OutlineButton
+            size="sm"
+            disabled={!canMake}
+            className="disabled:pointer-events-none"
+            onClick={() => void make()}
+          >
+            {words.makeContainer}
+          </OutlineButton>
+        )}
+      </span>
+    </Tooltip>
+  )
 
   if (compact) {
     // A page of a sliding menu: the menu's width, so each label sits in a
-    // narrow column beside its field, Docker's state is said under where it
-    // runs, and the one button is the page's commit.
+    // narrow column beside its field, and the one button is the page's commit.
     const field = (name: string, control: React.ReactNode, htmlFor?: string) => (
       <div className="flex items-center gap-3">
         {htmlFor ? (
@@ -328,16 +378,12 @@ export function NewContainerForm({
     )
     return (
       <div data-new-container="true" className="flex flex-col gap-2">
-        {field(copy.settings.containerMachinesSection.runsOn, hostControl)}
-        <div className="pl-[68px]">{docker}</div>
-        {field(copy.settings.containerMachinesSection.name, nameField, nameId)}
-        {field(copy.settings.containerMachinesSection.clone, cloneField, cloneId)}
-        {notes}
-        <div className="flex items-center justify-end gap-2">
-          {progress}
-          <PrimaryButton size="sm" disabled={!canMake} data-menu-item="true" onClick={() => void make()}>
-            {copy.settings.containerMachinesSection.makeContainer}
-          </PrimaryButton>
+        {field(words.runsOn, runsOn)}
+        {field(words.name, nameField, nameId)}
+        {field(words.clone, cloneField, cloneId)}
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          {said ? <span className="flex min-w-0 flex-1">{said}</span> : null}
+          {makeButton}
         </div>
       </div>
     )
@@ -346,21 +392,17 @@ export function NewContainerForm({
   return (
     <div data-new-container="true" className="space-y-3">
       <div className="divide-y divide-[color:var(--border-subtle)]">
-        <SettingsRow label={copy.settings.containerMachinesSection.runsOn}>{hostControl}</SettingsRow>
-        <SettingsRow label={copy.settings.containerMachinesSection.docker}>{docker}</SettingsRow>
-        <SettingsRow label={copy.settings.containerMachinesSection.name} htmlFor={nameId}>
+        <SettingsRow label={words.runsOn}>{runsOn}</SettingsRow>
+        <SettingsRow label={words.name} htmlFor={nameId}>
           {nameField}
         </SettingsRow>
-        <SettingsRow label={copy.settings.containerMachinesSection.clone} htmlFor={cloneId}>
+        <SettingsRow label={words.clone} htmlFor={cloneId}>
           {cloneField}
         </SettingsRow>
       </div>
-      {notes}
-      <div className="flex items-center gap-2">
-        <OutlineButton size="sm" disabled={!canMake} onClick={() => void make()}>
-          {copy.settings.containerMachinesSection.makeContainer}
-        </OutlineButton>
-        {progress}
+      <div className="flex min-w-0 items-center gap-2">
+        {makeButton}
+        {said}
       </div>
     </div>
   )

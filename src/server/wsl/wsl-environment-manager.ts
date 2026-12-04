@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
+import { copy } from '../../shared/copy'
 import type { Duplex, Readable } from 'node:stream'
 
 import type { WslListing } from '../../main/hosts/wsl-distro'
@@ -758,11 +759,12 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     try {
       await checkDistro(handle.distro)
       const payload = deps.payload()
-      if (!payload)
-        throw new WslSetupError(
-          "Couldn't set up WSL: this build shipped without the BuildDog server for WSL (run npm run build:server:wsl in a checkout).",
-          { fatal: true, code: 'install' },
-        )
+      if (!payload) {
+        // A developer's fix (a checkout that skipped the server build): the
+        // person reads one line, and the log keeps how to fix it.
+        log(`${handle.distro}: this build has no BuildDog server for WSL (run npm run build:server:wsl in a checkout).`)
+        throw new WslSetupError(copy.server.noServerInBuild.wsl, { fatal: true, code: 'install' })
+      }
       const token = `seown_${randomBytes(32).toString('base64url')}`
       handle.token = token
       const server = await startWslServer({

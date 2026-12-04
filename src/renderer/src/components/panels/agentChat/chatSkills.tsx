@@ -379,8 +379,16 @@ export function ChatSkillsCard({
             {card.groups.map((group) => {
               const title = group.title ?? ownTitle
               return (
-                <div key={group.key} role="group" aria-label={title}>
-                  <div className="px-2 pb-0.5 pt-1.5 text-micro text-[color:var(--text-subtle)]">{title}</div>
+                <div
+                  key={group.key}
+                  role="group"
+                  aria-label={title}
+                  className={card.groups.length > 1 ? undefined : 'pt-1.5'}
+                >
+                  {/* A group's name tells a plugin's skills from your own; one group alone needs none. */}
+                  {card.groups.length > 1 ? (
+                    <div className="px-2 pb-0.5 pt-1.5 text-micro text-[color:var(--text-subtle)]">{title}</div>
+                  ) : null}
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-1">
                     {group.skills.map((skill) => {
                       const index = flat.indexOf(skill)

@@ -30,6 +30,11 @@ export type DockerStatus = {
   image?: ContainerImagePlan
   /** Why that image cannot be worked out now (which agents are set up could not be told), in words. */
   imageProblem?: string
+  /**
+   * This build has no server to put in a container (a checkout that skipped
+   * the server build), so none can be made; the log says how to fix it.
+   */
+  noServer?: true
 }
 
 /** One agent in a container's image: its name and its version in words. */

@@ -39,10 +39,10 @@ import {
   RewindChatGlyph,
   RowButton,
   SlidingMenuRow,
+  Tooltip,
   type SlidingMenuPage,
 } from '../../ui'
 import { TerminalPromptGlyph } from '../../ui/CodeBlockGlyphs'
-import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { showToast } from '../../../store/toastStore'
 import type { ComposerPlusMenuSection } from '../../workspace/agentComposer/ComposerPlusMenu'
 import { useEditFromHere, type EditFromHereDraft } from './editFromHere'
@@ -118,7 +118,6 @@ function ThisChatRows({ model, close }: { model: ChatActionsModel; close: () => 
   const waiting = model.running ? words.afterThisTurn : undefined
   return (
     <div role="group" aria-label={words.thisChat} data-chat-actions-menu="">
-      <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>{words.thisChat}</div>
       {has('compact') ? (
         <MenuItem
           icon={GLYPH.compact(ROW_GLYPH)}
@@ -371,7 +370,6 @@ export function ChatActionsCard({
             {words.actions}
           </span>
         }
-        sub={words.actionsSub}
         closeLabel={words.close}
         onClose={() => onClose(true)}
         className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
@@ -386,45 +384,45 @@ export function ChatActionsCard({
               const disabled = waits || (id === 'compact' && model.compactDisabled)
               return (
                 <li key={id}>
-                  <RowButton
-                    density="row"
-                    data-chat-action-row={id}
-                    disabled={disabled}
-                    className="items-start"
-                    onClick={() => run(id)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-                      event.preventDefault()
-                      const rows = Array.from(
-                        rootRef.current?.querySelectorAll<HTMLElement>('[data-chat-action-row]:not([disabled])') ?? [],
-                      )
-                      const at = rows.indexOf(event.currentTarget)
-                      const next = rows[(at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]
-                      next?.focus()
-                    }}
-                  >
-                    <span className="mt-0.5 flex shrink-0 text-[color:var(--text-muted)]">{GLYPH[id]('icon-sm')}</span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="flex items-baseline gap-2">
-                        <span className="min-w-0 flex-1 truncate text-[color:var(--text-strong)]">
-                          {words.name[id]}
+                  {/* What it does is the row's tooltip: the name says enough to pick it. */}
+                  <Tooltip content={words.description[id]} placement="left" multiline wrapperClassName="flex w-full">
+                    <RowButton
+                      density="row"
+                      data-chat-action-row={id}
+                      disabled={disabled}
+                      onClick={() => run(id)}
+                      onKeyDown={(event) => {
+                        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+                        event.preventDefault()
+                        const rows = Array.from(
+                          rootRef.current?.querySelectorAll<HTMLElement>('[data-chat-action-row]:not([disabled])') ??
+                            [],
+                        )
+                        const at = rows.indexOf(event.currentTarget)
+                        const next = rows[(at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]
+                        next?.focus()
+                      }}
+                    >
+                      <span className="flex shrink-0 text-[color:var(--text-muted)]">{GLYPH[id]('icon-sm')}</span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="flex items-baseline gap-2">
+                          <span className="min-w-0 flex-1 truncate text-[color:var(--text-strong)]">
+                            {words.name[id]}
+                          </span>
+                          {id === 'compact' && model.contextPercent !== null && !waits ? (
+                            <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-subtle)]">
+                              {words.contextUsed(model.contextPercent)}
+                            </span>
+                          ) : null}
+                          {waits ? (
+                            <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">
+                              {words.afterThisTurn}
+                            </span>
+                          ) : null}
                         </span>
-                        {id === 'compact' && model.contextPercent !== null && !waits ? (
-                          <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-subtle)]">
-                            {words.contextUsed(model.contextPercent)}
-                          </span>
-                        ) : null}
-                        {waits ? (
-                          <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">
-                            {words.afterThisTurn}
-                          </span>
-                        ) : null}
                       </span>
-                      <span className="text-meta leading-snug text-[color:var(--text-muted)]">
-                        {words.description[id]}
-                      </span>
-                    </span>
-                  </RowButton>
+                    </RowButton>
+                  </Tooltip>
                 </li>
               )
             })}

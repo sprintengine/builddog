@@ -6,7 +6,13 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { ContainerUnpushed } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { ConfirmDialogProvider } from '../ui'
-import { ContainerMachineDetail, type ContainerApi } from './ContainerMachinesSection'
+import {
+  ContainerMachineDetail,
+  firstLine,
+  NewContainerForm,
+  whyNotMake,
+  type ContainerApi,
+} from './ContainerMachinesSection'
 
 let root: Root
 let host: HTMLDivElement
@@ -288,4 +294,98 @@ test('a container on an older image offers Rebuild, and each of its agents and G
     ['rebuild', '0123456789abcdef'],
   ])
   expect(host.textContent).toContain('sandbox is made again on the new image, with its repositories and logins.')
+})
+
+// New container shows Runs on, Name, Clone and Make container, and nothing
+// else (owner, 2026-12-04): Docker is one word beside where it runs, with its
+// sentence in a tooltip; no agent list, no paragraph, no developer instruction.
+async function renderNewContainer(status: Record<string, unknown>, create?: () => Promise<unknown>) {
+  const newApi = {
+    ...api,
+    containerDockerStatus: async () => ({ imageReady: true, canStart: null, ...status }),
+    ...(create ? { containerCreate: create } : {}),
+  } as unknown as ContainerApi
+  await act(async () => root.render(<NewContainerForm compact api={newApi} machines={[]} />))
+  await flush()
+  return host.querySelector<HTMLElement>('[data-new-container="true"]')!
+}
+
+async function typeName(name: string) {
+  const field = host.querySelector<HTMLInputElement>('input')!
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(field, name)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+test('New container is Runs on, Name, Clone and Make container, with Docker in one word', async () => {
+  const form = await renderNewContainer({
+    state: 'ready',
+    words: 'Docker 29.2.1 is running on this Mac (Colima).',
+    context: 'colima',
+    image: {
+      tag: 'sprintengine-studio-agent:0123456789ab',
+      agents: [{ cli: 'codex', name: 'Codex', version: '0.169.0' }],
+      refused: [],
+    },
+  })
+  const labels = [...form.querySelectorAll('label, span.w-14')].map((each) => each.textContent)
+  expect(labels).toEqual(['Runs on', 'Name', 'Clone'])
+  expect(form.querySelector('[data-container-docker]')?.textContent).toBe('Colima')
+  // The version, the sentence and the agents are nowhere on the page.
+  expect(form.textContent).not.toContain('29.2.1')
+  expect(form.textContent).not.toContain('Codex')
+  expect(form.textContent).not.toContain('a few minutes')
+  expect(button('Make container')?.disabled).toBe(true)
+  await typeName('sandbox')
+  expect(button('Make container')?.disabled).toBe(false)
+})
+
+test('a build without the server says so in its tooltip, and Make container stays off', async () => {
+  const form = await renderNewContainer({
+    state: 'ready',
+    words: 'Docker 29.2.1 is running on this Mac.',
+    noServer: true,
+  })
+  await typeName('sandbox')
+  expect(button('Make container')?.disabled).toBe(true)
+  expect(form.textContent).not.toContain('npm run')
+  expect(whyNotMake({ state: 'ready', words: '', imageReady: true, canStart: null, noServer: true }, 'sandbox')).toBe(
+    "This build of BuildDog can't make containers.",
+  )
+})
+
+test('Docker not running is a word, and the reason Make container is off is its sentence', async () => {
+  const form = await renderNewContainer({
+    state: 'not-running',
+    words: 'Docker is installed on this Mac, but it is not running.',
+  })
+  expect(form.querySelector('[data-container-docker]')?.textContent).toBe('Not running')
+  expect(form.textContent).not.toContain('is installed')
+  expect(
+    whyNotMake(
+      {
+        state: 'not-running',
+        words: 'Docker is installed on this Mac, but it is not running.',
+        imageReady: false,
+        canStart: null,
+      },
+      'x',
+    ),
+  ).toBe('Docker is installed on this Mac, but it is not running.')
+})
+
+test('a failed make is one line on the form', async () => {
+  const form = await renderNewContainer({ state: 'ready', words: '', context: null }, async () => ({
+    ok: false,
+    message: 'The container did not start on this Mac: no space left on device\nat step 3 of 9',
+  }))
+  await typeName('sandbox')
+  await act(async () => button('Make container')!.click())
+  await flush()
+  expect(form.querySelector('[data-container-problem]')?.textContent).toBe(
+    'The container did not start on this Mac: no space left on device',
+  )
+  expect(firstLine('\n\nonly this')).toBe('only this')
 })

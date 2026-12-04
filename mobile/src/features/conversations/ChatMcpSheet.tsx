@@ -205,19 +205,14 @@ function ServerDetail({
   const plugin = mcpServerPlugin(server);
   const pluginSkills = mcpPluginSkills(server, skills);
   if (server.status !== "connected") {
+    // Its state is said on its row already; a line adds only why it failed, or that nothing is known.
     const said =
-      server.status === "needs-auth"
-        ? words.needsSignIn
-        : server.status === "failed"
-          ? words.failed(server.error)
-          : server.status === "pending"
-            ? words.connecting
-            : server.status === "disabled"
-              ? words.disabled
-              : reported
-                ? words.notReportedYet
-                : words.toolsNotListed;
-    return <Text style={styles.said}>{said}</Text>;
+      server.status === "failed"
+        ? (server.error ?? null)
+        : !server.status && !reported
+          ? words.toolsNotListed
+          : null;
+    return said ? <Text style={styles.said}>{said}</Text> : null;
   }
   const known = mcpToolsKnown(server);
   return (
@@ -225,7 +220,6 @@ function ServerDetail({
       {plugin ? <Text style={styles.meta}>{words.fromPlugin(plugin)}</Text> : null}
       {pluginSkills.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.heading}>{words.skillsFromPlugin}</Text>
           <View style={styles.chips}>
             {pluginSkills.map((skill) => (
               <Pressable
@@ -250,14 +244,12 @@ function ServerDetail({
           </View>
         </View>
       ) : null}
-      {known.kind === "counted" ? <Text style={styles.said}>{words.toolsCountedOnly}</Text> : null}
       {known.kind === "unlisted" ? (
         <Text style={styles.said}>{reported ? words.noTools : words.toolsNotListed}</Text>
       ) : null}
       {known.kind === "listed" && known.tools.length === 0 ? <Text style={styles.said}>{words.noTools}</Text> : null}
       {known.kind === "listed" && known.tools.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.heading}>{words.toolsHeading}</Text>
           {tools.map((tool) => (
             <View key={tool.name} style={styles.tool}>
               <View style={styles.toolHead}>
@@ -294,7 +286,6 @@ function createStyles({ colors }: Theme) {
     detail: { paddingLeft: 28 + space.md, gap: space.xs, paddingBottom: space.sm },
     said: { ...typography.meta, color: colors.textMuted, paddingLeft: 28 + space.md, paddingBottom: space.sm },
     section: { paddingTop: space.xs, gap: space["2xs"] },
-    heading: { ...typography.meta, color: colors.textSubtle, paddingBottom: space["2xs"] },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
     chip: {
       flexDirection: "row",

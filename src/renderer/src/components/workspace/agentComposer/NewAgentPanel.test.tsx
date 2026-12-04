@@ -610,7 +610,8 @@ test('NewAgentPanel', async () => {
       )
       assert.deepEqual(kinds, ['conversation', 'general', 'terminal'], 'Conversation, Terminal agent, Terminal')
       const menuText = menu?.textContent ?? ''
-      assert.ok(menuText.includes('Start as'))
+      // The tiles say what a chat starts as, with no heading over them.
+      assert.ok(!menuText.includes('Start as'))
       assert.ok(menuText.includes('Conversation') && menuText.includes('Terminal agent'))
       assert.ok(menuText.includes('Attach files'), 'attach files is an option')
       assert.ok(menuText.includes('Skills, plugins & MCPs'), 'the skills picker moved here from the row')

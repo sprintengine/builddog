@@ -69,10 +69,18 @@ pages and their state) and `agentComposer/ContainerChip.tsx` (the cube).
 
 New container asks three things: where it runs (this computer, or an SSH
 machine), a name, and optionally a repository to clone into
-`/home/node/work`. Docker on that machine is said in words, never with a dot
-("Docker 29.2.1 is running on this Mac (Colima).", "Colima is installed on
-this Mac, but it is stopped." with a **Start Colima** button, "Docker was not
-found on build-box.").
+`/home/node/work`. The page shows those three and Make container, and nothing
+else (owner, 2026-12-04). Docker on that machine is one quiet word beside
+where it runs, never a dot: "Colima" or "Docker" while it answers, and
+"Stopped", "Not running", "No Docker" or "Can't reach" when it does not. The
+full sentence ("Docker 29.2.1 is running on this Mac (Colima).") is the
+word's tooltip. Where Colima is installed and stopped, the word is a **Start
+Colima** button. Make container is off until it can work, and its tooltip
+says why: Docker's sentence, a name still to type, or a build without the
+server a container runs. That last one has a developer's fix, so it is
+written to the log and never shown. A failure is one line under the fields,
+with the whole message in Settings ▸ Log. The image's agents and their
+versions are not listed on the page.
 
 Then BuildDog:
 

@@ -255,7 +255,10 @@ test('the pull request card lists them open first, and the row hides from its ro
   expect(pill('pr')?.textContent).toContain(`#${783}`)
   expect(pill('pr')?.textContent).toContain('+1')
   act(() => pill('pr')!.click())
-  expect(card()?.textContent?.indexOf('Open')).toBeLessThan(card()?.textContent?.indexOf('Merged') ?? 0)
+  // Open first, then merged; the groups have no headings, and no row ends in a word that clicking it does.
+  const sections = [...card()!.querySelectorAll('section')].map((each) => each.getAttribute('aria-label'))
+  expect(sections).toEqual(['Open · 1', 'Merged · 1'])
+  expect(card()?.textContent).not.toContain('Merged')
   act(() => host.querySelector<HTMLButtonElement>('[aria-label="Hide the pills"]')!.click())
   expect(onHide).toHaveBeenCalled()
 })

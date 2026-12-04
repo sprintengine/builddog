@@ -664,8 +664,7 @@ export const en = {
       showWhich: 'Show',
       noExtensions: 'No extensions are installed.',
       noPlugins: 'No plugins are installed in this project.',
-      noProjectForPlugins:
-        'Plugins are installed in a project. Open a chat in a project on this machine to see its plugins here.',
+      noProjectForPlugins: 'Open a chat in a project to see its plugins.',
       noMcpServers: 'No MCP servers yet.',
       noSkills: 'No skills are installed in this project.',
       nothingMatches: (query: unknown) => `Nothing matches “${query}”.`,
@@ -1015,9 +1014,7 @@ export const en = {
         openInPanel: 'Open in panel',
         agentsWord: (count: number) => (count === 1 ? 'agent' : 'agents'),
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
-        agentsSub: 'started by this chat · live only',
         tasks: 'Tasks',
-        tasksSub: "the agent's own list, as it updates it",
         tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
         ofDone: (completed: number, total: number) => `${completed} of ${total} done`,
         taskList: (completed: number, total: number) => `Task list, ${completed} of ${total} done`,
@@ -1030,13 +1027,10 @@ export const en = {
         goalPill: (status: string, objective: string) => `Goal, ${status.toLowerCase()}: ${objective}`,
         workingTowardTheGoal: 'Working toward the goal',
         pullRequests: 'Pull requests',
-        pullRequestsSub: 'opened by this chat',
         pullRequestPill: (number: number, state: string, more: number) =>
           more > 0 ? `Pull request #${number}, ${state}, and ${more} more` : `Pull request #${number}, ${state}`,
-        onGitHub: 'Open',
         stopWatching: 'Stop watching',
         running: 'Running',
-        runningSub: 'what this chat started and left running',
         runningPill: (servers: number, tasks: number) =>
           [
             servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
@@ -1047,6 +1041,7 @@ export const en = {
         servers: 'Servers',
         serverMenu: (title: string) => `${title}: open, copy or stop`,
         backgroundWork: 'Shells and monitors',
+        stopBackgroundWork: 'Stop the shells and monitors',
         wakesTheAgent: 'Wakes the agent',
         taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
           'command' | 'monitor' | 'task',
@@ -1056,7 +1051,6 @@ export const en = {
         stopping: 'Stopping…',
         scheduled: 'Scheduled',
         scheduledMessages: 'Scheduled messages',
-        scheduledSub: 'sent into this chat later',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
         nextScheduled: (when: string, text: string) => `Next: ${when} · ${text}`,
         knowledge: 'Knowledge',
@@ -1094,10 +1088,8 @@ export const en = {
           skipped: 'skipped',
         } as Record<'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'skipped', string>,
         agents: (count: number) => (count === 1 ? '1 agent' : `${count} agents`),
-        noAgentList:
-          'Claude Code has not reported this workflow’s agents, so only its time, its tokens and its latest step show here.',
-        transcriptsUnreadable:
-          'Its agents’ transcripts could not be read, so each one shows only what Claude Code reported.',
+        noAgentList: 'Claude Code didn’t report this workflow’s agents.',
+        transcriptsUnreadable: 'Its agents’ transcripts couldn’t be read.',
         notInChat: 'This workflow is not in the chat any more.',
         cantTakeMessages: 'A workflow’s agents can’t take messages',
         board: (name: string) => `Workflow ${name}`,
@@ -1158,17 +1150,10 @@ export const en = {
         toolsHeading: 'Tools',
         readOnly: 'read-only',
         destructive: 'destructive',
-        moreTools: (count: number) => `${count} more that this card does not list`,
+        moreTools: (count: number) => `${count} more`,
         noTools: 'It offers no tools.',
         noMatchingTools: (query: string) => `None of its tools match “${query}”.`,
-        toolsNotListed: 'This chat’s agent does not list a server’s tools, or say whether it connected.',
-        toolsCountedOnly: 'The machine this chat runs on sends how many tools there are, but not their names.',
-        notReportedYet: 'Its state shows once a chat on this agent has started in this folder.',
-        connecting: 'It is starting. Its tools show once it connects.',
-        needsSignIn: 'Sign in to see and use its tools.',
-        failed: (error: string | undefined) =>
-          `${error ? `${error.replace(/[.\s]+$/u, '')}. ` : ''}Its tools are not available to this chat until it connects.`,
-        disabled: 'It is switched off, so its tools are not available to this chat.',
+        toolsNotListed: 'This agent doesn’t list its tools.',
         signIn: 'Sign in',
         retry: 'Retry',
         finishSignIn: 'Finish signing in in your browser.',
@@ -1206,7 +1191,6 @@ export const en = {
         forkFromTitle: 'Fork from',
         rewindToTitle: 'Rewind to',
         actions: 'Actions',
-        actionsSub: 'what this chat’s agent can do',
         close: 'Close',
         noActions: 'Nothing to do to this chat from here.',
         rewindDialogTitle: 'Rewind to before this message?',
@@ -4103,15 +4087,22 @@ export const en = {
       runsOn: 'Runs on',
       whereTheContainerRuns: 'Where the container runs',
       addAnSSHMachineWith: 'Add an SSH machine with Docker first.',
-      docker: 'Docker',
+      // Docker on the host in one word beside where it runs; the full sentence is its tooltip.
+      dockerWord: {
+        colima: 'Colima',
+        docker: 'Docker',
+        stopped: 'Stopped',
+        'not-running': 'Not running',
+        missing: 'No Docker',
+        unreachable: "Can't reach",
+      } as Record<'colima' | 'docker' | 'stopped' | 'not-running' | 'missing' | 'unreachable', string>,
       startingColima: 'Starting Colima',
       lookingForDocker: 'Looking for Docker',
       startColima: 'Start Colima',
       name: 'Name',
       clone: 'Clone',
       ownerRepoOrAddress: 'owner/repo or a git address',
-      theFirstContainerOn: 'The first container on ',
-      buildsStudioSImageWhich: ' builds BuildDog’s image, which takes a few minutes.',
+      giveItAName: 'Give it a name first',
       makeContainer: 'Make container',
       makingTheContainer: 'Making the container',
       studioCouldNotLookInside: "Couldn't check this container for unsaved work: ",
@@ -4520,8 +4511,6 @@ export const en = {
     projectKnowledgeList: {
       openAWorkspaceFirst: 'Open a workspace first.',
       knowledgeBase: 'Knowledge base',
-      description:
-        "Each project's knowledge base. New chats in the project are told where it is. Picking one from a new chat's + sets it here.",
       current: 'Current',
       notSet: 'Not set',
       kind: { folder: 'folder', repository: 'GitHub repository', mcp: 'MCP server' },
@@ -5231,6 +5220,14 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/main/environments/ssh/ssh-environment.ts, src/server/wsl/wsl-environment-manager.ts and
+    // src/main/environments/container/container-machines.ts: a build without the server that
+    // other machines run. How to fix it is a developer's, so it goes to the log.
+    noServerInBuild: {
+      ssh: "This build of BuildDog can't set up other machines.",
+      wsl: "This build of BuildDog can't set up WSL.",
+      container: "This build of BuildDog can't make containers.",
+    },
     // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
     callerLimit: {
       chatRunsLooserThanLimit: (running: string, limit: string) =>

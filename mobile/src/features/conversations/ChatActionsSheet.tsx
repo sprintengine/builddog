@@ -151,7 +151,9 @@ export function ChatActionsPageView({
               key={id}
               label={words.name[id]}
               onPress={() => act(id, model, onPage, onDone)}
-              sub={waits ? words.afterThisTurn : words.description[id]}
+              // The name says enough to pick it; what it does is read aloud, not printed under it.
+              readAs={`${words.name[id]}. ${words.description[id]}`}
+              sub={waits ? words.afterThisTurn : undefined}
             />
           );
         })}
