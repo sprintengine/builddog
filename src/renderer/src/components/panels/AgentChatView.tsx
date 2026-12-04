@@ -152,7 +152,7 @@ import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
-import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
+import { knowledgeBaseShown, useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import {
   CreatePullRequestDialogHost,
@@ -3703,7 +3703,8 @@ function ConversationChatBodyAt({
   const runMcpServerAction = transport.mcpServerAction
   // The project's knowledge base, on the machine that holds this chat: the
   // "+" menu sets it there, for the project's next chats (owner ruling
-  // 2026-12-03). Read when the menu opens.
+  // 2026-12-03). Read as the chat opens, since the Knowledge pill says where
+  // it is; it is the setting each of the chat's sessions is told as it starts.
   const knowledgeFolder = chatFolder ?? workspaceRoot ?? null
   const knowledge = useKnowledgeBase(
     knowledgeFolder
@@ -3715,7 +3716,9 @@ function ConversationChatBodyAt({
           folder: knowledgeFolder,
         }
       : null,
+    { eager: true },
   )
+  const knowledgeLocation = knowledgeBaseShown(knowledge)
   const plusMenuSkills = useMemo(
     () =>
       supportsSkills
@@ -5075,6 +5078,7 @@ function ConversationChatBodyAt({
                 <ChatPillsRow
                   facts={pillFacts}
                   onHide={hidePills}
+                  knowledge={knowledgeLocation}
                   otherCardOpen={actionsCardOpen && chatActionsModel !== null}
                   onCardOpen={closeActionsCard}
                 />

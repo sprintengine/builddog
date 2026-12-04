@@ -6,6 +6,10 @@
 // running) and Scheduled (the messages it will send later). Each opens one
 // card above the row; the right-hand panel keeps the full detail.
 //
+// At the row's far end stand the pills for what the chat can use rather than
+// what it has going on: Knowledge, while the chat's project has a knowledge
+// base, whose card names where it is and nothing else (owner, 2026-12-03).
+//
 // They took over the composer tray's checklist, background-work, goal and
 // scheduled rows; the tray keeps only what needs the person now.
 //
@@ -41,6 +45,7 @@ import {
   ChatPillCard,
   ChatPillRow,
   GhostButton,
+  KnowledgeGlyph,
   LinkButton,
   MinimiseButton,
   OutlineButton,
@@ -580,6 +585,26 @@ function cardHead(
   }
 }
 
+/** The pills a card can open: the status pills, and Knowledge at the far end. */
+type OpenPillId = ChatStatusPillId | 'knowledge'
+
+/**
+ * The Knowledge pill's card: where the knowledge base is, and that is all
+ * (owner, 2026-12-03). The whole of it, wrapped rather than cut, since a
+ * folder's tail and a repository's owner both matter; changing it is "+" ▸
+ * Knowledge base.
+ */
+function KnowledgeCard({ location }: { location: string }): JSX.Element {
+  return (
+    <div
+      data-knowledge-location=""
+      className="select-text break-all px-1.5 py-1 font-mono text-meta text-[color:var(--text-strong)]"
+    >
+      {location}
+    </div>
+  )
+}
+
 /**
  * The row of pills, and the card the open one shows above it. The row ends in
  * the round minimise button that hides it. Draws nothing while no pill has
@@ -588,11 +613,18 @@ function cardHead(
 export const ChatPillsRow = memo(function ChatPillsRow({
   facts,
   onHide,
+  knowledge = null,
   otherCardOpen = false,
   onCardOpen,
 }: {
   facts: ChatPillFacts
   onHide: () => void
+  /**
+   * Where the chat's knowledge base is, as a person reads it (a folder, a
+   * repository, an MCP server's name): the Knowledge pill shows while there
+   * is one. Null or absent, no pill.
+   */
+  knowledge?: string | null
   /**
    * Another card stands where a pill's would (the "+" menu's Actions card):
    * one card at a time, so a pill's closes when it opens.
@@ -601,16 +633,25 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   /** A pill's card is opening: the other card closes. */
   onCardOpen?: (focusBack: boolean) => void
 }): JSX.Element | null {
-  const [openId, setOpenId] = useState<ChatStatusPillId | null>(null)
+  const [openId, setOpenId] = useState<OpenPillId | null>(null)
   useEffect(() => {
     if (otherCardOpen) setOpenId(null)
   }, [otherCardOpen])
   const cardId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
-  const pillRefs = useRef(new Map<ChatStatusPillId, HTMLButtonElement>())
+  const pillRefs = useRef(new Map<OpenPillId, HTMLButtonElement>())
   const shownIds = CHAT_STATUS_PILLS.filter((id) => facts.shown[id])
   // A pill whose facts went away takes its card with it.
-  const open = openId !== null && facts.shown[openId] ? openId : null
+  const open =
+    openId === 'knowledge' ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null
+  const pillRef = (id: OpenPillId) => (node: HTMLButtonElement | null) => {
+    if (node) pillRefs.current.set(id, node)
+    else pillRefs.current.delete(id)
+  }
+  const toggle = (id: OpenPillId) => {
+    if (open !== id) onCardOpen?.(false)
+    setOpenId((current) => (current === id ? null : id))
+  }
 
   const close = useCallback((focusPill: boolean) => {
     setOpenId((current) => {
@@ -632,8 +673,9 @@ export const ChatPillsRow = memo(function ChatPillsRow({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [open])
 
-  if (shownIds.length === 0) return null
-  const head = open ? cardHead(open, facts) : null
+  if (shownIds.length === 0 && !knowledge) return null
+  const statusOpen = open !== null && open !== 'knowledge' ? open : null
+  const head = statusOpen ? cardHead(statusOpen, facts) : null
   return (
     <div
       ref={rootRef}
@@ -647,10 +689,29 @@ export const ChatPillsRow = memo(function ChatPillsRow({
         close(true)
       }}
     >
-      {open && head ? (
+      {open === 'knowledge' && knowledge ? (
         <ChatPillCard
           id={cardId}
-          ariaLabel={pillFace(open, facts).name}
+          ariaLabel={words.knowledgeBase}
+          title={
+            <span className="flex items-center gap-1.5">
+              <span className="flex shrink-0" style={{ color: chatPillInk('knowledge') }}>
+                <KnowledgeGlyph className="icon-sm" />
+              </span>
+              {words.knowledgeBase}
+            </span>
+          }
+          closeLabel={words.close}
+          onClose={() => close(true)}
+          className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+        >
+          <KnowledgeCard location={knowledge} />
+        </ChatPillCard>
+      ) : null}
+      {statusOpen && head ? (
+        <ChatPillCard
+          id={cardId}
+          ariaLabel={pillFace(statusOpen, facts).name}
           title={head.title}
           sub={head.sub}
           extra={head.panel ? <PanelLink workspaceId={facts.input.workspaceId} /> : undefined}
@@ -671,10 +732,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           return (
             <Tooltip key={id} content={face.tip} suppressed={open !== null}>
               <ChatPill
-                ref={(node) => {
-                  if (node) pillRefs.current.set(id, node)
-                  else pillRefs.current.delete(id)
-                }}
+                ref={pillRef(id)}
                 hue={HUE[id]}
                 open={open === id}
                 aria-label={face.name}
@@ -682,16 +740,30 @@ export const ChatPillsRow = memo(function ChatPillsRow({
                 glyph={face.glyph}
                 label={face.label}
                 count={face.count}
-                onClick={() => {
-                  if (open !== id) onCardOpen?.(false)
-                  setOpenId((current) => (current === id ? null : id))
-                }}
+                onClick={() => toggle(id)}
               >
                 {face.body}
               </ChatPill>
             </Tooltip>
           )
         })}
+        {knowledge ? (
+          <>
+            <span className="min-w-0 flex-1" />
+            <Tooltip content={knowledge} suppressed={open !== null}>
+              <ChatPill
+                ref={pillRef('knowledge')}
+                hue="knowledge"
+                open={open === 'knowledge'}
+                aria-label={words.knowledgePill(knowledge)}
+                aria-controls={open === 'knowledge' ? cardId : undefined}
+                glyph={<KnowledgeGlyph className="icon-sm" />}
+                label={words.knowledge}
+                onClick={() => toggle('knowledge')}
+              />
+            </Tooltip>
+          </>
+        ) : null}
         <MinimiseButton label={words.hide} onClick={onHide} />
       </ChatPillRow>
     </div>

@@ -341,3 +341,69 @@ test('the model asks the machine the chat runs on, about its folder, and keeps w
   const loaded = seen!.loaded
   assert.ok(loaded.state === 'ready' && loaded.value.knowledgeBase?.kind === 'mcp')
 })
+
+test('a knowledge base set through one reader is read again by the others of that machine and project', async () => {
+  const folder = { kind: 'folder' as const, path: '/Users/dev/notes/other' }
+  studio.read.mockResolvedValue({ ok: true, value: { ...STATE, knowledgeBase: null } })
+  studio.set.mockResolvedValue({ ok: true, value: { projectRoot: '/Users/dev/studio', knowledgeBase: folder } })
+  const seen: Record<string, KnowledgeBaseModel | null> = {}
+  function Probe({ id, route, project, eager }: { id: string; route: string; project: string; eager: boolean }) {
+    seen[id] = useKnowledgeBase({ target: { route, name: route }, folder: project }, { eager })
+    return null
+  }
+  await React.act(async () => {
+    render(
+      <>
+        <Probe id="setter" route="local" project="/Users/dev/studio" eager={false} />
+        <Probe id="pill" route="local" project="/Users/dev/studio" eager />
+        <Probe id="unread" route="local" project="/Users/dev/studio" eager={false} />
+        <Probe id="elsewhere" route="tailnet:mac-mini" project="/Users/dev/studio" eager />
+      </>,
+    )
+  })
+  // The pill's own read and the other machine's: the setter and "unread" read nothing yet.
+  expect(studio.read).toHaveBeenCalledTimes(2)
+  studio.read.mockClear()
+  studio.read.mockResolvedValue({ ok: true, value: { ...STATE, knowledgeBase: folder } })
+  await React.act(async () => seen.setter!.set(folder))
+  const asked = studio.read.mock.calls.map(([target]) => (target as { route: string }).route)
+  // The setter reads again itself, once; the pill hears it; the other machine and the reader that never read do not.
+  assert.deepEqual(asked.sort(), ['local', 'local'])
+  const pill = seen.pill!.loaded
+  assert.ok(pill.state === 'ready' && pill.value.knowledgeBase?.kind === 'folder', 'the pill shows the new one')
+  assert.equal(seen.unread!.loaded.state, 'idle')
+})
+
+test('an eager reader reads again as the window comes back to the front; a menu reader does not', async () => {
+  studio.read.mockResolvedValue({ ok: true, value: STATE })
+  let seen: KnowledgeBaseModel | null = null
+  function Probe({ eager }: { eager: boolean }) {
+    const model = useKnowledgeBase(
+      { target: { route: 'local', name: 'local' }, folder: '/Users/dev/studio' },
+      { eager },
+    )
+    if (eager) seen = model
+    return null
+  }
+  await React.act(async () => {
+    render(
+      <>
+        <Probe eager />
+        <Probe eager={false} />
+      </>,
+    )
+  })
+  expect(studio.read).toHaveBeenCalledTimes(1)
+  await React.act(async () => {
+    window.dispatchEvent(new dom.window.Event('focus'))
+  })
+  expect(studio.read).toHaveBeenCalledTimes(2)
+  // A machine that does not answer then (offline) leaves what was read: the pill stays.
+  studio.read.mockResolvedValue({ ok: false, message: 'mac-mini is not connected.' })
+  await React.act(async () => {
+    window.dispatchEvent(new dom.window.Event('focus'))
+  })
+  expect(studio.read).toHaveBeenCalledTimes(3)
+  const loaded = seen!.loaded
+  assert.ok(loaded.state === 'ready' && loaded.value.knowledgeBase?.kind === 'folder')
+})

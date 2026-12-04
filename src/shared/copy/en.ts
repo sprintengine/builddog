@@ -1027,6 +1027,9 @@ export const en = {
         scheduledSub: 'sent into this chat later',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
         nextScheduled: (when: string, text: string) => `Next: ${when} · ${text}`,
+        knowledge: 'Knowledge',
+        knowledgeBase: 'Knowledge base',
+        knowledgePill: (location: string) => `Knowledge base: ${location}`,
       },
       // src/renderer/src/components/panels/agentChat/chatActions.tsx (the phone reads the names too)
       chatActions: {
@@ -2806,6 +2809,9 @@ export const en = {
         stop: 'Stop',
         scheduled: 'Scheduled',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
+        knowledge: 'Knowledge',
+        knowledgeBase: 'Knowledge base',
+        knowledgePill: (location: string) => `Knowledge base: ${location}`,
       },
       // mobile/src/features/conversations/ChatActionsSheet.tsx (the action names are the desktop's)
       chatActions: {

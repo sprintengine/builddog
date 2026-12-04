@@ -102,9 +102,17 @@ function server(overrides: Partial<StudioLocalServer> = {}): StudioLocalServer {
   }
 }
 
-function Row({ input, onHide = () => undefined }: { input: ChatPillsInput; onHide?: () => void }) {
+function Row({
+  input,
+  onHide = () => undefined,
+  knowledge,
+}: {
+  input: ChatPillsInput
+  onHide?: () => void
+  knowledge?: string | null
+}) {
   const facts = useChatPillFacts(input)
-  return <ChatPillsRow facts={facts} onHide={onHide} />
+  return <ChatPillsRow facts={facts} onHide={onHide} knowledge={knowledge} />
 }
 
 const pills = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[data-chat-pill]'))
@@ -261,4 +269,55 @@ test('while hidden, the small pill beside the "+" counts the pills with somethin
   expect(button.getAttribute('aria-label')).toBe('Show the pills: 2 with something to say')
   act(() => button.click())
   expect(onShow).toHaveBeenCalled()
+})
+
+test('the Knowledge pill shows only while there is a knowledge base, at the far end, with no count', () => {
+  act(() => root.render(<Row input={QUIET} knowledge={null} />))
+  expect(host.querySelector('[data-chat-pills]')).toBeNull()
+
+  // Alone, it draws the row.
+  act(() => root.render(<Row input={QUIET} knowledge="~/notes/studio-knowledge" />))
+  const knowledge = pill('knowledge')!
+  expect(knowledge.getAttribute('aria-label')).toBe('Knowledge base: ~/notes/studio-knowledge')
+  expect(knowledge.textContent).toBe('Knowledge')
+  expect(knowledge.querySelector('.tabular-nums')).toBeNull()
+
+  // After the status pills, whatever has something to say.
+  act(() => root.render(<Row input={{ ...QUIET, entries: todoEntries }} knowledge="acme/studio-knowledge" />))
+  expect(pills().map((button) => button.dataset.chatPill)).toEqual(['tasks', 'knowledge'])
+
+  act(() => root.render(<Row input={{ ...QUIET, entries: todoEntries }} knowledge={null} />))
+  expect(pill('knowledge')).toBeNull()
+})
+
+test('the Knowledge card names where the knowledge base is, and nothing else', () => {
+  act(() => root.render(<Row input={QUIET} knowledge="/Volumes/shared/team-notes/studio" />))
+  const knowledge = pill('knowledge')!
+  act(() => knowledge.click())
+  expect(knowledge.getAttribute('aria-expanded')).toBe('true')
+  const open = card()!
+  expect(open.getAttribute('aria-label')).toBe('Knowledge base')
+  expect(knowledge.getAttribute('aria-controls')).toBe(open.id)
+  expect(open.querySelector('[data-knowledge-location]')?.textContent).toBe('/Volumes/shared/team-notes/studio')
+  // Its only control is the minimise button: no kind, no switch, no Change.
+  expect(Array.from(open.querySelectorAll('button')).map((button) => button.dataset.minimiseButton)).toEqual(['down'])
+
+  // One card at a time: a status pill's replaces it.
+  act(() =>
+    root.render(<Row input={{ ...QUIET, entries: todoEntries }} knowledge="/Volumes/shared/team-notes/studio" />),
+  )
+  act(() => pill('tasks')!.click())
+  expect(card()?.textContent).toContain('Run the suite')
+  expect(pill('knowledge')!.getAttribute('aria-expanded')).toBe('false')
+
+  // Esc closes it and hands focus back to the pill.
+  act(() => pill('knowledge')!.click())
+  act(() => card()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  expect(card()).toBeNull()
+  expect(document.activeElement).toBe(pill('knowledge'))
+
+  // A knowledge base removed takes its card with it.
+  act(() => pill('knowledge')!.click())
+  act(() => root.render(<Row input={{ ...QUIET, entries: todoEntries }} knowledge={null} />))
+  expect(card()).toBeNull()
 })

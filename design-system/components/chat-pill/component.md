@@ -61,6 +61,11 @@ the minimised tray's line ends in the same button pointing up.
   in the page flow and takes no shadow.
 - No status dots. A state is said in words, a lifecycle glyph or the working
   mark.
+- The Knowledge pill stands at the row's far end, with the pills for what
+  the chat can use. It shows while the chat's project has a knowledge base,
+  with the knowledge glyph and the word, and no count. Its card names where
+  the knowledge base is (a folder, a repository or an MCP server) and nothing
+  else (owner, 2026-12-03); changing it is "+" ▸ Knowledge base.
 - The minimise button is the only minimise or close-downwards control in the
   chat. A dash, an ×, or a text button doing the same job is a second idiom.
 
