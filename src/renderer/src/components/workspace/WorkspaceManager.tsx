@@ -276,6 +276,7 @@ import {
   newChatProjectOptionsOf,
   showsNoWorkspaceState,
   soloChatRefusal,
+  workspaceLayerAccess,
   type WorkspaceActivity,
 } from './workspaceManagerHelpers'
 import { residentAgentWorkspaceIds } from '../../utils/workspaceResidency'
@@ -5476,6 +5477,7 @@ export default function WorkspaceManager() {
                         // re-fits their terminals. Active + warm layers stay fully
                         // composited so switching to them is instant.
                         const cold = !active && !warmHiddenWorkspaceIdSet.has(workspaceId)
+                        const access = workspaceLayerAccess({ active, newChatPanelOpen })
                         return (
                           <div
                             key={workspaceId}
@@ -5487,7 +5489,8 @@ export default function WorkspaceManager() {
                               pointerEvents: active ? 'auto' : 'none',
                               contentVisibility: cold ? 'hidden' : undefined,
                             }}
-                            aria-hidden={!active}
+                            aria-hidden={access.ariaHidden}
+                            inert={access.inert || undefined}
                           >
                             <WorkspaceLayout
                               workspaceId={workspaceId}
