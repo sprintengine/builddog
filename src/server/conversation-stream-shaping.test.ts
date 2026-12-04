@@ -404,3 +404,18 @@ test('a result kept no detail for has its pictures bounded, and one too large is
   assert.equal(huge.payload?.wireClipped, true)
   assert.ok(Buffer.byteLength(JSON.stringify(huge)) <= CONVERSATION_WIRE_EVENT_BYTES)
 })
+
+test('a step’s knowledge-base mark crosses the wire to a paired window or the phone as it was made', () => {
+  const knowledge = { kind: 'read', files: [{ path: '/Users/dev/notes/README.md', name: 'README.md' }] }
+  const started = event(1, 'tool_started', {
+    turnId: 't',
+    toolUseId: 'u',
+    name: 'Read',
+    input: { file_path: '/Users/dev/notes/README.md' },
+    knowledge,
+  })
+  const shown = projectConversationEvent(started)
+  assert.deepEqual(shown.payload?.knowledge, knowledge)
+  const [tool] = projectConversation([shown]).entries.filter((entry) => entry.kind === 'tool')
+  assert.deepEqual(tool && 'knowledge' in tool ? tool.knowledge : undefined, knowledge)
+})

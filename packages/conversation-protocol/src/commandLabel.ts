@@ -13,7 +13,14 @@ export type CommandKind =
   | 'format'
   | 'network'
   | 'script'
-export type CommandLabel = { label: string; program: string; kind: CommandKind; target?: string }
+export type CommandLabel = {
+  label: string
+  program: string
+  kind: CommandKind
+  target?: string
+  /** Every file a reading command (`cat`, `sed -n`, `head` …) reads, as written: a chat marks the knowledge base's. */
+  files?: string[]
+}
 
 // `redirect` marks `>`, `2>`, `>&`, `<`, `<<` and the like: the word after one
 // is where a stream goes, never an argument of the command.
@@ -53,6 +60,22 @@ const INTERPRETERS = new Set(['node', 'python', 'python3', 'ruby', 'deno', 'bun'
 const INSTALLS = new Set(['install', 'i', 'in', 'ci', 'add', 'clean-install', 'isntall', 'update', 'up', 'upgrade'])
 const REMOVALS = new Set(['uninstall', 'remove', 'rm', 'un', 'r', 'unlink'])
 const BUILTINS = new Set(['exec', 'x', 'dlx', 'init', 'create', 'publish', 'pack', 'link', 'outdated', 'audit'])
+
+// `Get-Content`'s options that take a value which is not a file.
+const POWERSHELL_READ_VALUES = [
+  '-TotalCount',
+  '-Head',
+  '-First',
+  '-Tail',
+  '-Last',
+  '-ReadCount',
+  '-Encoding',
+  '-Delimiter',
+  '-Stream',
+]
+// Programs that run a script of their own: what they run is read as a
+// command of its own, or, in a pipe, is not a read at all.
+const SCRIPT_RUNNERS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'pwsh', 'powershell', 'xargs'])
 
 const REDIRECTS = new Set(['>', '>>', '<', '<<', '<<<', '>&', '<&', '>|', '<>', '&>', '&>>'])
 
@@ -396,8 +419,10 @@ function classify(
   if (shell === 'powershell' || powershellMap[lower]) {
     const mapped = powershellMap[lower]
     if (mapped) {
-      const target = targetAfterOptions(args.slice(1))[0] ?? '.'
-      return labeled(`${mapped[1]} ${basename(target)}`, program, mapped[0], target)
+      const targets = targetAfterOptions(args.slice(1), mapped[0] === 'read' ? POWERSHELL_READ_VALUES : [])
+      const target = targets[0] ?? '.'
+      const label = labeled(`${mapped[1]} ${basename(target)}`, program, mapped[0], target)
+      return mapped[0] === 'read' && targets.length ? { ...label, files: targets } : label
     }
   }
 
@@ -425,8 +450,9 @@ function classify(
     const written = stdoutTarget(operators)
     if (written) return labeled(`Wrote ${basename(written)}`, program, 'write', written)
     const files = targetAfterOptions(args.slice(lower === 'sed' ? 3 : 1), valueOptions)
-    if (files.length > 1) return labeled(`Read ${files.length} files`, program, 'read')
-    return labeled(`Read ${basename(files[0] ?? 'input')}`, program, 'read', files[0])
+    const read = files.length ? { files } : {}
+    if (files.length > 1) return { ...labeled(`Read ${files.length} files`, program, 'read'), ...read }
+    return { ...labeled(`Read ${basename(files[0] ?? 'input')}`, program, 'read', files[0]), ...read }
   }
   if (SEARCHERS.has(lower)) {
     const explicitIndex = args.findIndex((arg) => arg === '-e' || arg === '--regexp')
@@ -520,4 +546,59 @@ export function labelCommand(
   } catch {
     return labeled('Ran command', '', 'run')
   }
+}
+
+/**
+ * The files a command reads when reading is all it does, or null when it does
+ * anything else. Every part of it reads (`cat`, `sed -n`, `head` …), joined by
+ * pipes alone, with no other command after `&&`, `;` or a newline and no
+ * output written anywhere but `/dev/null`. A shell's `-c` script (`zsh -lc
+ * "…"`, as Codex runs every command) is read as the command it holds. A chat
+ * marks such a command as a read of the files it names; anything more is a
+ * command, and its row opens to what it ran.
+ */
+export function commandReadFiles(command: string): string[] | null {
+  try {
+    return readFilesInner(command, 0)
+  } catch {
+    return null
+  }
+}
+
+function readFilesInner(command: string, depth: number): string[] | null {
+  const tokens = tokenize(unwrapGrouping(command))
+  const segments: Token[][] = [[]]
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]!
+    if (token.operator && token.value === '\n' && segments.at(-1)!.length === 0) continue
+    if (token.operator && token.value === '|') {
+      segments.push([])
+      continue
+    }
+    if (token.operator && SEPARATORS.has(token.value)) return null
+    if (token.redirect) {
+      const target = tokens[index + 1]
+      // Only an error stream sent away (`2>/dev/null`, `2>&1`) writes nothing.
+      const quiet = token.value.startsWith('2>') && (target?.value === '/dev/null' || token.value === '2>&')
+      if (!quiet) return null
+    }
+    segments.at(-1)!.push(token)
+  }
+  if (segments.some((segment) => !segment.length)) return null
+  const files: string[] = []
+  for (const segment of segments) {
+    const args = stripWrappers(commandWords(segment))
+    const program = programName(args[0] ?? '').toLowerCase()
+    if (SCRIPT_RUNNERS.has(program)) {
+      // A whole command that is a shell's script, or `eval`'s, is the script.
+      if (segments.length > 1 || depth >= 3) return null
+      if (program === 'eval') return args.length > 1 ? readFilesInner(args.slice(1).join(' '), depth + 1) : null
+      const flag = args.findIndex((arg) => ['-c', '-lc', '-command'].includes(arg.toLowerCase()))
+      return flag >= 0 && args[flag + 1] !== undefined ? readFilesInner(args[flag + 1]!, depth + 1) : null
+    }
+    const label = classify(args, segment, depth, 'posix')
+    if (label.kind !== 'read') return null
+    files.push(...(label.files ?? []))
+  }
+  return files
 }

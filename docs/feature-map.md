@@ -168,9 +168,19 @@ over `src/renderer/src/studio/knowledgeBases.ts`; Settings is
 `src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; the phone's "+" sheet pages are
 `mobile/src/features/conversations/KnowledgeBaseSheet.tsx`. A terminal launch still names a folder kind
 in the host-context document's knowledge section (`src/shared/project-knowledge.ts`,
-`src/shared/host-context/document.ts`). Wire: `knowledgeBase.get`, `.set` and `.repositories`
-(`knowledge-base`) and `knowledge.resolveRoot` (`agent-setup`), both in
+`src/shared/host-context/document.ts`). In the conversation, the runtime marks each step that reads
+inside the knowledge folder, or calls its MCP server, as it starts (`knowledge` on `tool_started`,
+classified by `packages/conversation-protocol/src/knowledgeSteps.ts`); a run of reads is one row with
+the knowledge glyph and a search is its question and sources, cut from the turn's folds by
+`packages/conversation-timeline/src/knowledgeRuns.ts` and drawn by
+`src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx` and the phone's
+`mobile/src/features/conversations/KnowledgeStepRows.tsx`. Wire: `knowledgeBase.get`, `.set` and
+`.repositories` (`knowledge-base`) and `knowledge.resolveRoot` (`agent-setup`), both in
 `packages/studio-protocol/src/agent-setup.ts`. Tests: `src/shared/knowledge-base.test.ts`,
+`packages/conversation-protocol/test/knowledge-steps.test.ts`,
+`packages/conversation-timeline/test/knowledgeRuns.test.ts`,
+`src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.test.tsx`,
+`mobile/src/features/conversations/knowledgeStepLogic.regression.test.js`,
 `src/server/agent-setup/knowledge-bases.test.ts`, `src/main/conversation-runtime-knowledge.test.ts`,
 `src/server/rpc/studio-agent-setup.test.ts`,
 `src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.test.tsx`,

@@ -3,6 +3,7 @@ import { failurePayload } from './providers/agent-failure-error'
 import { randomUUID } from 'node:crypto'
 import { readdir, stat } from 'fs/promises'
 import { basename, join } from 'node:path'
+import { homedir } from 'node:os'
 import {
   MAX_CONVERSATION_METADATA_BYTES,
   removeConversationStorage,
@@ -87,6 +88,7 @@ import {
 } from '../../packages/conversation-protocol/src/public'
 import { chatCliRuntimes } from '../shared/execution-host'
 import { inferConversationToolKind } from '../shared/conversation/toolKind'
+import { classifyKnowledgeStep, type KnowledgeStepMatch } from '../../packages/conversation-protocol/src/knowledgeSteps'
 import { isTurnlessSubagentStep, readSubagentStatus } from '../shared/conversation/subagents'
 import { readBackgroundTasks } from '../shared/conversation/backgroundTasks'
 import { applyFileActivityEvent } from '../shared/conversation/fileActivity'
@@ -246,6 +248,10 @@ type RuntimeSession = ConversationSessionSummary & {
   // The tool call that first spawned each agent the chat has seen, by task:
   // a provider started again resumes an agent in that lane.
   subagentLanes: Map<string, string>
+  // The knowledge base this session was told about, as its steps are matched
+  // against it: each read inside its folder, or call to its MCP server, is
+  // marked as the knowledge base's as it starts (`knowledge` on `tool_started`).
+  knowledge?: KnowledgeStepMatch
   workspaceRoot: string
   fileScope: string
   activeTurnId: string | null
@@ -989,7 +995,12 @@ export class ConversationRuntime {
   private async chatKnowledge(
     session: RuntimeSession,
     adapter: ConversationProviderAdapter,
-  ): Promise<{ input?: ConversationKnowledgeBaseInput; mcpServer?: ConversationMcpServer; notice?: string }> {
+  ): Promise<{
+    input?: ConversationKnowledgeBaseInput
+    mcpServer?: ConversationMcpServer
+    match?: KnowledgeStepMatch
+    notice?: string
+  }> {
     if (!this.knowledgeBaseFor) return {}
     const knowledge = await this.knowledgeBaseFor({
       workspaceId: session.workspaceId,
@@ -1008,9 +1019,14 @@ export class ConversationRuntime {
       knowledge.mcpServer && !(session.mcpServers ?? []).some((server) => server.id === knowledge.mcpServer!.id)
         ? knowledge.mcpServer
         : undefined
+    const server = knowledge.mcpServer
     return {
       input: { instruction: knowledge.instruction, ...(knowledge.folder ? { folder: knowledge.folder } : {}) },
       ...(mcpServer ? { mcpServer } : {}),
+      match: {
+        ...(knowledge.folder ? { folder: knowledge.folder } : {}),
+        ...(server ? { server: { id: server.id, name: server.name || server.id } } : {}),
+      },
       ...(knowledge.notice ? { notice: knowledge.notice } : {}),
     }
   }
@@ -1131,6 +1147,10 @@ export class ConversationRuntime {
     // not reachable, never fails the start; the chat says so instead.
     const knowledge = await this.chatKnowledge(session, validation.adapter)
     if (this.revertingScopes.has(fileScope)) return { ok: false, message: 'Workspace files are being reverted.' }
+    // What the session was told is what its steps are matched against: a
+    // knowledge base set since is the next session's.
+    if (knowledge.match) session.knowledge = knowledge.match
+    else delete session.knowledge
     this.sessions.set(sessionId, session)
 
     // Stateful providers resume their own durable session; the latest cursor
@@ -3229,6 +3249,7 @@ export class ConversationRuntime {
       createdAt: this.now(),
     }
     this.sequences.set(path, stamped.seq!)
+    if (stamped.type === 'tool_started' && session.knowledge) this.markKnowledgeStep(session, stamped)
     if (stamped.type === 'user_message' || (stamped.type === 'turn_started' && session.checkpointTurnSeq === null))
       session.checkpointTurnSeq = stamped.seq!
     if (stamped.type === 'tool_started')
@@ -3854,6 +3875,27 @@ export class ConversationRuntime {
     if (session.status === 'stopped') return true
     if (session.canceledTurnIds.has(eventTurnId)) return true
     return session.activeTurnId !== eventTurnId
+  }
+
+  /**
+   * Marks a step that is starting as the knowledge base's, where it is: a read
+   * of files inside its folder, or a call to its MCP server. Read against the
+   * folder the agent runs in and this machine's home, as the agent named it.
+   * A step reported again (its input filled in) is marked again.
+   */
+  private markKnowledgeStep(session: RuntimeSession, event: ConversationEvent): void {
+    const payload = event.payload ?? {}
+    const step = classifyKnowledgeStep(
+      {
+        name: String(payload.name ?? payload.tool ?? ''),
+        kind: payload.kind as import('../shared/conversation-runtime').ConversationToolKind | undefined,
+        input: payload.input as ConversationJsonValue | undefined,
+        ...(typeof payload.serverName === 'string' ? { serverName: payload.serverName } : {}),
+      },
+      session.knowledge!,
+      { cwd: session.workspaceRoot, home: homedir() },
+    )
+    if (step) event.payload = { ...payload, knowledge: step }
   }
 
   private eventForSession(
