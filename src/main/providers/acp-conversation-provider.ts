@@ -1252,7 +1252,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       state.toolCalls.set(value.toolCallId, acpRememberedToolCall(tool))
       const content = value.content ?? []
       const diff = content.find((entry) => entry.type === 'diff')
-      if (!prior || value.rawInput !== undefined || diff)
+      // A read may name its file only in `locations`: it goes with the input,
+      // as an approval's does, so the machine running the chat can tell a
+      // read of the knowledge base (`classifyKnowledgeStep`).
+      const readLocations = tool.kind === 'read' && Array.isArray(tool.locations) ? tool.locations : null
+      if (!prior || value.rawInput !== undefined || diff || (readLocations?.length && value.locations?.length))
         emit(state, 'tool_started', {
           toolUseId: value.toolCallId,
           toolCallId: value.toolCallId,
@@ -1266,7 +1270,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                 oldText: diff.oldText ?? '',
                 newText: diff.newText,
               }
-            : tool.rawInput,
+            : readLocations?.length
+              ? acpApprovalInput(tool.rawInput, readLocations)
+              : tool.rawInput,
         })
       const output =
         value.rawOutput !== undefined && value.rawOutput !== null

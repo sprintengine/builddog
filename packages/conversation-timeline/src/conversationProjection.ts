@@ -15,8 +15,10 @@ import type {
   ConversationToolStatus,
   ConversationMessageOrigin,
   ConversationSubagentMessage,
+  ConversationKnowledgeStep,
 } from './protocol.js'
 import {
+  readKnowledgeStep,
   readAgentFailure,
   type AgentFailure,
   readConversationMessageOrigin,
@@ -92,6 +94,9 @@ export type TranscriptToolEntry = {
   // An MCP tool's own title and its server's name, where the provider sent them.
   displayTitle?: string
   serverName?: string
+  // The step used the chat's knowledge base, as the machine that ran it
+  // marked it: a read of files inside its folder, or a call to its MCP server.
+  knowledge?: ConversationKnowledgeStep
   // The lane this call ran inside, when it is a subagent's own tool call.
   parentToolUseId?: string
   // Tool calls made inside this lane, in the order they started.
@@ -721,6 +726,7 @@ export type ToolAccumulator = {
   subagentType?: string
   displayTitle?: string
   serverName?: string
+  knowledge?: ConversationKnowledgeStep
   parentToolUseId?: string
   agent?: TranscriptAgentState
   messages?: TranscriptAgentMessage[]
@@ -1184,6 +1190,12 @@ export function projectConversation(
           reported.subagentType = readString(event.payload, 'subagentType') ?? reported.subagentType
           reported.displayTitle = readString(event.payload, 'displayTitle') ?? reported.displayTitle
           reported.serverName = readString(event.payload, 'serverName') ?? reported.serverName
+          // A report with its input was marked from that input: what it says
+          // stands, a mark that is gone included.
+          reported.knowledge =
+            event.payload?.input !== undefined
+              ? readKnowledgeStep(event.payload.knowledge)
+              : (readKnowledgeStep(event.payload?.knowledge) ?? reported.knowledge)
           break
         }
         const tool: ToolAccumulator = {
@@ -1202,6 +1214,7 @@ export function projectConversation(
           subagentType: readString(event.payload, 'subagentType'),
           displayTitle: readString(event.payload, 'displayTitle'),
           serverName: readString(event.payload, 'serverName'),
+          knowledge: readKnowledgeStep(event.payload?.knowledge),
           parentToolUseId,
         }
         const pendingMessage = pendingMessages.get(id)
@@ -1784,6 +1797,7 @@ export function nestSubagentLanes(turn: TurnAccumulator, index: LaneIndex): Tran
       ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
       ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
       ...(tool.serverName ? { serverName: tool.serverName } : {}),
+      ...(tool.knowledge ? { knowledge: tool.knowledge } : {}),
       ...(tool.parentToolUseId ? { parentToolUseId: tool.parentToolUseId } : {}),
       ...(children.length > 0 ? { children } : {}),
       ...(tool.agent ? { agent: tool.agent } : {}),

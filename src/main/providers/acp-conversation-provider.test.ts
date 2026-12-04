@@ -100,6 +100,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  // As OpenCode 1.18 finishes a read or a command: no kind on the last update, the tool's text in its raw
  // output's 'output' beside metadata, a read's wrapped in an envelope and its plain text in the content
  // block. 'read bare' has no plain text, as an empty file's read has none, so the block is the envelope.
+ if(text==='located read'){update({sessionUpdate:'tool_call',toolCallId:'call_loc',title:'Read',kind:'read',status:'pending',rawInput:{}});update({sessionUpdate:'tool_call_update',toolCallId:'call_loc',status:'in_progress',locations:[{path:'/Users/dev/notes/a.md'}]});update({sessionUpdate:'tool_call_update',toolCallId:'call_loc',status:'completed',content:[{type:'content',content:{type:'text',text:'note'}}]});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  if(text.startsWith('read ')||text==='bash'){const read=text!=='bash',envelope='<path>/Users/dev/app/notes.txt</path>\\n<type>file</type>\\n<content>\\n1: hello\\n2: </content> literal\\n\\n(End of file - total 2 lines)\\n</content>\\n<system-reminder>\\nProject instructions\\n</system-reminder>',plain=text==='read file'?'hello\\n</content> literal':envelope;update({sessionUpdate:'tool_call',toolCallId:'call_run',title:read?'read':'bash',kind:read?'read':'execute',status:'pending',locations:[],rawInput:read?{filePath:'/Users/dev/app/notes.txt'}:{command:'echo ok'}});update({sessionUpdate:'tool_call_update',toolCallId:'call_run',status:'completed',title:read?'notes.txt':'Print ok',content:[{type:'content',content:{type:'text',text:read?plain:'ok\\n'}}],rawOutput:read?{output:envelope,metadata:{preview:'hello',truncated:false,loaded:[],...(text==='read file'?{display:{type:'file',path:'/Users/dev/app/notes.txt',text:plain}}:{})}}:{output:'ok\\n',metadata:{output:'ok\\n',exit:0,description:'Print ok'}}});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'Done'}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'screenshots ten': ten different pictures in one call's content, two more than a step keeps.
  if(text==='screenshots ten'){update({sessionUpdate:'tool_call',toolCallId:'call_shot',kind:'other',title:'screenshot',rawInput:{},status:'pending'});update({sessionUpdate:'tool_call_update',toolCallId:'call_shot',status:'completed',content:[{type:'content',content:{type:'text',text:'Captured 10 pages'}},...Array.from({length:10},(_,i)=>({type:'content',content:{type:'image',mimeType:'image/png',data:Buffer.from('page '+i).toString('base64')}}))]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'Looks right'}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
@@ -318,6 +319,17 @@ test('ACP keeps the reply whole across progress updates of a tool already runnin
       type: 'turn_completed',
       payload: { text: 'Started the suite. Halfway there. All 120 pass.' },
     })
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('ACP: a read that names its file only in its locations carries them in its input', async () => {
+  const f = await fixture()
+  try {
+    const events = await turn(f, 'located read')
+    const started = events.filter((event) => event.type === 'tool_started')
+    expect(started.at(-1)?.payload?.input).toEqual({ locations: [{ path: '/Users/dev/notes/a.md' }] })
   } finally {
     await f.cleanup()
   }
