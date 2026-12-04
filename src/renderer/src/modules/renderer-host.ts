@@ -531,16 +531,15 @@ export type RegisteredTopBarItem = TopBarItemDefinition & {
 // `className`.
 export type SurfaceIconComponent = ComponentType<{ className?: string }>
 
-// One drawer row of a surface that is several things to the person (Extensions
-// drawer ruling, 2026-09-05). The agent-runtime module registers ONE
-// `extensions` surface, but Plugins and Skills are two separate destinations
-// to the operator and the ruling gives each its own row in the
-// Extensions drawer. A view is that row: the module owns its name, its glyph
-// and how the surface lands on it, so the shell never learns a module's
-// internal sections — it only places the rows.
+// One view of a surface that is several things to the person (2026-09-05).
+// The agent-runtime module registers ONE `extensions` surface, but Plugins
+// and Skills are two separate destinations to the operator, so each is a view.
+// The module owns a view's name, its glyph and how the surface lands on it,
+// and the shell never learns a module's internal sections: it opens a view,
+// and the window's history names it.
 //
-// A surface with no views contributes one row (its own label and glyph), which
-// is every surface but Plugins today.
+// A surface with no views is one place, which is every surface but the
+// catalogue today.
 export type SurfaceViewDefinition = {
   /**
    * Unique within the surface. This is the id the surface publishes while it is

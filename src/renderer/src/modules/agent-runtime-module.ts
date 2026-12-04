@@ -143,8 +143,8 @@ export const agentRuntimeRendererModule: RendererModule = {
     // the door carried a nested Sources rail. The source-tabs ruling
     // (2026-09-05) replaced that rail with the tab row, so the door declares no
     // rail at all — and GlobalSurfaceShell's contract for a surface that brings
-    // none is exactly what is wanted: the host keeps its own column, which is
-    // the Extensions drawer the person arrived by.
+    // none is exactly what is wanted: the host keeps its own column, which
+    // lists the chats (owner, 2026-12-04).
     host.registerGlobalSurface({
       id: 'extensions',
       label: appCopy.modules.agentRuntimeModule.plugins,
@@ -152,11 +152,11 @@ export const agentRuntimeRendererModule: RendererModule = {
       onOpen: () => {
         consumePendingExtensionsSurfaceTarget()
       },
-      // Two rows in the Extensions drawer, not one (drawer ruling, 2026-09-05:
-      // Design · Plugins · Skills). Plugins and Skills are separate
+      // Two views, not one (2026-09-05): Plugins and Skills are separate
       // destinations to the operator even though one surface renders both, so
-      // each contributes its own row here rather than the shell learning this
-      // module's sections. Agent CLIs was a third until 2026-09-25 (owner
+      // each is a view of its own, which the catalogue's switch and the
+      // window's history name, rather than the shell learning this module's
+      // sections. Agent CLIs was a third until 2026-09-25 (owner
       // ruling): they are listed per machine in Settings ▸ Agents. Each
       // opens by the deep-link latch the surface already drains, so the row and
       // a notification's Open arrive by exactly one route. The latch names the
