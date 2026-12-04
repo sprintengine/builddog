@@ -26,6 +26,7 @@ import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../../studio/env
 import type {
   KnowledgeBaseChoice,
   KnowledgeBaseRepository,
+  KnowledgeBaseView,
 } from '../../../../../../packages/studio-protocol/src/public'
 import {
   knowledgeBaseLocation,
@@ -83,12 +84,29 @@ export type KnowledgeBaseModel = {
   set: (choice: KnowledgeBaseChoice | null) => Promise<void>
   /** This window's own folder dialog, where the machine is this one. */
   chooseFolder?: () => Promise<string | null>
+  /**
+   * Where the knowledge base was the last time the machine answered, as a
+   * person reads it, or null for none. A read that is refused (a paired
+   * machine gone offline) leaves it as it was, so a chat's Knowledge pill does
+   * not go with the connection while the menu says why it cannot read.
+   */
+  lastShown?: string | null
 }
+
+// A knowledge base set through any one reader in this window (a chat's "+",
+// New chat's chip, Settings ▸ Knowledge) is read again by every other reader
+// of that machine that has read it, so a chat's Knowledge pill follows it.
+// Every project there, not only the one set: a project inside another takes
+// the outer one's knowledge base when it has none of its own.
+type KnowledgeBaseChange = { route: string; from: object }
+const knowledgeBaseChanges = new Set<(change: KnowledgeBaseChange) => void>()
 
 /**
  * A project's knowledge base on its machine, read when `eager` (New chat's
- * chip shows it) or when `load` is first called (a chat's "+" menu opens).
- * Null `where` (no folder yet) holds nothing.
+ * chip and a chat's Knowledge pill show it) or when `load` is first called (a
+ * chat's "+" menu opens). An eager reader also reads it again as the window
+ * comes back to the front, for a change made on another device. Null `where`
+ * (no folder yet) holds nothing.
  */
 export function useKnowledgeBase(
   where: KnowledgeBaseWhere | null,
@@ -105,22 +123,55 @@ export function useKnowledgeBase(
   // another project or machine is not that place's.
   const place = React.useRef(0)
 
+  // Whether it has read yet: a reader that never read waits for its menu to open.
+  const loadedRef = React.useRef(loaded)
+  loadedRef.current = loaded
+  // This reader, so it does not hear its own change: it reads again itself.
+  const self = React.useRef({}).current
+
+  const [lastShown, setLastShown] = React.useState<string | null>(null)
+  const remember = React.useCallback((view: KnowledgeBaseView) => {
+    setLastShown(view.knowledgeBase ? knowledgeBaseLocation(view.knowledgeBase, view.home) : null)
+  }, [])
+
   const load = React.useCallback(() => {
     if (route === null || folder === null) return
     const ask = ++asking.current
     setLoaded((current) => (current.state === 'ready' ? current : { state: 'loading' }))
     void readKnowledgeBase({ route, name }, folder).then((answer) => {
       if (ask !== asking.current) return
+      if (answer.ok) remember(answer.value)
       setLoaded(answer.ok ? { state: 'ready', value: answer.value } : { state: 'refused', message: answer.message })
     })
-  }, [route, name, folder])
+  }, [route, name, folder, remember])
 
   React.useEffect(() => {
     asking.current += 1
     place.current += 1
     setLoaded({ state: 'idle' })
+    setLastShown(null)
     setRepositories({ state: 'idle' })
     if (options.eager) load()
+  }, [load, options.eager])
+
+  React.useEffect(() => {
+    if (route === null) return
+    const onChange = (change: KnowledgeBaseChange) => {
+      if (change.from === self || change.route !== route) return
+      if (loadedRef.current.state === 'idle') return
+      load()
+    }
+    knowledgeBaseChanges.add(onChange)
+    return () => {
+      knowledgeBaseChanges.delete(onChange)
+    }
+  }, [route, load, self])
+
+  React.useEffect(() => {
+    if (!options.eager || typeof window === 'undefined') return
+    const onFocus = () => load()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [load, options.eager])
 
   const loadRepositories = React.useCallback(() => {
@@ -150,7 +201,9 @@ export function useKnowledgeBase(
         showToast({ tone: 'error', title: words.couldNotSet, description: answer.message })
         return
       }
+      for (const listener of [...knowledgeBaseChanges]) listener({ route, from: self })
       if (at !== place.current) return
+      remember(answer.value)
       setLoaded((current) => ({
         state: 'ready',
         value: {
@@ -161,7 +214,7 @@ export function useKnowledgeBase(
       // The choices (a folder now used) are read again for the next open.
       load()
     },
-    [route, name, folder, load],
+    [route, name, folder, load, self, remember],
   )
 
   const chooseFolder = React.useMemo(
@@ -184,8 +237,9 @@ export function useKnowledgeBase(
             loadRepositories,
             set,
             ...(chooseFolder ? { chooseFolder } : {}),
+            lastShown,
           },
-    [route, name, folder, loaded, repositories, load, loadRepositories, set, chooseFolder],
+    [route, name, folder, loaded, repositories, load, loadRepositories, set, chooseFolder, lastShown],
   )
 }
 

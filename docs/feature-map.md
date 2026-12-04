@@ -68,6 +68,13 @@ on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each 
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
 
+**The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
+`ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
+`useKnowledgeBase` (`knowledgeBase.get` on the machine that runs the chat), which every reader in the window reads
+again when one of them sets it. The phone draws it in `mobile/src/features/conversations/ChatPills.tsx` from
+`usePhoneKnowledgeBase`. Tests: `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`,
+`KnowledgeBaseMenu.test.tsx`, `AgentChatView.paired.test.tsx`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
 **New chat**: `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`, its machine picker
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
 machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
