@@ -172,6 +172,12 @@ export type McpPill<Server extends ChatMcpServer> = {
   servers: Server[]
   /** The connected ones, whose logos the pill stacks. */
   connected: Server[]
+  /**
+   * Whether any server's state is known. Until a chat on the CLI has reported
+   * them (and never, for an ACP agent), the pill names the servers without
+   * saying that none is connected.
+   */
+  stateKnown: boolean
 }
 
 /**
@@ -185,7 +191,11 @@ export function mcpPillOf<Server extends ChatMcpServer>(
 ): McpPill<Server> | null {
   if (!servers?.length) return null
   const ordered = orderMcpServers(servers)
-  return { servers: ordered, connected: ordered.filter((server) => server.status === 'connected') }
+  return {
+    servers: ordered,
+    connected: ordered.filter((server) => server.status === 'connected'),
+    stateKnown: ordered.some((server) => server.status !== undefined),
+  }
 }
 
 /** How many tools a server brought, where that is known. */
@@ -217,19 +227,20 @@ export function mcpToolsKnown(server: ChatMcpServer): McpToolsKnown {
 export type McpMatch<Server extends ChatMcpServer> = { server: Server; tools: readonly ChatMcpTool[] }
 
 /**
- * The search over servers and their tools, case aside: a server whose name
- * holds the query keeps all its tools; another stays with only the tools
+ * The search over servers and their tools, case aside: a server whose shown
+ * name holds the query keeps all its tools; another stays with only the tools
  * whose name or description holds it, and goes when none do. An empty query
- * keeps everything.
+ * keeps everything. `nameOf` is the name each client shows a server by.
  */
 export function mcpServersMatching<Server extends ChatMcpServer>(
   servers: readonly Server[],
   query: string,
+  nameOf: (server: Server) => string = (server) => mcpServerName(server.id),
 ): McpMatch<Server>[] {
   const needle = query.trim().toLowerCase()
   return servers.flatMap((server) => {
     const tools = server.tools ?? []
-    if (!needle || server.id.toLowerCase().includes(needle)) return [{ server, tools }]
+    if (!needle || nameOf(server).toLowerCase().includes(needle)) return [{ server, tools }]
     const matching = tools.filter(
       (tool) => tool.name.toLowerCase().includes(needle) || (tool.description ?? '').toLowerCase().includes(needle),
     )

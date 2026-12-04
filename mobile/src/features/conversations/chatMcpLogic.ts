@@ -65,13 +65,15 @@ export type McpRead =
 
 /**
  * The MCP pill: shown once a read names any server, counting the connected
- * ones only (owner ruling 2026-12-03). Null before a read, or with none.
+ * ones only (owner ruling 2026-12-03). `known` is false until a server's state
+ * is known, and always for an agent that never says (an ACP agent): the pill
+ * then names the servers without counting. Null before a read, or with none.
  */
-export function phoneMcpPill(read: McpRead): { connected: number; total: number; names: string[] } | null {
+export function phoneMcpPill(read: McpRead, reported: boolean): { connected: number; total: number; known: boolean } | null {
   if (read.state !== "ready") return null;
   const pill = mcpPillOf(read.servers);
   if (!pill) return null;
-  return { connected: pill.connected.length, total: pill.servers.length, names: pill.connected.map((server) => server.id) };
+  return { connected: pill.connected.length, total: pill.servers.length, known: reported && pill.stateKnown };
 }
 
 /** A read that failed keeps what the last one said: the pill does not go with a dropped connection. */

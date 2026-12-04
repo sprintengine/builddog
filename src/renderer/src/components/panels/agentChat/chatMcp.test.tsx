@@ -88,7 +88,7 @@ function Row({ mcp }: { mcp: ChatMcpPill | null }) {
 
 test('the pill counts only the connected servers and names none waiting on a sign-in', () => {
   const onToggle = vi.fn()
-  act(() => root.render(<Row mcp={{ servers: SERVERS, open: false, cardId: 'mcp-card', onToggle }} />))
+  act(() => root.render(<Row mcp={{ servers: SERVERS, reported: true, open: false, cardId: 'mcp-card', onToggle }} />))
   const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
   expect(pill.getAttribute('aria-label')).toBe('MCP, 2 servers connected')
   expect(pill.textContent).toBe('MCP2')
@@ -97,12 +97,38 @@ test('the pill counts only the connected servers and names none waiting on a sig
 })
 
 test('with no server connected the pill shows no count, and with no server at all there is no pill', () => {
-  act(() => root.render(<Row mcp={{ servers: [SERVERS[1]], open: false, cardId: 'c', onToggle: () => undefined }} />))
+  act(() =>
+    root.render(
+      <Row mcp={{ servers: [SERVERS[1]], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
   const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
   expect(pill.textContent).toBe('MCP')
   expect(pill.getAttribute('aria-label')).toBe('MCP, 1 server, none connected')
-  act(() => root.render(<Row mcp={{ servers: [], open: false, cardId: 'c', onToggle: () => undefined }} />))
+  act(() =>
+    root.render(<Row mcp={{ servers: [], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />),
+  )
   expect(host.querySelector('[data-chat-pills]')).toBeNull()
+})
+
+test('until a server’s state is known, or for an agent that never says, the pill names the servers and counts nothing', () => {
+  const unreported = [{ id: 'linear', transport: 'http', scope: 'user' }] as AgentMcpServer[]
+  act(() =>
+    root.render(
+      <Row mcp={{ servers: unreported, reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
+  let pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
+  expect(pill.getAttribute('aria-label')).toBe('MCP, 1 server')
+  expect(pill.textContent).toBe('MCP')
+  act(() =>
+    root.render(
+      <Row mcp={{ servers: SERVERS, reported: false, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
+  pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
+  expect(pill.getAttribute('aria-label')).toBe('MCP, 4 servers')
+  expect(pill.textContent).toBe('MCP')
 })
 
 function card(props: Partial<React.ComponentProps<typeof ChatMcpCard>> = {}) {
@@ -169,6 +195,12 @@ test('clicking another server shows its tools, and the search keeps the servers 
     search.dispatchEvent(new Event('input', { bubbles: true }))
   })
   expect(host.textContent).toContain('No server or tool matches “nothing like it”.')
+  // A server is found by the name the card shows, not its plugin's prefix.
+  act(() => {
+    setValue.call(search, 'plugin')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(serverRows()).toEqual([])
 })
 
 test('a failed server says why and offers Retry, which reconnects it and reads the servers again', async () => {
@@ -205,6 +237,8 @@ test('without the action from the chat’s CLI there is no button, and the app�
   expect(host.querySelector('[data-chat-mcp-action]')).toBeNull()
   expect(mcpServerActionFor({ ...SERVERS[1], id: 'sprintengine-studio' }, ['sign-in'])).toBeNull()
   expect(mcpServerActionFor(SERVERS[0], ['reconnect'])).toBe('reconnect')
+  // A server switched off is only said to be: switching it on is a settings change.
+  expect(mcpServerActionFor({ ...SERVERS[0], status: 'disabled' }, ['enable'])).toBeNull()
 })
 
 test('an agent that reports no tools, as an ACP agent, is said so rather than shown as having none', () => {

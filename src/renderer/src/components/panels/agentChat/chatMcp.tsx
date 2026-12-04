@@ -173,6 +173,8 @@ function LogoStack({ servers }: { servers: readonly AgentMcpServer[] }): JSX.Ele
 /** The MCP pill, held by the chat view, since the Skills card's MCP servers link opens the same card. */
 export type ChatMcpPill = {
   servers: readonly AgentMcpServer[]
+  /** The chat's CLI reports its servers' state (not an ACP agent). */
+  reported: boolean
   open: boolean
   cardId: string
   pillRef?: React.Ref<HTMLButtonElement>
@@ -187,18 +189,25 @@ export type ChatMcpPill = {
 export function McpPillButton({ pill, suppressTip }: { pill: ChatMcpPill; suppressTip: boolean }): JSX.Element | null {
   const facts = useMemo(() => mcpPillOf(pill.servers), [pill.servers])
   if (!facts) return null
-  const names = facts.connected.map((server) => mcpServerShownName(server.id))
+  // Until a server's state is known the pill names them and counts nothing:
+  // "none connected" would be a guess, and for an ACP agent always one.
+  const known = pill.reported && facts.stateKnown
+  const tip = known
+    ? words.pillTip(facts.connected.map((server) => mcpServerShownName(server.id)))
+    : words.serversTip(facts.servers.map((server) => mcpServerShownName(server.id)))
   return (
-    <Tooltip content={words.pillTip(names)} suppressed={suppressTip || pill.open}>
+    <Tooltip content={tip} suppressed={suppressTip || pill.open}>
       <ChatPill
         ref={pill.pillRef}
         hue="mcp"
         open={pill.open}
-        aria-label={words.pill(facts.connected.length, facts.servers.length)}
+        aria-label={
+          known ? words.pill(facts.connected.length, facts.servers.length) : words.pillServers(facts.servers.length)
+        }
         aria-controls={pill.open ? pill.cardId : undefined}
         glyph={<LogoStack servers={facts.connected} />}
         label={words.mcp}
-        count={facts.connected.length > 0 ? facts.connected.length : undefined}
+        count={known && facts.connected.length > 0 ? facts.connected.length : undefined}
         onClick={pill.onToggle}
       />
     </Tooltip>
@@ -215,27 +224,27 @@ const STATE_INK: Readonly<Partial<Record<ServerState, string>>> = {
 }
 
 /** The one thing a server that is not connected needs, where the chat's CLI can do it. */
+type CardAction = Extract<ConversationMcpServerAction, 'sign-in' | 'reconnect'>
+
+/**
+ * The one thing a server that is not connected needs, where the chat's CLI
+ * can do it: Sign in or Retry. A server that is switched off is only said to
+ * be: switching a Codex server on rewrites the person's Codex config, which is
+ * a settings change, not something a chat's card does.
+ */
 export function mcpServerActionFor(
   server: AgentMcpServer,
   available: readonly ConversationMcpServerAction[] | undefined,
-): ConversationMcpServerAction | null {
+): CardAction | null {
   if (!available?.length || server.id === STUDIO_MCP_SERVER_ID) return null
-  const wanted: ConversationMcpServerAction | null =
-    server.status === 'needs-auth'
-      ? 'sign-in'
-      : server.status === 'failed'
-        ? 'reconnect'
-        : server.status === 'disabled'
-          ? 'enable'
-          : null
+  const wanted: CardAction | null =
+    server.status === 'needs-auth' ? 'sign-in' : server.status === 'failed' ? 'reconnect' : null
   return wanted && available.includes(wanted) ? wanted : null
 }
 
-const ACTION_WORD: Readonly<Record<ConversationMcpServerAction, string>> = {
+const ACTION_WORD: Readonly<Record<CardAction, string>> = {
   'sign-in': words.signIn,
   reconnect: words.retry,
-  enable: words.enable,
-  disable: words.disable,
 }
 
 export type ChatMcpCardProps = {
@@ -288,7 +297,10 @@ export function ChatMcpCard({
   const inputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const ordered = useMemo(() => mcpPillOf(servers)?.servers ?? [], [servers])
-  const matches = useMemo(() => mcpServersMatching(ordered, query), [ordered, query])
+  const matches = useMemo(
+    () => mcpServersMatching(ordered, query, (server) => mcpServerShownName(server.id)),
+    [ordered, query],
+  )
   const selected = matches.find((match) => match.server.id === selectedId) ?? matches[0] ?? null
 
   useEffect(() => {
@@ -476,10 +488,10 @@ function ServerDetail({
   reported: boolean
   skills: readonly ChatSkillEntry[]
   onPickSkill?: (skill: ChatSkillEntry) => void
-  action: ConversationMcpServerAction | null
+  action: CardAction | null
   busy: boolean
   note: { text: string; failed: boolean } | null
-  onAction: (action: ConversationMcpServerAction) => void
+  onAction: (action: CardAction) => void
 }): JSX.Element {
   const plugin = mcpServerPlugin(server)
   const pluginSkills = useMemo(() => mcpPluginSkills(server, skills), [server, skills])

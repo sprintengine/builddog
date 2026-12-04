@@ -105,6 +105,8 @@ test('the pill shows while any server is listed and counts only the connected on
   expect(pill.connected.map((server) => server.id)).toEqual(['plugin:github:github', 'playwright'])
   expect(pill.servers).toHaveLength(5)
   expect(mcpPillOf([{ id: 'figma', status: 'needs-auth' }])!.connected).toEqual([])
+  expect(pill.stateKnown).toBe(true)
+  expect(mcpPillOf([{ id: 'linear' }])!.stateKnown).toBe(false)
   expect(mcpPillOf([])).toBeNull()
   expect(mcpPillOf(undefined)).toBeNull()
 })
@@ -125,6 +127,13 @@ test('the search keeps a server by its name, or by the tools of it that match', 
   expect(byTool[0].tools.map((tool) => tool.name)).toEqual(['browser_snapshot'])
   expect(mcpServersMatching(servers, 'merge').map((match) => match.server.id)).toEqual(['plugin:github:github'])
   expect(mcpServersMatching(servers, 'nothing like it')).toEqual([])
+  // The name searched is the one shown: a plugin's prefix is not part of it, and a client may name a server itself.
+  expect(mcpServersMatching(servers, 'plugin:')).toEqual([])
+  expect(
+    mcpServersMatching(servers, 'Code host', (server) =>
+      server.id === 'plugin:github:github' ? 'Code host' : server.id,
+    ).map((match) => match.server.id),
+  ).toEqual(['plugin:github:github'])
 })
 
 test('only the Claude and Codex chats report how their servers connected', () => {

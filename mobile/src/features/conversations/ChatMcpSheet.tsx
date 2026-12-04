@@ -111,7 +111,7 @@ export function ChatMcpSheet({
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const servers = useMemo(() => (read.state === "ready" ? (mcpPillOf(read.servers)?.servers ?? []) : []), [read]);
-  const matches = useMemo(() => mcpServersMatching(servers, query), [servers, query]);
+  const matches = useMemo(() => mcpServersMatching(servers, query, (server) => shownName(server.id)), [servers, query]);
   // The first server opens by itself, as the desktop's card selects it; a search opens every match.
   const opened = (id: string, index: number) => (query.trim() ? true : openId === null ? index === 0 : openId === id);
   const close = () => {

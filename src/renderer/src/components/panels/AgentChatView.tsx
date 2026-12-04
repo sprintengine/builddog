@@ -4945,13 +4945,14 @@ function ConversationChatBodyAt({
       mcpOffered && mcpPillServers && mcpPillServers.length > 0
         ? {
             servers: mcpPillServers,
+            reported: mcpServersReportedBy(chatCli),
             open: mcpCardOpen,
             cardId: mcpCardId,
             pillRef: mcpPillRef,
             onToggle: () => (mcpCardOpen ? closeMcpCard(false) : openMcpCard('pill')),
           }
         : null,
-    [mcpOffered, mcpPillServers, mcpCardOpen, mcpCardId, closeMcpCard, openMcpCard],
+    [mcpOffered, mcpPillServers, chatCli, mcpCardOpen, mcpCardId, closeMcpCard, openMcpCard],
   )
   const mcpCardActions = useMemo(
     () =>

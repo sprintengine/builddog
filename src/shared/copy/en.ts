@@ -1065,7 +1065,10 @@ export const en = {
           connected === 0
             ? `MCP, ${total === 1 ? '1 server' : `${total} servers`}, none connected`
             : `MCP, ${connected === 1 ? '1 server' : `${connected} servers`} connected`,
-        pillTip: (names: readonly string[]) => (names.length ? `Connected: ${names.join(', ')}` : 'None connected yet'),
+        pillTip: (names: readonly string[]) => (names.length ? `Connected: ${names.join(', ')}` : 'None connected'),
+        // Before any server's state is known (and always for an agent that never says): the servers by name.
+        pillServers: (total: number) => `MCP, ${total === 1 ? '1 server' : `${total} servers`}`,
+        serversTip: (names: readonly string[]) => names.join(', '),
         search: 'Search servers and tools',
         addServer: 'Add a server',
         close: 'Close',
@@ -1096,8 +1099,6 @@ export const en = {
         disabled: 'It is switched off, so its tools are not available to this chat.',
         signIn: 'Sign in',
         retry: 'Retry',
-        enable: 'Switch on',
-        disable: 'Switch off',
         finishSignIn: 'Finish signing in in your browser.',
         actionFailed: (message: string) => `That did not work: ${message}`,
         reading: 'Reading this chat’s MCP servers…',

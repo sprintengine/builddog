@@ -49,10 +49,13 @@ test("the desktop's answer is read fail-soft, each tool's words cut to one line"
 });
 
 test("the pill counts only the connected servers, and shows once a read names any", () => {
-  assert.equal(phoneMcpPill({ state: "idle" }), null);
-  assert.equal(phoneMcpPill({ state: "ready", servers: [] }), null);
-  const pill = phoneMcpPill({ state: "ready", servers: readPhoneMcpServers(answer) });
-  assert.deepEqual(pill, { connected: 1, total: 4, names: ["plugin:github:github"] });
+  assert.equal(phoneMcpPill({ state: "idle" }, true), null);
+  assert.equal(phoneMcpPill({ state: "ready", servers: [] }, true), null);
+  const servers = readPhoneMcpServers(answer);
+  assert.deepEqual(phoneMcpPill({ state: "ready", servers }, true), { connected: 1, total: 4, known: true });
+  // An agent that never says how its servers connected, and servers no chat has reported yet, are not counted.
+  assert.equal(phoneMcpPill({ state: "ready", servers }, false).known, false);
+  assert.equal(phoneMcpPill({ state: "ready", servers: [{ id: "linear" }] }, true).known, false);
   assert.equal(phonePillRow({ order: [] }, { knowledge: null, skills: false, mcp: true }).draws, true);
   assert.equal(phonePillRow({ order: [] }, { knowledge: null, skills: false }).draws, false);
 });

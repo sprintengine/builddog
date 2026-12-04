@@ -144,7 +144,7 @@ export type ChatPillsProps = {
    * The MCP pill, while the chat's agent has any MCP server: how many are
    * connected, of how many, and what opens its sheet (held by the screen).
    */
-  mcp?: { connected: number; total: number; onOpen: () => void } | null;
+  mcp?: { connected: number; total: number; known: boolean; onOpen: () => void } | null;
 };
 
 export function ChatPills({
@@ -311,7 +311,7 @@ export function ChatPills({
         ) : null}
         {mcp ? (
           <Pressable
-            accessibilityLabel={mcpWords.pill(mcp.connected, mcp.total)}
+            accessibilityLabel={mcp.known ? mcpWords.pill(mcp.connected, mcp.total) : mcpWords.pillServers(mcp.total)}
             accessibilityRole="button"
             onPress={mcp.onOpen}
             style={({ pressed }) => [
@@ -324,7 +324,7 @@ export function ChatPills({
           >
             <ToolKindGlyph kind="mcp" color={colors.pillMcp} size={iconSize.sm} />
             <Text style={styles.pillText}>{mcpWords.mcp}</Text>
-            {mcp.connected > 0 ? (
+            {mcp.known && mcp.connected > 0 ? (
               <Text style={[styles.count, { color: colors.pillMcp }]}>{String(mcp.connected)}</Text>
             ) : null}
           </Pressable>
