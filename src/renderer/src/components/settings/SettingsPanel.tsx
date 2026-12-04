@@ -55,6 +55,7 @@ import { requestEnvironmentChatOpen } from '../workspace/otherMachines/environme
 import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
 import { ArtifactsSettingsTab } from './ArtifactsSettingsTab'
+import { LogSettingsTab } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
@@ -108,6 +109,7 @@ import {
   SettledChatsSettingsIcon,
   WorktreesSettingsIcon,
   ArtifactsSettingsIcon,
+  LogSettingsIcon,
   ChevronLeftIcon,
 } from '../AppIcons'
 import { AccountAvatar } from '../workspace/AccountAvatar'
@@ -174,6 +176,7 @@ type SettingsTabId =
   | 'knowledge'
   | 'design-system'
   | 'remote'
+  | 'log'
 
 // Line-weight rail glyph. Built-in tabs carry one from AppIcons; module sections
 // reuse their own contributed `moduleSection.icon` (same shape).
@@ -214,6 +217,9 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // deep-link target (the Extensions drawer, a disabled door's explainer).
   { id: 'modules', label: appCopy.settings.settingsPanel.extensions, icon: ModulesSettingsIcon },
   { id: 'remote', label: appCopy.settings.settingsPanel.remote, icon: RemoteSettingsIcon },
+  // What went wrong, newest first: the errors and warnings the bell held until
+  // it was removed (owner, 2026-11-30). A failure's toast opens it.
+  { id: 'log', label: appCopy.settings.settingsPanel.log, icon: LogSettingsIcon },
 ]
 
 // Rail groups. Labels are internal keys only — the rail separates groups by
@@ -224,7 +230,7 @@ const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'profile', 'appearance', 'shortcuts', 'settled-chats'] },
   { label: 'agents', ids: ['agents', 'providers', 'machines', 'worktrees', 'artifacts'] },
   { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'design-system', 'modules'] },
-  { label: 'companion', ids: ['remote'] },
+  { label: 'companion', ids: ['remote', 'log'] },
 ]
 
 // A rail entry: a built-in tab, or a module-contributed section rendered after
@@ -259,7 +265,8 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
     value === 'artifacts' ||
     value === 'knowledge' ||
     value === 'design-system' ||
-    value === 'remote'
+    value === 'remote' ||
+    value === 'log'
   )
 }
 
@@ -1629,6 +1636,8 @@ export default function SettingsPanel({
       {activeSettingsTab === 'artifacts' ? <ArtifactsSettingsTab /> : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
+
+      {activeSettingsTab === 'log' ? <LogSettingsTab onLeave={onClose} /> : null}
 
       {activeSettingsTab === 'remote' ? (
         <>

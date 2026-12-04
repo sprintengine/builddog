@@ -25,7 +25,7 @@ const TOAST_LIVE: Record<Tone, 'polite' | 'assertive'> = {
 }
 
 // Opinionated auto-dismiss policy. Every tone leaves on its own (owner
-// ruling 2026-09-28 — the notification bell and the surfaces behind each
+// ruling 2026-09-28 — Settings ▸ Log and the surfaces behind each
 // report keep them; a corner of stale cards is furniture). Warn and error
 // linger twice as long as a success, and hovering or focusing the card holds
 // the clock, so nothing is raced while being read. A producer that needs a

@@ -299,7 +299,7 @@ test('designSystemAxes', async () => {
       // InlineNotice rather than a hand-spelled icon box. Banked, not left as
       // headroom for the next off-ramp.
       // workspace 9 → 7, 2026-09-16: the unmounted AgentComposer panel was deleted.
-      'components/workspace': 7, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
+      'components/workspace': 6, // 2026-12-04: the bell's glyph left with the bell
       'components/panels': 4, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
       // ui 14 → 13, 2026-09-09: the "Project colour" swatch row landed beside the
       // highlight one in `ContextMenu`, and rather than adding a fifth copy of the

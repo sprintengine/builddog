@@ -9,7 +9,7 @@
 // found by branch (`useWorktreeInstallOnBranch`).
 //
 // Matched by path: the install is the worktree's, and the chat works in it.
-// Gone once the install ends; how it ended is the toast's and the bell's.
+// Gone once the install ends; how it ended is the toast's and the log's.
 
 import { memo, useEffect, useState } from 'react'
 

@@ -75,7 +75,7 @@ seconds, each at most 64 KiB.
 | `files.read` | `{ workspaceId, path, encoding? }` → `{ content, size, sha256 }` | `workspace-files:read` | `filesystem:read` |
 | `files.stat`, `.search` | `{ workspaceId, path }`, `{ workspaceId, query, limit? }` | `workspace-files:read` | `filesystem:read` |
 | `files.write` | `{ workspaceId, path, content, create?, encoding?, expectedSha256?, save? }` → `{ size, created, sha256, text? }` | `workspace-files:write` | `filesystem:write` |
-| `notify` | a bell row, as `MainHost.notify` | `notifications:show` | `extension:operate` |
+| `notify` | a log row, as `MainHost.notify` | `notifications:show` | `extension:operate` |
 | `worker.read`, `worker.operate` | what `methods()` sends | — | `extension:read`, `extension:operate` |
 | `toast` | `{ tone, message, detail? }`, in the window that opened it | — | `extension:read` |
 | `chat.draft` | `{ workspaceId, prompt, name? }`: a chat with the prompt drafted for the person to send | `chat:draft` | `conversation:create` |

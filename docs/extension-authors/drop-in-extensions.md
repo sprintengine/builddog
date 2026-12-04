@@ -138,8 +138,8 @@ may do (the `permissions` reference).
   catalogue.
 - Permissions are install-time disclosure — see [permissions.md](./permissions.md).
 - **What a person sees of an extension.** Each door is a row in the
-  Extensions drawer. The worker's `notify` is a row in the bell of every
-  window, under the extension's name, whose `target` opens one of its doors; a
+  Extensions drawer. The worker's `notify` is a row in Settings ▸ Log of
+  every window, under the extension's name, whose `target` opens one of its doors; a
   window that opens later files the rows it missed. A surface's `toast` is a
   transient report in the window's toast region. Notifications reach the
   windows through the same client bus as extension events, so they work

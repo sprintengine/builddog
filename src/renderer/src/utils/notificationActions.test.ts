@@ -74,9 +74,9 @@ test('notificationActions', async () => {
     assert.deepEqual(
       actions.map((a) => a.id),
       ['reveal-workspace'],
-      'falls back to a generic Open',
+      'falls back to a generic Open the chat',
     )
-    assert.equal(actions[0].label, 'Open')
+    assert.equal(actions[0].label, 'Open the chat')
     actions[0].run()
     assert.equal(revealed, 'ws-1', 'generic Open reveals the named workspace')
   }
