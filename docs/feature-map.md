@@ -625,8 +625,11 @@ account menu's Usage row, with the week's bars and today's cost, in
 **App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
 `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
 `SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`; the
-signed-out account face in `src/renderer/src/components/brand/BrandMark.tsx`. Tests: `AppRail.test.tsx`,
-`SidebarAccountBar.railFoot.test.tsx`, `AccountUsageRow.test.tsx`.
+signed-out account face in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
+(`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
+their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and
+`ProcessesPopover.tsx`. Tests: `AppRail.test.tsx`, `SidebarAccountBar.railFoot.test.tsx`,
+`SidebarAccountBar.accountMenu.test.tsx`, `AccountUsageRow.test.tsx`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in

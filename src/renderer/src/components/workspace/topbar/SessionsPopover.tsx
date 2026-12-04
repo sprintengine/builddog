@@ -2,16 +2,7 @@ import React from 'react'
 
 import { WorkspaceTypeIcon } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
-import {
-  EmptyState,
-  IconButton,
-  OutlineButton,
-  PanelHeader,
-  StarGlyph,
-  StatusDot,
-  Tooltip,
-  TruncatedText,
-} from '../../ui'
+import { EmptyState, IconButton, OutlineButton, StarGlyph, StatusDot, Tooltip, TruncatedText } from '../../ui'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import type { AgentCli, Workspace } from '../../../../../shared/workspace'
 import { getWorkspaceAccentHex, isStarred } from '../../../utils/highlight'
@@ -20,9 +11,14 @@ import { TerminalSessionIcon } from '../agentComposer/agentSpawnShared'
 import { groupSessionItems } from '../workspaceManagerHelpers'
 import { copy } from '../../../../../shared/copy'
 
-// Every running session in this window, by workspace: opened from the account
-// menu. A session is the app's, not any one workspace's, so it lives with the
-// account rather than with what is on screen.
+// Every running session in this window, by workspace: the account menu's
+// Sessions page. A session is the app's, not any one workspace's, so it lives
+// with the account rather than with what is on screen. The page's head, with
+// its back arrow, names it, so the list has no title of its own; the menu's
+// Sessions row says how many are running.
+
+/** The Sessions page's width: a row holds a name, its state, Open and two glyphs. */
+export const SESSIONS_PAGE_WIDTH = 420
 
 // The bucket a session row is listed under. Almost every session belongs to a
 // resident workspace. One keyed to an id no workspace row claims — a review
@@ -157,12 +153,7 @@ export function SessionsPopover({
   const groups = groupSessionItems(items, workspaceOrder)
 
   return (
-    <div className="w-[420px] overflow-hidden">
-      <PanelHeader
-        title={copy.workspace.topbar.sessionsPopover.sessions}
-        count={items.length > 0 ? items.length : undefined}
-      />
-
+    <div className="overflow-hidden" data-sessions-page="true">
       {groups.length === 0 ? (
         <EmptyState density="list" title={copy.workspace.topbar.sessionsPopover.noSessions} />
       ) : (

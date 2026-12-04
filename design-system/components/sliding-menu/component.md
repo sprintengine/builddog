@@ -2,8 +2,8 @@
 
 A menu with pages. A row whose choice leads to another choice slides the menu
 to a page of its own; the back arrow at the top left of that page, and Escape,
-slide it back. The menu takes the height of each page, and a final choice
-applies and closes it, with no Save.
+slide it back. The menu takes the height of each page, and its width where a
+page names one, and a final choice applies and closes it, with no Save.
 
 It is one component for every menu with choices (owner ruling 2026-12-03). The
 composer's "+" menu is the first to stand on it; the knowledge base, a
@@ -22,6 +22,12 @@ do one thing straight away stay one click, on whatever page they are.
   and MCP servers picker. **Never a sliding menu inside a card.**
 - A page may hold a button only where it needs several values at once (a
   custom time, a new container). Everywhere else the row is the commit.
+- One exception, for the account menu (owner ruling 2026-12-04, round 17):
+  its Remote, Sessions and Processes pages each hold a short list whose rows
+  carry their own buttons (Revoke, Open, Stop, Close). Those buttons are not
+  menu rows, so the arrows walk only the back arrow and Tab reaches them. Do
+  not add another page like these. A list that grows past a screenful, or that
+  needs searching, is a card.
 
 **Three levels at most:** the menu, a page, and a page from that page. A
 choice deeper than that is a card. `SLIDING_MENU_MAX_DEPTH` refuses a fourth. A
@@ -32,9 +38,8 @@ disabled without its ›, rather than promising a page that never opens.
 
 The kit's flyout ([menu](../menu/component.md) → Submenu) opens a second menu
 beside the first. At phone width there is nowhere beside it to go, and two
-menus side by side read as two menus. A sliding menu stays one surface the
-width of its first page: the same on a desktop, in a narrow window and on the
-phone.
+menus side by side read as two menus. A sliding menu stays one surface: the
+same on a desktop, in a narrow window and on the phone.
 
 ## Anatomy
 
@@ -42,7 +47,7 @@ phone.
 | --------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
 | Surface         | `.ds-popover`            | the shared shell, `role="menu"`, named by the host                                         |
 | List            | `.ds-menu`               | vertical padding only, as for any menu                                                     |
-| Viewport        | `.ds-sliding-menu`       | one page wide, clipped, the height of the page in view                                     |
+| Viewport        | `.ds-sliding-menu`       | one page wide, clipped, the height (and any width) of the page in view                     |
 | Track           | `.ds-sliding-menu-track` | the pages on the stack, side by side; slides by a page width                               |
 | Page            | `.ds-sliding-menu-page`  | the first page is the menu's own rows; each later one is `role="group"` named by its title |
 | Head            | `.ds-sliding-menu-head`  | pages after the first only: back arrow, glyph, title                                       |
@@ -71,10 +76,14 @@ adds nothing to them.
   the pages above it.
 - **Resizing.** The viewport follows the page in view while it is there, so a
   list that filters or a row that grows a line resizes the menu with it.
+- **Width.** Usually the host sets one width for the menu, and every page
+  has it. A menu whose pages need different widths names the first page's
+  width (`width`) and each wider page's (`SlidingMenuPage.width`). The viewport
+  then takes the page's width as it slides, as it takes its height. It is
+  never wider than the window less 16 pixels, so a page fits at phone width.
 
-Motion is `motion.duration.deliberate` on `motion.ease.standard`, for the slide
-and the height together, and none under reduced motion. The width never changes:
-it is the host's, set once for the menu.
+Motion is `motion.duration.deliberate` on `motion.ease.standard`, for the slide,
+the height and the width together, and none under reduced motion.
 
 ## Accessibility
 
@@ -106,4 +115,6 @@ by id, so a page always draws from the host's current state.
 Held by `ui/SlidingMenu.test.tsx` (paging, focus, Escape, the depth limit, the
 inert pages), `agentComposer/ComposerPlusMenu.test.tsx` (the "+" menu on it),
 and `agentComposer/ProjectSourceMenu.test.tsx` and `NewAgentPanel.test.tsx`
-(New chat's project and machine chips), and `agentComposer/ContainerMenu.test.tsx` ("+" ▸ Container).
+(New chat's project and machine chips), `agentComposer/ContainerMenu.test.tsx` ("+" ▸ Container),
+and `workspace/SidebarAccountBar.accountMenu.test.tsx` (the account menu, with
+pages of their own widths).

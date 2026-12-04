@@ -442,3 +442,57 @@ test('a row that slides can be the value in force: a checked radio, where focus 
   )
   assert.equal(document.activeElement, rows[1], 'focus lands on the value in force')
 })
+
+test('a menu whose pages are not all one width takes each page’s width as it slides, and none without one', () => {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  const render = (width: number | undefined) =>
+    React.act(() => {
+      root.render(
+        <SlidingMenu
+          width={width}
+          page={(id) =>
+            id === 'list'
+              ? { title: 'List', content: <MenuItem onClick={() => undefined}>One</MenuItem>, width: 420 }
+              : id === 'plain'
+                ? { title: 'Plain', content: <MenuItem onClick={() => undefined}>Two</MenuItem> }
+                : null
+          }
+          root={
+            <>
+              <SlidingMenuRow to="list">List</SlidingMenuRow>
+              <SlidingMenuRow to="plain">Plain</SlidingMenuRow>
+            </>
+          }
+        />,
+      )
+    })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  render(256)
+  React.act(() => focusSlidingMenu(surface))
+  const viewport = () => surface.querySelector<HTMLElement>('[data-sliding-menu]')!
+  // Held inside the window, so a phone's width never cuts a page off.
+  const px = () => /^min\((\d+)px,/.exec(viewport().style.width)?.[1]
+  assert.equal(px(), '256', 'the first page’s width')
+  assert.match(viewport().style.width, /100vw/, 'never wider than the window')
+  const rowNamed = (name: string) =>
+    Array.from(surface.querySelectorAll<HTMLButtonElement>('[data-sliding-menu-to]')).find(
+      (row) => row.dataset.slidingMenuTo === name,
+    )!
+  React.act(() => rowNamed('list').click())
+  assert.equal(px(), '420', 'a page that names its width')
+  React.act(() => surface.querySelector<HTMLButtonElement>('[data-active="true"] [data-sliding-menu-back]')!.click())
+  assert.equal(px(), '256', 'back at the first page’s width')
+  React.act(() => rowNamed('plain').click())
+  assert.equal(px(), '256', 'a page that names none keeps the menu’s')
+  React.act(() => surface.querySelector<HTMLButtonElement>('[data-active="true"] [data-sliding-menu-back]')!.click())
+  // A menu that names no width leaves it to its surface, as every menu did.
+  render(undefined)
+  assert.equal(viewport().style.width, '', 'no width of its own')
+})

@@ -761,7 +761,7 @@ export const COMMAND_REGISTRY = [
   // No Fleet command: the Fleet panel was retired on 2026-09-05.
   // Paired machines' sessions are rows in
   // the sidebar's Remote band; machine management is Settings → Remote and
-  // the account menu's Remote row (AccountSurfaces → RemotePopover).
+  // the account menu's Remote page (AccountSurfaces, RemotePopover).
   command({
     id: 'terminal.new',
     title: appCopy.commands.commandRegistry.openPlainTerminal,
