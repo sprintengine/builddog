@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import { useState, type ReactNode } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import Svg, { Circle, Path } from 'react-native-svg'
 
-import { BottomSheet } from "../../components/BottomSheet";
-import { PrimaryButton } from "../../components/PrimaryButton";
+import { BottomSheet } from '../../components/BottomSheet'
+import { MinimiseButton } from '../../components/MinimiseButton'
+import { PrimaryButton } from '../../components/PrimaryButton'
 import {
   AgentsGlyph,
   CheckIcon,
@@ -14,15 +15,15 @@ import {
   PullRequestStateGlyph,
   ScheduleIcon,
   WorkflowGlyph,
-} from "../../components/glyphs";
-import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, space, typography, type Theme, type ThemeColors } from "../../theme/tokens";
-import { monoFontFamily } from "../../theme/fonts";
-import { copy } from "../../../../src/shared/copy";
-import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
-import { cliForChatProvider } from "./conversationListLogic";
-import { ToolKindGlyph } from "./toolGlyphs";
-import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from "./chatPillsLogic";
+} from '../../components/glyphs'
+import { useTheme, useThemedStyles } from '../../theme/ThemeProvider'
+import { fontWeight, radius, space, typography, type Theme, type ThemeColors } from '../../theme/tokens'
+import { monoFontFamily } from '../../theme/fonts'
+import { copy } from '../../../../src/shared/copy'
+import type { ChatStatusPillId } from '../../../../packages/conversation-timeline/src/public'
+import { cliForChatProvider } from './conversationListLogic'
+import { ToolKindGlyph } from './toolGlyphs'
+import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from './chatPillsLogic'
 
 // The pills above a chat's composer on the phone: what the chat has going on,
 // one pill each, shown only while it has something to say (the desktop's row,
@@ -35,25 +36,25 @@ import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillP
 // its sheet names where it is and nothing else (owner, 2026-12-03). Then MCP,
 // with the count of connected servers, and Skills.
 
-const words = copy.phone.conversations.chatPills;
-const skillWords = copy.panels.agentChat.chatSkills;
-const mcpWords = copy.panels.agentChat.chatMcp;
+const words = copy.phone.conversations.chatPills
+const skillWords = copy.panels.agentChat.chatSkills
+const mcpWords = copy.panels.agentChat.chatMcp
 // The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
-const desktopWords = copy.panels.agentChat.chatPills;
-const workflowWords = copy.panels.agentChat.workflows;
+const desktopWords = copy.panels.agentChat.chatPills
+const workflowWords = copy.panels.agentChat.workflows
 
 const HUE: Readonly<Record<ChatStatusPillId, keyof ThemeColors>> = {
-  agents: "pillAgents",
-  workflow: "pillWorkflow",
-  tasks: "pillTasks",
-  pr: "pillPr",
-  running: "pillRunning",
-  scheduled: "pillScheduled",
-};
+  agents: 'pillAgents',
+  workflow: 'pillWorkflow',
+  tasks: 'pillTasks',
+  pr: 'pillPr',
+  running: 'pillRunning',
+  scheduled: 'pillScheduled',
+}
 
 /** How far along the list is, as a ring on the 16-grid. */
 function TaskRing({ done, color }: { done: number; color: string }) {
-  const circumference = 2 * Math.PI * 5.5;
+  const circumference = 2 * Math.PI * 5.5
   return (
     <Svg width={iconSize.sm} height={iconSize.sm} viewBox="0 0 16 16" fill="none">
       <Circle cx={8} cy={8} r={5.5} stroke={color} strokeOpacity={0.3} strokeWidth={2} />
@@ -68,7 +69,7 @@ function TaskRing({ done, color }: { done: number; color: string }) {
         transform="rotate(-90 8 8)"
       />
     </Svg>
-  );
+  )
 }
 
 /** A server or shell the chat left running: a plug, as the desktop's Running pill. */
@@ -83,18 +84,18 @@ function PlugGlyph({ color }: { color: string }) {
         strokeLinejoin="round"
       />
     </Svg>
-  );
+  )
 }
 
 /** A step's mark: a check for done, a ring with its centre filled for the step in hand, an empty ring to come. */
-function StepMark({ status, color }: { status: "completed" | "in_progress" | "pending"; color: string }) {
-  if (status === "completed") return <CheckIcon size={iconSize.xs} tone="textSubtle" />;
+function StepMark({ status, color }: { status: 'completed' | 'in_progress' | 'pending'; color: string }) {
+  if (status === 'completed') return <CheckIcon size={iconSize.xs} tone="textSubtle" />
   return (
     <Svg width={iconSize.xs} height={iconSize.xs} viewBox="0 0 16 16" fill="none">
       <Circle cx={8} cy={8} r={5} stroke={color} strokeWidth={1.4} />
-      {status === "in_progress" ? <Circle cx={8} cy={8} r={2} fill={color} /> : null}
+      {status === 'in_progress' ? <Circle cx={8} cy={8} r={2} fill={color} /> : null}
     </Svg>
-  );
+  )
 }
 
 /** A four-pointed spark with a smaller one beside it: the Skills pill's mark, as on the desktop. */
@@ -114,43 +115,43 @@ function SkillsGlyph({ color }: { color: string }) {
         strokeLinejoin="round"
       />
     </Svg>
-  );
+  )
 }
 
 /** The hue at a strength, as the desktop mixes its wash: `#rrggbb` plus alpha. */
 function wash(hex: string, alpha: number): string {
-  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
+  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex
   return `${hex}${Math.round(alpha * 255)
     .toString(16)
-    .padStart(2, "0")}`;
+    .padStart(2, '0')}`
 }
 
 export type ChatPillsProps = {
-  facts: PhonePillFacts;
-  shown: boolean;
-  onShownChange: (shown: boolean) => void;
+  facts: PhonePillFacts
+  shown: boolean
+  onShownChange: (shown: boolean) => void
   /** Opens a sub-agent, where the phone can. */
-  onOpenAgent?: (agent: PhonePillAgent) => void;
+  onOpenAgent?: (agent: PhonePillAgent) => void
   /** Opens the running workflow's board, a screen of its own. */
-  onOpenWorkflow?: (taskId: string) => void;
-  onOpenPullRequest: (pr: PhonePillPullRequest) => void;
+  onOpenWorkflow?: (taskId: string) => void
+  onOpenPullRequest: (pr: PhonePillPullRequest) => void
   /** Stops what the chat left running, where this phone may. */
-  onStopBackground?: () => void;
+  onStopBackground?: () => void
   /** The scheduled messages' rows, with their Send now, Edit and Delete. */
-  scheduledRows: ReactNode;
+  scheduledRows: ReactNode
   /** Where the chat's knowledge base is, as a person reads it: the Knowledge pill shows while there is one. */
-  knowledge?: string | null;
+  knowledge?: string | null
   /**
    * The Skills pill at the row's end, where this phone may put a skill in the
    * box: its count once known, and what opens its sheet (held by the screen).
    */
-  skills?: { count: number | null; onOpen: () => void } | null;
+  skills?: { count: number | null; onOpen: () => void } | null
   /**
    * The MCP pill, while the chat's agent has any MCP server: how many are
    * connected, of how many, and what opens its sheet (held by the screen).
    */
-  mcp?: { connected: number; total: number; known: boolean; onOpen: () => void } | null;
-};
+  mcp?: { connected: number; total: number; known: boolean; onOpen: () => void } | null
+}
 
 export function ChatPills({
   facts,
@@ -165,22 +166,20 @@ export function ChatPills({
   skills,
   mcp,
 }: ChatPillsProps) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const [openId, setOpen] = useState<ChatStatusPillId | "knowledge" | null>(null);
+  const styles = useThemedStyles(createStyles)
+  const { colors } = useTheme()
+  const [openId, setOpen] = useState<ChatStatusPillId | 'knowledge' | null>(null)
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
-    openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
-  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills), mcp: Boolean(mcp) });
-  if (!row.draws) return null;
+    openId === 'knowledge' ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null
+  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills), mcp: Boolean(mcp) })
+  if (!row.draws) return null
 
   if (!shown)
     return (
       <View style={styles.row}>
         <Pressable
-          accessibilityLabel={
-            row.hiddenCount !== null ? words.showPills(row.hiddenCount) : desktopWords.showPills
-          }
+          accessibilityLabel={row.hiddenCount !== null ? words.showPills(row.hiddenCount) : desktopWords.showPills}
           accessibilityRole="button"
           hitSlop={space.sm}
           onPress={() => onShownChange(true)}
@@ -199,15 +198,15 @@ export function ChatPills({
           ) : null}
         </Pressable>
       </View>
-    );
+    )
 
   const face = (id: ChatStatusPillId): { glyph: ReactNode; text: string; count?: string; label: string } => {
-    const ink = colors[HUE[id]];
+    const ink = colors[HUE[id]]
     switch (id) {
-      case "agents": {
+      case 'agents': {
         const clis = [
           ...new Set(facts.agents.map((agent) => cliForChatProvider(agent.providerId)).filter(Boolean)),
-        ].slice(0, 3);
+        ].slice(0, 3)
         return {
           glyph: clis.length ? (
             <View style={styles.logos}>
@@ -222,11 +221,11 @@ export function ChatPills({
           ),
           text: String(facts.agents.length),
           label: words.agentsWorking(facts.agents.length),
-        };
+        }
       }
-      case "workflow": {
-        const pill = facts.workflow!;
-        const name = pill.workflow.name ?? workflowWords.workflow;
+      case 'workflow': {
+        const pill = facts.workflow!
+        const name = pill.workflow.name ?? workflowWords.workflow
         return {
           glyph: <WorkflowGlyph size={iconSize.sm} ink={ink} />,
           text: workflowWords.workflow,
@@ -235,9 +234,9 @@ export function ChatPills({
             ? { count: pill.total > 0 ? `${pill.done}/${pill.total}` : workflowWords.running(pill.running) }
             : {}),
           label: workflowWords.pill(name, pill.done, pill.total, pill.running),
-        };
+        }
       }
-      case "tasks":
+      case 'tasks':
         return facts.tasks
           ? {
               glyph: <TaskRing done={facts.tasks.total ? facts.tasks.completed / facts.tasks.total : 0} color={ink} />,
@@ -246,40 +245,40 @@ export function ChatPills({
               label: words.tasksPill(facts.tasks.completed, facts.tasks.total),
             }
           : {
-              glyph: <TaskRing done={facts.goal?.status === "complete" ? 1 : 0} color={ink} />,
+              glyph: <TaskRing done={facts.goal?.status === 'complete' ? 1 : 0} color={ink} />,
               text: words.goal,
               label: facts.goal ? words.goalPill(facts.goal.objective) : words.goal,
-            };
-      case "pr": {
-        const [first] = facts.pullRequests;
-        const more = facts.pullRequests.length - 1;
+            }
+      case 'pr': {
+        const [first] = facts.pullRequests
+        const more = facts.pullRequests.length - 1
         return {
           glyph: <PullRequestStateGlyph state={first.state} size={iconSize.sm} color={ink} />,
           text: `#${first.number}`,
           ...(more > 0 ? { count: `+${more}` } : {}),
           label: words.pullRequestPill(first.number, more),
-        };
+        }
       }
-      case "running": {
-        const running = facts.running!;
+      case 'running': {
+        const running = facts.running!
         return {
           glyph: <PlugGlyph color={ink} />,
           text: running.port !== null ? `:${running.port}` : words.running,
           ...(running.more > 0 ? { count: running.port !== null ? `+${running.more}` : String(running.more) } : {}),
           label: words.runningPill(running.servers.length, running.tasks.length),
-        };
+        }
       }
-      case "scheduled":
+      case 'scheduled':
         return {
           glyph: <ScheduleIcon size={iconSize.sm} ink={ink} />,
           text: words.scheduled,
           count: String(facts.scheduledCount),
           label: words.scheduledPill(facts.scheduledCount),
-        };
+        }
     }
-  };
+  }
 
-  const sheetTitle = open === "knowledge" ? desktopWords.knowledgeBase : open ? face(open).label : "";
+  const sheetTitle = open === 'knowledge' ? desktopWords.knowledgeBase : open ? face(open).label : ''
   return (
     <>
       <ScrollView
@@ -290,8 +289,8 @@ export function ChatPills({
         showsHorizontalScrollIndicator={false}
       >
         {facts.order.map((id) => {
-          const ink = colors[HUE[id]];
-          const { glyph, text, count, label } = face(id);
+          const ink = colors[HUE[id]]
+          const { glyph, text, count, label } = face(id)
           return (
             <Pressable
               key={id}
@@ -300,9 +299,9 @@ export function ChatPills({
               accessibilityState={{ expanded: open === id }}
               onPress={() => {
                 // The Workflow pill goes to the board, a screen of its own.
-                if (id === "workflow") {
-                  if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId);
-                } else setOpen(id);
+                if (id === 'workflow') {
+                  if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId)
+                } else setOpen(id)
               }}
               style={({ pressed }) => [
                 styles.pill,
@@ -313,19 +312,19 @@ export function ChatPills({
               <Text style={styles.pillText}>{text}</Text>
               {count ? <Text style={[styles.count, { color: ink }]}>{count}</Text> : null}
             </Pressable>
-          );
+          )
         })}
         {knowledge ? (
           <Pressable
             accessibilityLabel={desktopWords.knowledgePill(knowledge)}
             accessibilityRole="button"
-            accessibilityState={{ expanded: open === "knowledge" }}
-            onPress={() => setOpen("knowledge")}
+            accessibilityState={{ expanded: open === 'knowledge' }}
+            onPress={() => setOpen('knowledge')}
             style={({ pressed }) => [
               styles.pill,
               {
                 borderColor: wash(colors.pillKnowledge, 0.34),
-                backgroundColor: wash(colors.pillKnowledge, pressed || open === "knowledge" ? 0.22 : 0.11),
+                backgroundColor: wash(colors.pillKnowledge, pressed || open === 'knowledge' ? 0.22 : 0.11),
               },
             ]}
           >
@@ -373,26 +372,18 @@ export function ChatPills({
             ) : null}
           </Pressable>
         ) : null}
-        <Pressable
-          accessibilityLabel={words.hide}
-          accessibilityRole="button"
-          hitSlop={space.sm}
-          onPress={() => onShownChange(false)}
-          style={({ pressed }) => [styles.minimise, pressed ? styles.pressed : null]}
-        >
-          <ChevronIcon direction="down" size={iconSize.xs} tone="textMuted" />
-        </Pressable>
+        <MinimiseButton label={words.hide} onPress={() => onShownChange(false)} />
       </ScrollView>
       <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={sheetTitle}>
-        {open === "agents"
+        {open === 'agents'
           ? facts.agents.map((agent) => (
               <Pressable
                 key={agent.key}
-                accessibilityRole={onOpenAgent ? "button" : undefined}
+                accessibilityRole={onOpenAgent ? 'button' : undefined}
                 disabled={!onOpenAgent}
                 onPress={() => {
-                  setOpen(null);
-                  onOpenAgent?.(agent);
+                  setOpen(null)
+                  onOpenAgent?.(agent)
                 }}
                 style={styles.sheetRow}
               >
@@ -415,12 +406,12 @@ export function ChatPills({
                   ) : null}
                 </View>
                 <Text numberOfLines={1} style={styles.sheetRowMeta}>
-                  {agent.now ?? (agent.subagent?.status === "needs_input" ? words.waitingOnYou : words.working)}
+                  {agent.now ?? (agent.subagent?.status === 'needs_input' ? words.waitingOnYou : words.working)}
                 </Text>
               </Pressable>
             ))
           : null}
-        {open === "tasks" ? (
+        {open === 'tasks' ? (
           <View style={styles.sheetBody}>
             {facts.goal ? (
               <Text style={styles.goal}>
@@ -437,9 +428,9 @@ export function ChatPills({
                   accessibilityLabel={`${words.step[step.status]}: ${step.label}`}
                   style={[
                     styles.stepText,
-                    step.status === "completed"
+                    step.status === 'completed'
                       ? styles.stepDone
-                      : step.status === "in_progress"
+                      : step.status === 'in_progress'
                         ? styles.stepNow
                         : null,
                   ]}
@@ -450,14 +441,14 @@ export function ChatPills({
             ))}
           </View>
         ) : null}
-        {open === "pr"
+        {open === 'pr'
           ? facts.pullRequests.map((pr) => (
               <Pressable
                 key={pr.url}
                 accessibilityRole="link"
                 onPress={() => {
-                  setOpen(null);
-                  onOpenPullRequest(pr);
+                  setOpen(null)
+                  onOpenPullRequest(pr)
                 }}
                 style={styles.sheetRow}
               >
@@ -469,7 +460,7 @@ export function ChatPills({
               </Pressable>
             ))
           : null}
-        {open === "running" && facts.running ? (
+        {open === 'running' && facts.running ? (
           <View style={styles.sheetBody}>
             {facts.running.servers.map((server) => (
               <View key={server.id} style={styles.sheetRow}>
@@ -492,37 +483,37 @@ export function ChatPills({
                 label={words.stop}
                 variant="ghost"
                 onPress={() => {
-                  setOpen(null);
-                  onStopBackground();
+                  setOpen(null)
+                  onStopBackground()
                 }}
               />
             ) : null}
           </View>
         ) : null}
-        {open === "scheduled" ? <View style={styles.sheetBody}>{scheduledRows}</View> : null}
-        {open === "knowledge" && knowledge ? (
+        {open === 'scheduled' ? <View style={styles.sheetBody}>{scheduledRows}</View> : null}
+        {open === 'knowledge' && knowledge ? (
           <Text selectable style={styles.knowledgeLocation}>
             {knowledge}
           </Text>
         ) : null}
       </BottomSheet>
     </>
-  );
+  )
 }
 
 function createStyles(theme: Theme) {
-  const { colors } = theme;
+  const { colors } = theme
   return StyleSheet.create({
     row: {
-      flexDirection: "row",
-      alignItems: "center",
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: space.xs,
       paddingHorizontal: space.lg,
       paddingBottom: space.sm,
     },
     pill: {
-      flexDirection: "row",
-      alignItems: "center",
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: space.xs,
       minHeight: 32,
       paddingLeft: space.sm,
@@ -530,32 +521,23 @@ function createStyles(theme: Theme) {
       borderRadius: radius.chip,
       borderWidth: StyleSheet.hairlineWidth * 2,
     },
-    showPill: { alignSelf: "flex-start" },
+    showPill: { alignSelf: 'flex-start' },
     pillText: { ...typography.meta, color: colors.textPrimary },
-    count: { ...typography.meta, fontWeight: fontWeight.emphasis, fontVariant: ["tabular-nums"] },
-    logos: { flexDirection: "row", alignItems: "center" },
+    count: { ...typography.meta, fontWeight: fontWeight.emphasis, fontVariant: ['tabular-nums'] },
+    logos: { flexDirection: 'row', alignItems: 'center' },
     logoOverlap: { marginLeft: -space.xs },
-    minimise: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.chip,
-      borderWidth: StyleSheet.hairlineWidth * 2,
-      borderColor: colors.borderDefault,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     pressed: { opacity: 0.7 },
     sheetBody: { gap: space.xs },
-    sheetRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
+    sheetRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
     sheetRowText: { ...typography.body, color: colors.textPrimary, flex: 1 },
-    sheetRowMeta: { ...typography.meta, color: colors.textSubtle, flexShrink: 1, maxWidth: "45%" },
-    sheetRowMain: { flex: 1, gap: space["3xs"] },
+    sheetRowMeta: { ...typography.meta, color: colors.textSubtle, flexShrink: 1, maxWidth: '45%' },
+    sheetRowMain: { flex: 1, gap: space['3xs'] },
     sheetRowName: { ...typography.body, color: colors.textPrimary },
     tag: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "flex-start",
-      gap: space["2xs"],
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: space['2xs'],
       paddingHorizontal: space.xs,
       borderRadius: radius.chip,
       borderWidth: StyleSheet.hairlineWidth * 2,
@@ -564,11 +546,16 @@ function createStyles(theme: Theme) {
     tagText: { ...typography.meta, color: colors.textSubtle },
     goal: { ...typography.meta, color: colors.textDefault, paddingBottom: space.xs },
     goalLabel: { color: colors.textMuted, fontWeight: fontWeight.emphasis },
-    step: { flexDirection: "row", alignItems: "flex-start", gap: space.sm, paddingVertical: space["2xs"] },
-    stepMark: { paddingTop: space["3xs"] },
+    step: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingVertical: space['2xs'] },
+    stepMark: { paddingTop: space['3xs'] },
     stepText: { ...typography.meta, color: colors.textMuted, flex: 1 },
     stepDone: { color: colors.textSubtle },
     stepNow: { color: colors.textPrimary },
-    knowledgeLocation: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textPrimary, paddingVertical: space.sm },
-  });
+    knowledgeLocation: {
+      ...typography.meta,
+      fontFamily: monoFontFamily,
+      color: colors.textPrimary,
+      paddingVertical: space.sm,
+    },
+  })
 }
