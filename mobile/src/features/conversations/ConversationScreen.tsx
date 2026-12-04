@@ -188,6 +188,9 @@ import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
 import { ChatSkillsSheet } from "./ChatSkillsSheet";
+import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
+import { phoneMcpPill } from "./chatMcpLogic";
+import { mcpServersReportedBy } from "../../../../packages/conversation-timeline/src/public";
 import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLogic";
 import { rememberSkillUse } from "../../storage/skillUses";
 
@@ -1231,8 +1234,12 @@ export function ConversationScreen({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [skillsRead, setSkillsRead] = useState<SkillsRead>({ state: "idle" });
   const skillsAsked = useRef(0);
+  const skillsReadable = canOperate && Boolean(chat.api) && chat.offers.commandList;
   const openSkills = () => {
     setSkillsOpen(true);
+    readSkills();
+  };
+  const readSkills = () => {
     const api = chat.api;
     if (!api) return;
     const asked = ++skillsAsked.current;
@@ -1256,6 +1263,24 @@ export function ConversationScreen({
     canOperate && chat.api && chat.offers.commandList && (skillsCount === null || skillsCount > 0 || skillsOpen)
       ? { count: skillsCount, onOpen: openSkills }
       : null;
+  // The MCP servers the chat's agent has in its project on the desktop, how
+  // each connected and its tools, for the MCP pill: read as the chat opens and
+  // again as a turn starts and ends, since a turn is when the CLI reports them.
+  const [mcpOpen, setMcpOpen] = useState(false);
+  const mcpServers = usePhoneMcpServers(workspacesApi ?? null, thread.workspaceId, chatCli ?? null, chat.pills.activeTurn);
+  const mcpPillFacts = phoneMcpPill(mcpServers.read);
+  const mcpPill = mcpPillFacts
+    ? {
+        connected: mcpPillFacts.connected,
+        total: mcpPillFacts.total,
+        onOpen: () => {
+          setMcpOpen(true);
+          mcpServers.reread();
+          // The skills a server's plugin brings are the chat's own list.
+          if (skillsReadable && skillsRead.state !== "ready") readSkills();
+        },
+      }
+    : null;
   const servers = serverWords(activeThread.localServers ?? listedThread.localServers);
   // A reset later today reads as its time; one further off names its day too.
   const clock = (at: number) =>
@@ -1757,6 +1782,7 @@ export function ConversationScreen({
             {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
             knowledge={knowledgeLocation(knowledge?.state ?? null)}
             skills={skillsPill}
+            mcp={mcpPill}
             scheduledRows={
               <View>
                 {chat.desktopScheduled.map((message) => {
@@ -2206,6 +2232,22 @@ export function ConversationScreen({
           ))}
         </ScrollView>
       </BottomSheet>
+      <ChatMcpSheet
+        visible={mcpOpen}
+        read={mcpServers.read}
+        reported={mcpServersReportedBy(chatCli)}
+        skills={skillsRead.state === "ready" ? skillsRead.skills : []}
+        onClose={() => setMcpOpen(false)}
+        {...(skillsReadable
+          ? {
+              onPickSkill: (skill: { name: string; description?: string; insertText?: string }) => {
+                setMcpOpen(false);
+                rememberSkillUse(skill.name);
+                setText((typed) => skillIntoDraft(typed, skill));
+              },
+            }
+          : {})}
+      />
       <ChatSkillsSheet
         visible={skillsOpen}
         read={skillsRead}

@@ -172,6 +172,8 @@ export interface ThemeColors {
   pillScheduled: string;
   /** `--sem-color-pill-knowledge`: the Knowledge purple, while the chat's project has a knowledge base. */
   pillKnowledge: string;
+  /** `--sem-color-pill-mcp`: the MCP indigo, while the chat's agent has any MCP server. */
+  pillMcp: string;
 
   /**
    * `--sem-color-chart-1` to `-8` and `--sem-color-chart-other`: the eight
@@ -284,6 +286,7 @@ const darkColors: ThemeColors = {
   pillRunning: "#47c2c2",
   pillScheduled: "#a7c957",
   pillKnowledge: "#b57cf2",
+  pillMcp: "#7183f5",
 
   chart1: "#0c84fa",
   chart2: "#ea630c",
@@ -386,6 +389,7 @@ const lightColors: ThemeColors = {
   pillRunning: "#0f7c78",
   pillScheduled: "#5c7a0e",
   pillKnowledge: "#8957e5",
+  pillMcp: "#4c5fd5",
 
   chart1: "#077ef0",
   chart2: "#883601",
