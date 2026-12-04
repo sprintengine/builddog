@@ -50,6 +50,23 @@ export function pluginsByFolder<T extends Pick<ScannedPlugin, 'id' | 'origin'>>(
 }
 
 /**
+ * Which scanned plugin a source's skill belongs to: the plugin whose scan
+ * lists it among its skills, which also covers a plugin at the repository's
+ * root and one that names its skills' paths; else the plugin its directory
+ * sits inside (`<plugin>/skills/<skill>`), for a scan whose plugins list no
+ * skills. The catalogue, the palette and the server's lookup all ask this.
+ */
+export function skillPluginFinder<T extends Pick<ScannedPlugin, 'id' | 'origin' | 'components'>>(
+  plugins: readonly T[],
+): (skillId: string) => T | undefined {
+  const bySkill = new Map<string, T>()
+  for (const plugin of plugins)
+    for (const skill of plugin.components?.skills ?? []) if (!bySkill.has(skill.id)) bySkill.set(skill.id, plugin)
+  const byFolder = pluginsByFolder(plugins)
+  return (skillId) => bySkill.get(skillId) ?? byFolder.get(skillPluginFolder(skillId))
+}
+
+/**
  * A plugin's own artwork, checked: its glyph and its https picture, or
  * undefined when it publishes neither (or neither passes). The repository
  * owner's avatar and the plugin's letters are not its artwork, and a skill
@@ -86,16 +103,12 @@ function sameArtwork(a: SkillPluginArtwork | null, b: SkillPluginArtwork | null)
 
 /** The lookup over these scans. A source with no plugins, or none with artwork, adds nothing. */
 export function skillPluginArtworkLookup(scans: Iterable<SkillArtworkScan>): SkillPluginArtworkLookup {
-  const bySource = new Map<string, Map<string, SkillPluginArtwork>>()
+  const bySource = new Map<string, (skillId: string) => ScannedPlugin | undefined>()
   const byName = new Map<string, SkillPluginArtwork | null>()
   for (const { sourceId, scan } of scans) {
-    const folders = new Map<string, SkillPluginArtwork>()
-    for (const [folder, plugin] of pluginsByFolder(scanPlugins(scan))) {
-      const artwork = pluginArtworkOf(plugin)
-      if (artwork) folders.set(folder, artwork)
-    }
-    if (folders.size > 0) bySource.set(sourceId, folders)
-    for (const plugin of scanPlugins(scan)) {
+    const plugins = scanPlugins(scan)
+    if (plugins.length > 0) bySource.set(sourceId, skillPluginFinder(plugins))
+    for (const plugin of plugins) {
       const name = plugin.id.toLowerCase()
       if (name === '') continue
       const artwork = pluginArtworkOf(plugin) ?? null
@@ -110,8 +123,7 @@ export function skillPluginArtworkLookup(scans: Iterable<SkillArtworkScan>): Ski
   }
   return {
     forCopy(sourceId, skillId) {
-      const folder = skillPluginFolder(skillId)
-      return folder === '' ? undefined : bySource.get(sourceId)?.get(folder)
+      return skillId === '' ? undefined : pluginArtworkOf(bySource.get(sourceId)?.(skillId))
     },
     forPlugin(pluginName) {
       return pluginName === '' ? undefined : (byName.get(pluginName.toLowerCase()) ?? undefined)
@@ -126,15 +138,31 @@ export const NO_SKILL_PLUGIN_ARTWORK: SkillPluginArtworkLookup = {
 }
 
 /**
+ * The plugin a CLI's skill command comes from: the one its name says
+ * (`plugin:name`), else the one a plugin-qualified alias says, as a CLI
+ * lists a plugin's skill under its bare name with `plugin:name` beside it.
+ * Null for a skill no plugin brings.
+ */
+export function skillCommandPlugin(command: { name: string; aliases?: readonly string[] }): string | null {
+  const named = chatSkillPlugin(command.name)
+  if (named) return named
+  for (const alias of command.aliases ?? []) {
+    const plugin = chatSkillPlugin(alias)
+    if (plugin) return plugin
+  }
+  return null
+}
+
+/**
  * A CLI's command list with each skill's plugin artwork on it. A skill a
- * plugin brings (`plugin:name`) wears that plugin's; any other skill wears the
+ * plugin brings (`plugin:name`, or a `plugin:name` alias) wears that plugin's; any other skill wears the
  * artwork of the installed copy it is, found in `installed` by its name in
  * lower case. Every other command, and a skill with no plugin artwork, is
  * left as it is, and artwork a list already carried is replaced, so a stale
  * one never outlives a change in the scans.
  */
 export function withSkillPluginArtwork<
-  Command extends { name: string; source: string; pluginArtwork?: SkillPluginArtwork },
+  Command extends { name: string; source: string; aliases?: string[]; pluginArtwork?: SkillPluginArtwork },
 >(
   commands: readonly Command[],
   lookup: SkillPluginArtworkLookup,
@@ -143,7 +171,7 @@ export function withSkillPluginArtwork<
   return commands.map((command) => {
     if (command.source !== 'skill') return command
     const { pluginArtwork: _stale, ...rest } = command
-    const plugin = chatSkillPlugin(command.name)
+    const plugin = skillCommandPlugin(command)
     const artwork = plugin ? lookup.forPlugin(plugin) : installed.get(command.name.toLowerCase())
     return (artwork ? { ...rest, pluginArtwork: artwork } : rest) as Command
   })

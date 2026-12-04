@@ -104,6 +104,8 @@ test('a command list gets each skill its artwork, and nothing else changes', () 
       { name: 'mine', source: 'skill', pluginArtwork: { icon: '🦀' } },
       { name: 'telegram:status', source: 'custom' },
       { name: 'review', source: 'cli' },
+      // Listed under its bare name, with the plugin's name as an alias.
+      { name: 'status', source: 'skill', aliases: ['telegram:status'] },
     ],
     LOOKUP,
     installed,
@@ -115,5 +117,27 @@ test('a command list gets each skill its artwork, and nothing else changes', () 
     { name: 'mine', source: 'skill' },
     { name: 'telegram:status', source: 'custom' },
     { name: 'review', source: 'cli' },
+    { name: 'status', source: 'skill', aliases: ['telegram:status'], pluginArtwork: { icon: '🛰️' } },
   ])
+})
+
+test("a plugin at the repository's root, or one that names its skills' paths, is found by the skills it lists", () => {
+  const listed = { id: 'skills/release-notes', name: 'release-notes' } as ScannedPlugin['components']['skills'][number]
+  const lookup = skillPluginArtworkLookup([
+    {
+      sourceId: 'github:acme/notes',
+      scan: {
+        plugins: [
+          plugin({
+            id: 'notes',
+            origin: { kind: 'in-tree', path: '' },
+            icon: '📝',
+            components: { ...plugin().components, skills: [listed] },
+          }),
+        ],
+      },
+    },
+  ])
+  assert.deepEqual(lookup.forCopy('github:acme/notes', 'skills/release-notes'), { icon: '📝' })
+  assert.equal(lookup.forCopy('github:acme/notes', 'skills/other'), undefined)
 })

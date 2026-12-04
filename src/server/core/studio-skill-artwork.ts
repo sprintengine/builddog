@@ -9,11 +9,11 @@
 // Both answers come from the scans the catalogue shows (`shared/
 // skill-plugin-artwork`), so the catalogue and every other place agree.
 
-import { chatSkillPlugin } from '../../../packages/conversation-timeline/src/chatSkills'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
 import type { SkillPluginArtwork, WorkspaceSkillsListResult } from '../../shared/electron-api'
 import {
   installedSkillArtwork,
+  skillCommandPlugin,
   skillPluginArtworkLookup,
   withSkillPluginArtwork,
   type SkillArtworkScan,
@@ -87,7 +87,7 @@ export function createStudioSkillArtwork(deps: {
       const skills = catalog.commands.filter((command) => command.source === 'skill')
       if (skills.length === 0) return catalog
       // Only a skill not named after its plugin is looked up among the copies.
-      const needsCopies = skills.some((command) => chatSkillPlugin(command.name) === null)
+      const needsCopies = skills.some((command) => skillCommandPlugin(command) === null)
       try {
         const [artwork, installed] = await Promise.all([
           lookup(),

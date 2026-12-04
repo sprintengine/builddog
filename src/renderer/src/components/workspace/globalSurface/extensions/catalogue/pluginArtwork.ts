@@ -33,7 +33,6 @@ import {
   type SkillSource,
 } from '../../../../../../../shared/skills'
 import { pickConversationSkillArtwork } from '../../../../../../../../packages/conversation-protocol/src/skillArtwork'
-import { pluginsByFolder } from '../../../../../../../shared/skill-plugin-artwork'
 import { mcpMonogram } from '../../../../ui/mcpMonogram'
 import { sourceAvatarUrl } from './SourceAvatar'
 
@@ -134,7 +133,3 @@ export function extensionIconProps(artwork: ExtensionArtwork | null | undefined)
   if (artwork.kind === 'image') return { icon: artwork.url, iconPlated: true }
   return {}
 }
-
-// Scanned plugins by every name a skill's directory could name them with, in
-// the shared module, which the server's lookups run too.
-export { pluginsByFolder }
