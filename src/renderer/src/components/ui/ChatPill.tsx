@@ -178,7 +178,8 @@ export const MinimiseButton = React.forwardRef<
  * The card a pill opens, floating above the row on the conversation's left
  * edge: a head with the title, a quieter line beside it, anything the head
  * offers (a link to the panel), and the minimise button that closes it; then
- * its body, which scrolls.
+ * its body, which scrolls. A card you search through (Skills) puts its search
+ * field in the head in place of the title and the line beside it.
  */
 export const ChatPillCard = React.forwardRef<
   HTMLDivElement,
@@ -187,13 +188,15 @@ export const ChatPillCard = React.forwardRef<
     ariaLabel: string
     title: React.ReactNode
     sub?: React.ReactNode
+    /** A search field, standing where the title would. */
+    search?: React.ReactNode
     extra?: React.ReactNode
     closeLabel: string
     onClose: () => void
     children: React.ReactNode
     className?: string
   }
->(function ChatPillCard({ id, ariaLabel, title, sub, extra, closeLabel, onClose, children, className }, ref) {
+>(function ChatPillCard({ id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className }, ref) {
   return (
     <div
       ref={ref}
@@ -214,10 +217,15 @@ export const ChatPillCard = React.forwardRef<
       ].join(' ')}
     >
       <div className="flex shrink-0 items-center gap-2 pb-1 pl-3 pr-2 pt-1.5">
-        <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="min-w-0 truncate font-medium text-[color:var(--text-strong)]">{title}</span>
-          {sub ? <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{sub}</span> : null}
-        </div>
+        {search ? (
+          <div className="flex min-w-0 max-w-[360px] flex-1 items-center">{search}</div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <span className="min-w-0 truncate font-medium text-[color:var(--text-strong)]">{title}</span>
+            {sub ? <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{sub}</span> : null}
+          </div>
+        )}
+        {search ? <span className="flex-1" /> : null}
         {extra}
         <MinimiseButton label={closeLabel} onClick={onClose} />
       </div>

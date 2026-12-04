@@ -140,6 +140,13 @@
   font-weight: var(--sem-font-weight-regular);
 }
 
+/* A card you search through: the field takes the title's place in the head. */
+.ds-chat-pill-card__search {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 360px;
+}
+
 .ds-chat-pill-card__body {
   min-height: 0;
   overflow: auto;

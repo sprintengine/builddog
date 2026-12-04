@@ -1031,6 +1031,30 @@ export const en = {
         knowledgeBase: 'Knowledge base',
         knowledgePill: (location: string) => `Knowledge base: ${location}`,
       },
+      // src/renderer/src/components/panels/agentChat/chatSkills.tsx (the phone reads these too)
+      chatSkills: {
+        skills: 'Skills',
+        cardLabel: 'Skills this chat can use',
+        pill: (count: number | null) =>
+          count === null
+            ? 'Skills'
+            : count === 1
+              ? 'Skills, 1 this chat can use'
+              : `Skills, ${count} this chat can use`,
+        pillTip: (recent: readonly string[]) =>
+          recent.length ? `Recent: ${recent.join(', ')}` : 'Every skill this chat can use',
+        search: (count: number) =>
+          count > 0 ? `Search ${count} ${count === 1 ? 'skill' : 'skills'}` : 'Search skills',
+        recent: 'Recent',
+        yourSkills: 'Your skills',
+        addSkills: 'Add skills',
+        mcpServers: 'MCP servers',
+        close: 'Close',
+        reading: 'Reading the skills this chat can use…',
+        couldNotRead: (error: string) => `Could not list the skills: ${error}`,
+        none: 'This chat’s agent has no skills yet. Add skills to give it some.',
+        noMatch: (query: string) => `No skill matches “${query}”.`,
+      },
       // src/renderer/src/components/panels/agentChat/chatActions.tsx (the phone reads the names too)
       chatActions: {
         thisChat: 'This chat',

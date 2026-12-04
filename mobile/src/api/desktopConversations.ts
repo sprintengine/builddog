@@ -1,6 +1,7 @@
 import * as LegacyFileSystem from "expo-file-system/legacy";
 
 import { StudioError, isStudioVersionFailure, presentStudioFailure, type StudioClient } from "../../../packages/client-runtime/src/public";
+import { chatSkillOffered } from "../../../packages/conversation-timeline/src/chatSkills";
 import type {
   ConversationCommand,
   ConversationListedThread,
@@ -200,7 +201,20 @@ export interface ConversationApi {
    * answers only for a path that chat showed.
    */
   fileView(ref: ConversationFileViewRef): Promise<ConversationFileView>;
+  /**
+   * The skills the chat's CLI says it runs in the chat's folder on the desktop:
+   * the skill rows of its `/` list (`conversation.listCommands`), for the
+   * Skills pill's sheet. Asked when the sheet opens, since asking may start
+   * the CLI over there.
+   */
+  skills(key: { workspaceId: string; agentId: string }): Promise<ConversationSkillsRead>;
 }
+
+/** A skill the chat's CLI runs, as the Skills sheet lists it. */
+export type ConversationSkill = { name: string; description?: string; insertText?: string };
+
+/** The chat's skills, or why they could not be read, in the desktop's words. */
+export type ConversationSkillsRead = { ok: true; skills: ConversationSkill[] } | { ok: false; message: string };
 
 /** A file a chat showed: the chat, and the path its `file.view` answer named. */
 export type ConversationFileViewRef = { workspaceId: string; agentId: string; path: string };
@@ -266,7 +280,33 @@ export function createDesktopConversationsApi(
     uploadFile: async (file) => upload(await studio(), file, "attachment"),
     picture: (ref) => picture(target, studio, ref),
     fileView: (ref) => fileView(studio, ref),
+    skills: (key) => skills(studio, key),
   };
+}
+
+/** The skill rows of the chat's `/` list, read from the desktop each time the sheet opens. */
+async function skills(
+  studio: () => Promise<StudioClient>,
+  key: { workspaceId: string; agentId: string },
+): Promise<ConversationSkillsRead> {
+  try {
+    const client = await studio();
+    const listed = await client.request("conversation.listCommands", {
+      key: { workspaceId: key.workspaceId, agentId: key.agentId },
+    });
+    const found = listed.commands
+      .filter((command) => command.source === "skill" && chatSkillOffered(command.name))
+      .map((command) => ({
+        name: command.name,
+        ...(command.description ? { description: command.description } : {}),
+        ...(command.insertText !== undefined ? { insertText: command.insertText } : {}),
+      }));
+    // A list the CLI could not give is a failure only when nothing is known.
+    if (!found.length && listed.error) return { ok: false, message: listed.error };
+    return { ok: true, skills: found };
+  } catch (error) {
+    return { ok: false, message: refusalOf(error).message };
+  }
 }
 
 /** A shown file read from the desktop, each time it is asked: the file is live there, not a copy. */

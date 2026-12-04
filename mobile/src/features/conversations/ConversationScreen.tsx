@@ -187,6 +187,9 @@ import { copy as appCopy } from "../../../../src/shared/copy";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
+import { ChatSkillsSheet } from "./ChatSkillsSheet";
+import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLogic";
+import { rememberSkillUse } from "../../storage/skillUses";
 
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
@@ -1222,6 +1225,37 @@ export function ConversationScreen({
       chat.desktopScheduled.length,
     ],
   );
+  // The skills the chat's CLI runs, for the Skills pill's sheet: read from the
+  // desktop each time the sheet opens (asking may start the CLI there), and
+  // offered where this phone may put a message in the box.
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [skillsRead, setSkillsRead] = useState<SkillsRead>({ state: "idle" });
+  const skillsAsked = useRef(0);
+  const openSkills = () => {
+    setSkillsOpen(true);
+    const api = chat.api;
+    if (!api) return;
+    const asked = ++skillsAsked.current;
+    setSkillsRead((current) => (current.state === "ready" ? current : { state: "loading" }));
+    void api.skills({ workspaceId: thread.workspaceId, agentId: thread.agentId }).then((answer) => {
+      if (asked !== skillsAsked.current || !mounted.current) return;
+      setSkillsRead((current) =>
+        answer.ok
+          ? { state: "ready", skills: answer.skills }
+          : // A list read before stays; the failure is said only when nothing is known.
+            current.state === "ready"
+            ? current
+            : { state: "failed", message: answer.message },
+      );
+    });
+  };
+  // Behind the desktop's command list (`conversation.listCommands`), as the
+  // desktop's pill is; gone once a read says the chat has none, as there.
+  const skillsCount = skillsPillCount(skillsRead);
+  const skillsPill =
+    canOperate && chat.api && chat.offers.commandList && (skillsCount === null || skillsCount > 0 || skillsOpen)
+      ? { count: skillsCount, onOpen: openSkills }
+      : null;
   const servers = serverWords(activeThread.localServers ?? listedThread.localServers);
   // A reset later today reads as its time; one further off names its day too.
   const clock = (at: number) =>
@@ -1722,6 +1756,7 @@ export function ConversationScreen({
             onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
             {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
             knowledge={knowledgeLocation(knowledge?.state ?? null)}
+            skills={skillsPill}
             scheduledRows={
               <View>
                 {chat.desktopScheduled.map((message) => {
@@ -2171,6 +2206,16 @@ export function ConversationScreen({
           ))}
         </ScrollView>
       </BottomSheet>
+      <ChatSkillsSheet
+        visible={skillsOpen}
+        read={skillsRead}
+        onClose={() => setSkillsOpen(false)}
+        onPick={(skill) => {
+          setSkillsOpen(false);
+          rememberSkillUse(skill.name);
+          setText((typed) => skillIntoDraft(typed, skill));
+        }}
+      />
     </ScreenFrame>
   );
 }

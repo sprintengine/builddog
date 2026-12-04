@@ -71,8 +71,28 @@ import { SubagentIcon } from './subagentIcon'
 import { laneName, LaneStatus } from './subagentStatus'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { SkillsPillGlyph } from './chatSkills'
 
 const words = copy.panels.agentChat.chatPills
+const skillWords = copy.panels.agentChat.chatSkills
+
+/**
+ * The Skills pill at the row's far end: what the chat can use rather than
+ * what it has going on, so it stands apart from the status pills and is
+ * there whenever the chat has skills. Its card is held by the chat view,
+ * since the "+" menu opens the same card.
+ */
+export type ChatSkillsPill = {
+  /** How many skills the chat can use; null while that is not known yet (a chat on a paired machine, until asked). */
+  count: number | null
+  /** The names used most lately, for the tooltip. */
+  recent: readonly string[]
+  open: boolean
+  cardId: string
+  /** The pill, where the card hands focus back as it closes. */
+  pillRef?: React.Ref<HTMLButtonElement>
+  onToggle: () => void
+}
 
 /** The hue each pill wears: agents green, tasks blue, pull request copper, running teal, scheduled lime. */
 const HUE: Readonly<Record<ChatStatusPillId, ChatPillHue>> = {
@@ -616,9 +636,12 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   knowledge = null,
   otherCardOpen = false,
   onCardOpen,
+  skills,
 }: {
   facts: ChatPillFacts
   onHide: () => void
+  /** The Skills pill, where the chat can use skills. */
+  skills?: ChatSkillsPill | null
   /**
    * Where the chat's knowledge base is, as a person reads it (a folder, a
    * repository, an MCP server's name): the Knowledge pill shows while there
@@ -673,7 +696,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [open])
 
-  if (shownIds.length === 0 && !knowledge) return null
+  if (shownIds.length === 0 && !knowledge && !skills) return null
   const statusOpen = open !== null && open !== 'knowledge' ? open : null
   const head = statusOpen ? cardHead(statusOpen, facts) : null
   return (
@@ -747,22 +770,38 @@ export const ChatPillsRow = memo(function ChatPillsRow({
             </Tooltip>
           )
         })}
+        {knowledge || skills ? <span className="min-w-0 flex-1" /> : null}
         {knowledge ? (
-          <>
-            <span className="min-w-0 flex-1" />
-            <Tooltip content={knowledge} suppressed={open !== null}>
-              <ChatPill
-                ref={pillRef('knowledge')}
-                hue="knowledge"
-                open={open === 'knowledge'}
-                aria-label={words.knowledgePill(knowledge)}
-                aria-controls={open === 'knowledge' ? cardId : undefined}
-                glyph={<KnowledgeGlyph className="icon-sm" />}
-                label={words.knowledge}
-                onClick={() => toggle('knowledge')}
-              />
-            </Tooltip>
-          </>
+          <Tooltip content={knowledge} suppressed={open !== null || skills?.open === true}>
+            <ChatPill
+              ref={pillRef('knowledge')}
+              hue="knowledge"
+              open={open === 'knowledge'}
+              aria-label={words.knowledgePill(knowledge)}
+              aria-controls={open === 'knowledge' ? cardId : undefined}
+              glyph={<KnowledgeGlyph className="icon-sm" />}
+              label={words.knowledge}
+              onClick={() => toggle('knowledge')}
+            />
+          </Tooltip>
+        ) : null}
+        {skills ? (
+          <Tooltip content={skillWords.pillTip(skills.recent)} suppressed={open !== null || skills.open}>
+            <ChatPill
+              ref={skills.pillRef}
+              hue="skills"
+              open={skills.open}
+              aria-label={skillWords.pill(skills.count)}
+              aria-controls={skills.open ? skills.cardId : undefined}
+              glyph={<SkillsPillGlyph />}
+              label={skillWords.skills}
+              count={skills.count ?? undefined}
+              onClick={() => {
+                if (!skills.open) setOpenId(null)
+                skills.onToggle()
+              }}
+            />
+          </Tooltip>
         ) : null}
         <MinimiseButton label={words.hide} onClick={onHide} />
       </ChatPillRow>

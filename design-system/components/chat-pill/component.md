@@ -22,6 +22,7 @@ the minimised tray's line ends in the same button pointing up.
 | Label           | `.ds-chat-pill__label`                                                                                                           | no: the words, dropped when the row is tight                                          |
 | Count           | `.ds-chat-pill__count`                                                                                                           | no: a number or a fraction, in the hue                                                |
 | Card            | `.ds-chat-pill-card`, `__head`, `__sub`, `__body`                                                                                | when a pill is open                                                                   |
+| Search          | `.ds-chat-pill-card__search`                                                                                                     | no: a card you search through puts its field in the head, in the title's place        |
 | Minimise button | `.ds-minimise-button`                                                                                                            | yes, at the end of the row and in the card's head                                     |
 
 ## Variants
@@ -56,6 +57,14 @@ the minimised tray's line ends in the same button pointing up.
   chat's actions, each a glyph, a name and what it does; a choice of message
   (Fork from…, Rewind to…) goes back to the "+" menu's page for it, since a
   card never holds a sliding menu.
+- The Skills pill stands at the row's far end, apart from the status pills:
+  it says what the chat can use rather than what it has going on, so it is
+  there whenever the chat has skills, with their count once it is known. Its
+  card is searched rather than read, so its head is a search field, with Add
+  skills beside it; then the skills used lately on this machine as chips, then
+  every skill by where it comes from, each with its mark. The "+" menu's
+  "Skills, plugins & MCPs" row opens the same card in an open chat (owner,
+  2026-12-03), and opening it closes any other card.
 - The pills, their cards and the composer share the conversation's left edge.
 - The card floats over the transcript and takes `shadow.popover`; the row is
   in the page flow and takes no shadow.
