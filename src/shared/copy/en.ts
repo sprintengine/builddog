@@ -4598,6 +4598,8 @@ export const en = {
       versionControlCouldNotBe: 'Version control could not be checked.',
       fromTheModule: (moduleId: unknown) => `From the ${moduleId} extension`,
       settingsCategories: 'Settings categories',
+      // The Settings page's way back, at the head of its sections in the sidebar.
+      chats: 'Chats',
       interface: 'Interface',
       chatList: 'Chat list',
       byProject: 'By project',

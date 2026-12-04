@@ -11,8 +11,10 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { getRendererHost } from '../../modules'
-import type { SidebarSection } from '../../store/slices/settingsSlice'
+import { SETTINGS_SURFACE_ID, USAGE_SURFACE_ID, type SidebarSection } from '../../store/slices/settingsSlice'
+import { EXTENSIONS_HOME_SURFACE_ID } from './extensionsDrawer'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { settingsPageView } from '../settings/settingsSections'
 import { restoreBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   EMPTY_WORKSPACE_NAVIGATION_HISTORY,
@@ -59,6 +61,39 @@ export function windowNavLocation(input: WindowNavLocationInput): NavHistoryEntr
       sidebar,
     }
   return null
+}
+
+/**
+ * The view of the open door, as history names it. Settings' view is its
+ * section, which the store holds (the page writes it back as the person moves
+ * between sections), so the location and the page change in one render; every
+ * other door publishes its own view (`surfaceView.ts`).
+ */
+export function navSurfaceView(input: {
+  readonly surfaceId: string | null
+  readonly publishedView: string | null
+  readonly settingsSection: string | null
+}): string | null {
+  if (input.surfaceId === SETTINGS_SURFACE_ID) return settingsPageView(input.settingsSection)
+  return input.publishedView
+}
+
+/**
+ * Whether Back or Forward may step to a door's entry. The app's own pages (the
+ * Extensions home, Settings and Usage) resolve from the app, never from the
+ * registry, so they are always there; a module's door must still be
+ * registered and its module on.
+ */
+export function surfaceEntryReachable(
+  surfaceId: string,
+  getSurface: (id: string) => { readonly moduleId: string } | undefined,
+  moduleEnabled: (moduleId: string) => boolean,
+): boolean {
+  if (surfaceId === EXTENSIONS_HOME_SURFACE_ID || surfaceId === SETTINGS_SURFACE_ID || surfaceId === USAGE_SURFACE_ID) {
+    return true
+  }
+  const surface = getSurface(surfaceId)
+  return surface !== undefined && moduleEnabled(surface.moduleId)
 }
 
 /**
@@ -132,6 +167,12 @@ export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDep
     // goes back onto the board it showed then, or off any board.
     store.setActiveWorkspaceForWindow(deps.windowId, entry.id, target)
     restoreBoardLocation(entry.id, entry.view ?? null)
+    return
+  }
+  if (entry.id === SETTINGS_SURFACE_ID) {
+    // The Settings page's view is its section, held in the store: the page and
+    // the section it was on come back in one change.
+    store.openSettingsOverlay({ initialTab: entry.view ?? null }, target)
     return
   }
   const surface = getRendererHost().getGlobalSurface(entry.id)

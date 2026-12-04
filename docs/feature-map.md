@@ -601,7 +601,14 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 ## The app around it
 
-**Settings**: `src/renderer/src/components/settings/SettingsPanel.tsx`, one tab per file beside it.
+**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
+`src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
+`settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
+`settingsOverlay.initialTab` (`openSettingsOverlay`, `setSettingsSection` in
+`src/renderer/src/store/slices/settingsSlice.ts`), which is the page's history view, read through
+`src/renderer/src/components/settings/settingsSections.ts`. Tests:
+`src/renderer/src/components/settings/SettingsPage.test.tsx`,
+`src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
 **Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry holds
 the page and the sidebar beside it, so a step restores both. The stack in
@@ -633,7 +640,8 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 (`mobile/src/features/conversations/conversationParts.tsx`). Tests:
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
 
-**Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`; the
+**Usage** (a page in the main area, beside the chats): `src/main/usage/usage-service.ts`,
+`src/renderer/src/components/usage/UsageDashboard.tsx`, mounted as the `usage` door by `WorkspaceManager.tsx`; the
 account menu's Usage row, with the week's bars and today's cost, in
 `src/renderer/src/components/workspace/AccountUsageRow.tsx`.
 

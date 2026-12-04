@@ -206,10 +206,11 @@ export interface WorkspaceStore
   setDiffView: (view: DiffViewMode) => void
   checkCliVersions: boolean
   setCheckCliVersions: (enabled: boolean) => void
-  // The request that opened the Settings modal — not the modal's visibility;
-  // `activeModalSurface === 'settings'` is what says it is showing.
+  // The Settings page's request and the section it shows — not whether it is
+  // showing; `activeGlobalSurface === SETTINGS_SURFACE_ID` says that.
   settingsOverlay: SettingsOverlayState
-  openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
+  openSettingsOverlay: (opts?: SettingsOverlayOptions, target?: SidebarTarget) => void
+  setSettingsSection: (section: string) => void
   closeSettingsOverlay: () => void
   // Opens the Extensions door on one of its views, optionally on that
   // view's Installed tab (source-tabs ruling, 2026-09-05).

@@ -45,9 +45,9 @@ import { copy as appCopy } from '../../../../shared/copy'
 // (2026-09-05) sent all three back to being doors — a destination the shell's
 // own chrome offers routes the card region — so nothing renders a module's
 // modal trigger here. Settings stays because it belongs to the WINDOW rather
-// than to whichever section the sidebar is showing, and the usage dashboard
-// joined it above the account (owner ruling 2026-10-10) for the same reason:
-// what every agent on this machine has spent is nobody's section. The app
+// than to whichever section the sidebar is showing, and Usage is the account
+// menu's first row for the same reason: what every agent on this machine has
+// spent is nobody's section. Both open as pages (owner, 2026-12-03). The app
 // update's glyph joined them on top (owner ruling 2026-10-30): a newer build of
 // the app is the window's news, not any section's.
 

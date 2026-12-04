@@ -83,13 +83,19 @@ import { LEGACY_COMMAND_ID_ALIASES, collapseDuplicateKeybindings } from '../../c
 
 export const MAX_RECENT_WORKSPACE_FOLDERS = 50
 
-// Settings is a MODAL (`activeModalSurface === 'settings'`, doors→modals
-// 2026-09-01; it was a door before that). What survives here is the REQUEST
-// that opened it — which category to land on, and whether the caller asked for
-// an update check — read once by the surface as it mounts. Openness itself
-// lives in `activeModalSurface`, so there is one answer to "is settings
-// showing".
+// Settings is a PAGE (owner, 2026-11-30, restated 2026-12-03: "the sidebar is
+// the navigation menu and the right hand side is the actual display"). It is
+// the door `SETTINGS_SURFACE_ID`: its sections take the sidebar's column and
+// the selected section fills the main area. It was a modal from 2026-09-01,
+// and a door before that. What lives here is the page's REQUEST: which section
+// it shows, and whether the opener asked for an update check. The section is
+// written back as the person moves between sections, so the window's history
+// can name it and Back can return to it.
 export type SettingsOverlayState = {
+  /**
+   * The section the Settings page shows: the opener's deep link at first, then
+   * whichever section the person picked. Null shows the first one, General.
+   */
   initialTab: string | null
   checkForUpdatesRequestId: number | null
   /**
@@ -110,6 +116,14 @@ export type SettingsOverlayOptions = {
   /** Select this machine on the Agents tab (see `agentsMachineRequest`). */
   agentsMachine?: ExecutionHostId
 }
+
+/**
+ * The app's own pages, which no module may register or gate: Settings holds
+ * the switches that turn modules on, and Usage is opened from the account
+ * menu. Both were pop-ups until they became pages (owner, 2026-12-03).
+ */
+export const SETTINGS_SURFACE_ID = 'settings'
+export const USAGE_SURFACE_ID = 'usage'
 
 // A monotonic request id: two opens in the same millisecond are still two.
 let lastAgentsMachineRequestId = 0
@@ -898,9 +912,10 @@ export interface SettingsSliceState {
   // workspace are mutually exclusive — the sidebar selection invariant.
   activeGlobalSurface: string | null
   // The active modal surface for this window (doors→modals, 2026-09-01): a
-  // registered modal-surface id ('settings', 'diff', or a module-registered
-  // id) or null. Automations, Design and Plugins left this field
-  // for `activeGlobalSurface` (Extensions drawer ruling, 2026-09-05): the
+  // registered modal-surface id (a module's, or the Plugins and Skills
+  // catalogue) or null. Automations, Design and Plugins left this field
+  // for `activeGlobalSurface` (Extensions drawer ruling, 2026-09-05), and
+  // Settings and Usage followed (pages, not pop-ups, 2026-12-03): the
   // product's own destinations route the card region rather than floating over
   // it. Per-window and transient like
   // activeGlobalSurface, but a FLOAT, not a mount kind: the modal shell sits
@@ -1021,7 +1036,11 @@ export interface SettingsSliceActions {
   setDiffOpensInWindow: (enabled: boolean) => void
   setDiffView: (view: DiffViewMode) => void
   setCheckCliVersions: (enabled: boolean) => void
-  openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
+  // Opens the Settings page (the name is older than the page). `target` is a
+  // history step's sidebar, written in the same change as the page.
+  openSettingsOverlay: (opts?: SettingsOverlayOptions, target?: SidebarTarget) => void
+  /** The person picked another section on the Settings page. */
+  setSettingsSection: (section: string) => void
   closeSettingsOverlay: () => void
   // Opens the Plugins modal on the requested view: every legacy caller — the
   // command palette, Settings → Extensions, the agent "Manage skills" footers —
@@ -1037,8 +1056,8 @@ export interface SettingsSliceActions {
   closeGlobalSurface: () => void
   // Open/close the modal surface registered under `surfaceId` (doors→modals,
   // 2026-09-01). The generic entry for the surfaces that stayed modals —
-  // Settings, the Diff popout, Reviews from the pane strip, a third party's.
-  // `openSettingsOverlay` sets the same field with its own extra state. One
+  // Reviews from the pane strip, a third party's. Settings and Usage are pages
+  // now, and an old caller that still names one lands on the page. One
   // modal at a time — opening one replaces another — and opening a DOOR closes
   // the modal (see openGlobalSurface), so a routed destination is never hidden
   // behind the scrim.
@@ -1217,9 +1236,11 @@ export type SettingsSlice = SettingsSliceState & SettingsSliceActions
 type SettingsSliceCarrier = SettingsSliceState & { workspaces: Workspace[] }
 type SettingsSliceSet = (mutator: (state: SettingsSliceCarrier) => void) => void
 
-// The one place the settings REQUEST is cleared (which category, update
-// check). Every path that closes or replaces the Settings modal runs this, so
-// a later plain open starts clean rather than on a stale tab.
+// The one place the settings REQUEST is cleared (which section, update
+// check). Closing the page and a plain open of it run this, so a later plain
+// open starts clean rather than on a stale section. Leaving the page any other
+// way (a chat, another page, Back) keeps it, and every way back in writes its
+// own request over it.
 function clearSettingsRequest(state: SettingsSliceCarrier): void {
   state.settingsOverlay.initialTab = null
   state.settingsOverlay.checkForUpdatesRequestId = null
@@ -1230,39 +1251,46 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
   // Hoisted out of the object literal so the named conveniences below can CALL
   // it rather than restate it. `openRoadmapSurface` restated it and drifted:
   // it kept the unconditional section flip the drawer ruling removed from here.
-  const openGlobalSurface = (surfaceId: string, target?: SidebarTarget) =>
-    set((state) => {
-      // The Plugins and Skills catalogue opens as a modal over the card region
-      // rather than as a door in it (owner ruling 2026-11-03). Routed here, the
-      // one place every opener passes — the drawer rows, a deep link, the
-      // command palette, a notification's Open — so none of them can still
-      // land it in the card region. The door under it, and the sidebar
-      // section, stay as they were.
-      if (surfaceId === EXTENSIONS_CATALOGUE_SURFACE_ID) {
-        state.activeModalSurface = surfaceId
-        state.activeModalSurfaceWorkspaceId = null
-        return
-      }
-      state.activeGlobalSurface = surfaceId
-      // A door open closes any modal (doors→modals, 2026-09-01): the door
-      // routes the card region, and leaving it under the modal's scrim made
-      // history back/forward look dead — the destination mounted invisibly.
-      state.activeModalSurface = null
+  const showGlobalSurface = (state: SettingsSliceCarrier, surfaceId: string, target?: SidebarTarget): void => {
+    // The Plugins and Skills catalogue opens as a modal over the card region
+    // rather than as a door in it (owner ruling 2026-11-03). Routed here, the
+    // one place every opener passes — the drawer rows, a deep link, the
+    // command palette, a notification's Open — so none of them can still
+    // land it in the card region. The door under it, and the sidebar
+    // section, stay as they were.
+    if (surfaceId === EXTENSIONS_CATALOGUE_SURFACE_ID) {
+      state.activeModalSurface = surfaceId
       state.activeModalSurfaceWorkspaceId = null
-      // Only a door that BELONGS to the Extensions drawer moves the section
-      // (Extensions drawer ruling, 2026-09-05). This used to flip
-      // unconditionally, on the reasoning that every door lived under the
-      // Extensions glyph — but Automations stands on the RAIL now, and
-      // opening it swapped the sidebar into a drawer the person had not asked
-      // for and left the Extensions glyph reading current for a surface that
-      // is not one of its five rows. A drawer door still flips, so leaving it
-      // lands back on the drawer it was opened from rather than on the
-      // workspaces tree.
-      if (isExtensionsDrawerSurface(surfaceId)) state.sidebarSection = 'extensions'
-      // A history step restores the sidebar its entry was visited with, in
-      // this same write, rather than whatever the door would pick.
-      if (target?.sidebarSection) state.sidebarSection = target.sidebarSection
-    })
+      return
+    }
+    // A plain open of Settings starts clean, on General, with no update check
+    // or machine left over from an earlier request; `openSettingsOverlay`
+    // writes its own request after this.
+    if (surfaceId === SETTINGS_SURFACE_ID && state.activeGlobalSurface !== SETTINGS_SURFACE_ID) {
+      clearSettingsRequest(state)
+    }
+    state.activeGlobalSurface = surfaceId
+    // A door open closes any modal (doors→modals, 2026-09-01): the door
+    // routes the card region, and leaving it under the modal's scrim made
+    // history back/forward look dead — the destination mounted invisibly.
+    state.activeModalSurface = null
+    state.activeModalSurfaceWorkspaceId = null
+    // Only a door that BELONGS to the Extensions drawer moves the section
+    // (Extensions drawer ruling, 2026-09-05). This used to flip
+    // unconditionally, on the reasoning that every door lived under the
+    // Extensions glyph — but Automations stands on the RAIL now, and
+    // opening it swapped the sidebar into a drawer the person had not asked
+    // for and left the Extensions glyph reading current for a surface that
+    // is not one of its five rows. A drawer door still flips, so leaving it
+    // lands back on the drawer it was opened from rather than on the
+    // workspaces tree.
+    if (isExtensionsDrawerSurface(surfaceId)) state.sidebarSection = 'extensions'
+    // A history step restores the sidebar its entry was visited with, in
+    // this same write, rather than whatever the door would pick.
+    if (target?.sidebarSection) state.sidebarSection = target.sidebarSection
+  }
+  const openGlobalSurface = (surfaceId: string, target?: SidebarTarget) =>
+    set((state) => showGlobalSurface(state, surfaceId, target))
   return {
     appSettings: defaultAppSettings(),
     settingsOverlay: { initialTab: null, checkForUpdatesRequestId: null },
@@ -1341,7 +1369,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.checkCliVersions = enabled
       }),
 
-    openSettingsOverlay: (opts) => {
+    openSettingsOverlay: (opts, target) => {
       // The MCPs / Skill packs / Extensions settings tabs folded into the
       // connectors surface, which is the Extensions door now.
       // Deep-links that once opened one of those tabs land on the door, so no
@@ -1354,20 +1382,22 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
           view:
             opts?.initialTab === SKILLS_SETTINGS_TAB ? EXTENSIONS_DRAWER_VIEWS.skills : EXTENSIONS_DRAWER_VIEWS.plugins,
         })
-        // Plugins is a door again (Extensions drawer ruling, 2026-09-05), so
-        // opening it from inside Settings routes the card region and leaves
-        // nothing of the Settings modal behind. Through the one opener, not a
-        // second copy of it: the section rule lives there.
+        // Through the one opener, not a second copy of it: where the catalogue
+        // opens is decided there. It floats over whatever is open, so a
+        // Settings page under it keeps its section.
         openGlobalSurface('extensions')
-        set(clearSettingsRequest)
         return
       }
       set((state) => {
-        state.activeModalSurface = 'settings'
-        // Settings is the app's, not a workspace's: it replaces whatever modal
-        // was open, and the opener workspace goes with that modal.
-        state.activeModalSurfaceWorkspaceId = null
-        state.settingsOverlay.initialTab = opts?.initialTab ?? null
+        // A plain open of the page already showing (the rail glyph, the
+        // shortcut) stays on the section the person is on.
+        const keptSection = state.activeGlobalSurface === SETTINGS_SURFACE_ID ? state.settingsOverlay.initialTab : null
+        // The page is a door like any other, so it opens by the one rule doors
+        // open by (which closes any modal, and writes a history step's sidebar),
+        // in the same change as the section it shows: the window never draws
+        // the page on the section it is leaving.
+        showGlobalSurface(state, SETTINGS_SURFACE_ID, target)
+        state.settingsOverlay.initialTab = opts?.initialTab ?? keptSection
         state.settingsOverlay.checkForUpdatesRequestId = opts?.checkForUpdates ? Date.now() : null
         if (opts?.agentsMachine) {
           lastAgentsMachineRequestId = Math.max(lastAgentsMachineRequestId + 1, Date.now())
@@ -1381,14 +1411,16 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       })
     },
 
+    setSettingsSection: (section) =>
+      set((state) => {
+        state.settingsOverlay.initialTab = section
+      }),
+
     closeSettingsOverlay: () =>
       set((state) => {
         // Only ever closes SETTINGS: a caller that means "leave settings" must
-        // not clear another modal someone opened in the meantime.
-        if (state.activeModalSurface === 'settings') {
-          state.activeModalSurface = null
-          state.activeModalSurfaceWorkspaceId = null
-        }
+        // not close another page someone opened in the meantime.
+        if (state.activeGlobalSurface === SETTINGS_SURFACE_ID) state.activeGlobalSurface = null
         clearSettingsRequest(state)
       }),
 
@@ -1405,11 +1437,10 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       // modal, over whatever the card region holds). Restating that here is
       // how the same surface came to open one way from a command and another
       // from an id.
+      // A caller inside Settings (Settings ▸ Extensions, "Browse marketplace")
+      // leaves the page under the catalogue on its section, so closing the
+      // catalogue lands back where the person was.
       openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
-      // Callers sit inside the Settings modal (Settings → Extensions "Browse
-      // marketplace"), and the settings request it was carrying goes with it
-      // rather than surviving to re-open a category later.
-      set(clearSettingsRequest)
     },
 
     openGlobalSurface,
@@ -1419,19 +1450,24 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.activeGlobalSurface = null
       }),
 
-    openModalSurface: (surfaceId, options) =>
+    openModalSurface: (surfaceId, options) => {
+      // Settings and Usage are pages, not pop-ups (owner, 2026-12-03). A caller
+      // that still asks for either as a modal gets the page rather than
+      // nothing: a modal by these ids would have no body to show.
+      if (surfaceId === SETTINGS_SURFACE_ID || surfaceId === USAGE_SURFACE_ID) {
+        openGlobalSurface(surfaceId)
+        return
+      }
       set((state) => {
         state.activeModalSurface = surfaceId
         state.activeModalSurfaceWorkspaceId = options?.workspaceId ?? null
-      }),
+      })
+    },
 
     closeModalSurface: () =>
       set((state) => {
         state.activeModalSurface = null
         state.activeModalSurfaceWorkspaceId = null
-        // A modal that closes takes any settings request with it, so a later
-        // plain open starts clean rather than on a stale tab.
-        clearSettingsRequest(state)
       }),
 
     // The five launch settings below (CLI runtimes, MCP, the last-selected CLI,

@@ -49,9 +49,11 @@ import { copy } from '../../../../shared/copy'
 // machine has spent, in money and in tokens, and the subscription limits the
 // agents report. Machines paired over the tailnet add what they spent
 // (2026-10-21), with a row each and a filter to one; the limits stay this
-// machine's, since a subscription's limits are read where its agent runs. Opened from the chart glyph at the foot of the app rail, as a
-// modal over the workspace like Settings: a look at the numbers and back to
-// work, with nothing behind it torn down.
+// machine's, since a subscription's limits are read where its agent runs.
+// Opened from the account menu at the rail's foot, as a page in the main area
+// (owner, 2026-12-03): the chats stay in the sidebar beside it, the chat under
+// it stays as it was, and Back or a chat returns to work. Its bar rides the
+// window's top strip.
 //
 // Cost is an API estimate: what the tokens would have cost at list price. A
 // subscription is billed by plan, so on one the figure says what the plan was
