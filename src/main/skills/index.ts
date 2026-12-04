@@ -62,6 +62,7 @@ import type {
 import { MARKETPLACE_EXTRA_HOSTS_ENV, parseMarketplaceExtraHosts } from '../../shared/marketplace/source-policy'
 import { pluginNeedsOwnFiles } from '../../shared/mcp/plugin-root'
 import { SKILL_PACK_HARNESSES } from '../../shared/skill-harnesses'
+import type { SkillArtworkScan } from '../../shared/skill-plugin-artwork'
 import { resolveInstalledSkillHarnesses } from '../marketplace/skill-harness-targets'
 import { createSkillDiscoveryClient, type SkillDiscoveryOptions } from './discover'
 import {
@@ -173,6 +174,13 @@ export type SkillsService = {
   listInstalledPlugins(input: SkillInstalledPluginsInput): Promise<SkillInstalledPluginsOutcome>
   /** The hourly update check (source-updates.ts), also run on demand. Broadcasts its result. */
   checkSourceUpdates(): Promise<SkillSourceUpdateCheck>
+  /**
+   * Every source's scan as it was last read, in the order the sources are
+   * listed, and our own marketplace's bundled seed when it has not been read:
+   * what the catalogue shows, read without touching the network. A source
+   * never read is left out.
+   */
+  cachedScans(): Promise<SkillArtworkScan[]>
 }
 
 export function createSkillsService(
@@ -658,6 +666,15 @@ export function createSkillsService(
       const check = await updateChecker.check()
       deps.broadcastSourceUpdates?.(check)
       return check
+    },
+
+    async cachedScans() {
+      const scans: SkillArtworkScan[] = []
+      for (const source of await store.listSources()) {
+        const scan = await scanFor(source.id)
+        if (scan) scans.push({ sourceId: source.id, scan })
+      }
+      return scans
     },
   }
 

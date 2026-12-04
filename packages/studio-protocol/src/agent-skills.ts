@@ -9,6 +9,7 @@ import {
 } from './contract.js'
 import type { CliPermissionPreset, ExecutionHostId, McpServerConfig } from './agents.js'
 import type { SkillHarness } from './agent-setup.js'
+import type { ConversationSkillArtwork } from './conversation.js'
 import { STUDIO_AGENT_SKILLS_CAPABILITY } from './handshake.js'
 
 // The skills, design systems and cards a Studio's agents are given, offered as
@@ -62,7 +63,17 @@ export type WorkspaceSkill = {
   sourceId?: string
   /** That source's GitHub repository (`owner/name`), for a skill listed by another machine, whose sources are not here. */
   sourceRepo?: string
+  /**
+   * The glyph or https picture of the plugin the skill was installed from,
+   * when it ships inside a plugin that publishes one. Every place that lists
+   * the skill draws it, so the skill looks the same everywhere. Absent, the
+   * skill wears the glyph its name picks.
+   */
+  pluginArtwork?: SkillPluginArtwork
 }
+
+/** A plugin's own glyph (`icon`) and https picture (`logo`), as a skill inside it wears them. */
+export type SkillPluginArtwork = ConversationSkillArtwork
 
 export type WorkspaceSkillsListInput = {
   /** Null lists only what is installed for every project (needs `includeGlobal`). */

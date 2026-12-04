@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (a skill wears its plugin's logo)
+
+- `WorkspaceSkill.pluginArtwork`, as `SkillPluginArtwork`: the glyph or
+  https picture of the plugin an installed skill came from, found on the
+  Studio's machine in the scans of its skill sources. `conversation.listCommands`
+  and the `conversation.commands` push carry the same artwork on each skill
+  command. A Studio from before it sends neither, and a client draws the
+  glyph the skill's name picks, so no capability is needed.
+
 ### Added (a chat's own folder for what it can use)
 
 - `workspaces.extensions` takes an optional `agentId`. With it, the Studio

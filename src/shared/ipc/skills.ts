@@ -41,6 +41,7 @@ export type {
   SkillSyncSourceOutcome,
   SkillUninstallInput,
   SkillUninstallOutcome,
+  SkillPluginArtwork,
   WorkspaceSkill,
   WorkspaceSkillInstallState,
   WorkspaceSkillSource,

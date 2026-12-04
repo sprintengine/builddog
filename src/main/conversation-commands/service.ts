@@ -46,6 +46,13 @@ export type ConversationCommandsServiceDeps = {
   /** The person's per-CLI command and WSL overrides, so a probe runs the `claude` a chat runs. */
   cliRuntimes?: () => ConversationCliRuntimeOverrides | undefined
   cache?: ConversationCommandsDiskCache | null
+  /**
+   * What is added to a list on its way out, never kept with it: each skill's
+   * plugin artwork, which follows the sources' scans rather than the CLI.
+   * Applied to every answer and every push; a list it fails on goes out as
+   * the registry holds it.
+   */
+  decorate?: (catalog: ConversationCommandCatalog) => Promise<ConversationCommandCatalog>
   now?: () => number
   ttlMs?: number
   coldWaitMs?: number
@@ -56,6 +63,12 @@ export type ConversationCommandsServiceDeps = {
 export type ConversationCommandsService = {
   /** `probe: false` answers from what is held and never asks the CLI. */
   list: (input: { cli: string; cwd: string; refresh?: boolean; probe?: false }) => Promise<ConversationCommandCatalog>
+  /**
+   * Each list as it is published (a probe, a live session, an ACP update),
+   * as `list` answers it. Two pushes for one list arrive in the order they
+   * were published, the later one dropping an earlier one still being dressed.
+   */
+  onChanged: (listener: (catalog: ConversationCommandCatalog) => void) => () => void
   /** Stop recording into the disk cache and write what is pending. */
   dispose: () => Promise<void>
 }
@@ -76,6 +89,14 @@ export function createConversationCommandsService(
   // When each list's last probe ended in failure, until one succeeds.
   const failedAt = new Map<string, number>()
   const cache = deps.cache ?? null
+  const decorate = async (catalog: ConversationCommandCatalog): Promise<ConversationCommandCatalog> => {
+    if (!deps.decorate) return catalog
+    try {
+      return await deps.decorate(catalog)
+    } catch {
+      return catalog
+    }
+  }
   const probe: Probe =
     deps.probe ??
     (async (input) => {
@@ -144,7 +165,7 @@ export function createConversationCommandsService(
     async list({ cli, cwd, refresh: forced, probe: mayProbe }) {
       await hydrated
       const known = conversationCommandsFor(cli, cwd)
-      if (mayProbe === false) return known
+      if (mayProbe === false) return decorate(known)
       const failed = failedAt.get(keyOf(cli, cwd))
       const resting = Boolean(known.error) && failed !== undefined && now() - failed < retryMs
       const due =
@@ -158,7 +179,23 @@ export function createConversationCommandsService(
           if (timer) clearTimeout(timer)
         }
       }
-      return conversationCommandsFor(cli, cwd)
+      return decorate(conversationCommandsFor(cli, cwd))
+    },
+    onChanged(listener) {
+      // The newest push for each list, so a slow dressing of an older one
+      // never lands after a newer one.
+      const latest = new Map<string, number>()
+      let pushes = 0
+      return onConversationCommandsChanged((catalog) => {
+        const key = keyOf(catalog.cli, catalog.cwd)
+        const push = ++pushes
+        latest.set(key, push)
+        void decorate(catalog).then((dressed) => {
+          if (latest.get(key) !== push) return
+          latest.delete(key)
+          listener(dressed)
+        })
+      })
     },
     async dispose() {
       stopRecording()
