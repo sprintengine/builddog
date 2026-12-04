@@ -117,6 +117,16 @@ test('ExtensionIcon', async () => {
       underMark.unmount()
     })
 
+    run('a shipped mark is inked for the light chip, not with the page text colour', () => {
+      // The chip stays a light plate on every theme, so a mark drawn in
+      // currentColor must take the chip's ink. On a dark theme the page's text
+      // colour is near white and the mark vanished.
+      const view = mount(<ExtensionIcon name="Design" mark={<svg data-testid="design" />} size={36} />)
+      const holder = (view.container.querySelector('svg') as SVGElement).parentElement as HTMLElement
+      assert.ok(holder.className.includes('text-[color:var(--icon-chip-ink)]'))
+      view.unmount()
+    })
+
     run('a plated picture fills the slot; an unplated one sits inset in the chip', () => {
       const plated = mount(
         <ExtensionIcon name="anthropics" icon="https://github.com/anthropics.png?size=72" iconPlated size={36} />,
