@@ -59,8 +59,17 @@ const LOOKUP = skillPluginArtworkLookup([
       ],
     },
   },
-  // A second source that lists a plugin of the same name: the first source's answer stands.
-  { sourceId: 'github:other/plugins', scan: { plugins: [plugin({ icon: '🦀' })] } },
+  // A second source lists the same plugin with the same glyph, and another
+  // plugin by a name the first source uses, with a different one.
+  {
+    sourceId: 'github:other/plugins',
+    scan: {
+      plugins: [
+        plugin({ icon: '🛰️' }),
+        plugin({ id: 'acme-deploy', name: 'Deploy', origin: { kind: 'in-tree', path: 'deploy' }, icon: '🦀' }),
+      ],
+    },
+  },
 ])
 
 test("an installed copy wears its plugin's artwork, found as the catalogue finds it", () => {
@@ -77,7 +86,8 @@ test("an installed copy wears its plugin's artwork, found as the catalogue finds
 
 test("a CLI's plugin skill wears the artwork of the plugin it is named after", () => {
   assert.deepEqual(LOOKUP.forPlugin('Telegram'), { icon: '🛰️' })
-  assert.deepEqual(LOOKUP.forPlugin('acme-deploy'), { logo: 'https://example.com/d.png' })
+  // Two sources disagree about `acme-deploy`, so neither logo is the answer.
+  assert.equal(LOOKUP.forPlugin('acme-deploy'), undefined)
   assert.equal(LOOKUP.forPlugin('plain'), undefined)
   assert.equal(LOOKUP.forPlugin(''), undefined)
 })

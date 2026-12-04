@@ -74,16 +74,20 @@ export type SkillPluginArtworkLookup = {
   forCopy(sourceId: string, skillId: string): SkillPluginArtwork | undefined
   /**
    * The artwork of the plugin a CLI names a skill after (`plugin:name`), by
-   * the plugin's name. The first source that lists a plugin by that name with
-   * artwork answers, in the order the sources are listed.
+   * the plugin's name. Every source that lists a plugin by that name must
+   * agree on its artwork; when they do not, nothing answers.
    */
   forPlugin(pluginName: string): SkillPluginArtwork | undefined
+}
+
+function sameArtwork(a: SkillPluginArtwork | null, b: SkillPluginArtwork | null): boolean {
+  return a?.icon === b?.icon && a?.logo === b?.logo
 }
 
 /** The lookup over these scans. A source with no plugins, or none with artwork, adds nothing. */
 export function skillPluginArtworkLookup(scans: Iterable<SkillArtworkScan>): SkillPluginArtworkLookup {
   const bySource = new Map<string, Map<string, SkillPluginArtwork>>()
-  const byName = new Map<string, SkillPluginArtwork>()
+  const byName = new Map<string, SkillPluginArtwork | null>()
   for (const { sourceId, scan } of scans) {
     const folders = new Map<string, SkillPluginArtwork>()
     for (const [folder, plugin] of pluginsByFolder(scanPlugins(scan))) {
@@ -93,9 +97,15 @@ export function skillPluginArtworkLookup(scans: Iterable<SkillArtworkScan>): Ski
     if (folders.size > 0) bySource.set(sourceId, folders)
     for (const plugin of scanPlugins(scan)) {
       const name = plugin.id.toLowerCase()
-      if (name === '' || byName.has(name)) continue
-      const artwork = pluginArtworkOf(plugin)
-      if (artwork) byName.set(name, artwork)
+      if (name === '') continue
+      const artwork = pluginArtworkOf(plugin) ?? null
+      const known = byName.get(name)
+      // Two sources that list a plugin by one name with different artwork
+      // leave the name unanswered: a CLI says only the plugin's name, so
+      // either could be the one installed, and the glyph is safer than the
+      // wrong logo. A plugin listed with no artwork counts as different too.
+      if (known === undefined) byName.set(name, artwork)
+      else if (!sameArtwork(known, artwork)) byName.set(name, null)
     }
   }
   return {
@@ -104,7 +114,7 @@ export function skillPluginArtworkLookup(scans: Iterable<SkillArtworkScan>): Ski
       return folder === '' ? undefined : bySource.get(sourceId)?.get(folder)
     },
     forPlugin(pluginName) {
-      return pluginName === '' ? undefined : byName.get(pluginName.toLowerCase())
+      return pluginName === '' ? undefined : (byName.get(pluginName.toLowerCase()) ?? undefined)
     },
   }
 }
