@@ -5,6 +5,7 @@ import type { ConversationImageAttachment, ConversationStoredImageAttachment } f
 import type {
   ConversationApprovalKind,
   ConversationBackgroundTask,
+  ConversationWorkflow,
   ConversationGoal,
   ConversationQuestion,
   ConversationSessionStatus,
@@ -31,6 +32,7 @@ import { normalizeApiKeySource } from './apiKeySource.js'
 import { applyPromptCacheEvent, type PromptCacheReading } from './promptCache.js'
 import { isBackgroundLaunchAck, readSubagentStatus } from './subagents.js'
 import { readBackgroundTasks } from './backgroundTasks.js'
+import { endRunningWorkflows, foldWorkflow, readWorkflow } from './workflows.js'
 import { readConversationGoal } from './goal.js'
 import { agentNoticesOf } from './agentNotices.js'
 
@@ -403,6 +405,9 @@ export type ConversationProjection = {
   // The shells and monitors the session's process still runs after its turn
   // ended, as it last reported them: what the agent is waiting on.
   backgroundTasks: ConversationBackgroundTask[]
+  // The workflows the session's agent started, oldest first, each as its
+  // latest report left it (`workflow_updated`).
+  workflows: ConversationWorkflow[]
   // The goal the agent keeps working toward by itself, as it last reported
   // it; null for none.
   goal: ConversationGoal | null
@@ -861,6 +866,7 @@ export function projectConversation(
   let apiKeySource: string | null = null
   let sessionNotice: string | null = null
   let backgroundTasks: ConversationBackgroundTask[] = []
+  let workflows: ConversationWorkflow[] = []
   let goal: ConversationGoal | null = null
   const agentTypes: Record<string, string> = {}
   let promptCache: PromptCacheReading | null = null
@@ -1033,6 +1039,8 @@ export function projectConversation(
         // A new session's process runs nothing yet, and says its goal again
         // once it has read the thread's.
         backgroundTasks = []
+        // Its workflows ran in the process that ended, and ended with it.
+        workflows = endRunningWorkflows(workflows)
         goal = null
         break
       }
@@ -1440,6 +1448,11 @@ export function projectConversation(
         compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), handoff])
         break
       }
+      case 'workflow_updated': {
+        const workflow = readWorkflow(event.payload)
+        if (workflow) workflows = foldWorkflow(workflows, workflow)
+        break
+      }
       case 'side_question': {
         const asked = readConversationSideQuestion(event.payload)
         if (!asked) break
@@ -1669,6 +1682,7 @@ export function projectConversation(
     apiKeySource,
     sessionNotice,
     backgroundTasks,
+    workflows,
     goal,
     agentTypes,
     revertedAfterSeq: reverts.at(-1)?.afterSeq ?? null,
