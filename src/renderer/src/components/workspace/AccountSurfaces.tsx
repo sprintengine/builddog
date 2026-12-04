@@ -145,23 +145,26 @@ export function useAccountSurfaces({
   const sessionsMeta =
     sessionsListed > 0 ? copy.workspace.accountSurfaces.sessionsMeta(sessionCount.running, sessionCount.failed) : null
   // Absent while the feature is off and no machine is paired, as the glyph was:
-  // not present-but-empty.
-  const remoteRow: AccountMenuRow | null = remoteState.visible
-    ? {
-        meta:
-          remoteState.requestCount > 0
-            ? `${remoteState.requestCount} waiting`
-            : remoteState.answering === 1
-              ? '1 machine'
-              : remoteState.answering > 1
-                ? `${remoteState.answering} machines`
-                : null,
-        tooltip: remoteGlyphTooltip(remoteState),
-        toneClass: remoteGlyphToneClass(remoteState),
-        content: <RemotePage presence={presence} onLeave={closeMenu} />,
-        width: REMOTE_PAGE_WIDTH,
-      }
-    : null
+  // not present-but-empty. A pair request either way keeps it, so the page an
+  // OS notification about one asks for is always there.
+  const pairingWaiting = (presence.status?.pairRequests.length ?? 0) > 0 || presence.meshRequests.length > 0
+  const remoteRow: AccountMenuRow | null =
+    remoteState.visible || pairingWaiting
+      ? {
+          meta:
+            remoteState.requestCount > 0
+              ? `${remoteState.requestCount} waiting`
+              : remoteState.answering === 1
+                ? '1 machine'
+                : remoteState.answering > 1
+                  ? `${remoteState.answering} machines`
+                  : null,
+          tooltip: remoteGlyphTooltip(remoteState),
+          toneClass: remoteGlyphToneClass(remoteState),
+          content: <RemotePage presence={presence} onLeave={closeMenu} />,
+          width: REMOTE_PAGE_WIDTH,
+        }
+      : null
   // Offered where the window's Studio serves either list, whichever machine it
   // is. The count leads with what was left behind, then with what is playing
   // sound, the two things nobody can see from anywhere else.

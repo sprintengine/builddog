@@ -142,6 +142,13 @@ export function PairRequestCard({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && code.length === 6 && !disabled && scopes.length > 0)
               void answer('allow', scopes)
+            // Escape clears a half-typed code first, and is spent doing it,
+            // so the menu or page around the card does not go back and throw
+            // the code away.
+            if (event.key === 'Escape' && code.length > 0) {
+              event.preventDefault()
+              setCode('')
+            }
           }}
           inputMode="numeric"
           pattern="[0-9]*"

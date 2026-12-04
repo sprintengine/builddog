@@ -255,5 +255,39 @@ test('SidebarAccountBar.accountMenu', async () => {
   assert.ok(row('Remote'), 'and goes back to the first page')
   doc.body.innerHTML = ''
 
+  // A second ask while the menu is open (another notification) starts the menu
+  // over at that page, and focus goes into the page rather than to the body,
+  // so the keys still reach the menu.
+  {
+    const host = doc.createElement('div')
+    doc.body.appendChild(host)
+    const root = createRoot(host as unknown as Element)
+    const props = (openAt: { page: 'remote'; request: number }) =>
+      React.createElement(SidebarAccountBar, {
+        collapsed: true,
+        authState: signedOut,
+        authMessage: null,
+        accountOpen: true,
+        setAccountOpen: () => {},
+        startLogin: () => {},
+        refreshAuthState: () => {},
+        logout: () => {},
+        openSettings: () => {},
+        settingsOpen: false,
+        remoteRow: { meta: null, content: page('remote'), width: 360 },
+        sessionsRow: { meta: null, content: page('sessions') },
+        openAt,
+      })
+    act(() => root.render(props({ page: 'remote', request: 1 })))
+    act(() => (inView().querySelector('[data-sliding-menu-back="true"]') as HTMLButtonElement).click())
+    act(() => row('Sessions')?.click())
+    assert.equal(inView().getAttribute('aria-label'), 'Sessions')
+    act(() => root.render(props({ page: 'remote', request: 2 })))
+    assert.equal(inView().getAttribute('aria-label'), 'Remote', 'the new ask starts over at Remote')
+    assert.ok(inView().contains(doc.activeElement), 'and focus is on the page in view')
+    act(() => root.unmount())
+    doc.body.innerHTML = ''
+  }
+
   console.log('SidebarAccountBar.accountMenu.test.tsx: ok')
 })

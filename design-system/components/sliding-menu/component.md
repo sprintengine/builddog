@@ -22,7 +22,7 @@ do one thing straight away stay one click, on whatever page they are.
   and MCP servers picker. **Never a sliding menu inside a card.**
 - A page may hold a button only where it needs several values at once (a
   custom time, a new container). Everywhere else the row is the commit.
-- One exception, for the account menu (owner ruling 2026-12-04, round 17):
+- One exception, for the account menu (owner ruling 2026-12-04):
   its Remote, Sessions and Processes pages each hold a short list whose rows
   carry their own buttons (Revoke, Open, Stop, Close). Those buttons are not
   menu rows, so the arrows walk only the back arrow and Tab reaches them. Do

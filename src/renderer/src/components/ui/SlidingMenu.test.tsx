@@ -496,3 +496,47 @@ test('a menu whose pages are not all one width takes each page’s width as it s
   render(undefined)
   assert.equal(viewport().style.width, '', 'no width of its own')
 })
+
+test('a field with no row after it keeps its arrows (a code among a list’s buttons)', () => {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  React.act(() => {
+    root.render(
+      <SlidingMenu
+        initialPath={['pair']}
+        page={(id) =>
+          id === 'pair'
+            ? {
+                title: 'Remote',
+                content: (
+                  <div>
+                    <input aria-label="Code" />
+                    <button type="button">Allow</button>
+                  </div>
+                ),
+              }
+            : null
+        }
+        root={<SlidingMenuRow to="pair">Remote</SlidingMenuRow>}
+      />,
+    )
+  })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  React.act(() => focusSlidingMenu(surface))
+  const field = surface.querySelector<HTMLInputElement>('[data-active="true"] input')!
+  React.act(() => field.focus())
+  for (const key of ['ArrowUp', 'ArrowDown']) {
+    const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    React.act(() => {
+      field.dispatchEvent(event)
+    })
+    assert.equal(document.activeElement, field, `${key} stays in the field`)
+    assert.equal(event.defaultPrevented, false, `${key} still moves the caret`)
+  }
+})

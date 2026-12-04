@@ -7,8 +7,9 @@ import { copy } from '../../../../shared/copy'
 // A menu with pages (design-system/components/sliding-menu, owner ruling
 // 2026-12-03): a row with › slides the menu to the next page, the back arrow at
 // the head of that page and Escape slide it back, the menu takes each page's
-// height (and its width, where a page names one), and a final choice applies and closes it with no Save. It is the one
-// menu for every choice that leads to another choice, because a flyout that
+// height (and its width, where a page names one), and a final choice applies
+// and closes it with no Save. It is the one menu for every choice that leads
+// to another choice, because a flyout that
 // opens sideways has nowhere to go at phone width, and a menu that opens a
 // second menu beside itself reads as two menus.
 //
@@ -106,9 +107,10 @@ export type SlidingMenuProps = {
 type StackEntry = { id: string; key: number; opener: HTMLElement | null }
 type LeavingEntry = StackEntry & { position: number }
 
-// A page never runs wider than the window, less the margin a surface keeps
-// from its edges: a phone's width is narrower than a page that lists machines.
-const WINDOW_MARGIN_PX = 16
+// A page never runs wider than the window, less the 8px that a surface keeps
+// from each edge and its 1px border on each side: a phone's width is narrower
+// than a page that lists machines.
+const WINDOW_MARGIN_PX = 18
 
 /** The viewport's width for `px`, held inside the window. */
 function widthWithinWindow(px: number): string {
@@ -315,6 +317,15 @@ export function SlidingMenu({ root, page, initialPath, width }: SlidingMenuProps
     if (!pageElement) return
     const rows = rowsOf(pageElement)
     if (rows.length === 0) return
+    if (
+      isTextField(event.target) &&
+      !rows.some((row) => (event.target as Node).compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ) {
+      // A field with no row after it on the page (a pairing code among a
+      // list's buttons) is not a search over rows: its arrows are its own.
+      event.stopPropagation()
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null

@@ -369,6 +369,17 @@ export function AccountControl({
   // whatever held it as it opened: the row would be gone by then, and focus
   // would fall to the page.
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
+  // The menu's pages, so a page asked for while the menu is already open (an
+  // OS notification about a pair request) gets focus: the menu starts over at
+  // that page, and the row that held focus is gone with the old one. The
+  // popover's own focus runs only as it opens.
+  const menuRef = React.useRef<HTMLDivElement | null>(null)
+  const openAtRequest = openAt?.request
+  React.useEffect(() => {
+    if (accountOpen && openAtRequest !== undefined && menuRef.current) focusSlidingMenu(menuRef.current)
+    // Only a new ask moves focus; the menu opening is the popover's to focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openAtRequest])
   const accountName = signedIn
     ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
     : 'Your account'
@@ -444,40 +455,42 @@ export function AccountControl({
         </Tooltip>
       )}
     >
-      <SlidingMenu
-        // A page asked for from outside while the menu is open starts the menu
-        // over at that page; the menu reads where to open only as it mounts.
-        key={openAt?.request ?? 'menu'}
-        initialPath={openAt ? [openAt.page] : undefined}
-        width={ACCOUNT_MENU_WIDTH}
-        root={
-          <AccountMenuRoot
-            authState={authState}
-            build={build}
-            message={authMessage}
-            onRetry={() => void refreshAuthState()}
-            onLogout={() => void logout()}
-            onSignIn={() => {
-              setAccountOpen(false)
-              void startLogin()
-            }}
-            openUsage={openUsage ?? null}
-            remote={remoteRow}
-            sessions={sessionsRow}
-            processes={processesRow}
-            onChosen={() => {
-              triggerRef.current?.focus()
-              setAccountOpen(false)
-            }}
-          />
-        }
-        page={(id) => {
-          const row =
-            id === 'remote' ? remoteRow : id === 'sessions' ? sessionsRow : id === 'processes' ? processesRow : null
-          if (!row) return null
-          return { title: pageTitle(id as AccountMenuPageId), content: row.content, width: row.width }
-        }}
-      />
+      <div ref={menuRef}>
+        <SlidingMenu
+          // A page asked for from outside while the menu is open starts the menu
+          // over at that page; the menu reads where to open only as it mounts.
+          key={openAt?.request ?? 'menu'}
+          initialPath={openAt ? [openAt.page] : undefined}
+          width={ACCOUNT_MENU_WIDTH}
+          root={
+            <AccountMenuRoot
+              authState={authState}
+              build={build}
+              message={authMessage}
+              onRetry={() => void refreshAuthState()}
+              onLogout={() => void logout()}
+              onSignIn={() => {
+                setAccountOpen(false)
+                void startLogin()
+              }}
+              openUsage={openUsage ?? null}
+              remote={remoteRow}
+              sessions={sessionsRow}
+              processes={processesRow}
+              onChosen={() => {
+                triggerRef.current?.focus()
+                setAccountOpen(false)
+              }}
+            />
+          }
+          page={(id) => {
+            const row =
+              id === 'remote' ? remoteRow : id === 'sessions' ? sessionsRow : id === 'processes' ? processesRow : null
+            if (!row) return null
+            return { title: pageTitle(id as AccountMenuPageId), content: row.content, width: row.width }
+          }}
+        />
+      </div>
     </Popover>
   )
 }

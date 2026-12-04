@@ -153,7 +153,7 @@ export function SessionsPopover({
   const groups = groupSessionItems(items, workspaceOrder)
 
   return (
-    <div className="overflow-hidden" data-sessions-page="true">
+    <div className="overflow-hidden">
       {groups.length === 0 ? (
         <EmptyState density="list" title={copy.workspace.topbar.sessionsPopover.noSessions} />
       ) : (
