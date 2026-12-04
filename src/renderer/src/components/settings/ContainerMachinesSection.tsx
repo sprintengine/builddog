@@ -326,17 +326,32 @@ export function NewContainerForm({
       {problem}
     </span>
   ) : null
+  // A disabled button hears no pointer, so the tooltip that says why it is off
+  // listens on a span around it, and the button lets the pointer through.
   const makeButton = (
     <Tooltip content={offBecause ?? ''} suppressed={offBecause === null} multiline>
-      {compact ? (
-        <PrimaryButton size="sm" disabled={!canMake} data-menu-item="true" onClick={() => void make()}>
-          {words.makeContainer}
-        </PrimaryButton>
-      ) : (
-        <OutlineButton size="sm" disabled={!canMake} onClick={() => void make()}>
-          {words.makeContainer}
-        </OutlineButton>
-      )}
+      <span className="inline-flex" data-container-make="">
+        {compact ? (
+          <PrimaryButton
+            size="sm"
+            disabled={!canMake}
+            data-menu-item="true"
+            className="disabled:pointer-events-none"
+            onClick={() => void make()}
+          >
+            {words.makeContainer}
+          </PrimaryButton>
+        ) : (
+          <OutlineButton
+            size="sm"
+            disabled={!canMake}
+            className="disabled:pointer-events-none"
+            onClick={() => void make()}
+          >
+            {words.makeContainer}
+          </OutlineButton>
+        )}
+      </span>
     </Tooltip>
   )
 

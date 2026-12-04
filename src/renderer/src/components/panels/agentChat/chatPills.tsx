@@ -510,9 +510,28 @@ function PullRequestCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
   )
 }
 
+/**
+ * Stop for every shell and monitor the chat left running, in the Running
+ * card's head: the rows below say what they are, so no heading names them.
+ */
+function StopBackground({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
+  const { onStopBackground, stoppingBackground } = facts.input
+  if (!onStopBackground || !facts.running?.tasks.length) return null
+  return (
+    <OutlineButton
+      size="xs"
+      aria-label={words.stopBackgroundWork}
+      onClick={onStopBackground}
+      disabled={stoppingBackground}
+    >
+      {stoppingBackground ? words.stopping : words.stop}
+    </OutlineButton>
+  )
+}
+
 function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
   const { running } = facts
-  const { workspaceId, serversElsewhere, onStopBackground, stoppingBackground } = facts.input
+  const { workspaceId, serversElsewhere } = facts.input
   if (!running) return null
   return (
     <div className="flex flex-col">
@@ -547,20 +566,7 @@ function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
         </section>
       ) : null}
       {running.tasks.length > 0 ? (
-        <section aria-label={words.backgroundWork} className="relative">
-          {onStopBackground ? (
-            // Stop ends every shell and monitor, so it sits beside them, named for them aloud.
-            <div className="flex justify-end px-2 pt-1">
-              <OutlineButton
-                size="xs"
-                aria-label={words.stopBackgroundWork}
-                onClick={onStopBackground}
-                disabled={stoppingBackground}
-              >
-                {stoppingBackground ? words.stopping : words.stop}
-              </OutlineButton>
-            </div>
-          ) : null}
+        <section aria-label={words.backgroundWork}>
           <ul className="flex flex-col">
             {running.tasks.map((task) => {
               const wakes = task.kind === 'task' || (task.kind === 'monitor' && !task.persistent)
@@ -866,7 +872,14 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           id={cardId}
           ariaLabel={pillFace(statusOpen, facts).name}
           title={head.title}
-          extra={head.panel ? <PanelLink workspaceId={facts.input.workspaceId} /> : undefined}
+          extra={
+            head.panel || (open === 'running' && facts.running?.tasks.length && facts.input.onStopBackground) ? (
+              <>
+                {open === 'running' ? <StopBackground facts={facts} /> : null}
+                {head.panel ? <PanelLink workspaceId={facts.input.workspaceId} /> : null}
+              </>
+            ) : undefined
+          }
           closeLabel={words.close}
           onClose={() => close(true)}
           className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
