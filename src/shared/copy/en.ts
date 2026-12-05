@@ -6025,7 +6025,6 @@ export const en = {
       machineScopePicker: {
         machine: 'Machine',
         machineThisChatRunsOn: 'Machine this chat runs on',
-        otherMachines: 'Other machines',
         thisDevice: 'This device',
       },
       // src/renderer/src/components/workspace/agentComposer/newChatMachines.ts

@@ -204,10 +204,11 @@ Other scripts:
   self-contained page that draws Mermaid diagrams and KaTeX maths, after you
   bump `mermaid` or `katex` or edit `src/components/document/rich/renderer/`. A
   test fails if the generated file is out of date with its inputs.
-- `npm run brand:icons` recuts every launcher icon and the welcome-screen mark
-  from `scripts/brand/build-dog-card-1024.png`, which the desktop's
-  `npm run icons` writes from the art in `resources/brand/build-dog.png` (run
-  that first when the art changes). Never hand-edit an output.
+- `npm run brand:icons` recuts every launcher icon, the splash logos and the
+  welcome-screen mark from the masters in `scripts/brand/`, which the desktop's
+  `npm run icons` writes from the brand kit's art in `resources/brand/` (run
+  `npm run brand:render` and `npm run icons` at the root first when the art
+  changes). Never hand-edit an output.
 
 ### Working without a desktop
 
