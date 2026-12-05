@@ -14,7 +14,7 @@ function stepRow(glyph, title, path, time) {
 function chatSceneHtml() {
   return `
   <div class="ac-chat">
-    <div class="ac-column ac-transcript">
+    <div class="ac-column ac-transcript ac-follow">
       <div class="ac-ask" data-beat="1"><div class="ac-bubble">${ASK}</div></div>
       <div class="ac-turn">
         <div class="ac-fold ac-thought" data-beat="2">${ICON.bulb}<span class="ac-fold-label"><span class="live">Thinking</span><span class="done">Thought for 6s</span></span><span class="ac-fold-preview">The CSV has a timestamp and a frame time in milliseconds on each row.</span>${ICON.chevron}</div>

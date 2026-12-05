@@ -3,7 +3,12 @@
 
 .ac-chat { position: absolute; inset: 0 4px 4px 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); border-radius: 0 0 12px 12px; }
 .ac-column { padding-inline: max(16px, calc((100% - 768px) / 2)); }
-.ac-transcript { flex: 1; min-height: 0; overflow: hidden; padding-top: 52px; display: flex; flex-direction: column; justify-content: flex-end; }
+.ac-transcript { flex: 1; min-height: 0; overflow: hidden; padding-top: 52px; display: flex; flex-direction: column; }
+
+/* Each part of the turn arrives with a short rise, as the app's rows do. */
+.ac [hidden] { display: none !important; }
+.ac-enter { animation: ac-enter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes ac-enter { from { opacity: 0; transform: translateY(8px); } }
 
 /* The person's message: a small raised box at the right. */
 .ac-ask { display: flex; justify-content: flex-end; padding-bottom: var(--sem-space-3xl); }
@@ -48,7 +53,11 @@
 .ac-chart-plot .g { stroke: var(--sem-color-border-subtle); stroke-width: 1; }
 .ac-chart-plot .budget { stroke: var(--sem-color-text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .ac-chart-plot .budget-label { fill: var(--sem-color-text-muted); }
-.ac-line { fill: none; stroke: #0c84fa; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.ac-line { fill: none; stroke: #0c84fa; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.8s cubic-bezier(0.45, 0, 0.25, 1); }
+.ac-area, .ac-peak { opacity: 0; transition: opacity 0.6s ease; }
+.ac-drawn .ac-line { stroke-dashoffset: 0; }
+.ac-drawn .ac-area { opacity: 1; transition-delay: 1s; }
+.ac-drawn .ac-peak { opacity: 1; transition-delay: calc(0.7s + var(--k) * 0.45s); }
 .ac-peak circle { fill: #0c84fa; stroke: var(--sem-color-bg-app); stroke-width: 2; }
 .ac-peak text { fill: var(--sem-color-text-default); font-weight: 500; }
 
