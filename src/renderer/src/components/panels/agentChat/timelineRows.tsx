@@ -322,7 +322,10 @@ export function UserTimelineRow({
         ) : null}
         {text ? <UserMessageBody id={entry.id} text={text} /> : null}
       </div>
-      <div data-copy-exclude="" className="mt-1 flex items-center justify-end gap-2">
+      <div
+        data-copy-exclude=""
+        className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 whitespace-nowrap"
+      >
         <MessageTimestamp at={entry.createdAt} />
         {/* An image-only turn has no words to copy; a button that puts nothing
             on the clipboard and still says it did is worse than none. */}
@@ -556,8 +559,13 @@ export function AssistantTurnBlock({
       ) : null}
       {entry.status !== 'streaming' ? (
         // The meta line is the view's, not the reply's: a copied turn is its
-        // words, never "42s · 10:15" trailing after them.
-        <div data-copy-exclude="" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
+        // words, never "42s · 10:15" trailing after them. In a narrow pane the
+        // line wraps between its parts, never inside one: "32m 7s" and
+        // "Fork from here" stay whole.
+        <div
+          data-copy-exclude=""
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)]"
+        >
           {entry.durationMs !== undefined ? <span>{formatStepDuration(entry.durationMs)}</span> : null}
           {/* What the turn's runs of steps add up to, and what went wrong in
               them, now that no single line folds the whole turn. */}

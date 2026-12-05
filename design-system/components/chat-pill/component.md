@@ -134,7 +134,7 @@ board's title return to the chat (owner, 2026-12-03).
   3 of 7 done"), since a tight pill shows only a glyph and a number.
 - The card is a `role="dialog"` named after its pill. Esc closes it and
   returns focus to the pill.
-- The minimise button has a label that says what it does ("Hide the pills",
+- The minimise button has a label that says what it does ("Hide agent activity",
   "Minimise the tray", "Close").
 - The hue is never the only carrier: each pill's words or glyph say what it
   is, and the count is real text.
