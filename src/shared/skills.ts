@@ -118,14 +118,21 @@ export {
   pluginLogoUrl,
 } from '../../packages/conversation-protocol/src/skillArtwork'
 
-/** How much of a source's linked population is read, for the head line. */
+/** How much of a source's linked population is read, for the status line under the head. */
 export type LinkedPluginSummary = {
   total: number
   read: number
   pending: number
+  /** Not read for a reason about the plugin, not the minute: partly read ones included. */
   unreadable: number
   /**
-   * Why the pending ones are pending. The sentence branches on this: "add a
+   * Of `unreadable`, the ones whose read lost some files on the way. Counted
+   * apart because a retry usually finishes them, where a repository that is
+   * gone stays gone.
+   */
+  partial: number
+  /**
+   * Why the pending ones are pending. The advice branches on this: "add a
    * GitHub token" is the right advice for a budget or a rate limit and the
    * wrong advice for a machine with no network, and printing one line for all
    * three was the count and the rows disagreeing (linked-plugins review,
@@ -140,6 +147,7 @@ export function summariseLinkedPlugins(scan: Pick<ScanResult, 'plugins'>): Linke
     read: 0,
     pending: 0,
     unreadable: 0,
+    partial: 0,
     pendingReasons: { budget: 0, rateLimited: 0, offline: 0 },
   }
   for (const plugin of scanPlugins(scan)) {
@@ -152,6 +160,7 @@ export function summariseLinkedPlugins(scan: Pick<ScanResult, 'plugins'>): Linke
     }
     if (state?.status === 'unreadable' || state?.status === 'partial') {
       summary.unreadable += 1
+      if (state.status === 'partial') summary.partial += 1
       continue
     }
     summary.pending += 1
@@ -165,73 +174,34 @@ export function summariseLinkedPlugins(scan: Pick<ScanResult, 'plugins'>): Linke
 }
 
 /**
- * The head line's admission that a scan is partial, in the pieces a surface can
- * act on. Empty when there is nothing to admit: a source with no linked
- * plugins, and one whose linked plugins are all read, say nothing extra
- * because the counts beside them already stand.
+ * What lets a pass that stopped short (its read budget spent, or GitHub's rate
+ * limit) read the rest.
  *
  * The token is named only when there is not one AND the API is what is doing
  * the reading: at 60 unauthenticated requests an hour the budget is 20
- * repositories a scan, and "add a GitHub token" is the action that turns twelve
- * scans into one (linked-plugins ruling, 2026-09-06). With a token in place the
- * honest next step is Sync, which resumes from what is already cached. That
- * clause carries `action`, so the head line can make those words the button
- * that opens the setting rather than telling a person to go and find it; the
- * clause about plugins that could not be read carries none, because no setting
- * fixes a repository that is gone.
+ * repositories a scan, and a token is what turns twelve scans into one
+ * (linked-plugins ruling, 2026-09-06). With a token in place the next step is
+ * Sync, which resumes from what is already cached.
  *
  * Over git none of that arithmetic applies (git-transport ruling, owner
- * 2026-09-08): git's protocol is not what the REST limit counts, there is no
- * per-scan repository budget left to spend, and a token buys nothing — so the
- * remedy is Sync and the token is never named. The one thing a person on the
- * API path may actually be missing is git itself, and `gitInstalled: false`
- * says so instead of selling them a token that only widens a limit they should
- * not be hitting at all.
+ * 2026-09-08): git's protocol is not what the REST limit counts and a token
+ * buys nothing, so the remedy is Sync and the token is never named. The one
+ * thing a person on the API path may actually be missing is git itself, and
+ * `gitInstalled: false` says so instead of selling them a token that only
+ * widens a limit they should not be hitting at all.
+ *
+ * Which fix, not its words: the surface says it from the copy catalog.
  */
-export type LinkedPluginShortfallPart = { text: string; action: 'github-settings' | null }
+export type LinkedPluginRemedy = 'sync' | 'github-token' | 'install-git'
 
-export function linkedPluginShortfall(
-  summary: LinkedPluginSummary,
+export function linkedPluginRemedy(
   tokenConfigured: boolean,
   transport: SkillRepoTransport = 'api',
   gitInstalled = true,
-): LinkedPluginShortfallPart[] {
-  const parts: LinkedPluginShortfallPart[] = []
-  if (summary.pending > 0) {
-    // The remedy is whatever is actually in the way, worst first. A machine
-    // with no network is not helped by a token, and a spent rate limit is not
-    // helped by pressing Sync again this minute — printing one line for all
-    // three reasons was advice that was wrong exactly when it mattered
-    // (linked-plugins review, 2026-09-06).
-    const { offline, rateLimited } = summary.pendingReasons
-    const remedy: LinkedPluginShortfallPart =
-      offline > 0
-        ? { text: 'GitHub could not be reached', action: null }
-        : transport === 'git'
-          ? // Nothing here is rationed by the API any more: whatever is left is
-            // left because the pass stopped, and Sync is what resumes it.
-            { text: 'Sync to read the rest', action: null }
-          : !gitInstalled
-            ? { text: 'install git', action: null }
-            : !tokenConfigured
-              ? { text: 'add a GitHub token', action: 'github-settings' }
-              : rateLimited > 0
-                ? { text: "Sync once GitHub's rate limit resets", action: null }
-                : { text: 'Sync to read the rest', action: null }
-    parts.push({
-      text: `${summary.pending} of ${summary.total} linked plugins not yet read — ${remedy.text}`,
-      action: remedy.action,
-    })
-  }
-  if (summary.unreadable > 0) {
-    // "in full" because this bucket holds both a repository nothing could read
-    // and one whose read lost files along the way.
-    parts.push({
-      text: `${summary.unreadable} of ${summary.total} linked ${summary.unreadable === 1 ? 'plugin' : 'plugins'} could not be read in full`,
-      action: null,
-    })
-  }
-  return parts
+): LinkedPluginRemedy {
+  if (transport === 'git') return 'sync'
+  if (!gitInstalled) return 'install-git'
+  return tokenConfigured ? 'sync' : 'github-token'
 }
 
 /**

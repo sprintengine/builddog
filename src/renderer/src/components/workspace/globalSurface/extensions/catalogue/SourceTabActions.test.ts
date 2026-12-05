@@ -93,7 +93,7 @@ test('SourceTabActions', async () => {
         },
         'github:acme/skills',
       ),
-      /press Sync/,
+      /Sync to get it/,
     )
   })
 
