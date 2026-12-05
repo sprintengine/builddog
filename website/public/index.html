@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>BuildDog: one desk for every coding agent</title>
-<meta name="description" content="BuildDog is one desk for every coding agent you run: Claude Code, Codex, Cursor, Gemini and more. Free and open source." />
+<title>BuildDog: your dev environment, on every device</title>
+<meta name="description" content="BuildDog is a fully customizable, extensible dev environment that works across all your devices, with every coding agent you already use. Free and open source." />
 <link rel="icon" href="brand/hound-color.svg" type="image/svg+xml" />
 <meta name="theme-color" content="#171416" />
 <link rel="stylesheet" href="styles.css" />
@@ -26,8 +26,9 @@
   .agents li.on i { background: var(--orange); box-shadow: 0 0 0 5px rgba(248, 73, 36, 0.15); }
 
   .free { font-size: 14px; color: var(--ink-2); }
-  /* On the hero art the copy sits up top, so the hound has the lower right. */
-  .hero-art .middle { justify-content: flex-start; padding-top: 40px; }
+  /* The headline is the hero: the header carries the only logo on the page. */
+  .say.lead { font-size: clamp(36px, 4.4vw, 64px); line-height: 1.04; letter-spacing: -0.03em; max-width: 15ch; }
+  .say.lead .soft { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.4; letter-spacing: -0.01em; margin-top: 20px; max-width: 34ch; }
 
   @media (max-width: 960px) {
     .home { padding: 8px 12px 0; } .home-top { padding: 0 12px; }
@@ -44,10 +45,9 @@
 </header>
 <main class="home">
   <section class="stage">
-    <div class="card dawn hero-art on-dawn">
-      <div class="tile rise"><img src="brand/hound-color.svg" alt="BuildDog" /></div>
+    <div class="card dawn on-dawn">
       <div class="middle">
-        <h1 class="say rise">BuildDog is here.<span class="soft">One desk for every coding agent you run.</span></h1>
+        <h1 class="say lead rise">Your dev environment, on every device.<span class="soft">Fully customizable and extensible, and ready for every coding agent you already use.</span></h1>
       </div>
       <div class="actions rise">
         <a class="pill brand" href="/download">
@@ -58,7 +58,7 @@
       </div>
     </div>
 
-    <div class="card panes">
+    <div class="card">
       <div class="middle">
         <p class="say rise">Bring the agents<span class="soft">you already pay for.</span></p>
         <div class="agents rise" aria-label="Claude Code, Codex, Cursor, Gemini, OpenCode and Grok">
@@ -76,7 +76,6 @@
   </section>
 
   <footer class="foot">
-    <span class="mark"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></span>
     <span class="rule"></span>
     <nav><a href="/tour">Product</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a><span>© 2026</span></nav>
   </footer>

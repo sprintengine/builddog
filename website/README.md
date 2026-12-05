@@ -9,8 +9,7 @@ it.
   - `tour.html` is served at `/tour`. It is the page that "See it work" opens.
   - `styles.css` holds what both pages share.
   - `404.html` is the page for anything that isn't found.
-  - `brand/` holds the brand kit's SVGs. `hero-card.svg` is `hero-dark.svg`
-    cropped for the homepage card.
+  - `brand/` holds the brand kit's SVGs.
 - `worker.js` answers the download routes. Every other request is served from
   the assets.
 
