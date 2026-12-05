@@ -107,8 +107,7 @@ export function GitBranchGlyph({ className }: IconProps) {
 // Beam, owner ruling 2026-10-04): a screen on its
 // stand with two arcs of signal off its corner, a machine reached over the air.
 // It marks anything that lives on another machine when the surface does not
-// say WHICH machine — the paired-devices list, the "Other machines" group of
-// the machine picker, the tailnet UI. A surface that names one machine wears
+// say WHICH machine — the paired-devices list and the tailnet UI. A surface that names one machine wears
 // that machine's own mark instead (`MachineGlyph`). Local is the unmarked
 // default. 16-grid, stroke 1.4; mirrored framework-neutral as
 // design-system/glyphs/remote-machine.svg.
