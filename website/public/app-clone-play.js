@@ -16,17 +16,19 @@ function fitClone() {
   const h = clone.clientHeight
   const wide = innerWidth >= 1500 && phone
   const pad = Math.max(20, Math.min(w, h) * 0.05)
-  const s = Math.min((w - pad * 2) / 960, (h - pad * 2) / 1000)
-  const x = wide ? pad : (w - 960 * s) / 2
-  win.style.transform = `translate(${x}px, ${(h - 1000 * s) / 2}px) scale(${s})`
-  if (phone) {
-    phone.hidden = !wide
-    if (wide) {
-      const ph = Math.min(h * 0.8, 700)
-      const ps = ph / 844
-      phone.style.transform = `translate(${w - pad - 390 * ps}px, ${h - pad - ph}px) scale(${ps})`
-    }
+  if (phone) phone.hidden = !wide
+  if (!wide) {
+    const s = Math.min((w - pad * 2) / 960, (h - pad * 2) / 1000)
+    win.style.transform = `translate(${(w - 960 * s) / 2}px, ${(h - 1000 * s) / 2}px) scale(${s})`
+    return
   }
+  // The window sits up at the left and the phone stands at the bottom right,
+  // overlapping only the window's lower corner.
+  const ph = Math.min(h * 0.68, 620)
+  const ps = ph / 844
+  const s = Math.min((w - pad * 2 - 390 * ps * 0.4) / 960, (h - pad * 2) / 1000)
+  win.style.transform = `translate(${pad}px, ${pad}px) scale(${s})`
+  phone.style.transform = `translate(${w - pad - 390 * ps}px, ${h - pad - ph}px) scale(${ps})`
 }
 addEventListener('resize', fitClone)
 fitClone()
