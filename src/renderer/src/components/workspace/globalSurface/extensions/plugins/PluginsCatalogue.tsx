@@ -35,16 +35,13 @@ import {
   STUDIO_SKILL_SOURCE_ID,
   scanMcpServers,
   scanPlugins,
-  linkedPluginShortfall,
   pluginNeedsRead,
   scanShape,
   skillDirName,
-  summariseLinkedPlugins,
   type ScanResult,
   type ScannedMcpServer,
   type ScannedPlugin,
   type SkillHarness,
-  type SkillRepoTransport,
   type SkillSource,
 } from '../../../../../../../shared/skills'
 import { GhostButton, InlineNotice, Spinner } from '../../../../ui'
@@ -65,7 +62,7 @@ import { mcpServerConfigFromScanned } from '../../../../../../../shared/mcp/serv
 import type { ConnectorSources } from '../../../../panels/ConnectorsPanel/useConnectorSources'
 import type { AgentComposerConnector } from '../../../agentComposer/useAgentComposer'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
-import { bundledScanLine, sourceDisplayName, summarizeSyncRun } from '../skills/skillsSurfaceModel'
+import { sourceDisplayName, summarizeSyncRun } from '../skills/skillsSurfaceModel'
 import type { SkillSourcesState } from '../skills/useSkillSources'
 import {
   CatalogueHead,
@@ -91,7 +88,9 @@ import {
   unreadSourcesLine,
 } from '../catalogue/catalogueSearch'
 import { RecommendedSources } from '../catalogue/RecommendedSources'
-import { SourceTabActions } from '../catalogue/SourceTabActions'
+import { SourceTabActions, useSourceSync, type SourceSyncResult } from '../catalogue/SourceTabActions'
+import { SourceStatusLine } from '../catalogue/SourceStatusLine'
+import { sourceStatus, type SourceOutcome } from '../catalogue/sourceStatus'
 import { openGitHubSettings, useGitHubTokenConfigured } from '../catalogue/useGitHubToken'
 import { PluginDetailPane } from './PluginDetailPane'
 import {
@@ -199,7 +198,11 @@ export function PluginsCatalogue({
   const [reading, setReading] = useState<string | null>(null)
   const [readError, setReadError] = useState<{ pluginId: string; message: string } | null>(null)
   const [busyItem, setBusyItem] = useState<string | null>(null)
-  const [report, setReport] = useState<{ sourceId: string; outcome: string | null; error: string | null } | null>(null)
+  const [report, setReport] = useState<{
+    sourceId: string
+    outcome: SourceOutcome | null
+    error: string | null
+  } | null>(null)
   // A deep link that could not be honoured in full, said once where the
   // person landed instead.
   const [landingNotice, setLandingNotice] = useState<string | null>(null)
@@ -334,6 +337,22 @@ export function PluginsCatalogue({
     if (activeSource) ensureScan(activeSource.id)
   }, [activeSource, ensureScan])
   const isApp = activeSource?.id === STUDIO_SKILL_SOURCE_ID
+  // Null until the answer lands, and the status line holds its tongue until
+  // then rather than telling somebody to add a token they already added.
+  const tokenConfigured = useGitHubTokenConfigured()
+  const onSynced = (source: SkillSource, result: SourceSyncResult): void => {
+    sources.applySync(source, result.scan)
+    sources.refreshInstalled()
+    setReport({
+      sourceId: source.id,
+      outcome: { text: summarizeSyncRun(result), tone: result.failures.length > 0 ? 'warn' : 'info' },
+      error: null,
+    })
+  }
+  const onSyncFailed = (source: SkillSource, message: string): void =>
+    setReport({ sourceId: source.id, outcome: null, error: message })
+  // One Sync for the head's button and the status line's Try again.
+  const sourceSync = useSourceSync({ workspaceRoot, onSynced, onSyncFailed })
 
   // ── Install / read / sync ──────────────────────────────────────────────────
 
@@ -438,7 +457,11 @@ export function PluginsCatalogue({
           return false
         }
         if (result.mcpServers.length > 0) onAddMcpServers(result.mcpServers)
-        setReport({ sourceId: source.id, outcome: summarizePluginInstall(result), error: null })
+        setReport({
+          sourceId: source.id,
+          outcome: { text: summarizePluginInstall(result), tone: result.warnings.length > 0 ? 'warn' : 'info' },
+          error: null,
+        })
         sources.refreshInstalled()
         return true
       } catch (error) {
@@ -469,12 +492,15 @@ export function PluginsCatalogue({
         if (result.mcpServerIds.length > 0) onRemoveMcpServers(result.mcpServerIds)
         setReport({
           sourceId: source.id,
-          outcome: [
-            `Removed ${record.pluginName}${result.disabledClaudePluginKey ? ` and disabled ${result.disabledClaudePluginKey}` : ''}.`,
-            // The copies are gone either way; a settings file that refused its
-            // edit is said here rather than swallowed.
-            ...result.warnings,
-          ].join(' '),
+          outcome: {
+            text: [
+              `Removed ${record.pluginName}${result.disabledClaudePluginKey ? ` and disabled ${result.disabledClaudePluginKey}` : ''}.`,
+              // The copies are gone either way; a settings file that refused its
+              // edit is said here rather than swallowed.
+              ...result.warnings,
+            ].join(' '),
+            tone: result.warnings.length > 0 ? 'warn' : 'info',
+          },
           error: null,
         })
         sources.refreshInstalled()
@@ -496,7 +522,14 @@ export function PluginsCatalogue({
         const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName: skillDirName(skillId) })
         setReport({
           sourceId: source.id,
-          outcome: result.ok ? `${skillDirName(skillId)} removed.` : null,
+          outcome: result.ok
+            ? {
+                text: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.removed(
+                  skillDirName(skillId),
+                ),
+                tone: 'info',
+              }
+            : null,
           error: result.ok ? null : result.message,
         })
         if (result.ok) {
@@ -532,7 +565,14 @@ export function PluginsCatalogue({
         } else {
           onRemoveMcpServers([serverId])
         }
-        setReport({ sourceId: source.id, outcome: `${serverId} removed.`, error: null })
+        setReport({
+          sourceId: source.id,
+          outcome: {
+            text: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.removed(serverId),
+            tone: 'info',
+          },
+          error: null,
+        })
         sources.refreshInstalled()
       } catch (error) {
         setReport({ sourceId: source.id, outcome: null, error: describe(error) })
@@ -934,6 +974,18 @@ export function PluginsCatalogue({
   // A report belongs to the source it happened on. Under a search the rows of
   // every source are on screen, so every source's report is too.
   const thisReport = report && (searching || report.sourceId === activeSource?.id) ? report : null
+  const status =
+    activeSource && !isApp && !searching
+      ? sourceStatus({
+          outcome: thisReport?.outcome ?? null,
+          scan,
+          tokenConfigured,
+          transport: sources.transport,
+          gitInstalled: sources.gitInstalled,
+        })
+      : thisReport?.outcome
+        ? { outcome: thisReport.outcome, shortfall: null }
+        : null
   const head = crossSearch ? (
     <CatalogueHead name="All sources" stateLine={crossSourceStateLine(crossSearch)} />
   ) : tabId === INSTALLED_TAB_ID ? (
@@ -953,15 +1005,14 @@ export function PluginsCatalogue({
       actions={
         <SourceTabActions
           source={activeSource}
-          onSynced={(source, result) => {
-            sources.applySync(source, result.scan)
-            sources.refreshInstalled()
-            setReport({ sourceId: source.id, outcome: summarizeSyncRun(result), error: null })
-          }}
-          // The manual update check reports into the same head line a sync
+          sync={sourceSync}
+          onSynced={onSynced}
+          // The manual update check reports into the same status line a sync
           // reports into: one place the source says what just happened to it.
-          onCheckReport={(source, message) => setReport({ sourceId: source.id, outcome: message, error: null })}
-          onSyncFailed={(source, message) => setReport({ sourceId: source.id, outcome: null, error: message })}
+          onCheckReport={(source, message) =>
+            setReport({ sourceId: source.id, outcome: { text: message, tone: 'info' }, error: null })
+          }
+          onSyncFailed={onSyncFailed}
           onRemoved={() => {
             sources.refreshSources()
             onSelectTab(STUDIO_SKILL_SOURCE_ID)
@@ -994,13 +1045,17 @@ export function PluginsCatalogue({
           hint={thisReport.error}
         />
       ) : null}
-      {thisReport?.outcome ? <InlineNotice tone="warn">{thisReport.outcome}</InlineNotice> : null}
+      <SourceStatusLine
+        status={status}
+        syncing={activeSource !== null && sourceSync.syncingId === activeSource?.id}
+        onRetry={() => {
+          if (activeSource) void sourceSync.run(activeSource)
+        }}
+        onOpenGitHubSettings={openGitHubSettings}
+      />
       {/* A search that did not cover every source says which it left out and
           why, rather than reading as a complete answer. */}
       {unreadLine ? <InlineNotice tone="warn">{unreadLine}</InlineNotice> : null}
-      {scan && !isApp && !searching ? (
-        <ScanNotices scan={scan} transport={sources.transport} gitInstalled={sources.gitInstalled} />
-      ) : null}
       {addNotice ? (
         <InlineNotice
           tone="error"
@@ -1250,58 +1305,6 @@ function sumCounts(left: CatalogueCount, right: CatalogueCount): CatalogueCount 
  */
 function hiddenMcpFor(sourceId: string): string {
   return sourceId === STUDIO_SKILL_SOURCE_ID ? STUDIO_PLUGIN_ID : ''
-}
-
-/**
- * What the scan has to admit about itself, under the head: that the listing is
- * the copy the build shipped rather than a read of the repository, and — for a
- * marketplace whose plugins live in other repositories — how many of them the
- * scan has not read yet, with the words that name the fix as the button that
- * opens it (linked-plugins ruling, 2026-09-06). On the API fallback, without a
- * GitHub token, the read budget is twenty repositories a scan, so the shortfall
- * is real and the remedy is one click; over git there is no budget left to
- * spend and the remedy is Sync (git-transport ruling, owner 2026-09-08). A
- * source that read everything shows nothing here.
- */
-function ScanNotices({
-  scan,
-  transport,
-  gitInstalled,
-}: {
-  scan: ScanResult
-  transport: SkillRepoTransport
-  gitInstalled: boolean
-}): JSX.Element | null {
-  // Read before any early return, because it is a hook: null while the answer
-  // is on its way, and the shortfall holds its tongue until it lands rather
-  // than telling somebody to add a token they already added.
-  const tokenConfigured = useGitHubTokenConfigured()
-  const bundled = bundledScanLine(scan)
-  const shortfall =
-    tokenConfigured === null
-      ? []
-      : linkedPluginShortfall(summariseLinkedPlugins(scan), tokenConfigured, transport, gitInstalled)
-  if (!bundled && shortfall.length === 0) return null
-  return (
-    <>
-      {bundled ? <InlineNotice tone="warn">{bundled}</InlineNotice> : null}
-      {shortfall.map((part) => (
-        <InlineNotice
-          key={part.text}
-          tone="warn"
-          action={
-            part.action === 'github-settings' ? (
-              <GhostButton onClick={openGitHubSettings}>
-                {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.addAGitHubToken}
-              </GhostButton>
-            ) : undefined
-          }
-        >
-          {part.text}
-        </InlineNotice>
-      ))}
-    </>
-  )
 }
 
 function LoadingLine({ label }: { label: string }): JSX.Element {

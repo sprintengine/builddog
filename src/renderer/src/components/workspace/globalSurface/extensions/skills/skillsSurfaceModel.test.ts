@@ -20,7 +20,6 @@ import {
   defaultSkillFilePath,
   skillPluginFolder,
   deriveSkillCatalogueGroups,
-  bundledScanLine,
   deriveInstallAvailability,
   describeDeadSkillLink,
   formatSkillFileSize,
@@ -141,24 +140,6 @@ test('skillsSurfaceModel', async () => {
     assert.equal(skillSourceCommitsUrl(source()), 'https://github.com/owner/repo/commits/b81f77abcdef0123')
     // Nothing to link to for a source that is not a repository.
     assert.equal(skillSourceCommitsUrl(source({ id: 'local:/skills', kind: 'local', repo: '', path: '/skills' })), null)
-  })
-
-  run('a listing that came out of the build says so; one read from the repository does not', () => {
-    // The two look identical on screen and are different claims about how current
-    // the list is (studio-marketplace ruling, 2026-09-06): our own marketplace
-    // falls back to the copy this build shipped when the network is not there,
-    // and someone deciding whether a plugin exists yet needs to know which
-    // question their answer came from.
-    assert.equal(bundledScanLine(null), null, 'a scan that has not landed claims nothing either way')
-    assert.equal(bundledScanLine({}), null, 'nor does a scan cached before the flag existed')
-    assert.equal(bundledScanLine({ bundled: false }), null, 'a read of the repository is the ordinary case')
-    assert.match(bundledScanLine({ bundled: true }) ?? '', /bundled copy/)
-    assert.match(bundledScanLine({ bundled: true }) ?? '', /repository could not be read/)
-    assert.equal(
-      /network/.test(bundledScanLine({ bundled: true }) ?? ''),
-      false,
-      'and never names a cause it does not know: the fallback also fires on a rate limit',
-    )
   })
 
   run('file sizes read in the units of the file', () => {
