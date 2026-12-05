@@ -121,14 +121,13 @@ the registry to point at:
 
 ### Product mark (`brand/BuildDogMark.tsx`)
 
-`BuildDogMark` is the dog from the application icon, cut out of its card: the
-icon's own pixels, not a redrawing, generated with the icons from
-`resources/brand/build-dog.png` by `scripts/generate-icons.js`. It is the one
-mark in the product that is an image rather than `currentColor` line work. The
-art is pixel-styled but not on a true grid, so a vector trace would be a
-second drawing of the same dog, and the figure stays legible down to
-`icon-xs`. A brand mark is not themed: the dog keeps its black fur and white
-strokes in both modes. It is not a workspace type, so the dispatcher never
+`BuildDogMark` is the hound from the application icon, cut out of its tile:
+rendered from the brand kit's vector hound (`resources/brand/kit/`) and
+generated with the icons by `scripts/generate-icons.js`. It is the one mark in
+the product that is an image rather than `currentColor` line work, because the
+hound is a gradient the icon ramp's single ink cannot carry. A brand mark is
+not themed: the hound keeps its orange in both modes, and a nightly build's
+(`channel="nightly"`) keeps the nightly icon's lavender. It is not a workspace type, so the dispatcher never
 resolves to it. The brand accent tokens `--tool-sprintengine` and
 `--tool-sprintengine-ink` stay defined for brand ink on themed chrome; the mark
 does not read them.

@@ -36,6 +36,7 @@
     "runtimes:fetch": "node scripts/fetch-runtimes.mjs",
     "sdk:bundle": "node scripts/pack-extension-sdk.mjs",
     "icons": "node scripts/generate-icons.js",
+    "brand:render": "electron scripts/brand/render-brand-masters.cjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
