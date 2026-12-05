@@ -6502,6 +6502,40 @@ export const en = {
             checkForUpdates: 'Check for updates',
             openOnGitHub: 'Open on GitHub',
             removeSource: 'Remove source',
+            updateAvailable: 'An update is available. Sync to get it.',
+            upToDate: 'This source is up to date.',
+          },
+          // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/sourceStatus.ts
+          sourceStatus: {
+            pluginsNotRead: (unread: unknown, total: unknown) => `${unread} of ${total} plugins couldn't be read`,
+            pluginsReadSoFar: (read: unknown, total: unknown) => `${read} of ${total} plugins read so far`,
+            bundledCopy: 'Showing the copy bundled with this app',
+            bundledCopyWhy: "The repository couldn't be read, so this list may be out of date.",
+            offline: (count: number) =>
+              `${count} ${count === 1 ? "wasn't" : "weren't"} read because GitHub stopped responding.`,
+            rateLimitedWait: (count: number) =>
+              `${count} ${count === 1 ? "wasn't" : "weren't"} read because GitHub's rate limit ran out. Sync again once it resets.`,
+            rateLimitedToken: (count: number) =>
+              `${count} ${count === 1 ? "wasn't" : "weren't"} read because GitHub's rate limit ran out. A GitHub token raises the limit.`,
+            rateLimitedGit: (count: number) =>
+              `${count} ${count === 1 ? "wasn't" : "weren't"} read because GitHub's rate limit ran out. With git installed, the limit doesn't apply.`,
+            leftForSync: (count: number) => `${count} ${count === 1 ? 'is' : 'are'} left for the next sync.`,
+            leftForToken: (count: number) =>
+              `${count} ${count === 1 ? 'is' : 'are'} left for later syncs. Without a GitHub token, each sync reads about 20 repositories.`,
+            leftForGit: (count: number) =>
+              `${count} ${count === 1 ? 'is' : 'are'} left for later syncs. With git installed, one sync reads them all.`,
+            unreadable: (count: number) =>
+              count === 1
+                ? "1 can't be read from its repository. Open it to see why."
+                : `${count} can't be read from their repositories. Open one to see why.`,
+            partial: (count: number) =>
+              count === 1
+                ? "1 is missing some files, so it can't be installed yet. Trying again usually fixes this."
+                : `${count} are missing some files, so they can't be installed yet. Trying again usually fixes this.`,
+            openReadsOne: 'To read one plugin now, open it.',
+            details: 'Details',
+            tryAgain: 'Try again',
+            addAGitHubToken: 'Add a GitHub token',
           },
         },
         plugins: {
@@ -6566,6 +6600,7 @@ export const en = {
             itsPluginsCanTBe: "Its plugins can't be listed",
             searchAllSources: 'Search all sources',
             addAGitHubToken: 'Add a GitHub token',
+            removed: (name: unknown) => `${name} removed.`,
           },
         },
         skills: {

@@ -47,7 +47,10 @@ import { RecommendedSources } from '../catalogue/RecommendedSources'
 import { SourceAvatar } from '../catalogue/SourceAvatar'
 import { extensionIconProps, skillArtwork } from '../catalogue/pluginArtwork'
 import { skillPluginFinder } from '../../../../../../../shared/skill-plugin-artwork'
-import { SourceTabActions } from '../catalogue/SourceTabActions'
+import { SourceTabActions, useSourceSync, type SourceSyncResult } from '../catalogue/SourceTabActions'
+import { SourceStatusLine } from '../catalogue/SourceStatusLine'
+import { sourceStatus, type SourceOutcome } from '../catalogue/sourceStatus'
+import { openGitHubSettings } from '../catalogue/useGitHubToken'
 import { resolveCatalogueLanding, type CatalogueLanding } from '../catalogue/catalogueLanding'
 import {
   crossSourceStateLine,
@@ -58,7 +61,6 @@ import {
 import { SkillPage } from './SkillPage'
 import type { SkillSourcesState } from './useSkillSources'
 import {
-  bundledScanLine,
   deriveInstallAvailability,
   deriveSkillCatalogueGroups,
   findSkill,
@@ -132,7 +134,11 @@ export function SkillsCatalogue({
   // The open skill, by the source it came from and its id within it.
   const [openSkill, setOpenSkill] = useState<{ sourceId: string; skillId: string } | null>(null)
   const [installing, setInstalling] = useState<string | null>(null)
-  const [report, setReport] = useState<{ sourceId: string; outcome: string | null; error: string | null } | null>(null)
+  const [report, setReport] = useState<{
+    sourceId: string
+    outcome: SourceOutcome | null
+    error: string | null
+  } | null>(null)
   const [inventoryNonce, setInventoryNonce] = useState(0)
   const [skillMessage, setSkillMessage] = useState<string | null>(null)
   // A deep link that could not be honoured in full, said once where the
@@ -169,6 +175,19 @@ export function SkillsCatalogue({
   // A query reads every source at once (catalogueSearch.ts); an empty box is
   // the tab, as before.
   const searching = isCrossSourceQuery(query)
+  const onSynced = (source: SkillSource, result: SourceSyncResult): void => {
+    sources.applySync(source, result.scan)
+    sources.refreshInstalled()
+    setReport({
+      sourceId: source.id,
+      outcome: { text: summarizeSyncRun(result), tone: result.failures.length > 0 ? 'warn' : 'info' },
+      error: null,
+    })
+  }
+  const onSyncFailed = (source: SkillSource, message: string): void =>
+    setReport({ sourceId: source.id, outcome: null, error: message })
+  // One Sync for the head's button and the status line's Try again.
+  const sourceSync = useSourceSync({ workspaceRoot, onSynced, onSyncFailed })
 
   // Every source and every ready scan by id: a row names its source, and the
   // open page, the install and the artwork are all looked up from the row's
@@ -235,7 +254,7 @@ export function SkillsCatalogue({
         const result = await agentSkillsApi.skillsInstall({ sourceId: source.id, skillId, workspaceRoot, scope })
         setReport(
           result.ok
-            ? { sourceId: source.id, outcome: summarizeInstallRun(1, []), error: null }
+            ? { sourceId: source.id, outcome: { text: summarizeInstallRun(1, []), tone: 'info' }, error: null }
             : {
                 sourceId: source.id,
                 outcome: null,
@@ -455,15 +474,14 @@ export function SkillsCatalogue({
         <SourceTabActions
           source={activeSource}
           workspaceRoot={workspaceRoot}
-          onSynced={(source, result) => {
-            sources.applySync(source, result.scan)
-            sources.refreshInstalled()
-            setReport({ sourceId: source.id, outcome: summarizeSyncRun(result), error: null })
-          }}
-          // The manual update check reports into the same head line a sync
+          sync={sourceSync}
+          onSynced={onSynced}
+          // The manual update check reports into the same status line a sync
           // reports into: one place the source says what just happened to it.
-          onCheckReport={(source, message) => setReport({ sourceId: source.id, outcome: message, error: null })}
-          onSyncFailed={(source, message) => setReport({ sourceId: source.id, outcome: null, error: message })}
+          onCheckReport={(source, message) =>
+            setReport({ sourceId: source.id, outcome: { text: message, tone: 'info' }, error: null })
+          }
+          onSyncFailed={onSyncFailed}
           onRemoved={() => {
             sources.refreshSources()
             onSelectTab(INSTALLED_TAB_ID)
@@ -473,7 +491,16 @@ export function SkillsCatalogue({
     />
   ) : null
 
-  const bundled = searching ? null : bundledScanLine(scan)
+  // The Skills tab says only whether the listing is the build's own copy; how
+  // much of a marketplace's plugins were read is the Plugins tab's to say.
+  const status = sourceStatus({
+    outcome: thisReport?.outcome ?? null,
+    scan: searching || !scan ? null : { bundled: scan.bundled },
+    // No plugins are passed, so no advice turns on the token.
+    tokenConfigured: false,
+    transport: sources.transport,
+    gitInstalled: sources.gitInstalled,
+  })
   const unreadLine = crossSearch ? unreadSourcesLine(crossSearch.unread) : null
   const notices = (
     <>
@@ -498,10 +525,15 @@ export function SkillsCatalogue({
       ) : null}
       {/* What the last Sync or update check on this source reported, and
           whether this listing is the copy the build shipped rather than a
-          read of the repository: each a fact about the listing, stated once
-          under the head rather than folded into it. */}
-      {thisReport?.outcome ? <InlineNotice tone="warn">{thisReport.outcome}</InlineNotice> : null}
-      {bundled ? <InlineNotice tone="warn">{bundled}</InlineNotice> : null}
+          read of the repository: one line under the head. */}
+      <SourceStatusLine
+        status={status}
+        syncing={activeSource !== null && sourceSync.syncingId === activeSource?.id}
+        onRetry={() => {
+          if (activeSource) void sourceSync.run(activeSource)
+        }}
+        onOpenGitHubSettings={openGitHubSettings}
+      />
       {/* A search that did not cover every source says which it left out and
           why, rather than reading as a complete answer. */}
       {unreadLine ? <InlineNotice tone="warn">{unreadLine}</InlineNotice> : null}

@@ -741,7 +741,6 @@
   "src/shared/modules/permissions.ts": 24,
   "src/shared/modules/resolve.ts": 5,
   "src/shared/scheduled-agents.ts": 12,
-  "src/shared/skills.ts": 8,
   "src/shared/startup-timeline.ts": 23,
   "src/shared/tours/tour-anchor.ts": 10,
   "src/shared/usage-limits.ts": 5
