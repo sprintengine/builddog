@@ -1007,10 +1007,9 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/chatPills.tsx
       chatPills: {
         rowLabel: 'What this chat has going on',
-        hide: 'Hide the pills',
+        hide: 'Hide agent activity',
         close: 'Close',
-        showPills: 'Show the pills',
-        showPillsSaying: (count: number) => `Show the pills: ${count} with something to say`,
+        showPills: 'See agent activity',
         openInPanel: 'Open in panel',
         agentsWord: (count: number) => (count === 1 ? 'agent' : 'agents'),
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
@@ -2922,8 +2921,8 @@ export const en = {
       // mobile/src/features/conversations/ChatPills.tsx
       chatPills: {
         rowLabel: 'What this chat has going on',
-        hide: 'Hide the pills',
-        showPills: (count: number) => `Show the pills: ${count} with something to say`,
+        hide: 'Hide agent activity',
+        showPills: 'See agent activity',
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
         working: 'Working',
         waitingOnYou: 'Waiting on you',
@@ -4656,7 +4655,7 @@ export const en = {
       solid: 'Solid',
       agentCharacters: 'Show working agents as characters in the Files tree',
       showSubscriptionUsageLimits: 'Show subscription usage limits',
-      chatPills: 'Show the pills above the message box',
+      chatPills: 'Show agent activity above the message box',
       quietProjectIcons: 'Gray out project icons',
       fonts: 'Fonts',
       downloadUpdatesAutomatically: 'Download updates automatically',
