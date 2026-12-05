@@ -717,20 +717,35 @@ test('extensionsCatalogue', async () => {
 
     // ── A partial scan says so, and the fix is one click ─────────────────────────
 
-    await run('a marketplace whose linked plugins are not all read says how many are not', () => {
+    await run('a marketplace whose linked plugins are not all read says how many are not', async () => {
       assert.equal(
         container.querySelectorAll('[aria-label^="Show details for "]').length,
         4,
         'every linked plugin is listed, read or not',
       )
       assert.ok(
-        text().includes('1 of 4 linked plugins not yet read'),
-        'and a notice states the shortfall rather than the tab reading as a complete listing',
+        text().includes("2 of 4 plugins couldn't be read"),
+        'one status line states the shortfall rather than the tab reading as a complete listing',
+      )
+      const toggle = container.querySelector('p[role="status"] button[aria-expanded]') as HTMLButtonElement | null
+      assert.ok(toggle, 'the causes sit behind a disclosure')
+      assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'closed until asked')
+      const details = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+      assert.ok(details?.hasAttribute('hidden'), 'and the details are hidden with it')
+      await act(async () => {
+        toggle.click()
+      })
+      assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+      assert.equal(details?.hasAttribute('hidden'), false)
+      assert.ok(
+        text().includes('1 is left for later syncs. Without a GitHub token, each sync reads about 20 repositories.'),
+        'the one a later scan will read says what holds it back',
       )
       assert.ok(
-        text().includes('1 of 4 linked plugin could not be read in full'),
-        'a plugin nothing can read is counted apart from one a later scan will read',
+        text().includes("1 can't be read from its repository. Open it to see why."),
+        'and a plugin nothing can read is counted apart from it',
       )
+      assert.equal(text().includes('linked plugins'), false, 'and no second notice repeats it in other words')
     })
 
     await run('and the words that name the fix are the button that opens it', async () => {
@@ -778,7 +793,14 @@ test('extensionsCatalogue', async () => {
         tabNamed('acme/hub')?.click()
       })
       await settle()
-      assert.ok(text().includes('add a GitHub token'), 'the clause and its button survive a status call that threw')
+      assert.ok(
+        text().includes('Without a GitHub token, each sync reads about 20 repositories.'),
+        'the advice survives a status call that threw',
+      )
+      assert.ok(
+        [...container.querySelectorAll('button')].some((button) => button.textContent === 'Add a GitHub token'),
+        'and so does its button',
+      )
       api.getGitHubTokenStatus = async () => ({ configured: false, source: 'none', encryptionAvailable: true })
     })
 

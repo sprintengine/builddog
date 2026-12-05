@@ -14,7 +14,7 @@ import {
   pluginIconGlyph,
   pluginLogoUrl,
   describeUnreadPlugin,
-  linkedPluginShortfall,
+  linkedPluginRemedy,
   pluginAliases,
   scanPluginRenames,
   scanPlugins,
@@ -22,7 +22,6 @@ import {
   summariseLinkedPlugins,
   unreadPluginChip,
   unreadPluginReason,
-  type LinkedPluginSummary,
   type ScanResult,
   type ScannedPlugin,
 } from '../../shared/skills'
@@ -807,12 +806,6 @@ test('scan-plugins', async () => {
 
   const NO_PENDING = { budget: 0, rateLimited: 0, offline: 0 }
 
-  /** The head line's shortfall clauses as one sentence, the way the head line reads. */
-  function shortfallLine(summary: LinkedPluginSummary, tokenConfigured: boolean): string | null {
-    const parts = linkedPluginShortfall(summary, tokenConfigured)
-    return parts.length > 0 ? parts.map((part) => part.text).join('; ') : null
-  }
-
   function unreadableMessage(plugin: ScannedPlugin): string {
     const state = plugin.readState
     assert.equal(state?.status, 'unreadable', `${plugin.id} was expected to be unreadable`)
@@ -998,71 +991,21 @@ test('scan-plugins', async () => {
       read: 0,
       pending: 238,
       unreadable: 0,
+      partial: 0,
       pendingReasons: { budget: 238, rateLimited: 0, offline: 0 },
     })
-    assert.equal(shortfallLine(summary, false), '238 of 238 linked plugins not yet read — add a GitHub token')
+    // What would read the rest is the token, and with one in hand it is Sync.
+    // The words are the status line's (catalogue/sourceStatus.ts); this is the
+    // choice they are made from.
+    assert.equal(linkedPluginRemedy(false), 'github-token')
     assert.equal(
-      shortfallLine(summary, true),
-      '238 of 238 linked plugins not yet read — Sync to read the rest',
+      linkedPluginRemedy(true),
+      'sync',
       'with a token already in hand the honest next step is Sync, not a setting that is set',
-    )
-    // The clause naming the token IS the button, so the head line can offer the
-    // setting rather than describe where to find it.
-    assert.deepEqual(
-      linkedPluginShortfall(summary, false).map((part) => part.action),
-      ['github-settings'],
-    )
-    assert.deepEqual(
-      linkedPluginShortfall(summary, true).map((part) => part.action),
-      [null],
     )
     assert.equal(
       describePluginComponents(unread.plugins.find((plugin) => plugin.id === UNRECORDED_PLUGIN)!),
       'Not read yet — read when opened',
-    )
-    assert.equal(
-      shortfallLine({ total: 0, read: 0, pending: 0, unreadable: 0, pendingReasons: NO_PENDING }, false),
-      null,
-    )
-    assert.equal(
-      shortfallLine({ total: 238, read: 238, pending: 0, unreadable: 0, pendingReasons: NO_PENDING }, false),
-      null,
-      'a source that read them all says nothing extra: the counts already stand',
-    )
-    // The remedy is whatever is actually in the way. "Add a GitHub token" is
-    // useless advice to a machine with no network, and a spent limit is not
-    // cleared by pressing Sync again this minute (linked-plugins review).
-    const offlineSummary = {
-      total: 10,
-      read: 0,
-      pending: 10,
-      unreadable: 0,
-      pendingReasons: { budget: 0, rateLimited: 0, offline: 10 },
-    }
-    assert.equal(
-      shortfallLine(offlineSummary, false),
-      '10 of 10 linked plugins not yet read — GitHub could not be reached',
-    )
-    assert.deepEqual(
-      linkedPluginShortfall(offlineSummary, false).map((part) => part.action),
-      [null],
-      'and it offers no setting',
-    )
-    const limitedSummary = {
-      total: 10,
-      read: 0,
-      pending: 10,
-      unreadable: 0,
-      pendingReasons: { budget: 0, rateLimited: 10, offline: 0 },
-    }
-    assert.equal(
-      shortfallLine(limitedSummary, true),
-      "10 of 10 linked plugins not yet read — Sync once GitHub's rate limit resets",
-    )
-    assert.equal(
-      shortfallLine(limitedSummary, false),
-      '10 of 10 linked plugins not yet read — add a GitHub token',
-      'without a token, raising the limit IS the fix for a spent limit',
     )
 
     // A partial budget: as many as it allows, the rest stated as pending.
@@ -1184,12 +1127,9 @@ test('scan-plugins', async () => {
       read: 0,
       pending: 0,
       unreadable: 1,
+      partial: 0,
       pendingReasons: { budget: 0, rateLimited: 0, offline: 0 },
     })
-    assert.equal(
-      shortfallLine({ total: 1, read: 0, pending: 0, unreadable: 1, pendingReasons: NO_PENDING }, true),
-      '1 of 1 linked plugin could not be read in full',
-    )
 
     // …and a budget that fits every repository still reads them all, which is
     // what "a full scan with a token" means: 250 stands clear of the 220 distinct
@@ -1217,6 +1157,7 @@ test('scan-plugins', async () => {
       read: 0,
       pending: 60,
       unreadable: 0,
+      partial: 0,
       pendingReasons: { budget: 0, rateLimited: 0, offline: 60 },
     })
     assert.ok(
@@ -1376,6 +1317,7 @@ test('scan-plugins', async () => {
       read: MAX_LINKED_REPOSITORY_READS_ANONYMOUS,
       pending: REPOSITORIES - MAX_LINKED_REPOSITORY_READS_ANONYMOUS,
       unreadable: 0,
+      partial: 0,
       pendingReasons: { budget: REPOSITORIES - MAX_LINKED_REPOSITORY_READS_ANONYMOUS, rateLimited: 0, offline: 0 },
     })
 
@@ -1399,6 +1341,7 @@ test('scan-plugins', async () => {
       read: REPOSITORIES,
       pending: 0,
       unreadable: 0,
+      partial: 0,
       pendingReasons: NO_PENDING,
     })
 
@@ -1426,7 +1369,7 @@ test('scan-plugins', async () => {
   }
 
   /**
-   * The shortfall's remedy over git: Sync, and never the token.
+   * The remedy over git: Sync, and never the token.
    *
    * On the API path a token is what raises 60 requests an hour to 5,000, so
    * naming it is the one useful thing to say. Over git the limit is not what is
@@ -1434,66 +1377,24 @@ test('scan-plugins', async () => {
    * the one thing that would actually change the answer (git-transport ruling,
    * owner 2026-09-08).
    */
-  function shortfallReadsTheTransport(): void {
-    const pending: LinkedPluginSummary = {
-      total: 238,
-      read: 0,
-      pending: 238,
-      unreadable: 0,
-      pendingReasons: { budget: 238, rateLimited: 0, offline: 0 },
-    }
-    assert.deepEqual(linkedPluginShortfall(pending, false, 'git'), [
-      { text: '238 of 238 linked plugins not yet read — Sync to read the rest', action: null },
-    ])
-    assert.deepEqual(
-      linkedPluginShortfall(pending, true, 'git'),
-      linkedPluginShortfall(pending, false, 'git'),
-      'the token decides nothing over git, so it changes no word of this',
+  function remedyReadsTheTransport(): void {
+    assert.equal(linkedPluginRemedy(false, 'git'), 'sync')
+    assert.equal(
+      linkedPluginRemedy(true, 'git'),
+      linkedPluginRemedy(false, 'git'),
+      'the token decides nothing over git',
     )
-
-    // A rate limit cannot be git's problem, so its clause does not appear either.
-    const limited: LinkedPluginSummary = {
-      total: 10,
-      read: 0,
-      pending: 10,
-      unreadable: 0,
-      pendingReasons: { budget: 0, rateLimited: 10, offline: 0 },
-    }
-    assert.deepEqual(linkedPluginShortfall(limited, false, 'git'), [
-      { text: '10 of 10 linked plugins not yet read — Sync to read the rest', action: null },
-    ])
-
-    // A dead network is still a dead network, whichever protocol was speaking.
-    const offline: LinkedPluginSummary = {
-      total: 10,
-      read: 0,
-      pending: 10,
-      unreadable: 0,
-      pendingReasons: { budget: 0, rateLimited: 0, offline: 10 },
-    }
-    assert.deepEqual(linkedPluginShortfall(offline, false, 'git'), [
-      { text: '10 of 10 linked plugins not yet read — GitHub could not be reached', action: null },
-    ])
-
-    // The API fallback keeps every word it had…
-    assert.deepEqual(linkedPluginShortfall(pending, false, 'api'), [
-      { text: '238 of 238 linked plugins not yet read — add a GitHub token', action: 'github-settings' },
-    ])
-    assert.deepEqual(
-      linkedPluginShortfall(pending, false),
-      linkedPluginShortfall(pending, false, 'api'),
-      'and a caller that names no transport gets the API wording it always got',
+    // The API fallback keeps the token…
+    assert.equal(linkedPluginRemedy(false, 'api'), 'github-token')
+    assert.equal(
+      linkedPluginRemedy(false),
+      linkedPluginRemedy(false, 'api'),
+      'and a caller that names no transport gets the API answer it always got',
     )
     // …except on the machine that is on the API path because it has no git,
     // where the token would only widen a limit it should not be meeting at all.
-    assert.deepEqual(linkedPluginShortfall(pending, false, 'api', false), [
-      { text: '238 of 238 linked plugins not yet read — install git', action: null },
-    ])
-    assert.deepEqual(
-      linkedPluginShortfall(pending, true, 'api', false).map((part) => part.action),
-      [null],
-      'and it offers no setting, because no setting installs git',
-    )
+    assert.equal(linkedPluginRemedy(false, 'api', false), 'install-git')
+    assert.equal(linkedPluginRemedy(true, 'api', false), 'install-git', 'no setting installs git')
   }
 
   /**
@@ -1568,7 +1469,7 @@ test('scan-plugins', async () => {
     assert.deepEqual(followed.plugins[0].readState, { status: 'partial', unread: [manifestPath] })
     assert.deepEqual(
       summariseLinkedPlugins({ plugins: followed.plugins }),
-      { total: 1, read: 0, pending: 0, unreadable: 1, pendingReasons: NO_PENDING },
+      { total: 1, read: 0, pending: 0, unreadable: 1, partial: 1, pendingReasons: NO_PENDING },
       'a partly-read plugin is counted with the ones that could not be read, never with the read ones',
     )
   }
@@ -1593,7 +1494,7 @@ test('scan-plugins', async () => {
     await linkedPluginsFollowed()
     await linkedPluginsPartial()
     await anInfiniteBudgetReadsEveryRepository()
-    shortfallReadsTheTransport()
+    remedyReadsTheTransport()
     await aLostFileIsNotAnAbsentFile()
     await linkedPluginRead()
     await skillsOnlyRepositories()

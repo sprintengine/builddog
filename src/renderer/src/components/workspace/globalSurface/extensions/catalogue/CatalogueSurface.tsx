@@ -635,9 +635,9 @@ function AddSourceMenu({ add }: { add: CatalogueAddMenu }): JSX.Element {
  * line under it — where it comes from (the repository, the folder, the
  * registry). Not what it holds: the tab already carries the count, the section
  * heading carries it again, and the rows are the holdings. Not what happened
- * to it either: a sync outcome or a partial read is a notice under the head,
- * where it can be read once and dismissed, rather than a clause the head
- * carries forever (extensions review, 2026-09-08 — the head had grown to four
+ * to it either: a sync outcome or a partial read is the one status line under
+ * the head (`SourceStatusLine`), rather than a clause the head carries
+ * forever (extensions review, 2026-09-08 — the head had grown to four
  * lines of counts, links and caveats, and nobody could find the name in it).
  */
 export function CatalogueHead({
