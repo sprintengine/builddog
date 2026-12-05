@@ -10,6 +10,7 @@
     "build/**",
     "resources/runtime/**",
     "resources/marketplace/**",
+    "website/**",
     "packages/*/dist/**",
     "design-system/catalog/**",
     "src/main/providers/codex-protocol/**",
