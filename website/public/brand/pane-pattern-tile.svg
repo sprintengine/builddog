@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-labelledby="title">
+  <title id="title">BuildDog repeating pane and slash pattern</title>
+<g stroke="#F84924" stroke-width="1" fill="none" opacity=".31">
+      <path d="M0 56H320M0 184H320M80 0V56M240 0V56M80 184V240M240 184V240M0 120H80M240 120H320"/>
+      <rect x="80" y="56" width="160" height="128" rx="12"/><path d="M80 87H240"/>
+    </g>
+    <g fill="#F84924" opacity=".46">
+      <circle cx="99" cy="72" r="1.9"/><circle cx="109" cy="72" r="1.9"/><circle cx="119" cy="72" r="1.9"/>
+      <path d="M142 158L176 114H182L148 158Z"/>
+    </g>
+</svg>

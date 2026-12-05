@@ -64,6 +64,8 @@
     // The phone app: its own package, with its own package.json and lockfile.
     // Its dependencies are declared there, not in this one.
     "mobile/**",
+    // builddog.dev: its own package too, a static site and one Worker.
+    "website/**",
   ],
   "ignoreBinaries": [
     // The Windows system launcher for a WSL distribution: it lists the

@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The BuildDog site: the static pages in public/, plus worker.js for the
+  // /download routes. Deploy from this folder with `npm run deploy`.
+  "name": "builddog-site",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    // worker.js sees every request first, so it can redirect www.
+    "run_worker_first": true,
+    // /tour serves tour.html, and /tour.html redirects to /tour.
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "builddog.dev", "custom_domain": true },
+    { "pattern": "www.builddog.dev", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

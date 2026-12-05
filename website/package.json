@@ -1,0 +1,12 @@
+{
+  "name": "builddog-website",
+  "private": true,
+  "description": "builddog.dev: the static site and the Worker that serves its downloads.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.158.0"
+  }
+}
