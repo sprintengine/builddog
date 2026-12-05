@@ -54,3 +54,16 @@ test('a tab cuts a notch only at the band ends it stands at', async () => {
     '--band-notch-right': '0px',
   })
 })
+
+test('a tab at the layout right edge, on any row, is marked to join the open pane', async () => {
+  const { layoutEndMark } = await import('./WorkspaceLayout')
+  const layout = { x: 0, y: 0, width: 1000, height: 800 }
+  expect(layoutEndMark({ x: 0, y: 0, width: 1000, height: 800 }, layout)).toEqual({ 'data-layout-end': '' })
+  expect(layoutEndMark({ x: 500, y: 400, width: 500, height: 400 }, layout), 'under a split too').toEqual({
+    'data-layout-end': '',
+  })
+  expect(
+    layoutEndMark({ x: 0, y: 0, width: 500, height: 800 }, layout),
+    'left of a split it keeps its corners',
+  ).toEqual({})
+})

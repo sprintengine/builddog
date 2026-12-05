@@ -9,13 +9,13 @@ import {
 } from '../../../panels/agentChat/subagentFamily'
 import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { LaneGlyph } from '../../../panels/agentChat/subagentStatus'
-import { PanelCard, PanelRow } from './PanelRow'
+import { PanelGroup, PanelRow } from './PanelRow'
 import { copy } from '../../../../../../shared/copy'
 
-// The panel's way around a family: a card up to the parent of the agent in view,
+// The panel's way around a family: a row up to the parent of the agent in view,
 // and Subagents, its own children, nothing at all when it has none. It reads
 // `subagentFamilyStore`, so it knows nothing of how they are found or where they
-// run; each row and the card carry where they go. Rows go into a subagent as a
+// run; each row carries where it goes. Rows go into a subagent as a
 // full chat in the main pane, and the panel then follows it.
 
 function ChevronGlyph({ className }: { className?: string }) {
@@ -91,11 +91,11 @@ export function ChatPanelSubagents({ family }: { family: SubagentFamily }) {
   if (family.children.length === 0) return family.hasMore ? <LoadEarlier family={family} /> : null
   return (
     <Section title={copy.workspace.pane.panel.chatPanelSubagents.subagents} inset="flush">
-      <PanelCard>
+      <PanelGroup>
         {subagentsInOrder(family.children).map((member) => (
           <SubagentRow key={member.key} member={member} />
         ))}
-      </PanelCard>
+      </PanelGroup>
       {family.hasMore ? <LoadEarlier family={family} /> : null}
     </Section>
   )
@@ -107,7 +107,7 @@ export function ChatPanelParentLink({ parent }: { parent: SubagentFamilyParent }
   const title = main ? 'Main chat' : parent.name
   return (
     <div className="mt-1.5" data-panel-parent="">
-      <PanelCard>
+      <PanelGroup>
         <PanelRow
           glyph={
             <span className="flex items-center gap-1.5">
@@ -122,7 +122,7 @@ export function ChatPanelParentLink({ parent }: { parent: SubagentFamilyParent }
             main ? copy.workspace.pane.panel.chatPanelSubagents.theMainChat(parent.name) : parent.name,
           )}
         />
-      </PanelCard>
+      </PanelGroup>
     </div>
   )
 }

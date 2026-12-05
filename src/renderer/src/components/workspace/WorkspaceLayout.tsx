@@ -179,6 +179,23 @@ function tabBandMarks(node: TabNode): Record<string, string> | null {
   return bandStripMarks(rect, parent.getModel().getRootRow()?.getRect() ?? rect)
 }
 
+/**
+ * Marks a tab whose tabset stands at the layout's right edge. An open pane
+ * joins the card there (WorkspacePane), so those tabs square their right
+ * corners against its divider (assets/index.css); a tab further left keeps its
+ * corners beside the splitter's gap.
+ */
+export function layoutEndMark(rect: BandRect, layout: BandRect): Record<string, string> {
+  return rect.x + rect.width >= layout.x + layout.width - 1 ? { 'data-layout-end': '' } : {}
+}
+
+function tabLayoutEndMark(node: TabNode): Record<string, string> {
+  const parent = node.getParent()
+  if (!(parent instanceof TabSetNode)) return {}
+  const rect = parent.getRect()
+  return layoutEndMark(rect, parent.getModel().getRootRow()?.getRect() ?? rect)
+}
+
 function countOpenTabs(model: Model | null): number {
   if (!model) return 0
   let count = 0
@@ -900,7 +917,11 @@ function WorkspaceLayoutBody({
   // row, so moving a tab between rows never remounts a terminal.
   const factory = useCallback(
     (node: TabNode) => (
-      <div className="band-clear" style={bandClearVars(tabBandMarks(node)) as React.CSSProperties}>
+      <div
+        className="band-clear"
+        style={bandClearVars(tabBandMarks(node)) as React.CSSProperties}
+        {...tabLayoutEndMark(node)}
+      >
         {renderTabBody(node)}
       </div>
     ),

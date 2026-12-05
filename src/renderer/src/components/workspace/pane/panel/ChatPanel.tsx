@@ -22,13 +22,13 @@ import { ChatPanelOpenNow, type OpenNowProps } from './ChatPanelOpenNow'
 import { ChatPanelParentLink, ChatPanelSubagents } from './ChatPanelSubagents'
 import { laneFacts } from './chatPanelLaneFacts'
 import { useChatPanelTarget } from './chatPanelTarget'
-import { PanelCard, PanelRow } from './PanelRow'
+import { PanelGroup, PanelRow } from './PanelRow'
 import { useCanvasBoardCount } from './useCanvasBoardCount'
 import { useWorkspaceCheckoutFacts } from './useWorkspaceCheckoutFacts'
 import { copy } from '../../../../../../shared/copy'
 
 // The right-hand panel: the pane column's menu (owner ruling 2026-11-07). A
-// head that says what the agent in view is and where it runs, a card up to its
+// head that says what the agent in view is and where it runs, a row up to its
 // parent when it is a subagent, then what can be opened from here, by what it
 // belongs to: its subagents, what is open now, this chat, its session and the
 // project.
@@ -204,7 +204,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
       <ChatPanelSubagents family={family} />
       <ChatPanelOpenNow {...openNow} activity={activity} />
       <Section title={copy.workspace.pane.panel.chatPanel.thisChat} inset="flush">
-        <PanelCard>
+        <PanelGroup>
           {shownChanges || changesOpen ? (
             <PanelRow
               glyph={<DiffGlyph className={`icon-sm ${activityTone(changesRow)}`} />}
@@ -263,18 +263,18 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
           ) : null}
           {facts ? <PullRequestRow facts={facts} /> : null}
           {facts?.localServers ? <ServerRow localServers={facts.localServers} /> : null}
-        </PanelCard>
+        </PanelGroup>
       </Section>
       {facts && (facts.permissions || facts.permissionLabel || facts.tokens) ? (
         <Section title={copy.workspace.pane.panel.chatPanel.session} inset="flush">
-          <PanelCard>
+          <PanelGroup>
             <PermissionsRow facts={facts} />
             <TokensRow facts={facts} />
-          </PanelCard>
+          </PanelGroup>
         </Section>
       ) : null}
       <Section title={copy.workspace.pane.panel.chatPanel.project} inset="flush">
-        <PanelCard>
+        <PanelGroup>
           <PanelRow
             glyph={<LibraryGlyph className="icon-sm" />}
             label={copy.workspace.pane.panel.chatPanel.library}
@@ -289,7 +289,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
               onClick={() => openPaneTab(workspaceId, { kind: 'canvas' })}
             />
           ) : null}
-        </PanelCard>
+        </PanelGroup>
       </Section>
     </div>
   )

@@ -5091,12 +5091,12 @@ export default function WorkspaceManager() {
             <WorkspaceBandGround />
             <div className="relative flex min-h-0 flex-1 flex-row">
               {/* The workspace card: everything inside the rounded surface belongs to
-          the active workspace. With the pane column open the card also rounds
-          its right edge, reading as a card floating between two pieces of
-          app-level chrome (sidebar left, pane right). The pane column's inner
-          hairline is gone (workspaceAsideColumn): the 4px gap between the two
-          cards does the separating now, so the card still draws no border.
-          The TOP corners round too: the header above no longer paints the card's
+          the active workspace. With the pane column open the pane JOINS the
+          card (owner ruling 2026-12-05): it stands on the card's ground, flush
+          against its right edge, behind the one hairline the rail draws beside
+          the sidebar (WorkspacePane), so the card and the pane read as one
+          surface rather than a card beside a card. The card still draws no
+          border. The TOP corners round too: the header above no longer paints the card's
           colour under glass, so the card's top edge is real geometry rather than
           a seam inside one slab, and a square corner there reads as a slab
           jammed under the bar. `overflow-hidden` stays — it is what clips the
@@ -5114,11 +5114,12 @@ export default function WorkspaceManager() {
           as every other gap in the shell, deliberately NOT an oversized
           band, which is mostly that app's status bar.
 
-          All four corners round unconditionally now. What `paneOwnsRightEdge`
-          still decides is the right-edge GAP: with the pane open the pane card
-          brings its own left margin, so a margin here too would double it to
-          8px beside 4px everywhere else; with the pane closed this card owns
-          the window's right edge and takes the gap itself.
+          What `paneOwnsRightEdge` decides is the right edge. With the pane
+          closed this card owns the window's right edge: it takes the gap and
+          rounds its corners there. With the pane open the right edge is the
+          seam with the pane, so it takes no gap and its corners square
+          (`data-pane-joined`, which the tabs standing at the layout's right
+          edge read in assets/index.css); the pane rounds the far corners.
 
           It reads `paneOwnsRightEdge`, the one-field selector off the live
           store, which is what the caption-reserve logic already uses. (The
@@ -5127,8 +5128,11 @@ export default function WorkspaceManager() {
           check compares it now, but a subscription to one boolean is still
           the right size for one boolean.) */}
               <div
-                className={`flex min-w-0 flex-1 flex-col overflow-hidden rounded-b-[var(--shell-card-radius)] mb-[var(--shell-card-gap)] ${
-                  paneOwnsRightEdge ? '' : 'mr-[var(--shell-card-gap)]'
+                {...(paneOwnsRightEdge ? { 'data-pane-joined': '' } : {})}
+                className={`flex min-w-0 flex-1 flex-col overflow-hidden mb-[var(--shell-card-gap)] ${
+                  paneOwnsRightEdge
+                    ? 'rounded-bl-[var(--shell-card-radius)]'
+                    : 'mr-[var(--shell-card-gap)] rounded-b-[var(--shell-card-radius)]'
                 }`}
               >
                 <div className="relative min-h-0 flex-1">
