@@ -9,15 +9,15 @@ import { copy } from "../../../src/shared/copy";
 const FIGURE_SIZE = 28;
 
 /**
- * The product mark: the dog from the application icon, cut out of its card.
+ * The product mark: the hound from the application icon, cut out of its tile.
  * The RN counterpart of the desktop's `BuildDogMark`
  * (src/renderer/src/components/brand/), which the desktop draws at the foot of
  * its app rail. The image is the desktop generator's (scripts/generate-icons.js
  * at the repository root writes build-dog-figure*.png here); never edit it.
  *
- * The icon's dark card is not drawn; the dog stands on the bar's own ground,
+ * The icon's dark tile is not drawn; the hound stands on the bar's own ground,
  * as a stable build's does on the rail. A brand mark is not themed, so it is
- * the same black-and-white dog in both modes, as the icon is.
+ * the same orange hound in both modes, as the icon is.
  *
  * It leads the chat list's top bar, the window chrome of the phone, in place of
  * the full wordmark, which wrapped onto two lines at phone width. Its box is

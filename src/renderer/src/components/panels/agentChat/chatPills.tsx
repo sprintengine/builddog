@@ -990,7 +990,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
  * the live agents' logos and how many pills have something to say.
  */
 export function ChatPillsShowButton({ facts, onShow }: { facts: ChatPillFacts; onShow: () => void }): JSX.Element {
-  const label = facts.saying > 0 ? words.showPillsSaying(facts.saying) : words.showPills
+  const label = words.showPills
   return (
     <Tooltip content={label}>
       <ChatPill

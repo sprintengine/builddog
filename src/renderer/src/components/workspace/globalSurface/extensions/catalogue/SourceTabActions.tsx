@@ -78,35 +78,36 @@ export function sourceUpdateCheckLine(check: SkillSourceUpdateCheck, sourceId: s
   if (failure) return failure.message
   const entry = check.sources.find((row) => row.sourceId === sourceId)
   if (!entry) return 'This source is not one the studio checks for updates.'
-  return entry.changed ? 'An update is available — press Sync to take it.' : 'No updates; this source is up to date.'
+  return entry.changed
+    ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.updateAvailable
+    : copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.upToDate
 }
 
-export function SourceTabActions({
-  source,
+/** A source's Sync, held where more than one control can start it. */
+export type SourceSync = {
+  /** The source whose Sync is running, or null. One runs at a time. */
+  syncingId: string | null
+  run: (source: SkillSource) => Promise<void>
+}
+
+/**
+ * Sync, as a hook: the head's Sync button and the status line's "Try again"
+ * under it are one action, and they have to agree about whether it is running.
+ */
+export function useSourceSync({
   workspaceRoot,
   onSynced,
   onSyncFailed,
-  onRemoved,
-  onCheckReport,
 }: {
-  source: SkillSource
   workspaceRoot: string | null
   onSynced: (source: SkillSource, result: SourceSyncResult) => void
   onSyncFailed: (source: SkillSource, message: string) => void
-  onRemoved: (sourceId: string) => void
-  /** What the manual update check found, said in one sentence. */
-  onCheckReport: (source: SkillSource, message: string) => void
-}): JSX.Element {
-  const [syncing, setSyncing] = useState(false)
-  // Sync is offered on every source: each one is a folder or a repository, and
-  // the two the app ships with are repositories too. Remove is not — see
-  // `sourceOffersRemove`.
-  const canRemove = sourceOffersRemove(source)
-  const commitsUrl = skillSourceCommitsUrl(source)
+}): SourceSync {
+  const [syncingId, setSyncingId] = useState<string | null>(null)
 
-  const sync = async (): Promise<void> => {
-    if (typeof agentSkillsApi.skillsSyncSource !== 'function' || syncing) return
-    setSyncing(true)
+  const run = async (source: SkillSource): Promise<void> => {
+    if (typeof agentSkillsApi.skillsSyncSource !== 'function' || syncingId !== null) return
+    setSyncingId(source.id)
     try {
       // The servers ride the call because MCP settings live in this store, not
       // on disk in main. Read at click time, not at render: a settings object
@@ -146,9 +147,40 @@ export function SourceTabActions({
     } catch (error) {
       onSyncFailed(source, error instanceof Error ? error.message : String(error))
     } finally {
-      setSyncing(false)
+      setSyncingId(null)
     }
   }
+
+  return { syncingId, run }
+}
+
+export function SourceTabActions({
+  source,
+  workspaceRoot,
+  onSynced,
+  onSyncFailed,
+  onRemoved,
+  onCheckReport,
+  sync: sharedSync,
+}: {
+  source: SkillSource
+  workspaceRoot: string | null
+  onSynced: (source: SkillSource, result: SourceSyncResult) => void
+  onSyncFailed: (source: SkillSource, message: string) => void
+  onRemoved: (sourceId: string) => void
+  /** What the manual update check found, said in one sentence. */
+  onCheckReport: (source: SkillSource, message: string) => void
+  /** The Sync another control on the page can also start; this one's own when absent. */
+  sync?: SourceSync
+}): JSX.Element {
+  const ownSync = useSourceSync({ workspaceRoot, onSynced, onSyncFailed })
+  const sync = sharedSync ?? ownSync
+  const syncing = sync.syncingId !== null
+  // Sync is offered on every source: each one is a folder or a repository, and
+  // the two the app ships with are repositories too. Remove is not — see
+  // `sourceOffersRemove`.
+  const canRemove = sourceOffersRemove(source)
+  const commitsUrl = skillSourceCommitsUrl(source)
 
   const checkForUpdates = async (): Promise<void> => {
     if (typeof agentSkillsApi.skillsCheckSourceUpdates !== 'function') return
@@ -171,8 +203,8 @@ export function SourceTabActions({
 
   return (
     <>
-      <OutlineButton size="sm" onClick={() => void sync()} disabled={syncing}>
-        {syncing ? 'Syncing…' : sourceHasUpdate(source) ? 'Sync — update available' : 'Sync'}
+      <OutlineButton size="sm" onClick={() => void sync.run(source)} disabled={syncing}>
+        {sync.syncingId === source.id ? 'Syncing…' : sourceHasUpdate(source) ? 'Sync — update available' : 'Sync'}
       </OutlineButton>
       <OverflowMenu
         ariaLabel={copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.moreActionsFor(

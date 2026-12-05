@@ -46,7 +46,7 @@ export function useBuildIdentity(): BuildIdentity | null {
 }
 
 /**
- * The dog, on the night tile when the build is a nightly. `tileClassName`
+ * The hound, on the night tile (and in lavender) when the build is a nightly. `tileClassName`
  * sizes the tile (a control step), and `className` sizes the dog (an icon step).
  */
 export function BrandMark({
@@ -64,7 +64,7 @@ export function BrandMark({
         data-build="nightly"
         className={`brand-night-tile flex shrink-0 items-center justify-center rounded-sm ${tileClassName}`}
       >
-        <BuildDogMark className={className} />
+        <BuildDogMark className={className} channel="nightly" />
       </span>
     )
   }

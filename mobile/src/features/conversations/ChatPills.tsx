@@ -179,9 +179,7 @@ export function ChatPills({
     return (
       <View style={styles.row}>
         <Pressable
-          accessibilityLabel={
-            row.hiddenCount !== null ? words.showPills(row.hiddenCount) : desktopWords.showPills
-          }
+          accessibilityLabel={words.showPills}
           accessibilityRole="button"
           hitSlop={space.sm}
           onPress={() => onShownChange(true)}

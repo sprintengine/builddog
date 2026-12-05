@@ -141,6 +141,7 @@ test('repo-transport', async () => {
       read: LINKED_PLUGINS,
       pending: 0,
       unreadable: 0,
+      partial: 0,
       pendingReasons: { budget: 0, rateLimited: 0, offline: 0 },
     })
     assert.ok(
@@ -191,6 +192,7 @@ test('repo-transport', async () => {
       read: MAX_LINKED_REPOSITORY_READS_ANONYMOUS,
       pending: LINKED_PLUGINS - MAX_LINKED_REPOSITORY_READS_ANONYMOUS,
       unreadable: 0,
+      partial: 0,
       pendingReasons: {
         budget: LINKED_PLUGINS - MAX_LINKED_REPOSITORY_READS_ANONYMOUS,
         rateLimited: 0,
