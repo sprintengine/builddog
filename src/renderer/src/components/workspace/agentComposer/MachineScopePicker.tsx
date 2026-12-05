@@ -8,7 +8,7 @@ import {
   type EnvironmentEntry,
 } from '../../../../../shared/environments'
 import { useMachineIdentity } from '../../../hooks/useMachineIdentity'
-import { DeviceDesktopGlyph, RemoteMachineGlyph } from '../../AppIcons'
+import { DeviceDesktopGlyph } from '../../AppIcons'
 import {
   ChipButton,
   MachineGlyph,
@@ -21,7 +21,6 @@ import {
   type PopoverTriggerArgs,
   type SlidingMenuPage,
 } from '../../ui'
-import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { ChipCaretGlyph } from './agentSpawnShared'
 import type { MachineAvailability } from './newChatMachines'
 import { copy as appCopy } from '../../../../../shared/copy'
@@ -69,9 +68,9 @@ const machinePageId = (route: string): string => `machine:${route}`
  * The machine dropdown, on the sliding menu (owner ruling 2026-12-03): one
  * list of environments, whatever kind of machine each is. This computer leads
  * it and is the default; its WSL distributions follow it (owner decision
- * 2026-09-24), then every other machine under "Other machines",
- * alphabetically, each wearing its own mark (owner ruling 2026-10-04): an
- * order that never moves with reachability. One dropdown: the owner rejected a
+ * 2026-09-24), then every other machine straight after with no heading over
+ * them (owner, 2026-12-05), alphabetically, each wearing its own mark (owner
+ * ruling 2026-10-04): an order that never moves with reachability. One dropdown: the owner rejected a
  * separate Local/Remote switch as redundant. With nothing on this computer but
  * itself, its row is the "This device" it always was.
  *
@@ -234,14 +233,8 @@ export function MachineScopePicker({
                 computer renders an empty slot the width of the machine glyph
                 rather than sliding its label left. */}
             {here.map(row)}
-            {/* Every machine not on this computer, under the one mark that
-                means "another machine" in general. */}
-            {away.length > 0 ? (
-              <div className={`${MENU_GROUP_LABEL_CLASS} flex items-center gap-1.5 pb-1 pt-2`}>
-                <RemoteMachineGlyph className="icon-xs shrink-0" />
-                {appCopy.workspace.agentComposer.machineScopePicker.otherMachines}
-              </div>
-            ) : null}
+            {/* Every other machine follows straight on, with no heading: each
+                row's own mark already says where it is (owner, 2026-12-05). */}
             {away.map(row)}
           </>
         }

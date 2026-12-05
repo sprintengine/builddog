@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">BuildDog app icon, full bleed</title>
+  <!-- Derived from kit/stable-app-icon.svg: the tile stretched to the square's edges and the hound scaled with it (x 1024/816), for icons the OS rounds itself. -->
+<defs>
+      
+    <path id="hound-body" d="M105.68 463.84 L493.30 57.62 C522.76 23.50 563.07 8.00 608.04 8.00 C687.11 8.00 732.08 32.81 814.25 34.36 C904.18 34.36 960.00 39.01 1012.72 90.18 C1054.58 132.04 1093.34 169.25 1135.20 198.71 C1198.77 243.67 1271.65 256.08 1325.91 293.29 C1366.23 321.20 1373.98 369.26 1373.98 411.13 L1615.86 460.74 C1660.82 470.05 1684.08 494.85 1679.43 532.06 C1676.32 580.13 1648.42 625.09 1625.16 662.31 C1586.40 724.33 1550.73 820.46 1499.57 849.91 C1468.56 877.82 1420.49 880.92 1373.98 880.92 L1118.15 880.92 C972.40 880.92 879.37 927.44 744.48 1090.24 C662.31 986.36 524.31 952.25 369.26 950.70 C206.46 949.15 105.68 1004.96 8.00 1054.58 L840.61 124.29 L798.75 124.29 L614.24 335.15 C527.41 432.83 346.01 460.74 105.68 463.84 Z"/>
+    <path id="hound-eye" d="M1023.57 297.94 L1279.40 397.17 L1257.69 426.63 L1191.02 435.93 C1166.21 440.59 1149.16 431.28 1136.75 415.78 L1023.57 297.94 Z"/>
+    <clipPath id="hound-clip"><use href="#hound-body"/></clipPath>
+    <linearGradient id="hound-orange" x1="0%" y1="0%" x2="95%" y2="84%">
+      <stop offset="0" stop-color="#FF6B32"/>
+      <stop offset=".48" stop-color="#F84924"/>
+      <stop offset="1" stop-color="#D82D1C"/>
+    </linearGradient>
+    <linearGradient id="hound-lavender" x1="0%" y1="0%" x2="98%" y2="87%">
+      <stop offset="0" stop-color="#E1C5FF"/>
+      <stop offset=".58" stop-color="#B18AF8"/>
+      <stop offset="1" stop-color="#8551E8"/>
+    </linearGradient>
+    <linearGradient id="rim-glint">
+      <stop offset="0" stop-color="#FFD19B" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#FFD19B" stop-opacity=".73"/>
+      <stop offset="1" stop-color="#FFD19B" stop-opacity="0"/>
+    </linearGradient>
+    
+      <linearGradient id="tile-tones" x2="60%" y2="100%"><stop stop-color="#372F30"/><stop offset="1" stop-color="#161316"/></linearGradient>
+      <linearGradient id="tile-edge" x2="30%" y2="78%"><stop stop-color="#76686A" stop-opacity=".82"/><stop offset="1" stop-color="#76686A" stop-opacity=".13"/></linearGradient>
+      <radialGradient id="tile-bloom" cx="54%" cy="55%" r="52%"><stop stop-color="#6A3EC6" stop-opacity=".44"/><stop offset="1" stop-color="#6A3EC6" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1024" height="1024" fill="url(#tile-tones)"/>
+    
+    <g transform="translate(87.8 235.9) scale(0.5057)">
+      <use href="#hound-body" fill="url(#hound-orange)"/>
+      <path d="M 191 369 L 495 63 C 525 30 563 15 610 14 C 686 14 732 39 815 40 C 900 39 962 44 1008 89" fill="none" stroke="url(#rim-glint)" stroke-width="9" stroke-linecap="round" clip-path="url(#hound-clip)"/>
+      <use href="#hound-eye" fill="#FFF6E9"/>
+    </g>
+</svg>

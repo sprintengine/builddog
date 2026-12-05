@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BuildDog: one desk for every coding agent</title>
+<meta name="description" content="See BuildDog run agents on your desktop and your phone: chats, paired machines, a real browser and extensions." />
+<link rel="icon" href="brand/hound-color.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#171416" />
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="app-window.css" />
+<style>
+  .page { padding: var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
+
+  /* Header: only the name and the one thing you came to do (styles.css). */
+
+  /* ---------- Hero: the pitch, the desktop, and the phone when there is room ---------- */
+  .hero { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: var(--gap); height: min(860px, calc(100vh - 72px)); min-height: 680px; }
+  .hero.wide { grid-template-columns: minmax(300px, 380px) 1fr 400px; }
+  .pitch { background: #efe6d8; padding: 48px 44px; display: flex; flex-direction: column; justify-content: flex-end; gap: 26px; }
+  .pitch .say { font-size: clamp(28px, 2.3vw, 34px); }
+  .pitch .row { display: flex; gap: 10px; }
+  .pitch .os { display: flex; gap: 18px; color: var(--ink-2); }
+  .pitch .os svg { width: 20px; height: 20px; }
+  .desk { padding: 0; }
+  .pocket { display: none; }
+  @media (min-width: 1340px) { .hero { grid-template-columns: minmax(300px, 380px) 1fr 400px; } .pocket { display: grid; place-items: center; } }
+
+  /* The dock: just enough of a desktop to say "this is your Mac". */
+  .dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 22px; background: rgba(255,255,255,0.22); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.4), 0 10px 30px -10px rgba(0,0,0,.4); z-index: 3; }
+  .dock .app { width: 50px; height: 50px; border-radius: 12px; position: relative; display: grid; place-items: center; }
+  .dock .app.me { background: linear-gradient(160deg, #2e2829, var(--graphite)); box-shadow: inset 0 0 0 1px rgba(249,241,223,.08); } .dock .app.me img { width: 38px; height: auto; transform: translate(1px, 1px); }
+  .dock .app.me::after { content: ''; position: absolute; bottom: -6px; width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,.85); }
+  .dock .app.t { background: linear-gradient(#3a3940, #1d1c21); color: #e9e9ea; font: 600 15px var(--mono); }
+  .dock .app.b { background: linear-gradient(#ffffff, #dcdde3); } .dock .app.b::before { content: ''; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(from 45deg, #4b9bf5, #6fd0f9, #4b9bf5); box-shadow: inset 0 0 0 3px #fff; }
+  .dock .app.f { background: linear-gradient(#8fc8ff, #3e8cf0); }
+  .dock .sep { width: 1px; height: 40px; background: rgba(255,255,255,.35); }
+
+  /* ---------- The phone ---------- */
+  .phone { width: 290px; height: 600px; border-radius: 48px; background: #0d0d10; padding: 11px; box-shadow: 0 0 0 1.5px #3b3a40, 0 40px 80px -20px rgba(10,8,20,.6); position: relative; }
+  .phone .screen { width: 100%; height: 100%; border-radius: 38px; background: #fbfbfa; overflow: hidden; position: relative; display: flex; flex-direction: column; font-size: 11.5px; color: #2a292e; }
+  .phone .island { position: absolute; top: 9px; left: 50%; width: 92px; height: 26px; border-radius: 20px; background: #0d0d10; transform: translateX(-50%); z-index: 4; }
+  .phone .status { height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 6px 26px 0; font-weight: 600; font-size: 12.5px; }
+  .phone .title { padding: 6px 16px 10px; border-bottom: 1px solid #ecebe8; display: flex; gap: 8px; align-items: center; font-weight: 600; }
+  .phone .title span { font-weight: 400; color: #9a99a0; display: block; font-size: 10.5px; }
+  .phone .feed { padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+  .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; background: #fff; border-radius: 28px; padding: 18px 16px 16px; box-shadow: 0 -10px 40px -10px rgba(0,0,0,.25), 0 0 0 1px #ecebe8; transform: translateY(110%); transition: transform .6s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; gap: 10px; }
+  .sheet.in { transform: none; }
+  .sheet p { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+  .sheet code { font-family: var(--mono); font-size: 11px; background: #f6f5f3; border-radius: 8px; padding: 8px 10px; }
+  .sheet .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sheet .btns i { font-style: normal; text-align: center; padding: 10px; border-radius: 999px; background: #f1f0ed; font-weight: 600; font-size: 12.5px; transition: transform .2s, background .2s; }
+  .sheet .btns i.yes { background: #17161b; color: #fff; }
+  .sheet .btns i.yes.press { transform: scale(.94); background: #3a3940; }
+
+  /* ---------- The floor: chats laid out flat and moving past ---------- */
+  .floor { height: 640px; }
+  .floor .words { position: absolute; left: 56px; top: 56px; z-index: 2; max-width: 560px; display: flex; flex-direction: column; gap: 18px; }
+  .floor .words .say { color: #fff; } .floor .words .say .soft { color: rgba(255,255,255,.5); }
+  .plane { position: absolute; left: 20%; top: 26%; width: 1500px; transform: rotateX(56deg) rotateZ(-30deg); transform-style: preserve-3d; perspective-origin: center; }
+  .floor-wrap { position: absolute; inset: 0; perspective: 1400px; -webkit-mask: radial-gradient(70% 80% at 60% 70%, #000 40%, transparent 90%); mask: radial-gradient(70% 80% at 60% 70%, #000 40%, transparent 90%); }
+  .lanes { display: grid; grid-template-columns: repeat(3, 460px); gap: 26px; }
+  .lane { display: flex; flex-direction: column; gap: 18px; animation: slide 26s linear infinite; }
+  .lane:nth-child(2) { animation-duration: 32s; animation-direction: reverse; }
+  .lane:nth-child(3) { animation-duration: 29s; }
+  @keyframes slide { from { transform: translateY(0) } to { transform: translateY(-50%) } }
+  .ticket { border-radius: 18px; background: #231d1d; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 30px 40px -20px rgba(0,0,0,.8); padding: 20px 22px; color: #fff; display: flex; flex-direction: column; gap: 8px; }
+  .ticket .st { display: flex; align-items: center; gap: 8px; font-size: 15px; color: rgba(255,255,255,.55); }
+  .ticket .st i { width: 9px; height: 9px; border-radius: 50%; }
+  .ticket .st i.w { background: var(--green); box-shadow: 0 0 14px var(--green); }
+  .ticket .st i.n { background: var(--amber); box-shadow: 0 0 14px var(--amber); }
+  .ticket .st i.d { background: #6d6c75; }
+  .ticket b { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
+  .ticket small { font-size: 15px; color: rgba(255,255,255,.4); }
+  .ticket.n { background: #2a2219; box-shadow: inset 0 0 0 1px rgba(226,160,74,.35), 0 30px 40px -20px rgba(0,0,0,.8); }
+
+  /* ---------- Two up ---------- */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+  .two .card { height: 600px; display: flex; flex-direction: column; }
+  .two .card .art { flex: 1; position: relative; overflow: hidden; display: grid; place-items: center; }
+  .two .card .words { padding: 36px 44px 44px; }
+  .two .card .words .body { font-size: 18px; }
+
+  .machines { width: 440px; display: flex; flex-direction: column; gap: 6px; }
+  .machines h6 { font-size: 13px; color: var(--ink-3); font-weight: 500; padding: 12px 4px 4px; }
+  .mrow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #f6f5f3; font-size: 15px; filter: blur(2.5px); opacity: .5; transition: filter .7s, opacity .7s, background .7s, transform .7s; }
+  .mrow.on { filter: none; opacity: 1; background: #fff; box-shadow: 0 0 0 1px #ecebe8, 0 14px 30px -14px rgba(0,0,0,.2); transform: scale(1.03); }
+  .mrow span { flex: 1; } .mrow em { font-style: normal; color: var(--ink-3); font-size: 13px; }
+  .mrow i { width: 8px; height: 8px; border-radius: 50%; }
+
+  .crop { position: absolute; top: 60px; left: 50%; transform: translateX(-50%) scale(1.08); transform-origin: top center; }
+
+  /* ---------- Focus: the window, one part sharp at a time ---------- */
+  .focus { height: 760px; display: grid; grid-template-columns: 380px 1fr; }
+  .focus .words { padding: 56px 44px; display: flex; flex-direction: column; justify-content: space-between; }
+  .focus .say { font-size: clamp(24px, 2vw, 30px); min-height: 4.6em; transition: opacity .45s, filter .45s; }
+  .focus .say.swap { opacity: 0; filter: blur(6px); }
+  .focus .ticks { display: flex; gap: 6px; } .focus .ticks i { width: 22px; height: 3px; border-radius: 2px; background: var(--line); transition: background .4s; } .focus .ticks i.on { background: var(--orange); }
+  .focus .stage { position: relative; overflow: hidden; background: #efe6d8; border-radius: var(--radius); margin: 10px 10px 10px 0; }
+  .focus .win { left: 6%; top: 9%; }
+  .win [data-zone] { transition: filter .8s ease, opacity .8s ease; }
+  .win.blurring [data-zone] { filter: blur(5px) saturate(.6); opacity: .55; }
+  .win.blurring [data-zone].lit { filter: none; opacity: 1; }
+
+  /* ---------- Small things ---------- */
+  .grid8 { display: grid; grid-template-columns: repeat(4, 1fr); padding: 64px 56px; row-gap: 56px; column-gap: 32px; background: #efe6d8; }
+  .grid8 div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; font-size: 15px; color: var(--ink-2); line-height: 1.4; }
+  .grid8 b { color: var(--ink); font-weight: 500; margin-top: 8px; }
+  .grid8 svg { width: 30px; height: 30px; color: var(--orange); stroke-width: 1.3; }
+
+  /* Nightly: the kit's lavender-on-indigo banner, copy on the left. */
+  .nightly { min-height: 365px; background: var(--indigo) url('brand/nightly-banner.svg') right center / cover no-repeat; color: var(--warm); display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 56px; }
+  .nightly .say { max-width: 18em; } .nightly .say .soft { color: rgba(249, 241, 223, .55); }
+  .nightly .tag { font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--violet); }
+  .pill.violet { background: var(--violet); color: var(--indigo); }
+
+  .end { display: flex; align-items: center; gap: 20px; padding: 72px 56px; background: transparent; }
+  .end .say { flex: 1; }
+  .end .others { display: block; margin-top: 10px; font-size: 14px; letter-spacing: 0; color: var(--ink-2); font-weight: 450; }
+  .end .others a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
+  .end .others a:hover { color: var(--ink); }
+
+  .foot { padding: 12px 24px 28px; }
+
+  @media (max-width: 1100px) {
+    .hero { grid-template-columns: 1fr; height: auto; }
+    .pitch { padding: 40px 32px; } .desk { height: 620px; }
+    .two { grid-template-columns: 1fr; }
+    .focus { grid-template-columns: 1fr; height: auto; } .focus .stage { height: 600px; margin: 0 10px 10px; }
+    .grid8 { grid-template-columns: repeat(2, 1fr); }
+    .floor .words { left: 32px; right: 32px; }
+    .top nav a:not(.pill) { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></a>
+  <nav><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog">GitHub</a><a class="pill brand" href="/download">Download</a></nav>
+</header>
+
+<main class="page">
+  <!-- Hero -->
+  <section class="hero">
+    <div class="card pitch">
+      <div class="tile big rise"><img src="brand/hound-color.svg" alt="" /></div>
+      <h1 class="say rise">Meet BuildDog.<span class="soft">One desk for every coding agent you run.</span></h1>
+      <div class="row rise">
+        <a class="pill brand" href="/download"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download</a>
+        <a class="pill quiet" href="https://github.com/sprintengine/builddog#readme">Docs</a>
+      </div>
+      <div class="os rise" aria-label="macOS, Windows, Linux, iPhone and Android">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.2 5.6c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10 4.5v7H3zm8-1.2L21 3v8.5H11zM3 12.5h7v7L3 18.5zm8 0h10V21l-10-1.4z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3c-2 0-3 1.8-3 4 0 1.5-.5 2.5-1.5 4S5 14.5 5 16.5c0 2.5 3 4.5 7 4.5s7-2 7-4.5c0-2-1.5-4-2.5-5.5S15 8.5 15 7c0-2.2-1-4-3-4z"/><circle cx="10.5" cy="8" r=".6" fill="currentColor"/><circle cx="13.5" cy="8" r=".6" fill="currentColor"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+      </div>
+    </div>
+
+    <div class="card desk dawn">
+      <div class="win" id="heroWin"></div>
+      <div class="dock">
+        <div class="app f"></div><div class="app b"></div><div class="app t">&gt;_</div><div class="app me"><img src="brand/hound-color.svg" alt="" /></div>
+        <div class="sep"></div><div class="app" style="background:rgba(255,255,255,.25)"></div>
+      </div>
+    </div>
+
+    <div class="card pocket dawn">
+      <div class="phone"><div class="island"></div><div class="screen" id="heroPhone"></div></div>
+    </div>
+  </section>
+
+  <!-- Floor -->
+  <section class="card dark floor">
+    <div class="floor-wrap"><div class="plane"><div class="lanes" id="lanes"></div></div></div>
+    <div class="words rise">
+      <p class="say">Run them side by side.<span class="soft">Start one agent or ten. Each works in its own copy of the repo, so none of them trips over another.</span></p>
+    </div>
+  </section>
+
+  <!-- Two up -->
+  <section class="two">
+    <div class="card">
+      <div class="art"><div class="machines" id="machines"></div></div>
+      <div class="words rise"><p class="body"><b>Every chat, on every machine.</b> See what's working, what's waiting on you and what's done, here or on any computer you've paired.</p></div>
+    </div>
+    <div class="card dawn on-dawn">
+      <div class="art"><div class="crop"><div class="phone"><div class="island"></div><div class="screen" id="pocketPhone"></div></div></div></div>
+      <div class="words rise" style="background: linear-gradient(transparent, rgba(20,18,26,.5));"><p class="body" style="color: rgba(249,241,223,.7)"><b style="color:var(--warm)">It comes with you.</b> When an agent needs a yes, your phone asks. Approve it, answer it or start a new chat from wherever you are.</p></div>
+    </div>
+  </section>
+
+  <!-- Focus -->
+  <section class="card focus">
+    <div class="words">
+      <p class="say" id="focusSay"></p>
+      <div class="ticks" id="focusTicks"><i></i><i></i><i></i></div>
+    </div>
+    <div class="stage"><div class="win blurring" id="focusWin"></div></div>
+  </section>
+
+  <!-- Small things -->
+  <section class="card grid8">
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M18 11c0 4-6 3-11 6"/></svg><b>Worktrees</b>Each agent gets its own branch and folder.</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/></svg><b>Your subscriptions</b>It drives the CLIs you already pay for.</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><b>Your phone</b>Approve, reply and start chats on the go.</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="11" height="8" rx="1.5"/><rect x="10.5" y="12" width="11" height="8" rx="1.5"/><path d="M8 12v4h2.5"/></svg><b>Paired machines</b>Run agents on the box under your desk.</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/></svg><b>Backlog</b>Hand a ticket to an agent and watch it land.</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-1 4-6 7-6s3 4 5 4 3-3 4-5"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg><b>Canvas</b>Sketch it on a board, together.</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><b>A real browser</b>Your agents can open and test your app.</div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><b>Extensions</b>Add panes and tools of your own.</div>
+  </section>
+
+  <section class="card nightly">
+    <span class="tag">Nightly</span>
+    <p class="say">Want it first?<span class="soft">The nightly build gets every change the day it lands. It installs beside the stable one.</span></p>
+    <div><a class="pill violet" href="/download/nightly"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download Nightly</a></div>
+  </section>
+
+  <div class="slash" aria-hidden="true"></div>
+
+  <section class="end">
+    <div class="tile big"><img src="brand/hound-color.svg" alt="" /></div>
+    <p class="say">Let the dog do the build.<span class="others">Also for <a href="/download/mac-x64">Intel Macs</a>, <a href="/download/windows">Windows</a> and <a href="/download/linux">Linux</a>. <a href="https://github.com/sprintengine/builddog/releases">Every release</a></span></p>
+    <a class="pill quiet" href="https://github.com/sprintengine/builddog#readme">Docs</a>
+    <a class="pill brand" href="/download"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download</a>
+  </section>
+
+  <footer class="foot">
+    <span class="mark"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></span>
+    <span class="rule"></span>
+    <nav><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a><span>© 2026</span></nav>
+  </footer>
+</main>
+
+<script src="app-window.js"></script>
+<script>
+function phoneHtml(title) {
+  return `
+  <div class="status"><span>9:41</span><svg width="44" height="11" viewBox="0 0 44 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/><rect x="23" y=".5" width="19" height="10" rx="3" fill="none" stroke="currentColor" opacity=".45"/><rect x="25" y="2.5" width="14" height="6" rx="1.5"/></svg></div>
+  <div class="title">${SPARK}<div>${title}<span>skyhold</span></div></div>
+  <div class="feed">
+    <div class="ask" style="font-size:11.5px">Old saves crash on load since the v3 migration. Find out why and fix it.</div>
+    <div class="step in"><div><b>Read</b> <code>SaveSystem.cpp</code></div></div>
+    <div class="step in"><div><b>Search</b> <code>Migrate(</code></div></div>
+    <div class="step in"><div><b>Edit</b> <code>Migrate.cpp</code><small>6 added, 2 removed</small></div></div>
+    <div class="step ok"><div><b>Run</b> <code>npm test -- save</code><small>14 passed</small></div></div>
+  </div>
+  <div class="sheet"><p>Claude Code wants to run a command</p><code>npm test -- save</code><div class="btns"><i>Deny</i><i class="yes">Allow</i></div></div>`
+}
+
+
+const heroWin = document.getElementById('heroWin')
+heroWin.innerHTML = windowHtml()
+const focusWin = document.getElementById('focusWin')
+focusWin.innerHTML = windowHtml()
+focusWin.querySelectorAll('.step').forEach((s) => s.classList.add('in'))
+focusWin.querySelector('.ask-card').classList.add('in')
+const fitAll = () => { fit(heroWin, heroWin.parentElement); fit(focusWin, focusWin.parentElement, 0.95) }
+addEventListener('resize', fitAll); fitAll()
+
+for (const id of ['heroPhone', 'pocketPhone']) document.getElementById(id).innerHTML = phoneHtml('Fix the save migration')
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// The hero plays the chat through, then holds, then starts again.
+async function playHero() {
+  const steps = [...heroWin.querySelectorAll('.step')]
+  const card = heroWin.querySelector('.ask-card')
+  const phone = document.getElementById('heroPhone')
+  const sheet = phone.querySelector('.sheet'), yes = sheet.querySelector('.yes'), run = phone.querySelector('.step.ok')
+  for (;;) {
+    steps.forEach((s) => s.classList.remove('in')); card.classList.remove('in'); sheet.classList.remove('in'); run.classList.remove('in'); yes.classList.remove('press')
+    await wait(900)
+    for (const [i, s] of steps.entries()) {
+      s.classList.add('in')
+      if (i === 1) card.classList.add('in')
+      if (i === 2) { sheet.classList.add('in'); await wait(1300); yes.classList.add('press'); await wait(350); sheet.classList.remove('in'); run.classList.add('in') }
+      await wait(1100)
+    }
+    await wait(5200)
+  }
+}
+
+async function playPocket() {
+  const phone = document.getElementById('pocketPhone')
+  const sheet = phone.querySelector('.sheet'), yes = sheet.querySelector('.yes'), run = phone.querySelector('.step.ok')
+  for (;;) {
+    sheet.classList.remove('in'); yes.classList.remove('press'); run.classList.remove('in')
+    await wait(1400); sheet.classList.add('in')
+    await wait(2200); yes.classList.add('press')
+    await wait(400); sheet.classList.remove('in'); run.classList.add('in')
+    await wait(3600)
+  }
+}
+
+// The floor: three lanes of chats, each listed twice so the slide loops cleanly.
+const T = [
+  ['w', 'Working', 'Fix the save migration', 'skyhold · Claude Code · 3m'],
+  ['n', 'Needs you', 'Allow git push?', 'skyhold · Codex · now'],
+  ['d', 'Done', 'Localise the main menu', 'skyhold · Claude Code · 2h'],
+  ['w', 'Working', 'Trailer page', 'skyhold-site · Gemini · 6m'],
+  ['w', 'Working', 'Profile the loading screen', 'skyhold · Cursor · 1m'],
+  ['d', 'Done', 'Push alerts when a build fails', 'companion · Codex · 5d'],
+  ['n', 'Needs you', 'Which save slot first?', 'skyhold · Claude Code · 1m'],
+  ['w', 'Working', 'Weapon recoil feels floaty', 'skyhold · OpenCode · 12m'],
+  ['d', 'Done', 'Press kit downloads', 'skyhold-site · Claude Code · 3d'],
+]
+const lane = (offset) => { const l = [0, 1, 2, 3, 4, 5].map((i) => T[(i * 2 + offset) % T.length]); return [...l, ...l].map(([k, s, t, m]) => `<div class="ticket ${k === 'n' ? 'n' : ''}"><div class="st"><i class="${k}"></i>${s}</div><b>${t}</b><small>${m}</small></div>`).join('') }
+document.getElementById('lanes').innerHTML = [0, 1, 2].map((o) => `<div class="lane">${lane(o * 3)}</div>`).join('')
+
+// Machines: one row in focus at a time.
+const M = [
+  ['This Mac', [['w', 'Fix the save migration', '3m'], ['n', 'Enemy footsteps', 'now']]],
+  ['build-box', [['w', 'Nightly perf run', '41m'], ['d', 'Rebuild the asset cache', '2h']]],
+  ['mac-mini', [['w', 'Trailer page', '6m']]],
+]
+const colour = { w: 'var(--green)', n: 'var(--amber)', d: '#c9c8cc' }
+document.getElementById('machines').innerHTML = M.map(([m, rows]) => `<h6>${m}</h6>` + rows.map(([k, t, e]) => `<div class="mrow"><i style="background:${colour[k]}"></i><span>${t}</span><em>${e}</em></div>`).join('')).join('')
+async function playMachines() {
+  const rows = [...document.querySelectorAll('.mrow')]
+  for (let i = 0; ; i = (i + 1) % rows.length) { rows.forEach((r, j) => r.classList.toggle('on', j === i)); await wait(1800) }
+}
+
+// Focus: one part of the window sharp, the rest soft, with a line that names it.
+const F = [
+  ['side', 'Every chat in one list.', 'Grouped by project, with the ones that need you marked.'],
+  ['talk', 'Watch the work happen.', 'Every file it reads, every edit and every test run, as it goes.'],
+  ['pane', 'Keep a second agent beside it.', 'Codex on one task, Claude Code on another, in the same window.'],
+]
+async function playFocus() {
+  const say = document.getElementById('focusSay'), ticks = [...document.querySelectorAll('#focusTicks i')]
+  for (let i = 0; ; i = (i + 1) % F.length) {
+    const [zone, a, b] = F[i]
+    say.classList.add('swap'); await wait(450)
+    say.innerHTML = `${a}<span class="soft">${b}</span>`; say.classList.remove('swap')
+    focusWin.querySelectorAll('[data-zone]').forEach((z) => z.classList.toggle('lit', z.dataset.zone === zone))
+    ticks.forEach((t, j) => t.classList.toggle('on', j === i))
+    await wait(3600)
+  }
+}
+
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { playHero(); playPocket(); playMachines() }
+else { heroWin.querySelectorAll('.step').forEach((s) => s.classList.add('in')); heroWin.querySelector('.ask-card').classList.add('in') }
+playFocus()
+
+// Things come into focus as they scroll in.
+const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.2 })
+document.querySelectorAll('.rise').forEach((el) => io.observe(el))
+</script>
+</body>
+</html>

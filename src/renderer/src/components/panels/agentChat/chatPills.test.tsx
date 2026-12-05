@@ -312,7 +312,7 @@ test('the pull request card lists them open first, and the row hides from its ro
   const sections = [...card()!.querySelectorAll('section')].map((each) => each.getAttribute('aria-label'))
   expect(sections).toEqual(['Open · 1', 'Merged · 1'])
   expect(card()?.textContent).not.toContain('Merged')
-  act(() => host.querySelector<HTMLButtonElement>('[aria-label="Hide the pills"]')!.click())
+  act(() => host.querySelector<HTMLButtonElement>('[aria-label="Hide agent activity"]')!.click())
   expect(onHide).toHaveBeenCalled()
 })
 
@@ -324,7 +324,7 @@ test('while hidden, the small pill beside the "+" counts the pills with somethin
   }
   act(() => root.render(<Show />))
   const button = host.querySelector<HTMLButtonElement>('[data-chat-pills-show]')!
-  expect(button.getAttribute('aria-label')).toBe('Show the pills: 2 with something to say')
+  expect(button.getAttribute('aria-label')).toBe('See agent activity')
   act(() => button.click())
   expect(onShow).toHaveBeenCalled()
 })

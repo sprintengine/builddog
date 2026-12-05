@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 88" role="img" aria-labelledby="title">
+  <title id="title">BuildDog slash divider</title>
+<defs><linearGradient id="line"><stop stop-color="#F84924" stop-opacity="0"/><stop offset="1" stop-color="#F84924" stop-opacity=".58"/></linearGradient></defs>
+    <path d="M0 44H680" stroke="url(#line)"/><path d="M0 44H680" stroke="url(#line)" transform="translate(1440) scale(-1 1)"/>
+    <path d="M696 64L727 24H736L705 64Z" fill="#F84924"/>
+    <path d="M713 64L744 24H747L716 64Z" fill="#F84924" opacity=".37"/>
+</svg>
