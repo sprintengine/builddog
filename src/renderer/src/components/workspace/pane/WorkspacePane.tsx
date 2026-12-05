@@ -37,6 +37,7 @@ import { PANEL_COMMAND_EVENT } from '../../../utils/panelCommands'
 import { WorkspacePaneBody } from './WorkspacePaneBody'
 import { ChatPanel } from './panel/ChatPanel'
 import { WindowCaptionReserve, paneStripOwnsCaptionCorner, windowCaptionReserve } from '../WindowControls'
+import { RAIL_DIVIDER_TOP_PX } from '../AppRail'
 import { copy } from '../../../../../shared/copy'
 
 // One workspace's pane: the 36px strip (Back · tabs · + · pop out · maximise ·
@@ -100,14 +101,45 @@ function BackGlyph({ className }: { className?: string }) {
 
 type TabMenuState = { x: number; y: number; tabId: string }
 
-// Where the strip and the body stand inside the floating card: the card's
-// inset plus its 1px hairline, so neither paints over the edge. Spelled out in
-// full, never assembled, so Tailwind finds each class in the source.
-const PANE_CARD_INNER_X = 'left-[calc(var(--pane-float-inset)+1px)] right-[calc(var(--pane-float-inset)+1px)]'
-const PANE_CARD_INNER_TOP = 'top-[calc(var(--pane-float-inset)+1px)]'
-const PANE_CARD_INNER_STRIP = 'mx-[calc(var(--pane-float-inset)+1px)] mt-[calc(var(--pane-float-inset)+1px)]'
-const PANE_CARD_INNER_BODY = 'mx-[calc(var(--pane-float-inset)+1px)] mb-[calc(var(--pane-float-inset)+1px)]'
-const PANE_CARD_INNER_BODY_TOP = 'mt-[calc(var(--pane-float-inset)+1px)]'
+// Where the pane stands. Docked beside the chat it JOINS the workspace card
+// (owner ruling 2026-12-05): flush against the card's right edge, on the
+// chat's own ground, behind a hairline, with the shell's card gap against the
+// window's right edge and its foot and its far corners rounded. Maximised it
+// covers the card row and is that card, so it rounds every corner and draws no
+// hairline; floating over a narrow window the column is the card, and clips.
+// Spelled out in full, never assembled, so Tailwind finds each class.
+type PanePlacement = 'joined' | 'maximised' | 'overlay'
+
+const PANE_GROUND: Record<PanePlacement, string> = {
+  joined:
+    'left-0 top-0 right-[var(--shell-card-gap)] bottom-[var(--shell-card-gap)] rounded-r-[var(--shell-card-radius)]',
+  maximised:
+    'left-0 top-0 right-[var(--shell-card-gap)] bottom-[var(--shell-card-gap)] rounded-[var(--shell-card-radius)]',
+  overlay: 'inset-0',
+}
+// The strip over the menu, floating; the hairline keeps its 1px of the column.
+const PANE_STRIP_FLOATING: Record<PanePlacement, string> = {
+  joined: 'left-px right-[var(--shell-card-gap)] top-0',
+  maximised: 'left-0 right-[var(--shell-card-gap)] top-0',
+  overlay: 'inset-x-0 top-0',
+}
+const PANE_STRIP_BAND: Record<PanePlacement, string> = {
+  joined: 'ml-px mr-[var(--shell-card-gap)]',
+  maximised: 'mr-[var(--shell-card-gap)]',
+  overlay: '',
+}
+const PANE_BODY: Record<PanePlacement, string> = {
+  joined: 'ml-px mr-[var(--shell-card-gap)] mb-[var(--shell-card-gap)]',
+  maximised: 'mr-[var(--shell-card-gap)] mb-[var(--shell-card-gap)]',
+  overlay: '',
+}
+// The body's corners: the ground's, below the strip or, with the strip
+// floating over the menu, all of them.
+const PANE_BODY_CORNERS: Record<PanePlacement, { whole: string; foot: string }> = {
+  joined: { whole: 'rounded-r-[var(--shell-card-radius)]', foot: 'rounded-br-[var(--shell-card-radius)]' },
+  maximised: { whole: 'rounded-[var(--shell-card-radius)]', foot: 'rounded-b-[var(--shell-card-radius)]' },
+  overlay: { whole: '', foot: '' },
+}
 
 type WorkspacePaneProps = {
   workspaceId: string
@@ -136,6 +168,7 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
   // Over the menu the strip floats over the list rather than standing above it
   // (below). Over a narrow window the menu has no strip at all.
   const stripFloats = showsMenu && !narrow
+  const placement: PanePlacement = narrow ? 'overlay' : maximised ? 'maximised' : 'joined'
   // What the column is showing: nothing of the strip's while its menu is up,
   // so a retained tab parks and a kept one unmounts, as behind another tab.
   // `activeTabId` stands through the menu: it is where Back returns to.
@@ -293,18 +326,25 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
       {...{ [WORKSPACE_PANE_DATA_ATTRIBUTE]: workspaceId }}
       className="relative flex h-full min-h-0 flex-col"
     >
-      {/* The card: a panel floating beside the chat (2026-11-27), standing in
-          from the window's edges and its top by --pane-float-inset on every
-          side, on the raised surface with a hairline round it, and its strip
-          inside it. The column still takes its width in the row, so the chat
-          reflows beside the card rather than running under it. It is the
-          ground and not the body that draws the edge: the strip and the body
-          stand inside it by the hairline's width, and a terminal or a browser
-          in the body keeps its size. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-[var(--pane-float-inset)] rounded-[var(--shell-card-radius)] border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)]"
-      />
+      {/* The ground: the chat's own (--agent-surface), from the window's top,
+          so docked the pane is the far end of the workspace card rather than a
+          card of its own beside it (PANE_GROUND). The column still takes its
+          width in the row, so the chat reflows beside the pane rather than
+          running under it. */}
+      <div aria-hidden="true" className={`absolute ${PANE_GROUND[placement]} bg-[color:var(--agent-surface)]`} />
+      {/* The seam with the chat: the divider the rail draws beside the
+          sidebar (AppRail), the same 1px of --border-subtle from the same
+          height, so nothing draws a line through the window's top band and the
+          two dividers start level. The strip and the body stand clear of it by
+          its width, so a terminal or a browser never paints over it. */}
+      {placement === 'joined' ? (
+        <div
+          aria-hidden="true"
+          data-pane-divider=""
+          className="pointer-events-none absolute bottom-[var(--shell-card-gap)] left-0 w-px bg-[color:var(--border-subtle)]"
+          style={{ top: RAIL_DIVIDER_TOP_PX }}
+        />
+      ) : null}
       {/* The strip: the pane's one band of chrome, on the header's 36px
           baseline, standing on the card. Its empty run drags the window; the
           tabs and the controls opt out. */}
@@ -323,8 +363,8 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
         data-pane-strip={stripFloats ? 'floating' : 'band'}
         className={`app-drag h-[36px] shrink-0 items-end pl-1.5 pr-1 ${narrow && showsMenu ? 'hidden' : 'flex'} ${
           stripFloats
-            ? `absolute ${PANE_CARD_INNER_X} ${PANE_CARD_INNER_TOP} z-[var(--z-sticky)]`
-            : `relative ${PANE_CARD_INNER_STRIP}`
+            ? `absolute ${PANE_STRIP_FLOATING[placement]} z-[var(--z-sticky)]`
+            : `relative ${PANE_STRIP_BAND[placement]}`
         }`}
         inert={collapsedWithFloatingPlayer}
       >
@@ -453,18 +493,16 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
           }
         />
       </div>
-      {/* The pane's body continues the card under the strip, so only its foot
-          rounds — or, with the strip floating over the menu, the body is the
-          whole card and rounds at every corner, as the ground behind it does. `overflow-hidden` is what clips a terminal or a browser to the
-          corners. The gap toward the workspace card is this card's own margin
-          and reads --shell-card-gap, the same token the sidebar column uses on
-          its other side, so the two gaps in the shell cannot drift apart. It
-          takes the same gap on its RIGHT, against the window edge. */}
+      {/* The pane's body continues the ground under the strip, so only its
+          foot rounds — or, with the strip floating over the menu, the body is
+          the whole pane and takes every corner the ground rounds.
+          `overflow-hidden` is what clips a terminal or a browser to them. Its
+          gaps at the window's right edge and its foot read --shell-card-gap,
+          the token the workspace card's own gaps read, so the frame measures
+          the same all the way round. */}
       <div
-        className={`relative min-h-0 flex-1 overflow-hidden ${PANE_CARD_INNER_BODY} ${
-          stripFloats
-            ? `${PANE_CARD_INNER_BODY_TOP} rounded-[var(--shell-card-radius)]`
-            : 'rounded-b-[var(--shell-card-radius)]'
+        className={`relative min-h-0 flex-1 overflow-hidden ${PANE_BODY[placement]} ${
+          stripFloats ? PANE_BODY_CORNERS[placement].whole : PANE_BODY_CORNERS[placement].foot
         }`}
       >
         {tabs.length > 0 ? (

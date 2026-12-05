@@ -11,15 +11,15 @@ import {
 import { copy } from '../../../../shared/copy'
 
 // The workspace aside: the right-docked, width-consuming column that sits
-// OUTSIDE the rounded workspace card, on the same --bg-app gutter as the
-// workspace sidebar. Chrome only — the width, the drag-to-resize edge, and the
+// OUTSIDE the workspace card's own box, on the window's canvas, the ground the
+// workspace sidebar stands on. Chrome only — the width, the drag-to-resize edge, and the
 // labelled landmark. The workspace pane (pane/WorkspacePaneColumn.tsx) is its
 // tenant since the browser-pane epic. Store-free by design: the caller owns
 // where the width lives, so this renders identically under the app store and
 // under a test harness.
 //
 // It is a side-pane in the design system's sense (components/side-pane): in
-// the document flow, one hairline on its inner edge, no shadow. `collapsed`
+// the document flow, one hairline on its inner edge (its tenant's), no shadow. `collapsed`
 // keeps the column mounted at zero width so a tenant's retained content (a
 // terminal, a browser page) survives the pane closing; `fill` is the
 // expanded variant that takes the whole row and drops the hairline.
@@ -172,11 +172,11 @@ export function WorkspaceAsideColumn({
           : fill
             ? `${CARD_COVER_CLASS} z-[var(--z-pane)]`
             : 'relative h-full',
-        // Inset-card layout: no hairline on the inner edge.
-        // The gap IS the separator and it is the CARD's margin, not this
-        // column's padding (WorkspacePane) — padding here would inset the
-        // pane's 36px tab strip too, and that strip belongs to the window's
-        // top band, which runs full width.
+        // No hairline on the inner edge here: the tenant draws its own seam
+        // (WorkspacePane joins the workspace card behind the rail's divider),
+        // and its gaps are its own margins, not this column's padding —
+        // padding here would inset the pane's 36px tab strip too, and that
+        // strip belongs to the window's top band, which runs full width.
       ].join(' ')}
       // No entrance animation on purpose: animating the width reflows the whole
       // workspace card (terminals included) every frame and reads as lag. The

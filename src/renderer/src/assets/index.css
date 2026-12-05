@@ -251,8 +251,13 @@
      overrides ONLY these to transparent so the OS frost shows through the
      chrome while every other --bg-app consumer stays opaque; the tinted
      material does the same over its opaque gradient on body. Panels inside
-     the workspace card must never paint these tokens. */
-  --bg-canvas: var(--bg-app);
+     the workspace card must never paint these tokens.
+     On a solid window the canvas is the left side's ground (owner ruling
+     2026-12-05): the frame round the cards — the gap beside the sidebar, the
+     band over the card, the gaps at its foot and its right — is the sidebar's
+     grey, so the card's rounded corners read against the colour the sidebar
+     already is, rather than against a strip of a darker one. */
+  --bg-canvas: var(--bg-side-canvas);
   /* Ground for the window's top 36px band — the app rail's traffic-light
      reserve, the sidebar chrome row, the workspace header and the pane's tab
      strip. One token for all four so the band is one continuous piece of
@@ -270,8 +275,9 @@
      from the working area the way the pane does, and the sidebar's card and
      the rail read as one piece of it. The glass and tinted block below hands it
      back to the canvas, so there the left side stays made of the material. The
-     gap between the left side and the workspace card is not painted with it:
-     the rail and the sidebar column leave it to the canvas (bg-clip-content). */
+     gap between the left side and the workspace card is the canvas's: the rail
+     and the sidebar column leave it to the canvas (bg-clip-content), which on a
+     solid window is this same ground (--bg-canvas above). */
   --bg-side-canvas: var(--bg-surface);
   /* The one gap between the shell's three cards — sidebar | workspace | pane.
      ONE token because the two gaps have to measure the same: the eye reads an
@@ -282,14 +288,6 @@
      has, which is all this needs: the frost showing through is the separator,
      not the distance. */
   --shell-card-gap: var(--sem-space-2xs);
-  /* How far the right-hand pane's card stands in from the window's edges and
-     from the top of the window (2026-11-27). The pane is a panel floating
-     beside the chat, a rounded card on a hairline with the window's black
-     showing round it on every side, rather than a column docked full height
-     against the edge. Its column still reserves its width, so the transcript
-     reflows beside it and never runs under it. A step wider than the shell's
-     card gap, because here the black round the card is what says it floats. */
-  --pane-float-inset: var(--sem-space-sm);
   /* And the one radius those cards share — including the per-tabset terminal
      cards inside the workspace card, which are cards of the same family and
      must not round by a different amount. It reads --sem-radius-shell-lg, a
@@ -4286,6 +4284,16 @@ body:has([data-selection-pane]:focus-within)
   overflow: hidden;
 }
 
+/* With the pane open beside it, the card's right edge is not a corner: the pane
+   joins the card there, on the same ground, behind one hairline (WorkspacePane,
+   owner ruling 2026-12-05). So a tab standing at the layout's right edge
+   (`data-layout-end`, WorkspaceLayout) squares its right corners; one further
+   left keeps them beside the splitter's gap. */
+[data-pane-joined] .flexlayout__layout .flexlayout__tab:has(.band-clear[data-layout-end]) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 /* The strips on the layout's top row (WorkspaceLayout marks them) float over
    their card rather than standing above it (owner ruling 2026-11-08), so a chat
    has the whole height of the window to write on. Taken out of the flow, the
@@ -4661,8 +4669,8 @@ body:has([data-selection-pane]:focus-within)
 
 /* The splitter is a GAP, not a rule: at rest it paints nothing, so between two
    terminal cards you see the same material you see between the sidebar, the
-   workspace and the pane — the OS frost under glass, --bg-app on a solid
-   window. Painting nothing rather than a translucent tint is the layering rule
+   workspace and the pane — the OS frost under glass, the sidebar's ground on
+   a solid window. Painting nothing rather than a translucent tint is the layering rule
    (index.css glass block): the body tint is the only tint in the window, and a
    second one here would compound alpha and grey the frost. Its WIDTH is
    --shell-card-gap (`--fl-splitter-size` in the block above), so the gap
