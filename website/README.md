@@ -7,7 +7,8 @@ it.
 - `public/` holds the pages and images, served as static assets.
   - `index.html` is the homepage.
   - `tour.html` is served at `/tour`. It is the page that "See it work" opens.
-  - `styles.css` holds what both pages share.
+  - `styles.css` holds what both pages share. `app-window.css` and
+    `app-window.js` draw the hand-built app window that both pages show.
   - `404.html` is the page for anything that isn't found.
   - `brand/` holds the brand kit's SVGs.
 - `worker.js` answers the download routes. Every other request is served from
