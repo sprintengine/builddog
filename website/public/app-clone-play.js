@@ -30,8 +30,12 @@ function fitClone() {
   win.style.transform = `translate(${pad}px, ${pad}px) scale(${s})`
   phone.style.transform = `translate(${w - pad - 390 * ps}px, ${h - pad - ph}px) scale(${ps})`
 }
-addEventListener('resize', fitClone)
+// The feeds follow their newest line, as a chat scrolled to its end does.
+const follow = () => $$('.ac-follow, .ac-term-screen').forEach((el) => { el.scrollTop = el.scrollHeight })
+
+addEventListener('resize', () => { fitClone(); follow() })
 fitClone()
+document.fonts?.ready.then(follow)
 
 // One row in the chat list is selected: the chat that the scene shows.
 function select(id) {
