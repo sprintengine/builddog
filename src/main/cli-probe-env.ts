@@ -9,9 +9,9 @@
 // the person's environment, so Grok updates there as it is configured to.
 const PROBE_ENV: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   grok: { GROK_DISABLE_AUTOUPDATER: '1' },
-  // Antigravity updates itself the same way. It reads only the string "true"
-  // here; "1" does not turn it off. Its chats set it too (ACP_PROFILES),
-  // since its update would replace the program a chat's child is running.
+  // Antigravity may update itself the same way, and this asks it not to. Its
+  // chats set it too (ACP_PROFILES), since an update would replace the
+  // program that a chat's child is running.
   antigravity: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
 }
 

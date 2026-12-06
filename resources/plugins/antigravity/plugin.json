@@ -72,7 +72,7 @@
     "$comment": "The CLI reference documents no positional prompt; `-i`/`--prompt-interactive` opens the interactive session with a first prompt. It rides as one `--prompt-interactive=<text>` token, so a message that starts with `-` is never read as an option.",
     "mode": "positional-arg",
     "overflow": {
-      "$comment": "A first message too long for the command line is typed in once the TUI is reading. Antigravity updates itself as it starts unless AGY_CLI_DISABLE_AUTO_UPDATE is the string \"true\", and the typed Enter must not land on whatever that shows, so it is set on that launch only.",
+      "$comment": "A first message too long for the command line is typed in once the TUI is reading. Antigravity may update itself as it starts, and the typed Enter must not land on whatever that shows, so AGY_CLI_DISABLE_AUTO_UPDATE=true asks it not to on that launch only.",
       "mode": "input",
       "env": { "AGY_CLI_DISABLE_AUTO_UPDATE": "true" }
     }

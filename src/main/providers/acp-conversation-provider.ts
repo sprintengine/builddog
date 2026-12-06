@@ -293,9 +293,9 @@ export const ACP_PROFILES: AcpProfile[] = [
     authHint: copy.server.acpConversationProvider.antigravitySignIn,
     images: false,
     planMode: false,
-    // Antigravity updates itself as it starts unless this is the string
-    // "true". An update under a chat's running child would replace the
-    // program it is running, and the chat has nowhere to show it.
+    // Asks Antigravity not to update itself as it starts. An update under a
+    // chat's running child would replace the program it is running, and the
+    // chat has nowhere to show it.
     env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
     clientWrites: false,
     // Whether `agy acp` keeps a session it opened in the person's history is
