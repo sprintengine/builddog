@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -513,6 +513,35 @@ test('studio-plugin', async () => {
     await rm(workspace, { recursive: true, force: true })
   }
 
+  async function aSkillsFolderReachedThroughALinkIsNotPruned(): Promise<void> {
+    // A workspace whose `.claude` is a link to the person's dotfiles, and one
+    // whose `.agents/skills` is itself a link. The marked copies they lead to
+    // live outside the workspace, so the prune must not follow either link.
+    const { workspace } = await workspaceAndReporter()
+    const outside = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-outside-'))
+    const plant = async (dir: string): Promise<string> => {
+      await mkdir(dir, { recursive: true })
+      await writeFile(join(dir, 'SKILL.md'), '# studio-ship\n', 'utf8')
+      await writeFile(
+        join(dir, SKILL_PROVENANCE_FILE),
+        JSON.stringify({ sourceId: STUDIO_PLUGIN_SOURCE_ID, skillId: 'studio-ship', commitSha: '1.6.0' }),
+        'utf8',
+      )
+      return dir
+    }
+    const dotfiles = await plant(join(outside, 'dotfiles', 'skills', 'studio-ship'))
+    await symlink(join(outside, 'dotfiles'), join(workspace, SKILL_HARNESS_DIR.claude))
+    const shared = await plant(join(outside, 'shared-skills', 'studio-ship'))
+    await mkdir(join(workspace, SKILL_HARNESS_DIR.agents), { recursive: true })
+    await symlink(join(outside, 'shared-skills'), join(workspace, SKILL_HARNESS_DIR.agents, 'skills'))
+
+    assert.deepEqual(await pruneStudioPluginSkillCopies(workspace), { removed: [], warnings: [] })
+    assert.equal(existsSync(join(dotfiles, 'SKILL.md')), true, 'a linked .claude is not followed')
+    assert.equal(existsSync(join(shared, 'SKILL.md')), true, 'a linked skills folder is not followed')
+    await rm(workspace, { recursive: true, force: true })
+    await rm(outside, { recursive: true, force: true })
+  }
+
   // Once the launch hands Claude Code the plugin directories itself, this
   // workspace must come out of the install with none of this app's Claude wiring
   // in it: no hook in the person's settings, no `enabledPlugins` entry in the
@@ -741,6 +770,7 @@ test('studio-plugin', async () => {
     await aMissingReporterStopsTheInstallBeforeItRegistersAnything()
     await aWorkspaceThatVanishedIsRefusedByName()
     await everySkillCopyThePluginWroteIsPruned()
+    await aSkillsFolderReachedThroughALinkIsNotPruned()
     await aLaunchInjectedWorkspaceKeepsItsClaudeFilesClean()
     await nativeEnablementIsOffAndSaysSo()
     await proseThatNamesATokenSurvivesVerbatim()

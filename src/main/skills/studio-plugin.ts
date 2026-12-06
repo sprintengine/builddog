@@ -63,6 +63,7 @@ import { resolveClaudeConfigDir } from '../claude-config-dir'
 import { withConfigFileLock } from '../config-file-write'
 import { runGitCommand } from '../git-utils'
 import { readSkillProvenance } from './install'
+import { skillDirStaysInRoot } from './skill-dir-containment'
 import { CLAUDE_SETTINGS_RELATIVE_PATH } from './install-plugin'
 import { isRecord } from '../../shared/records'
 
@@ -741,7 +742,8 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
  * (integrations/remove-integrations.ts): deleting it would leave the checkout
  * modified, and it is the project's now. Every harness directory is swept,
  * because the harness set changed between versions and a copy could sit where
- * no install looks now. Never throws: returns the directories removed and a
+ * no install looks now. A skills folder that is reached through a link is
+ * skipped, because what it holds lives outside the workspace. Never throws: returns the directories removed and a
  * warning for each removal that failed.
  */
 export async function pruneStudioPluginSkillCopies(
@@ -753,6 +755,10 @@ export async function pruneStudioPluginSkillCopies(
   if (root === '') return { removed, warnings }
   for (const harnessDir of new Set(Object.values(SKILL_HARNESS_DIR))) {
     const skillsRoot = join(root, harnessDir, 'skills')
+    // A skills folder that is reached through a link, such as a `.claude`
+    // linked to the person's dotfiles, holds skills that live outside this
+    // workspace. Nothing is removed through it.
+    if (!(await skillDirStaysInRoot(root, skillsRoot).catch(() => false))) continue
     const entries = await readdir(skillsRoot, { withFileTypes: true }).catch(() => null)
     for (const entry of entries ?? []) {
       if (!entry.isDirectory()) continue
