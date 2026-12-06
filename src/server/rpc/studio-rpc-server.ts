@@ -66,6 +66,7 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
+  STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
   STUDIO_PROTOCOL_VERSION,
@@ -111,6 +112,7 @@ import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
+import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -239,6 +241,8 @@ export type StudioRpcServerOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The files chats' agents showed. Advertised as `file-views` only when given. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** Sync of the agents' instructions with the paired machines. Advertised as `agent-sync` only when given. */
+  agentSync?: AgentSyncService
   /** The machine's boards, for another device. Advertised as `canvas-boards` only when given. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -372,6 +376,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CHAT_REST_SEEN_CAPABILITY ||
           (options.chatLifecycle !== undefined && options.backend.followed?.settle !== undefined)) &&
         (capability !== STUDIO_FILE_VIEWS_CAPABILITY || options.fileViews !== undefined) &&
+        (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
         (capability !== STUDIO_ARTIFACTS_CAPABILITY || options.artifacts !== undefined) &&
@@ -437,6 +442,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.schedules ? { schedules: options.schedules } : {}),
     ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+    ...(options.agentSync ? { agentSync: options.agentSync } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
     ...(options.updates ? { updates: options.updates } : {}),
     ...(options.modules ? { modules: options.modules } : {}),
@@ -480,6 +486,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.phoneReads ? { phoneReads: options.phoneReads } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
+        ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
@@ -538,6 +545,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.phoneReads ? { phoneReads: options.phoneReads } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
+        ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),

@@ -218,7 +218,7 @@ under the reference) must be empty or absent.
 `id` is kebab-case, at most 63 characters. BuildDog installs an extension under
 `<publisher>.<id>`: the publisher comes from where it was installed from, and
 a folder install is `local`, so a packed copy installed from a folder lands
-in `~/.sprintengine/extensions/local.<id>/`. A development folder loads under
+in `~/.builddog/extensions/local.<id>/`. A development folder loads under
 the same key, `local.<id>`, from where it is. The install key is what
 `studio.moduleId` answers and what storage and approval are keyed by, so never
 change `id` after you release. Ids starting `studio-` or `sprintengine-` install

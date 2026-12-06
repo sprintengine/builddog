@@ -708,6 +708,19 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   })
   subagents.reconcile()
 
+  // Who hears that an agent is about to launch here: a chat's session or a
+  // terminal agent. Told without waiting on them, so no launch is held up.
+  const agentLaunchListeners = new Set<() => void>()
+  const noteAgentLaunch = (): void => {
+    for (const listener of [...agentLaunchListeners]) {
+      try {
+        listener()
+      } catch (error) {
+        console.warn(`[agents] A listener to an agent's launch failed: ${String(error)}`)
+      }
+    }
+  }
+
   // The terminals and their agents run here, in every mode: the ptys, the
   // reporter's listener, the launch service every terminal launch goes
   // through, the control plane and the launch notices. None where this
@@ -732,6 +745,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     setChatIdleThresholdMs: (value) => conversationRuntime.setIdleThresholdMs(value),
     ...(options.terminalHost ? { host: options.terminalHost } : {}),
+    beforeLaunch: noteAgentLaunch,
   })
   // What extensions' workers reach of the terminals here, and which they opened
   // (extension-terminals.ts); a workspace on another machine keeps its own.
@@ -861,7 +875,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       workspaceSyncService.removeWorkspace(workspaceId, 'system')
     },
     persisted: () => workspaceSyncService.flush(),
-    startSession: (input) => conversations.startSession(input),
+    startSession: (input) => {
+      noteAgentLaunch()
+      return conversations.startSession(input)
+    },
     send: (input) => conversations.sendTurn(input),
     commandReceipt: (sessionId, commandId) => conversations.commandReceipt(sessionId, commandId),
     recordProjectUse: (folderPath) => {
@@ -1787,6 +1804,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   }
 
   return {
+    /**
+     * Hear each agent this core is about to launch (a chat's session, a
+     * terminal agent), before it starts. Returns the unsubscriber.
+     */
+    onAgentLaunch(listener: () => void): () => void {
+      agentLaunchListeners.add(listener)
+      return () => void agentLaunchListeners.delete(listener)
+    },
     /** Extensions' agent hooks, bound to the workers by whoever holds them. */
     extensionHooks,
     /** Studio's events, as extensions hear them; bound to the workers by whoever holds them. */

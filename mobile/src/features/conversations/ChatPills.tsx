@@ -23,7 +23,13 @@ import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./conversationListLogic";
 import { ToolKindGlyph } from "./toolGlyphs";
-import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from "./chatPillsLogic";
+import {
+  phonePillAttention,
+  phonePillRow,
+  type PhonePillAgent,
+  type PhonePillFacts,
+  type PhonePillPullRequest,
+} from "./chatPillsLogic";
 
 // The pills above a chat's composer on the phone: what the chat has going on,
 // one pill each, shown only while it has something to say (the desktop's row,
@@ -33,15 +39,27 @@ import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillP
 // it, and a small pill in its place brings it back.
 //
 // After them stands Knowledge, while the chat's project has a knowledge base:
-// its sheet names where it is and nothing else (owner, 2026-12-03). Then MCP,
-// with the count of connected servers, and Skills.
+// its sheet names where it is and nothing else (owner, 2026-12-03). MCP and
+// Skills are quiet buttons beside the composer's "+" (`ChatToolButtons.tsx`,
+// owner, 2026-12-05), as on the desktop. Where a chat has no composer (it is
+// read-only here, or a request stands in its place), MCP comes into the row
+// instead, so that a server that failed still shows, in the warning tone.
+//
+// The row floats over the end of the conversation, as on the desktop. Each
+// pill has an opaque ground, so the messages under it do not show through.
+// A touch beside the pills, between them or in the row's padding reaches the
+// conversation, except while the pills overflow the screen: the row is then a
+// scroll view, which needs the touches in its strip to scroll sideways.
+//
+// A pill is calm, a neutral fill with its hue in the glyph alone and its count
+// in muted ink, until its state needs the person (`phonePillAttention`): then
+// it wears that tone's wash and hairline, and its label says why.
 
 const words = copy.phone.conversations.chatPills;
-const skillWords = copy.panels.agentChat.chatSkills;
-const mcpWords = copy.panels.agentChat.chatMcp;
 // The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
 const desktopWords = copy.panels.agentChat.chatPills;
 const workflowWords = copy.panels.agentChat.workflows;
+const mcpWords = copy.panels.agentChat.chatMcp;
 
 const HUE: Readonly<Record<ChatStatusPillId, keyof ThemeColors>> = {
   agents: "pillAgents",
@@ -98,32 +116,48 @@ function StepMark({ status, color }: { status: "completed" | "in_progress" | "pe
   );
 }
 
-/** A four-pointed spark with a smaller one beside it: the Skills pill's mark, as on the desktop. */
-function SkillsGlyph({ color }: { color: string }) {
-  return (
-    <Svg width={iconSize.sm} height={iconSize.sm} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"
-        stroke={color}
-        strokeWidth={1.9}
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
-        stroke={color}
-        strokeWidth={1.9}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
+/**
+ * A pill's ground and hairline: neutral while calm, and the tone's wash while
+ * its state needs the person, as the desktop's `ChatPill` draws them.
+ */
+function pillGround(
+  colors: ThemeColors,
+  tone: "warn" | "error" | null,
+  pressedOrOpen: boolean,
+): { borderColor: string; backgroundColor: string } {
+  if (!tone)
+    return {
+      borderColor: pressedOrOpen ? colors.borderStrong : colors.borderDefault,
+      backgroundColor: pressedOrOpen ? colors.bgActive : colors.bgHover,
+    };
+  const ink = tone === "warn" ? colors.toneWarn : colors.toneError;
+  return {
+    borderColor: wash(ink, colors.agentSurface, pressedOrOpen ? 0.62 : 0.34),
+    backgroundColor: wash(ink, colors.agentSurface, pressedOrOpen ? 0.22 : 0.11),
+  };
 }
 
-/** The hue at a strength, as the desktop mixes its wash: `#rrggbb` plus alpha. */
-function wash(hex: string, alpha: number): string {
-  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
-  return `${hex}${Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, "0")}`;
+/** The tone's ink, for the count of a pill that needs the person. */
+function toneInk(colors: ThemeColors, tone: "warn" | "error"): string {
+  return tone === "warn" ? colors.toneWarn : colors.toneError;
+}
+
+/**
+ * The hue at a strength over the conversation's paper, as the desktop mixes
+ * its wash, but opaque: the row floats over the messages, and a translucent
+ * wash would let them show through.
+ */
+function wash(hex: string, ground: string, amount: number): string {
+  const six = /^#[0-9a-f]{6}$/iu;
+  if (!six.test(hex) || !six.test(ground)) return hex;
+  const channel = (color: string, at: number) => Number.parseInt(color.slice(at, at + 2), 16);
+  return `#${[1, 3, 5]
+    .map((at) =>
+      Math.round(channel(hex, at) * amount + channel(ground, at) * (1 - amount))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 export type ChatPillsProps = {
@@ -142,15 +176,10 @@ export type ChatPillsProps = {
   /** Where the chat's knowledge base is, as a person reads it: the Knowledge pill shows while there is one. */
   knowledge?: string | null;
   /**
-   * The Skills pill at the row's end, where this phone may put a skill in the
-   * box: its count once known, and what opens its sheet (held by the screen).
+   * The chat's MCP servers, for a chat with no composer to put the MCP
+   * button beside: the row carries it then, and it opens the same sheet.
    */
-  skills?: { count: number | null; onOpen: () => void } | null;
-  /**
-   * The MCP pill, while the chat's agent has any MCP server: how many are
-   * connected, of how many, and what opens its sheet (held by the screen).
-   */
-  mcp?: { connected: number; total: number; known: boolean; onOpen: () => void } | null;
+  mcp?: McpPillProps | null;
 };
 
 export function ChatPills({
@@ -163,42 +192,54 @@ export function ChatPills({
   onStopBackground,
   scheduledRows,
   knowledge = null,
-  skills,
-  mcp,
+  mcp = null,
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [openId, setOpen] = useState<ChatStatusPillId | "knowledge" | null>(null);
+  // The room the row has, and the width its pills want. While they fit, the
+  // row is a plain row that lets a touch in its padding or between its pills
+  // reach the conversation. Only once they overflow is it a scroll view,
+  // which has to take every touch in its strip so that it can scroll sideways.
+  const [roomWidth, setRoomWidth] = useState(0);
+  const [pillsWidth, setPillsWidth] = useState(0);
+  const overflows = roomWidth > 0 && pillsWidth > roomWidth + 0.5;
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
     openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
-  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills), mcp: Boolean(mcp) });
+  const row = phonePillRow(facts, { knowledge, mcp: mcp !== null });
   if (!row.draws) return null;
 
-  if (!shown)
+  if (!shown) {
+    // A hidden pill that needs the person still shows, in its tone and words.
+    const needs = [
+      ...facts.order.map((id) => phonePillAttention(id, facts)).filter((attention) => attention !== null),
+      ...(mcp && mcp.needing > 0 ? [{ tone: "warn" as const, why: words.mcpNeedsAttention(mcp.needing) }] : []),
+    ];
+    const tone = needs.some((attention) => attention.tone === "error") ? "error" : needs.length > 0 ? "warn" : null;
     return (
-      <View style={styles.row}>
+      <View pointerEvents="box-none" style={[styles.row, styles.hug]}>
         <Pressable
-          accessibilityLabel={words.showPills}
+          accessibilityLabel={
+            needs.length > 0
+              ? desktopWords.needsYou(words.showPills, needs.map((attention) => attention.why).join(", "))
+              : words.showPills
+          }
           accessibilityRole="button"
           hitSlop={space.sm}
           onPress={() => onShownChange(true)}
-          style={({ pressed }) => [
-            styles.pill,
-            styles.showPill,
-            {
-              borderColor: wash(colors.pillAgents, 0.34),
-              backgroundColor: wash(colors.pillAgents, pressed ? 0.19 : 0.11),
-            },
-          ]}
+          style={({ pressed }) => [styles.pill, styles.showPill, pillGround(colors, tone, pressed)]}
         >
           <ChevronIcon direction="up" size={iconSize.xs} tone="textMuted" />
           {row.hiddenCount !== null ? (
-            <Text style={[styles.count, { color: colors.pillAgents }]}>{row.hiddenCount}</Text>
+            <Text style={[styles.count, { color: tone ? toneInk(colors, tone) : colors.textMuted }]}>
+              {row.hiddenCount}
+            </Text>
           ) : null}
         </Pressable>
       </View>
     );
+  }
 
   const face = (id: ChatStatusPillId): { glyph: ReactNode; text: string; count?: string; label: string } => {
     const ink = colors[HUE[id]];
@@ -278,102 +319,81 @@ export function ChatPills({
     }
   };
 
+  const pills = (
+    <>
+      {facts.order.map((id) => {
+        const { glyph, text, count, label } = face(id);
+        const attention = phonePillAttention(id, facts);
+        const tone = attention?.tone ?? null;
+        return (
+          <Pressable
+            key={id}
+            accessibilityLabel={attention ? desktopWords.needsYou(label, attention.why) : label}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open === id }}
+            onPress={() => {
+              // The Workflow pill goes to the board, a screen of its own.
+              if (id === "workflow") {
+                if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId);
+              } else setOpen(id);
+            }}
+            style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed || open === id)]}
+          >
+            {glyph}
+            <Text style={styles.pillText}>{text}</Text>
+            {count ? (
+              <Text style={[styles.count, { color: tone ? toneInk(colors, tone) : colors.textMuted }]}>{count}</Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
+      {knowledge ? (
+        <Pressable
+          accessibilityLabel={desktopWords.knowledgePill(knowledge)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open === "knowledge" }}
+          onPress={() => setOpen("knowledge")}
+          style={({ pressed }) => [styles.pill, pillGround(colors, null, pressed || open === "knowledge")]}
+        >
+          <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
+          <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
+        </Pressable>
+      ) : null}
+      {mcp ? <McpPill {...mcp} /> : null}
+      <MinimiseButton filled label={words.hide} onPress={() => onShownChange(false)} />
+    </>
+  );
   const sheetTitle = open === "knowledge" ? desktopWords.knowledgeBase : open ? face(open).label : "";
   return (
     <>
-      <ScrollView
-        accessibilityLabel={words.rowLabel}
-        contentContainerStyle={styles.row}
-        horizontal
-        keyboardShouldPersistTaps="handled"
-        showsHorizontalScrollIndicator={false}
+      <View
+        pointerEvents="box-none"
+        style={styles.room}
+        onLayout={(event) => setRoomWidth(event.nativeEvent.layout.width)}
       >
-        {facts.order.map((id) => {
-          const ink = colors[HUE[id]];
-          const { glyph, text, count, label } = face(id);
-          return (
-            <Pressable
-              key={id}
-              accessibilityLabel={label}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: open === id }}
-              onPress={() => {
-                // The Workflow pill goes to the board, a screen of its own.
-                if (id === "workflow") {
-                  if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId);
-                } else setOpen(id);
-              }}
-              style={({ pressed }) => [
-                styles.pill,
-                { borderColor: wash(ink, 0.34), backgroundColor: wash(ink, pressed || open === id ? 0.22 : 0.11) },
-              ]}
-            >
-              {glyph}
-              <Text style={styles.pillText}>{text}</Text>
-              {count ? <Text style={[styles.count, { color: ink }]}>{count}</Text> : null}
-            </Pressable>
-          );
-        })}
-        {knowledge ? (
-          <Pressable
-            accessibilityLabel={desktopWords.knowledgePill(knowledge)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open === "knowledge" }}
-            onPress={() => setOpen("knowledge")}
-            style={({ pressed }) => [
-              styles.pill,
-              {
-                borderColor: wash(colors.pillKnowledge, 0.34),
-                backgroundColor: wash(colors.pillKnowledge, pressed || open === "knowledge" ? 0.22 : 0.11),
-              },
-            ]}
+        {overflows ? (
+          <ScrollView
+            accessibilityLabel={words.rowLabel}
+            contentContainerStyle={styles.row}
+            style={styles.scroller}
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            onContentSizeChange={(width) => setPillsWidth(width)}
           >
-            <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
-            <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
-          </Pressable>
-        ) : null}
-        {mcp ? (
-          <Pressable
-            accessibilityLabel={mcp.known ? mcpWords.pill(mcp.connected, mcp.total) : mcpWords.pillServers(mcp.total)}
-            accessibilityRole="button"
-            onPress={mcp.onOpen}
-            style={({ pressed }) => [
-              styles.pill,
-              {
-                borderColor: wash(colors.pillMcp, 0.34),
-                backgroundColor: wash(colors.pillMcp, pressed ? 0.22 : 0.11),
-              },
-            ]}
+            {pills}
+          </ScrollView>
+        ) : (
+          <View
+            accessibilityLabel={words.rowLabel}
+            pointerEvents="box-none"
+            style={[styles.row, styles.unshrunk]}
+            onLayout={(event) => setPillsWidth(event.nativeEvent.layout.width)}
           >
-            <ToolKindGlyph kind="mcp" color={colors.pillMcp} size={iconSize.sm} />
-            <Text style={styles.pillText}>{mcpWords.mcp}</Text>
-            {mcp.known && mcp.connected > 0 ? (
-              <Text style={[styles.count, { color: colors.pillMcp }]}>{String(mcp.connected)}</Text>
-            ) : null}
-          </Pressable>
-        ) : null}
-        {skills ? (
-          <Pressable
-            accessibilityLabel={skillWords.pill(skills.count)}
-            accessibilityRole="button"
-            onPress={skills.onOpen}
-            style={({ pressed }) => [
-              styles.pill,
-              {
-                borderColor: wash(colors.pillSkills, 0.34),
-                backgroundColor: wash(colors.pillSkills, pressed ? 0.22 : 0.11),
-              },
-            ]}
-          >
-            <SkillsGlyph color={colors.pillSkills} />
-            <Text style={styles.pillText}>{skillWords.skills}</Text>
-            {skills.count !== null ? (
-              <Text style={[styles.count, { color: colors.pillSkills }]}>{String(skills.count)}</Text>
-            ) : null}
-          </Pressable>
-        ) : null}
-        <MinimiseButton label={words.hide} onPress={() => onShownChange(false)} />
-      </ScrollView>
+            {pills}
+          </View>
+        )}
+      </View>
       <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={sheetTitle}>
         {open === "agents"
           ? facts.agents.map((agent) => (
@@ -501,6 +521,29 @@ export function ChatPills({
   );
 }
 
+type McpPillProps = { connected: number; total: number; known: boolean; needing: number; onOpen: () => void };
+
+/** MCP as a pill, for a chat with no composer: it opens the MCP sheet, and wears the warning tone while a server needs the person. */
+function McpPill({ connected, total, known, needing, onOpen }: McpPillProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const tone = needing > 0 ? "warn" : null;
+  const ink = tone ? toneInk(colors, tone) : colors.textMuted;
+  const name = known ? mcpWords.pill(connected, total) : mcpWords.pillServers(total);
+  return (
+    <Pressable
+      accessibilityLabel={tone ? mcpWords.withNeedsAction(name, needing) : name}
+      accessibilityRole="button"
+      onPress={onOpen}
+      style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed)]}
+    >
+      <ToolKindGlyph kind="mcp" color={ink} size={iconSize.sm} />
+      <Text style={styles.pillText}>{mcpWords.mcp}</Text>
+      {known && connected > 0 ? <Text style={[styles.count, { color: ink }]}>{String(connected)}</Text> : null}
+    </Pressable>
+  );
+}
+
 function createStyles(theme: Theme) {
   const { colors } = theme;
   return StyleSheet.create({
@@ -511,6 +554,15 @@ function createStyles(theme: Theme) {
       paddingHorizontal: space.lg,
       paddingBottom: space.sm,
     },
+    // The hidden row's one pill is only as wide as itself, so that a touch
+    // beside it reaches the conversation under the row.
+    hug: { alignSelf: "flex-start" },
+    // The width that the row has across the screen. Its empty part takes no touch.
+    room: { flexDirection: "row" },
+    // While the pills fit, the row keeps their full width, so that its measure
+    // is what they want rather than what the screen leaves them.
+    unshrunk: { flexShrink: 0 },
+    scroller: { flex: 1 },
     pill: {
       flexDirection: "row",
       alignItems: "center",

@@ -13,7 +13,7 @@ import type { SqlParams } from './sqlite'
 //
 // A log is named by its chat's path in the project's store:
 // `<store>/<chat>/<agent>`, the store being the project's
-// (`~/.sprintengine/workspaces/<store>/conversations/<chat>/<agent>.jsonl`).
+// (`~/.builddog/workspaces/<store>/conversations/<chat>/<agent>.jsonl`).
 // No file is written there; the name keeps a log beside its chat's other
 // files. A chat moved to another project has its rows renamed with it
 // (`moveChatLogs`).

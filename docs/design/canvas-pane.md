@@ -485,7 +485,7 @@ project's working tree unless the person puts it there.
 - **Store.** `<userData>/canvas/<project key>/<name>.excalidraw`, resolved in
   main by `canvasBoardStoreDir` (`src/main/canvas/canvas-board-store.ts`) and
   injected into the service as `resolveBoardStore`. The agent-integration copy
-  already lives under `userData`, and nothing under `~/.sprintengine` is keyed
+  already lives under `userData`, and nothing under `~/.builddog` is keyed
   per project, so the store sits beside it. The project key is
   `deriveWorkspaceId(workspaceRoot)` — the one-way hash of the resolved project
   folder that the app already uses as a stable, path-free project key — so the

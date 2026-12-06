@@ -34,7 +34,7 @@ npm run check        # typecheck, tests, then sprintengine-extension check — r
 npm test             # test/*.test.ts with node --test, TypeScript loaded as BuildDog loads it
 npm run validate     # extension.json as BuildDog reads it
 npm run pack         # the folder to publish
-npm run keygen       # once: a signing key in ~/.sprintengine/keys/{{id}}.key (never in this repo)
+npm run keygen       # once: a signing key in ~/.builddog/keys/{{id}}.key (never in this repo)
 npx sprintengine-extension add main|mcp|settings|door   # add a part: files, test, contributions, permissions
 ```
 

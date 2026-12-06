@@ -16,6 +16,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 // (utils/monacoRuntime.ts), so these bodies arrive to an editor already there.
 const DiffViewerWindow = lazy(() => import('./DiffViewerWindow'))
 const CheckpointDiffWindow = lazy(() => import('./CheckpointDiffWindow'))
+const AgentSyncDiffWindow = lazy(() => import('./AgentSyncDiffWindow'))
 const ExternalEditorWindow = lazy(() => import('./ExternalEditorWindow'))
 const PanePopOutWindow = lazy(() => import('../workspace/pane/popout/PanePopOutWindow'))
 
@@ -134,6 +135,13 @@ export default function AuxWindowApp() {
       return (
         <Suspense fallback={<AuxLoading />}>
           <CheckpointDiffWindow request={params.checkpoint} />
+        </Suspense>
+      )
+    // An agent instructions update from a paired machine, opened from Settings.
+    if (params.agentSync)
+      return (
+        <Suspense fallback={<AuxLoading />}>
+          <AgentSyncDiffWindow request={params.agentSync} />
         </Suspense>
       )
     const focusKind = params.scope === 'staged' ? 'staged' : params.scope === 'unstaged' ? 'unstaged' : null

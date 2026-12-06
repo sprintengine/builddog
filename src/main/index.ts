@@ -1,7 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, safeStorage, shell } from 'electron'
 import { EXTENSION_FRAME_SCHEME_PRIVILEGES } from './extension-frames/extension-frame-shell'
 import { installStudioPlatform } from '../server/platform/platform'
-import { claimAppInstance, configureDevUserData } from './app-instance'
+import { claimAppInstance, pinnedUserDataDir } from './app-instance'
+import { dataFolderMoveLines, settleDataFoldersAtStart } from './data-folders/data-folders-at-start'
+import { writeDiagnosticLog } from './diagnostics-service'
 import { createElectronPlatform } from './platform/electron-platform'
 import { prepareDataFolderAtStart, refuseStartOverDataFolder } from './data-folder-set-aside'
 import { attachStartupTimeline } from './startup-timeline'
@@ -58,8 +60,12 @@ guardIpcSenders(
 attachStartupTimeline(ipcMain)
 
 // Before the lock: Electron keys it on the userData directory, so a dev build
-// pinned to its own profile must have moved there first.
-configureDevUserData(app)
+// pinned to its own profile must have moved there first. The app's folders
+// move from their old names to BuildDog's before anything opens a file in
+// them, and userData (with a pinned profile's logs) is pointed at the folder
+// that the move settled on (data-folders/data-folders-at-start.ts). What moved
+// is logged once the app is past the lock.
+const dataFolderMoves = settleDataFoldersAtStart(app, { pinnedUserData: pinnedUserDataDir(app) })
 
 // What the server-bound code takes from Electron (paths, the secret cipher,
 // window broadcasts, OS notifications, the app version), installed before
@@ -85,6 +91,7 @@ if (!claimAppInstance(app)) {
     .then(({ runHeadlessRemoval }) => runHeadlessRemoval(app))
     .catch(() => app.exit(3))
 } else {
+  logDataFolderMoves()
   // Before anything the app builds reads `userData`: a folder an older build
   // wrote is set aside, and the app starts on an empty one (data-folder-set-aside.ts).
   // One that could not be, or that a newer build wrote, refuses the start.
@@ -97,6 +104,27 @@ if (!claimAppInstance(app)) {
       exit: (code) => app.exit(code),
     })
   else startApp()
+}
+
+/**
+ * What the start's folder moves did, logged once the app is ready and its logs
+ * folder is settled. It is logged before the data folder is checked, so a
+ * start that is refused over its data folder still says what moved.
+ */
+function logDataFolderMoves(): void {
+  const moveLines = dataFolderMoveLines(dataFolderMoves)
+  if (moveLines.length === 0) return
+  void app.whenReady().then(() => {
+    for (const line of moveLines) {
+      ;(line.warning ? console.warn : console.info)(`[data-folders] ${line.text}`)
+      void writeDiagnosticLog({
+        level: line.warning ? 'warning' : 'info',
+        source: 'workspace',
+        title: 'Data folder',
+        message: line.text,
+      })
+    }
+  })
 }
 
 /** The app proper, on a data folder in this build's format. */

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- `studioDataDir` finds BuildDog's data folder: `BuildDog` on macOS and
+  Windows, `builddog` on Linux, or `sprintengine-studio` on a machine whose
+  BuildDog has not moved its folder to the new name yet. It used to answer
+  `SprintEngine Studio`, a folder the app never kept its data in, so
+  `discoverStudio` found nothing unless it was given `dataDir`.
+
 ### Changed
 
 - The client (`connect`, the conversation handles, client tools and

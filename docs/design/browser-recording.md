@@ -16,7 +16,7 @@ Two tools in the desktop's `browser` toolset:
 
 A recording is the tab as the person sees it: the same guest the agent drives,
 not a headless copy. It lands in the project's store in the person's home, at
-`~/.sprintengine/workspaces/<project>/browser/recordings/recording-<host>-<stamp>.webm`
+`~/.builddog/workspaces/<project>/browser/recordings/recording-<host>-<stamp>.webm`
 (`src/main/workspace-store.ts`), never in the project's folder. A chat in a
 worktree (every New chat leases one from the worktree pool) records into the
 same store as the checkout it was cut from: a pool slot is reused by the next
@@ -241,7 +241,7 @@ thing to grant an agent, and is left out:
    chat ask the agent to record it while it clicks through something
    (`browser.record_start`, a few `browser.click`s, `browser.record_stop`).
 2. The toolbar shows **Recording** with a clock while it runs; the answer to
-   the stop names `~/.sprintengine/workspaces/<project>/browser/recordings/….webm`. Open the file:
+   the stop names `~/.builddog/workspaces/<project>/browser/recordings/….webm`. Open the file:
    it plays, shows its length, seeks, and the agent's cursor and click rings
    are in it.
 3. Start one and press the toolbar's Stop: the agent's `browser.record_stop`

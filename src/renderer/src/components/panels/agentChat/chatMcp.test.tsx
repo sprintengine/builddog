@@ -11,7 +11,14 @@ vi.mock('../../../studio/agentSkills', () => ({ agentSkillsApi: { agentCapabilit
 vi.mock('../../../studio/environmentDiscovery', () => ({ environmentWorkspaceExtensions: extensions }))
 
 import { ChatPillsRow, useChatPillFacts, type ChatPillsInput } from './chatPills'
-import { ChatMcpCard, mcpServerActionFor, useChatMcpServers, type ChatMcpPill, type ChatMcpServers } from './chatMcp'
+import {
+  ChatMcpCard,
+  McpComposerButton,
+  mcpServerActionFor,
+  useChatMcpServers,
+  type ChatMcpPill,
+  type ChatMcpServers,
+} from './chatMcp'
 import type { ChatSkillEntry } from './chatSkills'
 
 let root: Root
@@ -81,54 +88,116 @@ const QUIET: ChatPillsInput = {
   scheduled: null,
 }
 
-function Row({ mcp }: { mcp: ChatMcpPill | null }) {
-  const facts = useChatPillFacts(QUIET)
-  return <ChatPillsRow facts={facts} onHide={() => undefined} mcp={mcp} />
+function Button({ mcp }: { mcp: ChatMcpPill }) {
+  return <McpComposerButton pill={mcp} />
 }
 
-test('the pill counts only the connected servers and names none waiting on a sign-in', () => {
+const button = () => host.querySelector<HTMLButtonElement>('[data-chat-mcp-button]')
+
+test('the button beside the "+" counts only the connected servers, and warns while one failed or waits on a sign-in', () => {
   const onToggle = vi.fn()
-  act(() => root.render(<Row mcp={{ servers: SERVERS, reported: true, open: false, cardId: 'mcp-card', onToggle }} />))
-  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
-  expect(pill.getAttribute('aria-label')).toBe('MCP, 2 servers connected')
-  expect(pill.textContent).toBe('MCP2')
-  act(() => pill.click())
+  act(() =>
+    root.render(<Button mcp={{ servers: SERVERS, reported: true, open: false, cardId: 'mcp-card', onToggle }} />),
+  )
+  // Of the four, one failed and one waits on a sign-in: neither is counted
+  // or named, but the button says that they need attention, in its tone and
+  // in words.
+  expect(button()!.getAttribute('aria-label')).toBe('MCP, 2 servers connected, 2 need attention')
+  expect(button()!.textContent).toBe('MCP2')
+  expect(button()!.dataset.attention).toBe('warn')
+  act(() => button()!.click())
   expect(onToggle).toHaveBeenCalledTimes(1)
 })
 
-test('with no server connected the pill shows no count, and with no server at all there is no pill', () => {
-  act(() =>
-    root.render(
-      <Row mcp={{ servers: [SERVERS[1]], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
-    ),
-  )
-  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
-  expect(pill.textContent).toBe('MCP')
-  expect(pill.getAttribute('aria-label')).toBe('MCP, 1 server, none connected')
-  act(() =>
-    root.render(<Row mcp={{ servers: [], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />),
-  )
-  expect(host.querySelector('[data-chat-pills]')).toBeNull()
+test('the warning button deepens its wash under the pointer and while its card is open', () => {
+  const mcp = { servers: SERVERS, reported: true, cardId: 'mcp-card', onToggle: () => undefined }
+  act(() => root.render(<Button mcp={{ ...mcp, open: false }} />))
+  expect(button()!.className).toContain('bg-[color:var(--tone-warn-soft)]')
+  expect(button()!.className).toContain('hover:bg-[color:var(--tool-warn-deep)]')
+  act(() => root.render(<Button mcp={{ ...mcp, open: true }} />))
+  expect(button()!.className).toContain('bg-[color:var(--tool-warn-deep)]')
+  expect(button()!.className).not.toContain('bg-[color:var(--tone-warn-soft)]')
 })
 
-test('until a server’s state is known, or for an agent that never says, the pill names the servers and counts nothing', () => {
+test('with every server connected the button is quiet grey', () => {
+  const connected = SERVERS.filter((server) => server.status === 'connected')
+  act(() =>
+    root.render(
+      <Button mcp={{ servers: connected, reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
+  expect(button()!.getAttribute('aria-label')).toBe('MCP, 2 servers connected')
+  expect(button()!.dataset.attention).toBeUndefined()
+  expect(button()!.className).toContain('text-[color:var(--text-muted)]')
+})
+
+test('with no server connected the button shows no count, and with no server at all there is no button', () => {
+  act(() =>
+    root.render(
+      <Button mcp={{ servers: [SERVERS[1]], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
+  expect(button()!.textContent).toBe('MCP')
+  expect(button()!.getAttribute('aria-label')).toBe('MCP, 1 server, none connected, 1 needs attention')
+  act(() =>
+    root.render(<Button mcp={{ servers: [], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />),
+  )
+  expect(button()).toBeNull()
+})
+
+test('until a server’s state is known, or for an agent that never says, the button names the servers and counts nothing', () => {
   const unreported = [{ id: 'linear', transport: 'http', scope: 'user' }] as AgentMcpServer[]
   act(() =>
     root.render(
-      <Row mcp={{ servers: unreported, reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+      <Button mcp={{ servers: unreported, reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
     ),
   )
-  let pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
-  expect(pill.getAttribute('aria-label')).toBe('MCP, 1 server')
-  expect(pill.textContent).toBe('MCP')
+  expect(button()!.getAttribute('aria-label')).toBe('MCP, 1 server')
+  expect(button()!.textContent).toBe('MCP')
   act(() =>
     root.render(
-      <Row mcp={{ servers: SERVERS, reported: false, open: false, cardId: 'c', onToggle: () => undefined }} />,
+      <Button mcp={{ servers: SERVERS, reported: false, open: false, cardId: 'c', onToggle: () => undefined }} />,
     ),
   )
-  pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
-  expect(pill.getAttribute('aria-label')).toBe('MCP, 4 servers')
-  expect(pill.textContent).toBe('MCP')
+  // What the agent never reported cannot be said to need attention.
+  expect(button()!.getAttribute('aria-label')).toBe('MCP, 4 servers')
+  expect(button()!.textContent).toBe('MCP')
+  expect(button()!.dataset.attention).toBeUndefined()
+})
+
+test('clicking the MCP button while its card is up closes the card, and it stays closed', () => {
+  function Both() {
+    const [open, setOpen] = React.useState(true)
+    return (
+      <>
+        <McpComposerButton
+          pill={{ servers: SERVERS, reported: true, open, cardId: 'mcp-card', onToggle: () => setOpen((was) => !was) }}
+        />
+        {open ? (
+          <ChatMcpCard servers={SERVERS} reported loading={false} skills={SKILLS} onClose={() => setOpen(false)} />
+        ) : null}
+      </>
+    )
+  }
+  act(() => root.render(<Both />))
+  expect(host.querySelector('[data-chat-pill-card]')).not.toBeNull()
+  // A real press: the mousedown first, then the click.
+  act(() => {
+    button()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    button()!.click()
+  })
+  expect(host.querySelector('[data-chat-pill-card]')).toBeNull()
+  expect(button()!.getAttribute('aria-expanded')).toBe('false')
+})
+
+test('the pills row no longer carries MCP', () => {
+  function Row() {
+    const facts = useChatPillFacts(QUIET)
+    return <ChatPillsRow facts={facts} onHide={() => undefined} knowledge="docs/" />
+  }
+  act(() => root.render(<Row />))
+  expect(host.querySelector('[data-chat-pills]')).not.toBeNull()
+  expect(host.querySelector('[data-chat-pill="mcp"]')).toBeNull()
 })
 
 function card(props: Partial<React.ComponentProps<typeof ChatMcpCard>> = {}) {

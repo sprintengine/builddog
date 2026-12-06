@@ -14,12 +14,12 @@
 // none of them: the copy lives here, the flag applies to that one session, and
 // a CLI started any other way sees nothing.
 //
-// What the directory holds, and why here rather than `~/.sprintengine`. One
+// What the directory holds, and why here rather than `~/.builddog`. One
 // materialised copy of the bundled marketplace per PLUGIN VERSION, under this
 // profile's userData directory. Two of the values substituted into it — the
 // node binary that runs the MCP bridge, and the bridge script itself — belong
 // to the build that wrote them, so the copy cannot be shared across builds; a
-// dev build (whose userData is its own `sprintengine-dev-<port>` directory) and a
+// dev build (whose userData is its own `builddog-dev-<port>` directory) and a
 // packaged build therefore never overwrite each other's, which is exactly the
 // collision the shared workspace file had.
 //

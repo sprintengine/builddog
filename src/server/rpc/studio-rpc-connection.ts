@@ -77,6 +77,7 @@ import type { StudioPhoneReads } from '../backlog/backlog-domain'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
+import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -213,6 +214,8 @@ export type StudioRpcConnectionOptions = {
   /** The projects' backlogs: the `backlog.changed` stream. */
   phoneReads?: StudioPhoneReads
   agentSkills?: StudioAgentSkills
+  /** Sync of the agents' instructions: the `agentSync.changed` stream. */
+  agentSync?: Pick<AgentSyncService, 'onChanged'>
   /** The scheduled agents: the `schedules.changed` stream. */
   schedules?: StudioSchedulesDomain
   /** The machine's boards: the `canvas.board` and `canvas.openRequests` streams. */
@@ -1713,6 +1716,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'cliVersions.changed': (id) =>
       subscribeFeed(id, 'cliVersions.changed', options.runtimes?.onAdvisoriesChanged ?? null),
     'cliModels.changed': (id) => subscribeFeed(id, 'cliModels.changed', options.agentSettings?.onModelsChanged ?? null),
+    'agentSync.changed': (id) => subscribeFeed(id, 'agentSync.changed', options.agentSync?.onChanged ?? null),
     'launchSettings.changed': (id) =>
       subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),
     'areaSkills.changed': (id) =>

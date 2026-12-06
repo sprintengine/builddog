@@ -13,6 +13,7 @@ import {
   workspaceStoreRoot,
   workspaceStoresRoot,
 } from './workspace-store'
+import { forgetStudioHomes, noteDistributionHomeDirName } from './studio-home'
 
 const made: string[] = []
 let home = ''
@@ -51,7 +52,7 @@ test('a project keeps its store in the home folder, named for it and keyed by it
   const store = workspaceStoreRoot(project)
   assert.equal(storeRootContaining(store), store)
   assert.match(store.slice(workspaceStoresRoot(home).length + 1), /^my-project-[0-9a-f]{16}$/u)
-  assert.ok(store.startsWith(join(home, '.sprintengine', 'workspaces')))
+  assert.ok(store.startsWith(join(home, '.builddog', 'workspaces')))
   // The same folder however it is spelled: a trailing separator, a link to it.
   assert.equal(workspaceStoreRoot(`${project}/`), store)
   const alias = join(folder(), 'alias')
@@ -90,7 +91,7 @@ test('a submodule, whose git directory has no common one, is a project of its ow
 })
 
 test('the chats started without a project share the one store of the "No project" root', () => {
-  const chats = join(home, '.sprintengine', 'chats')
+  const chats = join(home, '.builddog', 'chats')
   mkdirSync(join(chats, '2026-10-16-tidy-the-photos-3f9a2c1d'), { recursive: true })
   mkdirSync(join(chats, '2026-10-16-convert-pngs-8b7e6d5c'), { recursive: true })
   assert.equal(
@@ -133,4 +134,25 @@ test('a conversation file in the store is confined to the store; any other to th
   // Another project's store is not this one's to reach.
   const other = workspaceStoreRoot(folder())
   assert.equal(await conversationConfinementRoot(project, join(other, 'conversations', 'x.jsonl')), project)
+})
+
+test("a distribution's store follows the folder name its server reports, even after a resolve made before", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  try {
+    // Forward slashes, so the path reads as absolute wherever the suite runs.
+    const project = '//wsl.localhost/Debian/home/dev/acme'
+    const before = workspaceStoreRoot(project)
+    assert.match(
+      before,
+      /[\\/]home[\\/]dev[\\/]\.sprintengine[\\/]workspaces[\\/]acme-/u,
+      'the old name until the server says',
+    )
+    noteDistributionHomeDirName('Debian', '.builddog')
+    const after = workspaceStoreRoot(project)
+    assert.match(after, /[\\/]home[\\/]dev[\\/]\.builddog[\\/]workspaces[\\/]acme-/u)
+  } finally {
+    if (platform) Object.defineProperty(process, 'platform', platform)
+    forgetStudioHomes()
+  }
 })

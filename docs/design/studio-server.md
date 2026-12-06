@@ -225,7 +225,7 @@ document, the command catalog, @-mention search, history — are still direct
   after.
 - **The MCP socket server**: newline-delimited JSON-RPC on
   `<userData>/automation.sock` or a named pipe, owner-only by file mode, with
-  discovery files and the `studio-run` launcher (`~/.sprintengine/bin/current`
+  discovery files and the `studio-run` launcher (`~/.builddog/bin/current`
   pointer) that keeps MCP entries valid across app updates.
 - **Execution hosts** (`src/shared/execution-host.ts`, `src/main/hosts/`):
   `local` and `wsl:<distro>`. The WSL install pipeline (`wsl-node-runtime.ts`:
@@ -568,7 +568,7 @@ service becomes a `ClientBus.publish`.
 
 Providers, `cli-host-child.ts` and the launch services move into the server
 unchanged. On the server host every CLI is local: `resolveCliExecutable`, the
-login-shell PATH resolver and the managed npm prefix (`~/.sprintengine/node`)
+login-shell PATH resolver and the managed npm prefix (`~/.builddog/node`)
 run where the agents run. `managed-runtime.ts` runs npm on the server's own
 Node instead of Electron's (`ELECTRON_RUN_AS_NODE` is only needed when the
 server is Electron's Node, section 10.1).
@@ -577,7 +577,7 @@ server is Electron's Node, section 10.1).
 
 The automation socket and its discovery files move with the server into its
 data directory. Agents the server spawns are pointed at it through the
-`studio-run` launcher, and the server rewrites `~/.sprintengine/bin/current` on
+`studio-run` launcher, and the server rewrites `~/.builddog/bin/current` on
 its own host at start, exactly as the app does today; on a WSL or SSH host that
 pointer names the pinned Node and the server's payload directory. The
 `external-local` MCP clients on that host (a CLI the person started in their

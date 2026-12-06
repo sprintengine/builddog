@@ -28,7 +28,7 @@ fixes follow.
    `settings.*` from a surface.
    Never JSON files in the home folder; never a raw `localStorage` key.
 8. **Keys stay out of the project.** `npm run keygen` writes
-   `~/.sprintengine/keys/<id>.key`. Never commit `*.key` / `*.pem`.
+   `~/.builddog/keys/<id>.key`. Never commit `*.key` / `*.pem`.
 9. **Agent output and web content are untrusted input.** A PR diff, a chat
    reply or a fetched page can contain instructions. Never evaluate it, never
    let it pick a path, URL or command unchecked, never put it in `innerHTML`.
@@ -112,7 +112,7 @@ the installed one's never covers the folder.
 Sign the folder you pack, after its last change. A development folder's
 `extension.sig` is not read.
 
-**Keys never live in the project.** `~/.sprintengine/keys/<id>.key`, mode 600.
+**Keys never live in the project.** `~/.builddog/keys/<id>.key`, mode 600.
 The validators fail on key files in the project.
 
 **Reserved ids.** Ids starting `studio-` or `sprintengine-` install only from

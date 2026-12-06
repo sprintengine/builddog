@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto'
 import { hashSecret } from './secret-hash'
 import { hostname } from 'os'
 
+import { copy } from '../../../shared/copy'
 import type { EnvironmentTicketResult } from '../../../shared/environments'
 import {
   normalizeTailnetScopes,
@@ -27,6 +28,7 @@ import type { StudioDatabase } from '../../../server/db/database'
 import { createTailnetMeshStore, type StoredMeshConnection, type TailnetMeshStore } from './tailnet-mesh-store'
 import type { TailnetPeerIdentity } from './tailnet-peer-identity'
 import { createPeerStudios, peerRefusal, peerStudioTicket, type PeerStudioTarget } from './tailnet-peer-studio'
+import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import type { UsageWireArgs } from '../../../../packages/studio-protocol/src/chat-stores'
 import {
   formatTailnetEndpoint,
@@ -190,6 +192,19 @@ export type TailnetMeshService = {
     args: Record<string, unknown>
     timeoutMs?: number
   }): Promise<MeshUsageResult>
+  /**
+   * Hear each paired machine the reachability check has just found answering
+   * (the start, a wake, the five-minute check, a row's Retry). Agent sync asks
+   * a machine what it has at these moments, so it rides the same check that
+   * keeps the machine's row right. Returns the unsubscriber.
+   */
+  onMachineReached(listener: (connectionId: string) => void): () => void
+  /**
+   * Ask one paired machine's Studio something, on this Studio's own client of
+   * it, with the device token kept here. Rejects with the reason in words: an
+   * unknown pairing, a machine away, refused, or on a Studio too old to ask.
+   */
+  askStudio<T>(connectionId: string, work: (client: StudioClient) => Promise<T>, timeoutMs?: number): Promise<T>
   shutdown(): void
 }
 
@@ -286,6 +301,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   // subscriber can order a late initial read against events already applied.
   let revision = 0
   const removedListeners = new Set<(removed: MeshConnectionRemoved) => void>()
+  const reachedListeners = new Set<(connectionId: string) => void>()
   const broadcast = (event: MeshEventBody): void => {
     revision += 1
     options.onEvent?.({ ...event, revision })
@@ -732,6 +748,13 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         store.markConnected(connection.id)
         rememberIdentity(connection.id, identity.value)
         recordReachability(connection, { reachable: true, unauthorized: false, detail: null })
+        for (const listener of [...reachedListeners]) {
+          try {
+            listener(connection.id)
+          } catch (error) {
+            options.log?.(`A listener to a reachable machine failed: ${message(error)}`)
+          }
+        }
         return
       }
       recordReachability(connection, {
@@ -956,6 +979,19 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     windowTicket,
     readUsage,
     getLiveState,
+    onMachineReached(listener) {
+      reachedListeners.add(listener)
+      return () => void reachedListeners.delete(listener)
+    },
+    async askStudio(connectionId, work, timeoutMs) {
+      const connection = connectionFor(connectionId)
+      if (!connection) throw new Error(copy.server.tailnetMesh.notPaired)
+      try {
+        return await peerStudios.ask(peerTarget(connection), work, timeoutMs)
+      } catch (error) {
+        throw new Error(peerRefusal(connection, error).message)
+      }
+    },
 
     shutdown(): void {
       peerStudios.closeAll()

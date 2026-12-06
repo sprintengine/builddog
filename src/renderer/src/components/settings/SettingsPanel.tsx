@@ -57,6 +57,7 @@ import { WorktreesSettingsTab } from './WorktreesSettingsTab'
 import { ArtifactsSettingsTab } from './ArtifactsSettingsTab'
 import { LogSettingsTab } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
+import { AgentSyncSection } from './AgentSyncSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
 import { AutoCompactChatsSetting } from './AutoCompactChatsSetting'
@@ -1528,6 +1529,10 @@ export default function SettingsPanel({
           {agentsOnWsl ? (
             <WslGhSection hostId={agentsMachine.id} label={agentsMachine.label} recheck={agentsGhRecheck} />
           ) : null}
+          {/* Each agent's own instructions file, kept the same on the paired
+              machines. It is this machine's, so it is not drawn under a WSL
+              machine's list. */}
+          {agentsOnWsl ? null : <AgentSyncSection />}
 
           <StudioSkillsSettings />
           <TextGenerationSettingsSection />

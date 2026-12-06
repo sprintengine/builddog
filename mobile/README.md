@@ -106,7 +106,7 @@ To sign a local release build with the release key, point the build at it
 (never commit the keystore, its passwords, or this file):
 
 ```bash
-SPRINTENGINE_RELEASE_SIGNING=/Users/dev/.sprintengine/mobile-signing/release.properties \
+SPRINTENGINE_RELEASE_SIGNING=/Users/dev/.builddog/mobile-signing/release.properties \
   ./gradlew assembleRelease
 ```
 

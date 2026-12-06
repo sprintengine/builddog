@@ -65,6 +65,18 @@ export const en = {
       allChanges: 'All changes',
       allCommits: (length: unknown) => `All commits ${length}`,
     },
+    // src/renderer/src/components/auxWindows/AgentSyncDiffWindow.tsx
+    agentSyncDiffWindow: {
+      title: (fileName: string, machine: string) => `${fileName} from ${machine}`,
+      conflictTitle: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
+      reading: 'Reading both files…',
+      sync: 'Sync',
+      keepThisMachines: "Keep this machine's",
+      useTheirs: (machine: string) => `Use ${machine}'s`,
+      retry: 'Retry',
+      noRequest: 'This window was opened without a file to compare.',
+      diffLabel: (fileName: string, machine: string) => `${fileName} on this machine, beside the one from ${machine}`,
+    },
     // src/renderer/src/components/auxWindows/CheckpointDiffWindow.tsx
     checkpointDiffWindow: {
       onlyPartOfThisEdit: 'Only part of this edit was saved.',
@@ -1013,6 +1025,11 @@ export const en = {
         openInPanel: 'Open in panel',
         agentsWord: (count: number) => (count === 1 ? 'agent' : 'agents'),
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        // Said after a pill's name while its state needs the person, which its colour says too.
+        agentsWaiting: (count: number) => `${count} waiting on you`,
+        workflowAgentsFailed: (count: number) => (count === 1 ? '1 agent failed' : `${count} agents failed`),
+        scheduledNotSent: (count: number) => (count === 1 ? '1 did not send' : `${count} did not send`),
+        needsYou: (name: string, why: string) => `${name}, ${why}`,
         tasks: 'Tasks',
         tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
         ofDone: (completed: number, total: number) => `${completed} of ${total} done`,
@@ -1131,6 +1148,9 @@ export const en = {
         pillTip: (names: readonly string[]) => (names.length ? `Connected: ${names.join(', ')}` : 'None connected'),
         // Before any server's state is known (and always for an agent that never says): the servers by name.
         pillServers: (total: number) => `MCP, ${total === 1 ? '1 server' : `${total} servers`}`,
+        // Said after the button's name or tooltip while a server failed or waits on a sign-in.
+        withNeedsAction: (said: string, count: number) =>
+          `${said}, ${count === 1 ? '1 needs attention' : `${count} need attention`}`,
         serversTip: (names: readonly string[]) => names.join(', '),
         search: 'Search servers and tools',
         addServer: 'Add a server',
@@ -2923,6 +2943,8 @@ export const en = {
         rowLabel: 'What this chat has going on',
         hide: 'Hide agent activity',
         showPills: 'See agent activity',
+        mcpNeedsAttention: (count: number) =>
+          count === 1 ? '1 MCP server needs attention' : `${count} MCP servers need attention`,
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
         working: 'Working',
         waitingOnYou: 'Waiting on you',
@@ -3294,8 +3316,6 @@ export const en = {
       },
       // mobile/src/features/conversations/photoLaunch.ts
       photoLaunch: {
-        chatStartedOnButThe: (machine: unknown) =>
-          `Chat started on ${machine}, but the pictures couldn't be sent. Find it under Chats.`,
         chatStartedOnButDidn: (machine: unknown, name: unknown, reason: unknown) =>
           `Chat started on ${machine}, but ${name} didn't upload: ${reason} Send again to retry in the same chat.`,
       },
@@ -3910,6 +3930,27 @@ export const en = {
       cannotRunIt: (displayName: unknown, latest: unknown) =>
         `${latest} is out. BuildDog cannot update this copy of ${displayName}; run this yourself:`,
       orRunItYourself: 'Or run this yourself:',
+    },
+    // src/renderer/src/components/settings/AgentSyncSection.tsx
+    agentSyncSection: {
+      syncInstructions: "Keep each agent's instructions file the same on your paired machines",
+      applyWithoutAsking: 'Take updates from your other machines without asking',
+      runtimeNames: {
+        'claude-code': 'Claude Code',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        gemini: 'Gemini CLI',
+      } as Record<string, string>,
+      files: 'Agent instructions files',
+      update: (fileName: string, machine: string) => `${fileName} from ${machine}`,
+      conflict: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
+      updateWaiting: (fileName: string, machine: string) => `An update to ${fileName} is waiting from ${machine}`,
+      sync: 'Sync',
+      tooLarge: (path: string) => `${path} is larger than 1 MB, so it is not synced.`,
+      notText: (path: string) => `${path} is not plain text, so it is not synced.`,
+      fileFor: (runtime: string) => `The instructions file for ${runtime}`,
+      couldNotChange: (why: string) => `The setting did not change. ${why}`,
+      couldNotOpen: (why: string) => `The two files could not be shown. ${why}`,
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -5219,6 +5260,33 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
+    agentSync: {
+      syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',
+      unknownItem: 'BuildDog does not sync that file.',
+      noFile: 'That file is not on this machine.',
+      tooLarge: 'That file is larger than 1 MB, so BuildDog does not sync it.',
+      notText: 'That file is not plain text, so BuildDog does not sync it.',
+      conflictNeedsPerson:
+        "This machine's file changed too, so BuildDog will not write over it without you. Open it in Settings to choose.",
+      unknownMachine: 'That machine is not paired with this one any more.',
+      notOffered: (machine: string) =>
+        `${machine} no longer offers that version. It may have changed again; it will show here once BuildDog has asked.`,
+      changedSince: "This machine's file changed after you looked at it. Open it again to see the change.",
+      machineChanged: (machine: string) => `The file on ${machine} changed while it was being read. Try again.`,
+      notAConflict: "This machine's file does not conflict with that version, so there is nothing to keep instead.",
+      pathNotAbsolute: "Give the file's full path, or start it with ~ for your home folder.",
+      machineNeedsUpdate: (machine: string) => `Update BuildDog on ${machine} to sync agent instructions with it.`,
+      cannotRead: (machine: string, why: string) => `BuildDog could not read the file from ${machine}. ${why}`,
+      cannotWrite: (why: string) => `BuildDog could not write the file. ${why}`,
+      linkFolderMissing: (folder: string) =>
+        `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
+      notServed: (method: string) => `This BuildDog does not serve ${method}.`,
+    },
+    // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.
+    tailnetMesh: {
+      notPaired: 'That machine is not paired here.',
+    },
     // src/main/environments/ssh/ssh-environment.ts, src/server/wsl/wsl-environment-manager.ts and
     // src/main/environments/container/container-machines.ts: a build without the server that
     // other machines run. How to fix it is a developer's, so it goes to the log.

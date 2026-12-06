@@ -1,6 +1,7 @@
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioTerminalAgents } from '../../server/terminals/terminal-agents'
 import type { FileViews } from '../../server/file-views/file-views'
+import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
 import type { StudioEditorSaveHooks } from '../../server/rpc/studio-file-system'
 import type { Duplex } from 'node:stream'
 import type { DistributionTerminalHost } from '../../server/wsl/distribution-terminal-host'
@@ -274,6 +275,8 @@ export type StudioRpcServiceOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The files chats' agents showed, read and saved from the chat (`file-views`). */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** Sync of the agents' instructions with the paired machines (`agent-sync`): a desktop's. */
+  agentSync?: AgentSyncService
   /** The machine's boards, for another device (`canvas-boards`): where the canvas service runs in this process. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -560,6 +563,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.schedules ? { schedules: options.schedules } : {}),
       ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
       ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+      ...(options.agentSync ? { agentSync: options.agentSync } : {}),
       ...(options.canvas ? { canvas: options.canvas } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
       ...(options.modules ? { modules: options.modules } : {}),
@@ -595,6 +599,8 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
     },
     async stop() {
       await starting
+      // Sync of the agents' instructions stops asking the paired machines with the server that answers for it.
+      options.agentSync?.stop()
       await server?.stop()
       await windows?.stop()
     },

@@ -25,11 +25,14 @@
 //     # Settings → Remote (QR or "copy pairing link"):
 //     node mcp-stdio-bridge.mjs pair \
 //       --pairing-url 'sprintengine-tailnet://pair?endpoint=100.x.y.z:8471&token=mcpair_...' \
-//       --token-file ~/.sprintengine/mac-mini.json
+//       --token-file ~/.builddog/mac-mini.json
 //
 //     # then register the remote Studio like any other MCP server:
 //     claude mcp add sprintengine-studio-mac-mini -- \
-//       node /path/to/mcp-stdio-bridge.mjs --token-file ~/.sprintengine/mac-mini.json
+//       node /path/to/mcp-stdio-bridge.mjs --token-file ~/.builddog/mac-mini.json
+//
+//   A token file in `~/.builddog` is kept in `~/.sprintengine` while only that
+//   folder exists, on a BuildDog that has not moved it to its new name yet.
 //
 // The device token is read from a file (or `SPRINTENGINE_TAILNET_TOKEN`) and never
 // from argv: process arguments are visible to every user on the machine via
@@ -51,7 +54,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { request as httpRequest } from 'node:http'
 import { connect } from 'node:net'
 import { homedir, hostname } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 
 // The app's own variables. An empty value counts as unset, which is what every
@@ -123,20 +126,40 @@ function parseArgs(argv) {
   return { command, values }
 }
 
-// Electron derives userData from package.json's `name` ("sprintengine-studio").
-// The productName spelling is kept as a fallback for case-sensitive
-// filesystems in case a future release promotes productName to the app name.
+// The app's data folder: `BuildDog` on macOS and Windows, `builddog` on Linux
+// (src/shared/data-folder-names.ts). A build from before the rename used
+// `sprintengine-studio`, Electron's default from the package name; the first
+// start of a newer build moves it and leaves a link there, so the old name is
+// looked at second, for a machine still running an older build.
 function defaultUserDataDirs() {
   if (process.platform === 'darwin') {
     const base = join(homedir(), 'Library', 'Application Support')
-    return [join(base, 'sprintengine-studio'), join(base, 'SprintEngine Studio')]
+    return [join(base, 'BuildDog'), join(base, 'sprintengine-studio')]
   }
   if (process.platform === 'win32') {
     const appData = process.env.APPDATA
-    return appData ? [join(appData, 'sprintengine-studio'), join(appData, 'SprintEngine Studio')] : []
+    return appData ? [join(appData, 'BuildDog'), join(appData, 'sprintengine-studio')] : []
   }
   const configHome = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  return [join(configHome, 'sprintengine-studio'), join(configHome, 'SprintEngine Studio')]
+  return [join(configHome, 'builddog'), join(configHome, 'sprintengine-studio')]
+}
+
+// A token file in `~/.builddog` is read from and written to `~/.sprintengine`
+// instead when only that folder exists: it is BuildDog's folder in the home,
+// on a build that has not yet moved it to its new name. Writing a token into a
+// new `~/.builddog` of its own would make that folder before BuildDog moves its
+// own there.
+//
+// The extension SDK's CLI has a copy of this rule
+// (`packages/extension-sdk/src/cli.ts`, `inStudioHomeAsItIs`). This script runs
+// on its own and cannot import it, so a change to one belongs in both.
+function inStudioHomeAsItIs(path) {
+  const absolute = resolve(path)
+  const named = join(homedir(), '.builddog')
+  const rel = relative(named, absolute)
+  if (rel.startsWith('..') || isAbsolute(rel) || existsSync(named)) return absolute
+  const legacy = join(homedir(), '.sprintengine')
+  return existsSync(legacy) ? join(legacy, rel) : absolute
 }
 
 function resolveInfoPath(explicit) {
@@ -510,7 +533,8 @@ function readTokenFile(path) {
 
 function resolveRemoteCredential(values) {
   const envToken = studioEnv('SPRINTENGINE_TAILNET_TOKEN')?.trim()
-  const tokenFilePath = values['--token-file'] ?? studioEnv('SPRINTENGINE_TAILNET_TOKEN_FILE')?.trim()
+  const tokenFileValue = values['--token-file'] ?? studioEnv('SPRINTENGINE_TAILNET_TOKEN_FILE')?.trim()
+  const tokenFilePath = tokenFileValue ? inStudioHomeAsItIs(tokenFileValue) : tokenFileValue
   let token = null
   let storedEndpoint = null
   if (tokenFilePath) {
@@ -910,9 +934,10 @@ function parsePairingUrl(value) {
 async function runPair(values) {
   const urlValue = values['--pairing-url'] ?? studioEnv('SPRINTENGINE_TAILNET_PAIRING_URL')?.trim()
   if (!urlValue) fail(`pair needs --pairing-url (or SPRINTENGINE_TAILNET_PAIRING_URL).\n${USAGE}`)
-  const tokenFilePath = values['--token-file'] ?? studioEnv('SPRINTENGINE_TAILNET_TOKEN_FILE')?.trim()
-  if (!tokenFilePath)
+  const tokenFileValue = values['--token-file'] ?? studioEnv('SPRINTENGINE_TAILNET_TOKEN_FILE')?.trim()
+  if (!tokenFileValue)
     fail(`pair needs --token-file <path>: the device token it receives is written there and nowhere else.\n${USAGE}`)
+  const tokenFilePath = inStudioHomeAsItIs(tokenFileValue)
   const { endpoint, pairingToken } = parsePairingUrl(urlValue)
   const deviceName = (values['--device-name'] ?? hostname() ?? '').trim()
   if (!deviceName)

@@ -11,10 +11,10 @@
 // answers as a source checkout.
 
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs'
-import { homedir } from 'os'
 import { delimiter, join } from 'path'
 import { readStudioEnv } from '../shared/studio-env'
 import { installedStudioPlatform } from '../server/platform/platform'
+import { studioHomeDir, windowsLocalDir } from './studio-home'
 
 export type RuntimeEnv = {
   platform: NodeJS.Platform
@@ -134,17 +134,17 @@ function getManagedNpmPrefixDir(platform: NodeJS.Platform = process.platform): s
   const override = readStudioEnv('SPRINTENGINE_NODE_PREFIX')
   if (override && override.trim()) return override.trim()
   if (platform === 'win32') {
-    return join(process.env['LOCALAPPDATA'] ?? join(homedir(), 'AppData', 'Local'), 'SprintEngine', 'node')
+    return join(windowsLocalDir(), 'node')
   }
-  return join(homedir(), '.sprintengine', 'node')
+  return join(studioHomeDir(), 'node')
 }
 
 /** Directory holding the managed `node`/`npm` shims. */
 export function getManagedRuntimeShimDir(platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
-    return join(process.env['LOCALAPPDATA'] ?? join(homedir(), 'AppData', 'Local'), 'SprintEngine', 'runtime-bin')
+    return join(windowsLocalDir(), 'runtime-bin')
   }
-  return join(homedir(), '.sprintengine', 'runtime-bin')
+  return join(studioHomeDir(), 'runtime-bin')
 }
 
 /**

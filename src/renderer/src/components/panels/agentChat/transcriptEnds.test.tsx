@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test } from 'vitest'
 import type { LegendListRef } from '@legendapp/list/react'
 import {
+  END_FOLLOW_TRIGGERS,
   sentMessageRestOffset,
   TRANSCRIPT_FOOT,
   TRANSCRIPT_SCROLL_PADDING_CLASS,
@@ -23,7 +24,14 @@ const ROWS = 12
 const CONTENT = GAP + ROWS * ROW + GAP
 
 let viewport = 400
+// The room the foot keeps for the row of pills floating over it
+// (`--float-clearance`): the foot is the gap plus this.
+let clearance = 0
+const content = () => CONTENT + clearance
 const observed = new Map<Element, (entries: unknown[]) => void>()
+// The size each observed box had when its observer last fired: a box whose
+// size has not changed does not fire, as in the browser.
+const measured = new Map<Element, number>()
 let cleanup: (() => Promise<void>) | null = null
 
 afterEach(async () => {
@@ -33,7 +41,8 @@ afterEach(async () => {
 
 function heightOf(element: Element): number {
   if (element.hasAttribute('data-scroller')) return viewport
-  if (element.hasAttribute('data-transcript-head') || element.hasAttribute('data-transcript-foot')) return GAP
+  if (element.hasAttribute('data-transcript-head')) return GAP
+  if (element.hasAttribute('data-transcript-foot')) return GAP + clearance
   if (element.hasAttribute('data-row')) return ROW
   // A wrapper the list puts around one of those, or around all of them.
   let sum = 0
@@ -64,6 +73,7 @@ async function mountTranscript() {
     constructor(private readonly callback: (entries: unknown[]) => void) {}
     observe(target: Element) {
       observed.set(target, this.callback)
+      measured.set(target, heightOf(target))
     }
     unobserve(target: Element) {
       observed.delete(target)
@@ -86,7 +96,7 @@ async function mountTranscript() {
   Object.defineProperty(proto, 'scrollHeight', {
     configurable: true,
     get(this: HTMLElement) {
-      return this.hasAttribute('data-scroller') ? Math.max(viewport, CONTENT) : heightOf(this)
+      return this.hasAttribute('data-scroller') ? Math.max(viewport, content()) : heightOf(this)
     },
   })
   Object.defineProperty(proto, 'scrollTop', {
@@ -144,9 +154,7 @@ async function mountTranscript() {
         ListFooterComponent={TRANSCRIPT_FOOT}
         initialScrollAtEnd
         maintainVisibleContentPosition={{ data: true, size: true }}
-        maintainScrollAtEnd={
-          following ? { animated: false, on: { dataChange: true, itemLayout: true, layout: true } } : false
-        }
+        maintainScrollAtEnd={following ? { animated: false, on: END_FOLLOW_TRIGGERS } : false}
         onScroll={() => {
           const element = scroller()
           const near = isNearConversationEnd(element.scrollTop, element.scrollHeight, element.clientHeight)
@@ -162,7 +170,9 @@ async function mountTranscript() {
     await act(async () => root.unmount())
     dom.window.close()
     observed.clear()
+    measured.clear()
     viewport = 400
+    clearance = 0
     for (const key of keys) globals[key] = previous[key]
   }
   return {
@@ -177,8 +187,19 @@ async function mountTranscript() {
     /** The tray or the composer under the transcript is now `by` taller. */
     async dockGrows(by: number) {
       viewport -= by
+      await this.measure()
+    },
+    /** The row of pills floating over the foot came or grew: the foot is `by` taller. */
+    async footGrows(by: number) {
+      clearance += by
+      await this.measure()
+    },
+    /** The browser's resize observers fire, as after a layout, for each box whose size changed. */
+    async measure() {
       await act(async () => {
-        for (const [target, callback] of observed)
+        for (const [target, callback] of observed) {
+          if (measured.get(target) === heightOf(target)) continue
+          measured.set(target, heightOf(target))
           callback([
             {
               target,
@@ -186,11 +207,12 @@ async function mountTranscript() {
               contentRect: { top: 0, left: 0, width: 600, height: heightOf(target) },
             },
           ])
+        }
       })
       await settle()
     },
     /** How far the last row's bottom sits above the scroller's bottom edge, where the dock begins. */
-    gapBelowLastRow: () => scroller().scrollTop + viewport - (CONTENT - GAP),
+    gapBelowLastRow: () => scroller().scrollTop + viewport - (content() - GAP - clearance),
   }
 }
 
@@ -212,6 +234,21 @@ test('the dock growing while the reader is at the end keeps the last row clear o
   expect(chat.gapBelowLastRow()).toBe(GAP)
   // And the dock shrinking back: no jump that leaves the end above the fold.
   await chat.dockGrows(-80)
+  expect(chat.gapBelowLastRow()).toBe(GAP)
+})
+
+test('the row of pills coming over the foot while the reader is at the end keeps the last row clear of it', async () => {
+  // The list follows the end when its foot changes size only where it is told
+  // to: in the app the foot alone grows, and the scroller keeps its size.
+  expect(END_FOLLOW_TRIGGERS.footerLayout).toBe(true)
+  const chat = await mountTranscript()
+  // A Running or pull request pill turns up, and the row floats over the foot.
+  await chat.footGrows(36)
+  expect(chat.following()).toBe(true)
+  expect(chat.scroller().scrollTop).toBe(content() - viewport)
+  expect(chat.gapBelowLastRow()).toBe(GAP + 36)
+  // The row going again: the end is the plain gap once more.
+  await chat.footGrows(-36)
   expect(chat.gapBelowLastRow()).toBe(GAP)
 })
 

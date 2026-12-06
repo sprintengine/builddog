@@ -105,15 +105,30 @@ test('keygen writes a PEM key, refuses to overwrite it, and expands a leading ~ 
   assert.match(again.stderr, /--force/)
   // The templates' keygen script runs in cmd.exe on Windows, which expands no ~.
   const home = join(workDir, 'home')
-  const homed = runCli(['keygen', '--out', '~/.sprintengine/keys/demo.key'], workDir, {
+  const homed = runCli(['keygen', '--out', '~/.builddog/keys/demo.key'], workDir, {
     ...process.env,
     HOME: home,
     USERPROFILE: home,
   })
   assert.equal(homed.status, 0, homed.stderr)
   assert.match(homed.stdout, /fingerprint/i)
-  assert.ok(existsSync(join(home, '.sprintengine', 'keys', 'demo.key')))
+  assert.ok(existsSync(join(home, '.builddog', 'keys', 'demo.key')))
   assert.equal(existsSync(join(workDir, '~')), false)
+})
+
+test('a key for ~/.builddog goes into ~/.sprintengine while only that folder exists', () => {
+  const home = join(workDir, 'home-before-the-move')
+  mkdirSync(join(home, '.sprintengine'), { recursive: true })
+  const env = { ...process.env, HOME: home, USERPROFILE: home }
+  const made = runCli(['keygen', '--out', '~/.builddog/keys/demo.key'], workDir, env)
+  assert.equal(made.status, 0, made.stderr)
+  assert.ok(existsSync(join(home, '.sprintengine', 'keys', 'demo.key')))
+  assert.equal(existsSync(join(home, '.builddog')), false, 'no new folder is made before BuildDog moves its own')
+
+  // Signing finds the key by the same path.
+  const dir = writeExtensionFixture(validManifest())
+  const signed = runCli(['sign', dir, '--key', '~/.builddog/keys/demo.key'], workDir, env)
+  assert.equal(signed.status, 0, signed.stderr)
 })
 
 test('an extension the CLI signed verifies through the SDK, naming the same signer', () => {

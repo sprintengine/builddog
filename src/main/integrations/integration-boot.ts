@@ -15,6 +15,7 @@ import {
   type LauncherShell,
 } from './launcher'
 import { ledgerKey, type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
+import { studioHomeDir, studioHomeDirName } from '../studio-home'
 import type { GitCommandResult } from '../git'
 import type { IntegrationRemovalReport } from '../../shared/integration-removal'
 import { removeIntegrations, SESSION_INTEGRATION_KINDS } from './remove-integrations'
@@ -72,7 +73,9 @@ export async function prepareStudioIntegrations(input: PrepareIntegrationsInput)
     input.log?.(`Listed ${found.length} integration entries an earlier build wrote.`)
   }
 
-  const context: MigrationContext = { localLauncher: launcherRefForHome(input.home, input.shell) }
+  const context: MigrationContext = {
+    localLauncher: launcherRefForHome(input.home, input.shell, studioHomeDirName(input.home)),
+  }
   const result = await migrateHostEntries(input.ledger, 'local', context)
   return { scanned, ...result }
 }
@@ -108,9 +111,9 @@ export async function migrateHostEntries(
 
 // The files that could name a reporter copy: every hook or status-line config
 // listed under the same checkout (or home) — the directory holding the
-// copy's `.sprintengine/hooks`. Matched on the path rather than on the
-// recorded repository, which a symlinked or differently-spelled route to the
-// same checkout would miss.
+// copy's `.sprintengine/hooks` (in a home, `.builddog/hooks`). Matched on the
+// path rather than on the recorded repository, which a symlinked or
+// differently-spelled route to the same checkout would miss.
 //
 // Every config file a CLI registration could live in under that directory is
 // read too, listed or not: a registration the ledger never saw (a spelling of
@@ -136,7 +139,7 @@ function namersFor(script: IntegrationLedgerEntry, entries: readonly Integration
 
 /** The ledger's mirror inside a distribution, as this process opens it. */
 export function wslLedgerMirrorPath(nativeHome: string): string {
-  return join(nativeHome, '.sprintengine', 'integration-ledger.json')
+  return join(studioHomeDir(nativeHome), 'integration-ledger.json')
 }
 
 // ── Taking out what launches no longer write ────────────────────────────────

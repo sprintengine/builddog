@@ -515,6 +515,19 @@ export const STUDIO_KNOWLEDGE_BASE_CAPABILITY = 'knowledge-base' as const
 export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 
 /**
+ * Keeping what the agents on a person's machines are set up with the same on
+ * each of them (`agentSync.*`). Step one keeps each runtime's global
+ * instructions file (`CLAUDE.md`, `AGENTS.md`) in step; an item names its kind,
+ * so skills and MCP servers join later as kinds of their own, and a reader
+ * skips a kind it does not know. A paired machine reads another's versions and
+ * files on `workspaces:read`; only an owner turns it on, compares and applies,
+ * and every machine writes only its own files. Offered by a desktop's BuildDog.
+ * A BuildDog before it does not list it, and a machine that does skips it when
+ * it asks its paired machines what they have.
+ */
+export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -593,6 +606,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
+  STUDIO_AGENT_SYNC_CAPABILITY,
 ] as const
 
 /**

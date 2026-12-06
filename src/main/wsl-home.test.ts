@@ -91,10 +91,10 @@ test('a WSL launch installs a user-scoped hook into the Linux home, a native one
   const config = await readFile(join(wslHome, '.kimi-code', 'config.toml'), 'utf8')
   assert.ok(config.includes('event = "Stop"'), config)
   assert.ok(config.includes(node), 'the hook runs the pinned Linux Node')
-  assert.ok(config.includes('/home/dev/.sprintengine/hooks/agent-state.mjs'), 'on the Linux path of the home copy')
+  assert.ok(config.includes('/home/dev/.builddog/hooks/agent-state.mjs'), 'on the Linux path of the home copy')
   assert.ok(config.includes('/run/user/1000/sprintengine/abc123def456/agent.sock'), 'reporting to the helper')
   assert.ok(!config.includes('.exe'), 'no Windows program')
-  assert.equal(existsSync(join(wslHome, '.sprintengine', 'hooks', 'agent-state.mjs')), true)
+  assert.equal(existsSync(join(wslHome, '.builddog', 'hooks', 'agent-state.mjs')), true)
   assert.equal(existsSync(join(windowsHome, '.kimi-code', 'config.toml')), false)
 
   // Run natively, the same CLI's config is the Windows one.
