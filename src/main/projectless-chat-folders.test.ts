@@ -23,7 +23,7 @@ const NOW = () => new Date(2026, 9, 10, 9, 0)
 test('the root is made in the home folder and answered', async () => {
   const home = await fakeHome()
   const root = await ensureProjectlessChatsRoot({ home: () => home })
-  assert.equal(root, join(home, '.sprintengine', 'chats'))
+  assert.equal(root, join(home, '.builddog', 'chats'))
   assert.ok((await stat(root)).isDirectory())
   assert.equal(await ensureProjectlessChatsRoot({ home: () => home }), root, 'a second call finds it there')
 })
@@ -35,7 +35,7 @@ test('each chat gets a new folder in the root, named after its first words', asy
     now: NOW,
     newId: () => 'ab12cd34',
   })
-  assert.equal(folder, join(home, '.sprintengine', 'chats', '2026-10-10-plan-a-trip-to-lisbon-ab12cd34'))
+  assert.equal(folder, join(home, '.builddog', 'chats', '2026-10-10-plan-a-trip-to-lisbon-ab12cd34'))
   assert.ok((await stat(folder)).isDirectory())
 })
 
@@ -46,7 +46,7 @@ test('a name already taken tries again with a fresh id, so two chats never share
   const first = await createProjectlessChatFolder('hello', deps)
   const second = await createProjectlessChatFolder('hello', deps)
   assert.notEqual(first, second)
-  assert.deepEqual((await readdir(join(home, '.sprintengine', 'chats'))).sort(), [
+  assert.deepEqual((await readdir(join(home, '.builddog', 'chats'))).sort(), [
     '2026-10-10-hello-other002',
     '2026-10-10-hello-same0001',
   ])

@@ -393,6 +393,10 @@
         !ifdef APP_PACKAGE_NAME
           RMDir /r "$APPDATA\${APP_PACKAGE_NAME}"
         !endif
+        ; The new folder before the old name: a build that moved it left a
+        ; junction at the old name, which is removed once it leads nowhere.
+        RMDir /r "$LOCALAPPDATA\BuildDog\runtime-bin"
+        RMDir "$LOCALAPPDATA\BuildDog"
         RMDir /r "$LOCALAPPDATA\SprintEngine\runtime-bin"
         RMDir "$LOCALAPPDATA\SprintEngine"
         ${If} $installMode == "all"

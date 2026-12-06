@@ -1,7 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, safeStorage, shell } from 'electron'
 import { EXTENSION_FRAME_SCHEME_PRIVILEGES } from './extension-frames/extension-frame-shell'
 import { installStudioPlatform } from '../server/platform/platform'
-import { claimAppInstance, configureDevUserData } from './app-instance'
+import { claimAppInstance, configureDevUserData, pinnedUserDataDir } from './app-instance'
+import { dataFolderMoveLines, settleDataFoldersAtStart } from './data-folders/data-folders-at-start'
+import { writeDiagnosticLog } from './diagnostics-service'
 import { createElectronPlatform } from './platform/electron-platform'
 import { prepareDataFolderAtStart, refuseStartOverDataFolder } from './data-folder-set-aside'
 import { attachStartupTimeline } from './startup-timeline'
@@ -58,8 +60,13 @@ guardIpcSenders(
 attachStartupTimeline(ipcMain)
 
 // Before the lock: Electron keys it on the userData directory, so a dev build
-// pinned to its own profile must have moved there first.
-configureDevUserData(app)
+// pinned to its own profile must have moved there first. Then the app's
+// folders move from their old names to BuildDog's, before anything opens a
+// file in them (data-folders/data-folders-at-start.ts). What moved is logged
+// once the app is past the lock and its data folder is settled.
+const pinnedUserData = pinnedUserDataDir(app)
+configureDevUserData(app, pinnedUserData)
+const dataFolderMoves = settleDataFoldersAtStart(app, { pinnedUserData })
 
 // What the server-bound code takes from Electron (paths, the secret cipher,
 // window broadcasts, OS notifications, the app version), installed before
@@ -101,6 +108,20 @@ if (!claimAppInstance(app)) {
 
 /** The app proper, on a data folder in this build's format. */
 function startApp(): void {
+  // Once the app is ready, when its logs folder is settled too.
+  const moveLines = dataFolderMoveLines(dataFolderMoves)
+  if (moveLines.length > 0)
+    void app.whenReady().then(() => {
+      for (const line of moveLines) {
+        ;(line.warning ? console.warn : console.info)(`[data-folders] ${line.text}`)
+        void writeDiagnosticLog({
+          level: line.warning ? 'warning' : 'info',
+          source: 'workspace',
+          title: 'Data folder',
+          message: line.text,
+        })
+      }
+    })
   // Chromium features are fixed once the app is ready.
   avoidHyprlandColorManagerCrash(app)
   // Chromium opens its GPU caches on the first event-loop turn, before `ready`.

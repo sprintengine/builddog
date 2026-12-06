@@ -112,6 +112,9 @@ test("a chat started without a project files under No project, not under its own
   // Only a direct child: a folder the agent made in its chat's folder is that chat's work.
   assert.equal(projectlessScopeOf(`${chat}/web`), null);
   assert.equal(projectlessScopeOf(".sprintengine/chats/x"), null, "a relative path only looks like the root");
+  // The desktop's folder took BuildDog's name; a chat started since is under it.
+  assert.equal(projectlessScopeOf("/Users/dev/.builddog/chats/2026-12-06-hi-1a2b"), "/Users/dev/.builddog/chats");
+  assert.equal(projectlessScopeOf(".builddog/chats/x"), null);
   assert.equal(projectlessScopeOf("/Users/dev/code/chats/x"), null);
   assert.deepEqual(workspaceProject({ folderPath: chat }), {
     projectFolder: "/Users/dev/.sprintengine/chats",

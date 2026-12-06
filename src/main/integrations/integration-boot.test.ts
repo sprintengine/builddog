@@ -22,6 +22,7 @@ import {
 import { scanForIntegrations } from './integration-scan'
 import { launcherRefForHome } from './launcher'
 import { createIntegrationLedger } from './ledger'
+import { studioHomeDirName } from '../studio-home'
 
 const APP_EXE = '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio'
 const BRIDGE = '/Applications/SprintEngine Studio.app/Contents/Resources/automation/mcp-stdio-bridge.mjs'
@@ -158,7 +159,9 @@ async function legacyWorld() {
 test('the first start lists what an earlier build wrote and moves every entry onto the launcher, leaving the rest alone', async () => {
   const { root, home, repo } = await legacyWorld()
   const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
-  const launcher = launcherRefForHome(home, 'posix').path
+  // An earlier build's home, whose folder has not moved: the launcher goes where its files are.
+  const launcher = launcherRefForHome(home, 'posix', studioHomeDirName(home)).path
+  assert.equal(launcher, join(home, '.sprintengine', 'bin', 'studio-run'))
   const pointer = {
     node: process.execPath,
     runAsNode: false,
@@ -322,7 +325,7 @@ test("a distribution's command moves to that distribution's launcher, found from
   const windows = 'node "C:/r/.sprintengine/hooks/agent-state.mjs" --socket "\\\\.\\pipe\\sprintengine-agent-state-abc"'
   assert.equal(
     migrateHookCommand(windows, context),
-    'C:/Users/dev/.sprintengine/bin/studio-run.cmd agent-state --socket "\\\\.\\pipe\\sprintengine-agent-state-abc"',
+    'C:/Users/dev/.builddog/bin/studio-run.cmd agent-state --socket "\\\\.\\pipe\\sprintengine-agent-state-abc"',
   )
   assert.equal(
     migrateHookCommand("env '/usr/bin/node' '/r/.sprintengine/hooks/agent-state.mjs' --socket '/s'", context),

@@ -42,7 +42,7 @@ const BOOT_SERVER_WAIT_MS = 15_000
 attachBuildSkewWatch(ipcMain, createBuildSkewWatch({ mainStamp: mainBuildStamp }))
 
 // Make the drop-in extension roots discoverable on a fresh (packaged) install:
-// create ~/.sprintengine/{modules,plugins} and seed each with a README describing
+// create ~/.builddog/{modules,plugins} and seed each with a README describing
 // what to drop there. Best-effort — never block startup on it.
 const extensionFolders = ensureExtensionFolders()
 

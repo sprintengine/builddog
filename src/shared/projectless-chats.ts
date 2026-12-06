@@ -2,7 +2,10 @@
  * Chats started without a project. Each still runs somewhere real — an agent
  * CLI needs a working directory, and a chat with none either refused to start
  * or fell back to the app's own — so each gets a folder of its own under one
- * root in the person's home: `~/.sprintengine/chats/<date>-<words>-<id>`.
+ * root in the person's home: `~/.builddog/chats/<date>-<words>-<id>`. A chat
+ * started before the app's folder took that name keeps the path it was given,
+ * `~/.sprintengine/chats/…`, which the move left a link at; both spellings
+ * are the same root.
  *
  * The root plays the project: the sidebar files every such chat under it as
  * "No project", New chat scoped to it means "start without a project", and the
@@ -17,17 +20,21 @@
  *
  * String-only, no Node `path`, so the renderer and main share it.
  */
+import { isStudioHomeDirName, STUDIO_HOME_DIR } from './data-folder-names'
 import { parentPath, pathJoin, slugify, trimPath } from './paths'
 
-/** The root's path below the home folder, segment by segment. */
-export const PROJECTLESS_CHATS_SEGMENTS = ['.sprintengine', 'chats'] as const
+/** The root's folder inside the app's folder in the home. */
+export const PROJECTLESS_CHATS_DIR = 'chats'
 
 /** What the root is called wherever a project's name would be. */
 export const PROJECTLESS_CHATS_LABEL = 'No project'
 
-/** `<home>/.sprintengine/chats`, in the home folder's own separator. */
-export function projectlessChatsRootIn(home: string): string {
-  return pathJoin(home, ...PROJECTLESS_CHATS_SEGMENTS)
+/**
+ * `<home>/.builddog/chats`, in the home folder's own separator. `homeDirName`
+ * is the app's folder's name in that home, when it has not moved yet.
+ */
+export function projectlessChatsRootIn(home: string, homeDirName: string = STUDIO_HOME_DIR): string {
+  return pathJoin(home, homeDirName, PROJECTLESS_CHATS_DIR)
 }
 
 /** True for the root itself: the "No project" scope. */
@@ -35,11 +42,21 @@ export function isProjectlessChatsRoot(pathValue: string | null | undefined): bo
   const trimmed = pathValue?.trim()
   if (!trimmed) return false
   const segments = trimPath(trimmed).split(/[\\/]+/)
-  // Something must stand above `.sprintengine` — the home folder — or this is
+  // Something must stand above `.builddog` — the home folder — or this is
   // a relative path that only looks like the root.
   if (segments.length < 3) return false
-  const tail = segments.slice(-PROJECTLESS_CHATS_SEGMENTS.length).map((segment) => segment.toLowerCase())
-  return PROJECTLESS_CHATS_SEGMENTS.every((segment, index) => tail[index] === segment)
+  const [folder, chats] = segments.slice(-2).map((segment) => segment.toLowerCase())
+  return chats === PROJECTLESS_CHATS_DIR && isStudioHomeDirName(folder ?? '')
+}
+
+/**
+ * The root spelled with the app's current folder name, so a chat started
+ * before the move and one started after it are filed under one "No project"
+ * header. Any other path comes back as it was.
+ */
+export function sameProjectlessRootSpelling(pathValue: string): string {
+  if (!isProjectlessChatsRoot(pathValue)) return pathValue
+  return trimPath(pathValue.trim()).replace(/([\\/])\.sprintengine([\\/]+chats)$/iu, `$1${STUDIO_HOME_DIR}$2`)
 }
 
 /**

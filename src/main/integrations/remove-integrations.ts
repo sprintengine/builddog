@@ -18,6 +18,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, rm, rmdir } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 
+import { STUDIO_HOME_DIR_PATTERN } from '../../shared/data-folder-names'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { isRecord } from '../../shared/records'
 import {
@@ -34,6 +35,7 @@ import { withConfigFileLock, writeFileAtomically } from '../config-file-write'
 import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
+import { removeDanglingLegacyHomeLink } from '../studio-home'
 import {
   isManagedStudioGatewayEntry,
   removeCodexManagedServers,
@@ -405,14 +407,19 @@ function slashes(path: string): string {
   return path.split('\\').join('/').replace(/\/+$/u, '')
 }
 
+// The app's folder in a home is `.builddog` now and `.sprintengine` before the
+// move; a ledger written before it names the old one.
+const LAUNCHER_DIR_TAIL = new RegExp(`/${STUDIO_HOME_DIR_PATTERN}/bin$`, 'u')
+const HOOK_SCRIPT_TAIL = new RegExp(`/${STUDIO_HOME_DIR_PATTERN}/hooks/[^/]+$`, 'u')
+
 export function isLauncherDirPath(path: string): boolean {
-  return slashes(path).endsWith('/.sprintengine/bin')
+  return LAUNCHER_DIR_TAIL.test(slashes(path))
 }
 
 const HOOK_SCRIPT_NAMES = new Set(['agent-state.mjs', 'status-line.mjs'])
 
 export function isHookScriptPath(path: string): boolean {
-  return /\/\.sprintengine\/hooks\/[^/]+$/u.test(slashes(path)) && HOOK_SCRIPT_NAMES.has(basename(path))
+  return HOOK_SCRIPT_TAIL.test(slashes(path)) && HOOK_SCRIPT_NAMES.has(basename(path))
 }
 
 export function isStudioPluginCopyPath(path: string): boolean {
@@ -431,7 +438,7 @@ const LAUNCHER_TEMP_FILE = new RegExp(
 )
 
 /**
- * Remove the launcher directory: only `~/.sprintengine/bin`, only the files
+ * Remove the launcher directory: only `~/.builddog/bin` (or `~/.sprintengine/bin`), only the files
  * this app writes there, and the directory only once that leaves it empty.
  * A ledger entry naming any other directory is refused outright.
  */
@@ -443,9 +450,11 @@ async function removeOwnedLauncherDir(dir: string): Promise<Result> {
     if (LAUNCHER_FILES.includes(name) || LAUNCHER_TEMP_FILE.test(name)) await rm(join(dir, name), { force: true })
   }
   await rmdir(dir).catch(() => undefined)
-  // `~/.sprintengine` itself only when this leaves it empty: it also holds the
-  // person's own extensions and skills.
+  // `~/.builddog` itself only when this leaves it empty: it also holds the
+  // person's own extensions and skills. The link a move left at the old name
+  // goes with it, once it leads nowhere.
   await rmdir(dirname(dir)).catch(() => undefined)
+  removeDanglingLegacyHomeLink(dirname(dirname(dir)))
   return existsSync(dir) ? skip('Files that are not BuildDog’s are in the folder, so it was kept.') : removed
 }
 

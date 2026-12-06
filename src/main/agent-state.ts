@@ -19,6 +19,7 @@ import {
   type StudioLauncherRef,
 } from './integrations/launcher'
 import { recordIntegrationWrite } from './integrations/ledger'
+import { studioHomeDir } from './studio-home'
 import { runGitCommand } from './git-run'
 import { hasManagedBlock, stripManagedBlocks, type ManagedBlockMarkers } from './managed-toml-block'
 
@@ -1031,7 +1032,7 @@ export type AgentStateCommandRuntime = {
    */
   toCommandPath?: (nativePath: string) => string
   /**
-   * The Studio launcher inside that host (`~/.sprintengine/bin/studio-run`,
+   * The Studio launcher inside that host (`~/.builddog/bin/studio-run`,
    * as the host names it). Every hook written for the host runs it rather
    * than `executable` directly, so the hook survives the pinned Node or the
    * app payload moving (see `integrations/launcher.ts`).
@@ -2174,7 +2175,7 @@ export async function installAgentStateReporter(
       } else {
         destScript =
           registration.scope === 'user'
-            ? resolve(homeDir, AGENT_STATE_HOOK_SCRIPT_REL)
+            ? join(studioHomeDir(homeDir), 'hooks', 'agent-state.mjs')
             : resolve(workspaceRoot, AGENT_STATE_HOOK_SCRIPT_REL)
         await mkdir(resolve(destScript, '..'), { recursive: true })
         await copyFile(options.sourceScriptPath, destScript)
@@ -2420,7 +2421,11 @@ async function workspaceRegistrationsNameReporter(
   return false
 }
 
-/** Remove `.sprintengine/hooks` (and an emptied `.sprintengine`) when only our files were in it. */
+/**
+ * Remove a `hooks` folder (a project's `.sprintengine/hooks`, or the one in the
+ * app's folder in a home) and the emptied folder above it, when only our files
+ * were in it.
+ */
 export async function removeHooksDirIfOnlyOurs(hooksDir: string): Promise<void> {
   const entries = await readdir(hooksDir).catch(() => null)
   if (entries === null) return

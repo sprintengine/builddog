@@ -388,12 +388,12 @@ test("prepare asks the distribution's server for the plugin copy with the chosen
   // Hooks and the gateway run the distribution's own launcher, never the
   // pinned Node or this version's payload folder, which an update prunes.
   assert.deepEqual(integration.commandRuntime.launcher, {
-    path: '/home/dev/.sprintengine/bin/studio-run',
+    path: '/home/dev/.builddog/bin/studio-run',
     shell: 'posix',
   })
   assert.deepEqual(integration.studioMcpEntry, {
     command: '/bin/sh',
-    args: ['/home/dev/.sprintengine/bin/studio-run', 'mcp'],
+    args: ['/home/dev/.builddog/bin/studio-run', 'mcp'],
     // The distribution's own gateway, found by its server's data directory.
     env: { SPRINTENGINE_USER_DATA_DIR: STUB_SERVER_DATA_DIR },
     envVarNames: ['SPRINTENGINE_MCP_CHANNEL_TOKEN'],

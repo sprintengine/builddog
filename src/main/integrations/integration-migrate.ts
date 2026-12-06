@@ -17,6 +17,7 @@
 import { readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
+import { LEGACY_STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { isRecord } from '../../shared/records'
 import { AGENT_STATE_TOML_END, AGENT_STATE_TOML_START, isStatusLineForwarderCommand } from '../agent-state'
@@ -32,6 +33,7 @@ import {
   type StudioLauncherRef,
 } from './launcher'
 import type { IntegrationLedgerEntry } from './ledger'
+import { studioHomeDirName } from '../studio-home'
 
 /** Mirrors the install's `MAX_STATUS_LINE_RENDERED_COMMAND_LENGTH` (agent-state.ts). */
 const MAX_MIGRATED_STATUS_LINE_LENGTH = 7000
@@ -133,7 +135,20 @@ export type MigrationContext = {
 function launcherForLegacy(node: string | null, context: MigrationContext): StudioLauncherRef | null {
   if (node === null) return context.localLauncher
   const home = wslHomeFromDataPath(node)
-  return home ? launcherRefForHome(home, 'posix') : null
+  return home ? distributionLauncher(home, context) : null
+}
+
+/**
+ * The launcher in a distribution's home, seen only as its Linux path. The
+ * distribution's own migration context already names it, in the folder that
+ * home really has. Otherwise this is an entry an earlier build wrote for a
+ * distribution it had set up, whose home has the app's folder under its old
+ * name: nothing moves a distribution's folder yet.
+ */
+function distributionLauncher(home: string, context: MigrationContext): StudioLauncherRef {
+  const own = context.localLauncher
+  if (own.shell === 'posix' && own.path.startsWith(`${home.replace(/\/+$/u, '')}/`)) return own
+  return launcherRefForHome(home, 'posix', LEGACY_STUDIO_HOME_DIR)
 }
 
 /** A legacy hook command in the launcher form, or null when it is not one of ours from before. */
@@ -161,7 +176,7 @@ export function migrateGatewayServer(
   if (!isManagedStudioGatewayEntry(entry) || isLauncherMcpServer(entry)) return null
   const command = typeof entry.command === 'string' ? entry.command : ''
   const home = wslHomeFromDataPath(command.split('\\').join('/'))
-  const launcher = home ? launcherRefForHome(home, 'posix') : context.localLauncher
+  const launcher = home ? distributionLauncher(home, context) : context.localLauncher
   const env = isRecord(entry.env) ? { ...entry.env } : {}
   // The launcher sets it for the app's own Electron; a Linux Node never needed it.
   delete env.ELECTRON_RUN_AS_NODE
@@ -374,5 +389,5 @@ export async function removeUnnamedHookScript(scriptPath: string, namers: readon
 }
 
 export function localMigrationContext(home: string, shell: LauncherShell): MigrationContext {
-  return { localLauncher: launcherRefForHome(home, shell) }
+  return { localLauncher: launcherRefForHome(home, shell, studioHomeDirName(home)) }
 }

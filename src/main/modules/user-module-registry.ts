@@ -1,6 +1,5 @@
 import { lstatSync, readdirSync, readFileSync } from 'fs'
 import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'fs/promises'
-import { homedir } from 'os'
 import { join, relative, sep } from 'path'
 
 import type { CapabilityManifest } from '../../shared/modules/manifest'
@@ -27,9 +26,10 @@ import { contentFileIssues } from './extension-content'
 import { readStudioEnv } from '../../shared/studio-env'
 import { agentContributionIssues } from '../../server/extensions/agent-contributions/install-checks'
 import { isReservedInstallKey } from '../../../packages/extension-sdk/src/catalogue'
+import { studioHomeDir } from '../studio-home'
 
 // Discovery and install of extensions under
-// ~/.sprintengine/extensions/<publisher>.<id>/extension.json, and of the
+// ~/.builddog/extensions/<publisher>.<id>/extension.json, and of the
 // development folders the owner registered (extension-dev-folders.ts), which
 // load where they are, after the installed ones. The folder's
 // name is the install key: the publisher Studio derived from where the
@@ -45,7 +45,7 @@ import { isReservedInstallKey } from '../../../packages/extension-sdk/src/catalo
 export function defaultUserModuleRoot(): string {
   const override = readStudioEnv('SPRINTENGINE_USER_EXTENSION_ROOT')?.trim()
   if (override) return override
-  return join(homedir(), '.sprintengine', 'extensions')
+  return join(studioHomeDir(), 'extensions')
 }
 
 type ModuleRejectionIssue = { path: string; message: string }

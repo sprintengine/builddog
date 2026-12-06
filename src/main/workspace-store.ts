@@ -8,11 +8,12 @@ import { isMachinePath } from '../shared/machine-paths'
 import { slugify } from '../shared/paths'
 import { projectlessChatsRootOf } from '../shared/projectless-chats'
 import { repoRootFromWorktreePath } from '../shared/worktree-paths'
+import { studioHomeDir, studioHomeDirName } from './studio-home'
 
 // Where Studio keeps what it knows about a project: the chats' transcripts and
 // tool output, the backlog's config and link cache, the browser pane's
 // captures, downloads and recordings, and module storage. All of it lives in
-// the person's home, `~/.sprintengine/workspaces/<slug>-<hash>/`, and none of
+// the person's home, `~/.builddog/workspaces/<slug>-<hash>/`, and none of
 // it in the project's folder (owner ruling 2026-10-16): a folder Studio wrote
 // into was one the person had to teach git to ignore, and a clone without that
 // rule showed the app's state as changes.
@@ -28,8 +29,8 @@ import { repoRootFromWorktreePath } from '../shared/worktree-paths'
 // for on every append. Finding a worktree's project reads two small files and
 // never runs git.
 
-/** The store's path below the home folder, segment by segment. */
-export const WORKSPACE_STORES_SEGMENTS = ['.sprintengine', 'workspaces'] as const
+/** The stores' folder inside the app's folder in the home (`studio-home.ts`). */
+export const WORKSPACE_STORES_DIR = 'workspaces'
 
 /** What a store says about itself, so a person browsing the folder can tell which project it is. */
 export const WORKSPACE_STORE_MANIFEST = 'workspace.json'
@@ -43,9 +44,9 @@ export function studioStoreHome(): string {
   return process.env.SPRINTENGINE_STORE_HOME?.trim() || homedir()
 }
 
-/** `<home>/.sprintengine/workspaces`. */
+/** `<home>/.builddog/workspaces`, or under `.sprintengine` while that folder has not moved. */
 export function workspaceStoresRoot(home: string = studioStoreHome()): string {
-  return join(home, ...WORKSPACE_STORES_SEGMENTS)
+  return join(studioHomeDir(home), WORKSPACE_STORES_DIR)
 }
 
 /** Forward slashes, so a key reads the same whichever separator spelled the path. */
@@ -128,14 +129,16 @@ function resolveWslShare(root: string, distro: string): Resolved {
   const home = /^(\/home\/[^/]+|\/root)(?:\/|$)/u.exec(project)?.[1]
   const key = storeKey(project)
   if (!home) return { project: root, store: join(workspaceStoresRoot(), key) }
+  // The distribution's server picks its folder by the same rule, from its side.
+  const folder = studioHomeDirName(wslToWindowsPath(home, { distro }))
   return {
     project: wslToWindowsPath(project, { distro }),
-    store: wslToWindowsPath(`${home}/${WORKSPACE_STORES_SEGMENTS.join('/')}/${key}`, { distro }),
+    store: wslToWindowsPath(`${home}/${folder}/${WORKSPACE_STORES_DIR}/${key}`, { distro }),
   }
 }
 
 /** `<slug>-<hash16>`: readable in a file browser, and unique to the project's canonical path. */
-function storeKey(canonicalProject: string): string {
+export function storeKey(canonicalProject: string): string {
   const spelled = forward(canonicalProject)
   const hash = createHash('sha256').update(spelled).digest('hex').slice(0, 16)
   const slug = slugify(spelled.split('/').filter(Boolean).at(-1)).slice(0, 40) || 'project'
@@ -174,7 +177,7 @@ export function workspaceStoreProject(root: string): string {
   return resolveStore(root).project
 }
 
-/** `~/.sprintengine/workspaces/<slug>-<hash16>` for a project folder or any worktree of it. Pure: nothing is made. */
+/** `~/.builddog/workspaces/<slug>-<hash16>` for a project folder or any worktree of it. Pure: nothing is made. */
 export function workspaceStoreRoot(root: string): string {
   return resolveStore(root).store
 }

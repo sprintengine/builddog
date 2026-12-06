@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, test } from 'vitest'
+
+import { forgetStudioHomes, studioHomeDir, windowsLocalDir } from '../studio-home'
+import { storeKey } from '../workspace-store'
+import { dataFolderMoveLines, settleDataFoldersAtStart } from './data-folders-at-start'
+
+// A machine in a scratch folder: a home, the platform's application data
+// folder and Windows' local one. Nothing here reads or moves a real folder.
+function machine() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'data-folders-start-')))
+  const home = join(root, 'home')
+  const appData = join(root, 'appData')
+  const localAppData = join(root, 'localAppData')
+  for (const dir of [home, appData, localAppData]) mkdirSync(dir, { recursive: true })
+  const paths: Record<string, string> = {}
+  const app = {
+    isPackaged: true,
+    getPath: (name: string) => (name === 'appData' ? appData : assert.fail(`asked for ${name}`)),
+    setPath: (name: string, value: string) => {
+      paths[name] = value
+    },
+    setAppLogsPath: (value?: string) => {
+      paths.logs = value ?? ''
+    },
+  }
+  return { root, home, appData, localAppData, paths, app: app as never }
+}
+
+function fill(dir: string, name = 'state.json'): void {
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, name), '{}')
+}
+
+const quiet = { userDataInUse: () => false, homeInUse: () => false }
+
+afterEach(() => forgetStudioHomes())
+
+test('a fresh install starts on the new folders, and nothing is logged', () => {
+  const m = machine()
+  const notes = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
+  assert.equal(m.paths.userData, join(m.appData, 'BuildDog'))
+  assert.equal(studioHomeDir(m.home), join(m.home, '.builddog'))
+  assert.deepEqual(
+    notes.map((note) => note.move.outcome),
+    ['fresh', 'fresh'],
+  )
+  assert.deepEqual(dataFolderMoveLines(notes), [])
+})
+
+test('an install from before the rename moves both folders and leaves links at the old paths', () => {
+  const m = machine()
+  fill(join(m.appData, 'sprintengine-studio'), 'Preferences')
+  fill(join(m.home, '.sprintengine', 'bin'), 'current')
+  // The chats started without a project share a store keyed by their root's real path.
+  const oldChats = join(m.home, '.sprintengine', 'chats')
+  fill(join(oldChats, '2026-10-10-hello-ab12cd34'), 'notes.md')
+  const oldStore = join(m.home, '.sprintengine', 'workspaces', storeKey(oldChats))
+  fill(join(oldStore, 'conversations'), 'chat.jsonl')
+
+  const notes = settleDataFoldersAtStart(m.app, { platform: 'linux', home: m.home, ...quiet })
+  assert.equal(m.paths.userData, join(m.appData, 'builddog'), 'Linux keeps a lower-case name')
+  assert.ok(existsSync(join(m.appData, 'builddog', 'Preferences')))
+  assert.ok(lstatSync(join(m.appData, 'sprintengine-studio')).isSymbolicLink())
+  assert.equal(studioHomeDir(m.home), join(m.home, '.builddog'))
+  assert.ok(existsSync(join(m.home, '.builddog', 'bin', 'current')))
+  assert.ok(lstatSync(join(m.home, '.sprintengine')).isSymbolicLink())
+  assert.ok(existsSync(join(m.home, '.sprintengine', 'chats', '2026-10-10-hello-ab12cd34', 'notes.md')))
+
+  const newStore = join(m.home, '.builddog', 'workspaces', storeKey(join(m.home, '.builddog', 'chats')))
+  assert.equal(
+    readFileSync(join(newStore, 'conversations', 'chat.jsonl'), 'utf8'),
+    '{}',
+    "the chats' store moved to its new key",
+  )
+  assert.equal(existsSync(join(m.home, '.builddog', 'workspaces', storeKey(oldChats))), false)
+
+  const lines = dataFolderMoveLines(notes)
+  assert.equal(lines.length, 2)
+  assert.ok(lines.every((line) => !line.warning && /Moved/u.test(line.text)))
+})
+
+test('a second start finds everything moved and logs nothing', () => {
+  const m = machine()
+  fill(join(m.appData, 'sprintengine-studio'))
+  fill(join(m.home, '.sprintengine'))
+  settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
+  forgetStudioHomes()
+  const again = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
+  assert.deepEqual(
+    again.map((note) => note.move.outcome),
+    ['already-moved', 'already-moved'],
+  )
+  assert.equal(m.paths.userData, join(m.appData, 'BuildDog'))
+  assert.deepEqual(dataFolderMoveLines(again), [])
+})
+
+test('with both folders present the new ones are used, the old ones are kept, and that is logged', () => {
+  const m = machine()
+  fill(join(m.appData, 'sprintengine-studio'))
+  fill(join(m.appData, 'BuildDog'))
+  fill(join(m.home, '.sprintengine'))
+  fill(join(m.home, '.builddog'))
+  const notes = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
+  assert.equal(m.paths.userData, join(m.appData, 'BuildDog'))
+  assert.equal(studioHomeDir(m.home), join(m.home, '.builddog'))
+  assert.ok(lstatSync(join(m.home, '.sprintengine')).isDirectory())
+  const lines = dataFolderMoveLines(notes)
+  assert.equal(lines.length, 2)
+  assert.ok(lines.every((line) => line.warning))
+})
+
+test('a folder a running BuildDog has open, or one that cannot be moved, keeps this run on the old one', () => {
+  const m = machine()
+  fill(join(m.appData, 'sprintengine-studio'))
+  fill(join(m.home, '.sprintengine'))
+  const notes = settleDataFoldersAtStart(m.app, {
+    platform: 'darwin',
+    home: m.home,
+    userDataInUse: (dir) => {
+      assert.equal(dir, join(m.appData, 'sprintengine-studio'), 'the old folder is the one asked about')
+      return true
+    },
+    homeInUse: () => false,
+    fs: {
+      renameSync: () => {
+        throw Object.assign(new Error('EACCES: permission denied, rename'), { code: 'EACCES' })
+      },
+    },
+  })
+  assert.deepEqual(
+    notes.map((note) => note.move.outcome),
+    ['in-use', 'failed'],
+  )
+  assert.equal(m.paths.userData, join(m.appData, 'sprintengine-studio'))
+  assert.equal(
+    studioHomeDir(m.home),
+    join(m.home, '.sprintengine'),
+    'every path this run is built under the old folder',
+  )
+  assert.equal(existsSync(join(m.home, '.builddog')), false)
+  assert.ok(dataFolderMoveLines(notes).every((line) => line.warning))
+})
+
+test("a running BuildDog's entry in the old home folder keeps it where it is", () => {
+  const m = machine()
+  const instances = join(m.home, '.sprintengine', 'instances')
+  mkdirSync(instances, { recursive: true })
+  // This test's own process stands in for the other BuildDog: it is running.
+  writeFileSync(join(instances, String(process.pid)), '')
+  const notes = settleDataFoldersAtStart(m.app, {
+    platform: 'darwin',
+    home: m.home,
+    userDataInUse: () => false,
+  })
+  // The entry is this process's own pid, which is not "another" process...
+  assert.equal(notes[1]?.move.outcome, 'moved')
+  // ...so it takes another pid that is alive to hold the folder.
+  forgetStudioHomes()
+  const n = machine()
+  const held = join(n.home, '.sprintengine', 'instances')
+  mkdirSync(held, { recursive: true })
+  writeFileSync(join(held, String(process.ppid)), '')
+  const kept = settleDataFoldersAtStart(n.app, { platform: 'darwin', home: n.home, userDataInUse: () => false })
+  assert.equal(kept[1]?.move.outcome, 'in-use')
+  assert.equal(studioHomeDir(n.home), join(n.home, '.sprintengine'))
+})
+
+test('a pinned development profile moves from its old name; another pinned folder is left alone', () => {
+  const m = machine()
+  fill(join(m.appData, 'sprintengine-dev-5174'))
+  const pinned = join(m.appData, 'builddog-dev-5174')
+  const notes = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, pinnedUserData: pinned, ...quiet })
+  assert.equal(notes[0]?.move.outcome, 'moved')
+  assert.ok(existsSync(join(pinned, 'state.json')))
+  assert.equal(m.paths.userData, undefined, 'the entry already pointed userData at the pinned profile')
+
+  const other = machine()
+  const own = join(other.root, 'my-profile')
+  const kept = settleDataFoldersAtStart(other.app, {
+    platform: 'darwin',
+    home: other.home,
+    pinnedUserData: own,
+    ...quiet,
+  })
+  assert.deepEqual(
+    kept.map((note) => note.what),
+    ['the home folder'],
+  )
+})
+
+test('a development profile that cannot move keeps the old one, logs and all', () => {
+  const m = machine()
+  fill(join(m.appData, 'sprintengine-dev-5175'))
+  const pinned = join(m.appData, 'builddog-dev-5175')
+  settleDataFoldersAtStart(m.app, {
+    platform: 'darwin',
+    home: m.home,
+    pinnedUserData: pinned,
+    userDataInUse: () => true,
+    homeInUse: () => false,
+  })
+  assert.equal(m.paths.userData, join(m.appData, 'sprintengine-dev-5175'))
+  assert.equal(m.paths.logs, join(m.appData, 'sprintengine-dev-5175', 'logs'))
+})
+
+test("on Windows the managed Node's folder moves too", () => {
+  const m = machine()
+  fill(join(m.localAppData, 'SprintEngine', 'runtime-bin'), 'node.cmd')
+  settleDataFoldersAtStart(m.app, { platform: 'win32', home: m.home, localAppData: m.localAppData, ...quiet })
+  assert.equal(windowsLocalDir(m.localAppData), join(m.localAppData, 'BuildDog'))
+  assert.ok(existsSync(join(m.localAppData, 'BuildDog', 'runtime-bin', 'node.cmd')))
+})

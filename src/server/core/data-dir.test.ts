@@ -25,6 +25,7 @@ import {
   recordDataDirSecrets,
   restrictDataDir,
   runningDataDirHolder,
+  runningDataDirUser,
 } from './data-dir'
 
 const directories: string[] = []
@@ -248,4 +249,25 @@ test.skipIf(process.platform === 'win32')('a data directory that already existed
   assert.equal(restrictDataDir(dir), true)
   assert.equal(statSync(dir).mode & 0o777, 0o700)
   assert.equal(restrictDataDir(join(dir, 'missing')), false)
+})
+
+test('a folder is in use while its run lock or its Electron profile lock names a running process', () => {
+  const dir = dataDir()
+  assert.equal(runningDataDirUser(dir, { hostname: host, isRunning: running(100) }), null, 'nothing holds it')
+  const lock = acquireDataDirLock(dir, 'server', { pid: 100, hostname: host, isRunning: running(100) })
+  assert.ok(lock.ok)
+  assert.equal(runningDataDirUser(dir, { hostname: host, isRunning: running(100) })?.pid, 100)
+  assert.equal(runningDataDirUser(dir, { hostname: host, isRunning: running() }), null, 'a holder that is gone')
+  lock.lock.release()
+
+  if (process.platform === 'win32') return
+  // An app older than the run lock holds only Electron's own.
+  symlinkSync(`${host}-4242`, join(dir, 'SingletonLock'))
+  assert.deepEqual(runningDataDirUser(dir, { hostname: host, isRunning: running(4242) }), {
+    role: 'desktop',
+    pid: 4242,
+    hostname: host,
+    startedAt: '',
+  })
+  assert.equal(runningDataDirUser(dir, { hostname: host, isRunning: running() }), null)
 })

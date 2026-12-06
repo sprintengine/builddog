@@ -1,5 +1,4 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
-import { homedir } from 'os'
 import { dirname, join } from 'path'
 
 import {
@@ -20,23 +19,24 @@ import {
   type DesignSystemSourceState,
 } from '../../shared/design-system/library'
 import { isRecord } from '../../shared/records'
+import { studioHomeDir } from '../studio-home'
 
 // The user-global design-system library: a REGISTRY OF PATHS the user pointed
 // at, read live from wherever they live. See library.ts for why it stopped being
 // a store of copies.
 //
 // This module writes exactly one file — its own registry at
-// `~/.sprintengine/design-systems.json`. It never writes inside a registered
+// `~/.builddog/design-systems.json`. It never writes inside a registered
 // folder: those belong to the user's own repo, and the door is a viewer.
 
 /** The registry file, beside the legacy copy directory so the two never collide. */
 export function defaultDesignSystemRegistryPath(): string {
-  return join(homedir(), '.sprintengine', 'design-systems.json')
+  return join(studioHomeDir(), 'design-systems.json')
 }
 
 /** Where release-era copies live. Read for adoption; never written, never removed. */
 export function defaultDesignSystemLibraryRoot(): string {
-  return join(homedir(), '.sprintengine', 'design-systems')
+  return join(studioHomeDir(), 'design-systems')
 }
 
 function text(value: unknown): string | null {

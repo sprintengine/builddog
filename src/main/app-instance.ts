@@ -17,14 +17,19 @@ type AppIdentity = Pick<App, 'isPackaged' | 'setPath' | 'setAppLogsPath'>
  * (`SPRINTENGINE_USER_DATA_DIR`), which is how several dev builds run side by
  * side. A packaged build always uses its own.
  */
-export function configureDevUserData(app: AppIdentity): void {
-  const userDataDir = readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim()
-  if (!userDataDir || app.isPackaged) return
+export function configureDevUserData(app: AppIdentity, userDataDir: string | null = pinnedUserDataDir(app)): void {
+  if (!userDataDir) return
   app.setPath('userData', userDataDir)
   // Logs go with the profile. Electron puts them under the real home's
   // Library/Logs (or the profile's default folder) whatever userData is, so
   // every pinned build would write into one shared folder.
   app.setAppLogsPath(join(userDataDir, 'logs'))
+}
+
+/** The profile a from-source build was pinned to, or null for the default one. */
+export function pinnedUserDataDir(app: Pick<App, 'isPackaged'>): string | null {
+  const userDataDir = readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim()
+  return userDataDir && !app.isPackaged ? userDataDir : null
 }
 
 /**

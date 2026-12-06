@@ -38,6 +38,19 @@ test('the chats started without a project share one "No project" header', () => 
   assert.equal(folderDisplayName(null), 'No folder', 'the folderless bucket keeps its name')
 })
 
+test("a chat started before the app's folder took its new name files under the same No project header", () => {
+  const rows = [
+    chat('old', `${ROOT}/2026-10-10-hello-ab12cd34`),
+    chat('new', '/Users/dev/.builddog/chats/2026-12-06-hi-1a2b3c4d'),
+  ]
+  const resolved = resolveGroups(rows)
+  const groups = buildFolderGroups(rows, (workspace) => resolved.keys.get(workspace.id) ?? '', resolved.headers)
+  assert.deepEqual(
+    groups.map((group) => [group.displayName, group.workspaces.map((workspace) => workspace.id)]),
+    [['No project', ['old', 'new']]],
+  )
+})
+
 test('New chat from a chat without a project starts another one, not a chat in its folder', () => {
   assert.equal(newChatProjectTarget(chat('a', `${ROOT}/2026-10-10-hello-ab12cd34`)), ROOT)
 })
