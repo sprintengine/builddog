@@ -1,4 +1,5 @@
 import { spawn, type SpawnOptions } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, writeFile, readFile, rm, symlink, mkdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1546,6 +1547,44 @@ test('asking an agent for its models opens a bare session of its own, applies no
   } finally {
     provider.disposeAll?.()
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('an agent that may keep every session is asked for its models on a bare session only when it can delete one', async () => {
+  expect(ACP_PROFILES.find((entry) => entry.id === 'antigravity-agent')?.bareSessionNeedsDelete).toBe(true)
+  for (const deletes of [false, true]) {
+    const root = await mkdtemp(join(tmpdir(), 'acp-discovery-'))
+    const provider = createAcpConversationProvider(
+      {
+        id: 'test-acp',
+        displayName: 'Test agent',
+        cli: 'test',
+        argv: ['-e', agent],
+        authHint: 'Configure test agent.',
+        images: true,
+        planMode: true,
+        bareSessionNeedsDelete: true,
+      },
+      {
+        detect: async () => process.execPath,
+        buildEnv: async () => ({ PATH: process.env.PATH, ...(deletes ? { DELETES: '1' } : {}) }),
+        startupTimeoutMs: 5000,
+      },
+    )
+    try {
+      const models = await provider.listAgentModels?.({ cwd: root, probe: true })
+      if (deletes) {
+        expect(models?.map((model) => model.id)).toEqual(['model-one', 'model-two'])
+        const log = (await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')
+        expect(log).toEqual(['session/new', 'session/delete'])
+      } else {
+        expect(models).toBeNull()
+        expect(existsSync(join(root, 'sessions.log')), 'no session was opened').toBe(false)
+      }
+    } finally {
+      provider.disposeAll?.()
+      await rm(root, { recursive: true, force: true })
+    }
   }
 })
 

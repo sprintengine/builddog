@@ -365,8 +365,11 @@ answer; the chat shows them as questions, answered from the list or skipped.
 An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
 server. Its models are the ones its session's model option lists, switched
 through that option, and each reasoning level of a model (Gemini 4 Neon at
-xhigh, high, medium or low) is a model of its own there, as in `agy models`. Its
-thinking-level option is left at the agent's own setting, since no ACP chat has
+xhigh, high, medium or low) is a model of its own there, as in `agy models`.
+Whether `agy acp` keeps a session in the person's history is not documented, so
+BuildDog opens no bare session to read the models unless the handshake says
+that a session can be deleted. Otherwise the list fills in from the first chat.
+Its thinking-level option is left at the agent's own setting, since no ACP chat has
 an effort channel yet. It refuses the mode names other agents use for looser
 levels, so Bypass is its documented flag. Manual and Auto would be its own
 session modes, set before every turn as Kimi Code's are, but the ids that

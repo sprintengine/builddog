@@ -126,6 +126,11 @@ export type AcpProfile = {
   // `agentInfo.version` its handshake reports. An older one is refused with
   // the words `tooOld` gives; one that reports no version it can read runs.
   minimumVersion?: { read: (reported: string) => string | null; minimum: string; tooOld: (found: string) => string }
+  // Asking for the models opens a bare session that nobody chats in. An agent
+  // that may keep every session it opens, in a history the person sees, is
+  // only asked that way when its handshake says it can delete a session. Its
+  // models otherwise come from the first real chat's own session.
+  bareSessionNeedsDelete?: boolean
 }
 
 // OpenCode's permission rule set for a preset. `opencode acp` takes no
@@ -293,6 +298,10 @@ export const ACP_PROFILES: AcpProfile[] = [
     // program it is running, and the chat has nowhere to show it.
     env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
     clientWrites: false,
+    // Whether `agy acp` keeps a session it opened in the person's history is
+    // not documented, so a bare session is opened to read its models only
+    // when it says that it can delete one.
+    bareSessionNeedsDelete: true,
     // Its handshake has been seen to name itself `agy_acp_server_<version>`,
     // and releases before 1.5.1 to behave differently towards ACP clients.
     // Neither the format nor the floor is in Antigravity's documentation, so
@@ -1035,6 +1044,8 @@ export async function probeAcpModels(
     )
     if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
       await answer(connection.authenticate({ methodId: profile.authenticate }))
+    const deletes = Boolean(hello.agentCapabilities?.sessionCapabilities?.delete)
+    if (profile.bareSessionNeedsDelete && !deletes) return null
     const session = await answer(connection.newSession({ cwd, mcpServers: [] }))
     let models = acpAgentModels(session, hello._meta?.modelState)
     if (!models) {
@@ -1046,8 +1057,7 @@ export async function probeAcpModels(
       ])
       models = updated
     } else if (updated) models = updated
-    if (hello.agentCapabilities?.sessionCapabilities?.delete)
-      await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
+    if (deletes) await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
     return models ? models.options : null
   } finally {
     if (timer) clearTimeout(timer)
