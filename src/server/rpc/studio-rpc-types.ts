@@ -156,6 +156,11 @@ export type StudioConversationBackend = {
    * method or topic is then answered `unavailable`.
    */
   followed?: StudioFollowedBackend
+  /**
+   * Let go of what the backend holds when its Studio stops: the pictures and
+   * files that clients sent up and no send spent.
+   */
+  dispose?(): void
 }
 
 /** A chat's export as its Studio reads it: the whole of it, paged out by the router. */

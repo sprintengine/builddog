@@ -2620,6 +2620,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       exportSweep = null
       exportsHeld.clear()
       uploads.close()
+      // And what the conversation host holds for this Studio's clients.
+      options.backend.dispose?.()
       options.canvas?.close()
     },
     async handle(grant, method, params, context = NO_CONTEXT) {
