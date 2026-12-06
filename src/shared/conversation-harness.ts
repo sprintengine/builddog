@@ -17,6 +17,7 @@ const CONVERSATION_PROVIDER_CLI: Readonly<Record<string, string>> = {
   'opencode-agent': 'opencode',
   'grok-agent': 'grok',
   'kimi-code-agent': 'kimi-code',
+  'antigravity-agent': 'antigravity',
 }
 
 // The permission presets a CLI's chat cannot be held to, with the reason its
@@ -58,6 +59,8 @@ const CONVERSATION_PERMISSION_MODES: Readonly<Record<string, readonly string[]>>
 const CONVERSATION_SIGN_IN: Readonly<Record<string, { name: string; args: readonly string[] }>> = {
   'claude-code': { name: 'Claude Code', args: ['auth', 'login'] },
   'kimi-code': { name: 'Kimi Code', args: ['login'] },
+  // `agy acp --login` prints a link, takes the code the browser shows, and exits.
+  antigravity: { name: 'Antigravity', args: ['acp', '--login'] },
 }
 
 /** How a chat's CLI signs back in from a terminal, or null when Studio cannot open that for it. */

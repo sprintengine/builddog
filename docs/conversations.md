@@ -151,12 +151,12 @@ The fork is offered while the chat is idle, wherever the runtime can be
 forked (a paired machine's chat is forked over there, by that machine, and
 opens here as a pane onto it; see "Following from another desktop" below):
 
-| Runtime                           | How the fork continues                                                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code                       | Its first message branches Claude's own session at the point (`resumeSessionAt` with `forkSession`). A point Claude recorded nothing at (a reply a queued message joined) cannot be forked. |
-| Codex                             | Its first message branches the thread through the turn forked at (`thread/fork` with `lastTurnId`).                                                                                         |
-| Cursor, Grok, Kimi Code, OpenCode | At the newest reply, an agent that offers `session/fork` branches its running session; anywhere else, a new session whose first message carries the conversation so far as text.            |
-| API-key (OpenAI-compatible)       | The conversation is replayed from the copy each turn, as for any chat on it.                                                                                                                |
+| Runtime                                        | How the fork continues                                                                                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code                                    | Its first message branches Claude's own session at the point (`resumeSessionAt` with `forkSession`). A point Claude recorded nothing at (a reply a queued message joined) cannot be forked. |
+| Codex                                          | Its first message branches the thread through the turn forked at (`thread/fork` with `lastTurnId`).                                                                                         |
+| Cursor, Grok, Kimi Code, OpenCode, Antigravity | At the newest reply, an agent that offers `session/fork` branches its running session; anywhere else, a new session whose first message carries the conversation so far as text.            |
+| API-key (OpenAI-compatible)                    | The conversation is replayed from the copy each turn, as for any chat on it.                                                                                                                |
 
 Codex falls back to the conversation as text too, for a chat from before turns
 recorded their Codex turn, and when it cannot branch the thread at that turn
@@ -345,6 +345,7 @@ Each mode reaches each chat runtime its own way. No flag sends none of these.
 | Grok        | `--always-approve`                        | `--permission-mode auto` (its classifier)                                                                                | `--permission-mode default`                                         | Launch flag, as Cursor; its own `/always-approve` and `/auto` commands are refused under a stricter mode           |
 | OpenCode    | `OPENCODE_PERMISSION` allowing everything | A rule set asking for everything but reads, listings and edits                                                           | The same rule set asking for edits too                              | Launch environment, as Cursor                                                                                      |
 | Kimi Code   | Its `auto` session mode (Never Ask)       | Its `yolo` session mode (Ask When Needed: dangerous commands, sensitive files and the git directory still ask)           | Not offered: Kimi Code edits files in a git project without asking  | Its ACP session mode, set before every turn and live mid-reply; no new process                                     |
+| Antigravity | `--dangerously-skip-permissions`          | Its `auto` session mode (its classifier)                                                                                 | Its `default` session mode                                          | Session modes as Kimi Code; Bypass is a launch flag, as Cursor                                                     |
 
 A CLI's other modes reach a chat the same ways: Claude Code's Accept edits and
 Don't ask as SDK `acceptEdits` and `dontAsk` (Don't ask adds no card of its
@@ -360,6 +361,19 @@ server gives them. Its menu lists the modes its terminal manifest names (Auto,
 which is Never Ask, at Bypass, and No flag); Auto runs `yolo` for a caller that
 names it. Kimi asks its own questions as permission requests, one option per
 answer; the chat shows them as questions, answered from the list or skipped.
+
+An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
+server. Its models are the ones its session's model option lists, switched
+through that option, and each reasoning level of a model (Gemini 4 Neon at
+xhigh, high, medium or low) is a model of its own there, as in `agy models`. Its
+thinking-level option is left at the agent's own setting, since no ACP chat has
+an effort channel yet. It refuses the mode names other agents use for looser
+levels, so Bypass is its documented flag. Its child runs with
+`AGY_CLI_DISABLE_AUTO_UPDATE=true`, edits files itself rather than through the
+chat, and is refused at the handshake when it reports a version older than
+1.5.1. Signed out, it answers every request "Authentication required", and the
+chat offers its sign-in, `agy acp --login`, in a terminal. BuildDog reads none
+of its credentials and calls no Google service itself.
 
 Claude's Auto is its own classifier mode, `auto`, as Grok's is, Cursor's its
 auto-review and Codex's its auto-review (owner ruling 2026-10-01): someone who
@@ -399,7 +413,7 @@ sandbox against a malicious process repeatedly replacing directory ancestors.
 ### Chats on a WSL machine
 
 On Windows, every chat runtime runs on a WSL machine as well as on This PC
-(owner ruling 2026-10-01): Claude Code, Codex, Cursor, Grok, Kimi Code and OpenCode alike.
+(owner ruling 2026-10-01): Claude Code, Codex, Cursor, Grok, Kimi Code, Antigravity and OpenCode alike.
 A chat in a workspace on a WSL machine is that distribution's own BuildDog's:
 its BuildDog starts the CLI there as a local child
 (`cli-host-child.ts`), the same way this PC's BuildDog starts one here, and the
@@ -469,7 +483,7 @@ this machine's own windows do; nothing in it is specific to a phone.
   device, runs at it where the chat's provider runs that level: Claude Code's
   chat runs all five of its levels and Codex's runs low to xhigh, so Codex's
   `max` and `ultra` run at its default. A CLI that declares no levels (Cursor,
-  OpenCode, Grok, Kimi Code) ignores it. A desktop that advertises `cli-runtime-catalog`
+  OpenCode, Grok, Kimi Code, Antigravity) ignores it. A desktop that advertises `cli-runtime-catalog`
   answers each CLI on `cli.runtime.list` with a `catalog`: whether it can run as
   a chat (`conversational`), its provider line (`providerLabel`, naming the CLI
   a hosted runtime rides), and `models`, the rows this machine's model picker

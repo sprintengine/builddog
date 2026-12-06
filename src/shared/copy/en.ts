@@ -5311,6 +5311,10 @@ export const en = {
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',
       noModelSelection: 'This ACP agent does not expose model selection. Choose the default model.',
+      // Follows the agent's own sign-in error, such as Antigravity's "Authentication required".
+      antigravitySignIn: 'Run agy acp --login in a terminal to sign in to Antigravity with your Google account.',
+      antigravityTooOld: (found: string, minimum: string) =>
+        `Antigravity ${found} is older than ${minimum}, the first version that BuildDog's chats work with. Run agy update in a terminal, then send your message again.`,
     },
     // src/main/model-discovery/probes.ts: why a CLI's model list could not be read.
     modelProbes: {
