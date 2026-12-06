@@ -5260,6 +5260,12 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/local-servers/local-server-share.ts: why a chat's server was not published on the tailnet.
+    localServerShare: {
+      notLinked: 'That chat has no server with that id.',
+      notLoopback: 'That server listens beyond this machine, so it opens without a share.',
+      noLink: 'Tailscale published the server but did not say where.',
+    },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
     agentSync: {
       syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',

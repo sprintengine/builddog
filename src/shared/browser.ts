@@ -243,6 +243,22 @@ export function isLoopbackUrl(url: string): boolean {
   }
 }
 
+/**
+ * Whether an address names the machine it runs on and nothing else: its
+ * loopback (as `isLoopbackUrl` says), a `*.localhost` name, or any `127.x`
+ * address. From another machine, such an address is that machine's own, so
+ * a server on it opens there and nowhere else unless it is shared.
+ */
+export function listensOnLoopbackOnly(url: string): boolean {
+  if (isLoopbackUrl(url)) return true
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return host.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/u.test(host)
+  } catch {
+    return false
+  }
+}
+
 /** The tab strip's label for a page with no title yet: the host, or the kind. */
 export function browserTabLabel(url: string | undefined, title: string | undefined): string {
   if (title?.trim()) return title.trim()

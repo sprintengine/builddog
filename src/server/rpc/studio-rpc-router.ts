@@ -89,6 +89,7 @@ import type { ExtensionInvoker } from '../../main/module-host/extension-invocati
 import { createStudioWebDevicesHandlers, type StudioWebDevicesDomain } from './studio-web-devices'
 import { createStudioWebTabHandlers, type StudioWebTabDomain } from './studio-web-tab'
 import { createStudioTailnetHandlers, type StudioTailnetDomain } from './studio-tailnet'
+import { shareLinkedLocalServer } from '../local-servers/local-server-share'
 import type { StudioModuleCallOutcome, StudioModules } from './studio-modules'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { createStudioChatStoresHandlers } from './studio-chat-stores'
@@ -2119,6 +2120,17 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       options.localServers
         ? { ok: true, result: await options.localServers.remove(server) }
         : unserved('localServers.remove'),
+    // A linked server published on this machine's tailnet, for a person who
+    // views its chat from a paired machine; the one local servers method a
+    // paired device reaches (local-server-share.ts says why).
+    'localServers.share': async (server) => {
+      if (!options.localServers || !options.tailnet) return unserved('localServers.share')
+      const answer = await shareLinkedLocalServer(
+        { localServers: options.localServers, tailnet: options.tailnet },
+        server,
+      )
+      return answer.ok ? { ok: true, result: { url: answer.url, shared: answer.shared } } : refused(answer)
+    },
     // Read on each ask; a stop reads the machine again before it signals.
     'processes.list': async () =>
       options.processes ? { ok: true, result: await options.processes.list() } : unserved('processes.list'),

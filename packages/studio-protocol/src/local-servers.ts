@@ -7,7 +7,7 @@ import {
   studioParamsRefused,
   type StudioParamsRefusal,
 } from './contract.js'
-import { STUDIO_LOCAL_SERVERS_CAPABILITY } from './handshake.js'
+import { STUDIO_LOCAL_SERVER_SHARE_CAPABILITY, STUDIO_LOCAL_SERVERS_CAPABILITY } from './handshake.js'
 
 // The local servers a Studio's conversations started: a dev server, a preview,
 // anything an agent ran that a person may want to open. An agent says so
@@ -36,6 +36,17 @@ import { STUDIO_LOCAL_SERVERS_CAPABILITY } from './handshake.js'
 // `remove` name a server by its id and the conversation it is linked to;
 // `run` and `stop` are refused as `not_found` when that conversation has no
 // server with that id.
+//
+// One method is not an owner's: `localServers.share`, behind its own
+// `local-server-share` capability. It publishes a server a chat linked, one
+// that listens on this machine's loopback only, on the tailnet through
+// Tailscale Serve (tailnet-only, never the internet), and answers the https
+// link, so a person viewing the chat from a paired machine can open it there.
+// It is reached by `conversation:operate`, a paired device's included: a
+// connection that drives the chat could already ask its agent to publish the
+// server. It names the server by its chat and id, never by a port, so no
+// other port on this machine can be published through it; that stays
+// `tailnet.share`, which only BuildDog's own desktop windows reach.
 
 /**
  * `running`: something accepts connections on the server's port. `stopped`:
@@ -129,6 +140,19 @@ export type StudioLocalServersMethodMap = {
   }
   /** Forget the link (and stop the Studio's own run of it, if any). `removed` is false when there was none. */
   'localServers.remove': { params: { conversation: StudioLocalServerOwner; id: string }; result: { removed: boolean } }
+  /**
+   * Publish the server on the tailnet and answer its https link; a port this
+   * machine already shares is answered with its link, and `shared` is false.
+   * Refused as `not_found` when the conversation has no server with that id,
+   * `invalid_params` when the server's address is not this machine's
+   * loopback (it is reached without a share), and `unavailable`, with
+   * Tailscale's own words, when Tailscale cannot publish it here.
+   */
+  'localServers.share': {
+    params: { conversation: StudioLocalServerOwner; id: string }
+    result: { url: string; shared: boolean }
+    errors: 'not_found'
+  }
 }
 
 export type StudioLocalServersMethod = keyof StudioLocalServersMethodMap
@@ -205,11 +229,21 @@ const operate: StudioMethodDefinition<OneServer> = {
   },
 }
 
+// Publishing a linked server on the tailnet: driving the chat's work, so the
+// chat's operate scope, and no owner rule (see the header).
+const share: StudioMethodDefinition<StudioLocalServersMethodMap['localServers.share']> = {
+  scope: 'conversation:operate',
+  mutation: true,
+  capability: STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
+  params: operate.params,
+}
+
 export const STUDIO_LOCAL_SERVERS_METHODS: StudioMethodTable<StudioLocalServersMethodMap> = {
   'localServers.list': { ...read, params: parseTarget },
   'localServers.run': operate,
   'localServers.stop': operate,
   'localServers.remove': operate,
+  'localServers.share': share,
 }
 
 export const STUDIO_LOCAL_SERVERS_TOPICS: StudioTopicTable<StudioLocalServersTopicMap> = {

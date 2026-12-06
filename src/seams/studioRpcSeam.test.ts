@@ -450,6 +450,8 @@ test('every method the server serves has its call in the SDK, under the same sco
     'localServers.run': 'request',
     'localServers.stop': 'request',
     'localServers.remove': 'request',
+    // And publishing one on the tailnet, which a chat followed from another desktop asks for.
+    'localServers.share': 'request',
     'processes.list': 'request',
     'processes.stop': 'request',
     'browserTabs.list': 'request',
