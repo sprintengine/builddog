@@ -244,7 +244,7 @@ export function ConversationScreen({
   thread: ConversationThread;
   /**
    * The first message of a chat New started with pictures: its words and the
-   * pictures New already uploaded to this chat's session. It opens in the box
+   * pictures New already uploaded for this chat. It opens in the box
    * and is sent once the chat is live.
    */
   opening?: ChatOpening;
@@ -825,8 +825,8 @@ export function ConversationScreen({
       if (mounted.current && !result.ok) chat.setNotice(result.message);
     });
   };
-  // The pictures, picked or taken, or the file, uploaded to the chat's
-  // session at once so send has only ids to carry. Each picture joins the
+  // The pictures, picked or taken, or the file, uploaded for the chat at
+  // once so send has only ids to carry. Each picture joins the
   // tray the moment it is on the desktop, so one that fails part way through
   // a pick of several leaves the rest there; what did not go is said.
   const uploadPicked = async (

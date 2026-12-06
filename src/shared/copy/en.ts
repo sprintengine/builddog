@@ -3294,8 +3294,6 @@ export const en = {
       },
       // mobile/src/features/conversations/photoLaunch.ts
       photoLaunch: {
-        chatStartedOnButThe: (machine: unknown) =>
-          `Chat started on ${machine}, but the pictures couldn't be sent. Find it under Chats.`,
         chatStartedOnButDidn: (machine: unknown, name: unknown, reason: unknown) =>
           `Chat started on ${machine}, but ${name} didn't upload: ${reason} Send again to retry in the same chat.`,
       },
