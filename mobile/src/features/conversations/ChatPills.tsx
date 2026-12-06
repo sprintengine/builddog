@@ -46,9 +46,10 @@ import {
 // instead, so that a server that failed still shows, in the warning tone.
 //
 // The row floats over the end of the conversation, as on the desktop. Each
-// pill has an opaque ground, so the messages under it do not show through,
-// and the row is only as wide as its pills, so a touch beside them reaches
-// the conversation.
+// pill has an opaque ground, so the messages under it do not show through.
+// A touch beside the pills, between them or in the row's padding reaches the
+// conversation, except while the pills overflow the screen: the row is then a
+// scroll view, which needs the touches in its strip to scroll sideways.
 //
 // A pill is calm, a neutral fill with its hue in the glyph alone and its count
 // in muted ink, until its state needs the person (`phonePillAttention`): then
@@ -196,6 +197,13 @@ export function ChatPills({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [openId, setOpen] = useState<ChatStatusPillId | "knowledge" | null>(null);
+  // The room the row has, and the width its pills want. While they fit, the
+  // row is a plain row that lets a touch in its padding or between its pills
+  // reach the conversation. Only once they overflow is it a scroll view,
+  // which has to take every touch in its strip so that it can scroll sideways.
+  const [roomWidth, setRoomWidth] = useState(0);
+  const [pillsWidth, setPillsWidth] = useState(0);
+  const overflows = roomWidth > 0 && pillsWidth > roomWidth + 0.5;
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
     openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
@@ -311,58 +319,81 @@ export function ChatPills({
     }
   };
 
+  const pills = (
+    <>
+      {facts.order.map((id) => {
+        const { glyph, text, count, label } = face(id);
+        const attention = phonePillAttention(id, facts);
+        const tone = attention?.tone ?? null;
+        return (
+          <Pressable
+            key={id}
+            accessibilityLabel={attention ? desktopWords.needsYou(label, attention.why) : label}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open === id }}
+            onPress={() => {
+              // The Workflow pill goes to the board, a screen of its own.
+              if (id === "workflow") {
+                if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId);
+              } else setOpen(id);
+            }}
+            style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed || open === id)]}
+          >
+            {glyph}
+            <Text style={styles.pillText}>{text}</Text>
+            {count ? (
+              <Text style={[styles.count, { color: tone ? toneInk(colors, tone) : colors.textMuted }]}>{count}</Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
+      {knowledge ? (
+        <Pressable
+          accessibilityLabel={desktopWords.knowledgePill(knowledge)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open === "knowledge" }}
+          onPress={() => setOpen("knowledge")}
+          style={({ pressed }) => [styles.pill, pillGround(colors, null, pressed || open === "knowledge")]}
+        >
+          <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
+          <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
+        </Pressable>
+      ) : null}
+      {mcp ? <McpPill {...mcp} /> : null}
+      <MinimiseButton filled label={words.hide} onPress={() => onShownChange(false)} />
+    </>
+  );
   const sheetTitle = open === "knowledge" ? desktopWords.knowledgeBase : open ? face(open).label : "";
   return (
     <>
-      <ScrollView
-        accessibilityLabel={words.rowLabel}
-        contentContainerStyle={styles.row}
-        style={styles.hug}
-        horizontal
-        keyboardShouldPersistTaps="handled"
-        showsHorizontalScrollIndicator={false}
+      <View
+        pointerEvents="box-none"
+        style={styles.room}
+        onLayout={(event) => setRoomWidth(event.nativeEvent.layout.width)}
       >
-        {facts.order.map((id) => {
-          const { glyph, text, count, label } = face(id);
-          const attention = phonePillAttention(id, facts);
-          const tone = attention?.tone ?? null;
-          return (
-            <Pressable
-              key={id}
-              accessibilityLabel={attention ? desktopWords.needsYou(label, attention.why) : label}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: open === id }}
-              onPress={() => {
-                // The Workflow pill goes to the board, a screen of its own.
-                if (id === "workflow") {
-                  if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId);
-                } else setOpen(id);
-              }}
-              style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed || open === id)]}
-            >
-              {glyph}
-              <Text style={styles.pillText}>{text}</Text>
-              {count ? (
-                <Text style={[styles.count, { color: tone ? toneInk(colors, tone) : colors.textMuted }]}>{count}</Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
-        {knowledge ? (
-          <Pressable
-            accessibilityLabel={desktopWords.knowledgePill(knowledge)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open === "knowledge" }}
-            onPress={() => setOpen("knowledge")}
-            style={({ pressed }) => [styles.pill, pillGround(colors, null, pressed || open === "knowledge")]}
+        {overflows ? (
+          <ScrollView
+            accessibilityLabel={words.rowLabel}
+            contentContainerStyle={styles.row}
+            style={styles.scroller}
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            onContentSizeChange={(width) => setPillsWidth(width)}
           >
-            <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
-            <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
-          </Pressable>
-        ) : null}
-        {mcp ? <McpPill {...mcp} /> : null}
-        <MinimiseButton filled label={words.hide} onPress={() => onShownChange(false)} />
-      </ScrollView>
+            {pills}
+          </ScrollView>
+        ) : (
+          <View
+            accessibilityLabel={words.rowLabel}
+            pointerEvents="box-none"
+            style={[styles.row, styles.unshrunk]}
+            onLayout={(event) => setPillsWidth(event.nativeEvent.layout.width)}
+          >
+            {pills}
+          </View>
+        )}
+      </View>
       <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={sheetTitle}>
         {open === "agents"
           ? facts.agents.map((agent) => (
@@ -523,9 +554,15 @@ function createStyles(theme: Theme) {
       paddingHorizontal: space.lg,
       paddingBottom: space.sm,
     },
-    // Only as wide as the pills, so that a touch beside them reaches the
-    // conversation under the row. A long row still scrolls within the screen.
-    hug: { alignSelf: "flex-start", flexGrow: 0, maxWidth: "100%" },
+    // The hidden row's one pill is only as wide as itself, so that a touch
+    // beside it reaches the conversation under the row.
+    hug: { alignSelf: "flex-start" },
+    // The width that the row has across the screen. Its empty part takes no touch.
+    room: { flexDirection: "row" },
+    // While the pills fit, the row keeps their full width, so that its measure
+    // is what they want rather than what the screen leaves them.
+    unshrunk: { flexShrink: 0 },
+    scroller: { flex: 1 },
     pill: {
       flexDirection: "row",
       alignItems: "center",
