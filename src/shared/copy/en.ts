@@ -5324,6 +5324,8 @@ export const en = {
     // src/main/agent-state.ts: why an agent-state hook was not installed.
     agentStateInstall: {
       notAJsonObject: (path: string) => `${path} is not a JSON object, so the hook was not added.`,
+      nameTaken: (path: string, name: string) =>
+        `A hook named ${name} in ${path} runs commands that BuildDog did not write, so it was left as it is and BuildDog's hook was not added.`,
     },
     // src/main/filesystem-read.ts
     filesystemRead: {

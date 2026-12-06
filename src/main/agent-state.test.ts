@@ -2500,6 +2500,7 @@ test("Antigravity's hook is one named entry in its global hooks file, and the pe
     'my-linter-hook': { PostToolUse: [{ matcher: 'run_command', hooks: [{ type: 'command', command: './lint.sh' }] }] },
   }
   const merged = mergeNamedAgentStateHooks(own, 'node "/x.mjs" --socket "/s.sock"', registeredAgentStateEvents(spec))
+  assert.ok(merged)
   assert.deepEqual(merged['my-linter-hook'], own['my-linter-hook'])
   const ours = merged[AGENT_STATE_HOOK_NAME] as Record<string, Array<{ hooks: Array<{ command: string }> }>>
   assert.deepEqual(Object.keys(ours), ['SessionStart', 'PreInvocation', 'PostToolUse', 'Stop'])
@@ -2549,6 +2550,69 @@ test("Antigravity's hook is one named entry in its global hooks file, and the pe
   })
   assert.equal(refused.ok, false)
   assert.equal(await readFile(hooksPath, 'utf8'), '[]')
+})
+
+// A hook under the app's name that runs a person's own command is never written
+// over, and one of ours that the person turned off stays off when it is
+// reinstalled and can still be removed.
+test("Antigravity's hook is only replaced when every command under the app's name is the reporter", async () => {
+  const manifest = JSON.parse(
+    await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
+  ) as { agentStateSpec: PluginAgentStateSpec }
+  const spec = manifest.agentStateSpec
+  const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-own-ws-'))
+  const home = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-own-home-'))
+  const reporter = join(workspace, 'reporter-src.mjs')
+  await writeFile(reporter, '// reporter\n', 'utf8')
+  const hooksPath = join(home, '.gemini', 'config', 'hooks.json')
+  await mkdir(join(home, '.gemini', 'config'), { recursive: true })
+  const install = () =>
+    installAgentStateReporter(workspace, spec, {
+      sourceScriptPath: reporter,
+      socketPath: join(home, 'agent.sock'),
+      homeDir: home,
+    })
+
+  // The person's command sits beside a reporter command under the app's name.
+  await install()
+  const installed = JSON.parse(await readFile(hooksPath, 'utf8')) as Record<string, Record<string, unknown>>
+  const ourCommand = (installed[AGENT_STATE_HOOK_NAME].Stop as Array<{ hooks: Array<{ command: string }> }>)[0].hooks[0]
+    .command
+  const mixed = JSON.stringify({
+    [AGENT_STATE_HOOK_NAME]: {
+      enabled: true,
+      Stop: [{ hooks: [{ type: 'command', command: ourCommand }] }],
+      PostToolUse: [{ hooks: [{ type: 'command', command: './notify.sh' }] }],
+    },
+  })
+  await writeFile(hooksPath, mixed, 'utf8')
+  const refused = await install()
+  assert.equal(refused.ok, false)
+  assert.equal(await readFile(hooksPath, 'utf8'), mixed)
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'absent')
+  assert.equal(await readFile(hooksPath, 'utf8'), mixed)
+
+  // A value under the name that is not a hook at all is not written over either.
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: 'notes' }), 'utf8')
+  assert.equal((await install()).ok, false)
+
+  // Ours, switched off by the person: the switch is not an event, so the hook
+  // is still recognised as ours, and reinstalling keeps it off.
+  const off = { ...installed[AGENT_STATE_HOOK_NAME], enabled: false }
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: off }), 'utf8')
+  assert.equal((await install()).ok, true)
+  const reinstalled = JSON.parse(await readFile(hooksPath, 'utf8')) as Record<string, Record<string, unknown>>
+  assert.equal(reinstalled[AGENT_STATE_HOOK_NAME].enabled, false)
+  assert.deepEqual(reinstalled[AGENT_STATE_HOOK_NAME].Stop, installed[AGENT_STATE_HOOK_NAME].Stop)
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'removed')
+  assert.deepEqual(JSON.parse(await readFile(hooksPath, 'utf8')), {})
+
+  // An entry under the name that runs nothing holds nobody's work, so it is filled in.
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: { enabled: true } }), 'utf8')
+  assert.equal((await install()).ok, true)
+  const filled = JSON.parse(await readFile(hooksPath, 'utf8')) as Record<string, Record<string, unknown>>
+  assert.equal(filled[AGENT_STATE_HOOK_NAME].enabled, true)
+  assert.ok(Array.isArray(filled[AGENT_STATE_HOOK_NAME].Stop))
 })
 
 // The bundled reporter, run for real on one Antigravity payload: the frame it

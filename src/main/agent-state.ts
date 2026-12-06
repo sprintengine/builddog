@@ -2032,24 +2032,57 @@ export function renderOwnedJsonAgentStateHooksConfig(
 
 export const AGENT_STATE_HOOK_NAME = 'sprintengine-agent-state'
 
-/** The file with this app's named hook set to the reporter for each event; every other key is kept. */
+/**
+ * The file with this app's named hook set to the reporter for each event, every
+ * other key kept; or null when a hook under that name runs a command of the
+ * person's own, which is never replaced. The hook's `enabled` is kept, so a
+ * person who turned ours off finds it off.
+ */
 export function mergeNamedAgentStateHooks(
   existing: Record<string, unknown>,
   command: string,
   events: ReadonlyArray<{ event: string; matcher?: string }>,
-): Record<string, unknown> {
-  const hook: Record<string, Array<Record<string, unknown>>> = {}
+): Record<string, unknown> | null {
+  const previous = existing[AGENT_STATE_HOOK_NAME]
+  if (previous !== undefined && !namedAgentStateHookIsReplaceable(previous)) return null
+  const hook: Record<string, unknown> = {}
+  if (isRecord(previous) && typeof previous.enabled === 'boolean') hook.enabled = previous.enabled
   for (const { event, matcher } of events) {
     const group: Record<string, unknown> = matcher === undefined ? {} : { matcher }
     group.hooks = [{ type: 'command', command }]
-    ;(hook[event] ??= []).push(group)
+    const groups = (hook[event] ??= []) as Array<Record<string, unknown>>
+    groups.push(group)
   }
   return { ...existing, [AGENT_STATE_HOOK_NAME]: hook }
 }
 
-/** Whether the value under this app's hook name holds the reporter and nothing else. */
+// A named hook's event tables, without the metadata beside them: `enabled` is
+// the one documented key that is not an event, and anything else that is not
+// a list of handler groups is read the same way.
+function namedHookEventTables(value: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([, entry]) => Array.isArray(entry)))
+}
+
+// Whether every command the hook under this app's name runs is the reporter.
+// A hook that runs nothing at all holds nobody's work, so it may be replaced,
+// but it is not removed: it is not recognisably ours.
+function namedAgentStateHookIsReplaceable(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  const tables = namedHookEventTables(value)
+  return hookCommandsAreReporter(tables) || !hookRunsAnyCommand(tables)
+}
+
+/** Whether the value under this app's hook name runs the reporter and nothing else. */
 function namedAgentStateHookIsOurs(value: unknown): boolean {
-  return isRecord(value) && hookCommandsAreReporter(value)
+  return isRecord(value) && hookCommandsAreReporter(namedHookEventTables(value))
+}
+
+function hookRunsAnyCommand(events: Record<string, unknown>): boolean {
+  return Object.values(events).some(
+    (blocks) =>
+      Array.isArray(blocks) &&
+      blocks.some((block) => isRecord(block) && Array.isArray(block.hooks) && block.hooks.length > 0),
+  )
 }
 
 // =============================================================================
@@ -2287,6 +2320,7 @@ export async function installAgentStateReporter(
           const existing = (await readJsonIfExists<unknown>(targetPath)) ?? {}
           if (!isRecord(existing)) throw new Error(copy.server.agentStateInstall.notAJsonObject(targetPath))
           const merged = mergeNamedAgentStateHooks(existing, command, events)
+          if (!merged) throw new Error(copy.server.agentStateInstall.nameTaken(targetPath, AGENT_STATE_HOOK_NAME))
           await writeFileAtomically(targetPath, JSON.stringify(merged, null, 2) + '\n')
           break
         }
