@@ -50,8 +50,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  const m=JSON.parse(line),p=m.params||{};
  if(!m.method){pending.get(m.id)?.(m.result||{error:m.error});pending.delete(m.id);return}
  if(m.method==='initialize'){require('node:fs').writeFileSync('client-capabilities.json',JSON.stringify(p.clientCapabilities))}
- // AGY_VERSION: the version Antigravity's handshake names itself with.
- if(m.method==='initialize'&&process.env.AGY_VERSION)return result(m.id,{protocolVersion:1,agentInfo:{name:'Antigravity ACP Server',version:'agy_acp_server_'+process.env.AGY_VERSION},agentCapabilities:{loadSession:true},authMethods:[]});
+ // AGY_VERSION: the version Antigravity's handshake names itself with; AGY_VERSION_RAW: the whole string, in any form.
+ if(m.method==='initialize'&&(process.env.AGY_VERSION||process.env.AGY_VERSION_RAW))return result(m.id,{protocolVersion:1,agentInfo:{name:'Antigravity ACP Server',version:process.env.AGY_VERSION_RAW??'agy_acp_server_'+process.env.AGY_VERSION},agentCapabilities:{loadSession:true},authMethods:[]});
  if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
@@ -1332,6 +1332,11 @@ test('an Antigravity older than 1.5.1 is refused at the handshake in words, and 
   await expect(old).rejects.not.toThrow('--login')
   const current = await presetFixture('antigravity-agent', 'none', { AGY_VERSION: '1.5.22' })
   await current.cleanup()
+})
+
+test('an Antigravity whose handshake reports its version in another form starts, since the form is not documented', async () => {
+  for (const reported of ['1.4.9', 'agy 1.4.9', 'agy_acp_server_v1.4.9', 'agy_acp_server_1.4', ''])
+    await (await presetFixture('antigravity-agent', 'none', { AGY_VERSION_RAW: reported })).cleanup()
 })
 
 test("an Antigravity chat lists the Neon models its handshake reports, and switches to one through the agent's model option", async () => {

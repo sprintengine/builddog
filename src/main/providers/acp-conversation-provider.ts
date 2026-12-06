@@ -293,8 +293,12 @@ export const ACP_PROFILES: AcpProfile[] = [
     // program it is running, and the chat has nowhere to show it.
     env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
     clientWrites: false,
-    // Its handshake names itself `agy_acp_server_<version>`. Releases before
-    // 1.5.1 offered some models only to particular editors.
+    // Its handshake has been seen to name itself `agy_acp_server_<version>`,
+    // and releases before 1.5.1 to behave differently towards ACP clients.
+    // Neither the format nor the floor is in Antigravity's documentation, so
+    // a version reported in any other form is not read, and the chat starts.
+    // The floor promises no particular model: the documentation still says
+    // that some models are offered only to editors that Google allows.
     minimumVersion: {
       read: (reported) => /^agy_acp_server_(\d+\.\d+\.\d+)/u.exec(reported)?.[1] ?? null,
       minimum: '1.5.1',
