@@ -115,8 +115,17 @@ board's title return to the chat (owner, 2026-12-03).
   and stands over the "+" at the left edge. The MCP and Skills cards are
   searched and hold long lists or two columns, so they keep the conversation's
   width.
-- The card floats over the transcript and takes `shadow.popover`; the row is
-  in the page flow and takes no shadow.
+- The card floats over the transcript and takes `shadow.popover`. The row
+  floats too, on the top edge of the composer area, and takes no shadow. The
+  transcript scrolls on beneath it, so its text shows between the pills and
+  down to the composer, and only the pills cover it (owner, 2026-12-05). The
+  space between the pills belongs to the transcript, to scroll and to select
+  text in. The transcript's foot grows by the row's height, so its last line
+  still comes to rest clear of the pills.
+- Over the transcript a pill and the minimise button are opaque. The wash is
+  mixed toward the chat's own ground (`--pill-ground`) rather than toward
+  transparent, so a pill looks as it does on the bare ground and the text
+  under it does not show through its words.
 - No status dots. A state is said in words, a lifecycle glyph or the working
   mark.
 - The Knowledge pill stands at the row's far end, with the pills for what

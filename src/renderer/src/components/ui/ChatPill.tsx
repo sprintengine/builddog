@@ -25,12 +25,20 @@ export function chatPillInk(hue: ChatPillHue): string {
 
 // The wash and hairline at rest, under the pointer, and open: the hue at a
 // fixed strength each, as the spec's table has them.
+//
+// The wash is mixed toward `--pill-ground` where a row sets one, and toward
+// transparent where none does. A row that floats over the transcript sets it
+// to the chat's own ground, so a pill looks the same as it does on the bare
+// ground but is opaque, and the text that scrolls beneath it does not show
+// through its words.
+const PILL_GROUND = 'var(--pill-ground, transparent)'
+
 function pillStyle(hue: ChatPillHue, open: boolean): React.CSSProperties {
   const ink = chatPillInk(hue)
   return {
     ['--pill-hue' as string]: ink,
-    ['--pill-wash' as string]: `color-mix(in srgb, ${ink} ${open ? 26 : 11}%, transparent)`,
-    ['--pill-wash-hover' as string]: `color-mix(in srgb, ${ink} ${open ? 26 : 19}%, transparent)`,
+    ['--pill-wash' as string]: `color-mix(in srgb, ${ink} ${open ? 26 : 11}%, ${PILL_GROUND})`,
+    ['--pill-wash-hover' as string]: `color-mix(in srgb, ${ink} ${open ? 26 : 19}%, ${PILL_GROUND})`,
     borderColor: `color-mix(in srgb, ${ink} ${open ? 62 : 34}%, transparent)`,
   }
 }
@@ -164,7 +172,9 @@ export const MinimiseButton = React.forwardRef<
       {...rest}
       className={[
         'interactive inline-grid size-[var(--sem-size-chat-pill)] shrink-0 place-items-center rounded-full',
-        'border border-[color:var(--border-default)] bg-transparent text-[color:var(--text-muted)]',
+        // On the row's ground where it sets one (see PILL_GROUND above), so
+        // it stays legible over the transcript as the pills do.
+        'border border-[color:var(--border-default)] bg-[color:var(--pill-ground,transparent)] text-[color:var(--text-muted)]',
         'hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]',
         FOCUS_RING_CLASS,
         className ?? '',
