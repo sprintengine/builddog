@@ -136,6 +136,15 @@ export function CliLogo({
         </>,
       );
 
+    case "antigravity":
+      return frame(
+        "0 0 24 24",
+        <>
+          <TileFrame />
+          <Path d="M8 16.25L12 7.75L16 16.25M9.4 13.25H14.6" {...TILE_STROKE} />
+        </>,
+      );
+
     case "terminal":
       return frame(
         "0 0 24 24",

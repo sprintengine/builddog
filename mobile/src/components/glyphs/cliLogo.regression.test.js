@@ -18,6 +18,7 @@ test("each desktop CLI id resolves to its own logo", () => {
   assert.equal(resolveCliLogoKind("grok"), "grok");
   assert.equal(resolveCliLogoKind("cursor"), "cursor");
   assert.equal(resolveCliLogoKind("muse"), "muse");
+  assert.equal(resolveCliLogoKind("antigravity"), "antigravity");
 });
 
 test("both Kimi runtimes share the Kimi logo, including the one that runs through Claude Code", () => {

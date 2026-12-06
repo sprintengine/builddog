@@ -1,0 +1,161 @@
+{
+  "id": "antigravity",
+  "displayName": "Antigravity",
+  "publisher": "google",
+  "version": 1,
+  "summary": "Google's Antigravity CLI coding agent, driven in a terminal.",
+  "category": "Agent CLI",
+  "icon": "icon.svg",
+  "binary": "agy",
+  "$comment": "Written from Antigravity's documentation (antigravity.google/docs: getting-started, cli/reference, cli/headless, ide/extensions/acp, hooks, rules, skills) on 2026-12-06, without an installed or signed-in `agy` to check it against. Every flag below is one the CLI reference lists; what each does end to end is not verified.",
+  "permissionPresets": {
+    "acceptEdits": {
+      "$comment": "`--mode accept-edits` is one of the execution modes the CLI reference lists for `--mode` (accept-edits, auto, plan). At the Auto level, as Claude Code's and Grok's Accept edits are. Its `auto` mode is not offered: the docs say it needs the terminal sandbox, and what it runs without one is not documented.",
+      "label": "Accept edits",
+      "summary": "Edits go through; commands ask.",
+      "description": "Antigravity’s accept-edits mode: file edits go through without asking, and commands ask first.",
+      "level": "auto",
+      "args": ["--mode", "accept-edits"]
+    },
+    "plan": {
+      "$comment": "`--mode plan`, from the same list. At the Manual level, since nothing it does needs asking about.",
+      "label": "Plan",
+      "summary": "Read-only: plans the work without doing it.",
+      "description": "Antigravity’s plan mode: it reads the workspace and writes a plan, and changes nothing.",
+      "level": "manual",
+      "readOnly": true,
+      "args": ["--mode", "plan"]
+    },
+    "bypass": {
+      "$comment": "The documented auto-approve flag. Deny rules in the person's own settings still apply in every mode.",
+      "label": "Skip permissions",
+      "summary": "Approves every tool call. Trusted repos only.",
+      "description": "Antigravity’s --dangerously-skip-permissions: every tool call runs without asking, except what your own deny rules block. Use only in repositories you trust.",
+      "args": ["--dangerously-skip-permissions"]
+    }
+  },
+  "modelSelection": {
+    "$comment": "`--model` takes an id from `agy models` (such as gemini-4-neon-high) or a display name, and the docs say an unknown one makes the CLI exit with an error instead of falling back. The reasoning level is part of each id, so no separate effort selection is declared: `--effort` beside an id that already names a level would contradict it.",
+    "args": ["--model", "{{model}}"],
+    "allowCustomId": true
+  },
+  "launch": {
+    "argv": [
+      "{{binary}}",
+      { "spreadIf": "permissionArgs" },
+      { "spreadIf": "modelArgs" },
+      { "spreadIf": "contextArgs" },
+      { "spreadIf": "promptOverflowArgs" },
+      { "valueIf": "prompt", "value": "--prompt-interactive={{prompt}}" }
+    ]
+  },
+  "resume": {
+    "$comment": "`--conversation <id>` reopens a conversation, and the hook payload's conversationId is that id. Unverified end to end, so capabilities.resumeSession stays false.",
+    "supported": true,
+    "argv": [
+      "{{binary}}",
+      { "spreadIf": "permissionArgs" },
+      { "spreadIf": "modelArgs" },
+      { "spreadIf": "contextArgs" },
+      { "valueIf": "sessionId", "value": "--conversation" },
+      { "valueIf": "sessionId", "value": "{{sessionId}}" }
+    ]
+  },
+  "promptInjection": {
+    "$comment": "The CLI reference documents no positional prompt; `-i`/`--prompt-interactive` opens the interactive session with a first prompt. It rides as one `--prompt-interactive=<text>` token, so a message that starts with `-` is never read as an option.",
+    "mode": "positional-arg",
+    "overflow": {
+      "$comment": "A first message too long for the command line is typed in once the TUI is reading. Antigravity updates itself as it starts unless AGY_CLI_DISABLE_AUTO_UPDATE is the string \"true\", and the typed Enter must not land on whatever that shows, so it is set on that launch only.",
+      "mode": "input",
+      "env": { "AGY_CLI_DISABLE_AUTO_UPDATE": "true" }
+    }
+  },
+  "contextInjection": {
+    "$comment": "The CLI reference lists no flag or setting that appends a system prompt, and its rules live in files inside the person's repository, which the host must not write into. Prompt fallback.",
+    "mode": "prompt"
+  },
+  "completion": {
+    "mode": "process-exit"
+  },
+  "skillIntegration": {
+    "$comment": "Antigravity reads workspace skills from `.agents/skills/<skill>/SKILL.md` (its skills page), which is the shared agents directory every skill install already writes.",
+    "support": "native",
+    "harnessId": "agents",
+    "installTargets": [
+      {
+        "scope": "workspace",
+        "path": "{{workspaceRoot}}/.agents/skills/{{skillId}}",
+        "format": "agent-skills-v1",
+        "restartRequired": true
+      }
+    ],
+    "invocation": {
+      "fileDropTemplate": "Use the {{skillId}} skill to work {{path}}.",
+      "explicitTemplate": "Use the {{skillId}} skill.",
+      "explicitMention": true,
+      "implicitInvocation": true
+    }
+  },
+  "agentStateSpec": {
+    "$comment": "Antigravity's lifecycle hooks (antigravity.google/docs/hooks): a hooks.json whose top-level keys are hook names, each mapping events to Claude-shaped matcher groups. The global file, ~/.gemini/config/hooks.json, is shared with the person's own hooks, so the app owns one name in it (named-hooks-json). The payload is camelCase (hookEventName, conversationId), which the shared reporter reads. The documented events are SessionStart, PreToolUse, PostToolUse, PreInvocation (before each model call), PostInvocation and Stop. There is no prompt-submit or permission event, so a session waiting on an approval is not reported as waiting, and PreInvocation stands in for the start of a turn. UNVERIFIED end to end: no payload has been captured from a running session, and whether Stop fires before a continuation (its payload carries fullyIdle) is not known.",
+    "registration": { "kind": "named-hooks-json", "path": ".gemini/config/hooks.json", "scope": "user" },
+    "events": [
+      { "event": "SessionStart", "phase": "starting" },
+      { "event": "PreInvocation", "phase": "thinking" },
+      { "event": "PreToolUse", "phase": "tool_use", "register": false },
+      { "event": "PostToolUse", "phase": "thinking" },
+      { "event": "Stop", "phase": "idle", "turnEnd": true }
+    ]
+  },
+  "detect": {
+    "versionArgs": ["--version"]
+  },
+  "selfUpdate": {
+    "$comment": "`agy update` is in the CLI reference. The official installer is the only documented install, so the CLI's own updater is right for it.",
+    "args": ["update"]
+  },
+  "install": {
+    "darwin": [
+      {
+        "id": "official",
+        "label": "Official installer (recommended)",
+        "shell": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "recommended": true,
+        "requires": "curl"
+      }
+    ],
+    "linux": [
+      {
+        "id": "official",
+        "label": "Official installer (recommended)",
+        "shell": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "recommended": true,
+        "requires": "curl"
+      }
+    ],
+    "wsl": [
+      {
+        "id": "official",
+        "label": "Official installer in WSL (recommended)",
+        "shell": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "recommended": true,
+        "requires": "curl"
+      }
+    ],
+    "win32": [
+      {
+        "id": "official",
+        "label": "Official installer (recommended)",
+        "shell": "irm https://antigravity.google/cli/install.ps1 | iex",
+        "recommended": true
+      }
+    ]
+  },
+  "capabilities": {
+    "$comment": "resumeSession stays false until `--conversation <id>` is checked against a real install (the confirm-first discipline). Antigravity mints its own conversation ids. mcpServers reflects its documented `agy mcp` support; no mcpConfig is declared because where it keeps that configuration is not documented.",
+    "resumeSession": false,
+    "sessionIdFromCaller": false,
+    "toolUse": true,
+    "mcpServers": true
+  }
+}

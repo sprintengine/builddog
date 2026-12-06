@@ -373,6 +373,11 @@ type PluginAgentStateRegistrationSpec =
     // A standalone hook-config JSON file we own outright — plain write/remove,
     // no merge bookkeeping (Grok's per-file discovery).
     | { kind: 'owned-json'; path: string }
+    // Merge one named hook into a hooks JSON whose top-level keys are hook
+    // names, each mapping events to Claude-style matcher groups
+    // ({ <name>: { <Event>: [{ matcher?, hooks: [{ type, command }] }] } }),
+    // preserving the person's own hooks under every other name (Antigravity).
+    | { kind: 'named-hooks-json'; path: string }
     // An in-process JS plugin installed into the CLI's plugin directory, from a
     // named bundled template with the socket path substituted at install time
     // (OpenCode). The template still contains CLI-specific subscription logic;

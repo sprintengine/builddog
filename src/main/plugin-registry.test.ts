@@ -63,6 +63,7 @@ test('plugin-registry', async () => {
       .map((p) => p.id)
       .sort()
     assert.deepEqual(ids, [
+      'antigravity',
       'claude-code',
       'codex',
       'cursor',
@@ -178,6 +179,7 @@ test('plugin-registry', async () => {
       // mint their own session ids.
       'kimi-claude': { resumeSession: true, sessionIdFromCaller: true },
       'kimi-code': { resumeSession: false, sessionIdFromCaller: false },
+      antigravity: { resumeSession: false, sessionIdFromCaller: false },
       cursor: { resumeSession: false, sessionIdFromCaller: false },
       'generic-shell': { resumeSession: false, sessionIdFromCaller: false },
       // Muse Code's restart-safety is an in-process guarantee of its local event
@@ -202,6 +204,7 @@ test('plugin-registry', async () => {
       grok: true,
       cursor: true,
       'kimi-code': true,
+      antigravity: true,
       'generic-shell': false,
       muse: false,
     }

@@ -952,8 +952,13 @@ async function main() {
     workspaceId: studioEnv('SPRINTENGINE_WORKSPACE_ID') ?? null,
     // The CLI's own session identity, under its known spellings: session_id
     // (Claude/Codex/Kimi), sessionId (Grok), conversation_id (Cursor — its
-    // chat id, which is what `--resume <chatId>` takes).
-    sessionId: str(payload?.session_id) ?? str(payload?.sessionId) ?? str(payload?.conversation_id),
+    // chat id, which is what `--resume <chatId>` takes), conversationId
+    // (Antigravity, whose `--conversation <id>` takes it).
+    sessionId:
+      str(payload?.session_id) ??
+      str(payload?.sessionId) ??
+      str(payload?.conversation_id) ??
+      str(payload?.conversationId),
     event,
     ts: Date.now(),
   }

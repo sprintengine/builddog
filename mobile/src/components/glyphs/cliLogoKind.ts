@@ -10,6 +10,7 @@ export type CliLogoKind =
   | "kimi"
   | "cursor"
   | "muse"
+  | "antigravity"
   | "terminal";
 
 /**
@@ -29,5 +30,6 @@ export function resolveCliLogoKind(cli: string | null | undefined): CliLogoKind 
   if (cli === "kimi-code" || cli === "kimi-claude") return "kimi";
   if (cli === "cursor") return "cursor";
   if (cli === "muse") return "muse";
+  if (cli === "antigravity") return "antigravity";
   return "terminal";
 }

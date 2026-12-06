@@ -95,8 +95,8 @@ function testRegistryHoldsOnlyWhatAMarketplaceCannotCarry(): void {
   }
   assert.deepEqual(
     [...kinds.entries()].sort(),
-    [['cli', 18]],
-    'the registry is 18 agent CLI integrations'
+    [['cli', 20]],
+    'the registry is 20 agent CLI integrations'
   )
 }
 

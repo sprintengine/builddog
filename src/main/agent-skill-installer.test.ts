@@ -84,8 +84,14 @@ test('agent-skill-installer', async () => {
     assert.ok(full.ok)
     assert.deepEqual(
       full.targets.map((target) => target.path).sort(),
-      ['.claude/skills/backlog', '.codex/skills/backlog', '.grok/skills/backlog', '.opencode/skills/backlog'],
-      'the twelve bundled manifests resolve to exactly four skill directories',
+      [
+        '.agents/skills/backlog',
+        '.claude/skills/backlog',
+        '.codex/skills/backlog',
+        '.grok/skills/backlog',
+        '.opencode/skills/backlog',
+      ],
+      'the bundled manifests resolve to exactly five skill directories',
     )
     assert.ok(full.targets.every((target) => target.status === 'written'))
     const claudeTarget = byPath(full.targets).get('.claude/skills/backlog')
@@ -116,7 +122,13 @@ test('agent-skill-installer', async () => {
     )
     assert.deepEqual(
       invalidated.sort(),
-      [`${fullRoot}::claude`, `${fullRoot}::codex`, `${fullRoot}::grok`, `${fullRoot}::opencode`],
+      [
+        `${fullRoot}::agents`,
+        `${fullRoot}::claude`,
+        `${fullRoot}::codex`,
+        `${fullRoot}::grok`,
+        `${fullRoot}::opencode`,
+      ],
       'each written harness is invalidated once; nothing pushes a new list',
     )
 

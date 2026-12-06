@@ -282,6 +282,7 @@ type CliAgentStateRegistrationSpec = (
   | { kind: 'toml-block'; path: string }
   | { kind: 'toml-array-block'; path: string }
   | { kind: 'owned-json'; path: string }
+  | { kind: 'named-hooks-json'; path: string }
   | { kind: 'plugin-file'; path: string; template: string }
 ) & { scope?: CliAgentStateRegistrationScope }
 
@@ -801,6 +802,7 @@ const AGENT_STATE_REGISTRATION_KINDS = [
   'toml-block',
   'toml-array-block',
   'owned-json',
+  'named-hooks-json',
   'plugin-file',
 ] as const
 const AGENT_STATE_REGISTRATION_SCOPES = ['workspace', 'user'] as const

@@ -5312,6 +5312,14 @@ export const en = {
       noConversationOpen: 'No conversation is open.',
       noModelSelection: 'This ACP agent does not expose model selection. Choose the default model.',
     },
+    // src/main/model-discovery/probes.ts: why a CLI's model list could not be read.
+    modelProbes: {
+      antigravityPrintedNoModels: 'Antigravity did not print a model list.',
+    },
+    // src/main/agent-state.ts: why an agent-state hook was not installed.
+    agentStateInstall: {
+      notAJsonObject: (path: string) => `${path} is not a JSON object, so the hook was not added.`,
+    },
     // src/main/filesystem-read.ts
     filesystemRead: {
       imageTooLargeToAttach: (size: string, limit: string) =>

@@ -12,6 +12,7 @@ import type { DiscoveredCliModel } from '../../shared/cli-model-catalog'
 import { probeAgentSdkModels } from './agent-sdk-probe'
 import { CliModelProbeError, type CliModelProbe } from './probe-types'
 import { isRecord } from '../../shared/records'
+import { copy } from '../../shared/copy'
 
 // Colour codes and zero-width characters. Cursor pads some labels with
 // U+200B, which would otherwise survive into the picker as invisible text.
@@ -139,6 +140,25 @@ export function parseGrokModels(stdout: string): DiscoveredCliModel[] {
   return dedupeById(models)
 }
 
+// `agy models`: one row per model, its id, a run of spaces, then its name
+// (`gemini-4-neon-high           Gemini 4 Neon (High)`). The reasoning level is
+// part of the id, so each level is a row of its own, as the CLI lists it. The
+// columns are read before whitespace is folded, since the run of spaces is the
+// only thing that separates an id from a name. Taken from Antigravity's
+// headless documentation rather than captured from an installed CLI.
+export function parseAntigravityModels(stdout: string): DiscoveredCliModel[] {
+  const models: DiscoveredCliModel[] = []
+  for (const raw of stdout.split(/\r?\n/)) {
+    const line = raw.replace(ANSI_PATTERN, '').replace(INVISIBLE_PATTERN, '').trim()
+    const match = /^([a-z0-9][a-z0-9._-]*)\s{2,}(\S.*)$/i.exec(line)
+    if (!match) continue
+    const label = cleanLine(match[2]).replace(DEFAULT_MARKER, '').trim()
+    models.push(label ? { id: match[1], displayName: label } : { id: match[1] })
+  }
+  if (models.length === 0) throw new CliModelProbeError(copy.server.modelProbes.antigravityPrintedNoModels)
+  return dedupeById(models)
+}
+
 // `opencode models`: one `provider/model` id per line and nothing else. An
 // empty answer is a failure, not an empty catalog: OpenCode prints nothing
 // while its provider index is still loading, and recording that as "lists no
@@ -184,6 +204,7 @@ function firstLine(value: string): string | undefined {
 // Anthropic models those runtimes never launch; they have no probe.
 export const CLI_MODEL_PROBES: Readonly<Record<string, CliModelProbe>> = {
   'claude-code': { source: 'agent-sdk', run: (context) => probeAgentSdkModels(context) },
+  antigravity: argvProbe(['models'], parseAntigravityModels),
   codex: argvProbe(['debug', 'models'], parseCodexDebugModels),
   cursor: argvProbe(['--list-models'], parseCursorListModels),
   grok: argvProbe(['models'], parseGrokModels),

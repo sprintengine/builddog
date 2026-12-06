@@ -7,6 +7,7 @@ import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import { isAbsoluteObservedPath, MAX_OBSERVED_CWD_LENGTH } from '../shared/observed-checkout'
 import { STUDIO_HOME_DIR_PATTERN } from '../shared/data-folder-names'
 import { isRecord } from '../shared/records'
+import { copy } from '../shared/copy'
 import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prompt-cache'
 import { isClaudeUsageWindowId } from '../shared/usage-limits'
 import type { StatusLineRateLimit } from './usage-limits/sources'
@@ -2001,6 +2002,39 @@ export function renderOwnedJsonAgentStateHooksConfig(
 }
 
 // =============================================================================
+// Named hooks JSON (registration kind 'named-hooks-json')
+//
+// Antigravity's hooks.json: each top-level key is a hook's name, mapping event
+// names to Claude-shaped matcher groups ({ matcher?, hooks: [{ type: 'command',
+// command }] }). Its global file (~/.gemini/config/hooks.json) is shared with
+// the person's own hooks, so this owns one name and leaves every other key as
+// it was. The name is the identity: install replaces whatever is under it, and
+// removal takes it out only while every command under it is the reporter.
+// =============================================================================
+
+export const AGENT_STATE_HOOK_NAME = 'sprintengine-agent-state'
+
+/** The file with this app's named hook set to the reporter for each event; every other key is kept. */
+export function mergeNamedAgentStateHooks(
+  existing: Record<string, unknown>,
+  command: string,
+  events: ReadonlyArray<{ event: string; matcher?: string }>,
+): Record<string, unknown> {
+  const hook: Record<string, Array<Record<string, unknown>>> = {}
+  for (const { event, matcher } of events) {
+    const group: Record<string, unknown> = matcher === undefined ? {} : { matcher }
+    group.hooks = [{ type: 'command', command }]
+    ;(hook[event] ??= []).push(group)
+  }
+  return { ...existing, [AGENT_STATE_HOOK_NAME]: hook }
+}
+
+/** Whether the value under this app's hook name holds the reporter and nothing else. */
+function namedAgentStateHookIsOurs(value: unknown): boolean {
+  return isRecord(value) && hookCommandsAreReporter(value)
+}
+
+// =============================================================================
 // Plugin-file reporter (registration kind 'plugin-file')
 //
 // For CLIs with no command-hook mechanism (OpenCode auto-loads in-process JS
@@ -2227,6 +2261,15 @@ export async function installAgentStateReporter(
         case 'toml-array-block': {
           const previous = (await readTextIfExists(targetPath)) ?? ''
           await writeFileAtomically(targetPath, mergeTomlArrayAgentStateHooks(previous, command, events))
+          break
+        }
+        case 'named-hooks-json': {
+          // A file that is there but not a JSON object is the person's to fix:
+          // writing over it would lose their hooks.
+          const existing = (await readJsonIfExists<unknown>(targetPath)) ?? {}
+          if (!isRecord(existing)) throw new Error(copy.server.agentStateInstall.notAJsonObject(targetPath))
+          const merged = mergeNamedAgentStateHooks(existing, command, events)
+          await writeFileAtomically(targetPath, JSON.stringify(merged, null, 2) + '\n')
           break
         }
         case 'owned-json':
@@ -2468,6 +2511,7 @@ export type AgentStateRemoval = 'removed' | 'absent' | 'skipped'
  *     is put back), every other key untouched;
  *   - `flat-hooks-json`: our entries;
  *   - `toml-block` / `toml-array-block`: the marked block;
+ *   - `named-hooks-json`: the hook under this app's name, when it is still ours;
  *   - `owned-json` / `plugin-file`: the file, when it is still recognisably ours,
  *     and the file under the app's former name beside it, when that is ours.
  *
@@ -2520,7 +2564,9 @@ export async function removeAgentStateRegistrationAt(
     }
     if (!isRecord(parsed)) return 'skipped'
     const before = JSON.stringify(parsed)
-    if (kind === 'settings-json') {
+    if (kind === 'named-hooks-json') {
+      if (namedAgentStateHookIsOurs(parsed[AGENT_STATE_HOOK_NAME])) delete parsed[AGENT_STATE_HOOK_NAME]
+    } else if (kind === 'settings-json') {
       const settings = parsed as ClaudeSettings
       if (isRecord(settings.hooks)) {
         stripAgentStateEntries(settings.hooks)
@@ -2546,19 +2592,24 @@ export async function removeAgentStateRegistrationAt(
 function ownedJsonIsOurs(raw: string): boolean {
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed) || !isRecord(parsed.hooks)) return false
-    const commands: unknown[] = []
-    for (const blocks of Object.values(parsed.hooks)) {
-      if (!Array.isArray(blocks)) return false
-      for (const block of blocks) {
-        const hooks = isRecord(block) && Array.isArray(block.hooks) ? block.hooks : []
-        for (const hook of hooks) commands.push(isRecord(hook) ? hook.command : undefined)
-      }
-    }
-    return commands.length > 0 && commands.every((command) => isAgentStateReporterCommand(command))
+    return isRecord(parsed) && isRecord(parsed.hooks) && hookCommandsAreReporter(parsed.hooks)
   } catch {
     return false
   }
+}
+
+// Whether a Claude-shaped event table ({ <Event>: [{ hooks: [{ command }] }] })
+// runs at least one command and every one of them is the reporter.
+function hookCommandsAreReporter(events: Record<string, unknown>): boolean {
+  const commands: unknown[] = []
+  for (const blocks of Object.values(events)) {
+    if (!Array.isArray(blocks)) return false
+    for (const block of blocks) {
+      const hooks = isRecord(block) && Array.isArray(block.hooks) ? block.hooks : []
+      for (const hook of hooks) commands.push(isRecord(hook) ? hook.command : undefined)
+    }
+  }
+  return commands.length > 0 && commands.every((command) => isAgentStateReporterCommand(command))
 }
 
 async function writeOrDelete(path: string, content: string, remove: boolean): Promise<void> {
