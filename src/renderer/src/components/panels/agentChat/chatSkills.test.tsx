@@ -289,7 +289,9 @@ test('the Skills button beside the "+" is quiet grey, with the count, and clicki
 test('a count not known yet leaves the button without one', () => {
   act(() =>
     root.render(
-      <SkillsComposerButton skills={{ count: null, recent: [], open: false, cardId: 'c', onToggle: () => undefined }} />,
+      <SkillsComposerButton
+        skills={{ count: null, recent: [], open: false, cardId: 'c', onToggle: () => undefined }}
+      />,
     ),
   )
   expect(skillsButton()!.getAttribute('aria-label')).toBe('Skills')

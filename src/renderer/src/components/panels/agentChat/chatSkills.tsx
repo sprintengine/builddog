@@ -41,7 +41,17 @@ import {
 } from '../../../../../shared/skills'
 import { skillRepoLabel } from '../../../../../shared/skill-repo'
 import { copy } from '../../../../../shared/copy'
-import { ChatPill, ChatPillCard, ChatToolButton, Input, LinkButton, RowButton, SkillMark, Spinner, Tooltip } from '../../ui'
+import {
+  ChatPill,
+  ChatPillCard,
+  ChatToolButton,
+  Input,
+  LinkButton,
+  RowButton,
+  SkillMark,
+  Spinner,
+  Tooltip,
+} from '../../ui'
 
 const words = copy.panels.agentChat.chatSkills
 

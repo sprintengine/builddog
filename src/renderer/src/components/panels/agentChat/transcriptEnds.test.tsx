@@ -154,9 +154,7 @@ async function mountTranscript() {
         ListFooterComponent={TRANSCRIPT_FOOT}
         initialScrollAtEnd
         maintainVisibleContentPosition={{ data: true, size: true }}
-        maintainScrollAtEnd={
-          following ? { animated: false, on: END_FOLLOW_TRIGGERS } : false
-        }
+        maintainScrollAtEnd={following ? { animated: false, on: END_FOLLOW_TRIGGERS } : false}
         onScroll={() => {
           const element = scroller()
           const near = isNearConversationEnd(element.scrollTop, element.scrollHeight, element.clientHeight)

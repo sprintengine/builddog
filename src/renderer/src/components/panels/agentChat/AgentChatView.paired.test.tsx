@@ -1278,9 +1278,7 @@ test('a chat over there draws each skill with the plugin artwork that machine fo
   })
   try {
     await settleTurn(chat)
-    await chat.act(async () =>
-      chat.host.querySelector<HTMLButtonElement>('[data-chat-skills-button]')!.click(),
-    )
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[data-chat-skills-button]')!.click())
     await settleSearch(chat)
     // The CLI's plugin skill wears the picture the far machine put on its command.
     const filePr = chat.host.querySelector('[data-chat-skill="github:file-pr"]')!
@@ -1306,9 +1304,7 @@ test('the "+" menu\'s Skills row opens the same card as the Skills button in a c
     await chat.act(async () => row!.click())
     await settleSearch(chat)
     expect(chat.host.querySelector('[data-chat-skills-card]')).not.toBeNull()
-    expect(chat.host.querySelector('[data-chat-skills-button]')!.getAttribute('aria-expanded')).toBe(
-      'true',
-    )
+    expect(chat.host.querySelector('[data-chat-skills-button]')!.getAttribute('aria-expanded')).toBe('true')
   } finally {
     await chat.unmount()
   }

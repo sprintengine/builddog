@@ -96,7 +96,9 @@ const button = () => host.querySelector<HTMLButtonElement>('[data-chat-mcp-butto
 
 test('the button beside the "+" counts only the connected servers, and warns while one failed or waits on a sign-in', () => {
   const onToggle = vi.fn()
-  act(() => root.render(<Button mcp={{ servers: SERVERS, reported: true, open: false, cardId: 'mcp-card', onToggle }} />))
+  act(() =>
+    root.render(<Button mcp={{ servers: SERVERS, reported: true, open: false, cardId: 'mcp-card', onToggle }} />),
+  )
   // Of the four, one failed and one waits on a sign-in: neither is counted
   // or named, but the button says that they need attention, in its tone and
   // in words.
@@ -120,7 +122,9 @@ test('the warning button deepens its wash under the pointer and while its card i
 test('with every server connected the button is quiet grey', () => {
   const connected = SERVERS.filter((server) => server.status === 'connected')
   act(() =>
-    root.render(<Button mcp={{ servers: connected, reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />),
+    root.render(
+      <Button mcp={{ servers: connected, reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
   )
   expect(button()!.getAttribute('aria-label')).toBe('MCP, 2 servers connected')
   expect(button()!.dataset.attention).toBeUndefined()

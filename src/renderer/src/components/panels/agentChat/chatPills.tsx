@@ -1003,7 +1003,10 @@ export function ChatPillsShowButton({ facts, onShow }: { facts: ChatPillFacts; o
     : needs.length > 0
       ? 'warn'
       : null
-  const label = needs.length > 0 ? words.needsYou(words.showPills, needs.map((attention) => attention.why).join(', ')) : words.showPills
+  const label =
+    needs.length > 0
+      ? words.needsYou(words.showPills, needs.map((attention) => attention.why).join(', '))
+      : words.showPills
   return (
     <Tooltip content={label}>
       <ChatPill

@@ -187,7 +187,9 @@ export function McpComposerButton({ pill }: { pill: ChatMcpPill }): JSX.Element 
   // nothing: "none connected" would be a guess, and for an ACP agent always one.
   const known = pill.reported && facts.stateKnown
   const needing = known ? facts.needsAction.length : 0
-  const name = known ? words.pill(facts.connected.length, facts.servers.length) : words.pillServers(facts.servers.length)
+  const name = known
+    ? words.pill(facts.connected.length, facts.servers.length)
+    : words.pillServers(facts.servers.length)
   const tip = known
     ? words.pillTip(facts.connected.map((server) => mcpServerShownName(server.id)))
     : words.serversTip(facts.servers.map((server) => mcpServerShownName(server.id)))
