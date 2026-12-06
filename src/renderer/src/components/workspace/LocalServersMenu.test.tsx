@@ -190,6 +190,7 @@ let root: Root | null = null
 let host: HTMLElement | null = null
 const api = {
   tailnetShareStatus: vi.fn(async (): Promise<TailnetShareStatus> => UP),
+  tailnetUnsharePort: vi.fn(async (_servePort: number) => ({ ok: true, share: null, status: UP })),
   clipboardWriteText: vi.fn(async (_text: string) => undefined),
   openExternal: vi.fn(async (_url: string) => ({ ok: true })),
 }
@@ -198,6 +199,8 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   ;(window as unknown as { api: unknown }).api = api
   api.tailnetShareStatus.mockClear()
+  api.tailnetShareStatus.mockImplementation(async () => UP)
+  api.tailnetUnsharePort.mockClear()
   api.clipboardWriteText.mockClear()
   api.openExternal.mockClear()
   calls.run.length = 0
@@ -466,7 +469,7 @@ test("Open on a paired machine's loopback server asks that machine to share it, 
     {
       title: 'Web is now shared on your tailnet from mac-mini',
       description:
-        'Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open a new browser tab in BuildDog on mac-mini and turn off sharing beside localhost:5173.',
+        "Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open this chat's local servers in BuildDog on mac-mini and choose Stop sharing.",
     },
   ])
 })
@@ -549,4 +552,29 @@ test('only a window that may drive the chat is offered the share; a read-only pa
     disabled: true,
     reason: 'It listens on mac-mini only. Update BuildDog there to open it here.',
   })
+})
+
+test('a shared port offers Stop sharing beside its link, which takes it off the tailnet here', async () => {
+  const SHARED: TailnetShareStatus = {
+    ...UP,
+    shares: [{ localPort: 5173, servePort: 8443, url: 'https://mac-mini.example.ts.net:8443/' }],
+  }
+  expect(ids(localServerActions(server(), { ...FULL, tailnet: SHARED }))).toEqual([
+    'open',
+    'open-external',
+    'copy-link',
+    'copy-tailnet-link',
+    'unshare-tailnet',
+    'remove',
+  ])
+  expect(ids(localServerActions(server(), { ...FULL, tailnet: UP }))).not.toContain('unshare-tailnet')
+  api.tailnetShareStatus.mockImplementation(async () => SHARED)
+  await openMenu([server({ title: 'Web' })])
+  expect(action('unshare-tailnet')?.textContent).toBe('Stop sharing')
+  await act(async () => action('unshare-tailnet')!.click())
+  for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
+  expect(api.tailnetUnsharePort).toHaveBeenCalledWith(8443)
+  expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual([
+    'Web is no longer shared on the tailnet',
+  ])
 })

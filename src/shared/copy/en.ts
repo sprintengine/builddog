@@ -6798,6 +6798,9 @@ export const en = {
       copyLink: 'Copy link',
       copyTailnetLink: 'Copy tailnet link',
       shareOnTailnet: 'Share on tailnet',
+      stopSharing: 'Stop sharing',
+      noLongerSharedOnTheTailnet: (title: unknown) => `${title} is no longer shared on the tailnet`,
+      couldNotStopSharing: 'Could not stop sharing this server',
       runAgain: 'Run again',
       stop: 'Stop',
       remove: 'Remove',
@@ -6819,8 +6822,8 @@ export const en = {
         `${machineName} could not share ${title} on the tailnet`,
       nowSharesOnYourTailnet: (machineName: unknown, title: unknown) =>
         `${title} is now shared on your tailnet from ${machineName}`,
-      howToStopSharingThere: (machineName: unknown, port: unknown) =>
-        `Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open a new browser tab in BuildDog on ${machineName} and turn off sharing beside localhost:${port}.`,
+      howToStopSharingThere: (machineName: unknown) =>
+        `Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open this chat's local servers in BuildDog on ${machineName} and choose Stop sharing.`,
     },
     manager: {
       // src/renderer/src/components/workspace/manager/appUpdateToast.ts

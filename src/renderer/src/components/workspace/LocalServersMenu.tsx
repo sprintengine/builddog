@@ -25,10 +25,13 @@ import { copy as appCopy } from '../../../../shared/copy'
 //   Open               in the workspace's own browser pane
 //   Open in browser    the system browser
 //   Copy link
-//   Share on tailnet / Copy tailnet link
+//   Share on tailnet / Copy tailnet link and Stop sharing
 //                      a loopback URL only, and only while Tailscale is up
 //                      here: `tailscale serve` publishes the port and hands
-//                      back an https URL a phone on the tailnet can open
+//                      back an https URL a phone on the tailnet can open;
+//                      Stop sharing takes it back off the tailnet. A share
+//                      that a paired machine's Open made is stopped here too,
+//                      in this machine's own menu for the chat
 //   Run again          stopped, with the command the agent gave; the
 //                      first run of a command, and any run after the agent
 //                      changed it, asks the person first, showing the
@@ -76,7 +79,15 @@ export function localServerExitLine(server: StudioLocalServer): string | null {
 }
 
 export type LocalServerActionId =
-  'open' | 'open-external' | 'copy-link' | 'share-tailnet' | 'copy-tailnet-link' | 'run' | 'stop' | 'remove'
+  | 'open'
+  | 'open-external'
+  | 'copy-link'
+  | 'share-tailnet'
+  | 'copy-tailnet-link'
+  | 'unshare-tailnet'
+  | 'run'
+  | 'stop'
+  | 'remove'
 
 export type LocalServerAction = {
   id: LocalServerActionId
@@ -180,7 +191,11 @@ export function localServerActions(
   )
   if (context.tailnet?.available && isLoopbackUrl(server.url)) {
     const shared = context.tailnet.shares.some((share) => share.localPort === server.port)
-    if (shared) actions.push({ id: 'copy-tailnet-link', label: appCopy.workspace.localServersMenu.copyTailnetLink })
+    if (shared)
+      actions.push(
+        { id: 'copy-tailnet-link', label: appCopy.workspace.localServersMenu.copyTailnetLink },
+        { id: 'unshare-tailnet', label: appCopy.workspace.localServersMenu.stopSharing },
+      )
     else if (context.tailnet.ladderFull)
       actions.push({
         id: 'share-tailnet',
@@ -340,7 +355,7 @@ async function reachableUrl(server: StudioLocalServer, elsewhere?: LocalServersE
     showToast({
       tone: 'good',
       title: words.nowSharesOnYourTailnet(elsewhere.machineName, server.title),
-      description: words.howToStopSharingThere(elsewhere.machineName, server.port),
+      description: words.howToStopSharingThere(elsewhere.machineName),
     })
   return onSharedOrigin(server.url, answer.url)
 }
@@ -375,6 +390,22 @@ async function runAction(
     case 'copy-tailnet-link': {
       const url = tailnet?.shares.find((share) => share.localPort === server.port)?.url
       if (url) await copy(url, 'Tailnet link copied')
+      return
+    }
+    case 'unshare-tailnet': {
+      const servePort = tailnet?.shares.find((share) => share.localPort === server.port)?.servePort
+      if (servePort === undefined) return
+      const words = appCopy.workspace.localServersMenu
+      try {
+        const result = await tailnetApi.tailnetUnsharePort(servePort)
+        showToast(
+          result.ok
+            ? { tone: 'good', title: words.noLongerSharedOnTheTailnet(server.title) }
+            : { tone: 'error', title: words.couldNotStopSharing, description: result.message },
+        )
+      } catch {
+        showToast({ tone: 'error', title: words.couldNotStopSharing, description: words.studioCouldNotReachTailscale })
+      }
       return
     }
     case 'share-tailnet': {
