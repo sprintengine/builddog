@@ -1,5 +1,6 @@
 // Chat pills: the row above a chat's composer that says what the chat has
-// going on, one pill each, and the card a pill opens. The same file holds the
+// going on, one pill each, and the card a pill opens; and the quiet buttons
+// beside the composer's "+" for what the chat can use. The same file holds the
 // round minimise button, the one minimise control in the chat (owner,
 // 2026-12-03, round 11): pointing down it hides the pills, minimises the tray
 // and closes a pill's card; the minimised tray's line ends in it pointing up.
@@ -88,6 +89,55 @@ export const ChatPill = React.forwardRef<HTMLButtonElement, ChatPillProps>(funct
       {count !== undefined && count !== null ? (
         <span className="font-medium tabular-nums text-[color:var(--pill-hue)]">{count}</span>
       ) : null}
+    </button>
+  )
+})
+
+/**
+ * A quiet button beside the composer's "+" for what the chat can use rather
+ * than what it has going on: MCP and Skills (owner, 2026-12-05). Grey glyph,
+ * words and count, and no fill until the pointer is on it, as the "+" beside
+ * it. While something there needs the person (an MCP server that failed or
+ * waits on a sign-in), it wears the warning tone, glyph, words and fill, and
+ * its accessible name says why.
+ */
+export const ChatToolButton = React.forwardRef<
+  HTMLButtonElement,
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+    glyph: React.ReactNode
+    label: React.ReactNode
+    count?: React.ReactNode
+    /** Its card is up. */
+    open?: boolean
+    /** Something here needs the person. */
+    warn?: boolean
+  }
+>(function ChatToolButton({ glyph, label, count, open = false, warn = false, className, type, ...rest }, ref) {
+  return (
+    <button
+      ref={ref}
+      type={type ?? 'button'}
+      aria-expanded={open}
+      data-chat-tool=""
+      data-attention={warn ? 'warn' : undefined}
+      {...rest}
+      className={[
+        'interactive inline-flex h-control-sm shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2',
+        'text-meta leading-none',
+        warn
+          ? 'bg-[color:var(--tone-warn-soft)] text-[color:var(--tone-warn)]'
+          : open
+            ? 'bg-[color:var(--bg-active)] text-[color:var(--text-strong)]'
+            : 'text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]',
+        FOCUS_RING_CLASS,
+        className ?? '',
+      ].join(' ')}
+    >
+      <span aria-hidden="true" className="flex shrink-0 items-center">
+        {glyph}
+      </span>
+      <span>{label}</span>
+      {count !== undefined && count !== null ? <span className="tabular-nums">{count}</span> : null}
     </button>
   )
 })

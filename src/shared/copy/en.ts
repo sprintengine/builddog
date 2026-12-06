@@ -1131,6 +1131,8 @@ export const en = {
         pillTip: (names: readonly string[]) => (names.length ? `Connected: ${names.join(', ')}` : 'None connected'),
         // Before any server's state is known (and always for an agent that never says): the servers by name.
         pillServers: (total: number) => `MCP, ${total === 1 ? '1 server' : `${total} servers`}`,
+        // Said after the button's name while a server failed or waits on a sign-in.
+        needsAction: (count: number) => (count === 1 ? '1 needs attention' : `${count} need attention`),
         serversTip: (names: readonly string[]) => names.join(', '),
         search: 'Search servers and tools',
         addServer: 'Add a server',

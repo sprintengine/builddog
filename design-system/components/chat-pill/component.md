@@ -2,10 +2,14 @@
 
 A row of pills above a chat's composer that says what the chat has going on:
 its live sub-agents, the agent's task list, its pull request, what it left
-running, and the messages scheduled into it. Later pills say what it can use
-(MCP servers, skills, a knowledge base). Each pill is drawn only while it has
-something to say, and opens one card above the row. The right-hand panel keeps
-the full detail; a pill is the glance.
+running, and the messages scheduled into it. A last pill says where its
+knowledge base is. Each pill is drawn only while it has something to say, and
+opens one card above the row. The right-hand panel keeps the full detail; a
+pill is the glance.
+
+What the chat can use, its MCP servers and its skills, is not a pill. Each is
+a quiet **tool button** beside the composer's "+" (owner, 2026-12-05), which
+opens its card above the row.
 
 The same entry owns the **minimise button**: one round button with a chevron,
 the only minimise control in the chat (owner, 2026-12-03, round 11). Pointing
@@ -24,6 +28,7 @@ the minimised tray's line ends in the same button pointing up.
 | Card            | `.ds-chat-pill-card`, `__head`, `__sub`, `__body`                                                                                | when a pill is open                                                                   |
 | Search          | `.ds-chat-pill-card__search`                                                                                                     | no: a card you search through puts its field in the head, in the title's place        |
 | Minimise button | `.ds-minimise-button`                                                                                                            | yes, at the end of the row and in the card's head                                     |
+| Tool button     | `.ds-chat-tool-button`, `--warn`                                                                                                 | beside the composer's "+": MCP and Skills, what the chat can use                      |
 
 ## Variants
 
@@ -81,18 +86,23 @@ board's title return to the chat (owner, 2026-12-03).
   chat's actions, each a glyph, a name and what it does; a choice of message
   (Fork from…, Rewind to…) goes back to the "+" menu's page for it, since a
   card never holds a sliding menu.
-- The Skills pill stands at the row's far end, apart from the status pills:
-  it says what the chat can use rather than what it has going on, so it is
-  there whenever the chat has skills, with their count once it is known. Its
+- The Skills button stands beside the composer's "+", not in the row: it
+  says what the chat can use rather than what it has going on, so it is
+  there whenever the chat has skills, with their count once it is known. It
+  is quiet grey, its glyph, word and count all in muted ink, with no ground
+  until the pointer is on it, as the "+" beside it (owner, 2026-12-05). Its
   card is searched rather than read, so its head is a search field, with Add
   skills beside it; then the skills used lately on this machine as chips, then
   every skill by where it comes from, each with its mark. The "+" menu's
   "Skills, plugins & MCPs" row opens the same card in an open chat (owner,
   2026-12-03), and opening it closes any other card.
-- The MCP pill stands between Knowledge and Skills while the chat's agent has
-  any MCP server. It says "MCP" and the count of connected servers, with up to
-  three of their logos; a server waiting on a sign-in is neither counted nor
-  named on it (owner, 2026-12-03). Its card's head is a search over servers
+- The MCP button stands beside the "+", before Skills, while the chat's agent
+  has any MCP server. It says "MCP" and the count of connected servers, in the
+  same quiet grey; a server waiting on a sign-in is neither counted nor named
+  on it (owner, 2026-12-03). While a server failed or waits on a sign-in, the
+  button wears the warning tone, glyph, word and fill, and its accessible name
+  says how many need attention, because that needs the person to act (owner,
+  2026-12-05). Its card's head is a search over servers
   and tools, with Add a server beside it. Its body is two columns that scroll
   on their own (`ChatPillCard`'s `columns`): the servers on the left, each
   with its state in words, and the selected one on the right. A connected
@@ -103,7 +113,7 @@ board's title return to the chat (owner, 2026-12-03).
   as one line of plain text. How many tools a server brought is said once, on
   its row on the left; the right-hand column's line under the name says only
   which plugin it came from. The Skills card's "MCP servers" link opens the
-  same card, so it is reachable from "+" while the pills are hidden.
+  same card.
 - The pills and the composer share the conversation's left edge.
 - A card that holds a few short rows is as wide as its content needs, between
   280 and 440 pixels and never wider than the conversation, and stands over
@@ -128,8 +138,7 @@ board's title return to the chat (owner, 2026-12-03).
   under it does not show through its words.
 - No status dots. A state is said in words, a lifecycle glyph or the working
   mark.
-- The Knowledge pill stands at the row's far end, with the pills for what
-  the chat can use. It shows while the chat's project has a knowledge base,
+- The Knowledge pill stands at the row's far end. It shows while the chat's project has a knowledge base,
   with the knowledge glyph and the word, and no count. Its card names where
   the knowledge base is (a folder, a repository or an MCP server) and nothing
   else (owner, 2026-12-03); changing it is "+" ▸ Knowledge base.
@@ -151,6 +160,7 @@ board's title return to the chat (owner, 2026-12-03).
 ## Shipped implementation
 
 `src/renderer/src/components/ui/ChatPill.tsx`, exporting `ChatPill`,
-`ChatPillRow`, `ChatPillCard` and `MinimiseButton` through the kit barrel
-(`ui/index.ts`). The phone draws the same row with its own primitives
-(`mobile/src/features/conversations/ChatPills.tsx`).
+`ChatPillRow`, `ChatPillCard`, `ChatToolButton` and `MinimiseButton` through
+the kit barrel (`ui/index.ts`). The phone draws the same row with its own
+primitives (`mobile/src/features/conversations/ChatPills.tsx`), and the tool
+buttons in its composer (`mobile/src/features/conversations/ChatToolButtons.tsx`).

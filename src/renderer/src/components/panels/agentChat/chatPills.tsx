@@ -6,10 +6,11 @@
 // running) and Scheduled (the messages it will send later). Each opens one
 // card above the row; the right-hand panel keeps the full detail.
 //
-// At the row's far end stand the pills for what the chat can use rather than
-// what it has going on: Knowledge, while the chat's project has a knowledge
-// base, whose card names where it is and nothing else (owner, 2026-12-03);
-// MCP, while the chat's agent has any MCP server (`chatMcp.tsx`); and Skills.
+// At the row's far end stands Knowledge, while the chat's project has a
+// knowledge base, whose card names where it is and nothing else (owner,
+// 2026-12-03). MCP and Skills, what the chat can use rather than what it has
+// going on, are quiet buttons beside the composer's "+" (owner, 2026-12-05;
+// `chatMcp.tsx`, `chatSkills.tsx`), and open their cards above this row.
 //
 // They took over the composer tray's checklist, background-work, goal and
 // scheduled rows; the tray keeps only what needs the person now.
@@ -84,31 +85,10 @@ import { SubagentIcon } from './subagentIcon'
 import { laneName, LaneStatus } from './subagentStatus'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
-import { SkillsPillGlyph } from './chatSkills'
-import { McpPillButton, type ChatMcpPill } from './chatMcp'
 
 const words = copy.panels.agentChat.chatPills
 const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
 const workflowWords = copy.panels.agentChat.workflows
-const skillWords = copy.panels.agentChat.chatSkills
-
-/**
- * The Skills pill at the row's far end: what the chat can use rather than
- * what it has going on, so it stands apart from the status pills and is
- * there whenever the chat has skills. Its card is held by the chat view,
- * since the "+" menu opens the same card.
- */
-export type ChatSkillsPill = {
-  /** How many skills the chat can use; null while that is not known yet (a chat on a paired machine, until asked). */
-  count: number | null
-  /** The names used most lately, for the tooltip. */
-  recent: readonly string[]
-  open: boolean
-  cardId: string
-  /** The pill, where the card hands focus back as it closes. */
-  pillRef?: React.Ref<HTMLButtonElement>
-  onToggle: () => void
-}
 
 /** The hue each pill wears: agents green, tasks blue, pull request copper, running teal, scheduled lime. */
 const HUE: Readonly<Record<ChatStatusPillId, ChatPillHue>> = {
@@ -772,15 +752,9 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   knowledge = null,
   otherCardOpen = false,
   onCardOpen,
-  skills,
-  mcp,
 }: {
   facts: ChatPillFacts
   onHide: () => void
-  /** The MCP pill, where the chat's agent has any MCP server. Its card is held by the chat view. */
-  mcp?: ChatMcpPill | null
-  /** The Skills pill, where the chat can use skills. */
-  skills?: ChatSkillsPill | null
   /**
    * Where the chat's knowledge base is, as a person reads it (a folder, a
    * repository, an MCP server's name): the Knowledge pill shows while there
@@ -788,8 +762,9 @@ export const ChatPillsRow = memo(function ChatPillsRow({
    */
   knowledge?: string | null
   /**
-   * Another card stands where a pill's would (the "+" menu's Actions card):
-   * one card at a time, so a pill's closes when it opens.
+   * Another card stands where a pill's would (the "+" menu's Actions card,
+   * the Skills or MCP card): one card at a time, so a pill's closes when it
+   * opens.
    */
   otherCardOpen?: boolean
   /** A pill's card is opening: the other card closes. */
@@ -840,8 +815,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   // over its own pill (owner, 2026-12-04).
   useCardOverPill(rootRef, cardRef, open, () => (open ? pillRefs.current.get(open) : null))
 
-  const mcpShown = !!mcp && mcp.servers.length > 0
-  if (shownIds.length === 0 && !knowledge && !skills && !mcpShown) return null
+  if (shownIds.length === 0 && !knowledge) return null
   const statusOpen = open !== null && open !== 'knowledge' ? open : null
   const head = statusOpen ? cardHead(statusOpen, facts) : null
   return (
@@ -931,53 +905,22 @@ export const ChatPillsRow = memo(function ChatPillsRow({
             </Tooltip>
           )
         })}
-        {knowledge || skills || mcpShown ? <span className="min-w-0 flex-1" /> : null}
         {knowledge ? (
-          <Tooltip content={knowledge} suppressed={open !== null || skills?.open === true || mcp?.open === true}>
-            <ChatPill
-              ref={pillRef('knowledge')}
-              hue="knowledge"
-              open={open === 'knowledge'}
-              aria-label={words.knowledgePill(knowledge)}
-              aria-controls={open === 'knowledge' ? cardId : undefined}
-              glyph={<KnowledgeGlyph className="icon-sm" />}
-              label={words.knowledge}
-              onClick={() => toggle('knowledge')}
-            />
-          </Tooltip>
-        ) : null}
-        {mcp && mcpShown ? (
-          <McpPillButton
-            pill={{
-              ...mcp,
-              onToggle: () => {
-                if (!mcp.open) setOpenId(null)
-                mcp.onToggle()
-              },
-            }}
-            suppressTip={open !== null || skills?.open === true}
-          />
-        ) : null}
-        {skills ? (
-          <Tooltip
-            content={skillWords.pillTip(skills.recent)}
-            suppressed={open !== null || skills.open || mcp?.open === true}
-          >
-            <ChatPill
-              ref={skills.pillRef}
-              hue="skills"
-              open={skills.open}
-              aria-label={skillWords.pill(skills.count)}
-              aria-controls={skills.open ? skills.cardId : undefined}
-              glyph={<SkillsPillGlyph />}
-              label={skillWords.skills}
-              count={skills.count ?? undefined}
-              onClick={() => {
-                if (!skills.open) setOpenId(null)
-                skills.onToggle()
-              }}
-            />
-          </Tooltip>
+          <>
+            <span className="min-w-0 flex-1" />
+            <Tooltip content={knowledge} suppressed={open !== null || otherCardOpen}>
+              <ChatPill
+                ref={pillRef('knowledge')}
+                hue="knowledge"
+                open={open === 'knowledge'}
+                aria-label={words.knowledgePill(knowledge)}
+                aria-controls={open === 'knowledge' ? cardId : undefined}
+                glyph={<KnowledgeGlyph className="icon-sm" />}
+                label={words.knowledge}
+                onClick={() => toggle('knowledge')}
+              />
+            </Tooltip>
+          </>
         ) : null}
         <MinimiseButton label={words.hide} onClick={onHide} />
       </ChatPillRow>

@@ -286,10 +286,11 @@ import {
   ChatSkillsCard,
   chatSkillEntries,
   rememberSkillUse,
+  SkillsComposerButton,
   useSkillUses,
   type ChatSkillEntry,
 } from './agentChat/chatSkills'
-import { ChatMcpCard, useChatMcpServers } from './agentChat/chatMcp'
+import { ChatMcpCard, McpComposerButton, useChatMcpServers } from './agentChat/chatMcp'
 import { mcpServersReportedBy } from '../../../../../packages/conversation-timeline/src/public'
 import {
   chatActionsOffered,
@@ -4951,11 +4952,11 @@ function ConversationChatBodyAt({
     [skillsOffered, skillsCount, skillsCardOpen, recentSkillNames, skillsCardId, closeSkillsCard, openSkillsCard],
   )
   // ── The MCP servers the chat can use ─────────────────────────────────────
-  // The MCP pill and its card (agentChat/chatMcp.tsx): the servers the chat's
-  // CLI has in its folder, how each connected, and each one's tools. Read as
-  // the chat opens and again as a turn starts and ends, since a turn is when
-  // the CLI reports its servers. The Skills card's "MCP servers" link opens
-  // the same card, so it is reachable from "+" while the pills are hidden.
+  // The MCP button beside the "+" and its card (agentChat/chatMcp.tsx): the
+  // servers the chat's CLI has in its folder, how each connected, and each
+  // one's tools. Read as the chat opens and again as a turn starts and ends,
+  // since a turn is when the CLI reports its servers. The Skills card's "MCP
+  // servers" link opens the same card.
   const mcpCardId = useId()
   const mcpPillRef = useRef<HTMLButtonElement | null>(null)
   const mcpOpenedFrom = useRef<'pill' | 'skills'>('pill')
@@ -5361,8 +5362,6 @@ function ConversationChatBodyAt({
                     knowledge={knowledgeLocation}
                     otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen || mcpCardOpen}
                     onCardOpen={closeOtherCards}
-                    skills={skillsPill}
-                    mcp={mcpPill}
                   />
                 ) : null}
               </div>
@@ -5849,6 +5848,11 @@ function ConversationChatBodyAt({
                       {...(pairedSkills ? {} : { onAddServer: addMcpServer })}
                     />
                   ) : null}
+                  {/* What the chat can use, in quiet grey beside the "+": its
+                  MCP servers and its skills, each opening its card above the
+                  pills (owner, 2026-12-05). */}
+                  {mcpPill ? <McpComposerButton pill={mcpPill} /> : null}
+                  {skillsPill ? <SkillsComposerButton skills={skillsPill} /> : null}
                   {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}
                   {/* The tags: when the message is to go, then each skill attached to the next turn. */}
                   {sendAt !== null ? (

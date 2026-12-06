@@ -160,6 +160,43 @@
 }
 
 /* The one minimise control: round, the pill's height, a hairline, muted ink. */
+/* The tool buttons beside the composer's "+": MCP and Skills, what the chat
+ * can use. Quiet grey with no ground until the pointer is on it, as the "+";
+ * the warning tone while something there needs the person. */
+.ds-chat-tool-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  height: var(--sem-size-control-sm);
+  padding: 0 var(--sem-space-sm);
+  border: 0;
+  border-radius: var(--sem-radius-control);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+  line-height: var(--sem-font-line-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ds-chat-tool-button:hover {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-chat-tool-button:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-chat-tool-button--warn,
+.ds-chat-tool-button--warn:hover {
+  background: var(--sem-color-status-warn-soft);
+  color: var(--sem-color-status-warn);
+}
+
 .ds-minimise-button {
   display: inline-grid;
   flex: none;

@@ -176,19 +176,19 @@ export function phonePillFacts(input: {
 }
 
 /**
- * The row as a whole: whether it draws at all, which it does while a status
- * pill has something to say or the chat has something it can use (a
- * knowledge base, skills); and what the small pill that brings a hidden row
- * back counts. That count is the status pills only, as on the desktop: a
- * knowledge base or skills are what the chat can use, not what it has going
- * on.
+ * Whether the row draws at all: while any status pill has something to say
+ * or the chat's project has a knowledge base; and what the small pill that
+ * brings a hidden row back counts. That count is the status pills only, as on
+ * the desktop: a knowledge base is what the chat can use, not what it has
+ * going on. MCP and Skills are buttons beside the composer's "+", not pills
+ * (owner, 2026-12-05).
  */
 export function phonePillRow(
   facts: Pick<PhonePillFacts, "order">,
-  input: { knowledge: string | null | undefined; skills: boolean; mcp?: boolean },
+  input: { knowledge: string | null | undefined },
 ): { draws: boolean; hiddenCount: number | null } {
   return {
-    draws: facts.order.length > 0 || Boolean(input.knowledge) || input.skills || input.mcp === true,
+    draws: facts.order.length > 0 || Boolean(input.knowledge),
     hiddenCount: facts.order.length > 0 ? facts.order.length : null,
   };
 }

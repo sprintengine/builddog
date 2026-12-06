@@ -22,7 +22,6 @@ import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./conversationListLogic";
-import { ToolKindGlyph } from "./toolGlyphs";
 import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from "./chatPillsLogic";
 
 // The pills above a chat's composer on the phone: what the chat has going on,
@@ -33,12 +32,11 @@ import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillP
 // it, and a small pill in its place brings it back.
 //
 // After them stands Knowledge, while the chat's project has a knowledge base:
-// its sheet names where it is and nothing else (owner, 2026-12-03). Then MCP,
-// with the count of connected servers, and Skills.
+// its sheet names where it is and nothing else (owner, 2026-12-03). MCP and
+// Skills are quiet buttons beside the composer's "+" (`ChatToolButtons.tsx`,
+// owner, 2026-12-05), as on the desktop.
 
 const words = copy.phone.conversations.chatPills;
-const skillWords = copy.panels.agentChat.chatSkills;
-const mcpWords = copy.panels.agentChat.chatMcp;
 // The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
 const desktopWords = copy.panels.agentChat.chatPills;
 const workflowWords = copy.panels.agentChat.workflows;
@@ -98,26 +96,6 @@ function StepMark({ status, color }: { status: "completed" | "in_progress" | "pe
   );
 }
 
-/** A four-pointed spark with a smaller one beside it: the Skills pill's mark, as on the desktop. */
-function SkillsGlyph({ color }: { color: string }) {
-  return (
-    <Svg width={iconSize.sm} height={iconSize.sm} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"
-        stroke={color}
-        strokeWidth={1.9}
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
-        stroke={color}
-        strokeWidth={1.9}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
 /** The hue at a strength, as the desktop mixes its wash: `#rrggbb` plus alpha. */
 function wash(hex: string, alpha: number): string {
   if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
@@ -141,16 +119,6 @@ export type ChatPillsProps = {
   scheduledRows: ReactNode;
   /** Where the chat's knowledge base is, as a person reads it: the Knowledge pill shows while there is one. */
   knowledge?: string | null;
-  /**
-   * The Skills pill at the row's end, where this phone may put a skill in the
-   * box: its count once known, and what opens its sheet (held by the screen).
-   */
-  skills?: { count: number | null; onOpen: () => void } | null;
-  /**
-   * The MCP pill, while the chat's agent has any MCP server: how many are
-   * connected, of how many, and what opens its sheet (held by the screen).
-   */
-  mcp?: { connected: number; total: number; known: boolean; onOpen: () => void } | null;
 };
 
 export function ChatPills({
@@ -163,8 +131,6 @@ export function ChatPills({
   onStopBackground,
   scheduledRows,
   knowledge = null,
-  skills,
-  mcp,
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -172,7 +138,7 @@ export function ChatPills({
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
     openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
-  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills), mcp: Boolean(mcp) });
+  const row = phonePillRow(facts, { knowledge });
   if (!row.draws) return null;
 
   if (!shown)
@@ -330,46 +296,6 @@ export function ChatPills({
           >
             <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
             <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
-          </Pressable>
-        ) : null}
-        {mcp ? (
-          <Pressable
-            accessibilityLabel={mcp.known ? mcpWords.pill(mcp.connected, mcp.total) : mcpWords.pillServers(mcp.total)}
-            accessibilityRole="button"
-            onPress={mcp.onOpen}
-            style={({ pressed }) => [
-              styles.pill,
-              {
-                borderColor: wash(colors.pillMcp, 0.34),
-                backgroundColor: wash(colors.pillMcp, pressed ? 0.22 : 0.11),
-              },
-            ]}
-          >
-            <ToolKindGlyph kind="mcp" color={colors.pillMcp} size={iconSize.sm} />
-            <Text style={styles.pillText}>{mcpWords.mcp}</Text>
-            {mcp.known && mcp.connected > 0 ? (
-              <Text style={[styles.count, { color: colors.pillMcp }]}>{String(mcp.connected)}</Text>
-            ) : null}
-          </Pressable>
-        ) : null}
-        {skills ? (
-          <Pressable
-            accessibilityLabel={skillWords.pill(skills.count)}
-            accessibilityRole="button"
-            onPress={skills.onOpen}
-            style={({ pressed }) => [
-              styles.pill,
-              {
-                borderColor: wash(colors.pillSkills, 0.34),
-                backgroundColor: wash(colors.pillSkills, pressed ? 0.22 : 0.11),
-              },
-            ]}
-          >
-            <SkillsGlyph color={colors.pillSkills} />
-            <Text style={styles.pillText}>{skillWords.skills}</Text>
-            {skills.count !== null ? (
-              <Text style={[styles.count, { color: colors.pillSkills }]}>{String(skills.count)}</Text>
-            ) : null}
           </Pressable>
         ) : null}
         <MinimiseButton label={words.hide} onPress={() => onShownChange(false)} />

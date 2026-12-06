@@ -380,24 +380,23 @@ test('the Knowledge card names where the knowledge base is, and nothing else', (
   expect(card()).toBeNull()
 })
 
-test('Knowledge stands before Skills at the far end, and the Skills card opening closes the Knowledge card', () => {
-  function Both({ skillsOpen }: { skillsOpen: boolean }) {
+test('Knowledge stands alone at the far end, and another card opening (Skills, MCP) closes its card', () => {
+  function Both({ otherOpen }: { otherOpen: boolean }) {
     const facts = useChatPillFacts(QUIET)
     return (
       <ChatPillsRow
         facts={facts}
         onHide={() => undefined}
         knowledge="~/notes/studio-knowledge"
-        otherCardOpen={skillsOpen}
-        skills={{ count: 4, recent: [], open: skillsOpen, cardId: 'skills-card', onToggle: () => undefined }}
+        otherCardOpen={otherOpen}
       />
     )
   }
-  act(() => root.render(<Both skillsOpen={false} />))
-  expect(pills().map((button) => button.dataset.chatPill)).toEqual(['knowledge', 'skills'])
+  act(() => root.render(<Both otherOpen={false} />))
+  expect(pills().map((button) => button.dataset.chatPill)).toEqual(['knowledge'])
   act(() => pill('knowledge')!.click())
   expect(card()?.querySelector('[data-knowledge-location]')).not.toBeNull()
-  act(() => root.render(<Both skillsOpen />))
+  act(() => root.render(<Both otherOpen />))
   expect(card()).toBeNull()
 })
 
