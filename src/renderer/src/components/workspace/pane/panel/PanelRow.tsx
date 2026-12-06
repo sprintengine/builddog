@@ -6,6 +6,10 @@ import { RowButton, Tooltip } from '../../../ui'
 // row that opens something is a `RowButton`; a row that can only say something
 // is plain text, with no hover and no pointer, so nothing on the panel offers a
 // click that goes nowhere.
+//
+// A row is an inset row in a padded rail (`density="row"`): the panel stands on
+// the chat's own ground with nothing boxed on it, so a row's hover is its own
+// rounded fill rather than a strip across a card.
 
 const ROW_LAYOUT = 'flex min-h-control-md w-full min-w-0 items-center gap-2.5'
 
@@ -69,7 +73,7 @@ export function PanelRow({
   const row = (
     <RowButton
       ref={buttonRef}
-      density="bleed"
+      density="row"
       onClick={onClick}
       aria-label={ariaLabel}
       data-panel-row="action"
@@ -89,11 +93,14 @@ export function PanelRow({
   )
 }
 
-/** A section's rows, on the panel's raised card. */
-export function PanelCard({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)]">
-      {children}
-    </div>
-  )
+/**
+ * A section's rows. No card: the panel is the chat's own ground, joined to it
+ * (WorkspacePane), and a box on it for every section was a card in a card. The
+ * heading and the space above it group the rows, as the system groups first
+ * (principles: Hairlines carry the structure). The rows hang into the panel's
+ * padding by their own inset, so a row's glyph stands under the first letter of
+ * its heading and its hover fill reaches past both.
+ */
+export function PanelGroup({ children }: { children: React.ReactNode }) {
+  return <div className="-mx-2 flex flex-col">{children}</div>
 }

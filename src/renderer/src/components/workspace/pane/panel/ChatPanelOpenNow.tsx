@@ -5,7 +5,7 @@ import type { PublishedChatActivity } from '../../../panels/agentChat/chatActivi
 import { IconButton, Section, Tooltip, type TabItem } from '../../../ui'
 import { paneKindDefinition } from '../paneKinds'
 import { paneTabLabel } from '../paneTabItem'
-import { PanelCard, PanelRow } from './PanelRow'
+import { PanelGroup, PanelRow } from './PanelRow'
 import { copy } from '../../../../../../shared/copy'
 
 // What is open now: the pane's tabs, each with the marks the strip's tab wears
@@ -118,7 +118,7 @@ export function ChatPanelOpenNow({
   const lapsed = (activity?.rows ?? []).filter(
     (row) => (row.kind === 'browser' || row.kind === 'canvas') && !tabs.some((tab) => tab.kind === row.kind),
   )
-  const Row = lapsed.length + tabs.length > 0 ? PanelCard : React.Fragment
+  const Row = lapsed.length + tabs.length > 0 ? PanelGroup : React.Fragment
   return (
     <Section title={copy.workspace.pane.panel.chatPanelOpenNow.openNow} inset="flush" action={addControl}>
       <Row>
