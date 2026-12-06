@@ -2,9 +2,12 @@ import { chatViewOfWorkspace, workspaceIdsOfWindow } from '../../../store/window
 import { layerChatAddressOf } from './chatMemory'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
-import { composerDraftStore } from './draftStore'
+import { MAX_DRAFT_CHARS, composerDraftStore } from './draftStore'
+import { showToast } from '../../../store/toastStore'
+import { copy } from '../../../../../shared/copy'
 import { mountedChatViewFor } from './mountedChatViews'
-import { insertQuoteIntoDraft } from './quoteSelection'
+import { insertQuoteIntoDraft, type SelectionAnchor, type SelectionCitation } from './quoteSelection'
+import { QUOTE_TOKEN_MAX_CHARS, collectQuotes, nextQuoteNumber, quoteToken } from '../../../../../shared/chat-quotes'
 import { readSubagentViews, subagentViewOwner } from './subagentViewStack'
 import { readRemoteChats } from './remoteChatRegistry'
 
@@ -57,6 +60,10 @@ function chatAgentOf(workspaceId: string, named?: string): string | null {
 
 export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, chatAgentId?: string): string | null {
   if (!text.trim()) return null
+  // A page quote from a browser tab out in a window of its own comes the way
+  // the diff window's words do, as its token alone, and is cited as one.
+  const page = loneQuoteToken(text)
+  if (page) return deliverPageQuoteToWorkspaceChat(workspaceId, page, null)
   const agentId = chatAgentOf(workspaceId, chatAgentId)
   if (!agentId) return null
   const view = mountedChatViewFor(workspaceId, agentId)
@@ -73,6 +80,54 @@ export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, c
   const draft = drafts.read(chat, agentId)
   const next = insertQuoteIntoDraft(draft.text, text, draft.text.length)
   drafts.put(chat, agentId, { ...draft, text: next.text })
+  return agentId
+}
+
+/** The page quote that `text` is, when it is one token and nothing else, as a citation. */
+function loneQuoteToken(text: string): SelectionCitation | null {
+  const found = collectQuotes(text.trim())
+  const only = found.length === 1 ? found[0] : undefined
+  if (!only?.page || only.token !== text.trim()) return null
+  const { turnId, quote, exact, prefix, suffix, page } = only
+  return { turnId, quote, exact, prefix, suffix, page }
+}
+
+/**
+ * A passage of a web page in a workspace's browser pane, quoted into that
+ * workspace's chat: the chat drawn here cites it at its caret, with its
+ * number and its comment editor, as a passage of its own replies is. One that
+ * is not drawn has its token set into its saved draft, numbered after the
+ * draft's own quotes, for when it is opened. Answers the agent that took it,
+ * or null when the workspace has no chat here.
+ */
+export function deliverPageQuoteToWorkspaceChat(
+  workspaceId: string,
+  citation: SelectionCitation,
+  anchor: SelectionAnchor | null,
+): string | null {
+  const agentId = chatAgentOf(workspaceId)
+  if (!agentId) return null
+  const view = mountedChatViewFor(workspaceId, agentId)
+  if (view?.insertPageQuote) {
+    view.insertPageQuote(citation, anchor)
+    return agentId
+  }
+  const pane = readRemoteChats(workspaceId).find((entry) => entry.agentId === agentId)?.key ?? null
+  const chat = layerChatAddressOf(workspaceId, pane)
+  if (!chat) return null
+  const drafts = composerDraftStore().getState()
+  const draft = drafts.read(chat, agentId)
+  const token = quoteToken({ ...citation, n: nextQuoteNumber([draft.text]), comment: '' })
+  const head = draft.text.replace(/\s+$/u, '')
+  if (token.length > QUOTE_TOKEN_MAX_CHARS || head.length + token.length + 2 > MAX_DRAFT_CHARS) {
+    showToast({
+      tone: 'neutral',
+      title: copy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
+      description: copy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
+    })
+    return agentId
+  }
+  drafts.put(chat, agentId, { ...draft, text: `${head}${head ? ' ' : ''}${token} ` })
   return agentId
 }
 

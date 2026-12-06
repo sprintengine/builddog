@@ -193,7 +193,11 @@ import {
   QuoteSelectionToolbar,
   insertQuoteIntoDraft,
   quoteSelectionInto,
+  type SelectionAnchor,
+  type SelectionCitation,
 } from './agentChat/quoteSelection'
+import { pageQuoteAsMarkdown } from '../../../../shared/chat-quotes'
+import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import {
@@ -3292,6 +3296,9 @@ function ConversationChatBodyAt({
     loadingEarlier,
     loadEarlier,
     submit: submitComposer,
+    openPage: (url) => {
+      if (!openUrlInPane(workspaceId, url)) void window.api.openExternal(url)
+    },
   })
   // A chat on another machine quotes as a chat here does where that machine
   // says it expands a quote's token for its agent. It sends the token back to
@@ -3299,6 +3306,38 @@ function ConversationChatBodyAt({
   // blockquote: an older release would hand its agent the address, and the
   // message would come back as words (docs/compatibility.md).
   const citeIntoComposer = transport.capabilities.quotes ? chatQuotes.cite : undefined
+  // A passage of a web page in the browser pane (composerHandoff.ts): a chip
+  // with its comment editor where the chat's machine reads a page quote's
+  // token, and elsewhere the same words as a blockquote that names the page,
+  // since an older machine would hand its agent the passage without the page.
+  const insertPageQuoteRef = useRef<(citation: SelectionCitation, anchor: SelectionAnchor | null) => void>(
+    () => undefined,
+  )
+  insertPageQuoteRef.current = (citation, anchor) => {
+    if (!transport.capabilities.browserQuotes || !citation.page) {
+      quoteIntoComposer(
+        citation.page
+          ? pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page })
+          : citation.quote,
+      )
+      composerRef.current?.focus()
+      return
+    }
+    if (anchor) {
+      chatQuotes.cite(citation, anchor)
+      return
+    }
+    // Handed over with no box on screen (from a browser tab in a window of its
+    // own): the editor opens over the composer.
+    const composer = shellRef.current?.querySelector('[data-chat-composer]')?.getBoundingClientRect()
+    if (composer)
+      chatQuotes.cite(
+        citation,
+        { left: composer.left, right: composer.right, top: composer.top, bottom: composer.bottom },
+        { above: true },
+      )
+    else chatQuotes.cite(citation, { left: 0, right: 0, top: 0, bottom: 0 })
+  }
   const goToQuoteSource = chatQuotes.goToSource
   const quoteActions = useMemo(() => ({ goToSource: goToQuoteSource }), [goToQuoteSource])
   // Replay: the conversation played back from its first message, drawn over
@@ -3502,6 +3541,7 @@ function ConversationChatBodyAt({
           quoteIntoComposerRef.current(text)
           composerRef.current?.focus()
         },
+        insertPageQuote: (citation, anchor) => insertPageQuoteRef.current(citation, anchor),
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
         openSideQuestion: () => openSideQuestionRef.current(),

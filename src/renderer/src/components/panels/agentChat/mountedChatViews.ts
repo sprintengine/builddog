@@ -1,7 +1,7 @@
 import { selectActiveWorkspaceId } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { PANEL_COMMAND_EVENT } from '../../../utils/panelCommands'
-import { QUOTE_SELECTION_COMMAND } from './quoteSelection'
+import { QUOTE_SELECTION_COMMAND, type SelectionAnchor, type SelectionCitation } from './quoteSelection'
 import type { ChatExportAction } from '../../../../../shared/chat-export'
 
 // Which mounted chat view answers a whole-window model-picker shortcut (see
@@ -24,6 +24,12 @@ export type MountedChatView = {
   openFind?: () => void
   /** Set a quote into the composer where its caret is, and put the keyboard there. */
   insertQuote?: (text: string) => void
+  /**
+   * Cite a passage of a web page in the browser pane into the composer, and
+   * open its comment editor under `anchor` (the words or the element on
+   * screen), or over the composer when there is none.
+   */
+  insertPageQuote?: (citation: SelectionCitation, anchor: SelectionAnchor | null) => void
   /** Open the side question drawer (`chat.sideQuestion`); absent where the chat cannot answer one. */
   openSideQuestion?: () => void
   /** The chat's session, started if it has none: what a message to one of its subagents goes through. */

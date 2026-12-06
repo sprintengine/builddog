@@ -26,6 +26,11 @@ import { copy } from '../../../../../shared/copy'
 // editor under the cited words; the chips edit their comments and take the
 // reader back to the reply; and every quote of the conversation, sent or in
 // the draft, is marked in the reply it came from.
+//
+// A passage of a web page in the browser pane is cited the same way, with its
+// page (composerHandoff.ts brings it here): its editor opens under the words
+// or the element on the page, it shares the numbers, and its chip's Go to
+// source opens the page in the pane. It marks nothing in the transcript.
 
 // The editor names its quote by the token as the draft holds it: a number can
 // be shared (a token pasted from another chat), a token's text cannot. A quote
@@ -35,7 +40,8 @@ type Editing = {
   token: string
   n: number
   initial: string
-  anchor: { left: number; bottom: number }
+  /** Where the editor opens: under `bottom`, or over `above` when it is given and there is room. */
+  anchor: { left: number; bottom: number; above?: number }
   fresh: boolean
   spaces: { before: boolean; after: boolean }
 }
@@ -64,11 +70,17 @@ export type ChatQuotesInput = {
   loadEarlier: () => Promise<void>
   /** Send the draft as the composer's Enter would; false when it could not be. */
   submit: () => boolean
+  /** Open a web page a quote came from, in the browser pane. */
+  openPage?: (url: string) => void
 }
 
 export type ChatQuotes = {
-  /** Put a cited passage into the draft at the caret and open its comment editor. */
-  cite: (citation: SelectionCitation, anchor: SelectionAnchor) => void
+  /**
+   * Put a cited passage into the draft at the caret and open its comment
+   * editor under `anchor`, or over it when `above` (a page quote handed over
+   * with no box on screen opens over the composer).
+   */
+  cite: (citation: SelectionCitation, anchor: SelectionAnchor, options?: { above?: boolean }) => void
   renderQuoteChip: (quote: ChatQuoteToken) => JSX.Element
   goToSource: (quote: ChatQuote) => void
   /** The marks over the transcript; mounted inside it. */
@@ -117,6 +129,8 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     [sentQuotes, true],
   ] as const)
     for (const quote of list) {
+      // A page quote has no reply to mark.
+      if (quote.page) continue
       const key = quoteAnchorKey(quote)
       if (seen.has(key)) continue
       seen.add(key)
@@ -142,7 +156,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   // The quote a cite put in, until the draft holding it has rendered and its
   // editor can open.
   const placedRef = useRef<Placed | null>(null)
-  const cite = useCallback((citation: SelectionCitation, anchor: SelectionAnchor) => {
+  const cite = useCallback((citation: SelectionCitation, anchor: SelectionAnchor, options?: { above?: boolean }) => {
     const { draft, setDraft, composerRef } = latest.current
     // A token is the passage percent-encoded, which can run to several times
     // its length; one that will not fit, or would crowd the draft past its
@@ -173,7 +187,9 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       placedRef.current = {
         token,
         n,
-        anchor: { left: anchor.left, bottom: anchor.bottom },
+        anchor: options?.above
+          ? { left: anchor.left, bottom: anchor.top, above: anchor.top }
+          : { left: anchor.left, bottom: anchor.bottom },
         fresh: true,
         spaces: { before: lead, after: true },
       }
@@ -286,7 +302,11 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
 
   const [seeking, setSeeking] = useState<ChatQuote | null>(null)
   const goToSource = useCallback((quote: ChatQuote) => {
-    const { rows, transcriptRef, scrollToRow, pauseFollowing, hasMore } = latest.current
+    const { rows, transcriptRef, scrollToRow, pauseFollowing, hasMore, openPage } = latest.current
+    if (quote.page) {
+      openPage?.(quote.page.url)
+      return
+    }
     const index = rows.findIndex((row) => row.kind === 'assistant' && row.entry.turnId === quote.turnId)
     if (index < 0) {
       if (hasMore) setSeeking(quote)
