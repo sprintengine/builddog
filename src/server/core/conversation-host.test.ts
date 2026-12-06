@@ -175,26 +175,32 @@ test('a failed resume is answered with its own refusal and never retried', async
   }
 })
 
-test('upload references are device/session bound, bounded and invalidated by size changes', async () => {
+test('upload references are device and chat bound, bounded and invalidated by size changes', async () => {
   const f = await fixture()
   try {
     assert.equal(CONVERSATION_MAX_IMAGES, MAX_ATTACHMENTS_PER_TURN)
     const started = await f.start()
     assert.ok(started.ok)
-    const sessionId = started.session.sessionId
     const path = join(f.key.workspaceRoot, 'image.png')
     await writeFile(path, 'image')
-    const upload = { deviceId: 'phone', sessionId, path, name: 'image.png', mediaType: 'image/png', bytes: 5 }
+    const upload = {
+      deviceId: 'phone',
+      workspaceId: f.key.workspaceId,
+      agentId: f.key.agentId,
+      path,
+      name: 'image.png',
+      mediaType: 'image/png',
+      bytes: 5,
+    }
     const id = f.host.registerUpload!(upload)
     const send = vi.spyOn(f.runtime, 'sendTurn').mockResolvedValue({ ok: true, session: started.session })
     assert.equal(
       (await f.host.command(f.key, 'other-phone', 'wrong-device', { kind: 'send', message: '', uploadIds: [id] })).ok,
       false,
     )
-    const otherSession = f.host.registerUpload!({ ...upload, sessionId: 'other-session' })
+    const otherChat = f.host.registerUpload!({ ...upload, agentId: 'other-agent' })
     assert.equal(
-      (await f.host.command(f.key, 'phone', 'wrong-session', { kind: 'send', message: '', uploadIds: [otherSession] }))
-        .ok,
+      (await f.host.command(f.key, 'phone', 'wrong-chat', { kind: 'send', message: '', uploadIds: [otherChat] })).ok,
       false,
     )
     assert.equal(send.mock.calls.length, 0)
@@ -480,7 +486,7 @@ test('a chat’s held messages are told now, and again only when its own list ch
   }
 })
 
-test('an upload for a session that ended is sent on the session the send resumes the chat on', async () => {
+test('an upload made while the chat had a session is sent on the session the send resumes the chat on', async () => {
   const f = await fixture()
   try {
     const started = await f.start()
@@ -489,13 +495,14 @@ test('an upload for a session that ended is sent on the session the send resumes
     await writeFile(path, 'image')
     const id = f.host.registerUpload!({
       deviceId: 'phone',
-      sessionId: started.session.sessionId,
+      workspaceId: f.key.workspaceId,
+      agentId: f.key.agentId,
       path,
       name: 'image.png',
       mediaType: 'image/png',
       bytes: 5,
     })
-    // The session the phone uploaded against ends (a failed turn, a stop) before the send.
+    // The session the chat had when the phone uploaded ends (a failed turn, a stop) before the send.
     await f.runtime.stopSession({ sessionId: started.session.sessionId })
     const send = vi.spyOn(f.runtime, 'sendTurn')
     const result = await f.host.command(f.key, 'phone', 'after-end', { kind: 'send', message: '', uploadIds: [id] })
@@ -503,6 +510,46 @@ test('an upload for a session that ended is sent on the session the send resumes
     assert.notEqual(send.mock.calls[0][0].sessionId, started.session.sessionId)
     assert.equal(send.mock.calls[0][0].attachments?.length, 1)
   } finally {
+    await f.cleanup()
+  }
+})
+
+test('uploads that no send spends expire on a timer, and the host lets go of the rest when it is disposed', async () => {
+  const f = await fixture()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const disposed: string[] = []
+    const upload = (name: string) =>
+      f.host.registerUpload!({
+        deviceId: 'phone',
+        workspaceId: f.key.workspaceId,
+        agentId: f.key.agentId,
+        path: join(f.key.workspaceRoot, name),
+        name,
+        mediaType: 'image/png',
+        bytes: 5,
+        dispose: () => disposed.push(name),
+      })
+    upload('early.png')
+    assert.equal(vi.getTimerCount(), 1, 'the sweep starts with the first upload')
+    vi.advanceTimersByTime(30 * 60_000)
+    upload('late.png')
+    assert.equal(vi.getTimerCount(), 1, 'and only once')
+    vi.advanceTimersByTime(30 * 60_000)
+    assert.deepEqual(disposed, [], 'nothing goes before its hour is up')
+    // No other upload comes in: the timer alone expires the first.
+    vi.advanceTimersByTime(10 * 60_000)
+    assert.deepEqual(disposed, ['early.png'])
+    vi.advanceTimersByTime(30 * 60_000)
+    assert.deepEqual(disposed, ['early.png', 'late.png'])
+    assert.equal(vi.getTimerCount(), 0, 'with nothing held, the sweep stops')
+    // Disposing the host lets go of what is still held, and stops the sweep.
+    upload('held.png')
+    f.host.dispose!()
+    assert.deepEqual(disposed, ['early.png', 'late.png', 'held.png'])
+    assert.equal(vi.getTimerCount(), 0)
+  } finally {
+    vi.useRealTimers()
     await f.cleanup()
   }
 })
@@ -516,7 +563,8 @@ test('an accepted send removes its staged images, and a retry of that send does 
     await writeFile(path, 'image')
     const id = f.host.registerUpload!({
       deviceId: 'phone',
-      sessionId: started.session.sessionId,
+      workspaceId: f.key.workspaceId,
+      agentId: f.key.agentId,
       path,
       name: 'staged.png',
       mediaType: 'image/png',

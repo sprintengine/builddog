@@ -6,14 +6,16 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ConversationCommand } from '../../../../../shared/conversation/commands'
 import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import { STUDIO_SKILL_SOURCE_ID } from '../../../../../shared/skills'
-import { ChatPillsRow, useChatPillFacts, type ChatPillsInput, type ChatSkillsPill } from './chatPills'
+import { ChatPillsRow, useChatPillFacts, type ChatPillsInput } from './chatPills'
 import {
   ChatSkillsCard,
   chatSkillEntries,
   rememberSkillUse,
   resetSkillUsesCache,
   skillSourceName,
+  SkillsComposerButton,
   type ChatSkillEntry,
+  type ChatSkillsPill,
 } from './chatSkills'
 
 let root: Root
@@ -234,17 +236,17 @@ test('the card says it is reading, and that a chat has none, rather than showing
   expect(card()?.textContent).toContain('no skills yet')
 })
 
-test('Esc and a press outside close the card; the Skills pill itself does not', () => {
+test('Esc and a press outside close the card; the Skills button itself does not', () => {
   const { onClose } = renderCard()
   act(() => {
     search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   })
   expect(onClose).toHaveBeenLastCalledWith(true)
-  const pill = document.createElement('button')
-  pill.dataset.chatPill = 'skills'
-  document.body.append(pill)
+  const button = document.createElement('button')
+  button.dataset.chatSkillsButton = ''
+  document.body.append(button)
   onClose.mockClear()
-  act(() => pill.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  act(() => button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
   expect(onClose).not.toHaveBeenCalled()
   act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
   expect(onClose).toHaveBeenCalledWith(false)
@@ -263,35 +265,70 @@ const QUIET: ChatPillsInput = {
   scheduled: null,
 }
 
-function Row({ skills }: { skills: ChatSkillsPill | null }) {
+function Row() {
   const facts = useChatPillFacts(QUIET)
-  return <ChatPillsRow facts={facts} onHide={() => undefined} skills={skills} />
+  return <ChatPillsRow facts={facts} onHide={() => undefined} />
 }
 
-test('a quiet chat still has its Skills pill, with the count, and clicking it toggles the card', () => {
+const skillsButton = () => host.querySelector<HTMLButtonElement>('[data-chat-skills-button]')
+
+test('the Skills button beside the "+" is quiet grey, with the count, and clicking it toggles the card', () => {
   const onToggle = vi.fn()
   const skills: ChatSkillsPill = { count: 5, recent: ['run'], open: false, cardId: 'skills-card', onToggle }
-  act(() => root.render(<Row skills={skills} />))
-  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="skills"]')!
-  expect(pill.getAttribute('aria-label')).toBe('Skills, 5 this chat can use')
-  expect(pill.textContent).toContain('Skills')
-  expect(pill.textContent).toContain('5')
-  expect(pill.getAttribute('aria-expanded')).toBe('false')
-  act(() => pill.click())
+  act(() => root.render(<SkillsComposerButton skills={skills} />))
+  expect(skillsButton()!.getAttribute('aria-label')).toBe('Skills, 5 this chat can use')
+  expect(skillsButton()!.textContent).toBe('Skills5')
+  expect(skillsButton()!.className).toContain('text-[color:var(--text-muted)]')
+  expect(skillsButton()!.getAttribute('aria-expanded')).toBe('false')
+  act(() => skillsButton()!.click())
   expect(onToggle).toHaveBeenCalledTimes(1)
-  act(() => root.render(<Row skills={{ ...skills, open: true }} />))
-  expect(host.querySelector('[data-chat-pill="skills"]')?.getAttribute('aria-controls')).toBe('skills-card')
+  act(() => root.render(<SkillsComposerButton skills={{ ...skills, open: true }} />))
+  expect(skillsButton()!.getAttribute('aria-controls')).toBe('skills-card')
 })
 
-test('a count not known yet leaves the pill without one', () => {
+test('a count not known yet leaves the button without one', () => {
   act(() =>
-    root.render(<Row skills={{ count: null, recent: [], open: false, cardId: 'c', onToggle: () => undefined }} />),
+    root.render(
+      <SkillsComposerButton
+        skills={{ count: null, recent: [], open: false, cardId: 'c', onToggle: () => undefined }}
+      />,
+    ),
   )
-  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="skills"]')!
-  expect(pill.getAttribute('aria-label')).toBe('Skills')
+  expect(skillsButton()!.getAttribute('aria-label')).toBe('Skills')
+  expect(skillsButton()!.textContent).toBe('Skills')
 })
 
-test('without skills a quiet chat draws no row', () => {
-  act(() => root.render(<Row skills={null} />))
+test('clicking the Skills button while its card is up closes the card, and it stays closed', () => {
+  function Both() {
+    const [open, setOpen] = React.useState(true)
+    return (
+      <>
+        <SkillsComposerButton
+          skills={{ count: 2, recent: [], open, cardId: 'skills-card', onToggle: () => setOpen((was) => !was) }}
+        />
+        {open ? (
+          <ChatSkillsCard
+            skills={chatSkillEntries(commands, inventory)}
+            loading={false}
+            onPick={() => undefined}
+            onClose={() => setOpen(false)}
+          />
+        ) : null}
+      </>
+    )
+  }
+  act(() => root.render(<Both />))
+  expect(card()).not.toBeNull()
+  // A real press: the mousedown first, then the click.
+  act(() => {
+    skillsButton()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    skillsButton()!.click()
+  })
+  expect(card()).toBeNull()
+  expect(skillsButton()!.getAttribute('aria-expanded')).toBe('false')
+})
+
+test('a quiet chat draws no row: Skills is not one of the pills', () => {
+  act(() => root.render(<Row />))
   expect(host.querySelector('[data-chat-pills]')).toBeNull()
 })

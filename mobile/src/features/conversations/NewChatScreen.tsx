@@ -456,8 +456,8 @@ export function NewChatScreen({
       photoLaunch.current.target.deviceId === target.deviceId &&
       photoLaunch.current.target.workspaceId === target.workspaceId;
     if (carrying.length || resuming) {
-      // With pictures the chat starts bare, the pictures go to its session
-      // from here, and the chat sends them with these words once it is live.
+      // With pictures the chat starts bare, the pictures are uploaded for it
+      // from here, and the chat sends them with these words as its first message.
       // Anything that fails leaves the words and every picture in New.
       const conversations = createDesktopConversationsApi(studioTargetOf(paired));
       const launched = await launchWithPhotos(
@@ -468,7 +468,7 @@ export function NewChatScreen({
         },
         {
           create: () => createConversation(launchTarget, launchInput),
-          upload: async (_sessionId, image) => {
+          upload: async (image) => {
             const upload = { uri: image.uri, name: image.name, mediaType: image.mediaType };
             if (image.file) {
               const id = await conversations.uploadFile(upload);

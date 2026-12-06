@@ -89,6 +89,9 @@ import {
 } from '../../shared/conversation-attachments'
 
 const UPLOAD_TTL_MS = 60 * 60_000
+// How often the uploads that no send spent are looked over for expiry, while
+// any are held.
+const UPLOAD_SWEEP_MS = 5 * 60_000
 const MAX_UPLOAD_REFS = 256
 const MAX_DEVICE_UPLOAD_REFS = 32
 const MAX_SPENT_UPLOAD_REFS = 256
@@ -231,13 +234,16 @@ export type ConversationGatewayHost = {
   sentImage?(key: ConversationKey, ref: string): Promise<ConversationSentImage>
   /**
    * Keep what a device uploaded for one chat's next send, under an id only
-   * that device can spend. A picture is read into the turn; a `file` (any
-   * type, `conversation-message-files`) is attached to the message by its
-   * path, which then stays where the upload put it.
+   * that device can spend, and only on that chat. A picture is read into the
+   * turn; a `file` (any type, `conversation-message-files`) is attached to the
+   * message by its path, which then stays where the upload put it. It is held
+   * for the chat, not for one of its sessions, so a chat at rest takes it too:
+   * the send it goes with resumes the chat, or starts its first session.
    */
   registerUpload?(input: {
     deviceId: string
-    sessionId: string
+    workspaceId: string
+    agentId: string
     path: string
     name: string
     mediaType: string
@@ -245,6 +251,12 @@ export type ConversationGatewayHost = {
     kind?: 'file'
     dispose?: () => void
   }): string
+  /**
+   * Let go of what the host holds: the timer that expires uploads, and every
+   * upload that no send spent. The host stays usable; a later upload starts
+   * the timer again.
+   */
+  dispose?(): void
   /**
    * Follow what this desktop holds for a chat until its turn ends: told now,
    * and again whenever it changes. Absent on a host that holds nothing (one
@@ -1013,7 +1025,8 @@ export function createConversationGatewayHost(
     string,
     {
       deviceId: string
-      sessionId: string
+      workspaceId: string
+      agentId: string
       path: string
       name: string
       mediaType: string
@@ -1027,24 +1040,31 @@ export function createConversationGatewayHost(
     uploads.get(id)?.dispose?.()
     uploads.delete(id)
   }
+  // Uploads that no send spends expire on a timer, not only when another
+  // upload comes in. The timer runs only while uploads are held, so a host
+  // that never takes one never starts it, and it never keeps the process up.
+  // A refused send leaves its uploads alone: a retry of that send names the
+  // same ids again.
+  let uploadSweep: ReturnType<typeof setInterval> | null = null
+  const sweepUploads = () => {
+    const now = Date.now()
+    for (const [id, entry] of uploads) if (now - entry.at > UPLOAD_TTL_MS) discardUpload(id)
+    if (uploads.size === 0 && uploadSweep) {
+      clearInterval(uploadSweep)
+      uploadSweep = null
+    }
+  }
   // A sent file stays on disk: the message names its path, and the agent may
   // read it in any later turn. Only its reference goes.
   const spendUpload = (id: string) => {
     if (uploads.get(id)?.kind === 'file') uploads.delete(id)
     else discardUpload(id)
   }
-  // The sessions this chat has had that the runtime still lists: an upload
-  // names the one the list showed, which a resume may since have replaced.
-  const sessionsOfChat = (chat: ChatOf): Set<string> => {
-    const listed = api.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
-    return new Set(
-      listed.ok
-        ? listed.sessions
-            .filter((entry) => entry.workspaceId === chat.workspaceId && entry.agentId === chat.agentId)
-            .map((entry) => entry.sessionId)
-        : [],
-    )
-  }
+  // Whether an upload was made for this chat. It names the chat, not a
+  // session of it: a chat at rest has no session until its send resumes it,
+  // and a resume replaces the session it had.
+  const forChat = (upload: { workspaceId: string; agentId: string }, chat: ChatOf): boolean =>
+    upload.workspaceId === chat.workspaceId && upload.agentId === chat.agentId
   // What a queued message carries, read off the device's uploads while they
   // are still staged, under the checks its send would make then: each this
   // device's, for this chat, unexpired, and as it was received. A picture is
@@ -1058,7 +1078,6 @@ export function createConversationGatewayHost(
     const ids = send.uploadIds ?? []
     if (!ids.length && !send.skills?.length && !send.mentions?.length) return { ok: true }
     if (ids.length > MAX_ATTACHMENTS_PER_TURN) return { ok: false, message: 'Too many attachments.' }
-    const chatSessions = sessionsOfChat(chat)
     const carried: ConversationHeldAttachments = {
       images: [],
       files: [],
@@ -1070,7 +1089,7 @@ export function createConversationGatewayHost(
       const usable =
         upload !== undefined &&
         upload.deviceId === deviceId &&
-        chatSessions.has(upload.sessionId) &&
+        forChat(upload, chat) &&
         Date.now() - upload.at <= UPLOAD_TTL_MS
       if (upload?.kind === 'file') {
         if (!usable) return { ok: false, message: 'File upload reference is unavailable.' }
@@ -1917,13 +1936,22 @@ export function createConversationGatewayHost(
         }
       : {}),
     registerUpload(input) {
-      for (const [id, entry] of uploads) if (Date.now() - entry.at > UPLOAD_TTL_MS) discardUpload(id)
+      sweepUploads()
       const ownIds = [...uploads].filter(([, entry]) => entry.deviceId === input.deviceId).map(([id]) => id)
       while (ownIds.length >= MAX_DEVICE_UPLOAD_REFS) discardUpload(ownIds.shift()!)
       while (uploads.size >= MAX_UPLOAD_REFS) discardUpload(uploads.keys().next().value!)
       const id = randomUUID()
       uploads.set(id, { ...input, at: Date.now() })
+      if (!uploadSweep) {
+        uploadSweep = setInterval(sweepUploads, UPLOAD_SWEEP_MS)
+        uploadSweep.unref?.()
+      }
       return id
+    },
+    dispose() {
+      if (uploadSweep) clearInterval(uploadSweep)
+      uploadSweep = null
+      for (const id of [...uploads.keys()]) discardUpload(id)
     },
     ...(registry.heldMessages
       ? { watchQueued: (key, listener) => watchHeld(registry.heldMessages!, key, listener) }
@@ -2132,11 +2160,6 @@ export function createConversationGatewayHost(
       const stamp = fingerprint ? { commandFingerprint: fingerprint } : {}
       const execute = async (): Promise<ConversationGatewayCommandResult> => relay(await run())
       const run = async (): Promise<ConversationGatewayCommandResult | ConversationSessionActionResult> => {
-        // An upload names the session the list showed, which a resume below
-        // may replace (a failed turn's session is listed, but a send resumes
-        // the chat on a new one, and the runtime forgets the old): read before
-        // that, any session of this chat will do.
-        const chatSessions = sessionsOfChat(key)
         let session = sessionFor(key)
         // A send, or a preset switch, reaches a conversation with no live
         // session by resuming it; the switch then applies to that session.
@@ -2207,17 +2230,12 @@ export function createConversationGatewayHost(
                 ...(registry.sendOrigin ? { origin: registry.sendOrigin } : {}),
                 ...(registry.sendHookAs ? { hookAs: registry.sendHookAs } : {}),
               })
-            chatSessions.add(session.sessionId)
             const attachments: ConversationImageAttachment[] = []
             const files: ConversationAttachedFile[] = []
             for (const id of ids) {
               const upload = uploads.get(id)
               if (upload?.kind === 'file') {
-                if (
-                  upload.deviceId !== deviceId ||
-                  !chatSessions.has(upload.sessionId) ||
-                  Date.now() - upload.at > UPLOAD_TTL_MS
-                )
+                if (upload.deviceId !== deviceId || !forChat(upload, key) || Date.now() - upload.at > UPLOAD_TTL_MS)
                   return { ok: false, message: 'File upload reference is unavailable.' }
                 // The file is attached by path, so it must still be the one
                 // that was received: not removed, replaced or grown since.
@@ -2230,7 +2248,7 @@ export function createConversationGatewayHost(
               if (
                 !upload ||
                 upload.deviceId !== deviceId ||
-                !chatSessions.has(upload.sessionId) ||
+                !forChat(upload, key) ||
                 !ATTACHABLE_IMAGE_TYPES.includes(upload.mediaType as (typeof ATTACHABLE_IMAGE_TYPES)[number]) ||
                 upload.bytes > MAX_ATTACHMENT_BYTES ||
                 Date.now() - upload.at > UPLOAD_TTL_MS

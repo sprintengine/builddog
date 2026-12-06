@@ -14,6 +14,7 @@ import { CheckIcon } from '../../AppIcons'
 import { Spinner } from '../../ui'
 import { UserTimelineRow, WorkingTimelineRow } from './timelineRows'
 import { useWorktreeInstallOnBranch } from './worktreeInstallRow'
+import { FLOAT_CLEAR_BOTTOM_CLASS } from './transcriptEnds'
 import { copy } from '../../../../../shared/copy'
 
 /** The label every turn's working line opens on, so the line reads the same before and after the agent starts. */
@@ -99,7 +100,11 @@ export function PendingFirstMessage({
     agentName,
   })
   return (
-    <div className="chat-column-gutter h-full overflow-y-auto py-4" data-pending-first-message="">
+    // Its bottom clears the pills floating over the transcript's foot.
+    <div
+      className={`chat-column-gutter h-full overflow-y-auto pt-4 ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+      data-pending-first-message=""
+    >
       <UserTimelineRow
         entry={{
           kind: 'user',

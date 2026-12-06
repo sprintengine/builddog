@@ -1,11 +1,12 @@
 // Starting a chat with pictures, from New.
 //
-// A picture is uploaded to a chat's session, and the session does not exist
-// until `conversation.create` has made it. So a launch that carries pictures
-// runs in three steps: start the chat with no first message, upload each
-// picture to the session that answer names, then hand the words and the
-// upload ids to the chat, which sends them as its first message once it is
-// live.
+// A picture is uploaded for a chat, and the chat does not exist until
+// `conversation.create` has made it. So a launch that carries pictures runs
+// in three steps: start the chat with no first message, upload each picture,
+// then hand the words and the upload ids to the chat, which sends them as its
+// first message. The uploads need no live session: the send that carries them
+// resumes the chat if its session has ended since (a create retried after a
+// dropped connection answers the chat it made, with no session if it rested).
 //
 // The first two steps run here, while New still holds the words and the
 // pictures, so a failure leaves both where the person put them. A retry picks
@@ -59,7 +60,7 @@ export async function launchWithPhotos<Picked extends PickedImage>(
   },
   steps: {
     create: () => Promise<CreateConversationResult>;
-    upload: (sessionId: string, image: Picked) => Promise<string>;
+    upload: (image: Picked) => Promise<string>;
   },
 ): Promise<PhotoLaunchResult> {
   const target = { deviceId: input.target.deviceId, workspaceId: input.target.workspaceId };
@@ -89,18 +90,10 @@ export async function launchWithPhotos<Picked extends PickedImage>(
     conversation = created.conversation;
   }
   const machine = input.target.machineName.trim() || "The desktop";
-  if (!conversation.sessionId) {
-    return {
-      ok: false,
-      started: true,
-      message: copy.phone.conversations.photoLaunch.chatStartedOnButThe(machine),
-      progress: progress(),
-    };
-  }
   for (const image of input.images) {
     if (uploaded.some((entry) => entry.uri === image.uri)) continue;
     try {
-      const id = await steps.upload(conversation.sessionId, image);
+      const id = await steps.upload(image);
       uploaded = [...uploaded, { uri: image.uri, id, name: image.name }];
     } catch (error) {
       const reason = error instanceof Error && error.message ? error.message : "The picture did not upload.";
