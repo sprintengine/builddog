@@ -11,7 +11,7 @@ import { expect, test } from 'vitest'
 import { customEditorMatchRank } from '../src/custom-editors.js'
 import { parseExtensionManifest, requiredExtensionTier, validateExtensionManifest } from '../src/extension-manifest.js'
 import type { ExtensionEditorSession } from '../src/frame.js'
-import { createFakeFrameStudio } from '../src/testing.js'
+import { createFakeFrameHost } from '../src/testing.js'
 
 const SAMPLE = join(process.cwd(), 'packages/extension-sdk/examples/todo-editor')
 const sampleManifest = JSON.parse(readFileSync(join(SAMPLE, 'extension.json'), 'utf8'))
@@ -68,7 +68,7 @@ test('an exact name beats a suffix, a longer suffix beats a shorter, and a bare 
 })
 
 async function mountSample(text: string, readOnly = false) {
-  const frame = createFakeFrameStudio({ manifest: sampleManifest, document: { text, readOnly } })
+  const frame = createFakeFrameHost({ manifest: sampleManifest, document: { text, readOnly } })
   const entry = await import(join(SAMPLE, 'editor.js'))
   const root = document.createElement('div')
   document.body.append(root)
@@ -113,7 +113,7 @@ test('a change from outside is drawn, and an edit made against the old version i
 })
 
 test('a session with merge resends its edit merged with the outside change', async () => {
-  const frame = createFakeFrameStudio({ manifest: sampleManifest, document: { text: 'a' } })
+  const frame = createFakeFrameHost({ manifest: sampleManifest, document: { text: 'a' } })
   const studio = frame.studio(surface)
   const session: ExtensionEditorSession<string> = await studio.document!.session({
     debounceMs: 60_000,
@@ -128,7 +128,7 @@ test('a session with merge resends its edit merged with the outside change', asy
 })
 
 test('a bytes document is handed over and edited as bytes', async () => {
-  const frame = createFakeFrameStudio({ manifest: sampleManifest, document: { bytes: new Uint8Array([1, 2, 3]) } })
+  const frame = createFakeFrameHost({ manifest: sampleManifest, document: { bytes: new Uint8Array([1, 2, 3]) } })
   const session = await frame.studio(surface).document!.session<Uint8Array>({
     decode: (content) => (content.kind === 'bytes' ? new Uint8Array(content.bytes) : new Uint8Array()),
     encode: (bytes) => ({ kind: 'bytes', bytes: bytes.slice().buffer }),
@@ -144,7 +144,7 @@ test('a bytes document is handed over and edited as bytes', async () => {
 })
 
 test('a read-only document takes no edit', async () => {
-  const frame = createFakeFrameStudio({ manifest: sampleManifest, document: { text: 'x', readOnly: true } })
+  const frame = createFakeFrameHost({ manifest: sampleManifest, document: { text: 'x', readOnly: true } })
   const api = frame.studio(surface).document!
   const current = await api.get()
   expect(current.readOnly).toBe(true)
@@ -155,6 +155,6 @@ test('a read-only document takes no edit', async () => {
 })
 
 test('only a custom editor’s frame has a document', () => {
-  const frame = createFakeFrameStudio({ manifest: sampleManifest })
+  const frame = createFakeFrameHost({ manifest: sampleManifest })
   expect(frame.studio({ point: 'panels', id: 'p' }).document).toBeUndefined()
 })

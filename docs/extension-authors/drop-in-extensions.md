@@ -36,16 +36,16 @@ runs only once the person approved it, and every call it makes into BuildDog is
 checked against what they approved and against what whoever set the call off
 may do (the `permissions` reference).
 
-- Author against [`@sprintengine/extension-sdk`](../../packages/extension-sdk/README.md).
+- Author against [`@builddog/extension-sdk`](../../packages/extension-sdk/README.md).
   The fastest start is a template:
-  `npx -p @sprintengine/extension-sdk sprintengine-extension init my-extension --template panel`,
+  `npx -p @builddog/extension-sdk builddog-extension init my-extension --template panel`,
   or **Build your own extension** (the Extensions door, or the palette), which
   opens New chat in extension mode: name the extension, pick the project it goes
   in, describe it, and the project is scaffolded in `<project>/<name>` with a
   chat on it. Any agent BuildDog serves can do the same itself: `extension.create`
   makes the project, and `extension.guide` is the manual it builds from.
   Templates combine: `init … --with main,mcp,settings,door`, or
-  `sprintengine-extension add <part>` in an existing project.
+  `builddog-extension add <part>` in an existing project.
 - **One strict manifest.** `extension.json` is validated by
   `validateExtensionManifest`, the same code in the app and the SDK. A key it
   does not know is refused at every level. `tier` (`content`, `declarative`,
@@ -62,7 +62,7 @@ may do (the `permissions` reference).
   BuildDog measures the time from opening to that call.
 - **Or BuildDog draws a panel.** A panel with `"ui": "components"` default-exports
   a component instead: its module runs hidden and sandboxed and renders a tree
-  of BuildDog's components (`@sprintengine/extension-sdk/components`, which
+  of BuildDog's components (`@builddog/extension-sdk/components`, which
   BuildDog provides), and BuildDog checks the tree and draws it with its own
   controls, on the desktop window, a paired desktop and the web client. Its
   state lives in atoms BuildDog can keep for it; its tests mount it with
@@ -75,11 +75,11 @@ may do (the `permissions` reference).
   `ExtensionCommandContext`: where it ran and what it was picked on. Menu items
   and top bar items run a contributed command, or a top bar item opens a
   contributed door.
-- Test without the app. `@sprintengine/extension-sdk/testing` has fake hosts
+- Test without the app. `@builddog/extension-sdk/testing` has fake hosts
   that keep this app's rules (the permissions it checks, storage's limits, chat
   ownership, the MCP tools extension.json declares); a scaffolded project's
   `npm run check` typechecks it, runs its TypeScript tests with `node --test`
-  and runs `sprintengine-extension check`, which activates the worker against
+  and runs `builddog-extension check`, which activates the worker against
   the fake host and loads each surface's modules as the app does. See the SDK
   README's "Testing".
 - What runs is the BuildDog server's to change: Settings installs a folder,
@@ -93,7 +93,7 @@ may do (the `permissions` reference).
   `onShutdown`: once its shutdown hooks have run, the `studio` a
   switched-off extension was given drops its `emit` and `notify` calls and
   refuses every call to the host's services.
-- Sign, verify and pack with the bundled `sprintengine-extension` CLI. `sign`
+- Sign, verify and pack with the bundled `builddog-extension` CLI. `sign`
   writes `extension.sig` beside extension.json: the sha256 of every file the
   extension ships (extension.json included) and an ed25519 signature over
   them, so the signature covers the code and the declaration together.
@@ -104,7 +104,7 @@ may do (the `permissions` reference).
   approval or an update loads live, worker and surfaces alike, with no
   restart of BuildDog.
 - **Develop in a development folder.** A template's `npm run dev`
-  (`sprintengine-extension dev watch`), `sprintengine-extension dev load
+  (`builddog-extension dev watch`), `builddog-extension dev load
   <dir>`, or Settings → Extensions → Install → As a development folder
   registers a folder holding extension.json with the BuildDog on this machine.
   It loads from where it is, under `local.<id>`, after every installed
@@ -157,7 +157,7 @@ A worker can create workspaces through the always-on core, the same flow the
 UI uses:
 
 ```ts
-import { WorkspaceServiceToken } from '@sprintengine/extension-sdk'
+import { WorkspaceServiceToken } from '@builddog/extension-sdk'
 
 const workspaces = studio.requireService(WorkspaceServiceToken)
 const result = await workspaces.create({ name: 'Scratch', folderPath: '/abs/path' })
@@ -181,7 +181,7 @@ signing authority for anybody else.
 
 ```bash
 # once
-sprintengine-extension keygen --out ~/.builddog/keys/my-dev.key
+builddog-extension keygen --out ~/.builddog/keys/my-dev.key
 # prints: Public key fingerprint: <fingerprint>
 
 cat > resources/marketplace/trusted-publishers.dev.json <<'JSON'
@@ -200,8 +200,8 @@ cat > resources/marketplace/trusted-publishers.dev.json <<'JSON'
 JSON
 ```
 
-Then sign the extension (`sprintengine-extension sign extension --key …`),
-pack it (`sprintengine-extension pack extension`), install the packed copy,
+Then sign the extension (`builddog-extension sign extension --key …`),
+pack it (`builddog-extension pack extension`), install the packed copy,
 and restart the app so it reads the dev key. A development folder's
 signature is not read, so this is for an installed copy.
 

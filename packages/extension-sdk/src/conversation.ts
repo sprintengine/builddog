@@ -1,7 +1,7 @@
 // Chat conversations a module starts and drives through the host's own chat
 // runtime, and the renderer's "open a chat" door onto the same thing.
 //
-// The event, frame and decision shapes restate @sprintengine/conversation-protocol
+// The event, frame and decision shapes restate @builddog/conversation-protocol
 // exactly, and the rest restates the app's module contract; the drift guard
 // pins both. The SDK depends on neither, so the published tarball stays
 // self-contained and a module never pulls a second copy of the contract.

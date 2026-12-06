@@ -42,7 +42,10 @@ import type { CapabilityPermission as AppCapabilityPermission } from '../../../s
 import { isStudioModuleMethodName } from '../../studio-protocol/src/modules'
 import type { ModuleEventEnvelope as AppModuleEventEnvelope } from '../../../src/shared/modules/events'
 import type { FileDropPayload as AppFileDropPayload } from '../../../src/renderer/src/utils/terminalDrop'
-import { SPRINTENGINE_FILE_DROP_MIME as APP_FILE_DROP_MIME } from '../../../src/renderer/src/utils/terminalDrop'
+import {
+  FILE_DROP_MIME as APP_FILE_DROP_MIME,
+  FILE_DROP_MIME_TYPES as APP_FILE_DROP_MIME_TYPES,
+} from '../../../src/renderer/src/utils/terminalDrop'
 import type {
   ModuleNotification as AppModuleNotification,
   ModuleNotificationSeverity as AppModuleNotificationSeverity,
@@ -167,7 +170,9 @@ import type {
   SidecarStartOptions as SdkSidecarStartOptions,
 } from '../src/index'
 import {
-  SPRINTENGINE_FILE_DROP_MIME as SDK_FILE_DROP_MIME,
+  FILE_DROP_MIME as SDK_FILE_DROP_MIME,
+  FILE_DROP_MIME_TYPES as SDK_FILE_DROP_MIME_TYPES,
+  SPRINTENGINE_FILE_DROP_MIME as SDK_LEGACY_FILE_DROP_MIME,
   WorkspaceContextToken as SdkWorkspaceContextToken,
   WorkspaceServiceToken as SdkWorkspaceServiceToken,
 } from '../src/index'
@@ -517,7 +522,13 @@ expectType<Extends<AppCompanionAgentEvent, SdkCompanionAgentEvent>>()
 expectType<IsExact<keyof AppCompanionAgentEvent, keyof SdkCompanionAgentEvent>>()
 
 // Mirrored value exports must stay identical (run via test:sdk:drift).
-assert.equal(SDK_FILE_DROP_MIME, APP_FILE_DROP_MIME, 'SPRINTENGINE_FILE_DROP_MIME drifted between SDK and app')
+assert.equal(SDK_FILE_DROP_MIME, APP_FILE_DROP_MIME, 'FILE_DROP_MIME drifted between SDK and app')
+assert.deepEqual(SDK_FILE_DROP_MIME_TYPES, APP_FILE_DROP_MIME_TYPES, 'FILE_DROP_MIME_TYPES drifted between SDK and app')
+assert.equal(
+  SDK_LEGACY_FILE_DROP_MIME,
+  SDK_FILE_DROP_MIME,
+  'the deprecated SPRINTENGINE_FILE_DROP_MIME is FILE_DROP_MIME',
+)
 // A method name the SDK lets a module declare is one the protocol carries, and no other.
 assert.equal(SDK_MODULE_METHOD_MAX_CHARS, 100)
 for (const name of [
@@ -684,7 +695,7 @@ for (const [name, requirement] of allRequirements) {
     )
 }
 for (const subpath of ['./testing', './extension.schema.json']) {
-  assert.ok(sdkPackageJson.exports[subpath], `@sprintengine/extension-sdk is missing the "${subpath}" export`)
+  assert.ok(sdkPackageJson.exports[subpath], `@builddog/extension-sdk is missing the "${subpath}" export`)
 }
 
 console.log('extension-sdk drift guard passed')

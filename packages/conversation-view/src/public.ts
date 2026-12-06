@@ -1,7 +1,7 @@
-// `@sprintengine/conversation-view`: a SprintEngine Studio conversation,
+// `@builddog/conversation-view`: a SprintEngine Studio conversation,
 // read-only, as a React component another app renders over its own Studio
 // connection (phase 9 spec, 5.1 to 5.3). Its rows come from
-// `@sprintengine/conversation-timeline`.
+// `@builddog/conversation-timeline`.
 export { ConversationView, type ConversationViewProps } from './ConversationView.js'
 export {
   CONVERSATION_VIEW_CSS,

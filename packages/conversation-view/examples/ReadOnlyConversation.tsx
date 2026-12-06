@@ -1,14 +1,14 @@
 // A complete read-only conversation for an app that holds a Studio connection.
 //
 // `transport` is how your app reaches Studio: in Node, `socketTransport()`
-// from `@sprintengine/agent-sdk/node` reaches the owner socket on this
+// from `@builddog/agent-sdk/node` reaches the owner socket on this
 // machine; in a desktop shell you write, whatever carries frames to it. The
 // token is the one your app was paired with in Studio's Settings.
 import React, { useEffect, useState } from 'react'
 
-import { connect, type StudioClient, type StudioTransportFactory } from '@sprintengine/agent-sdk'
-import { checkConversationTimelineProtocol } from '@sprintengine/conversation-timeline'
-import { ConversationView } from '@sprintengine/conversation-view'
+import { connect, type StudioClient, type StudioTransportFactory } from '@builddog/agent-sdk'
+import { checkConversationTimelineProtocol } from '@builddog/conversation-timeline'
+import { ConversationView } from '@builddog/conversation-view'
 
 export function ReadOnlyConversation({
   transport,

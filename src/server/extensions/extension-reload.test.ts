@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { afterEach, test } from 'vitest'
 
-import { STUDIO_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
+import { BUILDDOG_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
 import type { CapabilityModule, LoadMainModulesResult } from '../../main/module-host/load-modules'
 import {
   devFolderApprovalFingerprint,
@@ -41,7 +41,7 @@ function writeExtension(folder: string, permissions: string[] = []): void {
       manifestVersion: 1,
       id: 'notes',
       version: '1.0.0',
-      engines: { studio: `>=${STUDIO_EXTENSION_VERSION}` },
+      engines: { studio: `>=${BUILDDOG_EXTENSION_VERSION}` },
       tier: 'ui',
       name: 'Notes',
       permissions,

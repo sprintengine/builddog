@@ -16,7 +16,7 @@ from `activate` with `studio.registerHooks`:
 ```
 
 ```ts
-import type { MainHost } from '@sprintengine/extension-sdk'
+import type { MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   studio.registerHooks({
@@ -189,7 +189,7 @@ Against the running BuildDog, with the extension loaded as a development folder
 and answers what it decided; nothing else in BuildDog happens:
 
 ```sh
-npx sprintengine-extension dev hook extension agent.tool.before --json \
+npx --no-install builddog-extension dev hook extension agent.tool.before --json \
   --data '{"agent":"claude-agent","workspaceId":"ws-1","agentId":"agent-1","tool":"Bash","input":{"command":"rm -rf build"},"callId":null}'
 ```
 

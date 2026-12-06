@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed (the package's name)
+
+- The package is published as `@builddog/agent-sdk`. Before BuildDog it was
+  named `@sprintengine/agent-sdk`, a name it was never published under, so
+  nothing outside this repository depended on it. Change the dependency in
+  `package.json` and every import; nothing else changes. The other BuildDog
+  packages that it depends on are named under `@builddog` too.
+
 ### Fixed
 
 - `studioDataDir` finds BuildDog's data folder: `BuildDog` on macOS and

@@ -913,7 +913,7 @@ before the client has re-offered, answers `client_unavailable` (5.3, step 5).
 ### 9.1 API
 
 ```ts
-// packages/client-runtime/src/rpc/tools.ts (re-exported by @sprintengine/agent-sdk)
+// packages/client-runtime/src/rpc/tools.ts (re-exported by @builddog/agent-sdk)
 export type ToolHandler<I = Record<string, unknown>> = (input: I, call: ToolCall) => Promise<ToolAnswer> | ToolAnswer
 
 export type ToolCall = {
@@ -992,8 +992,8 @@ Behaviour:
 ### 9.2 Example
 
 ```ts
-import { connect, toolResult } from '@sprintengine/agent-sdk'
-import { ownerSocketTransport } from '@sprintengine/agent-sdk/node'
+import { connect, toolResult } from '@builddog/agent-sdk'
+import { ownerSocketTransport } from '@builddog/agent-sdk/node'
 
 const studio = await connect({
   transport: ownerSocketTransport(),
@@ -1043,7 +1043,7 @@ await game.withdraw()
 
 ### 9.3 The desktop uses the same SDK
 
-The shell's toolsets are offered through `@sprintengine/agent-sdk` over the
+The shell's toolsets are offered through `@builddog/agent-sdk` over the
 port main attaches, as phase 6's R03 already has the SDK take a
 `MessagePort` or any duplex. A small adapter, `offerGatewayTools(client, name,
 registrations)`, turns today's `McpToolRegistration[]` into tool definitions.

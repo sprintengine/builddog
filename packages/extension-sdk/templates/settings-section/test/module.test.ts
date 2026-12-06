@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameHost } from '@builddog/extension-sdk/testing'
 
 import { greetingFrom, saveGreeting } from '../extension/src/greeting'
 import { manifest } from './manifest'
@@ -19,14 +19,14 @@ test('the greeting follows the name and the tone', () => {
 })
 
 test('the section greets with what was saved', async () => {
-  const frame = createFakeFrameStudio({ manifest, settings: { name: 'Night shift', tone: 'warm' } })
+  const frame = createFakeFrameHost({ manifest, settings: { name: 'Night shift', tone: 'warm' } })
   const saved = await frame.studio(surface).host.call('settings.get', {})
   assert.equal(greetingFrom(saved), 'Good to see you, Night shift!')
   assert.deepEqual(frame.undeclared, [], 'everything it used is declared in extension/extension.json')
 })
 
 test('what the section saves BuildDog keeps, and an emptied name is cleared', async () => {
-  const frame = createFakeFrameStudio({ manifest })
+  const frame = createFakeFrameHost({ manifest })
   const studio = frame.studio(surface)
   await saveGreeting(studio, 'tone', 'warm')
   await saveGreeting(studio, 'name', 'Ada')

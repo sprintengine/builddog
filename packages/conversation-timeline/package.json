@@ -1,5 +1,5 @@
 {
-  "name": "@sprintengine/conversation-timeline",
+  "name": "@builddog/conversation-timeline",
   "version": "0.1.0",
   "description": "A BuildDog conversation as rows a view draws: the projection of its events, the timeline, and a follower that keeps both current over a BuildDog connection. No React, DOM or Electron.",
   "license": "MIT",
@@ -37,7 +37,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@sprintengine/conversation-protocol": "^0.3.0"
+    "@builddog/conversation-protocol": "^0.3.0"
   },
   "scripts": {
     "build": "node build.mjs",

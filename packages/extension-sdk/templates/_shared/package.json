@@ -9,15 +9,15 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "sprintengine-extension test",
-    "validate": "sprintengine-extension validate extension",
-    "check": "npm run typecheck && npm test && sprintengine-extension check extension",
-    "dev": "sprintengine-extension dev watch extension --check --shot extension/.sprintengine/shots",
-    "pack": "sprintengine-extension pack extension",
-    "keygen": "sprintengine-extension keygen --out \"~/.builddog/keys/{{id}}.key\""
+    "test": "builddog-extension test",
+    "validate": "builddog-extension validate extension",
+    "check": "npm run typecheck && npm test && builddog-extension check extension",
+    "dev": "builddog-extension dev watch extension --check --shot extension/.sprintengine/shots",
+    "pack": "builddog-extension pack extension",
+    "keygen": "builddog-extension keygen --out \"~/.builddog/keys/{{id}}.key\""
   },
   "devDependencies": {
-    "@sprintengine/extension-sdk": "^{{sdkVersion}}",
+    "@builddog/extension-sdk": "^{{sdkVersion}}",
     "@types/node": "^24.0.0",
     "typescript": "^7.0.2"
   }

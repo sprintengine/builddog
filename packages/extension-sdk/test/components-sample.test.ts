@@ -22,10 +22,10 @@ import { mountPanel, runPanelScenario, type CheckScenario } from '../src/testing
 
 const SAMPLE = join(process.cwd(), 'packages/extension-sdk/examples/components-sample')
 const SOURCE = join(process.cwd(), 'packages/extension-sdk/src')
-// What Studio and `sprintengine-extension test` resolve to the SDK's own files.
+// What Studio and `builddog-extension test` resolve to the SDK's own files.
 const OWN: Array<[RegExp, string]> = [
-  [/(['"])@sprintengine\/extension-sdk\/components(?:\/jsx-runtime)?\1/gu, join(SOURCE, 'components/index.ts')],
-  [/(['"])@sprintengine\/extension-sdk\/testing\1/gu, join(SOURCE, 'testing.ts')],
+  [/(['"])@builddog\/extension-sdk\/components(?:\/jsx-runtime)?\1/gu, join(SOURCE, 'components/index.ts')],
+  [/(['"])@builddog\/extension-sdk\/testing\1/gu, join(SOURCE, 'testing.ts')],
 ]
 
 /** A file of the sample as Studio compiles it, the SDK's modules this package's source. */

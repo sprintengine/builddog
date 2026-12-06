@@ -35,7 +35,7 @@
 // approved; a callable without a row is refused.
 //
 // This table is the one source: Studio's gate reads it, and so do the fake
-// hosts in `@sprintengine/extension-sdk/testing`. A test fails when a service
+// hosts in `@builddog/extension-sdk/testing`. A test fails when a service
 // key or a method the SDK reaches has no row, so nothing can ship unchecked.
 
 import type { ExtensionFrameMethod } from './frame.js'

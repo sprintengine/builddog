@@ -11,7 +11,7 @@ so it installs without an approval prompt:
 - two settings, shown under the extension in Settings.
 
 Install it from this folder in Settings ▸ Extensions, or with
-`sprintengine-extension pack` and then the packed folder. BuildDog's tests
+`builddog-extension pack` and then the packed folder. BuildDog's tests
 install it the same way.
 
 ```tally

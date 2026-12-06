@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ExtensionMountContext } from '@builddog/extension-sdk'
 
 const NAME = '{{displayName}}'
 
@@ -7,13 +7,13 @@ const NAME = '{{displayName}}'
 // Settings values through Studio (`settings.get`, `settings.set`, permission
 // `settings:own`), which keeps them, so a worker reads the value with
 // `studio.getModuleAppState('label')`.
-export async function loadLabel(studio: ExtensionMountStudio): Promise<string> {
+export async function loadLabel(studio: ExtensionMountContext): Promise<string> {
   const saved = await studio.host.call('settings.get', {})
   return typeof saved.label === 'string' ? saved.label : ''
 }
 
 /** Save the label; an empty one is cleared rather than kept as ''. */
-export async function saveLabel(studio: ExtensionMountStudio, label: string): Promise<void> {
+export async function saveLabel(studio: ExtensionMountContext, label: string): Promise<void> {
   await studio.host.call('settings.set', { key: 'label', value: label || null })
 }
 

@@ -1,5 +1,5 @@
 {
-  "name": "@sprintengine/client-runtime",
+  "name": "@builddog/client-runtime",
   "version": "0.1.0",
   "description": "What every BuildDog client runs: the BuildDog protocol's client over any transport, and the supervisor that keeps its connection up. No Node, DOM or React; runs in React Native, a browser and Node.",
   "license": "MIT",
@@ -37,7 +37,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@sprintengine/studio-protocol": "^0.1.0"
+    "@builddog/studio-protocol": "^0.1.0"
   },
   "scripts": {
     "build": "node build.mjs",

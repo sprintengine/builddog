@@ -1,4 +1,4 @@
-// `sprintengine-extension check`'s child: loads an extension's worker the way
+// `builddog-extension check`'s child: loads an extension's worker the way
 // Studio's worker process does (TypeScript as written, source-hooks.ts),
 // activates it against the SDK's fake host with the manifest's permissions,
 // and prints one JSON line: what it registered, or where it failed. It runs
@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
 import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
+import { ownSdkPackages } from './own-sdk.js'
 import { createFakeMainHost, type FakeExtensionManifest } from './testing.js'
 
 const [root = '', main = '', manifestPath = ''] = process.argv.slice(2)
@@ -22,7 +23,7 @@ function finish(answer: Record<string, unknown>): void {
 }
 
 async function run(): Promise<void> {
-  installTypeScriptHooks(root)
+  installTypeScriptHooks(root, { fallbackPackages: ownSdkPackages() })
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as FakeExtensionManifest
   const fake = createFakeMainHost({ manifest, moduleRoot: root })
   const logs: string[] = []

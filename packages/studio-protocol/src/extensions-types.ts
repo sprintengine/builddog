@@ -300,7 +300,7 @@ export type ThirdPartyModuleView = {
   /** A newer release the catalogue it came from lists: to install, or held for review and why. */
   update?: StudioExtensionUpdate
   /**
-   * Installed from outside the window (`sprintengine-extension install`, an
+   * Installed from outside the window (`builddog-extension install`, an
    * agent's `extension.install`) and waiting for approval: the person's own
    * window asks them at once, as it does for a development folder.
    */

@@ -2,8 +2,8 @@
 // are transpiled as Studio reads them, and a surface's relative imports are
 // gathered into the one document its frame is drawn from.
 //
-// Reached through the `@sprintengine/extension-sdk/source` subpath. Studio
-// builds frames with it, and `sprintengine-extension check` checks surfaces
+// Reached through the `@builddog/extension-sdk/source` subpath. Studio
+// builds frames with it, and `builddog-extension check` checks surfaces
 // with it, so what an author checks and what Studio draws cannot disagree.
 //
 // - `.ts`, `.mts`, `.tsx` and `.jsx` load as written. Types and JSX are
@@ -12,7 +12,7 @@
 // - JSX is the classic form: `<b>x</b>` calls `h('b', null, 'x')`, and `<>`
 //   is `Fragment`. Import both from a file of your own; there is no runtime.
 //   A components panel (`ui: "components"`) is the exception: its JSX
-//   compiles for `@sprintengine/extension-sdk/components`, which Studio
+//   compiles for `@builddog/extension-sdk/components`, which Studio
 //   provides, and that module is the one bare name it may import.
 // - A surface imports relative files only (`./list` finds `list.tsx`,
 //   `list.ts`, … then `list/index.*`; `./list.js` finds `list.ts` too). A bare
@@ -27,6 +27,8 @@ import { posix } from 'node:path'
 import { parse } from 'es-module-lexer/js'
 import { transform } from 'sucrase'
 
+import { EXTENSION_SDK_PACKAGE, canonicalSdkSpecifier } from './sdk-package.js'
+
 /** Tried in order for an import with no extension, then as `<dir>/index.<ext>`. */
 export const EXTENSION_MODULE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mts', '.mjs'] as const
 
@@ -34,12 +36,18 @@ export const EXTENSION_MODULE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mts'
 export const TRANSPILED_SOURCE_EXTENSIONS = ['.ts', '.mts', '.tsx', '.jsx'] as const
 
 /** The module Studio provides a components panel, and the JSX runtime its `.tsx` compiles against. */
-export const COMPONENTS_MODULE = '@sprintengine/extension-sdk/components'
+export const COMPONENTS_MODULE = `${EXTENSION_SDK_PACKAGE}/components`
 const COMPONENTS_SPECIFIERS: ReadonlySet<string> = new Set([
   COMPONENTS_MODULE,
   `${COMPONENTS_MODULE}/jsx-runtime`,
   `${COMPONENTS_MODULE}/jsx-dev-runtime`,
 ])
+
+/** Whether `specifier` names the components module or its JSX runtimes, under any of the SDK's names. */
+function isComponentsSpecifier(specifier: string): boolean {
+  const canonical = canonicalSdkSpecifier(specifier)
+  return canonical !== null && COMPONENTS_SPECIFIERS.has(canonical)
+}
 
 /** How a surface's sources compile: `html` for a frame that draws itself, `components` for a components panel. */
 export type SurfaceJsx = 'html' | 'components'
@@ -163,9 +171,9 @@ function resolveImport(
   read: ExtensionFileReader,
   jsx: SurfaceJsx = 'html',
 ): Resolved {
-  if (jsx === 'components' && COMPONENTS_SPECIFIERS.has(specifier)) return { ok: true, path: COMPONENTS_MODULE }
+  if (jsx === 'components' && isComponentsSpecifier(specifier)) return { ok: true, path: COMPONENTS_MODULE }
   if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
-    if (jsx === 'html' && COMPONENTS_SPECIFIERS.has(specifier))
+    if (jsx === 'html' && isComponentsSpecifier(specifier))
       return {
         ok: false,
         reason: `cannot import "${specifier}": only a components panel (a panel with "ui": "components") loads it.`,

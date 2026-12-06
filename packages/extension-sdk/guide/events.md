@@ -20,7 +20,7 @@ only, through `studio.events.on`:
 ```
 
 ```ts
-import type { MainHost } from '@sprintengine/extension-sdk'
+import type { MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   studio.events.on('workspace.created', (workspace) => console.log(`made ${workspace.name}`))
@@ -49,7 +49,7 @@ export function activate(studio: MainHost): void {
 A surface hears one with `studio.on`, with no listing:
 
 ```ts
-export function mount(root: HTMLElement, studio: ExtensionMountStudio) {
+export function mount(root: HTMLElement, studio: ExtensionMountContext) {
   const stop = studio.on('agent.status.changed', (agent) => {
     root.textContent = `${agent.title ?? agent.agentId}: ${agent.state}`
   })
@@ -101,7 +101,7 @@ A worker reaches the person's terminals through `getTerminalService(studio)`:
 | `list({ workspaceId? })`                    | `terminals:read` | The live terminals, in one workspace when asked: at most 50, each with its id, workspace, title and whether your extension opened it.    |
 
 ```ts
-import { getTerminalService, type MainHost } from '@sprintengine/extension-sdk'
+import { getTerminalService, type MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   const terminals = getTerminalService(studio)

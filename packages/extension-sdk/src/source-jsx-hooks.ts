@@ -1,17 +1,17 @@
-// JSX as written, in Node: what `sprintengine-extension test` and `check`
+// JSX as written, in Node: what `builddog-extension test` and `check`
 // install after the TypeScript hooks (source-hooks.ts), so an extension's
 // `.tsx` and `.jsx` load as Studio loads a surface's (source-modules.ts):
 // types and JSX removed, every line kept.
 //
-// - A file that imports `@sprintengine/extension-sdk/components` (a
+// - A file that imports `@builddog/extension-sdk/components` (a
 //   components panel's, or its test's) compiles its JSX for that module, as
 //   Studio compiles a components panel; any other keeps the classic `h()` and
 //   `Fragment` a frame that draws itself uses. `components` names more files
 //   to compile for it: `check` and `test` pass each components panel's
 //   modules, so a helper that takes its tags from a local barrel or draws
 //   with fragments alone compiles as Studio compiles it.
-// - `@sprintengine/extension-sdk/components` (and its JSX runtimes) and
-//   `@sprintengine/extension-sdk/testing` resolve to this SDK's own files,
+// - `@builddog/extension-sdk/components` (and its JSX runtimes) and
+//   `@builddog/extension-sdk/testing` resolve to this SDK's own files,
 //   whatever the project has installed, so a panel and the test that mounts
 //   it share one runtime.
 
@@ -20,25 +20,24 @@ import * as nodeModule from 'node:module'
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import {
-  COMPONENTS_MODULE,
-  formatSourceProblem,
-  transpileExtensionSource,
-  type SourceProblem,
-} from './source-modules.js'
+import { EXTENSION_SDK_PACKAGES, IMPORTS_COMPONENTS_PATTERN } from './sdk-package.js'
+import { formatSourceProblem, transpileExtensionSource, type SourceProblem } from './source-modules.js'
 
 const JSX_EXTENSIONS = new Set(['.tsx', '.jsx'])
 const JSX_FOR_OUTPUT: Record<string, string[]> = { '.js': ['.tsx', '.jsx'] }
 // This SDK's own copies, beside this file in dist/.
 const HERE = dirname(fileURLToPath(import.meta.url))
-const OWN: Record<string, string> = {
-  [COMPONENTS_MODULE]: join(HERE, 'components', 'index.js'),
-  [`${COMPONENTS_MODULE}/jsx-runtime`]: join(HERE, 'components', 'index.js'),
-  [`${COMPONENTS_MODULE}/jsx-dev-runtime`]: join(HERE, 'components', 'index.js'),
-  '@sprintengine/extension-sdk/testing': join(HERE, 'testing.js'),
-}
+// Under each name the SDK is imported by (sdk-package.ts).
+const OWN: Record<string, string> = Object.fromEntries(
+  EXTENSION_SDK_PACKAGES.flatMap((name) => [
+    [`${name}/components`, join(HERE, 'components', 'index.js')],
+    [`${name}/components/jsx-runtime`, join(HERE, 'components', 'index.js')],
+    [`${name}/components/jsx-dev-runtime`, join(HERE, 'components', 'index.js')],
+    [`${name}/testing`, join(HERE, 'testing.js')],
+  ]),
+)
 // A static import of the components module, its JSX runtime included.
-const IMPORTS_COMPONENTS = /\bfrom\s*['"]@sprintengine\/extension-sdk\/components(?:\/[\w-]+)?['"]/u
+const IMPORTS_COMPONENTS = new RegExp(IMPORTS_COMPONENTS_PATTERN, 'u')
 
 function isFile(path: string): boolean {
   try {

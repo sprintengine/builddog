@@ -19,7 +19,7 @@ import {
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces (a
 // panel, a door, a settings section) as Studio draws it, for its author and
-// their agent to look at (`sprintengine-extension shot`, `dev watch --shot`).
+// their agent to look at (`builddog-extension shot`, `dev watch --shot`).
 //
 // The surface's own frame document, the one every client draws
 // (`extension.frame`), is loaded in a hidden window of this app, sealed as

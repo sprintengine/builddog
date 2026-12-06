@@ -1,5 +1,5 @@
 // The conversation contract — events, their payloads, pages and stream
-// frames — is @sprintengine/conversation-protocol's, which every transport
+// frames — is @builddog/conversation-protocol's, which every transport
 // speaks (the chat view's IPC, the tailnet lane, the module SDK). It is
 // re-exported here under the names app code has always imported; what stays
 // below is the runtime's own: session inputs, results and summaries.

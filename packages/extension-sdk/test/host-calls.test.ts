@@ -45,7 +45,7 @@ test('a real call is still found, at its line and column, inside a template expr
 
 test('a components panel’s file is read for the host it imports: host.call, and worker without a worker', () => {
   const source = [
-    `import { host, worker } from '@sprintengine/extension-sdk/components'`,
+    `import { host, worker } from '@builddog/extension-sdk/components'`,
     `void host.call('files.read', { workspaceId: 'w', path: 'a' })`,
     `void worker.read('cards.list')`,
     `void myhost.call('not.ours')`,

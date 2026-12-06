@@ -1,4 +1,4 @@
-import type { ExtensionMount, ModuleWorkspaceView } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ModuleWorkspaceView } from '@builddog/extension-sdk'
 
 // A door: a full-window surface with its own row on the Extensions page,
 // declared in extension.json (`contributes.doors`). Studio draws the

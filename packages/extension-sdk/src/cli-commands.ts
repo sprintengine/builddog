@@ -14,7 +14,7 @@ import {
 } from './cli-authoring.js'
 import {
   devEmit,
-  devStudioEvent,
+  devBuildDogEvent,
   devHook,
   devList,
   devLoad,
@@ -288,13 +288,13 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
           'dev emit <dir|key> <topic> [--data <json>], or <event> --studio --data <json>',
         )
       if (values.studio)
-        return devStudioEvent(output, keyOrDir(target), topic, { ...dataDir, data: parseData(values.data, true) })
+        return devBuildDogEvent(output, keyOrDir(target), topic, { ...dataDir, data: parseData(values.data, true) })
       return devEmit(output, keyOrDir(target), topic, { ...dataDir, data: parseData(values.data, false) })
     }
     default:
       throw new CliError(
         'invalid_argument',
-        'dev takes load, reload, watch, unload, list, logs, request, hook or emit. Run sprintengine-extension --help.',
+        'dev takes load, reload, watch, unload, list, logs, request, hook or emit. Run builddog-extension --help.',
       )
   }
 }

@@ -4,7 +4,7 @@
 // it. In this repository `src/protocol.ts` re-exports the protocol's source by
 // path, so the app reads the same projection it ships; the build stages the
 // sources with that one file replaced by a re-export of
-// `@sprintengine/conversation-protocol`, and compiles the staged tree against
+// `@builddog/conversation-protocol`, and compiles the staged tree against
 // the protocol package's own declarations, so the tarball names its dependency.
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -26,7 +26,7 @@ try {
     recursive: true,
     filter: (source) => !source.endsWith('.test.ts'),
   })
-  writeFileSync(join(stage, 'src', 'protocol.ts'), "export * from '@sprintengine/conversation-protocol'\n")
+  writeFileSync(join(stage, 'src', 'protocol.ts'), "export * from '@builddog/conversation-protocol'\n")
   for (const [directory, module, type] of [
     ['esm', 'ES2022', 'module'],
     ['cjs', 'CommonJS', 'commonjs'],
@@ -48,7 +48,7 @@ try {
           skipLibCheck: true,
           types: [],
           paths: {
-            '@sprintengine/conversation-protocol': [
+            '@builddog/conversation-protocol': [
               join(packagesDir, 'conversation-protocol', 'dist', directory, 'public.d.ts'),
             ],
           },

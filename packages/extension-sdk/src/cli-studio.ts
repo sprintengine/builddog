@@ -9,14 +9,15 @@
 // is presented here as Studio's own bridge presents it, so Studio knows the
 // call is that agent's (an agent does not approve extensions).
 
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { CliError } from './cli-output.js'
 
-const INFO_FILENAMES = ['sprintengine-studio-mcp-info.json', 'automation-server-info.json']
+// BuildDog's name first, then the names that an app older than it writes.
+const INFO_FILENAMES = ['builddog-mcp-info.json', 'sprintengine-studio-mcp-info.json', 'automation-server-info.json']
 const PROTOCOL_VERSION = '2025-06-18'
 const CALL_TIMEOUT_MS = 60_000
 
@@ -35,13 +36,30 @@ function defaultDataDirs(): string[] {
   return [join(config, 'builddog'), join(config, 'sprintengine-studio')]
 }
 
-function infoPath(dataDir?: string): string | null {
+/**
+ * The discovery file to read in the first data folder that has one. When it
+ * has more than one, the newest wins: an older app that starts after a newer
+ * one stopped without cleaning up rewrites only the older names, and the
+ * newer name would then name a process that is gone. A tie keeps the order of
+ * INFO_FILENAMES, BuildDog's name first.
+ */
+export function infoPath(dataDir?: string): string | null {
   const dirs = dataDir
     ? [dataDir]
     : process.env.SPRINTENGINE_USER_DATA_DIR?.trim()
       ? [process.env.SPRINTENGINE_USER_DATA_DIR.trim()]
       : defaultDataDirs()
-  for (const dir of dirs) for (const name of INFO_FILENAMES) if (existsSync(join(dir, name))) return join(dir, name)
+  for (const dir of dirs) {
+    const found = INFO_FILENAMES.flatMap((name) => {
+      const path = join(dir, name)
+      try {
+        return [{ path, at: statSync(path).mtimeMs }]
+      } catch {
+        return []
+      }
+    })
+    if (found.length > 0) return found.reduce((newest, each) => (each.at > newest.at ? each : newest)).path
+  }
   return null
 }
 
@@ -50,7 +68,7 @@ const notRunning = (detail: string) =>
     'Start BuildDog on this machine, or pass --data-dir <its data folder> for another profile.',
   ])
 
-export type StudioTools = {
+export type BuildDogTools = {
   /** Call one of the gateway's tools; a refusal throws a CliError with its code. */
   call(name: string, args: Record<string, unknown>, timeoutMs?: number): Promise<Record<string, unknown>>
   close(): void
@@ -62,7 +80,7 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>
 }
 
-export async function connectStudio(options: { dataDir?: string } = {}): Promise<StudioTools> {
+export async function connectBuildDog(options: { dataDir?: string } = {}): Promise<BuildDogTools> {
   const path = infoPath(options.dataDir)
   if (!path) throw notRunning('its discovery file was not found.')
   let socketPath: string
@@ -146,7 +164,7 @@ export async function connectStudio(options: { dataDir?: string } = {}): Promise
   await request('initialize', {
     protocolVersion: PROTOCOL_VERSION,
     capabilities: {},
-    clientInfo: { name: 'sprintengine-extension', version: '1' },
+    clientInfo: { name: 'builddog-extension', version: '1' },
   })
   write({ method: 'notifications/initialized' })
 

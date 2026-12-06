@@ -18,7 +18,7 @@ export type PromptCacheTtl = '5m' | '1h'
 /**
  * A session's prompt cache, as the agent CLI last reported it: when the
  * cached prefix goes cold and what a cold resume writes to the cache again.
- * How it is read and folded lives in `@sprintengine/conversation-timeline`.
+ * How it is read and folded lives in `@builddog/conversation-timeline`.
  */
 export type PromptCacheReading = {
   // The lifetime of the cached prefix. Null when the source has not said.

@@ -1,9 +1,9 @@
 // Scaffold a new extension project from one of the templates this package
 // ships (`templates/<id>/`).
 //
-// Subpath export `@sprintengine/extension-sdk/scaffold`. Node-only (it reads and
+// Subpath export `@builddog/extension-sdk/scaffold`. Node-only (it reads and
 // writes the file system), so it is kept out of the root index, which must
-// stay loadable in a renderer. The `sprintengine-extension init` command and the
+// stay loadable in a renderer. The `builddog-extension init` command and the
 // app's "Build your own extension" flow both call it, so a project made from
 // the command line and one made from the app are the same project.
 //
@@ -32,6 +32,7 @@ import {
 } from './extension-manifest.js'
 import { EXTENSION_TIERS, tierRank } from './manifest-schema.js'
 import type { ExtensionPermission } from './permissions.js'
+import { EXTENSION_SDK_PACKAGE } from './sdk-package.js'
 
 export type ModuleTemplateInfo = {
   id: string
@@ -68,7 +69,7 @@ export type ScaffoldModuleOptions = {
   force?: boolean
   /**
    * Parts to add on top of the template (`listModuleParts`): `main`, `mcp`,
-   * `settings`, `door`. The same as running `sprintengine-extension add` on the
+   * `settings`, `door`. The same as running `builddog-extension add` on the
    * new project.
    */
   parts?: readonly string[]
@@ -89,7 +90,6 @@ export type ScaffoldModuleResult =
 
 const SHARED_TEMPLATE_DIR = '_shared'
 const TEMPLATE_MANIFEST = 'template.json'
-const SDK_PACKAGE = '@sprintengine/extension-sdk'
 /** Where a project keeps its manifest: `extension/` is the folder Studio installs. */
 const MANIFEST_PATH = 'extension/extension.json'
 const MAX_DISPLAY_NAME = 64
@@ -397,11 +397,11 @@ export async function scaffoldModuleProject(options: ScaffoldModuleOptions): Pro
 
 function dependOnTarball(packageJson: string, spec: string): string {
   const pkg = JSON.parse(packageJson) as { devDependencies?: Record<string, string> }
-  pkg.devDependencies = { ...pkg.devDependencies, [SDK_PACKAGE]: spec }
+  pkg.devDependencies = { ...pkg.devDependencies, [EXTENSION_SDK_PACKAGE]: spec }
   return `${JSON.stringify(pkg, null, 2)}\n`
 }
 
-// ── Parts: what `init --with` and `sprintengine-extension add` put in a project ──
+// ── Parts: what `init --with` and `builddog-extension add` put in a project ──
 //
 // A part is a folder under `templates/_parts/<id>/` holding `part.json` and
 // the files it adds (placeholders as in a template). Adding one copies its
@@ -553,7 +553,7 @@ const partRank = (id: string): number => {
   return index === -1 ? PART_ORDER.length : index
 }
 
-/** The parts `init --with` and `sprintengine-extension add` take, in order. */
+/** The parts `init --with` and `builddog-extension add` take, in order. */
 export function listModuleParts(templatesRoot: string = defaultTemplatesRoot()): ModulePartInfo[] {
   return [...readParts(join(templatesRoot, PARTS_DIR)).values()]
     .sort((a, b) => partRank(a.id) - partRank(b.id) || a.id.localeCompare(b.id))

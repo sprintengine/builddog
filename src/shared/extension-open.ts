@@ -1,4 +1,4 @@
-// `extension.open` (and `sprintengine-extension open`): show one of an
+// `extension.open` (and `builddog-extension open`): show one of an
 // installed extension's panels, or open a file in its custom editor, in a
 // window of this machine's Studio. It never raises or focuses the window: the
 // person sees it when they look. The server checks the extension and what it

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeMainHost } from '@sprintengine/extension-sdk/testing'
+import { createFakeMainHost } from '@builddog/extension-sdk/testing'
 
 import { activate, itemTitle } from '../extension/src/main'
 import { manifest } from './manifest'

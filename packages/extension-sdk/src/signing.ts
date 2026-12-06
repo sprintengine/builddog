@@ -1,10 +1,10 @@
 // Signing: ed25519 over an extension's file digests (`extension.sig`), and
 // over a plugin bundle's canonical manifest payload.
 //
-// Subpath export `@sprintengine/extension-sdk/signing` (not part of the root index:
+// Subpath export `@builddog/extension-sdk/signing` (not part of the root index:
 // this file needs node:crypto, and the root index must stay loadable in a
 // renderer). The studio's signature verification
-// (src/main/modules/module-signature.ts) and the `sprintengine-extension` CLI both
+// (src/main/modules/module-signature.ts) and the `builddog-extension` CLI both
 // consume these functions, so signer and verifier can never disagree about
 // what a valid signature is.
 //

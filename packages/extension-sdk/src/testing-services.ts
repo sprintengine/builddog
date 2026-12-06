@@ -1,5 +1,5 @@
 // Stateful fakes of the host services a module resolves, for
-// `createFakeMainHost` (`@sprintengine/extension-sdk/testing`).
+// `createFakeMainHost` (`@builddog/extension-sdk/testing`).
 //
 // Each fake is the moduleId-first registry the app provides under the
 // service's key, so the SDK's own helpers (`getModuleStorage(host)`,

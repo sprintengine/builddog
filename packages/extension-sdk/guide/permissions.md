@@ -94,6 +94,6 @@ doors and settings sections are covered by the tier. Declaring
 same table (`EXTENSION_HOST_SERVICES` and `EXTENSION_MAIN_HOST_METHODS` in the
 SDK), so it cannot fall behind the host; in your tests every refusal is also
 listed in `undeclared`, which a clean extension leaves empty. A surface's tests
-do the same with `createFakeFrameStudio`, from the same table
-(`EXTENSION_FRAME_METHODS`). `npx sprintengine-extension inspect extension`
+do the same with `createFakeFrameHost`, from the same table
+(`EXTENSION_FRAME_METHODS`). `npx --no-install builddog-extension inspect extension`
 prints the access the person will be asked to approve.

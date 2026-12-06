@@ -15,8 +15,19 @@ export const STUDIO_SERVER_DISCOVERY_FILENAME = 'server.json'
 /** The run directory's name inside the data directory. */
 export const STUDIO_RUN_DIRECTORY = 'run'
 
+/**
+ * The `product` values a discovery file may carry: the one a server writes
+ * today, and BuildDog's, which a later server will write. A reader accepts
+ * both, so that a client and a server of different ages still find each other.
+ */
+export const STUDIO_SERVER_PRODUCTS = ['sprintengine-studio', 'builddog'] as const
+
 export type StudioServerDiscovery = {
-  product: 'sprintengine-studio'
+  /**
+   * Written as `sprintengine-studio`, because a client older than BuildDog's
+   * name accepts only that. `builddog` is read too.
+   */
+  product: (typeof STUDIO_SERVER_PRODUCTS)[number]
   socketPath: string
   transport: 'unix-socket' | 'named-pipe'
   /** One JSON frame per line. */
@@ -57,13 +68,14 @@ export function parseStudioServerDiscovery(value: unknown): StudioServerDiscover
   const file = value as Record<string, unknown>
   const version = (field: unknown): field is number =>
     typeof field === 'number' && Number.isSafeInteger(field) && field >= 1
-  if (file.product !== 'sprintengine-studio' || file.framing !== 'ndjson') return null
+  const product = STUDIO_SERVER_PRODUCTS.find((each) => each === file.product)
+  if (!product || file.framing !== 'ndjson') return null
   if (typeof file.socketPath !== 'string' || !file.socketPath || file.socketPath.length > 1024) return null
   if (file.transport !== 'unix-socket' && file.transport !== 'named-pipe') return null
   if (!version(file.protocolVersion) || !version(file.minProtocolVersion)) return null
   if (!version(file.pid) || typeof file.version !== 'string' || typeof file.startedAt !== 'string') return null
   return {
-    product: 'sprintengine-studio',
+    product,
     socketPath: file.socketPath,
     transport: file.transport,
     framing: 'ndjson',

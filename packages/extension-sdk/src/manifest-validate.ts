@@ -81,7 +81,7 @@ function validateStringArray(value: unknown, path: string, issues: ThirdPartyMan
 // makes a signature cover the code; a manifest without it keeps the exact
 // payload it was signed over before the field existed.
 
-// Paths `sprintengine-extension pack` never ships: dependency trees, version
+// Paths `builddog-extension pack` never ships: dependency trees, version
 // control and key material. Signing leaves them out for the same reason, so a
 // packed copy digests exactly as its source did — and an installed module that
 // has one of them was not installed from a pack.

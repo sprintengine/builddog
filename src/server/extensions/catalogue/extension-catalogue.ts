@@ -1,6 +1,6 @@
 import {
-  STUDIO_EXTENSION_VERSION,
-  compareStudioVersions,
+  BUILDDOG_EXTENSION_VERSION,
+  compareBuildDogVersions,
   parseExtensionInstallKey,
   type ExtensionManifest,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
@@ -126,7 +126,7 @@ type InstallAnswer =
   | {
       ok: false
       message: string
-      /** Why, for a caller that acts on it (`sprintengine-extension install`): absent, it failed. */
+      /** Why, for a caller that acts on it (`builddog-extension install`): absent, it failed. */
       code?: InstallRefusal
       issues?: Array<{ path: string; message: string }>
       /** The folders of a Claude Code plugin marketplace, one of which to name. */
@@ -160,7 +160,7 @@ export type InstallRefusal =
   /** What was named is not something Studio installs from (a pull request's ref). */
   | 'invalid_arguments'
 
-/** One installed extension's `sprintengine-extension update`: what changed, or why nothing did. */
+/** One installed extension's `builddog-extension update`: what changed, or why nothing did. */
 export type UpdateRow = {
   key: string
   from: string
@@ -177,7 +177,7 @@ export type UpdateRow = {
 }
 
 /**
- * An install from outside the window (`sprintengine-extension install`, the
+ * An install from outside the window (`builddog-extension install`, the
  * `extension.install` tool), which an agent may make: nobody is looking at
  * what installs. It never replaces an installed extension (`already_installed`:
  * that is an update, or the person's own reinstall in Settings), it reads
@@ -281,7 +281,7 @@ export type ExtensionCatalogue = {
   ): Promise<InstallAnswer & { catalogue?: CatalogueId }>
   /**
    * Update installed extensions now, from outside the window
-   * (`sprintengine-extension update`): `key`'s, or every one installed from a
+   * (`builddog-extension update`): `key`'s, or every one installed from a
    * catalogue. As an automatic update, but now rather than at the next
    * pass: a release that asks for more than was approved is held for the
    * person's review in Studio's window, the running version keeps running,
@@ -324,7 +324,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   const fetchJson = deps.fetchJson ?? fetchCatalogueJson
   const fetchBytes = deps.fetchBytes ?? fetchCatalogueBytes
   const now = deps.now ?? Date.now
-  const studioVersion = deps.studioVersion ?? STUDIO_EXTENSION_VERSION
+  const studioVersion = deps.studioVersion ?? BUILDDOG_EXTENSION_VERSION
   const errors = new Map<CatalogueId, string>()
   /** Why each catalogue refused whole was refused, kept with its kind for an install by key. */
   const refusals = new Map<CatalogueId, CatalogueRefusal>()
@@ -864,7 +864,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       ? {
           ok: false,
           code: 'already_installed',
-          message: `${key} is already installed. Update it (sprintengine-extension update ${key}), or remove it in BuildDog's Settings > Extensions first to install it again.`,
+          message: `${key} is already installed. Update it (builddog-extension update ${key}), or remove it in BuildDog's Settings > Extensions first to install it again.`,
         }
       : null
   }
@@ -988,7 +988,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
           const version = RELEASE_TAG.exec(tag)?.[1]
           return version ? [{ tag, version }] : []
         })
-        .sort((a, b) => compareStudioVersions(b.version, a.version))[0]
+        .sort((a, b) => compareBuildDogVersions(b.version, a.version))[0]
       return at(newest ? `refs/tags/${newest.tag}` : 'HEAD')
     }
     const named = asked.startsWith('refs/heads/')
@@ -1082,7 +1082,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const entry = findEntry(catalogue, key)
     const chosen = entry ? selectCatalogueRelease(entry.releases, studioVersion) : null
     if (!entry || !chosen?.installable) return null
-    if (compareStudioVersions(chosen.release.version, installedVersion) <= 0) return null
+    if (compareBuildDogVersions(chosen.release.version, installedVersion) <= 0) return null
     if (findKilled(killList.current(), key, chosen.release.version)) return null
     return { record, entry, release: chosen.release, catalogue }
   }
@@ -1097,7 +1097,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (record?.origin.kind !== 'catalogue' || !isKnownCatalogue(record.origin.catalogue)) return null
     const entry = findEntry(record.origin.catalogue, key)
     const chosen = entry ? selectCatalogueRelease(entry.releases, studioVersion) : null
-    if (!chosen?.installable || compareStudioVersions(chosen.release.version, installedVersion) <= 0) return null
+    if (!chosen?.installable || compareBuildDogVersions(chosen.release.version, installedVersion) <= 0) return null
     const killed = findKilled(killList.current(), key, chosen.release.version)
     return killed ? { version: chosen.release.version, reason: killed.reason } : null
   }
@@ -1174,7 +1174,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
    * catalogue's release waits out the hold-back, so a takedown can land, and
    * the kill list is read fresh. `automatic` is the periodic pass: it also
    * skips an extension switched off or not approved. Without it the update
-   * was asked for now (`sprintengine-extension update`, which an agent may
+   * was asked for now (`builddog-extension update`, which an agent may
    * run).
    */
   async function updateCore(

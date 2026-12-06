@@ -1,4 +1,4 @@
-// Round-trip acceptance test for the `sprintengine-extension` CLI.
+// Round-trip acceptance test for the `builddog-extension` CLI.
 //
 // Proves the signer and the verifier can never disagree by running BOTH paths
 // over the same on-disk fixtures:
@@ -39,7 +39,7 @@ let fixtureCount = 0
 
 beforeAll(() => {
   workDir = mkdtempSync(join(tmpdir(), 'sprintengine-cli-roundtrip-'))
-  cliBundle = join(workDir, 'sprintengine-extension.cjs')
+  cliBundle = join(workDir, 'builddog-extension.cjs')
   buildSync({
     entryPoints: [join(process.cwd(), 'packages/extension-sdk/src/cli.ts')],
     bundle: true,

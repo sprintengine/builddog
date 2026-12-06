@@ -93,7 +93,7 @@ const ID = 'local.acme-deck'
 
 /**
  * An extension as its author ships it: a worker-tier extension.json and its
- * worker, signed as `sprintengine-extension sign` signs, by a key made for
+ * worker, signed as `builddog-extension sign` signs, by a key made for
  * this test (never the release key).
  */
 function writeSigned(folder: string, manifestFields: Record<string, unknown>, main: string): void {

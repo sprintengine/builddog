@@ -3,13 +3,13 @@
 Drive BuildDog's agents from your own code: start chats in a
 workspace, follow them as they run, answer their approvals and questions,
 switch their model and permissions, and stop them. It speaks
-[`@sprintengine/studio-protocol`](../studio-protocol/README.md) to BuildDog
+[`@builddog/studio-protocol`](../studio-protocol/README.md) to BuildDog
 on this machine, over its owner socket, and runs the same handles in process
 inside an extension.
 
 ```js
-import { approvalRequestOf } from '@sprintengine/agent-sdk'
-import { connectToStudio } from '@sprintengine/agent-sdk/node'
+import { approvalRequestOf } from '@builddog/agent-sdk'
+import { connectToStudio } from '@builddog/agent-sdk/node'
 
 const studio = await connectToStudio({
   name: 'release-bot',
@@ -73,7 +73,7 @@ processes you do not control.
 
 `connect({ transport, client, auth, onToken?, reconnect?, onStateChange? })`
 opens a connection, says hello and resolves once BuildDog welcomes it.
-`connectToStudio` (from `@sprintengine/agent-sdk/node`) does the same for the
+`connectToStudio` (from `@builddog/agent-sdk/node`) does the same for the
 BuildDog on this machine: it finds its data directory (`studioDataDir`), reads
 where the socket is from the discovery file BuildDog writes there
 (`discoverStudio`), and keeps the token.
@@ -176,7 +176,7 @@ It needs the `client-tools` capability and a pairing with "Give agents tools
 from this app" (`tools:offer`).
 
 ```js
-import { toolResult } from '@sprintengine/agent-sdk'
+import { toolResult } from '@builddog/agent-sdk'
 
 const game = await client.tools.offer({
   name: 'game', // 2–16 lowercase letters, digits or hyphens; agents see `game.spawn_enemy`
@@ -236,8 +236,8 @@ socket. The module's own rules still hold: it reaches only the chats it
 created, under its declared permissions and ceiling.
 
 ```js
-import { getConversationService } from '@sprintengine/extension-sdk'
-import { fromModuleConversationService } from '@sprintengine/agent-sdk'
+import { getConversationService } from '@builddog/extension-sdk'
+import { fromModuleConversationService } from '@builddog/agent-sdk'
 
 const conversations = fromModuleConversationService(getConversationService(host))
 ```
@@ -245,5 +245,5 @@ const conversations = fromModuleConversationService(getConversationService(host)
 ## Environments
 
 The main entry runs in Node and in a browser, given a transport (any object
-with `send`, `close`, `onMessage` and `onClose`; `webSocketTransport` is one). `@sprintengine/agent-sdk/node`
+with `send`, `close`, `onMessage` and `onClose`; `webSocketTransport` is one). `@builddog/agent-sdk/node`
 adds the socket transport and needs Node 22.12 or later.

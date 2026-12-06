@@ -2,7 +2,7 @@
 // folder. The list for a chat is what its CLI reports it will run in that
 // folder — the chat never expands a command file itself, so a command that is
 // listed and one that works stay the same set. The shapes are the contract's
-// (`@sprintengine/conversation-protocol`), which the Studio protocol's
+// (`@builddog/conversation-protocol`), which the Studio protocol's
 // `conversation.commands` answers with.
 export type {
   ConversationSlashCommand as ConversationCommand,

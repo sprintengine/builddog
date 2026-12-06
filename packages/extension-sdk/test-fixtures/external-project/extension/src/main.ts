@@ -17,7 +17,7 @@ import {
   type McpToolRegistration,
   type ModuleConversationEvent,
   type ModuleMethodParsed,
-} from '@sprintengine/extension-sdk'
+} from '@builddog/extension-sdk'
 
 import { readCommandContext, readNothing, type Outlook, type WeatherMethods } from './methods'
 

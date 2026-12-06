@@ -1,11 +1,11 @@
-// `@sprintengine/extension-sdk/components`: what a components panel imports.
+// `@builddog/extension-sdk/components`: what a components panel imports.
 //
 // A components panel describes its UI as data. Its module runs hidden and
 // sandboxed, and Studio draws the tree it renders with Studio's own controls,
 // so the panel matches the app in light and dark and follows its keyboard and
 // focus rules, with no HTML or CSS of its own.
 //
-//   import { atom, read, update, Stack, Text, Button } from '@sprintengine/extension-sdk/components'
+//   import { atom, read, update, Stack, Text, Button } from '@builddog/extension-sdk/components'
 //
 //   const count = atom('count', 0, { persist: 'plugin' })
 //

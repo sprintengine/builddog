@@ -66,3 +66,33 @@ test('the components topic lists every component of the catalogue, with each of 
   assert.ok(text.includes(`| \`Select\` options | ${COMPONENT_LIMITS.maxSelectOptions}:`), 'the Select cap')
   assert.ok(text.includes(`| Nodes (components and texts) | ${COMPONENT_LIMITS.maxNodes} |`), 'the node cap')
 })
+
+test('every npx command that is served to agents runs the project’s own CLI and never fetches one', () => {
+  // Without --no-install, npx in a project that lacks the bin (one made before
+  // the SDK's rename) fetches a registry package of that name and runs it.
+  const root = process.cwd()
+  const served: string[] = [
+    ...readdirSync(GUIDE)
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => join(GUIDE, name)),
+    join(root, 'packages/extension-sdk/templates/_shared/AGENTS.md'),
+    join(root, 'packages/extension-sdk/README.md'),
+    join(root, 'src/main/automation/extension-tools.ts'),
+    join(root, 'src/main/extension-folders.ts'),
+  ]
+  // `init` runs before there is a project, so it names the scoped package to
+  // fetch (`npx -p @builddog/extension-sdk`); `--no-install` would always fail there.
+  let commands = 0
+  for (const file of served) {
+    const text = readFileSync(file, 'utf8')
+    for (const [command] of text.matchAll(
+      /npx (?:(?:-p|--package) \S+ |-[-\w]+ )*(?:builddog|sprintengine)-extension(?: init\b)?/gu,
+    )) {
+      commands += 1
+      if (command.endsWith(' init'))
+        assert.match(command, /^npx -p @builddog\/extension-sdk builddog-extension init$/u, `${file}: ${command}`)
+      else assert.match(command, /^npx --no-install /u, `${file}: ${command}`)
+    }
+  }
+  assert.ok(commands > 10, 'the guide and the tools name the CLI')
+})

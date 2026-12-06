@@ -4,8 +4,8 @@
 // copies of them. In this repository `src/protocol.ts` and `src/runtime.ts`
 // re-export their sources by path, so the app's tests drive this client against
 // the server they ship with. The build stages the sources with those two files
-// replaced by re-exports of `@sprintengine/studio-protocol` and
-// `@sprintengine/client-runtime`, and compiles the staged tree against those
+// replaced by re-exports of `@builddog/studio-protocol` and
+// `@builddog/client-runtime`, and compiles the staged tree against those
 // packages' own declarations, so the tarball names its dependencies.
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -28,8 +28,8 @@ try {
     recursive: true,
     filter: (source) => !source.endsWith('.test.ts'),
   })
-  writeFileSync(join(stage, 'src', 'protocol.ts'), "export * from '@sprintengine/studio-protocol'\n")
-  writeFileSync(join(stage, 'src', 'runtime.ts'), "export * from '@sprintengine/client-runtime'\n")
+  writeFileSync(join(stage, 'src', 'protocol.ts'), "export * from '@builddog/studio-protocol'\n")
+  writeFileSync(join(stage, 'src', 'runtime.ts'), "export * from '@builddog/client-runtime'\n")
   for (const [directory, module, type] of [
     ['esm', 'ES2022', 'module'],
     ['cjs', 'CommonJS', 'commonjs'],
@@ -52,9 +52,9 @@ try {
           types: ['node'],
           typeRoots: [join(packagesDir, '..', 'node_modules', '@types')],
           paths: {
-            '@sprintengine/client-runtime': [join(packagesDir, 'client-runtime', 'dist', directory, 'public.d.ts')],
-            '@sprintengine/studio-protocol': [join(packagesDir, 'studio-protocol', 'dist', directory, 'public.d.ts')],
-            '@sprintengine/conversation-protocol': [
+            '@builddog/client-runtime': [join(packagesDir, 'client-runtime', 'dist', directory, 'public.d.ts')],
+            '@builddog/studio-protocol': [join(packagesDir, 'studio-protocol', 'dist', directory, 'public.d.ts')],
+            '@builddog/conversation-protocol': [
               join(packagesDir, 'conversation-protocol', 'dist', directory, 'public.d.ts'),
             ],
           },

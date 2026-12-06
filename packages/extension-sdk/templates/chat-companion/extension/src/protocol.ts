@@ -2,7 +2,7 @@ import type {
   ModuleConversationErrorCode,
   ModuleConversationSummary,
   ModuleMethodParsed,
-} from '@sprintengine/extension-sdk'
+} from '@builddog/extension-sdk'
 
 // The contract between the worker and the panel. The worker declares the
 // methods (`studio.registerMethods<CompanionMethods>`), the panel calls them

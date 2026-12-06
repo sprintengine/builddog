@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Acceptance check for @sprintengine/extension-sdk:
+// Acceptance check for @builddog/extension-sdk:
 // 1. The package builds standalone and `npm pack` produces a tarball.
 // 2. The packed d.ts public surface contains no `any`.
 // 3. Every entry point in the `exports` map resolves from the tarball, every
@@ -58,7 +58,7 @@ run(`npm install --no-save --no-package-lock --no-audit --no-fund ../${tarball}`
 // Every entry point must be reachable the way an extension author reaches it:
 // through the INSTALLED package's `exports` map, with declarations and code
 // behind it. The JSON Schemas are the entries with neither: plain files.
-const installedDir = join(fixtureDir, 'node_modules', '@sprintengine', 'extension-sdk')
+const installedDir = join(fixtureDir, 'node_modules', '@builddog', 'extension-sdk')
 const installedManifest = JSON.parse(readFileSync(join(installedDir, 'package.json'), 'utf8'))
 const SCHEMA_SUBPATH = './extension.schema.json'
 const CATALOGUE_SCHEMA_SUBPATH = './catalogue.schema.json'
@@ -77,25 +77,25 @@ for (const subpath of [
   ...SCHEMAS,
 ]) {
   if (!installedManifest.exports?.[subpath]) {
-    throw new Error(`packed @sprintengine/extension-sdk does not export "${subpath}".`)
+    throw new Error(`packed @builddog/extension-sdk does not export "${subpath}".`)
   }
 }
 // An extension bundles its own UI: the host-bridged kit and its testing
 // stand-ins are gone, and must not come back by accident.
 for (const subpath of ['./ui', './surface', './testing/kit', './testing/register']) {
   if (installedManifest.exports?.[subpath]) {
-    throw new Error(`packed @sprintengine/extension-sdk still exports "${subpath}", which the SDK no longer has.`)
+    throw new Error(`packed @builddog/extension-sdk still exports "${subpath}", which the SDK no longer has.`)
   }
 }
 const entryPoints = Object.entries(installedManifest.exports ?? {}).filter(([subpath]) => !SCHEMAS.includes(subpath))
 for (const [subpath, entry] of entryPoints) {
   if (!entry?.types || !entry?.default) {
-    throw new Error(`packed @sprintengine/extension-sdk exports "${subpath}" without both types and default.`)
+    throw new Error(`packed @builddog/extension-sdk exports "${subpath}" without both types and default.`)
   }
   for (const relative of [entry.types, entry.default]) {
     if (!existsSync(join(installedDir, relative))) {
       throw new Error(
-        `packed @sprintengine/extension-sdk exports "${subpath}" → ${relative}, which the tarball does not ship.`,
+        `packed @builddog/extension-sdk exports "${subpath}" → ${relative}, which the tarball does not ship.`,
       )
     }
   }
@@ -105,7 +105,7 @@ console.log(`every entry point resolves from the tarball: ${entryPoints.map(([su
 // The schema an editor checks extension.json against, resolved through the
 // exports map from the fixture as a tool would reach it.
 const fixtureRequire = createRequire(join(fixtureDir, 'package.json'))
-const schemaPath = fixtureRequire.resolve('@sprintengine/extension-sdk/extension.schema.json')
+const schemaPath = fixtureRequire.resolve('@builddog/extension-sdk/extension.schema.json')
 const schema = JSON.parse(readFileSync(schemaPath, 'utf8'))
 if (typeof schema.$schema !== 'string' || schema.type !== 'object' || typeof schema.properties !== 'object') {
   throw new Error(`${SCHEMA_SUBPATH} in the tarball is not the extension.json JSON Schema.`)
@@ -162,7 +162,7 @@ const declaredNames = (file) => {
 const probePath = join(fixtureDir, 'test', 'export-probe.ts')
 let probedNames = 0
 const probeImports = entryPoints.map(([subpath, entry], index) => {
-  const specifier = subpath === '.' ? '@sprintengine/extension-sdk' : `@sprintengine/extension-sdk/${subpath.slice(2)}`
+  const specifier = subpath === '.' ? '@builddog/extension-sdk' : `@builddog/extension-sdk/${subpath.slice(2)}`
   const names = declaredNames(join(installedDir, entry.types))
   if (subpath === '.' && names.length === 0) throw new Error('the root entry point declares no exports.')
   probedNames += names.length
@@ -195,7 +195,7 @@ console.log(`every exported name (${probedNames}) imports through its entry poin
 const sourceHooks = pathToFileURL(join(installedDir, 'dist', 'source-hooks.js')).href
 if (!existsSync(join(installedDir, 'dist', 'source-hooks.js'))) {
   throw new Error(
-    'packed @sprintengine/extension-sdk does not ship dist/source-hooks.js, which loads a worker from source.',
+    'packed @builddog/extension-sdk does not ship dist/source-hooks.js, which loads a worker from source.',
   )
 }
 const runtimeProbe = join(fixtureDir, 'runtime-probe.mjs')
@@ -206,9 +206,9 @@ writeFileSync(
     "import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'",
     "import { join } from 'node:path'",
     "import { pathToFileURL } from 'node:url'",
-    "import { EXTENSION_SURFACE_POINTS, validateExtensionManifest } from '@sprintengine/extension-sdk'",
-    "import { buildSurfaceModules, formatSourceProblem } from '@sprintengine/extension-sdk/source'",
-    "import { createFakeFrameStudio, createFakeMainHost } from '@sprintengine/extension-sdk/testing'",
+    "import { EXTENSION_SURFACE_POINTS, validateExtensionManifest } from '@builddog/extension-sdk'",
+    "import { buildSurfaceModules, formatSourceProblem } from '@builddog/extension-sdk/source'",
+    "import { createFakeFrameHost, createFakeMainHost } from '@builddog/extension-sdk/testing'",
     `import { installTypeScriptHooks } from ${JSON.stringify(sourceHooks)}`,
     "const root = realpathSync('extension')",
     "const result = validateExtensionManifest(JSON.parse(readFileSync(join(root, 'extension.json'), 'utf8')), { authoring: true })",
@@ -244,7 +244,7 @@ writeFileSync(
     '  remove() {},',
     '})',
     "const panelRoot = { ...element('div'), ownerDocument: { createElement: element } }",
-    'const frame = createFakeFrameStudio({ manifest, main })',
+    'const frame = createFakeFrameHost({ manifest, main })',
     "const probe = surfaces.find((surface) => surface.id === 'probe')",
     "assert.ok(probe, 'the fixture declares its probe panel')",
     'const entry = await import(pathToFileURL(join(root, probe.entry)).href)',

@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ExtensionMountContext } from '@builddog/extension-sdk'
 
 const NAME = '{{displayName}}'
 
@@ -14,7 +14,7 @@ const NAME = '{{displayName}}'
 // topic says which contribution fits which idea.
 
 /** What the panel says: kept apart from the drawing so a test can read it. */
-export function greeting(studio: ExtensionMountStudio): { heading: string; detail: string } {
+export function greeting(studio: ExtensionMountContext): { heading: string; detail: string } {
   return {
     heading: `Hello from ${NAME}`,
     detail: `Drawn as the ${studio.surface.id} panel. Edit extension/src/hello.ts and save: npm run dev reloads it.`,

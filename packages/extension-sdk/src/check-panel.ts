@@ -1,4 +1,4 @@
-// `sprintengine-extension check`'s child for components panels: loads each
+// `builddog-extension check`'s child for components panels: loads each
 // panel's module as Studio loads it (TypeScript and JSX as written, the JSX
 // compiled for the components module), mounts the worker first when there is
 // one, and renders the panel against the SDK's fake Studio once per scenario
@@ -18,6 +18,7 @@ import { pathToFileURL } from 'node:url'
 import type { PanelModule } from './components/runtime/renderer.js'
 import { installJsxHooks } from './source-jsx-hooks.js'
 import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
+import { ownSdkPackages } from './own-sdk.js'
 import { runPanelScenario, type CheckScenario, type PanelScenarioResult } from './testing-components.js'
 import { createFakeMainHost, type FakeExtensionManifest, type FakeMainHost } from './testing.js'
 
@@ -91,7 +92,7 @@ async function run(): Promise<void> {
   }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as FakeExtensionManifest & { main?: string }
   const panels = JSON.parse(panelsJson) as PanelInput[]
-  installTypeScriptHooks(root)
+  installTypeScriptHooks(root, { fallbackPackages: ownSdkPackages() })
   installJsxHooks(root, {
     components: new Set(panels.flatMap((panel) => panel.files.map((file) => resolve(root, file)))),
   })

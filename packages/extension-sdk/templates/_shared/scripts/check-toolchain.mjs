@@ -52,21 +52,20 @@ if (!existsSync(packagePath)) {
   note(`${projectDir} has no package.json; run this from an extension project for the project checks.`)
 } else {
   const pkg = JSON.parse(readFileSync(packagePath, 'utf8'))
-  const wanted =
-    pkg.devDependencies?.['@sprintengine/extension-sdk'] ?? pkg.dependencies?.['@sprintengine/extension-sdk']
-  if (!wanted) bad('package.json does not depend on @sprintengine/extension-sdk.')
-  else ok(`depends on @sprintengine/extension-sdk ${wanted}`)
+  const wanted = pkg.devDependencies?.['@builddog/extension-sdk'] ?? pkg.dependencies?.['@builddog/extension-sdk']
+  if (!wanted) bad('package.json does not depend on @builddog/extension-sdk.')
+  else ok(`depends on @builddog/extension-sdk ${wanted}`)
 
   if (!existsSync(join(projectDir, 'node_modules'))) {
     bad('node_modules is missing: run `npm install`.')
   } else {
     const require = createRequire(packagePath)
     try {
-      const indexPath = require.resolve('@sprintengine/extension-sdk')
+      const indexPath = require.resolve('@builddog/extension-sdk')
       const sdk = await import(pathToFileURL(indexPath).href)
       const installed = JSON.parse(readFileSync(join(dirname(indexPath), '..', 'package.json'), 'utf8')).version
       ok(
-        `@sprintengine/extension-sdk ${installed} installed (extension.json from BuildDog ${sdk.EXTENSION_MANIFEST_SINCE})`,
+        `@builddog/extension-sdk ${installed} installed (extension.json from BuildDog ${sdk.EXTENSION_MANIFEST_SINCE})`,
       )
       const manifestPath = join(projectDir, 'extension', 'extension.json')
       if (!existsSync(manifestPath)) {
@@ -82,7 +81,7 @@ if (!existsSync(packagePath)) {
         else bad(`extension/extension.json is not valid; run \`npm run validate\` for the details.`)
       }
     } catch {
-      bad('@sprintengine/extension-sdk is not installed: run `npm install`.')
+      bad('@builddog/extension-sdk is not installed: run `npm install`.')
     }
     // Only the type-checker: nothing is built, Studio loads the source as written.
     try {

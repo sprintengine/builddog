@@ -1,5 +1,5 @@
 // The host calls written out in an extension's code, checked against what
-// Studio offers before anything runs (`sprintengine-extension validate` and
+// Studio offers before anything runs (`builddog-extension validate` and
 // `check`): a frame's `studio.host.call('<method>', …)` that names no host
 // method, or one the extension cannot use (a permission extension.json does
 // not ask for, a worker it does not have), and `studio.document` outside a

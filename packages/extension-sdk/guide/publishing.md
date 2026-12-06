@@ -23,7 +23,7 @@ working copy is not what anybody signed, so sign the folder you pack.
 ## The key
 
 ```sh
-npm run keygen    # sprintengine-extension keygen --out ~/.builddog/keys/<id>.key
+npm run keygen    # builddog-extension keygen --out ~/.builddog/keys/<id>.key
 ```
 
 - The private key is a PKCS#8 PEM file, mode 600. It never goes in the
@@ -37,9 +37,9 @@ npm run keygen    # sprintengine-extension keygen --out ~/.builddog/keys/<id>.ke
 
 ```sh
 npm run check
-npx sprintengine-extension sign extension --key ~/.builddog/keys/<id>.key   # writes extension/extension.sig
-npx sprintengine-extension verify extension                                     # the signature AND every file, as BuildDog checks them
-npx sprintengine-extension pack extension --out packed/<id>                     # an installable copy without keys or node_modules
+npx --no-install builddog-extension sign extension --key ~/.builddog/keys/<id>.key   # writes extension/extension.sig
+npx --no-install builddog-extension verify extension                                     # the signature AND every file, as BuildDog checks them
+npx --no-install builddog-extension pack extension --out packed/<id>                     # an installable copy without keys or node_modules
 ```
 
 `sign` validates extension.json, checks that every file it names is there, and
@@ -57,7 +57,7 @@ There is nothing to build first: what you pack is the source you tried with
 1. Raise `version` in `extension/extension.json`.
 2. `npm run check`.
 3. Sign `extension/` (above), after its last change.
-4. `npx sprintengine-extension verify extension`.
+4. `npx --no-install builddog-extension verify extension`.
 5. Hand over the folder: `npm run pack` (`packed/<id>/`), or the repository
    with `extension/` committed, extension.sig included.
 
@@ -81,13 +81,13 @@ and the installed one asks for its own approval again.
 People also install from a catalogue (Settings → Extensions → Browse) or a
 git URL; BuildDog checks out the commit and installs the extension's folder
 under the repository owner's name. Listing an extension in a catalogue is the
-`catalogue` topic: `npx sprintengine-extension release-entry` prints the entry.
+`catalogue` topic: `npx --no-install builddog-extension release-entry` prints the entry.
 
 ## The SDK itself
 
-Projects depend on `@sprintengine/extension-sdk` from npm. To try an
+Projects depend on `@builddog/extension-sdk` from npm. To try an
 unreleased SDK, depend on a local tarball
-(`"@sprintengine/extension-sdk": "file:vendor/sprintengine-extension-sdk-<v>.tgz"`)
+(`"@builddog/extension-sdk": "file:vendor/builddog-extension-sdk-<v>.tgz"`)
 — the scaffolder's `--sdk-tarball` option sets that up, and a project BuildDog
 scaffolds depends on the copy that ships with BuildDog.
 

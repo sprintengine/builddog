@@ -157,7 +157,7 @@ export type ExtensionFrameMethods = {
   'events.subscribe': { params: { event: ExtensionFrameEventName }; result: { ok: true } }
   // ── Its log ──
   /**
-   * A line in the extension's log, as `[frame]`: what `sprintengine-extension
+   * A line in the extension's log, as `[frame]`: what `builddog-extension
    * dev watch` and `logs` print. The frame's own `console.error` and
    * `console.warn`, and what it throws, arrive here already, at their file
    * and line; at most 20 lines every 10 seconds are kept.
@@ -332,7 +332,7 @@ export type ExtensionFrameEvents = {
 } & { [E in ExtensionFrameEventName]: ExtensionEventPayloads[E] }
 
 /** The `studio` a `mount` is handed, inside the surface's frame. */
-export type ExtensionMountStudio = {
+export type ExtensionMountContext = {
   /** The version of this object's shape. */
   readonly api: { readonly version: 1 }
   /** This surface. */
@@ -376,6 +376,9 @@ export type ExtensionMountStudio = {
 }
 
 /** What `mount` may hand back: a function Studio calls when the surface closes. */
+/** @deprecated Use `ExtensionMountContext`. The old name is kept until the SDK's next major version. */
+export type ExtensionMountStudio = ExtensionMountContext
+
 export type ExtensionMountCleanup = () => void
 
 /**
@@ -384,7 +387,7 @@ export type ExtensionMountCleanup = () => void
  */
 export type ExtensionMount = (
   root: HTMLElement,
-  studio: ExtensionMountStudio,
+  studio: ExtensionMountContext,
 ) => void | ExtensionMountCleanup | Promise<void | ExtensionMountCleanup>
 
 /** A ui `entry` module's shape. */

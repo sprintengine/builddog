@@ -39,6 +39,17 @@ import type { TailnetStudioHost } from './tailnet/tailnet-studio-endpoint'
 
 export const AUTOMATION_SERVER_INFO_FILENAME = 'automation-server-info.json'
 export const STUDIO_MCP_SERVER_INFO_FILENAME = 'sprintengine-studio-mcp-info.json'
+/**
+ * The same discovery under BuildDog's name. The SDK's CLI reads it first. The
+ * older names stay, because a copy of the SDK in an extension project, or a
+ * bridge, can be older than this app and read only those.
+ */
+export const BUILDDOG_MCP_SERVER_INFO_FILENAME = 'builddog-mcp-info.json'
+const SERVER_INFO_FILENAMES = [
+  BUILDDOG_MCP_SERVER_INFO_FILENAME,
+  STUDIO_MCP_SERVER_INFO_FILENAME,
+  AUTOMATION_SERVER_INFO_FILENAME,
+] as const
 
 // POSIX sun_path is ~104 bytes; long dev userData paths fall back to the
 // per-user temp dir with a hash tying the socket to this profile.
@@ -534,8 +545,8 @@ function writeServerInfo(userDataDir: string, socketPath: string, appVersion: st
     null,
     2,
   )}\n`
-  // Canonical discovery plus the legacy filename for existing bridge clients.
-  for (const filename of [STUDIO_MCP_SERVER_INFO_FILENAME, AUTOMATION_SERVER_INFO_FILENAME]) {
+  // BuildDog's name, then the older names that existing bridges and SDKs read.
+  for (const filename of SERVER_INFO_FILENAMES) {
     const path = join(userDataDir, filename)
     writeFileSync(path, body, { mode: 0o600 })
     if (process.platform !== 'win32') chmodSync(path, 0o600)
@@ -543,7 +554,7 @@ function writeServerInfo(userDataDir: string, socketPath: string, appVersion: st
 }
 
 function removeServerInfo(userDataDir: string): void {
-  for (const filename of [STUDIO_MCP_SERVER_INFO_FILENAME, AUTOMATION_SERVER_INFO_FILENAME]) {
+  for (const filename of SERVER_INFO_FILENAMES) {
     const infoPath = join(userDataDir, filename)
     if (!existsSync(infoPath)) continue
     try {

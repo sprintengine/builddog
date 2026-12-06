@@ -6,7 +6,7 @@
 // method), `theme`, `visible`, `workspaces`, `files`, and `events` delivered
 // after the first draw.
 
-import { defineCheck } from '@sprintengine/extension-sdk/testing'
+import { defineCheck } from '@builddog/extension-sdk/testing'
 
 export default defineCheck({
   empty: {},

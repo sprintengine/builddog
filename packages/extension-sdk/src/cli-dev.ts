@@ -7,7 +7,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 
 import { CliError, type Output } from './cli-output.js'
-import { connectStudio, type StudioTools } from './cli-studio.js'
+import { connectBuildDog, type BuildDogTools } from './cli-studio.js'
 import { checkPanels, checkSurfaces, checkWorker, panelCheckWords, validateExtensionFolder } from './cli-authoring.js'
 import { EXTENSION_MANIFEST_FILENAME, parseExtensionManifest } from './extension-manifest.js'
 
@@ -53,7 +53,7 @@ function approvalRequired(answer: LoadAnswer, inspectLine: string): CliError {
     },
     [
       `BuildDog's window asks the person to approve it now (also Settings > Extensions). What it asks for: ${inspectLine}.`,
-      'sprintengine-extension dev watch waits for the approval and goes on by itself.',
+      'builddog-extension dev watch waits for the approval and goes on by itself.',
     ],
   )
 }
@@ -73,8 +73,8 @@ function isInFolder(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`) || path.startsWith(`${folder}\\`)
 }
 
-async function withStudio<T>(dataDir: string | undefined, work: (studio: StudioTools) => Promise<T>): Promise<T> {
-  const studio = await connectStudio(dataDir ? { dataDir } : {})
+async function withStudio<T>(dataDir: string | undefined, work: (studio: BuildDogTools) => Promise<T>): Promise<T> {
+  const studio = await connectBuildDog(dataDir ? { dataDir } : {})
   try {
     return await work(studio)
   } finally {
@@ -83,7 +83,7 @@ async function withStudio<T>(dataDir: string | undefined, work: (studio: StudioT
 }
 
 /** The extension a command names: a folder (its development folder) or an install key. */
-async function moduleIdOf(studio: StudioTools, target: string): Promise<string> {
+async function moduleIdOf(studio: BuildDogTools, target: string): Promise<string> {
   if (/^[a-z0-9-]+\.[a-z0-9-]+$/u.test(target) && !existsSync(target)) return target
   const folder = canonical(target)
   const listed = (await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }
@@ -91,7 +91,7 @@ async function moduleIdOf(studio: StudioTools, target: string): Promise<string> 
   if (found?.moduleId) return found.moduleId
   if (found) throw new CliError('extension_invalid', found.error ?? `${folder} holds no extension BuildDog loads.`)
   throw new CliError('not_found', `${folder} is not a development folder loaded in BuildDog.`, undefined, [
-    `sprintengine-extension dev load ${folder}`,
+    `builddog-extension dev load ${folder}`,
   ])
 }
 
@@ -100,10 +100,10 @@ export async function devLoad(output: Output, dir: string, options: { dataDir?: 
   validateExtensionFolder(path)
   const answer = await withStudio(options.dataDir, (studio) => studio.call('extension.dev.load', { path }))
   const loaded = answer as unknown as LoadAnswer
-  if (loaded.approval.state === 'pending') throw approvalRequired(loaded, `sprintengine-extension inspect ${dir}`)
+  if (loaded.approval.state === 'pending') throw approvalRequired(loaded, `builddog-extension inspect ${dir}`)
   output.done(loaded as unknown as Record<string, unknown>, [
     `${loaded.added ? 'Loaded' : 'Reloaded'} ${loaded.moduleId} from ${loaded.path} (${loaded.approval.state}).`,
-    'BuildDog reads it again on every save. `sprintengine-extension dev watch` follows what happens to it.',
+    'BuildDog reads it again on every save. `builddog-extension dev watch` follows what happens to it.',
   ])
 }
 
@@ -124,7 +124,7 @@ export async function devReload(output: Output, target: string | undefined, opti
           'not_found',
           `${target} is not a development folder loaded in BuildDog.`,
           undefined,
-          byKey ? undefined : [`sprintengine-extension dev load ${target}`],
+          byKey ? undefined : [`builddog-extension dev load ${target}`],
         )
       paths = [found.path]
     }
@@ -260,7 +260,7 @@ export async function devEmit(
 }
 
 /** One of Studio's events, made up, to a development folder's worker and surfaces alone. */
-export async function devStudioEvent(
+export async function devBuildDogEvent(
   output: Output,
   target: string,
   event: string,
@@ -418,7 +418,7 @@ async function scenarioTree(
   return { tree: replayableTree(result.tree), errors }
 }
 
-export async function takeShot(studio: StudioTools, target: string, options: ShotOptions) {
+export async function takeShot(studio: BuildDogTools, target: string, options: ShotOptions) {
   const folder = existsSync(target) ? canonical(target) : null
   if (options.scenario !== undefined && !folder)
     throw new CliError(
@@ -477,7 +477,7 @@ export async function shot(output: Output, target: string, options: ShotOptions)
 
 /** How a folder's extension stands in Studio now, from `extension.dev.list`: for a watch's check. */
 async function liveStatus(
-  studio: StudioTools,
+  studio: BuildDogTools,
   path: string,
 ): Promise<{ ok: boolean; status: string; message?: string }> {
   const listed = ((await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }).folders ?? []
@@ -494,7 +494,7 @@ async function liveStatus(
 }
 
 /** Wait until the person approved `path` in Studio, checking every second. */
-async function untilApproved(studio: StudioTools, path: string): Promise<void> {
+async function untilApproved(studio: BuildDogTools, path: string): Promise<void> {
   for (;;) {
     await new Promise((settle) => setTimeout(settle, 1000))
     const listed = ((await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }).folders ?? []
@@ -519,7 +519,7 @@ export async function devWatch(
   options: { check?: boolean; shotDir?: string; shotSurface?: string; dataDir?: string },
 ) {
   validateExtensionFolder(canonical(dir))
-  const studio = await connectStudio(options.dataDir ? { dataDir: options.dataDir } : {})
+  const studio = await connectBuildDog(options.dataDir ? { dataDir: options.dataDir } : {})
   const loaded = (await studio.call('extension.dev.load', { path: canonical(dir) })) as unknown as LoadAnswer
   // Studio's name for it, used for everything after: its real path.
   const path = loaded.path

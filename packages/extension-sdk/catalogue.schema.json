@@ -164,7 +164,7 @@
                   "type": "string",
                   "maxLength": 64,
                   "pattern": "^[0-9a-f]{64}$",
-                  "description": "The content identity of the extension’s installed files, as BuildDog computes it at install (`sprintengine-extension release-entry` prints it). BuildDog refuses bytes that differ.",
+                  "description": "The content identity of the extension’s installed files, as BuildDog computes it at install (`builddog-extension release-entry` prints it). BuildDog refuses bytes that differ.",
                   "x-since": "0.13.0"
                 },
                 "tier": {

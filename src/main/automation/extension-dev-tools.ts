@@ -21,7 +21,7 @@ import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
 
 // The extension dev loop, as tools on the Studio's gateway: what
-// `sprintengine-extension dev …` calls over the local socket, and what an
+// `builddog-extension dev …` calls over the local socket, and what an
 // agent with Studio's tools calls itself.
 //
 //   extension.dev.load     register a development folder (or read it again)
@@ -179,7 +179,7 @@ const REFUSED_TO_CAPPED: ReadonlyMap<string, (ceiling: string) => string> = new 
   [
     'visual.extension_shot',
     (ceiling: string) =>
-      `A picture runs the surface's calls as the person, and this agent runs on ${ceiling}: ask the person to take it (sprintengine-extension shot).`,
+      `A picture runs the surface's calls as the person, and this agent runs on ${ceiling}: ask the person to take it (builddog-extension shot).`,
   ],
   [
     'extension.open',

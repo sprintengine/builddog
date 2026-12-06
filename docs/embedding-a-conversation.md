@@ -72,12 +72,12 @@ window.addEventListener('message', (event) => {
 
 ## A React component, for an app with its own connection
 
-An app that already reaches BuildDog with `@sprintengine/agent-sdk` (a paired
+An app that already reaches BuildDog with `@builddog/agent-sdk` (a paired
 local app, or a desktop shell of its own) can draw a conversation itself with
-`@sprintengine/conversation-view`, over that connection:
+`@builddog/conversation-view`, over that connection:
 
 ```tsx
-import { ConversationView } from '@sprintengine/conversation-view'
+import { ConversationView } from '@builddog/conversation-view'
 
 <ConversationView source={client.conversations} conversation={{ workspaceId, agentId }} theme={{ mode: 'system' }} />
 ```
@@ -85,7 +85,7 @@ import { ConversationView } from '@sprintengine/conversation-view'
 The component draws inside a shadow root of its own and is themed through a
 few `--se-*` tokens; `packages/conversation-view/README.md` has the details
 and `packages/conversation-view/examples/ReadOnlyConversation.tsx` a
-complete component. For rows without React, `@sprintengine/conversation-timeline`
+complete component. For rows without React, `@builddog/conversation-timeline`
 follows a conversation and folds it into the rows the view draws.
 
 A page that does not hold a BuildDog credential uses the iframe: it is the

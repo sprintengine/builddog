@@ -1,4 +1,4 @@
-// `@sprintengine/extension-sdk/testing`: the fake hosts hold an extension to
+// `@builddog/extension-sdk/testing`: the fake hosts hold an extension to
 // the host's rules, read what its extension.json declares, and run a ui
 // entry's `mount` the way Studio does.
 
@@ -22,7 +22,7 @@ import {
   type ScheduledAgentDraft,
 } from '../src/index.js'
 import { EXTENSION_HOST_SERVICES } from '../src/services.js'
-import { createFakeFrameStudio, createFakeMainHost, renderToHtml } from '../src/testing.js'
+import { createFakeFrameHost, createFakeMainHost, renderToHtml } from '../src/testing.js'
 import { getTerminalService } from '../src/terminals.js'
 import { SERVICE_FAKES } from '../src/testing-services.js'
 
@@ -136,7 +136,7 @@ describe('createFakeMainHost', () => {
   })
 
   test('a surface hears one of BuildDog’s events once its subscription is admitted', async () => {
-    const frame = createFakeFrameStudio({
+    const frame = createFakeFrameHost({
       moduleId: 'local.board',
       permissions: ['workspace:read'],
       invoker: ['workspace:read', 'extension:read'],
@@ -601,7 +601,7 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     const unknown = await backlog.create('nowhere', { title: 'x' })
     assert.equal(!unknown.ok && unknown.code, 'unknown_workspace')
 
-    const studio = createFakeFrameStudio({ main }).studio({ point: 'panels', id: 'board', workspaceId: 'ws-app' })
+    const studio = createFakeFrameHost({ main }).studio({ point: 'panels', id: 'board', workspaceId: 'ws-app' })
     const fromFrame = await studio.host.call('backlog.create', {
       workspaceId: 'ws-app',
       input: { title: 'From a frame' },
@@ -671,7 +671,7 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     )
     const backwards = await usage.query({ from: hour, to: hour })
     assert.equal(!backwards.ok && backwards.code, 'invalid_input')
-    const studio = createFakeFrameStudio({ main }).studio({ point: 'doors', id: 'meter' })
+    const studio = createFakeFrameHost({ main }).studio({ point: 'doors', id: 'meter' })
     const total = await studio.host.call('usage.query', { query: { from: hour, to: hour + 10_800_000 } })
     assert.ok(total.ok && total.rows.length === 1 && total.rows[0]?.tokens.input === 111)
   })
@@ -829,7 +829,7 @@ describe('createFakeMainHost: settings, workspaces, storage, GitHub and skills',
     const heard: unknown[] = []
     fake.host.watchModuleAppState((values) => heard.push(values.pollMinutes))
     assert.deepEqual(heard, [], 'main hears changes, not the current value')
-    const studio = createFakeFrameStudio({ main: fake }).studio({ point: 'settingsSections', id: 'pulse' })
+    const studio = createFakeFrameHost({ main: fake }).studio({ point: 'settingsSections', id: 'pulse' })
     await studio.host.call('settings.set', { key: 'pollMinutes', value: 5 })
     fake.setAppState('pollMinutes', 30)
     assert.deepEqual(heard, [5, 30])
@@ -1083,11 +1083,11 @@ describe('createFakeMainHost: agents, conversations and scheduled agents', () =>
   })
 })
 
-describe('createFakeFrameStudio', () => {
+describe('createFakeFrameHost', () => {
   const surface = { point: 'doors', id: 'notes' } as const
 
   test('a mount draws into the root it is given, says ready once, and its cleanup is handed back', async () => {
-    const frame = createFakeFrameStudio({ manifest: { id: 'notes' } })
+    const frame = createFakeFrameHost({ manifest: { id: 'notes' } })
     const drawn: string[] = []
     const close = await frame.mount(
       {
@@ -1107,7 +1107,7 @@ describe('createFakeFrameStudio', () => {
   })
 
   test('a call the manifest’s permissions do not cover is refused as BuildDog refuses it, and reported', async () => {
-    const frame = createFakeFrameStudio({ manifest: { id: 'notes', permissions: ['workspace:read'] } })
+    const frame = createFakeFrameHost({ manifest: { id: 'notes', permissions: ['workspace:read'] } })
     const studio = frame.studio(surface)
     assert.equal((await studio.host.call('workspace.list', {})).length, 1)
     await assert.rejects(
@@ -1124,7 +1124,7 @@ describe('createFakeFrameStudio', () => {
   })
 
   test('whoever opened the surface is held to what they hold themselves', async () => {
-    const frame = createFakeFrameStudio({
+    const frame = createFakeFrameHost({
       manifest: { id: 'notes', permissions: ['workspace-files:write'] },
       invoker: ['extension:read', 'filesystem:read'],
       files: { 'ws-app': { 'notes.md': 'hi' } },
@@ -1137,7 +1137,7 @@ describe('createFakeFrameStudio', () => {
   })
 
   test('files stay inside the workspace; a create refuses a file that exists', async () => {
-    const frame = createFakeFrameStudio({
+    const frame = createFakeFrameHost({
       manifest: { id: 'notes', permissions: ['workspace-files:read', 'workspace-files:write'] },
       files: { 'ws-app': { 'docs/a.md': 'A' } },
     })
@@ -1172,7 +1172,7 @@ describe('createFakeFrameStudio', () => {
         handler: async () => ({ ok: true, result: 3 }),
       },
     })
-    const frame = createFakeFrameStudio({
+    const frame = createFakeFrameHost({
       main,
       manifest: { id: 'notes', permissions: ['chat:draft'], contributes: { doors: [{ id: 'board' }] } },
     })

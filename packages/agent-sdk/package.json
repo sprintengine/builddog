@@ -1,5 +1,5 @@
 {
-  "name": "@sprintengine/agent-sdk",
+  "name": "@builddog/agent-sdk",
   "version": "0.1.0",
   "description": "Drive BuildDog's agents from your own code: start chats, follow them as they run, answer their approvals and questions, over BuildDog's local socket or in process.",
   "license": "MIT",
@@ -51,8 +51,8 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@sprintengine/client-runtime": "^0.1.0",
-    "@sprintengine/studio-protocol": "^0.1.0"
+    "@builddog/client-runtime": "^0.1.0",
+    "@builddog/studio-protocol": "^0.1.0"
   },
   "scripts": {
     "build": "node build.mjs",

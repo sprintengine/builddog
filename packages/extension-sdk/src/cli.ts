@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// sprintengine-extension — packaging and signing CLI for SprintEngine Studio
+// builddog-extension — packaging and signing CLI for BuildDog
 // extension authors. Runs without repo access: everything it needs
-// ships in the @sprintengine/extension-sdk tarball.
+// ships in the @builddog/extension-sdk tarball.
 //
 //   init             create an extension project from one of the templates
 //   add              add a part (main, mcp, settings, door) to an extension project
@@ -46,37 +46,41 @@ import {
   type ExtensionSignature,
 } from './signing.js'
 
-const USAGE = `sprintengine-extension — pack, sign, and verify BuildDog extensions
+const USAGE = `builddog-extension — pack, sign, and verify BuildDog extensions
 
 Usage:
-  sprintengine-extension init <dir> --template <id> [--with <part,...>] [--id <module-id>] [--name <name>] [--sdk-tarball <file>] [--force]
-  sprintengine-extension validate <dir|extension.json> [--json]
-  sprintengine-extension release-entry [dir] [--json]
-  sprintengine-extension inspect <dir> [--json]
-  sprintengine-extension test [dir] [--json]
-  sprintengine-extension check [dir] [--json]
-  sprintengine-extension dev load <dir> [--json]
-  sprintengine-extension dev reload [<dir|key>] [--json]
-  sprintengine-extension dev watch <dir> [--check] [--shot <out-dir> [--shot-panel <id>]] [--json]
-  sprintengine-extension dev unload <dir|key> [--json]
-  sprintengine-extension dev list [--json]
-  sprintengine-extension dev logs <dir|key> [--json]
-  sprintengine-extension dev request <dir|key> <method> [--data <json>] [--read] [--timeout-ms <ms>] [--json]
-  sprintengine-extension dev hook <dir|key> <point> --data <json> [--json]
-  sprintengine-extension dev emit <dir|key> <topic> [--data <json>] [--json]
-  sprintengine-extension dev emit <dir|key> <event> --studio --data <json> [--json]
-  sprintengine-extension install <owner/repo[@ref] | git-url[#ref] | folder-link | release-page | key> [--ref <ref>] [--catalogue <catalogue>] [--json]
-  sprintengine-extension update <key> | --all [--json]
-  sprintengine-extension open <key> [--panel <id> | --editor <file>] [--json]
-  sprintengine-extension list [--json]
-  sprintengine-extension logs <key|dir> [--after <seq>] [--json]
-  sprintengine-extension shot <dir|key> [--panel <id> | --door <id> | --settings <id>] [--theme light|dark] [--width <px>] [--height <px>] [--out <file.png>] [--json]
-  sprintengine-extension shot <dir> --scenario <name> [--panel <id>] [--theme light|dark] [--width <px>] [--height <px>] [--out <file.png>] [--json]
-  sprintengine-extension add <part>... [--project <dir>] [--force]
-  sprintengine-extension keygen [--out <file>] [--force]
-  sprintengine-extension pack <extension-dir> [--out <dir>] [--force]
-  sprintengine-extension sign <extension-dir> --key <private-key.pem>
-  sprintengine-extension verify <extension-dir>
+  builddog-extension init <dir> --template <id> [--with <part,...>] [--id <module-id>] [--name <name>] [--sdk-tarball <file>] [--force]
+  builddog-extension validate <dir|extension.json> [--json]
+  builddog-extension release-entry [dir] [--json]
+  builddog-extension inspect <dir> [--json]
+  builddog-extension test [dir] [--json]
+  builddog-extension check [dir] [--json]
+  builddog-extension dev load <dir> [--json]
+  builddog-extension dev reload [<dir|key>] [--json]
+  builddog-extension dev watch <dir> [--check] [--shot <out-dir> [--shot-panel <id>]] [--json]
+  builddog-extension dev unload <dir|key> [--json]
+  builddog-extension dev list [--json]
+  builddog-extension dev logs <dir|key> [--json]
+  builddog-extension dev request <dir|key> <method> [--data <json>] [--read] [--timeout-ms <ms>] [--json]
+  builddog-extension dev hook <dir|key> <point> --data <json> [--json]
+  builddog-extension dev emit <dir|key> <topic> [--data <json>] [--json]
+  builddog-extension dev emit <dir|key> <event> --studio --data <json> [--json]
+  builddog-extension install <owner/repo[@ref] | git-url[#ref] | folder-link | release-page | key> [--ref <ref>] [--catalogue <catalogue>] [--json]
+  builddog-extension update <key> | --all [--json]
+  builddog-extension open <key> [--panel <id> | --editor <file>] [--json]
+  builddog-extension list [--json]
+  builddog-extension logs <key|dir> [--after <seq>] [--json]
+  builddog-extension shot <dir|key> [--panel <id> | --door <id> | --settings <id>] [--theme light|dark] [--width <px>] [--height <px>] [--out <file.png>] [--json]
+  builddog-extension shot <dir> --scenario <name> [--panel <id>] [--theme light|dark] [--width <px>] [--height <px>] [--out <file.png>] [--json]
+  builddog-extension add <part>... [--project <dir>] [--force]
+  builddog-extension keygen [--out <file>] [--force]
+  builddog-extension pack <extension-dir> [--out <dir>] [--force]
+  builddog-extension sign <extension-dir> --key <private-key.pem>
+  builddog-extension verify <extension-dir>
+
+sprintengine-extension is the same command under the name it had before
+BuildDog. It is deprecated, and it will be removed in the SDK's next major
+version: use builddog-extension.
 
 init creates an extension project in <dir> from a template: the extension, its
 build and dev-loop scripts, and the agent instructions that send whichever agent
@@ -318,7 +322,7 @@ function pack(args: string[]): void {
   if (signature) {
     const drift = moduleFileDigestIssuesSync(sourceDir, signature.files, { walk: 'pack' })
     if (drift.length > 0) {
-      fail(`Files changed after signing in ${sourceDir}; run \`sprintengine-extension sign\` again:`, drift)
+      fail(`Files changed after signing in ${sourceDir}; run \`builddog-extension sign\` again:`, drift)
     }
   }
 
@@ -351,7 +355,7 @@ function pack(args: string[]): void {
     },
   })
   for (const name of skipped) console.warn(`Skipped ${name}: never packed into an extension.`)
-  const signedNote = signature ? 'signed' : 'UNSIGNED — run `sprintengine-extension sign` before distributing'
+  const signedNote = signature ? 'signed' : 'UNSIGNED — run `builddog-extension sign` before distributing'
   console.log(`Packed ${manifest.id} ${manifest.version} (${signedNote}) to ${outDir}`)
 }
 
@@ -363,7 +367,7 @@ function signCommand(args: string[]): void {
   })
   const extensionDir = positionals[0]
   if (!extensionDir) fail(`sign requires an extension folder.\n\n${USAGE}`)
-  if (!values.key) fail('sign requires --key <private-key.pem> (create one with `sprintengine-extension keygen`).')
+  if (!values.key) fail('sign requires --key <private-key.pem> (create one with `builddog-extension keygen`).')
   const keyPath = resolve(expandHome(values.key))
   if (!existsSync(keyPath)) fail(`Signing key not found: ${keyPath}`)
 
@@ -398,9 +402,7 @@ function verifyCommand(args: string[]): void {
   const { manifest } = readManifest(root)
   const signature = readSignature(root)
   if (!signature) {
-    fail(
-      `${manifest.id} is unsigned. The app will show it as 'unsigned'; sign it with \`sprintengine-extension sign\`.`,
-    )
+    fail(`${manifest.id} is unsigned. The app will show it as 'unsigned'; sign it with \`builddog-extension sign\`.`)
   }
   const { valid, fingerprint } = verifyExtensionSignature(signature)
   if (!valid) {
@@ -413,7 +415,7 @@ function verifyCommand(args: string[]): void {
   if (drift.length > 0) {
     fail(
       `${manifest.id} does not match the file digests extension.sig signs (changed after signing?). ` +
-        'The app will refuse it as tampered. Sign it again with `sprintengine-extension sign`.',
+        'The app will refuse it as tampered. Sign it again with `builddog-extension sign`.',
       drift,
     )
   }

@@ -10,7 +10,7 @@ import { offerGatewayTools } from './automation/offer-gateway-tools'
 
 // The desktop's shell as a client of its own server: it offers the toolsets
 // only a screen can serve (the browser pane, and the canvas from phase 5's
-// second move) through the same `@sprintengine/agent-sdk` any app uses, over
+// second move) through the same `@builddog/agent-sdk` any app uses, over
 // a port main holds both ends of, which is what makes it the shell. The
 // handlers still run here in main, against the pane and the canvas worker;
 // only the way a call reaches them changes.

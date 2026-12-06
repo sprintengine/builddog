@@ -10,7 +10,7 @@ import { STUDIO_MAX_CLIENT_FRAME_BYTES } from "../../../../packages/studio-proto
 // The phone's own rules for what it sends a chat and how it reads the answer:
 // what a message may hold, how the person's line breaks go, and how a send
 // held by the desktop is known once it has gone into the chat. The shapes are
-// the contract's (`@sprintengine/conversation-protocol`); the rules are the
+// the contract's (`@builddog/conversation-protocol`); the rules are the
 // phone's.
 
 /** A key as long as any a request names, for measuring one before it is made. */

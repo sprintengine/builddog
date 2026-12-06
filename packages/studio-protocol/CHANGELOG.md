@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Changed (discovery)
+
+- `parseStudioServerDiscovery` accepts the product `builddog` as well as
+  `sprintengine-studio`, and keeps the one that it read
+  (`STUDIO_SERVER_PRODUCTS`). `studioServerDiscovery` still writes
+  `sprintengine-studio`, because a client older than this accepts only that
+  value.
+
+### Changed (the package's name)
+
+- The package is published as `@builddog/studio-protocol`. Before BuildDog it was
+  named `@sprintengine/studio-protocol`, a name it was never published under, so
+  nothing outside this repository depended on it. Change the dependency in
+  `package.json` and every import; nothing else changes. The other BuildDog
+  packages that it depends on are named under `@builddog` too.
+
 ### Removed (the area skills)
 
 - `areaSkills.get`, `areaSkills.setEnabled`, `areaSkills.dismiss` and the

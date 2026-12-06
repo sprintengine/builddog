@@ -8,7 +8,7 @@ type Issue = { path: string; message: string }
  * will use it, so an author hears about a skill folder with no SKILL.md, or a
  * provider that takes a built-in's id, before anything is copied. The skill
  * folder checks are the SDK's (skill-folders.ts), which
- * `sprintengine-extension validate` runs too.
+ * `builddog-extension validate` runs too.
  */
 export async function agentContributionIssues(
   extension: Pick<ExtensionManifest, 'contributes'>,

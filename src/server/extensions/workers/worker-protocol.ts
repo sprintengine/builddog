@@ -103,7 +103,7 @@ export type WorkerInitMessage = {
   events: string[]
   /**
    * The SDK package of the Studio running it, for a worker whose source
-   * imports `@sprintengine/extension-sdk` and does not carry it (source-hooks.ts).
+   * imports `@builddog/extension-sdk` and does not carry it (source-hooks.ts).
    */
   sdkRoot?: string
 }

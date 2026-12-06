@@ -1,6 +1,6 @@
-// The states `sprintengine-extension check` renders the counter in.
+// The states `builddog-extension check` renders the counter in.
 
-import { defineCheck } from '@sprintengine/extension-sdk/testing'
+import { defineCheck } from '@builddog/extension-sdk/testing'
 
 export default defineCheck({
   fresh: {},

@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ExtensionMountContext } from '@builddog/extension-sdk'
 
 const NOTES_KEY = 'notes'
 const SAVE_DELAY_MS = 400
@@ -22,12 +22,12 @@ const STYLES = `
 // (`settings.get`, `settings.set`, permission `settings:own`), kept across
 // restarts and readable by a worker. For data per workspace, or anything
 // large, use `storage.*` (permission `storage:own`).
-export async function loadNotes(studio: ExtensionMountStudio): Promise<string> {
+export async function loadNotes(studio: ExtensionMountContext): Promise<string> {
   const saved = await studio.host.call('settings.get', {})
   return typeof saved[NOTES_KEY] === 'string' ? saved[NOTES_KEY] : ''
 }
 
-export async function saveNotes(studio: ExtensionMountStudio, text: string): Promise<void> {
+export async function saveNotes(studio: ExtensionMountContext, text: string): Promise<void> {
   await studio.host.call('settings.set', { key: NOTES_KEY, value: text })
 }
 

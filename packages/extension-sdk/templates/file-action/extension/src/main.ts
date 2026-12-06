@@ -3,7 +3,7 @@ import {
   type ExtensionCommandContext,
   type MainHost,
   type ModuleMethodParsed,
-} from '@sprintengine/extension-sdk'
+} from '@builddog/extension-sdk'
 
 // extension.json declares the command "Add to Backlog" and puts it in the
 // Files tree's menu (`contributes.menus`, where "file"). The command has no

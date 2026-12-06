@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { mountPanel } from '@sprintengine/extension-sdk/testing'
+import { mountPanel } from '@builddog/extension-sdk/testing'
 
 import * as panel from '../extension/src/panel'
 import { manifest } from './manifest'

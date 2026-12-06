@@ -13,7 +13,7 @@ const {
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/sendRules.js");
 
 // The phone's own rules for what it sends a chat. What a frame is and how one
-// is read is the contract's (`@sprintengine/conversation-protocol`), tested there.
+// is read is the contract's (`@builddog/conversation-protocol`), tested there.
 
 test("sends are measured against the protocol's own message and request limits", () => {
   const send = (message) => ({ kind: "send", message, uploadIds: [] });

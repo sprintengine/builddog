@@ -2,7 +2,7 @@
 //
 // The validator lives in the published SDK
 // (packages/extension-sdk/src/extension-manifest.ts) so the app and the
-// `sprintengine-extension` CLI read a manifest the same way; this module
+// `builddog-extension` CLI read a manifest the same way; this module
 // re-exports it for app code, and derives the `CapabilityManifest` the module
 // kernel, the enablement resolver and Settings list every module by.
 

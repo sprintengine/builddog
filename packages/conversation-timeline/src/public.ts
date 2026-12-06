@@ -1,4 +1,4 @@
-// `@sprintengine/conversation-timeline`: a Studio conversation as rows, with no
+// `@builddog/conversation-timeline`: a Studio conversation as rows, with no
 // React, DOM or Electron in it (phase 9 spec, 5.1). The projection folds a
 // conversation's events into entries (turns, tool steps, agents, decisions),
 // the timeline groups them into the rows a view draws, and the follower keeps

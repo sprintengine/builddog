@@ -1,4 +1,4 @@
-// `@sprintengine/extension-sdk/components/jsx-runtime`: the JSX runtime a
+// `@builddog/extension-sdk/components/jsx-runtime`: the JSX runtime a
 // components panel's `.tsx` compiles against (`jsxImportSource`). In Studio
 // both specifiers name one module; here they share the same elements.
 

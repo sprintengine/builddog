@@ -1,17 +1,17 @@
 # Troubleshooting
 
-Start with `npm run check` and `npx sprintengine-extension validate extension
+Start with `npm run check` and `npx --no-install builddog-extension validate extension
 --json`: most problems show up there first, with the validator BuildDog itself
 runs, each at its path in extension.json or at a file and line. With `npm run
 dev` running, read its `check`, `log` and `status` lines (the `dev-loop`
-topic); `npx sprintengine-extension dev logs extension` prints what BuildDog
+topic); `npx --no-install builddog-extension dev logs extension` prints what BuildDog
 kept of them.
 
 ## BuildDog does not load the extension
 
 | Check | Fix |
 | --- | --- |
-| Is the folder registered? `npx sprintengine-extension dev list` | `npm run dev`, or `npx sprintengine-extension dev load extension` |
+| Is the folder registered? `npx --no-install builddog-extension dev list` | `npm run dev`, or `npx --no-install builddog-extension dev load extension` |
 | `dev` fails `studio_unavailable` | Start BuildDog on this machine; for another profile, pass `--data-dir <its data folder>` |
 | `dev` fails `extension_invalid` | `data.issues` names each problem; `validate` prints the same |
 | `dev list` shows the folder with an `error` | Its extension.json does not load; or another development folder already holds that id: remove one of them |
@@ -47,7 +47,7 @@ kept of them.
 | `is larger than 1 MiB` | A transpiled file is at most 1 MiB; split it. A surface loads at most 500 modules |
 | `h is not defined` | JSX calls `h()` and `Fragment`: import them from a file of your own |
 | The worker fails on an `enum`, a `namespace` or a parameter property ("not supported in strip-only mode") | Node strips types only, and those need code; use a union, an object or a plain field instead |
-| Cannot find module '…' from the worker | Only Node's own modules, the extension's own files and `@sprintengine/extension-sdk` are there once packed: copy or bundle anything else into the extension |
+| Cannot find module '…' from the worker | Only Node's own modules, the extension's own files and `@builddog/extension-sdk` are there once packed: copy or bundle anything else into the extension |
 | A command does nothing | It has no `action`, and the worker has no `operate` method of its name |
 | MCP tool rejected at registration | Declare it in `contributes.mcpTools` and `tools:contribute`; or a name another extension already holds |
 | MCP tool answers "extension disabled" | Turn the extension on |
@@ -81,6 +81,7 @@ kept of them.
 | `check`: a surface "must export mount" | Export `mount(root, studio)` from the entry, by that name |
 | `check`: the worker did not activate | The error is at its file and line; `activate` must finish within the check's 15 seconds |
 | `check`: a method, tool or hook is missing from what the worker registered | Register a command's method with `registerMethods` (access `operate`, the command's id), a declared tool with `registerMcpTools`, a hook with `registerHooks` |
+| `npx --no-install builddog-extension` stops with "npx canceled due to missing packages" | The project's SDK is older than the BuildDog name and has only the old command: run `npx --no-install sprintengine-extension`, or move the project to `@builddog/extension-sdk` (the `start` topic). Keep `--no-install`: without it, npx fetches a package of that name from the registry and runs it |
 | `test`: `not_found` | No `*.test.ts` (or `.mts`, `.js`, `.mjs`) outside `node_modules`, `dist` and dotted folders |
 | `shot`: `shot_failed` | It needs the desktop app running; a surface that never calls `ready()` is pictured after eight seconds with `settled: false` |
 

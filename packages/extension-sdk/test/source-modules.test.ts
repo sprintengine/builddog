@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
+  COMPONENTS_MODULE,
   buildSurfaceModules,
   formatSourceProblem,
   moduleCandidatePaths,
@@ -52,6 +53,36 @@ test('the entry loads last, after what it imports, each import its module’s to
   assert.match(graph.modules[2]!.code, new RegExp(`from '${graph.token}1'`))
   assert.match(graph.modules[2]!.code, new RegExp(`from '${graph.token}0'`))
   assert.match(graph.token, /^se-module-[0-9a-f]{16}-$/u)
+})
+
+test('a components panel imports the components module under the SDK’s name or its old one, and both are the one module provided', () => {
+  const graph = buildSurfaceModules(
+    'src/panel.tsx',
+    files({
+      'src/panel.tsx':
+        "import { Text } from '@builddog/extension-sdk/components'\nimport { label } from './label'\nexport default () => <Text>{label}</Text>\n",
+      'src/label.ts':
+        "import { read } from '@sprintengine/extension-sdk/components'\nexport const label = String(read)\n",
+    }),
+    { jsx: 'components' },
+  )
+  assert.ok(graph.ok, JSON.stringify(graph))
+  assert.deepEqual(
+    graph.modules.map((module) => module.path),
+    [COMPONENTS_MODULE, 'src/label.ts', 'src/panel.tsx'],
+  )
+  for (const module of graph.modules.slice(1)) {
+    assert.match(module.code, new RegExp(`from '${graph.token}0'`))
+    assert.doesNotMatch(module.code, /extension-sdk/u)
+  }
+  for (const name of ['@builddog/extension-sdk', '@sprintengine/extension-sdk']) {
+    const refused = buildSurfaceModules(
+      'src/panel.ts',
+      files({ 'src/panel.ts': `import { Text } from '${name}/components'\nexport const mount = () => Text\n` }),
+    )
+    assert.ok(!refused.ok)
+    assert.match(refused.problem.message, /only a components panel/u)
+  }
 })
 
 test('the same sources build the same document', () => {

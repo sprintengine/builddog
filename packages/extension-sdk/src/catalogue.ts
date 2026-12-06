@@ -14,8 +14,8 @@
 import {
   EXTENSION_MANIFEST_SINCE,
   EXTENSION_TIERS,
-  STUDIO_EXTENSION_VERSION,
-  compareStudioVersions,
+  BUILDDOG_EXTENSION_VERSION,
+  compareBuildDogVersions,
   isReservedExtensionId,
   isReservedExtensionPublisher,
   isSafeExtensionPath,
@@ -157,7 +157,7 @@ const RELEASE_NODE: ObjectNode = {
     ),
     contentHash: field(
       { kind: 'string', max: 64, pattern: SHA256_RE, patternMessage: 'must be a lowercase SHA-256 hex digest.' },
-      'The content identity of the extension’s installed files, as BuildDog computes it at install (`sprintengine-extension release-entry` prints it). BuildDog refuses bytes that differ.',
+      'The content identity of the extension’s installed files, as BuildDog computes it at install (`builddog-extension release-entry` prints it). BuildDog refuses bytes that differ.',
       { required: true },
     ),
     tier: field({ kind: 'string', max: 16, enum: EXTENSION_TIERS }, 'The manifest’s `tier`.', {
@@ -431,11 +431,11 @@ export function readCatalogue(
  */
 export function selectCatalogueRelease(
   releases: readonly CatalogueRelease[],
-  studioVersion: string = STUDIO_EXTENSION_VERSION,
+  studioVersion: string = BUILDDOG_EXTENSION_VERSION,
 ): { release: CatalogueRelease; installable: boolean } | null {
-  const installable = releases.find((release) => compareStudioVersions(release.minimumStudio, studioVersion) <= 0)
+  const installable = releases.find((release) => compareBuildDogVersions(release.minimumStudio, studioVersion) <= 0)
   if (installable) return { release: installable, installable: true }
-  const least = [...releases].sort((a, b) => compareStudioVersions(a.minimumStudio, b.minimumStudio))[0]
+  const least = [...releases].sort((a, b) => compareBuildDogVersions(a.minimumStudio, b.minimumStudio))[0]
   return least ? { release: least, installable: false } : null
 }
 

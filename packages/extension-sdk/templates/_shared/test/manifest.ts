@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs'
 
-import { validateExtensionManifest, type ExtensionManifest } from '@sprintengine/extension-sdk'
+import { validateExtensionManifest, type ExtensionManifest } from '@builddog/extension-sdk'
 
 const raw: unknown = JSON.parse(readFileSync(new URL('../extension/extension.json', import.meta.url), 'utf8'))
 const result = validateExtensionManifest(raw, { authoring: true })

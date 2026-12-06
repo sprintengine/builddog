@@ -13,7 +13,7 @@ import { useThirdPartyExtensions } from './useThirdPartyExtensions'
 
 // A development folder registered from outside the window (`sprintengine-
 // extension dev load`, or an agent's `extension.dev.load`), or an extension
-// installed from there (`sprintengine-extension install`, an agent's
+// installed from there (`builddog-extension install`, an agent's
 // `extension.install`: `reviewAsked`), runs nothing until the person approves
 // it, and only the person can: nothing over Studio's socket approves one. So
 // the window asks as soon as one waits: the same review Settings ▸ Extensions

@@ -1,6 +1,6 @@
 // An extension's files at one git commit: fetched without a checkout, and
 // written out folder by folder from the commit's own blobs. Studio installs
-// from what this writes, and `sprintengine-extension release-entry` hashes
+// from what this writes, and `builddog-extension release-entry` hashes
 // what it writes, so the content hash a catalogue lists is the one Studio
 // computes. Runs system git with arguments only (credential helpers and SSH
 // keys work as they do for the person), and never runs a hook: the

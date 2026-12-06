@@ -3,7 +3,7 @@
 // scaffold the project there, on the Studio's machine (`extensionScaffold.*`).
 //
 // The project is written by the SDK's own scaffolder — the one
-// `sprintengine-extension init` runs — from the templates the app ships beside
+// `builddog-extension init` runs — from the templates the app ships beside
 // itself (`sdk-templates` in package.json `build.extraResources`), so a project
 // made here and one made on the command line are the same project. The
 // extension guide ships beside them (`sdk-guide`), for the `extension.*` tools
@@ -53,7 +53,7 @@ import { defaultUserModuleRoot } from './modules/user-module-registry'
 export const SCAFFOLD_SDK_VERSION: string = sdkPackage.version
 
 /** npm's name for this version's tarball, as scripts/pack-extension-sdk.mjs packs it. */
-export const SCAFFOLD_SDK_TARBALL = `sprintengine-extension-sdk-${SCAFFOLD_SDK_VERSION}.tgz`
+export const SCAFFOLD_SDK_TARBALL = `builddog-extension-sdk-${SCAFFOLD_SDK_VERSION}.tgz`
 
 // An IDEA.md longer than this is not a brief.
 const MAX_IDEA_CHARS = 20_000

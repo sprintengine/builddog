@@ -218,3 +218,16 @@ test('a discovery file is written in the shape a client reads back', () => {
   assert.deepEqual(parseStudioServerDiscovery(JSON.parse(JSON.stringify(written))), written)
   assert.equal(parseStudioServerDiscovery({ ...written, framing: 'websocket' }), null)
 })
+
+test('a discovery file is written as sprintengine-studio, and read under that product or BuildDog’s', () => {
+  const written = studioServerDiscovery({
+    socketPath: '/Users/dev/Library/Application Support/BuildDog/run/studio.sock',
+    transport: 'unix-socket',
+    pid: 4242,
+    version: '0.9.0',
+    startedAt: '2026-10-01T00:00:00.000Z',
+  })
+  assert.equal(written.product, 'sprintengine-studio', 'older clients accept only this product')
+  assert.deepEqual(parseStudioServerDiscovery({ ...written, product: 'builddog' }), { ...written, product: 'builddog' })
+  assert.equal(parseStudioServerDiscovery({ ...written, product: 'another-app' }), null)
+})

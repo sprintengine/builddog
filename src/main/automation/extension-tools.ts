@@ -163,7 +163,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           description:
             'Parts to add on top of the template: main (the worker, Node code that BuildDog runs for it), mcp (MCP tools ' +
             'from it), settings (a Settings section), door (a page of its own). The same as running ' +
-            '`npx sprintengine-extension add <part>` in the project later.',
+            '`npx --no-install builddog-extension add <part>` in the project later.',
         },
       },
       required: ['name'],
@@ -240,7 +240,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
   const guide: McpToolRegistration = {
     name: EXTENSION_GUIDE_TOOL,
     description:
-      'Read the guide to building BuildDog extensions with @sprintengine/extension-sdk, one topic at a ' +
+      'Read the guide to building BuildDog extensions with @builddog/extension-sdk, one topic at a ' +
       'time: how to start and the dev loop with no build step (start, dev-loop), which API adds which surface (surfaces), the ' +
       'manifest, permissions, the rules that bite, the renderer and main host APIs, chats, brokers, the UI kit, ' +
       'troubleshooting a module BuildDog will not list, approve or run, and publishing. Before you build or change ' +
@@ -267,7 +267,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
               text: JSON.stringify(
                 {
                   topics: topicIndex(),
-                  note: 'Read `start` first. extension.create makes a new project. The same topics ship in an extension project as node_modules/@sprintengine/extension-sdk/guide/<topic>.md.',
+                  note: 'Read `start` first. extension.create makes a new project. The same topics ship in an extension project as node_modules/@builddog/extension-sdk/guide/<topic>.md.',
                 },
                 null,
                 2,

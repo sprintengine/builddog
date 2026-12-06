@@ -3,19 +3,23 @@
 // host, and each surface mounted with the fake frame studio.
 
 import {
+  compareStudioVersions,
   getModuleStorage,
   validateExtensionManifest,
   type ExtensionManifest,
+  type ExtensionMountStudio,
   type ExtensionSurface,
   type ExtensionUiEntry,
   type ExtensionWorkerEntry,
-} from '@sprintengine/extension-sdk'
+} from '@builddog/extension-sdk'
 import {
+  createFakeFrameHost,
   createFakeFrameStudio,
   createFakeMainHost,
+  type FakeFrameHost,
   type FakeFrameStudio,
   type FakeMainHost,
-} from '@sprintengine/extension-sdk/testing'
+} from '@builddog/extension-sdk/testing'
 
 import raw from '../extension/extension.json'
 import * as door from '../extension/src/door'
@@ -38,7 +42,7 @@ export async function exerciseExtension(root: HTMLElement): Promise<string> {
   const refreshed = await main.methods.operate('forecast.refresh', { where: 'palette', workspaceId: 'ws-app' })
   const forecast = await main.tools.call('weather_deck_forecast', { city: 'Galway' })
 
-  const frame: FakeFrameStudio = createFakeFrameStudio({ manifest, main })
+  const frame: FakeFrameHost = createFakeFrameHost({ manifest, main })
   const surfaces: Array<[ExtensionUiEntry, ExtensionSurface]> = [
     [probe, { point: 'panels', id: 'probe', workspaceId: 'ws-app' }],
     [door, { point: 'doors', id: 'deck' }],
@@ -58,3 +62,12 @@ export async function exerciseExtension(root: HTMLElement): Promise<string> {
     String(main.undeclared.length + frame.undeclared.length),
   ].join(' ')
 }
+
+// A project written before the SDK took the BuildDog name still compiles: the
+// exports that carried the old name are kept as deprecated aliases.
+export const legacyNames: [typeof createFakeFrameStudio, FakeFrameStudio | null, ExtensionMountStudio | null, number] = [
+  createFakeFrameStudio,
+  null,
+  null,
+  compareStudioVersions('1.0.0', '1.0.0'),
+]

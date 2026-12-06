@@ -3,7 +3,7 @@
 // The timeline is a dependency of this package, not a copy of it. In this
 // repository `src/timeline.ts` re-exports the timeline's source by path; the
 // build stages the sources with that one file replaced by a re-export of
-// `@sprintengine/conversation-timeline`, and compiles the staged tree against
+// `@builddog/conversation-timeline`, and compiles the staged tree against
 // the timeline package's own declarations, so the tarball names its dependency.
 // React is a peer, read from this repository's own types.
 import { execFileSync } from 'node:child_process'
@@ -26,7 +26,7 @@ try {
     recursive: true,
     filter: (source) => !source.endsWith('.test.ts') && !source.endsWith('.test.tsx'),
   })
-  writeFileSync(join(stage, 'src', 'timeline.ts'), "export * from '@sprintengine/conversation-timeline'\n")
+  writeFileSync(join(stage, 'src', 'timeline.ts'), "export * from '@builddog/conversation-timeline'\n")
   for (const [directory, module, type] of [
     ['esm', 'ES2022', 'module'],
     ['cjs', 'CommonJS', 'commonjs'],
@@ -50,10 +50,10 @@ try {
           types: [],
           typeRoots: [join(packagesDir, '..', 'node_modules', '@types')],
           paths: {
-            '@sprintengine/conversation-timeline': [
+            '@builddog/conversation-timeline': [
               join(packagesDir, 'conversation-timeline', 'dist', directory, 'public.d.ts'),
             ],
-            '@sprintengine/conversation-protocol': [
+            '@builddog/conversation-protocol': [
               join(packagesDir, 'conversation-protocol', 'dist', directory, 'public.d.ts'),
             ],
             react: [join(packagesDir, '..', 'node_modules', '@types', 'react')],

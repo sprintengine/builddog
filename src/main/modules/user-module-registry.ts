@@ -555,7 +555,7 @@ export async function installModuleFolder(
         rejected: { path: manifestPath, issues },
         message:
           `Extension "${extension.id}" has files an extension cannot ship. Install the folder ` +
-          '`sprintengine-extension pack` writes, which leaves out node_modules, .git and key files.',
+          '`builddog-extension pack` writes, which leaves out node_modules, .git and key files.',
       }
     }
     await rm(destination, { recursive: true, force: true })

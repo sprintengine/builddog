@@ -9,7 +9,7 @@ import { isStudioGatewayMutation } from './studio-gateway-tools'
 
 // The desktop's gateway tools offered as a client toolset: today's
 // registrations, unchanged, turned into tool definitions for
-// `@sprintengine/agent-sdk`. A call rebuilds the connection context each
+// `@builddog/agent-sdk`. A call rebuilds the connection context each
 // handler reads from the call's own context, so `createBrowserTools(...)` and
 // `createCanvasTools(...)` run exactly as they did when the gateway called
 // them in process.

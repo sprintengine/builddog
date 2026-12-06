@@ -2,7 +2,7 @@
 // them when they approve it.
 //
 // The vocabulary is the SDK's (packages/extension-sdk/src/permissions.ts), so
-// the app and the `sprintengine-extension` CLI validate a manifest the same
+// the app and the `builddog-extension` CLI validate a manifest the same
 // way. Studio checks every call an extension makes into it against what the
 // person approved and against what whoever set the call off may do
 // (main/module-host/extension-host-gate.ts). A `ui` extension's code runs
@@ -219,6 +219,6 @@ export function partitionCapabilityAccess(permissions: readonly string[]): {
 }
 
 // The bundle permissions validator lives in the published SDK so the app and
-// the `sprintengine-extension` CLI validate manifests identically; re-exported
+// the `builddog-extension` CLI validate manifests identically; re-exported
 // here for app code.
 export { validateCapabilityPermissions } from '../../../packages/extension-sdk/src/manifest-validate'

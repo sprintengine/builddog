@@ -1,4 +1,4 @@
-# @sprintengine/conversation-view
+# @builddog/conversation-view
 
 A BuildDog conversation, read-only, as a React component your app
 renders over its own BuildDog connection.
@@ -15,8 +15,8 @@ and this component is for apps that already hold a connection.
 ## Use
 
 ```tsx
-import { connect } from '@sprintengine/agent-sdk'
-import { ConversationView } from '@sprintengine/conversation-view'
+import { connect } from '@builddog/agent-sdk'
+import { ConversationView } from '@builddog/conversation-view'
 
 const client = await connect({ transport, client: { name: 'My dashboard' }, auth: { token } })
 
@@ -60,4 +60,4 @@ tokens; it loads none.
 
 0.x: the props may change between minor versions, and the changelog says
 when. React 19 is a peer dependency. The rows come from
-`@sprintengine/conversation-timeline`, which is installed with it.
+`@builddog/conversation-timeline`, which is installed with it.

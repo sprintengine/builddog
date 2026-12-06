@@ -718,7 +718,7 @@ chat; a retry however many commands later is still recognised.
 
 ### The protocol
 
-`@sprintengine/conversation-protocol` (`packages/conversation-protocol`) is the
+`@builddog/conversation-protocol` (`packages/conversation-protocol`) is the
 one contract every follower of a conversation speaks (owner ruling
 2026-10-01): the BuildDog protocol, the module SDK's conversation service, and the
 desktop's own chat view, which imports its event types from it through

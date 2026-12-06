@@ -20,17 +20,28 @@ Code comes in two kinds, and each is optional:
   something needs it (or kept running, with `background: true`), and serves
   the extension's commands, methods, hooks and MCP tools.
 
-The contract is `@sprintengine/extension-sdk` and nothing else; an extension
+The contract is `@builddog/extension-sdk` and nothing else; an extension
 never imports BuildDog's source. The SDK's type declarations
-(`node_modules/@sprintengine/extension-sdk/dist/*.d.ts`) are the authority on
+(`node_modules/@builddog/extension-sdk/dist/*.d.ts`) are the authority on
 every signature; its README is the long-form guide. This guide is the working
 method and what the types do not say. BuildDog serves it to agents with the
 `extension.guide` tool, one topic at a time; the same files are in
-`node_modules/@sprintengine/extension-sdk/guide/`.
+`node_modules/@builddog/extension-sdk/guide/`.
+
+In a project, run the CLI as `npx --no-install builddog-extension …`. With
+`--no-install`, npx runs only the project's own copy, and a missing one fails
+instead of being fetched from the registry. `init` runs before there is a
+project, so it names the package to fetch instead:
+`npx -p @builddog/extension-sdk builddog-extension init …`. A project made before the SDK took the
+BuildDog name depends on `@sprintengine/extension-sdk`, and its CLI is
+`sprintengine-extension`: run `npx --no-install sprintengine-extension …`
+there, or move the project to `@builddog/extension-sdk` by changing the
+dependency and its imports and running `npm install`. BuildDog loads an
+extension that imports either name.
 
 ## The project
 
-`extension.create` (or `npx sprintengine-extension init`) makes a project like
+`extension.create` (or `npx -p @builddog/extension-sdk builddog-extension init`) makes a project like
 this:
 
 ```
@@ -60,7 +71,7 @@ Every `entry` and `main` in extension.json names a source file under
 4. Pick the smallest surface and the lowest tier that do the job (the
    `surfaces` topic) and change the template toward it. Delete what the idea
    does not need. A part the template lacks is one command:
-   `npx sprintengine-extension add main|mcp|settings|door` adds its files and
+   `npx --no-install builddog-extension add main|mcp|settings|door` adds its files and
    test, merges its contributions and permissions into extension.json, raises
    `tier` when it needs to, and wires it in. For a panel, choose
    `"ui": "components"` (the `components` topic): BuildDog draws it with its
@@ -72,7 +83,7 @@ Every `entry` and `main` in extension.json names a source file under
 ## The loop
 
 ```sh
-npm run dev     # sprintengine-extension dev watch extension --check --shot extension/.sprintengine/shots
+npm run dev     # builddog-extension dev watch extension --check --shot extension/.sprintengine/shots
 ```
 
 `npm run dev` registers `extension/` with the BuildDog running on this machine as
@@ -112,7 +123,7 @@ whether it is approved, and why it is not running when it is not. Say what the
 person should click and what they should see: the PNG shows you a surface, but
 only they can try it in BuildDog's window.
 
-Without `npm run dev`: `npx sprintengine-extension dev load extension` once
+Without `npm run dev`: `npx --no-install builddog-extension dev load extension` once
 does the same registration, and the folder stays loaded (and reloads on save)
 until `dev unload`.
 
@@ -132,30 +143,30 @@ lists each code and what to do about it.
   with the file and line: copy the package's ESM files into the extension, or
   bundle it yourself and import the bundle. `import type` from the SDK is
   fine; types are removed. A components panel also imports
-  `@sprintengine/extension-sdk/components`, which BuildDog provides, and no
+  `@builddog/extension-sdk/components`, which BuildDog provides, and no
   other package.
 - JSX is the classic form: `<b>x</b>` calls `h('b', null, 'x')` and `<>` is
   `Fragment`. Import both from a file of your own; nothing supplies them.
 - The worker runs in Node with its types stripped (Node's own transpiler): no
   `enum`, no `namespace`, no parameter properties, no JSX. Relative imports may leave out the
-  extension. `@sprintengine/extension-sdk` resolves from the extension's own
+  extension. `@builddog/extension-sdk` resolves from the extension's own
   `node_modules` if it has one, else from the SDK of the BuildDog running it.
 - Nothing type-checks at load: `npm run typecheck` (part of `npm run check`)
   is the only type check.
 
 ## Testing without BuildDog
 
-`@sprintengine/extension-sdk/testing` has fake hosts that keep the host's rules:
+`@builddog/extension-sdk/testing` has fake hosts that keep the host's rules:
 the permissions every call needs (from the same table BuildDog's gate reads),
 storage's key and size limits, chat ownership, and the MCP tools extension.json
 declares. Write tests in `test/*.test.ts` with `node:test`; `npm test`
-(`sprintengine-extension test`) runs them with `node --test`, loading
+(`builddog-extension test`) runs them with `node --test`, loading
 TypeScript the way BuildDog loads the extension:
 
 ```ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createFakeFrameStudio, createFakeMainHost } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameHost, createFakeMainHost } from '@builddog/extension-sdk/testing'
 import { manifest } from './manifest'
 import { activate } from '../extension/src/main'
 import { loadNotes } from '../extension/src/notes'
@@ -167,7 +178,7 @@ test('the worker and the panel', async () => {
   main.services.conversations.emitEvent(ref, { type: 'turn_completed' }) // what the agent would do
   assert.deepEqual(main.undeclared, [])                                   // nothing used undeclared
 
-  const frame = createFakeFrameStudio({ manifest, main }) // a surface in its frame
+  const frame = createFakeFrameHost({ manifest, main }) // a surface in its frame
   const studio = frame.studio({ point: 'panels', id: 'notes', workspaceId: 'ws-app' })
   assert.equal(await loadNotes(studio), '')
   await studio.host.call('files.read', { workspaceId: 'ws-app', path: 'a.md' }) // rejects: not declared
@@ -204,7 +215,7 @@ declared MCP tool must be among them.
 
 | Topic | Read it when |
 | --- | --- |
-| `dev-loop` | The `sprintengine-extension` commands: every flag, the `--json` answers, events, error and exit codes |
+| `dev-loop` | The `builddog-extension` commands: every flag, the `--json` answers, events, error and exit codes |
 | `surfaces` | Choosing what the extension adds to BuildDog, its tier, and which API does it |
 | `components` | A panel drawn with BuildDog's own controls (`"ui": "components"`): atoms, testing with `mountPanel`, check scenarios, the catalogue |
 | `manifest` | Writing `extension/extension.json` |

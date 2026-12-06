@@ -1,6 +1,6 @@
-// `@sprintengine/client-runtime`: what every Studio client runs, whatever it is
+// `@builddog/client-runtime`: what every Studio client runs, whatever it is
 // drawn with. The desktop window, a web page, a script through
-// `@sprintengine/agent-sdk` and the phone share it:
+// `@builddog/agent-sdk` and the phone share it:
 //
 // - `rpc/`: the client of the Studio protocol over any transport that carries
 //   whole frames, with its requests, streams, push topics and client tools;
@@ -12,7 +12,7 @@
 // Nothing here imports Node or touches a DOM: the build compiles it against
 // the globals in `portable/globals.d.ts` alone, which React Native, a browser
 // and Node all provide. The fold of a conversation's events into rows is
-// `@sprintengine/conversation-timeline`, held to the same rule.
+// `@builddog/conversation-timeline`, held to the same rule.
 export {
   negotiateChatCapabilities,
   studioOffers,

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameHost } from '@builddog/extension-sdk/testing'
 
 import { formatRemaining, readEndsAt, saveEndsAt, timerView } from '../extension/src/timer'
 import { manifest } from './manifest'
@@ -33,7 +33,7 @@ test('a running timer counts down, and one that ran out says so', () => {
 })
 
 test('a started timer survives a restart', async () => {
-  const frame = createFakeFrameStudio({ manifest })
+  const frame = createFakeFrameHost({ manifest })
   assert.equal(await readEndsAt(frame.studio(surface)), null)
   await saveEndsAt(frame.studio(surface), 1_700_000_000_000)
   assert.equal(await readEndsAt(frame.studio(surface)), 1_700_000_000_000)

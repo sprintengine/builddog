@@ -2,6 +2,66 @@
 
 ## 4.0.0-beta.1
 
+### Breaking: a new name
+
+- The package is `@builddog/extension-sdk`. It was `@sprintengine/extension-sdk`
+  before BuildDog, a name that it was never published under on npm. Change the
+  dependency in `package.json` and every import. The notes below this section
+  were written before the rename, and every `@sprintengine/extension-sdk` in
+  them is now `@builddog/extension-sdk`.
+- BuildDog keeps loading an extension that imports the old name. A worker
+  whose extension does not carry the SDK gets the app's copy under both names,
+  with their subpaths. A components panel may import
+  `@sprintengine/extension-sdk/components` or
+  `@builddog/extension-sdk/components`, and both are the one module that
+  BuildDog provides. `test` and `check` resolve the components module and
+  `/testing` to the SDK's own files under both names. In `check`, and in
+  `test` when it runs without the project's own Vitest, code that imports a
+  name that its project does not have installed gets the CLI's own copy of
+  the SDK, under either name, as a worker in BuildDog does. The `/source`
+  subpath is the exception, as it is in BuildDog. Under the project's own
+  Vitest, only `/components` and `/testing` are mapped under both names, so
+  any other import of the SDK resolves from the project's node_modules.
+- The CLI is `builddog-extension`. The package also installs
+  `sprintengine-extension`, the same file, which is deprecated and will be
+  removed in the next major version. A project that was made before this
+  release keeps its older SDK, which has only `sprintengine-extension`: run
+  that there, or move the project to the new package. New projects' npm
+  scripts call `builddog-extension`, and a scaffolded project vendors
+  `builddog-extension-sdk-<version>.tgz`.
+- The exports that carried the old product name have new names. Each old
+  name is kept as a deprecated alias until the next major version, so an
+  extension that uses it still compiles:
+
+  | Old name | New name |
+  | --- | --- |
+  | `createFakeFrameStudio` | `createFakeFrameHost` |
+  | `FakeFrameStudio` | `FakeFrameHost` |
+  | `FakeFrameStudioOptions` | `FakeFrameHostOptions` |
+  | `ExtensionMountStudio` | `ExtensionMountContext` |
+  | `compareStudioVersions` | `compareBuildDogVersions` |
+  | `STUDIO_EXTENSION_VERSION` | `BUILDDOG_EXTENSION_VERSION` |
+  | `SPRINTENGINE_FILE_DROP_MIME` | `FILE_DROP_MIME` |
+
+  The CLI's own `connectStudio`, `StudioTools` and `devStudioEvent` are now
+  `connectBuildDog`, `BuildDogTools` and `devBuildDogEvent`. No export path of
+  the package reaches them, so they have no alias.
+- `FILE_DROP_MIME` keeps the value `application/x-sprintengine-file-drop`,
+  because older apps read only that drag type, and `setFileDropData` writes
+  it. `hasFileDropData` and `readFileDropPayload` also accept
+  `application/x-builddog-file-drop` (both are in `FILE_DROP_MIME_TYPES`), so
+  that a later version can write the new type.
+- The commands that reach a running BuildDog read its discovery from
+  `builddog-mcp-info.json`, `sprintengine-studio-mcp-info.json` or
+  `automation-server-info.json`, whichever is newest, and from the BuildDog
+  name on a tie. BuildDog keeps writing the older names for older copies of
+  the SDK, and an older app writes only those.
+- Unchanged for now: `engines.studio` in extension.json and `minimumStudio`
+  in a catalogue keep their names until 5.0. So do the frame object's
+  methods (`studio.on`, `studio.runCommand`), the fake frame host's `studio()`
+  and `studioEvent()`, and the `studio` parameter that `mount` and `activate`
+  are handed.
+
 ### BuildDog's folder is `~/.builddog`
 
 - BuildDog keeps its folder in the home at `~/.builddog`, and its data folder

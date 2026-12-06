@@ -9,6 +9,7 @@ import { basename, dirname, join } from 'node:path'
 import { readAutomationSettings, writeAutomationSettings } from './automation-settings'
 import {
   AUTOMATION_SERVER_INFO_FILENAME,
+  BUILDDOG_MCP_SERVER_INFO_FILENAME,
   createAutomationService,
   resolveSocketPath,
   STUDIO_MCP_SERVER_INFO_FILENAME,
@@ -315,13 +316,20 @@ test('automation', async () => {
       const started = await initializing
       assert.equal(started.enabled, true)
       assert.equal(started.running, true)
+      assert.equal(existsSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)), true)
       assert.equal(existsSync(join(dir, STUDIO_MCP_SERVER_INFO_FILENAME)), true)
       assert.equal(existsSync(join(dir, AUTOMATION_SERVER_INFO_FILENAME)), true)
+      assert.equal(
+        readFileSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME), 'utf8'),
+        readFileSync(join(dir, STUDIO_MCP_SERVER_INFO_FILENAME), 'utf8'),
+        'both names carry the same discovery',
+      )
 
       const compatibilityDisable = await service.setEnabled(false)
       assert.equal(compatibilityDisable.enabled, true)
       assert.equal(compatibilityDisable.running, true, 'legacy toggle cannot disable the agent MCP contract')
       await service.shutdown()
+      assert.equal(existsSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)), false)
       assert.equal(existsSync(join(dir, STUDIO_MCP_SERVER_INFO_FILENAME)), false)
       assert.equal(existsSync(join(dir, AUTOMATION_SERVER_INFO_FILENAME)), false)
     } finally {
