@@ -62,7 +62,10 @@ export const EXTENSION_MANIFEST_SINCE = '0.13.0'
  * The newest `since` this Studio reads. An extension whose `engines.studio`
  * asks for more is refused by name rather than loaded half-understood.
  */
-export const STUDIO_EXTENSION_VERSION = EXTENSION_MANIFEST_SINCE
+export const BUILDDOG_EXTENSION_VERSION = EXTENSION_MANIFEST_SINCE
+
+/** @deprecated Use `BUILDDOG_EXTENSION_VERSION`. The old name is kept until the SDK's next major version. */
+export const STUDIO_EXTENSION_VERSION = BUILDDOG_EXTENSION_VERSION
 
 const V1 = EXTENSION_MANIFEST_SINCE
 
@@ -1471,7 +1474,7 @@ export type ExtensionManifestValidationOptions = {
   /**
    * Hold `engines.studio` to the newest `since` the manifest uses, as an
    * author's tools do. Studio itself checks only that it can read everything
-   * the manifest asks for (`STUDIO_EXTENSION_VERSION`).
+   * the manifest asks for (`BUILDDOG_EXTENSION_VERSION`).
    */
   authoring?: boolean
 }
@@ -1497,7 +1500,7 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
 })
 
 /** Compare two `x.y.z` versions. */
-export function compareStudioVersions(a: string, b: string): number {
+export function compareBuildDogVersions(a: string, b: string): number {
   const left = a.split('.').map(Number)
   const right = b.split('.').map(Number)
   for (let index = 0; index < 3; index += 1) {
@@ -1506,6 +1509,9 @@ export function compareStudioVersions(a: string, b: string): number {
   }
   return 0
 }
+
+/** @deprecated Use `compareBuildDogVersions`. The old name is kept until the SDK's next major version. */
+export const compareStudioVersions: typeof compareBuildDogVersions = compareBuildDogVersions
 
 /**
  * Permissions only a worker can use: no surface's frame has a way to a
@@ -1667,14 +1673,14 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
     issues.push({ path: 'contributes.mcpTools', message: 'needs the "tools:contribute" permission.' })
   }
   const engine = manifest.engines.studio.slice(2)
-  if (compareStudioVersions(engine, EXTENSION_MANIFEST_SINCE) < 0) {
+  if (compareBuildDogVersions(engine, EXTENSION_MANIFEST_SINCE) < 0) {
     issues.push({
       path: 'engines.studio',
       message: `must be at least >=${EXTENSION_MANIFEST_SINCE}, the first BuildDog that reads extension.json.`,
     })
   } else if (options.authoring) {
     const newest = newestSinceUsed(manifest)
-    if (compareStudioVersions(engine, newest) < 0) {
+    if (compareBuildDogVersions(engine, newest) < 0) {
       issues.push({
         path: 'engines.studio',
         message: `must be at least >=${newest}, the newest “since” of the fields it uses.`,
@@ -1774,7 +1780,7 @@ function newestSinceUsed(manifest: ExtensionManifest): string {
     for (const [key, field] of Object.entries(node.fields)) {
       const child = value[key]
       if (child === undefined || (Array.isArray(child) && child.length === 0)) continue
-      if (compareStudioVersions(field.since, newest) > 0) newest = field.since
+      if (compareBuildDogVersions(field.since, newest) > 0) newest = field.since
       const inner = field.node.kind === 'array' ? field.node.items : field.node
       if (inner.kind !== 'object') continue
       for (const item of Array.isArray(child) ? child : [child]) {
@@ -1834,16 +1840,16 @@ export function parseExtensionManifest(
 
 /**
  * Whether Studio can run an extension that asks for `engines.studio`: it reads
- * every field up to `STUDIO_EXTENSION_VERSION`.
+ * every field up to `BUILDDOG_EXTENSION_VERSION`.
  */
 export function studioReadsManifest(
   manifest: Pick<ExtensionManifest, 'engines'>,
 ): { ok: true } | { ok: false; message: string } {
   const wanted = manifest.engines.studio.slice(2)
-  if (compareStudioVersions(wanted, STUDIO_EXTENSION_VERSION) <= 0) return { ok: true }
+  if (compareBuildDogVersions(wanted, BUILDDOG_EXTENSION_VERSION) <= 0) return { ok: true }
   return {
     ok: false,
-    message: `It needs BuildDog ${wanted} or newer, and this BuildDog reads extensions written for ${STUDIO_EXTENSION_VERSION}.`,
+    message: `It needs BuildDog ${wanted} or newer, and this BuildDog reads extensions written for ${BUILDDOG_EXTENSION_VERSION}.`,
   }
 }
 

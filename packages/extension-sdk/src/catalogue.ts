@@ -14,8 +14,8 @@
 import {
   EXTENSION_MANIFEST_SINCE,
   EXTENSION_TIERS,
-  STUDIO_EXTENSION_VERSION,
-  compareStudioVersions,
+  BUILDDOG_EXTENSION_VERSION,
+  compareBuildDogVersions,
   isReservedExtensionId,
   isReservedExtensionPublisher,
   isSafeExtensionPath,
@@ -431,11 +431,11 @@ export function readCatalogue(
  */
 export function selectCatalogueRelease(
   releases: readonly CatalogueRelease[],
-  studioVersion: string = STUDIO_EXTENSION_VERSION,
+  studioVersion: string = BUILDDOG_EXTENSION_VERSION,
 ): { release: CatalogueRelease; installable: boolean } | null {
-  const installable = releases.find((release) => compareStudioVersions(release.minimumStudio, studioVersion) <= 0)
+  const installable = releases.find((release) => compareBuildDogVersions(release.minimumStudio, studioVersion) <= 0)
   if (installable) return { release: installable, installable: true }
-  const least = [...releases].sort((a, b) => compareStudioVersions(a.minimumStudio, b.minimumStudio))[0]
+  const least = [...releases].sort((a, b) => compareBuildDogVersions(a.minimumStudio, b.minimumStudio))[0]
   return least ? { release: least, installable: false } : null
 }
 

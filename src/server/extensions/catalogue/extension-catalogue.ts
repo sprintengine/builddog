@@ -1,6 +1,6 @@
 import {
-  STUDIO_EXTENSION_VERSION,
-  compareStudioVersions,
+  BUILDDOG_EXTENSION_VERSION,
+  compareBuildDogVersions,
   parseExtensionInstallKey,
   type ExtensionManifest,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
@@ -324,7 +324,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   const fetchJson = deps.fetchJson ?? fetchCatalogueJson
   const fetchBytes = deps.fetchBytes ?? fetchCatalogueBytes
   const now = deps.now ?? Date.now
-  const studioVersion = deps.studioVersion ?? STUDIO_EXTENSION_VERSION
+  const studioVersion = deps.studioVersion ?? BUILDDOG_EXTENSION_VERSION
   const errors = new Map<CatalogueId, string>()
   /** Why each catalogue refused whole was refused, kept with its kind for an install by key. */
   const refusals = new Map<CatalogueId, CatalogueRefusal>()
@@ -988,7 +988,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
           const version = RELEASE_TAG.exec(tag)?.[1]
           return version ? [{ tag, version }] : []
         })
-        .sort((a, b) => compareStudioVersions(b.version, a.version))[0]
+        .sort((a, b) => compareBuildDogVersions(b.version, a.version))[0]
       return at(newest ? `refs/tags/${newest.tag}` : 'HEAD')
     }
     const named = asked.startsWith('refs/heads/')
@@ -1082,7 +1082,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const entry = findEntry(catalogue, key)
     const chosen = entry ? selectCatalogueRelease(entry.releases, studioVersion) : null
     if (!entry || !chosen?.installable) return null
-    if (compareStudioVersions(chosen.release.version, installedVersion) <= 0) return null
+    if (compareBuildDogVersions(chosen.release.version, installedVersion) <= 0) return null
     if (findKilled(killList.current(), key, chosen.release.version)) return null
     return { record, entry, release: chosen.release, catalogue }
   }
@@ -1097,7 +1097,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (record?.origin.kind !== 'catalogue' || !isKnownCatalogue(record.origin.catalogue)) return null
     const entry = findEntry(record.origin.catalogue, key)
     const chosen = entry ? selectCatalogueRelease(entry.releases, studioVersion) : null
-    if (!chosen?.installable || compareStudioVersions(chosen.release.version, installedVersion) <= 0) return null
+    if (!chosen?.installable || compareBuildDogVersions(chosen.release.version, installedVersion) <= 0) return null
     const killed = findKilled(killList.current(), key, chosen.release.version)
     return killed ? { version: chosen.release.version, reason: killed.reason } : null
   }

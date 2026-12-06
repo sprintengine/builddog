@@ -11,7 +11,7 @@
 //   invoker, who holds every permission. `methods.read` / `methods.operate`
 //   call the module's declared methods the way its renderer would and
 //   `tools.call` calls its MCP tools the way an agent would.
-// - `createFakeFrameStudio` is the `studio` a surface's `mount` is handed in
+// - `createFakeFrameHost` is the `studio` a surface's `mount` is handed in
 //   its frame, with a fake Studio behind `host.call`: each call checked as
 //   Studio checks it (the extension's permissions, and what whoever opened
 //   the surface holds) and carried out against the same fakes. Its worker
@@ -43,7 +43,7 @@ import type {
   ExtensionFrameError,
   ExtensionFrameErrorCode,
   ExtensionFrameMethod,
-  ExtensionMountStudio,
+  ExtensionMountContext,
   ExtensionSurface,
 } from './frame.js'
 import { EXTENSION_EDITOR_FLUSH_TIMEOUT_MS } from './custom-editors.js'
@@ -1078,7 +1078,7 @@ export async function renderToHtml(node: ReactNode): Promise<string> {
 
 // ── A surface in its frame ──────────────────────────────────────────────────
 
-export type FakeFrameStudioOptions = FakeModuleIdentity & {
+export type FakeFrameHostOptions = FakeModuleIdentity & {
   /**
    * The extension's worker: `methods` (`worker.read` / `worker.operate`)
    * reaches its declared methods, `on('push')` hears its `emit`, and the
@@ -1141,7 +1141,7 @@ export type FakeEditorDocument = {
   save(): Promise<boolean>
 }
 
-export type FakeFrameStudio = {
+export type FakeFrameHost = {
   /** Every host call, with its params, in order (refused ones too). */
   calls: Array<{ method: string; params: unknown }>
   /** Calls the manifest's permissions do not cover. A clean extension leaves this empty. */
@@ -1198,12 +1198,12 @@ export type FakeFrameStudio = {
   /** Change the theme; `on('theme')` listeners hear it. */
   setColorScheme(scheme: 'light' | 'dark'): void
   /** The `studio` one surface's `mount` is handed. */
-  studio(surface: ExtensionSurface): ExtensionMountStudio
+  studio(surface: ExtensionSurface): ExtensionMountContext
   /** The document a custom editor's `studio.document` is open on. */
   document: FakeEditorDocument
   /** Run a ui entry's `mount` into `root` as Studio does in the frame. Resolves to what closing it runs. */
   mount(
-    entry: { mount: (root: HTMLElement, studio: ExtensionMountStudio) => unknown },
+    entry: { mount: (root: HTMLElement, studio: ExtensionMountContext) => unknown },
     surface: ExtensionSurface,
     root: HTMLElement,
   ): Promise<() => void>
@@ -1234,7 +1234,7 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
  * side is Studio's own `studio.document` (EDITOR_DOCUMENT_SCRIPT), run here as
  * it runs in the frame.
  */
-function createFakeEditor(initial: NonNullable<FakeFrameStudioOptions['document']>): {
+function createFakeEditor(initial: NonNullable<FakeFrameHostOptions['document']>): {
   controller: FakeEditorDocument
   api(): ExtensionEditorDocumentApi
 } {
@@ -1332,13 +1332,18 @@ function filePathParts(path: unknown): string[] | null {
   return parts.some((part) => !part || part === '.' || part === '..') ? null : parts
 }
 
+/** @deprecated Use `FakeFrameHostOptions`. The old name is kept until the SDK's next major version. */
+export type FakeFrameStudioOptions = FakeFrameHostOptions
+/** @deprecated Use `FakeFrameHost`. The old name is kept until the SDK's next major version. */
+export type FakeFrameStudio = FakeFrameHost
+
 /**
  * The `studio` a surface's `mount` is handed in its frame, with a fake Studio
  * behind `host.call`: every call is checked as Studio checks it, against the
  * manifest's permissions and against what whoever opened the surface holds
  * (`invoker`), and carried out against stateful fakes.
  */
-export function createFakeFrameStudio(options: FakeFrameStudioOptions): FakeFrameStudio {
+export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHost {
   const main = options.main
   const { moduleId, permissions } =
     !options.moduleId && !options.manifest && main
@@ -1651,7 +1656,7 @@ export function createFakeFrameStudio(options: FakeFrameStudioOptions): FakeFram
 
   const editor = createFakeEditor(options.document ?? { text: '' })
 
-  const fake: FakeFrameStudio = {
+  const fake: FakeFrameHost = {
     document: editor.controller,
     calls: [],
     undeclared: [],
@@ -1740,7 +1745,7 @@ export function createFakeFrameStudio(options: FakeFrameStudioOptions): FakeFram
           readied = true
           fake.readied.push({ ...surface })
         },
-      }) as ExtensionMountStudio
+      }) as ExtensionMountContext
     },
     async mount(entry, surface, root) {
       const cleanup = await entry.mount(root, fake.studio(surface))
@@ -1752,3 +1757,6 @@ export function createFakeFrameStudio(options: FakeFrameStudioOptions): FakeFram
   main?.onEmit((topic, payload) => fake.emit(topic, payload))
   return fake
 }
+
+/** @deprecated Use `createFakeFrameHost`. The old name is kept until the SDK's next major version. */
+export const createFakeFrameStudio: typeof createFakeFrameHost = createFakeFrameHost

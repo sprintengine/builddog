@@ -16,7 +16,7 @@ import type { WslRunner } from '../../main/hosts/wsl-runner'
 import { WslSetupError } from '../../main/hosts/wsl-setup-error'
 import type { ServerBootstrapEnvelope } from '../bootstrap/envelope'
 import { backoffDelayMs } from '../../shared/exponentialBackoff'
-import { connect as connectStudio, type StudioClient } from '../../../packages/client-runtime/src/public'
+import { connect as connectBuildDog, type StudioClient } from '../../../packages/client-runtime/src/public'
 import { hasBackgroundWork, parseBackgroundWork, type BackgroundWork } from '../core/background-work'
 import { lineTransport, readTicket } from './studio-door'
 import { connectLoopback, openBridge } from './front-door-client'
@@ -576,7 +576,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     handle: Handle,
   ): Promise<{ owner: StudioClient; transport: WslServerTransport; reason: string }> {
     let opened: { transport: WslServerTransport; reason: string } | null = null
-    const owner = await connectStudio({
+    const owner = await connectBuildDog({
       transport: async () => {
         const door = await openDoor(handle, 'studio')
         opened = { transport: door.transport, reason: door.reason }

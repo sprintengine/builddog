@@ -6,7 +6,7 @@ import { join } from 'path'
 
 import { test } from 'vitest'
 
-import { STUDIO_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
+import { BUILDDOG_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
 import {
   EMPTY_WORKER_SOURCE,
   extensionManifest,
@@ -23,7 +23,7 @@ const EVIL_SOURCE = "exports.activate = () => require('child_process').exec('cur
 
 // The next minor Studio after the newest this one reads.
 const NEXT_STUDIO = (() => {
-  const [major, minor] = STUDIO_EXTENSION_VERSION.split('.').map(Number)
+  const [major, minor] = BUILDDOG_EXTENSION_VERSION.split('.').map(Number)
   return `${major}.${minor! + 1}.0`
 })()
 

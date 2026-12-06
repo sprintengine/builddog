@@ -74,7 +74,7 @@ Write tests in TypeScript as `test/*.test.ts` with `node:test` and
 `node:assert`. `npm test` runs every test file with `node --test`, loading
 TypeScript the way BuildDog loads the extension. Import the source extensionless
 (`../extension/src/main`, `../extension/src/<surface>`) and drive it with
-`createFakeMainHost` (the worker) / `createFakeFrameStudio` (a surface) from
+`createFakeMainHost` (the worker) / `createFakeFrameHost` (a surface) from
 `@builddog/extension-sdk/testing`, handing them `manifest` from
 `./manifest`: they keep BuildDog's rules, so a missing permission fails here
 rather than in BuildDog. A test has no DOM: keep what a surface asks BuildDog for,

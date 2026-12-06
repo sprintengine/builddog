@@ -25,7 +25,7 @@ export const mount: ExtensionMount = async (root, studio) => {
 
 `mount` may be async. What it returns, if anything, is a cleanup function
 BuildDog calls when the surface closes. Types: `ExtensionMount`,
-`ExtensionMountStudio`, `ExtensionFrameMethods` in
+`ExtensionMountContext`, `ExtensionFrameMethods` in
 `@builddog/extension-sdk`.
 
 ## What the frame is
@@ -152,6 +152,6 @@ and saves nothing, or stays, when it does not answer within a second. A
 binary document's unsaved edits stay with the tab when another editor of the
 file is opened; leaving them for the text editor, or closing the tab, asks
 whether to save them.
-`createFakeFrameStudio({ document: { text } })` (`/testing`) gives a test the
+`createFakeFrameHost({ document: { text } })` (`/testing`) gives a test the
 same `studio.document` against a fake BuildDog: `frame.document.replace(text)`
 for a change made outside, `.save()`, `.edits` and `.refused`.

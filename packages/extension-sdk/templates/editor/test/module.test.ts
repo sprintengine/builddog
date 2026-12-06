@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@builddog/extension-sdk/testing'
+import { createFakeFrameHost } from '@builddog/extension-sdk/testing'
 
 import { formatPairs, parsePairs, type Pair } from '../extension/src/pairs'
 import { manifest } from './manifest'
@@ -25,7 +25,7 @@ test('a file’s pairs read and write back the same', () => {
 })
 
 test('a change reaches BuildDog as an edit, and BuildDog saves it', async () => {
-  const frame = createFakeFrameStudio({ manifest, document: { text: 'name = Ada\n' } })
+  const frame = createFakeFrameHost({ manifest, document: { text: 'name = Ada\n' } })
   const session = await frame.studio(surface).document!.session<Pair[]>(codec)
   session.change([...session.value, { key: 'city', value: 'London' }])
   assert.equal(await frame.document.save(), true)
@@ -34,7 +34,7 @@ test('a change reaches BuildDog as an edit, and BuildDog saves it', async () => 
 })
 
 test('a change made outside wins over an edit made against the old version', async () => {
-  const frame = createFakeFrameStudio({ manifest, document: { text: 'name = Ada\n' } })
+  const frame = createFakeFrameHost({ manifest, document: { text: 'name = Ada\n' } })
   const session = await frame.studio(surface).document!.session<Pair[]>({ ...codec, debounceMs: 60_000 })
   session.change([{ key: 'name', value: 'Grace' }])
   frame.document.replace('name = Alan\n')

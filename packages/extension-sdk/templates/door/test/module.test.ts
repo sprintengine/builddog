@@ -5,13 +5,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@builddog/extension-sdk/testing'
+import { createFakeFrameHost } from '@builddog/extension-sdk/testing'
 
 import { workspaceFacts } from '../extension/src/workspaces'
 import { manifest } from './manifest'
 
 test('the door lists the open workspaces, and shows where the picked one lives', async () => {
-  const frame = createFakeFrameStudio({
+  const frame = createFakeFrameHost({
     manifest,
     workspaces: [
       { id: 'ws-app', name: 'App', folderPath: '/Users/dev/projects/app', mode: 'standard' },

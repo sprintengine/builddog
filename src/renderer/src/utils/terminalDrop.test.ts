@@ -7,7 +7,7 @@ import {
   backlogSkillInvocationForDrop,
   formatDroppedPathsForTerminal,
   hasSkillDropData,
-  SPRINTENGINE_FILE_DROP_MIME,
+  FILE_DROP_MIME,
   SPRINTENGINE_SKILL_DROP_MIME,
   pasteDroppedSkillIntoTerminal,
   sendFileDropToTerminal,
@@ -888,10 +888,7 @@ test('terminalDrop', async () => {
     // Its own MIME: a payload under the file-drop type is not a skill drop.
     assert.deepEqual(
       await pasteDroppedSkillIntoTerminal({
-        dataTransfer: skillDataTransfer(
-          { version: 1, skillId: 'backlog', workspaceId: 'workspace-1' },
-          SPRINTENGINE_FILE_DROP_MIME,
-        ),
+        dataTransfer: skillDataTransfer({ version: 1, skillId: 'backlog', workspaceId: 'workspace-1' }, FILE_DROP_MIME),
         sessionId: 'session-1',
         workspaceId: 'workspace-1',
         workspaceRoot: '/repo',
@@ -947,7 +944,7 @@ test('terminalDrop', async () => {
     // Dropped somewhere that is not a terminal, the id is the useful text.
     assert.equal(entries.get('text/plain'), 'backlog')
     // A drag with no skill on it is not a skill drop.
-    assert.equal(hasSkillDropData({ types: [SPRINTENGINE_FILE_DROP_MIME] } as unknown as DataTransfer), false)
+    assert.equal(hasSkillDropData({ types: [FILE_DROP_MIME] } as unknown as DataTransfer), false)
   }
 
   const suiteRun = testSlashCapableAgentGetsBacklogCommand()

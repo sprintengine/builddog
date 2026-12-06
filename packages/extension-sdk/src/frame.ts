@@ -332,7 +332,7 @@ export type ExtensionFrameEvents = {
 } & { [E in ExtensionFrameEventName]: ExtensionEventPayloads[E] }
 
 /** The `studio` a `mount` is handed, inside the surface's frame. */
-export type ExtensionMountStudio = {
+export type ExtensionMountContext = {
   /** The version of this object's shape. */
   readonly api: { readonly version: 1 }
   /** This surface. */
@@ -376,6 +376,9 @@ export type ExtensionMountStudio = {
 }
 
 /** What `mount` may hand back: a function Studio calls when the surface closes. */
+/** @deprecated Use `ExtensionMountContext`. The old name is kept until the SDK's next major version. */
+export type ExtensionMountStudio = ExtensionMountContext
+
 export type ExtensionMountCleanup = () => void
 
 /**
@@ -384,7 +387,7 @@ export type ExtensionMountCleanup = () => void
  */
 export type ExtensionMount = (
   root: HTMLElement,
-  studio: ExtensionMountStudio,
+  studio: ExtensionMountContext,
 ) => void | ExtensionMountCleanup | Promise<void | ExtensionMountCleanup>
 
 /** A ui `entry` module's shape. */

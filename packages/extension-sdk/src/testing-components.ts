@@ -4,7 +4,7 @@
 // Studio checks it (tree.ts), keeps what the person typed by the same edit
 // protocol (componentValue.ts in the app), shows only what Studio would draw
 // (the selected tab, an open Collapsible), and carries the panel's host calls
-// to the fake Studio of `createFakeFrameStudio`, which refuses what Studio
+// to the fake Studio of `createFakeFrameHost`, which refuses what Studio
 // refuses.
 //
 //   const view = await mountPanel(panel, { manifest })
@@ -21,7 +21,7 @@ import type { ComponentsRuntime, PanelModule } from './components/runtime/render
 import { parseComponentTree, type ComponentChild, type ComponentNode } from './components/tree.js'
 import type { ExtensionFrameEventName } from './events.js'
 import type { ExtensionFrameMethod } from './frame.js'
-import { createFakeFrameStudio, type FakeFrameStudio, type FakeFrameStudioOptions } from './testing.js'
+import { createFakeFrameHost, type FakeFrameHost, type FakeFrameHostOptions } from './testing.js'
 
 // ── Inputs ──────────────────────────────────────────────────────────────────
 
@@ -45,9 +45,9 @@ function isStored(value: unknown): value is StoredAtomValue {
 /** Persisted atoms an earlier run left, by key: a plain value is version 1. */
 export type PersistedSeed = { plugin?: Record<string, unknown>; workspace?: Record<string, unknown> }
 
-export type MountPanelOptions = Partial<FakeFrameStudioOptions> & {
+export type MountPanelOptions = Partial<FakeFrameHostOptions> & {
   /** A fake Studio made beforehand, to share with a worker or another surface. Default: one made from these options. */
-  studio?: FakeFrameStudio
+  studio?: FakeFrameHost
   /** The panel's id in extension.json. Default: `panel`. */
   panelId?: string
   /** The workspace it is open in; null for none. Default: the fake's first workspace. */
@@ -100,7 +100,7 @@ export type PanelRefusal = { method: string; code: string; message: string }
 
 export type MountedPanel = {
   /** The fake Studio behind the panel: its calls, toasts, logs, opened URLs. */
-  readonly studio: FakeFrameStudio
+  readonly studio: FakeFrameHost
   find(query: PanelQuery): PanelElement | null
   findAll(query: PanelQuery): PanelElement[]
   /** Press a Button, IconButton, Link or ListItem: it grants one gesture, as a press on a still control does. */
@@ -264,11 +264,11 @@ export async function mountPanel(
 ): Promise<MountedPanel> {
   const studio =
     options.studio ??
-    createFakeFrameStudio({
+    createFakeFrameHost({
       ...options,
       ...(options.moduleId || options.manifest || options.main ? {} : { moduleId: 'local.extension' }),
       colorScheme: options.theme ?? 'light',
-    } as FakeFrameStudioOptions)
+    } as FakeFrameHostOptions)
   if (options.studio && options.theme) studio.setColorScheme(options.theme)
   const panelId = options.panelId ?? 'panel'
   const workspaceId =
@@ -888,9 +888,9 @@ export type PanelScenarioResult = {
 export async function runPanelScenario(
   panel: PanelModule,
   scenario: CheckScenario,
-  base: Partial<FakeFrameStudioOptions> & { panelId: string },
+  base: Partial<FakeFrameHostOptions> & { panelId: string },
 ): Promise<PanelScenarioResult> {
-  const studio = createFakeFrameStudio({
+  const studio = createFakeFrameHost({
     ...base,
     ...(scenario.results ? { results: scenario.results } : {}),
     ...(scenario.settings ? { settings: scenario.settings } : {}),
@@ -900,7 +900,7 @@ export async function runPanelScenario(
     ...(scenario.backlogItems ? { backlogItems: scenario.backlogItems } : {}),
     ...(scenario.invoker ? { invoker: scenario.invoker } : {}),
     colorScheme: scenario.theme ?? 'light',
-  } as FakeFrameStudioOptions)
+  } as FakeFrameHostOptions)
   for (const [key, value] of Object.entries(scenario.storage ?? {})) studio.services.storage.seed(key, value)
   const view = await mountPanel(panel, {
     studio,

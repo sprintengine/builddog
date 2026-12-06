@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@builddog/extension-sdk'
+import type { ExtensionMount, ExtensionMountContext } from '@builddog/extension-sdk'
 
 // The door the top bar button opens. extension.json declares both: the button
 // (`contributes.topBarItems`, with `door: "timer"`) and the door
@@ -28,12 +28,12 @@ export function timerView(endsAt: number | null, now: number): { time: string; a
 // The end time is one of the extension's Settings values, which Studio keeps
 // (`settings.set`, permission `settings:own`), so a running timer survives a
 // restart.
-export async function readEndsAt(studio: ExtensionMountStudio): Promise<number | null> {
+export async function readEndsAt(studio: ExtensionMountContext): Promise<number | null> {
   const saved = (await studio.host.call('settings.get', {}))[ENDS_AT_KEY]
   return typeof saved === 'number' ? saved : null
 }
 
-export async function saveEndsAt(studio: ExtensionMountStudio, endsAt: number | null): Promise<void> {
+export async function saveEndsAt(studio: ExtensionMountContext, endsAt: number | null): Promise<void> {
   await studio.host.call('settings.set', { key: ENDS_AT_KEY, value: endsAt })
 }
 

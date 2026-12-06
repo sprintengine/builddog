@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { STUDIO_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
+import { BUILDDOG_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
 import { extensionManifest } from '../../../tests/extension-folder'
 import {
   LOCAL_EXTENSION_PUBLISHER,
@@ -55,7 +55,7 @@ test('a manifest the validator refuses comes back with its issues, not half-read
 
 test('Studio reads a manifest written for it or older, and refuses one written for a newer Studio by name', () => {
   assert.deepEqual(studioReadsManifest(parsed()), { ok: true })
-  const [major, minor] = STUDIO_EXTENSION_VERSION.split('.').map(Number)
+  const [major, minor] = BUILDDOG_EXTENSION_VERSION.split('.').map(Number)
   const newer = `${major}.${minor + 1}.0`
   const refused = studioReadsManifest(parsed({ engines: { studio: `>=${newer}` } }))
   assert.equal(refused.ok, false)

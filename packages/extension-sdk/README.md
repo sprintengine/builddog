@@ -195,7 +195,7 @@ still approves. Changed after signing, it is refused.
 
 ```ts
 import { createElement } from 'react'
-import { createFakeFrameStudio, createFakeMainHost, renderToHtml } from '@builddog/extension-sdk/testing'
+import { createFakeFrameHost, createFakeMainHost, renderToHtml } from '@builddog/extension-sdk/testing'
 import { manifest } from './manifest' // extension.json, validated
 import { activate } from '../src/main'
 import { Notes } from '../src/notes'
@@ -206,7 +206,7 @@ await main.methods.operate('start', { workspaceId: 'ws-app' })          // as a 
 main.services.conversations.emitEvent(ref, { type: 'turn_completed' })  // make the agent answer
 await main.tools.call('notes_search', { query: 'x' })                   // as an agent would
 
-const frame = createFakeFrameStudio({ manifest, main }) // a surface in its frame; its worker is `main`
+const frame = createFakeFrameHost({ manifest, main }) // a surface in its frame; its worker is `main`
 const studio = frame.studio({ point: 'panels', id: 'notes', workspaceId: 'ws-app' })
 const html = await renderToHtml(createElement(Notes, { studio }))
 ```
@@ -251,7 +251,7 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   `skills.setStatus(root, id, status)` scripts `getSkillStatus`, and
   `setChatRuntimes` what `listChatRuntimes` answers. `emitted`,
   `notifications`, `startup()` and `shutdown()` cover the rest.
-- **`createFakeFrameStudio({ manifest, main? })`** is the `studio` a surface
+- **`createFakeFrameHost({ manifest, main? })`** is the `studio` a surface
   is handed in its frame, with a fake BuildDog behind `host.call`: every call is
   checked as BuildDog checks it, against the manifest's permissions and against
   what whoever opened the surface holds (`invoker`, every permission unless
@@ -640,7 +640,7 @@ when a launch token or the tailnet proved who is calling
 
 A panel, door or settings section runs in a sandboxed frame of its own, on
 every client: no Node, no network, and nothing of BuildDog's window. Its
-`mount(root, studio)` is handed the frame's root and an `ExtensionMountStudio`:
+`mount(root, studio)` is handed the frame's root and an `ExtensionMountContext`:
 
 - **`surface`**: `{ point, id, workspaceId? }`, which contribution this is, and
   a panel's workspace.

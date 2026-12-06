@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@builddog/extension-sdk'
+import type { ExtensionMount, ExtensionMountContext } from '@builddog/extension-sdk'
 
 // A section in Settings, declared in extension.json
 // (`contributes.settingsSections`), drawn in a frame of its own. What it saves
@@ -24,7 +24,7 @@ export function greetingFrom(values: GreetingValues): string {
 }
 
 /** Save one value; an empty one is cleared rather than kept as ''. */
-export async function saveGreeting(studio: ExtensionMountStudio, key: 'name' | 'tone', value: string): Promise<void> {
+export async function saveGreeting(studio: ExtensionMountContext, key: 'name' | 'tone', value: string): Promise<void> {
   await studio.host.call('settings.set', { key, value: value || null })
 }
 

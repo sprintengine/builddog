@@ -1,7 +1,7 @@
 import { ATTACHABLE_IMAGE_TYPES } from '../../../shared/conversation-attachments'
 import { isPathInside } from '../../../shared/host-paths'
 import { clientSupports } from '../clientCapabilities'
-import { hasFileDropData, readFileDropPayload, SPRINTENGINE_FILE_DROP_MIME } from './terminalDrop'
+import { FILE_DROP_MIME_TYPES, hasFileDropData, readFileDropPayload } from './terminalDrop'
 import { filesApi } from '../studio/files'
 import { copy as appCopy } from '../../../shared/copy'
 
@@ -110,7 +110,7 @@ export type FileSorting = {
  * is: it is a reference into the project, not a file brought in from outside.
  */
 export function sortDroppedFiles(data: DataTransfer, sorting: FileSorting): DroppedFiles {
-  const studioDrop = Array.from(data.types ?? []).includes(SPRINTENGINE_FILE_DROP_MIME)
+  const studioDrop = Array.from(data.types ?? []).some((type) => FILE_DROP_MIME_TYPES.includes(type))
     ? readFileDropPayload(data)
     : null
   if (studioDrop) return { paths: studioDrop.files.map((file) => file.path), files: [], images: [], pathless: [] }

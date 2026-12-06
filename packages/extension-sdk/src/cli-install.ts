@@ -8,7 +8,7 @@
 import { isAbsolute, resolve } from 'node:path'
 
 import { CliError, type Output } from './cli-output.js'
-import { connectStudio, type StudioTools } from './cli-studio.js'
+import { connectBuildDog, type BuildDogTools } from './cli-studio.js'
 import { readExtensionInstallSource } from './install-source.js'
 
 type Approval = { state: string; fingerprint?: string; growth?: string[] }
@@ -24,8 +24,8 @@ type UpdateRow = {
   heldBackMs?: number
 }
 
-async function withStudio<T>(dataDir: string | undefined, work: (studio: StudioTools) => Promise<T>): Promise<T> {
-  const studio = await connectStudio(dataDir ? { dataDir } : {})
+async function withStudio<T>(dataDir: string | undefined, work: (studio: BuildDogTools) => Promise<T>): Promise<T> {
+  const studio = await connectBuildDog(dataDir ? { dataDir } : {})
   try {
     return await work(studio)
   } finally {

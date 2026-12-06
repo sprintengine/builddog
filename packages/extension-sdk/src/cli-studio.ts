@@ -50,7 +50,7 @@ const notRunning = (detail: string) =>
     'Start BuildDog on this machine, or pass --data-dir <its data folder> for another profile.',
   ])
 
-export type StudioTools = {
+export type BuildDogTools = {
   /** Call one of the gateway's tools; a refusal throws a CliError with its code. */
   call(name: string, args: Record<string, unknown>, timeoutMs?: number): Promise<Record<string, unknown>>
   close(): void
@@ -62,7 +62,7 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>
 }
 
-export async function connectStudio(options: { dataDir?: string } = {}): Promise<StudioTools> {
+export async function connectBuildDog(options: { dataDir?: string } = {}): Promise<BuildDogTools> {
   const path = infoPath(options.dataDir)
   if (!path) throw notRunning('its discovery file was not found.')
   let socketPath: string

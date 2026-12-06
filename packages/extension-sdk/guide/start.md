@@ -161,7 +161,7 @@ TypeScript the way BuildDog loads the extension:
 ```ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createFakeFrameStudio, createFakeMainHost } from '@builddog/extension-sdk/testing'
+import { createFakeFrameHost, createFakeMainHost } from '@builddog/extension-sdk/testing'
 import { manifest } from './manifest'
 import { activate } from '../extension/src/main'
 import { loadNotes } from '../extension/src/notes'
@@ -173,7 +173,7 @@ test('the worker and the panel', async () => {
   main.services.conversations.emitEvent(ref, { type: 'turn_completed' }) // what the agent would do
   assert.deepEqual(main.undeclared, [])                                   // nothing used undeclared
 
-  const frame = createFakeFrameStudio({ manifest, main }) // a surface in its frame
+  const frame = createFakeFrameHost({ manifest, main }) // a surface in its frame
   const studio = frame.studio({ point: 'panels', id: 'notes', workspaceId: 'ws-app' })
   assert.equal(await loadNotes(studio), '')
   await studio.host.call('files.read', { workspaceId: 'ws-app', path: 'a.md' }) // rejects: not declared

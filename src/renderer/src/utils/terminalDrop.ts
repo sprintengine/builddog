@@ -11,7 +11,18 @@ import { agentSkillsApi } from '../studio/agentSkills'
 import { extensionsApi } from '../studio/extensions'
 import { copy as appCopy } from '../../../shared/copy'
 
-export const SPRINTENGINE_FILE_DROP_MIME = 'application/x-sprintengine-file-drop'
+/**
+ * The drag type that a file-drop payload is written under. It keeps the value
+ * from before BuildDog, because older apps read only that one.
+ */
+export const FILE_DROP_MIME = 'application/x-sprintengine-file-drop'
+
+/**
+ * The drag types that a file-drop payload is read from: the one written
+ * today, and the BuildDog name, which a later version will write once the
+ * apps that read only the old one are gone.
+ */
+export const FILE_DROP_MIME_TYPES: readonly string[] = [FILE_DROP_MIME, 'application/x-builddog-file-drop']
 const SPRINTENGINE_COMMIT_DROP_MIME = 'application/x-sprintengine-commit-drop'
 export const SPRINTENGINE_SKILL_DROP_MIME = 'application/x-sprintengine-skill-drop'
 
@@ -51,16 +62,25 @@ export type BacklogDropDescriptor = {
 export type TerminalDropResult =
   { ok: true; text: string; backlog?: BacklogDropDescriptor } | { ok: false; message: string }
 
+/** The payload's text under the first accepted drag type that carries one, or '' when none does. */
+function fileDropText(dataTransfer: DataTransfer): string {
+  for (const type of FILE_DROP_MIME_TYPES) {
+    const raw = dataTransfer.getData(type)
+    if (raw) return raw
+  }
+  return ''
+}
+
 export function setFileDropData(dataTransfer: DataTransfer, payload: FileDropPayload): void {
   const fileText = payload.files.map((file) => file.path).join('\n')
   dataTransfer.effectAllowed = 'copy'
-  dataTransfer.setData(SPRINTENGINE_FILE_DROP_MIME, JSON.stringify(payload))
+  dataTransfer.setData(FILE_DROP_MIME, JSON.stringify(payload))
   dataTransfer.setData('text/plain', fileText)
 }
 
 export function hasFileDropData(dataTransfer: DataTransfer): boolean {
   const types = Array.from(dataTransfer.types)
-  return types.includes(SPRINTENGINE_FILE_DROP_MIME) || types.includes('Files')
+  return types.some((type) => FILE_DROP_MIME_TYPES.includes(type)) || types.includes('Files')
 }
 
 export function setCommitDropData(dataTransfer: DataTransfer, hash: string): void {
@@ -370,7 +390,7 @@ function backlogRelativePath(rootPath: string, filePath: string): string | null 
 }
 
 function parseFileDropPayload(dataTransfer: DataTransfer): FileDropPayload | null {
-  const raw = dataTransfer.getData(SPRINTENGINE_FILE_DROP_MIME)
+  const raw = fileDropText(dataTransfer)
   // Only fall back to native Files when the studio's MIME entry is entirely
   // absent — a present-but-malformed entry stays a rejection.
   if (!raw) return parseNativeFileDropPayload(dataTransfer)
@@ -384,7 +404,7 @@ function parseFileDropPayload(dataTransfer: DataTransfer): FileDropPayload | nul
  * an unknown version, or an invalid shape. Never throws.
  */
 export function readFileDropPayload(dataTransfer: DataTransfer): FileDropPayload | null {
-  const raw = dataTransfer.getData(SPRINTENGINE_FILE_DROP_MIME)
+  const raw = fileDropText(dataTransfer)
   if (!raw) return null
   return parseFileDropJson(raw)
 }

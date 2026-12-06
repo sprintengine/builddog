@@ -49,7 +49,7 @@ export function activate(studio: MainHost): void {
 A surface hears one with `studio.on`, with no listing:
 
 ```ts
-export function mount(root: HTMLElement, studio: ExtensionMountStudio) {
+export function mount(root: HTMLElement, studio: ExtensionMountContext) {
   const stop = studio.on('agent.status.changed', (agent) => {
     root.textContent = `${agent.title ?? agent.agentId}: ${agent.state}`
   })

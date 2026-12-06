@@ -15,7 +15,7 @@ a private data structure, and changing one is not a local edit.**
 | ----------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
 | Tailnet transport — a paired phone or BuildDog reaching this one                          | `TAILNET_TRANSPORT_VERSION` (integer)   | current only (3)                                 | `src/main/automation/tailnet/tailnet-routes.ts`    |
 | MCP                                                                                       | dated strings, newest first             | every entry in the list                          | `src/shared/mcp/protocol.ts`                       |
-| Extension manifest — an installed extension's `extension.json`                            | `engines.studio` (`>=x.y.z`)            | every manifest up to `STUDIO_EXTENSION_VERSION`  | `packages/extension-sdk/src/extension-manifest.ts` |
+| Extension manifest — an installed extension's `extension.json`                            | `engines.studio` (`>=x.y.z`)            | every manifest up to `BUILDDOG_EXTENSION_VERSION`  | `packages/extension-sdk/src/extension-manifest.ts` |
 | BuildDog protocol — a client on BuildDog's owner socket (`@builddog/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current       | `packages/studio-protocol/src/handshake.ts`        |
 | Embed `postMessage` — a page framing an embedded conversation (`se.embed`)                | `EMBED_PROTOCOL_VERSION` (integer, `v`) | current only (one version of slack when 2 ships) | `src/renderer/src/web/embed/embedProtocol.ts`      |
 
@@ -306,7 +306,7 @@ An extension is a folder with an `extension.json` at its root, built against
 `@builddog/extension-sdk` and run by whatever BuildDog later loads it, so the
 contract between them — the manifest's fields, the `mount(root, studio)` a
 panel, door or settings section exports, the `activate(studio)` its worker
-exports, the `studio` objects (the frame's `ExtensionMountStudio` and the
+exports, the `studio` objects (the frame's `ExtensionMountContext` and the
 worker's `MainHost`) and the services behind the SDK's `get*Service` helpers —
 is a wire in the sense of this file. A surface's `studio` also crosses one: its
 calls travel as `postMessage` envelopes to the window that drew its frame, and
@@ -324,7 +324,7 @@ on to the BuildDog as `extension.call`.
   extension declares the oldest BuildDog it runs on as `engines.studio`
   (`>=x.y.z`); the author's check holds that to the newest field it uses, and
   a BuildDog refuses one asking for more than it reads
-  (`STUDIO_EXTENSION_VERSION`), naming both versions. There is no host API
+  (`BUILDDOG_EXTENSION_VERSION`), naming both versions. There is no host API
   integer any more.
 - **Adding to the format.** A new field, contribution point, icon or command
   action is additive: it gets its own `since`, and an extension that uses it

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { afterEach, test } from 'vitest'
 
-import { STUDIO_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
+import { BUILDDOG_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
 import { writeDevFolders } from '../../main/modules/extension-dev-folders'
 import { createExtensionDiscovery } from './extension-discovery'
 
@@ -32,7 +32,7 @@ function writeExtension(folder: string, id: string, text = '1'): void {
       manifestVersion: 1,
       id,
       version: '1.0.0',
-      engines: { studio: `>=${STUDIO_EXTENSION_VERSION}` },
+      engines: { studio: `>=${BUILDDOG_EXTENSION_VERSION}` },
       tier: 'ui',
       name: id,
       permissions: [],

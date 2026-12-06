@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio, createFakeMainHost } from '@builddog/extension-sdk/testing'
+import { createFakeFrameHost, createFakeMainHost } from '@builddog/extension-sdk/testing'
 
 import { chatLabel } from '../extension/src/companion'
 import { activate } from '../extension/src/main'
@@ -62,7 +62,7 @@ test('a bad request is answered, not thrown', async () => {
 test('the panel reaches the worker’s methods, and names each chat with how it is doing', async () => {
   const main = createFakeMainHost({ manifest })
   activate(main.host)
-  const frame = createFakeFrameStudio({ manifest, main })
+  const frame = createFakeFrameHost({ manifest, main })
   const studio = frame.studio({ point: 'panels', id: 'chats', workspaceId: 'ws-app' })
   const methods = studio.methods<CompanionMethods>()
   assert.deepEqual(await methods.read('list', {}), { ok: true, result: [] })

@@ -7,13 +7,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@builddog/extension-sdk/testing'
+import { createFakeFrameHost } from '@builddog/extension-sdk/testing'
 
 import { greeting } from '../extension/src/hello'
 import { manifest } from './manifest'
 
 test('the panel says hello, and says which panel it is', () => {
-  const frame = createFakeFrameStudio({ manifest })
+  const frame = createFakeFrameHost({ manifest })
   const studio = frame.studio({ point: 'panels', id: 'hello', workspaceId: 'ws-app' })
   const { heading, detail } = greeting(studio)
   assert.match(heading, /Hello from/)
