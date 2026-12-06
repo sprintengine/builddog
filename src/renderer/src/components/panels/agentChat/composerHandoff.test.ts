@@ -361,3 +361,29 @@ test('a paired chat that is not drawn gets a page quote as words unless its mach
     }
   }
 })
+
+test('a page quote as words that would take a saved draft past its cap is refused, not cut', async () => {
+  const { useToastStore } = await import('../../../store/toastStore')
+  const { publishRemoteChat } = await import('./remoteChatRegistry')
+  chat({})
+  const take = publishRemoteChat('ws', {
+    agentId: 'full',
+    key: { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId: 'full' },
+    machineName: 'mac-mini',
+    hostChanges: true,
+    transport: {} as never,
+    binding: {} as never,
+    subagents: [],
+    subagentTransport: () => ({}) as never,
+  })
+  try {
+    const nearlyFull = 'x'.repeat(199_900)
+    fixtures.drafts.set('env-paired:far-workspace/full', { text: nearlyFull, skillIds: [], mentions: [], files: [] })
+    useToastStore.setState({ toasts: [] })
+    expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe('full')
+    expect(fixtures.drafts.get('env-paired:far-workspace/full')!.text).toBe(nearlyFull)
+    expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Selection too long to quote')
+  } finally {
+    take()
+  }
+})

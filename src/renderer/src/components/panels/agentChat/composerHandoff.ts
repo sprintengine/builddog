@@ -133,21 +133,27 @@ export function deliverPageQuoteToWorkspaceChat(
   if (citation.page && !(remembered ? remembered.browserQuotes : pane === null)) {
     const markdown = pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page })
     const next = insertQuoteIntoDraft(draft.text, markdown, draft.text.length)
+    // The draft store would cut a draft past its cap, and the quote with it.
+    if (next.text.length > MAX_DRAFT_CHARS) return noRoomForTheQuote(agentId)
     drafts.put(chat, agentId, { ...draft, text: next.text })
     return agentId
   }
   const n = Math.max(remembered?.nextNumber ?? 1, nextQuoteNumber([draft.text]))
   const token = quoteToken({ ...citation, n, comment: '' })
   const head = draft.text.replace(/\s+$/u, '')
-  if (token.length > QUOTE_TOKEN_MAX_CHARS || head.length + token.length + 2 > MAX_DRAFT_CHARS) {
-    showToast({
-      tone: 'neutral',
-      title: copy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
-      description: copy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
-    })
-    return agentId
-  }
+  if (token.length > QUOTE_TOKEN_MAX_CHARS || head.length + token.length + 2 > MAX_DRAFT_CHARS)
+    return noRoomForTheQuote(agentId)
   drafts.put(chat, agentId, { ...draft, text: `${head}${head ? ' ' : ''}${token} ` })
+  return agentId
+}
+
+/** A quote that is too long for the draft is refused out loud, never cut. */
+function noRoomForTheQuote(agentId: string): string {
+  showToast({
+    tone: 'neutral',
+    title: copy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
+    description: copy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
+  })
   return agentId
 }
 
