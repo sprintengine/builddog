@@ -23,8 +23,10 @@ function machine() {
     setPath: (name: string, value: string) => {
       paths[name] = value
     },
+    // Electron makes the logs folder when its path is set, as this does.
     setAppLogsPath: (value?: string) => {
       paths.logs = value ?? ''
+      if (value) mkdirSync(value, { recursive: true })
     },
   }
   return { root, home, appData, localAppData, paths, app: app as never }
@@ -174,9 +176,11 @@ test('a pinned development profile moves from its old name; another pinned folde
   fill(join(m.appData, 'sprintengine-dev-5174'))
   const pinned = join(m.appData, 'builddog-dev-5174')
   const notes = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, pinnedUserData: pinned, ...quiet })
-  assert.equal(notes[0]?.move.outcome, 'moved')
+  assert.equal(notes[0]?.move.outcome, 'moved', "the profile's logs folder is made only after the move")
   assert.ok(existsSync(join(pinned, 'state.json')))
-  assert.equal(m.paths.userData, undefined, 'the entry already pointed userData at the pinned profile')
+  assert.ok(lstatSync(join(m.appData, 'sprintengine-dev-5174')).isSymbolicLink())
+  assert.equal(m.paths.userData, pinned)
+  assert.equal(m.paths.logs, join(pinned, 'logs'))
 
   const other = machine()
   const own = join(other.root, 'my-profile')
@@ -190,6 +194,8 @@ test('a pinned development profile moves from its old name; another pinned folde
     kept.map((note) => note.what),
     ['the home folder'],
   )
+  assert.equal(other.paths.userData, own)
+  assert.equal(other.paths.logs, join(own, 'logs'))
 })
 
 test('a development profile that cannot move keeps the old one, logs and all', () => {

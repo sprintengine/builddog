@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, safeStorage, shell } from 'electron'
 import { EXTENSION_FRAME_SCHEME_PRIVILEGES } from './extension-frames/extension-frame-shell'
 import { installStudioPlatform } from '../server/platform/platform'
-import { claimAppInstance, configureDevUserData, pinnedUserDataDir } from './app-instance'
+import { claimAppInstance, pinnedUserDataDir } from './app-instance'
 import { dataFolderMoveLines, settleDataFoldersAtStart } from './data-folders/data-folders-at-start'
 import { writeDiagnosticLog } from './diagnostics-service'
 import { createElectronPlatform } from './platform/electron-platform'
@@ -60,13 +60,12 @@ guardIpcSenders(
 attachStartupTimeline(ipcMain)
 
 // Before the lock: Electron keys it on the userData directory, so a dev build
-// pinned to its own profile must have moved there first. Then the app's
-// folders move from their old names to BuildDog's, before anything opens a
-// file in them (data-folders/data-folders-at-start.ts). What moved is logged
-// once the app is past the lock and its data folder is settled.
-const pinnedUserData = pinnedUserDataDir(app)
-configureDevUserData(app, pinnedUserData)
-const dataFolderMoves = settleDataFoldersAtStart(app, { pinnedUserData })
+// pinned to its own profile must have moved there first. The app's folders
+// move from their old names to BuildDog's before anything opens a file in
+// them, and userData (with a pinned profile's logs) is pointed at the folder
+// that the move settled on (data-folders/data-folders-at-start.ts). What moved
+// is logged once the app is past the lock.
+const dataFolderMoves = settleDataFoldersAtStart(app, { pinnedUserData: pinnedUserDataDir(app) })
 
 // What the server-bound code takes from Electron (paths, the secret cipher,
 // window broadcasts, OS notifications, the app version), installed before

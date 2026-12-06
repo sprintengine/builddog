@@ -15,6 +15,7 @@ import {
 } from '../../shared/data-folder-names'
 import { PROJECTLESS_CHATS_DIR } from '../../shared/projectless-chats'
 import { runningDataDirUser } from '../../server/core/data-dir'
+import { configureDevUserData } from '../app-instance'
 import { liveInstanceInFolderSync } from '../integrations/live-instances'
 import { settleStudioHome, settleWindowsLocalDir, windowsLocalAppData } from '../studio-home'
 import { storeKey, WORKSPACE_STORES_DIR } from '../workspace-store'
@@ -68,21 +69,21 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
   }
   const userDataInUse = deps.userDataInUse ?? ((dir: string) => runningDataDirUser(dir) !== null)
 
-  // `userData`: a pinned development profile moves from its old name too.
+  // `userData`: a pinned development profile moves from its old name too. The
+  // profile, and its logs folder, are set only once the move has picked it:
+  // setting the logs path makes that folder, and a profile that already has
+  // one would look like a second copy and never be moved.
   const pinned = deps.pinnedUserData ?? null
   if (pinned) {
     const legacy = legacyDevProfileName(basename(pinned))
-    if (legacy) {
-      const moved = move('the development profile', {
-        from: join(dirname(pinned), legacy),
-        to: pinned,
-        inUse: () => userDataInUse(join(dirname(pinned), legacy)),
-      })
-      if (moved.folder !== pinned) {
-        app.setPath('userData', moved.folder)
-        app.setAppLogsPath(join(moved.folder, 'logs'))
-      }
-    }
+    const profile = legacy
+      ? move('the development profile', {
+          from: join(dirname(pinned), legacy),
+          to: pinned,
+          inUse: () => userDataInUse(join(dirname(pinned), legacy)),
+        }).folder
+      : pinned
+    configureDevUserData(app, profile)
   } else {
     const appData = app.getPath('appData')
     const from = join(appData, LEGACY_USER_DATA_DIR_NAME)
