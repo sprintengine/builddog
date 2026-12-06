@@ -104,16 +104,24 @@ export function canonicalEventName(event: string): string {
 
 // Read the frame field a discriminator NAMES, never a hardcoded one, so a
 // widened field enum can't silently misread.
-function discriminatorValue(
-  field: 'notificationType' | 'status',
-  frame: Pick<AgentStateFrame, 'notificationType' | 'status'>,
-): string | undefined {
-  return field === 'notificationType' ? frame.notificationType : frame.status
+type DiscriminatorFrame = Pick<AgentStateFrame, 'notificationType' | 'status' | 'terminationReason' | 'fullyIdle'>
+
+function discriminatorValue(field: keyof DiscriminatorFrame, frame: DiscriminatorFrame): string | undefined {
+  switch (field) {
+    case 'notificationType':
+      return frame.notificationType
+    case 'status':
+      return frame.status
+    case 'terminationReason':
+      return frame.terminationReason
+    case 'fullyIdle':
+      return frame.fullyIdle
+  }
 }
 
 export function resolveAgentStateEvent(
   spec: PluginAgentStateSpec | null | undefined,
-  frame: Pick<AgentStateFrame, 'event' | 'phase' | 'notificationType' | 'status'>,
+  frame: Pick<AgentStateFrame, 'event' | 'phase'> & DiscriminatorFrame,
 ): AgentStateEventResolution {
   if (spec && frame.event) {
     // Canonical, not exact: the frame carries the CLI's PAYLOAD spelling, which
@@ -498,6 +506,10 @@ export type AgentStateFrame = {
   // spelling each. Untrusted, capped.
   notificationType?: string
   status?: string
+  // Antigravity's Stop outcome: why its loop stopped (`ERROR`, `NO_TOOL_CALL`,
+  // …), and whether everything it started has finished, as 'true' or 'false'.
+  terminationReason?: string
+  fullyIdle?: 'true' | 'false'
   ts: number
   wakeup?: AgentStateFrameWakeup
   // The CLI's session transcript, forwarded by the reporter on a turn end only.
@@ -670,6 +682,12 @@ export function parseAgentStateFrame(raw: unknown, now: number): AgentStateFrame
   if (status && status.length <= MAX_NOTIFICATION_TYPE_LENGTH) {
     frame.status = status
   }
+  const terminationReason = optionalString(raw.terminationReason)
+  if (terminationReason && terminationReason.length <= MAX_NOTIFICATION_TYPE_LENGTH) {
+    frame.terminationReason = terminationReason
+  }
+  if (raw.fullyIdle === true || raw.fullyIdle === 'true') frame.fullyIdle = 'true'
+  else if (raw.fullyIdle === false || raw.fullyIdle === 'false') frame.fullyIdle = 'false'
   const wakeup = parseFrameWakeup(raw.wakeup)
   if (wakeup) frame.wakeup = wakeup
   const transcriptPath = optionalString(raw.transcriptPath)

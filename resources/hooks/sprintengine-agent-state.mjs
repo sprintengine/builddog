@@ -969,6 +969,12 @@ async function main() {
   if (notificationType) frame.notificationType = notificationType
   const status = str(payload?.status)
   if (status) frame.status = status
+  // Antigravity's Stop says why its loop stopped and whether everything it
+  // started has finished (`fullyIdle: false` while background work runs).
+  const terminationReason = str(payload?.terminationReason) ?? str(payload?.termination_reason)
+  if (terminationReason) frame.terminationReason = terminationReason
+  const fullyIdle = payload?.fullyIdle ?? payload?.fully_idle
+  if (typeof fullyIdle === 'boolean') frame.fullyIdle = fullyIdle ? 'true' : 'false'
 
   // The prompt the person just sent, forwarded on `UserPromptSubmit` only. The
   // app uses it for two things: the hover preview on a terminal tab ("what was I

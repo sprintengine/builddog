@@ -97,14 +97,24 @@
     }
   },
   "agentStateSpec": {
-    "$comment": "Antigravity's lifecycle hooks (antigravity.google/docs/hooks): a hooks.json whose top-level keys are hook names, each mapping events to Claude-shaped matcher groups. The global file, ~/.gemini/config/hooks.json, is shared with the person's own hooks, so the app owns one name in it (named-hooks-json). The payload is camelCase (hookEventName, conversationId), which the shared reporter reads. The documented events are SessionStart, PreToolUse, PostToolUse, PreInvocation (before each model call), PostInvocation and Stop. There is no prompt-submit or permission event, so a session waiting on an approval is not reported as waiting, and PreInvocation stands in for the start of a turn. UNVERIFIED end to end: no payload has been captured from a running session, and whether Stop fires before a continuation (its payload carries fullyIdle) is not known.",
+    "$comment": "Antigravity's lifecycle hooks (antigravity.google/docs/hooks): a hooks.json whose top-level keys are hook names, each mapping events to Claude-shaped matcher groups. The global file, ~/.gemini/config/hooks.json, is shared with the person's own hooks, so the app owns one name in it (named-hooks-json). The payload is camelCase (hookEventName, conversationId), which the shared reporter reads. The documented events are SessionStart, PreToolUse, PostToolUse, PreInvocation (before each model call), PostInvocation and Stop. There is no prompt-submit or permission event, so a session waiting on an approval is not reported as waiting, and PreInvocation stands in for the start of a turn. UNVERIFIED end to end: no payload has been captured from a running session.",
     "registration": { "kind": "named-hooks-json", "path": ".gemini/config/hooks.json", "scope": "user" },
     "events": [
       { "event": "SessionStart", "phase": "starting" },
       { "event": "PreInvocation", "phase": "thinking" },
       { "event": "PreToolUse", "phase": "tool_use", "register": false },
       { "event": "PostToolUse", "phase": "thinking" },
-      { "event": "Stop", "phase": "idle", "turnEnd": true }
+      {
+        "$comment": "Stop's payload carries fullyIdle (required: false while background commands or async tasks still run) and terminationReason (antigravity.google/docs/hooks/#stop). A Stop that is not fully idle is dropped, so the agent stays working until the Stop that is. A loop that stopped on an error, a cancel or one of its limits is a failed turn, as Cursor's aborted and error stops are; NO_TOOL_CALL, TERMINAL_STEP_TYPE, TERMINAL_CUSTOM_HOOK and INJECTED_RESPONSE finish it.",
+        "event": "Stop",
+        "phase": "idle",
+        "turnEnd": true,
+        "when": { "field": "fullyIdle", "oneOf": ["true"] },
+        "failureWhen": {
+          "field": "terminationReason",
+          "oneOf": ["ERROR", "USER_CANCELED", "MAX_INVOCATIONS", "MAX_FORCED_INVOCATIONS", "MAX_TOKEN_BUDGET_EXCEEDED"]
+        }
+      }
     ]
   },
   "detect": {

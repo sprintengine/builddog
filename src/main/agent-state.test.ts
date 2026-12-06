@@ -2495,12 +2495,6 @@ test("Antigravity's hook is one named entry in its global hooks file, and the pe
     turnEnd: false,
     turnFailure: false,
   })
-  assert.deepEqual(resolveAgentStateEvent(spec, { event: 'Stop' }), {
-    action: 'apply',
-    phase: 'idle',
-    turnEnd: true,
-    turnFailure: false,
-  })
 
   const own = {
     'my-linter-hook': { PostToolUse: [{ matcher: 'run_command', hooks: [{ type: 'command', command: './lint.sh' }] }] },
@@ -2557,7 +2551,9 @@ test("Antigravity's hook is one named entry in its global hooks file, and the pe
   assert.equal(await readFile(hooksPath, 'utf8'), '[]')
 })
 
-test("the reporter takes Antigravity's camelCase event and conversation id", async () => {
+// The bundled reporter, run for real on one Antigravity payload: the frame it
+// writes to the agent-state socket.
+async function antigravityReporterFrame(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   const reporterPath = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
   const dir = await mkdtemp(join(tmpdir(), 'agent-state-reporter-agy-'))
   const socketPath = join(dir, 'sock')
@@ -2574,12 +2570,81 @@ test("the reporter takes Antigravity's camelCase event and conversation id", asy
       },
       stdio: ['pipe', 'ignore', 'ignore'],
     })
-    child.stdin.end(JSON.stringify({ hookEventName: 'PreInvocation', conversationId: 'conv-1', cwd: '/Users/dev/app' }))
+    child.stdin.end(JSON.stringify(payload))
     await new Promise<void>((res) => child.on('close', () => res()))
-    const frame = JSON.parse(received.join('').trim()) as Record<string, unknown>
-    assert.equal(frame.event, 'PreInvocation')
-    assert.equal(frame.sessionId, 'conv-1')
+    return JSON.parse(received.join('').trim()) as Record<string, unknown>
   } finally {
     await new Promise<void>((res) => server.close(() => res()))
   }
+}
+
+async function antigravitySpec(): Promise<PluginAgentStateSpec> {
+  const manifest = JSON.parse(
+    await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
+  ) as { agentStateSpec: PluginAgentStateSpec }
+  return manifest.agentStateSpec
+}
+
+test("the reporter takes Antigravity's camelCase event and conversation id", async () => {
+  const frame = await antigravityReporterFrame({
+    hookEventName: 'PreInvocation',
+    conversationId: 'conv-1',
+    cwd: '/Users/dev/app',
+  })
+  assert.equal(frame.event, 'PreInvocation')
+  assert.equal(frame.sessionId, 'conv-1')
+})
+
+test("the reporter forwards Antigravity's Stop outcome, and the frame keeps it", async () => {
+  const frame = await antigravityReporterFrame({
+    hookEventName: 'Stop',
+    conversationId: 'conv-1',
+    executionNum: 0,
+    terminationReason: 'ERROR',
+    error: 'model unavailable',
+    fullyIdle: true,
+    continuationActive: false,
+  })
+  assert.equal(frame.terminationReason, 'ERROR')
+  assert.equal(frame.fullyIdle, 'true')
+  const parsed = parseAgentStateFrame(frame, Date.now())
+  assert.equal(parsed?.terminationReason, 'ERROR')
+  assert.equal(parsed?.fullyIdle, 'true')
+  // A boolean straight from a payload reads the same; anything else is dropped.
+  assert.equal(parseAgentStateFrame({ ...frame, fullyIdle: false }, Date.now())?.fullyIdle, 'false')
+  assert.equal(parseAgentStateFrame({ ...frame, fullyIdle: 'yes' }, Date.now())?.fullyIdle, undefined)
+})
+
+test('an Antigravity Stop ends the turn only when fully idle, and as failed when its loop stopped on an error', async () => {
+  const spec = await antigravitySpec()
+  const stop = (fields: { terminationReason?: string; fullyIdle?: 'true' | 'false' }) =>
+    resolveAgentStateEvent(spec, { event: 'Stop', phase: undefined, ...fields })
+  assert.deepEqual(stop({ terminationReason: 'NO_TOOL_CALL', fullyIdle: 'true' }), {
+    action: 'apply',
+    phase: 'idle',
+    turnEnd: true,
+    turnFailure: false,
+  })
+  for (const reason of [
+    'ERROR',
+    'USER_CANCELED',
+    'MAX_INVOCATIONS',
+    'MAX_FORCED_INVOCATIONS',
+    'MAX_TOKEN_BUDGET_EXCEEDED',
+  ])
+    assert.deepEqual(
+      stop({ terminationReason: reason, fullyIdle: 'true' }),
+      {
+        action: 'apply',
+        phase: 'idle',
+        turnEnd: true,
+        turnFailure: true,
+      },
+      reason,
+    )
+  // Background work still running: the Stop is dropped, so the agent stays working.
+  assert.deepEqual(stop({ terminationReason: 'NO_TOOL_CALL', fullyIdle: 'false' }), { action: 'drop' })
+  assert.deepEqual(stop({ terminationReason: 'ERROR', fullyIdle: 'false' }), { action: 'drop' })
+  // fullyIdle is a required field; a Stop without it is not read as finished.
+  assert.deepEqual(stop({ terminationReason: 'NO_TOOL_CALL' }), { action: 'drop' })
 })
