@@ -12,6 +12,7 @@ import type {
 } from '../../shared/modules/conversation-service'
 import type { ModuleBacklogRegistry } from '../../shared/modules/backlog-service'
 import type { ModuleActivityRegistry, ModuleUsageRegistry } from '../../shared/modules/activity-service'
+import type { ModulePullRequestRegistry } from '../../shared/modules/pull-request-service'
 import type { ExtensionTerminalRegistry } from '../../../packages/extension-sdk/src/terminals'
 import type { ScheduledAgentsModuleRegistry, ScheduledAgentsService } from '../scheduled-agents/service'
 import {
@@ -108,6 +109,10 @@ export const GitHubModuleServiceToken = createServiceToken<ModuleGitHubRegistry>
 export const BacklogModuleServiceToken = createServiceToken<ModuleBacklogRegistry>('backlog.module-service')
 export const UsageModuleServiceToken = createServiceToken<ModuleUsageRegistry>('usage.module-service')
 export const ActivityModuleServiceToken = createServiceToken<ModuleActivityRegistry>('activity.module-service')
+// Pull requests as the server's record reads them (`pull-requests:read`). Key
+// mirrors the private token behind the SDK's getPullRequestService helper.
+export const PullRequestsModuleServiceToken =
+  createServiceToken<ModulePullRequestRegistry>('pull-requests.module-service')
 // The person's terminals, for an extension's worker (extension-terminals.ts).
 export const TerminalsModuleServiceToken = createServiceToken<ExtensionTerminalRegistry>('terminals.module-service')
 // A workspace's branch and remotes, read for the module host's own

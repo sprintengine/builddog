@@ -55,6 +55,9 @@ export type HostCapability =
   | 'usage'
   // `getActivityService` (permission `conversation:read`).
   | 'activity'
+  // `getPullRequestService` (permission `pull-requests:read`) and the
+  // `pullRequest.state.changed` event.
+  | 'pull-requests'
   // `MainHost.moduleId`.
   | 'module-id'
   // `--chart-1` … `--chart-8` and `--chart-other` in THEME_TOKENS.

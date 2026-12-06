@@ -42,6 +42,7 @@ door. A cluster of controls belongs in a door.
 | Open one of your doors | surface: `studio.openGlobalSurface(id)` | — |
 | Reading or changing Backlog items | surface: `listBacklogItems`, `createBacklogItem`, `updateBacklogStatus`, …; worker: `getBacklogService(studio)` | `backlog:read` / `backlog:operate` |
 | Token usage and cost across agent sessions | worker: `getUsageService(studio)`; surface: `queryUsage` | `usage:read` |
+| A pull request's state, checks and merge, without asking GitHub yourself | worker: `getPullRequestService(studio)`; the `pullRequest.state.changed` event (a surface hears it with `studio.on`) | `pull-requests:read` |
 | Reading the person's own chats (standups, prompt coaching) | worker: `getActivityService(studio)` | `conversation:read` (broad) |
 | An agent doing work in a chat | worker: `getConversationService(studio)` | `conversation:own` (or `:read`) |
 | Hand the person a prepared chat | surface: `studio.host.call('chat.draft', { workspaceId, prompt, name })` | `chat:draft` |

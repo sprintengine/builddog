@@ -1,0 +1,208 @@
+// The record's holds and reads for extensions: a pull request no chat opened
+// is read on the record's watch while something holds it, kept out of the
+// table, and dropped from the watch when let go; a reading that moves is told
+// once; a chat claiming a held pull request keeps what was read of it.
+import assert from 'node:assert/strict'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { test } from 'vitest'
+
+import { testDatabaseAt } from '../../../tests/studio-database'
+
+import type { PullRequestStateRead } from '../../main/github/branch-pull-request'
+import {
+  createPullRequestRecord,
+  WATCH_MAX_AGE_MS,
+  type PullRequestReadingChange,
+  type PullRequestRecordOptions,
+} from './pull-request-record'
+
+const NOW = Date.parse('2026-12-01T10:00:00.000Z')
+const PR = 'https://github.com/acme/app/pull/77'
+const CHAT = { workspaceId: 'ws-1', agentId: 'agent-1' }
+
+type StateRead = Extract<PullRequestStateRead, { settled: true }>
+
+async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
+  const dataDir = await mkdtemp(join(tmpdir(), 'sprintengine-pr-follow-'))
+  let nowMs = NOW
+  const timers = new Map<number, () => void>()
+  let seq = 1
+  const reads: string[] = []
+  let answer: StateRead | PullRequestStateRead = {
+    settled: true,
+    state: 'open',
+    isDraft: false,
+    stateAt: NOW,
+    headRefName: 'feat/board',
+    title: 'feat: a board',
+    openedAt: NOW - WATCH_MAX_AGE_MS * 2,
+    number: 77,
+    checkCounts: { passed: 1, failed: 0, pending: 2 },
+  }
+  const database = testDatabaseAt(dataDir)
+  const options: PullRequestRecordOptions = {
+    database,
+    reads: {
+      readPullRequestState: async (url) => {
+        reads.push(url)
+        return answer.settled ? { ...answer, stateAt: nowMs } : answer
+      },
+      readPullRequestWatch: async () => ({ settled: false, reason: 'gh-failed' }),
+      readRateLimitReset: async () => null,
+    },
+    now: () => nowMs,
+    timers: {
+      setTimeout: (handler) => {
+        const id = seq++
+        timers.set(id, handler)
+        return id
+      },
+      clearTimeout: (handle) => void timers.delete(handle as number),
+    },
+    random: () => 0.5,
+    logWarning: () => undefined,
+    ...extra,
+  }
+  const record = createPullRequestRecord(options)
+  const changes: PullRequestReadingChange[] = []
+  record.onReading((change) => changes.push(change))
+  return {
+    record,
+    reads,
+    changes,
+    database,
+    dataDir,
+    options,
+    answer: (next: Partial<StateRead> | PullRequestStateRead) => {
+      answer = 'settled' in next && next.settled === false ? next : { ...(answer as StateRead), ...next }
+    },
+    advance: (ms: number) => void (nowMs += ms),
+  }
+}
+
+test('a held pull request no chat opened is read, watched however old it is, and let go', async () => {
+  const { record, reads, changes } = await setUp()
+  const hold = record.follow(`${PR}/files`, 'ext.board')
+  assert.ok(hold.ok)
+  assert.equal(hold.url, PR)
+  await record.flush()
+  assert.deepEqual(reads, [PR])
+  assert.deepEqual(record.watchedUrls(), [PR], 'held, it is on the watch though it was opened long ago')
+  assert.equal(changes.length, 1)
+  assert.equal(changes[0]!.previous, null, 'its first read is no change from anything')
+  assert.deepEqual(changes[0]!.reading.checks, { passed: 1, failed: 0, pending: 2 })
+  assert.deepEqual(record.forWorkspace(CHAT.workspaceId), [], 'it is no chat’s and no workspace’s')
+
+  hold.release()
+  assert.deepEqual(record.watchedUrls(), [], 'let go, nothing reads it')
+  hold.release()
+})
+
+test('a reading that moves is told with what it was, and one that does not is not', async () => {
+  const { record, changes, answer } = await setUp()
+  const hold = record.follow(PR, 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  await record.refresh(PR)
+  assert.equal(changes.length, 1, 'the same reading again is no change')
+
+  answer({ checkCounts: { passed: 3, failed: 0, pending: 0 } })
+  await record.refresh(PR)
+  assert.equal(changes.length, 2, 'checks that moved are a change')
+  assert.equal(changes[1]!.previous?.entry.state, 'open')
+
+  answer({ state: 'merged', endedAt: NOW + 5_000 })
+  await record.refresh(PR)
+  assert.equal(changes.length, 3)
+  assert.equal(changes[2]!.previous?.entry.state, 'open')
+  assert.equal(changes[2]!.reading.entry.state, 'merged')
+  assert.equal(changes[2]!.reading.entry.endedAt, NOW + 5_000)
+  assert.deepEqual(record.watchedUrls(), [], 'merged, it leaves the watch though it is still held')
+  hold.release()
+})
+
+test('a pull request held for an extension is not written to the table', async () => {
+  const { record, options } = await setUp()
+  const hold = record.follow(PR, 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  await record.noteOpened(CHAT, { url: 'https://github.com/acme/app/pull/78' })
+  await record.flush()
+  record.dispose()
+
+  const reopened = createPullRequestRecord({ ...options, reads: { ...options.reads } })
+  await reopened.whenLoaded()
+  const read = await reopened.read(PR)
+  assert.ok(read.ok, 'it can be read again')
+  assert.deepEqual(
+    reopened.forWorkspace(CHAT.workspaceId).map((entry) => entry.url),
+    ['https://github.com/acme/app/pull/78'],
+  )
+  reopened.dispose()
+})
+
+test('a chat that says it opened a held pull request claims it, keeping what was read', async () => {
+  const { record } = await setUp()
+  const hold = record.follow(PR, 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  const claimed = await record.noteOpened(CHAT, { url: PR })
+  assert.ok(claimed.ok)
+  assert.equal(claimed.recorded, true)
+  assert.equal(claimed.pullRequest.title, 'feat: a board')
+  assert.ok(claimed.pullRequest.stateAt > 0)
+  assert.deepEqual(
+    record.forConversation(CHAT).map((entry) => entry.url),
+    [PR],
+  )
+})
+
+test('read answers what the record holds, reads what it never read, and refuses what it cannot read', async () => {
+  const { record, reads, answer, advance } = await setUp()
+  assert.deepEqual(await record.read('https://example.com/not-a-pull-request'), {
+    ok: false,
+    code: 'not_a_pull_request',
+    message: 'That is not a pull request URL this app can read.',
+  })
+  const gitlab = await record.read('https://gitlab.com/acme/app/-/merge_requests/3')
+  assert.equal(gitlab.ok, false)
+  assert.equal(!gitlab.ok && gitlab.code, 'not_github')
+
+  const first = await record.read(PR)
+  assert.ok(first.ok)
+  assert.equal(first.reading.entry.title, 'feat: a board')
+  assert.deepEqual(record.watchedUrls(), [], 'a read alone puts nothing on the watch')
+  await record.read(PR)
+  assert.equal(reads.length, 1, 'read again inside a minute, it answers what it holds')
+  advance(61_000)
+  await record.read(PR)
+  assert.equal(reads.length, 2, 'stale and on no watch, it is read again')
+
+  answer({ settled: false, reason: 'gh-missing' })
+  const unreadable = await record.read('https://github.com/acme/app/pull/90')
+  assert.equal(unreadable.ok, false)
+  assert.equal(!unreadable.ok && unreadable.code, 'unreadable')
+})
+
+test('a hold made before the stored record is read waits for it, so a chat’s stored pull request is not hidden', async () => {
+  const first = await setUp()
+  first.answer({ openedAt: NOW - 60_000 })
+  await first.record.noteOpened(CHAT, { url: PR })
+  await first.record.flush()
+  first.record.dispose()
+
+  const record = createPullRequestRecord({ ...first.options, reads: { ...first.options.reads } })
+  const hold = record.follow(PR, 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  assert.deepEqual(
+    record.forConversation(CHAT).map((entry) => entry.url),
+    [PR],
+  )
+  hold.release()
+  assert.deepEqual(record.watchedUrls(), [PR], 'the chat’s own pull request stays on the watch')
+  record.dispose()
+})

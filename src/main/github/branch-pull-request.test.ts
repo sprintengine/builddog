@@ -288,7 +288,7 @@ test('branch-pull-request', async () => {
         'view',
         'https://github.com/acme/app/pull/12',
         '--json',
-        'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName',
+        'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName,statusCheckRollup',
       ])
       assert.equal(calls[0].cwd, undefined, 'a URL read needs no checkout')
       assert.deepEqual(

@@ -120,6 +120,8 @@ export type {
   FakeGitHubDownloadReply,
   FakeGitHubGraphqlAnswer,
   FakeGitHubReply,
+  FakePullRequestInput,
+  FakePullRequests,
   FakeScheduledAgents,
   FakeSecretRequest,
   FakeSecrets,
@@ -187,6 +189,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'backlog-write',
   'usage',
   'activity',
+  'pull-requests',
   'module-id',
   'chart-tokens',
   // Main-host plumbing: settings, workspaces, storage, GitHub, skills, MCP.

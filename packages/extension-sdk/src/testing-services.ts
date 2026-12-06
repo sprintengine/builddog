@@ -76,6 +76,13 @@ import type {
   ModuleTextGenerationInput,
   ModuleTextGenerationResult,
 } from './conversation.js'
+import type { ExtensionEventPayloads } from './events.js'
+import type {
+  ModulePullRequest,
+  ModulePullRequestErrorCode,
+  ModulePullRequestResult,
+  ModulePullRequestState,
+} from './pull-requests.js'
 import type {
   ModuleGitHubDownloadRequest,
   ModuleGitHubDownloadResponse,
@@ -2403,6 +2410,135 @@ function usageRegistry(context: FakeServiceContext): { registry: object; handle:
   return { registry, handle }
 }
 
+// ── Pull requests ────────────────────────────────────────────────────────────
+
+/** A pull request as a test puts it in the world: its URL, and whatever else it sets. */
+export type FakePullRequestInput = { url: string } & Partial<Omit<ModulePullRequest, 'url'>>
+
+/** The pull requests BuildDog has read from GitHub, and the levers that change them. */
+export type FakePullRequests = {
+  /**
+   * Put a pull request in the world, or change one, as BuildDog's next read
+   * of it would find it. Unset fields keep what it was (number from the URL,
+   * an empty title, `open`, no checks); `readAt` is the fake clock's now, and
+   * `mergedAt` is now when it merges without one. The extension's watch
+   * listeners hear it when it moved. Answers the `pullRequest.state.changed`
+   * payload when its state changed (pass it to `host.events.fire`), else null.
+   */
+  set(input: FakePullRequestInput): ExtensionEventPayloads['pullRequest.state.changed'] | null
+  /** Make reads of a pull request fail as they do where `gh` cannot read it (`unavailable`), or work again. */
+  setUnreadable(url: string, unreadable?: boolean): void
+  /** The pull requests the extension holds on the watch now, each once, canonical. */
+  watched(): string[]
+  /** Every URL `get` was asked for, in order. */
+  readonly reads: string[]
+}
+
+/** A URL's canonical GitHub pull request URL, or why it is not one. */
+function fakePullRequestTarget(
+  url: unknown,
+): { ok: true; url: string; number: number } | { ok: false; code: ModulePullRequestErrorCode; message: string } {
+  const text = typeof url === 'string' ? url.trim() : ''
+  const github = /^https?:\/\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)(?:[/?#].*)?$/i.exec(text)
+  if (github && !/gitlab|bitbucket|gitea|dev\.azure/i.test(github[1]!)) {
+    const number = Number(github[4])
+    return { ok: true, url: `https://${github[1]!.toLowerCase()}/${github[2]}/${github[3]}/pull/${number}`, number }
+  }
+  if (/^https?:\/\/\S+\/(?:-\/merge_requests|pulls|pull-requests|pullrequest)\/\d+/i.test(text) || github)
+    return {
+      ok: false,
+      code: 'not_github',
+      message: 'BuildDog reads pull requests on GitHub only, so it cannot read one on another forge.',
+    }
+  return { ok: false, code: 'invalid_input', message: 'That is not a pull request URL this app can read.' }
+}
+
+function pullRequestsRegistry(context: FakeServiceContext): { registry: object; handle: FakePullRequests } {
+  const pullRequests = new Map<string, ModulePullRequest>()
+  const unreadable = new Set<string>()
+  const watchers = new Map<string, Set<(pullRequest: ModulePullRequest) => void>>()
+  const reads: string[] = []
+  const tell = (pullRequest: ModulePullRequest) => {
+    for (const listener of [...(watchers.get(pullRequest.url) ?? [])]) listener(structuredClone(pullRequest))
+  }
+  const registry = {
+    async get(_moduleId: string, input: { url: string }): Promise<ModulePullRequestResult> {
+      reads.push(String(input?.url))
+      const target = fakePullRequestTarget(input?.url)
+      if (!target.ok) return target
+      const found = pullRequests.get(target.url)
+      if (!found || unreadable.has(target.url))
+        return {
+          ok: false,
+          code: 'unavailable',
+          message: found
+            ? 'BuildDog could not read that pull request from GitHub here: gh may be missing or not signed in.'
+            : `The fake host has no pull request ${target.url}: put one there with services.pullRequests.set.`,
+        }
+      return { ok: true, pullRequest: structuredClone(found) }
+    },
+    watch(_moduleId: string, input: { url: string }, listener: (pullRequest: ModulePullRequest) => void): () => void {
+      const target = fakePullRequestTarget(input?.url)
+      if (!target.ok) throw Object.assign(new Error(target.message), { code: target.code })
+      if (typeof listener !== 'function')
+        throw Object.assign(new Error('A listener is required.'), { code: 'invalid_input' })
+      const set = watchers.get(target.url) ?? new Set()
+      // Each watch is its own, even with the same listener.
+      const own = (pullRequest: ModulePullRequest) => listener(pullRequest)
+      set.add(own)
+      watchers.set(target.url, set)
+      // It starts from where the pull request stands, as the host's does.
+      queueMicrotask(() => {
+        const found = pullRequests.get(target.url)
+        if (found && set.has(own) && !unreadable.has(target.url)) own(structuredClone(found))
+      })
+      return () => {
+        set.delete(own)
+        if (set.size === 0) watchers.delete(target.url)
+      }
+    },
+  }
+  const handle: FakePullRequests = {
+    set(input) {
+      const target = fakePullRequestTarget(input?.url)
+      if (!target.ok) throw new Error(`services.pullRequests.set: ${target.message}`)
+      const before = pullRequests.get(target.url)
+      const state: ModulePullRequestState = input.state ?? before?.state ?? 'open'
+      const next: ModulePullRequest = {
+        url: target.url,
+        number: input.number ?? before?.number ?? target.number,
+        title: input.title ?? before?.title ?? '',
+        state,
+        isDraft: state === 'open' && (input.isDraft ?? before?.isDraft ?? false),
+        checks: input.checks !== undefined ? input.checks : (before?.checks ?? null),
+        mergedAt:
+          state !== 'merged'
+            ? null
+            : input.mergedAt !== undefined
+              ? input.mergedAt
+              : (before?.mergedAt ?? context.now()),
+        readAt: input.readAt ?? context.now(),
+      }
+      pullRequests.set(target.url, next)
+      const { readAt: _was, ...seenBefore } = before ?? ({} as Partial<ModulePullRequest>)
+      const { readAt: _now, ...seenNow } = next
+      if (!before || JSON.stringify(seenBefore) !== JSON.stringify(seenNow)) tell(next)
+      return before && before.state !== next.state
+        ? { pullRequest: structuredClone(next), previousState: before.state }
+        : null
+    },
+    setUnreadable(url, value = true) {
+      const target = fakePullRequestTarget(url)
+      if (!target.ok) throw new Error(`services.pullRequests.setUnreadable: ${target.message}`)
+      if (value) unreadable.add(target.url)
+      else unreadable.delete(target.url)
+    },
+    watched: () => [...watchers.keys()],
+    reads,
+  }
+  return { registry, handle }
+}
+
 // ── Terminals ────────────────────────────────────────────────────────────────
 
 /** A terminal the fake host holds: its workspace, what it shows, and what was typed into it. */
@@ -2842,6 +2978,7 @@ export type FakeServices = {
   github: FakeGitHub
   backlog: FakeBacklog
   usage: FakeUsage
+  pullRequests: FakePullRequests
   activity: FakeActivity
   textGeneration: FakeTextGeneration
 }
@@ -2874,6 +3011,7 @@ export const SERVICE_FAKES: Readonly<Record<string, FakeServiceDefinition>> = {
   'github.module-service': { name: 'github', create: githubRegistry },
   'backlog.module-service': { name: 'backlog', create: backlogRegistry },
   'usage.module-service': { name: 'usage', create: usageRegistry },
+  'pull-requests.module-service': { name: 'pullRequests', create: pullRequestsRegistry },
   'activity.module-service': { name: 'activity', create: activityRegistry },
   'text-generation.module-service': { name: 'textGeneration', create: textGenerationRegistry },
   'terminals.module-service': { name: 'terminals', create: terminalsRegistry },

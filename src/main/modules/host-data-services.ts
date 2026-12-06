@@ -4,22 +4,28 @@ import type { StudioCore } from '../../server/core/studio-core'
 import type { MainHost } from '../module-host/main-host'
 import { createModuleActivityRegistry } from '../module-host/module-activity'
 import { createModuleBacklogRegistry } from '../module-host/module-backlog'
+import { createModulePullRequestRegistry, type ModulePullRequestDeps } from '../module-host/module-pull-requests'
 import {
   ActivityModuleServiceToken,
   BacklogModuleServiceToken,
+  PullRequestsModuleServiceToken,
   UsageModuleServiceToken,
 } from '../module-host/service-tokens'
 import { sharedUsageService } from '../usage/usage-service'
 
-// The Backlog, usage and activity services modules reach through the SDK
-// (`getBacklogService`, `getUsageService`, `getActivityService`), seeded by the
+// The Backlog, usage, activity and pull request services modules reach through
+// the SDK (`getBacklogService`, `getUsageService`, `getActivityService`,
+// `getPullRequestService`), seeded by the
 // agent-runtime core beside the other moduleId-first registries. Each checks
 // the calling module's permission on every call. None does any work at
 // startup: the usage scan starts at the first query.
 
 export function provideHostDataServices(
   host: MainHost,
-  services: Pick<StudioCore, 'workspaceSyncService' | 'conversations'>,
+  services: Pick<StudioCore, 'workspaceSyncService' | 'conversations'> & {
+    /** The server's pull request record; absent where none is built (a test). */
+    pullRequests?: { record: ModulePullRequestDeps['record'] } | null
+  },
   options: {
     dataDir: () => string
   },
@@ -43,6 +49,12 @@ export function provideHostDataServices(
   })
   host.provideService(UsageModuleServiceToken, () => usage.registry)
   host.onShutdownBegin(() => usage.dispose())
+  // Read from the record the sidebar reads, on its schedule (module-pull-requests.ts).
+  const pullRequests = services.pullRequests
+  if (pullRequests)
+    host.provideService(PullRequestsModuleServiceToken, () =>
+      createModulePullRequestRegistry({ record: pullRequests.record }),
+    )
   host.provideService(ActivityModuleServiceToken, () =>
     createModuleActivityRegistry({
       getWorkspaces: workspaces,

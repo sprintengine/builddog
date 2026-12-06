@@ -263,6 +263,7 @@ export function createServerModules(deps: {
           createConversationHost: core.createConversationHost,
           extensionHooks: core.extensionHooks,
           extensionTerminals: core.extensionTerminals,
+          pullRequests: core.pullRequests,
         },
         {
           getModulePermissions: (moduleId) => byId.get(moduleId)?.permissions,

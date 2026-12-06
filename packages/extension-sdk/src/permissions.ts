@@ -30,6 +30,9 @@ export const EXTENSION_PERMISSIONS = [
   'providers:read',
   // Token usage of every agent session on this machine.
   'usage:read',
+  // The state, title and checks of pull requests on GitHub, as Studio reads
+  // them with the person's `gh`, and holding one on Studio's watch.
+  'pull-requests:read',
   // The files inside the person's workspaces, through Studio (`files.*`):
   // never outside a workspace's folder, and never through a link out of it.
   'workspace-files:read',

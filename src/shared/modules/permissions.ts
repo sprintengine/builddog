@@ -13,6 +13,7 @@
 // See docs/extension-authors/permissions.md for the author-facing reference.
 
 import { isExtensionPermission } from '../../../packages/extension-sdk/src/permissions'
+import { copy } from '../copy'
 import type { ExtensionTier } from '../../../packages/extension-sdk/src/manifest-schema'
 
 export {
@@ -33,6 +34,8 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'backlog:operate': 'Create Backlog items and change their status, triage, links and metadata',
   'providers:read': 'See which agents a chat can run on',
   'usage:read': 'See token usage and cost of every agent session on this machine',
+  'pull-requests:read':
+    'See the state, title and checks of GitHub pull requests, read with your GitHub sign-in on this machine, and have BuildDog keep reading the ones it names',
   'workspace-files:read': 'Read the files in your workspaces’ folders',
   'workspace-files:write':
     'Change and create files in your workspaces’ folders, which can run code as you (full access)',
@@ -183,6 +186,7 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
   'workspace:read': { title: 'Sees workspaces and git state', care: false },
   'workspace-files:read': { title: 'Reads your project files', care: false },
   'backlog:read': { title: 'Reads the Backlog', care: false },
+  'pull-requests:read': { title: copy.modules.permissions.seesPullRequests, care: false },
   'providers:read': { title: 'Sees your agents', care: false },
   'storage:own': { title: 'Saves its own data', care: false },
   'settings:own': { title: 'Reads its own settings', care: false },

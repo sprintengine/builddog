@@ -10,6 +10,7 @@ import { createElement } from 'react'
 import { describe, test } from 'vitest'
 
 import { getActivityService, getUsageService } from '../src/activity.js'
+import { getPullRequestService } from '../src/pull-requests.js'
 import { getBacklogService } from '../src/backlog.js'
 import { getConversationService, getTextGenerationService } from '../src/conversation.js'
 import { getGitHubService, getSecretsService } from '../src/brokers.js'
@@ -640,6 +641,56 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
 
     main.permissions.delete('backlog:read')
     await assert.rejects(studio.host.call('backlog.list', { workspaceId: 'ws-app' }), /approved for "backlog:read"/)
+  })
+
+  test('pull requests answer what the world holds, behind pull-requests:read, and a watch hears them move', async () => {
+    const url = 'https://github.com/acme/app/pull/42'
+    const at = Date.parse('2026-12-01T10:00:00Z')
+    const main = createFakeMainHost({
+      moduleId: 'board',
+      permissions: [],
+      now: () => at,
+      manifest: { contributes: { events: [{ on: 'pullRequest.state.changed' }] } },
+    })
+    const pullRequests = getPullRequestService(main.host)
+    const refused = await pullRequests.get({ url })
+    assert.equal(!refused.ok && refused.code, 'not_permitted')
+    assert.throws(() => pullRequests.watch({ url }, () => {}), /approved for "pull-requests:read"/)
+    main.permissions.add('pull-requests:read')
+
+    const unknown = await pullRequests.get({ url })
+    assert.equal(!unknown.ok && unknown.code, 'unavailable')
+    const notGitHub = await pullRequests.get({ url: 'https://gitlab.com/acme/app/-/merge_requests/3' })
+    assert.equal(!notGitHub.ok && notGitHub.code, 'not_github')
+    assert.equal(main.services.pullRequests.set({ url, title: 'feat: cards' }), null, 'a new one changed no state')
+
+    const heard: string[] = []
+    const stop = pullRequests.watch({ url: `${url}/files` }, (pullRequest) => heard.push(pullRequest.state))
+    await Promise.resolve()
+    assert.deepEqual(heard, ['open'], 'a watch starts from where it stands')
+    assert.deepEqual(main.services.pullRequests.watched(), [url])
+
+    main.services.pullRequests.set({ url, checks: { passed: 2, failed: 0, pending: 0 } })
+    const merged = main.services.pullRequests.set({ url, state: 'merged' })
+    assert.deepEqual(heard, ['open', 'open', 'merged'])
+    assert.equal(merged?.previousState, 'open')
+    assert.equal(merged?.pullRequest.mergedAt, at)
+
+    const handled: string[] = []
+    main.host.events.on('pullRequest.state.changed', ({ pullRequest, previousState }) =>
+      handled.push(`${previousState}->${pullRequest.state}`),
+    )
+    await main.events.fire('pullRequest.state.changed', merged!)
+    assert.deepEqual(handled, ['open->merged'])
+
+    const got = await pullRequests.get({ url })
+    assert.ok(got.ok)
+    assert.deepEqual(got.pullRequest.checks, { passed: 2, failed: 0, pending: 0 })
+    stop()
+    assert.deepEqual(main.services.pullRequests.watched(), [])
+    main.services.pullRequests.setUnreadable(url)
+    const unreadable = await pullRequests.get({ url })
+    assert.equal(!unreadable.ok && unreadable.code, 'unavailable')
   })
 
   test('usage sums what was recorded over the window and the dimensions asked for, behind usage:read', async () => {

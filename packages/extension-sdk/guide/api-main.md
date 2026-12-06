@@ -190,6 +190,7 @@ its own data.
 | `getUsageService(studio)` | `usage:read` | Token usage of every agent session on the machine — below |
 | `getTerminalService(studio)` | `terminals:send`, `terminals:read` | The person's terminals: `send`, `create`, `read`, `close`, `list` — the `events` topic |
 | `getActivityService(studio)` | `conversation:read` | The person's BuildDog chats and prompts, read-only — below |
+| `getPullRequestService(studio)` | `pull-requests:read` | A GitHub pull request's state, title, checks and merge time, and a watch that hears it move — below |
 
 ## Settings in the worker
 
@@ -321,6 +322,61 @@ workspaceId? })` and `prompts({ from, to, workspaceId?, limit? })` — the
 person's messages with the tail of each reply, never tool output. Open
 workspaces only. `conversation:read` is flagged broad in the consent
 prompt; ask for it only when reading the person's chats is the extension's point.
+
+## Pull requests
+
+BuildDog already reads every GitHub pull request its chats open, through the
+person's `gh`, on one schedule: every two minutes while a window is in front,
+every ten while none is, until it merges or closes. `getPullRequestService(studio)`
+reads what that schedule read, so an extension never asks GitHub on a schedule
+of its own. `supports('pull-requests')`.
+
+```ts
+import { getPullRequestService, type MainHost } from '@builddog/extension-sdk'
+
+export function activate(studio: MainHost): void {
+  const pullRequests = getPullRequestService(studio)
+  studio.registerMethods({
+    'card.status': {
+      access: 'read',
+      params: (value) => ({ ok: true, params: value as { url: string } }),
+      handler: async ({ url }) => {
+        const read = await pullRequests.get({ url })
+        if (!read.ok) return { ok: false, code: read.code, message: read.message }
+        const { state, checks, mergedAt } = read.pullRequest
+        return { ok: true, result: { state, failing: (checks?.failed ?? 0) > 0, mergedAt } }
+      },
+    },
+  })
+}
+```
+
+- `get({ url })` answers `{ ok: true, pullRequest }`: `url` (canonical),
+  `number`, `title`, `state` (`open`, `merged` or `closed`), `isDraft`,
+  `checks` (`{ passed, failed, pending }`, counted run by run on the head
+  commit; null until a read carried them), `mergedAt` and `readAt` (when
+  BuildDog last read it). It answers what BuildDog holds, and reads the pull
+  request only when it never has, or when it is open, on no watch and read
+  more than a minute ago. Refusals: `invalid_input` (not a pull request URL),
+  `not_github` (BuildDog reads GitHub's only), `unavailable` (never read, and
+  `gh` cannot read it on this machine now).
+- `watch({ url }, listener)` holds the pull request on BuildDog's watch, and
+  calls `listener` with it as it stands and at every read that changes its
+  state, title, draft, merge time or checks. A held pull request is read
+  however old it is, until it merges or closes. It answers the function that
+  stops the watch.
+- A watch lasts as long as its listener. An on-demand worker is stopped after
+  five idle minutes, and its watches stop with it. To hear a merge with no
+  worker running, list the `pullRequest.state.changed` event in extension.json
+  (the `events` topic): a stopped worker is started to hear it. It covers every
+  pull request a chat on this machine opened, and every one something here
+  holds. A pull request opened by a chat on another machine, or by hand, is
+  heard only while something holds it, so keep it held from a
+  `background: true` worker, which runs for as long as the extension is on.
+- Pull requests are read by URL with this machine's `gh`, so a chat on a
+  paired machine is no different: its pull request is read here like any
+  other. A machine with no `gh`, or one not signed in, answers what it last
+  read, and `unavailable` for a pull request it never read.
 
 ## Storage
 

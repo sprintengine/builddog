@@ -180,6 +180,8 @@ export const THIRD_PARTY_SERVICE_KEYS: ReadonlySet<string> = new Set([
   'usage.module-service',
   'activity.module-service',
   'text-generation.module-service',
+  // Pull requests as the server's record reads them (module-pull-requests.ts).
+  'pull-requests.module-service',
   // The person's terminals, for a worker (extension-terminals.ts).
   'terminals.module-service',
 ])

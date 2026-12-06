@@ -1544,6 +1544,16 @@ export {
   type UsageTokens,
 } from './activity.js'
 
+export {
+  getPullRequestService,
+  type ModulePullRequest,
+  type ModulePullRequestChecks,
+  type ModulePullRequestErrorCode,
+  type ModulePullRequestResult,
+  type ModulePullRequestService,
+  type ModulePullRequestState,
+} from './pull-requests.js'
+
 // Agents, conversations and scheduled agents: turn replies and usage, and
 // headless text generation.
 export {

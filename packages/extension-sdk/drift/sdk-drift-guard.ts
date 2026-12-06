@@ -90,6 +90,7 @@ import {
   ActivityModuleServiceToken as AppActivityModuleServiceToken,
   BacklogModuleServiceToken as AppBacklogModuleServiceToken,
   UsageModuleServiceToken as AppUsageModuleServiceToken,
+  PullRequestsModuleServiceToken as AppPullRequestsModuleServiceToken,
 } from '../../../src/main/module-host/service-tokens'
 // The host-internal chat tokens, provided by agent-runtime-module.
 import {
@@ -190,6 +191,7 @@ import type * as appBrokers from '../../../src/shared/modules/brokers'
 // Backlog, usage and activity services.
 import type * as appBacklogService from '../../../src/shared/modules/backlog-service'
 import type * as appActivity from '../../../src/shared/modules/activity-service'
+import type * as appPullRequests from '../../../src/shared/modules/pull-request-service'
 import type { BacklogItem as AppBacklogItem } from '../../../src/shared/backlog/scan'
 import type * as appNotifications from '../../../src/shared/modules/notifications'
 // The published service table and the testing kit (see the end of this file).
@@ -487,6 +489,13 @@ expectType<IsExact<appActivity.ModuleUsageResult, sdk.ModuleUsageResult>>()
 expectType<IsExact<appActivity.UsageQueryResult, sdk.UsageQueryResult>>()
 expectType<IsExact<appActivity.ModuleUsageService, sdk.ModuleUsageService>>()
 expectType<IsExact<appActivity.ModuleUsageRegistry, SdkExpectedRegistry<sdk.ModuleUsageService>>>()
+expectType<IsExact<appPullRequests.ModulePullRequestState, sdk.ModulePullRequestState>>()
+expectType<IsExact<appPullRequests.ModulePullRequestChecks, sdk.ModulePullRequestChecks>>()
+expectType<IsExact<appPullRequests.ModulePullRequest, sdk.ModulePullRequest>>()
+expectType<IsExact<appPullRequests.ModulePullRequestErrorCode, sdk.ModulePullRequestErrorCode>>()
+expectType<IsExact<appPullRequests.ModulePullRequestResult, sdk.ModulePullRequestResult>>()
+expectType<IsExact<appPullRequests.ModulePullRequestService, sdk.ModulePullRequestService>>()
+expectType<IsExact<appPullRequests.ModulePullRequestRegistry, SdkExpectedRegistry<sdk.ModulePullRequestService>>>()
 expectType<IsExact<appActivity.ActivityChatSummary, sdk.ActivityChatSummary>>()
 expectType<IsExact<appActivity.ActivityListChatsInput, sdk.ActivityListChatsInput>>()
 expectType<IsExact<appActivity.ActivityPrompt, sdk.ActivityPrompt>>()
@@ -570,10 +579,20 @@ const SDK_SERVICE_TOKEN_KEYS = [
   'usage.module-service',
   'activity.module-service',
   'text-generation.module-service',
+  // Pull requests, from the server's record.
+  'pull-requests.module-service',
   // The person's terminals.
   'terminals.module-service',
 ] as const
-const sdkRuntime = ['index.js', 'conversation.js', 'brokers.js', 'backlog.js', 'activity.js', 'terminals.js']
+const sdkRuntime = [
+  'index.js',
+  'conversation.js',
+  'brokers.js',
+  'backlog.js',
+  'activity.js',
+  'pull-requests.js',
+  'terminals.js',
+]
   .map((file) => readFileSync(join(process.cwd(), 'packages', 'extension-sdk', 'dist', file), 'utf8'))
   .join('\n')
 const sdkKeysInRuntime = new Set(
@@ -609,6 +628,11 @@ assert.equal(AppGitHubModuleServiceToken.key, 'github.module-service', 'GitHubMo
 assert.equal(AppBacklogModuleServiceToken.key, 'backlog.module-service', 'BacklogModuleServiceToken key drifted')
 assert.equal(AppUsageModuleServiceToken.key, 'usage.module-service', 'UsageModuleServiceToken key drifted')
 assert.equal(AppActivityModuleServiceToken.key, 'activity.module-service', 'ActivityModuleServiceToken key drifted')
+assert.equal(
+  AppPullRequestsModuleServiceToken.key,
+  'pull-requests.module-service',
+  'PullRequestsModuleServiceToken key drifted',
+)
 // A third-party module may resolve exactly the keys the SDK resolves — every
 // one of them, and nothing app-internal. The chat launch and the conversation
 // runtime are first-party only: a module reaches chats through its own

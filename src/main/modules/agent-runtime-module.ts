@@ -100,6 +100,8 @@ export type AgentRuntimeServices = Pick<
   extensionHooks?: ExtensionHooks | null
   /** The terminals extensions' workers reach. */
   extensionTerminals?: ExtensionTerminalRegistry | null
+  /** The server's pull request record, which extensions' workers read (`getPullRequestService`). */
+  pullRequests?: Pick<StudioCore, 'pullRequests'>['pullRequests'] | null
 }
 
 export function createAgentRuntimeModule(
@@ -279,7 +281,7 @@ export function createAgentRuntimeModule(
         tokenStore: services.githubTokenStore,
       })
       host.provideService(GitHubModuleServiceToken, () => github.registry)
-      // The Backlog, usage and activity services (host-data-services.ts).
+      // The Backlog, usage, activity and pull request services (host-data-services.ts).
       provideHostDataServices(host, services, {
         dataDir: () => paths.dataDir(),
       })

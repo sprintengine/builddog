@@ -226,6 +226,18 @@ export const EXTENSION_HOST_SERVICES: readonly ExtensionHostService[] = [
     returns: { onChanged: { '()': need('usage:read', null, 'throw') } },
   },
   {
+    // Read from the server's pull request record. A watch holds the pull
+    // request on the record's own schedule, so it is a read as well.
+    key: 'pull-requests.module-service',
+    via: 'getPullRequestService',
+    providedBy: 'agent-runtime',
+    methods: {
+      get: need('pull-requests:read', 'workspace:read', 'answer'),
+      watch: need('pull-requests:read', 'workspace:read', 'throw'),
+    },
+    returns: { watch: { '()': need('pull-requests:read', null, 'throw') } },
+  },
+  {
     key: 'activity.module-service',
     via: 'getActivityService',
     providedBy: 'agent-runtime',

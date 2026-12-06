@@ -32,6 +32,7 @@ import { pullRequestRepository, type BranchPullRequest, type PullRequestState } 
 import { canonicalPullRequestUrl, parsePullRequestUrl } from '../../shared/git/pr-url'
 import { isRecord } from '../../shared/records'
 import { sharedGhRunner, type GhRunner } from './gh'
+import { countCheckRollup, countCheckRollupByState, type PullRequestCheckCounts } from './pull-request-check-counts'
 
 /** Why a read could not be made. Never a statement about the pull requests themselves. */
 export type PullRequestReadFailure =
@@ -80,6 +81,11 @@ export type PullRequestStateRead =
       number?: number | null
       /** When it merged or closed; absent while open, or when GitHub did not say. */
       endedAt?: number
+      /**
+       * How the head's checks stand, counted (`pull-request-check-counts.ts`).
+       * Absent when the answer did not carry the rollup, so what was known stays.
+       */
+      checkCounts?: PullRequestCheckCounts
     }
   | { settled: false; reason: PullRequestReadFailure }
 
@@ -104,7 +110,9 @@ const LIST_FIELDS = 'number,url,title,state,isDraft,createdAt,mergedAt,closedAt,
 // `title` and `createdAt` are here for a pull request the record knows by its
 // URL alone (an agent's call printed it): every menu row, the peek's bold
 // title line and the spoken label would read empty without them.
-const VIEW_FIELDS = 'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName'
+// `statusCheckRollup` is the checks summary an extension reads beside the state
+// (`getPullRequestService`): it rides the read the record makes anyway.
+const VIEW_FIELDS = 'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName,statusCheckRollup'
 
 /**
  * Every pull request whose head is `branch`, as GitHub knows them — open, merged
@@ -169,8 +177,9 @@ export async function readPullRequestState(
 
 /**
  * A pull request's fields → its state read. The fields are `VIEW_FIELDS`, and
- * GraphQL names them the same, so the watch's batched fingerprint
- * (`pull-request-fingerprint.ts`) answers a state read with this too.
+ * GraphQL names them the same (the check rollup aside, which the fingerprint
+ * carries as counts by state on the head commit), so the watch's batched
+ * fingerprint (`pull-request-fingerprint.ts`) answers a state read with this too.
  */
 export function parseStateView(json: Record<string, unknown>, now: number): PullRequestStateRead {
   const state = readState(json)
@@ -186,7 +195,12 @@ export function parseStateView(json: Record<string, unknown>, now: number): Pull
     openedAt: parseTimestamp(json.createdAt),
     number: typeof json.number === 'number' && Number.isInteger(json.number) && json.number > 0 ? json.number : null,
     ...optionalEndedAt(readEndedAt(json, state)),
+    ...optionalCheckCounts(countCheckRollup(json.statusCheckRollup) ?? countCheckRollupByState(json)),
   }
+}
+
+function optionalCheckCounts(counts: PullRequestCheckCounts | undefined): { checkCounts?: PullRequestCheckCounts } {
+  return counts ? { checkCounts: counts } : {}
 }
 
 /**

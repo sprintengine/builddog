@@ -20,6 +20,8 @@
 // killed or not approved as it is hears nothing, nor does one whose approval
 // does not hold the event's permission.
 //
+// A pull request's state needs `pull-requests:read`, as reading one does.
+//
 // The editor's typography is the window's own (each window, paired or in a
 // browser, keeps its own appearance), so only a surface hears it, from the
 // window that drew it, and it needs no permission.
@@ -29,6 +31,7 @@
 // Node or DOM APIs).
 
 import type { ExtensionPermission } from './permissions.js'
+import type { ModulePullRequest, ModulePullRequestState } from './pull-requests.js'
 
 /** The events a worker may list in `contributes.events`. */
 export const EXTENSION_EVENTS = [
@@ -36,6 +39,7 @@ export const EXTENSION_EVENTS = [
   'workspace.removed',
   'agent.status.changed',
   'workspace.changed',
+  'pullRequest.state.changed',
 ] as const
 export type ExtensionEventName = (typeof EXTENSION_EVENTS)[number]
 
@@ -119,6 +123,12 @@ export type ExtensionEventPayloads = {
     wordWrap: 'on' | 'off'
     minimap: boolean
   }
+  'pullRequest.state.changed': {
+    /** The pull request as BuildDog has just read it. */
+    pullRequest: ModulePullRequest
+    /** What it was before this read. */
+    previousState: ModulePullRequestState
+  }
   /** Nothing but that it happened: the surface reads its values again (`settings.get`). */
   'settings.changed': Record<string, never>
 }
@@ -170,6 +180,15 @@ export const EXTENSION_EVENT_SPECS: Readonly<Record<ExtensionFrameEventName, Ext
     summary:
       'A workspace changed: renamed, its branch or folder changed, or a terminal in it opened or closed. BuildDog has no one focused workspace (each window has its own), so it says which. A worker hears every workspace as it is when it starts, and a surface when it subscribes, before any change.',
     payload: `{ workspace: ${WORKSPACE.slice(0, -2)}; terminals: { id: string; title: string | null }[] } }`,
+  },
+  'pullRequest.state.changed': {
+    permission: 'pull-requests:read',
+    invoker: 'workspace:read',
+    heard: 'worker',
+    summary:
+      'A pull request BuildDog reads changed state: merged, closed, or open again. BuildDog reads every GitHub pull request its chats on this machine opened, while it is open and for 30 days, and every one an extension holds with `getPullRequestService(host).watch`, every two minutes while a window is in front and less often while none is. Not said for a pull request’s first read, nor for one opened by a chat on another machine unless something here watches it.',
+    payload:
+      "{ pullRequest: { url: string; number: number; title: string; state: 'open' | 'merged' | 'closed'; isDraft: boolean; checks: { passed: number; failed: number; pending: number } | null; mergedAt: number | null; readAt: number }; previousState: 'open' | 'merged' | 'closed' }",
   },
   'editor.typography.changed': {
     permission: null,

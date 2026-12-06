@@ -71,6 +71,20 @@
 // request, so it outlives a restart, and ends when the pull request merges or
 // closes, or when it is stopped.
 //
+// AN EXTENSION CAN HOLD ONE TOO (`follow`, `getPullRequestService(host).watch`).
+// A chat owns a pull request because its agent opened it; an extension owns
+// none, and is not stamped on an entry as if it were a chat. It HOLDS one:
+// for as long as it holds it, the pull request is read on the same watch as
+// every other (one sweep, the same quota), however old it is, and every
+// reading that moves is told to whoever listens (`onReading`). A pull request
+// no chat opened is kept for the holds alone: in memory, never written to the
+// table and never shown on a chat or a workspace, and no longer read once
+// nothing holds it. A chat that later says it opened one claims it as it would
+// any other. Holds are for this run: the extension's listener dies with its
+// worker, and so does its hold. An extension does not keep the pace an agent
+// waiting on its pull request keeps: it is read every two minutes while a
+// window is in front and less often while none is, as the sidebar's are.
+//
 // A ROW PER PULL REQUEST. The record is the `pull_requests` table of the
 // server's database (`record-table.ts`), a row per pull request with its watch
 // and the news its chat was not told yet, written as it changes: only the rows
@@ -80,6 +94,7 @@
 
 import { randomUUID } from 'node:crypto'
 
+import { copy } from '../../shared/copy'
 import { classifyPullRequestUrl } from '../../shared/git/pr-url'
 import {
   canonicalPullRequestUrlOf,
@@ -109,6 +124,7 @@ import {
   type WatchPollerFocus,
   type WatchPollerTimers,
 } from '../../main/github/pull-request-watch-poller'
+import { sameCheckCounts, type PullRequestCheckCounts } from '../../main/github/pull-request-check-counts'
 import {
   evaluatePullRequestWatch,
   notePullRequestWatchReadFailed,
@@ -171,6 +187,12 @@ export const MAX_CONCURRENT_GITHUB_READS = 3
 
 /** The most pull requests on the record; the longest-opened go first. */
 export const MAX_PULL_REQUESTS = 5_000
+
+/**
+ * The most pull requests the record keeps that no chat opened, for an
+ * extension's holds and reads; the oldest one nothing holds goes first.
+ */
+export const MAX_UNOWNED_PULL_REQUESTS = 200
 
 /** The most conversations whose own checkout is remembered; the least recently active go first. */
 export const MAX_CONVERSATIONS = 2_000
@@ -253,6 +275,28 @@ export type WatchOutcome =
       message: string
     }
 
+/** A pull request as the record last read it, and how its checks stood then (null until a read carried them). */
+export type PullRequestReading = { entry: BranchPullRequest; checks: PullRequestCheckCounts | null }
+
+/** A reading that moved: what it is now, and what it was (null when it had never been read). */
+export type PullRequestReadingChange = { reading: PullRequestReading; previous: PullRequestReading | null }
+
+/** Why the record cannot read or hold a pull request by its URL. */
+export type PullRequestTargetRefusal = {
+  ok: false
+  code: 'not_a_pull_request' | 'not_github'
+  message: string
+}
+
+/** What holding a pull request came to: the hold, and how to let it go. */
+export type PullRequestFollowOutcome = { ok: true; url: string; release(): void } | PullRequestTargetRefusal
+
+/** What reading a pull request by its URL came to. */
+export type PullRequestReadOutcome =
+  | { ok: true; reading: PullRequestReading }
+  | PullRequestTargetRefusal
+  | { ok: false; code: 'unreadable'; message: string }
+
 /** What recording an opened pull request came to. */
 export type NoteOpenedOutcome =
   | { ok: true; pullRequest: BranchPullRequest; recorded: boolean }
@@ -310,6 +354,21 @@ export type PullRequestRecord = {
   watches(): Array<{ conversation: PullRequestConversationKey; url: string }>
   /** URLs holding a live watch timer. Introspection for diagnostics and tests. */
   watchedUrls(): string[]
+  /**
+   * Hold a GitHub pull request on the watch for `holder`, who is not a chat
+   * (an extension, by its id): read with every other while open, whatever its
+   * age, until every hold on it is let go. One no chat opened is kept for the
+   * holds alone, in memory. See the header.
+   */
+  follow(url: string, holder: string): PullRequestFollowOutcome
+  /**
+   * A GitHub pull request's reading by URL: what the record holds, read now
+   * when it never was, or when it is open, stale and on no watch. A pull
+   * request no chat opened is read once and kept a while, unwatched.
+   */
+  read(url: string): Promise<PullRequestReadOutcome>
+  /** Hear every reading that moves: its state, title, draft, end, number or checks, or its first read. */
+  onReading(listener: (change: PullRequestReadingChange) => void): () => void
   /**
    * The news its watches found that a chat has not been told
    * (`pull-request-untold.ts`), kept on the record in the same write as the
@@ -382,6 +441,13 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   const inlineOutstanding = new Set<string>()
   /** Sweeps in flight; settled by `flush`. */
   const sweepsInFlight = new Set<Promise<void>>()
+  /** URL → how its head's checks stood at its last read that carried them. */
+  const checkCounts = new Map<string, PullRequestCheckCounts>()
+  /** URL → who holds it (`follow`), each with how many holds. */
+  const holds = new Map<string, Map<string, number>>()
+  /** URLs on the record that no chat opened, kept for holds and reads alone; oldest first. */
+  const unowned = new Set<string>()
+  const readingListeners = new Set<(change: PullRequestReadingChange) => void>()
   /** Review id → its line comments, read once per run for every watched pull request (`readPullRequestWatch`). */
   const inlineCache = new Map<string, string>()
   /** Host → its reset lookup in flight; settled by `flush`. */
@@ -458,8 +524,11 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
 
   function isWatchable(entry: BranchPullRequest): boolean {
     if (entry.forge || entry.state !== 'open') return false
-    // An agent is waiting on this one: its age is no reason to stop reading it.
-    if (watches.has(entry.url)) return true
+    // An agent is waiting on this one, or an extension holds it: its age is no
+    // reason to stop reading it.
+    if (watches.has(entry.url) || holds.has(entry.url)) return true
+    // One no chat opened is read only while something holds it.
+    if (unowned.has(entry.url)) return false
     // An old capture recorded no moment of opening; its first read says when.
     if (!(entry.openedAt > 0)) return true
     return now() - entry.openedAt <= WATCH_MAX_AGE_MS
@@ -485,17 +554,161 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (owner) byConversation.get(conversationId(owner))?.delete(entry.url)
   }
 
-  /** At most `MAX_PULL_REQUESTS`; the ones opened longest ago go first. */
+  /** At most `MAX_PULL_REQUESTS`; the ones opened longest ago go first, never one an extension holds. */
   function trim(): void {
     if (entries.size <= MAX_PULL_REQUESTS) return
-    const oldest = [...entries.values()].sort((a, b) => a.openedAt - b.openedAt)
-    for (const entry of oldest.slice(0, entries.size - MAX_PULL_REQUESTS)) {
-      unindex(entry)
-      entries.delete(entry.url)
-      untold.drop(entry.url)
-      watches.delete(entry.url)
-      endedWatches.delete(entry.url)
-      watch.disarm(entry.url)
+    const oldest = [...entries.values()]
+      .filter((entry) => !holds.has(entry.url))
+      .sort((a, b) => a.openedAt - b.openedAt)
+    for (const entry of oldest.slice(0, entries.size - MAX_PULL_REQUESTS)) drop(entry)
+  }
+
+  function drop(entry: BranchPullRequest): void {
+    unindex(entry)
+    entries.delete(entry.url)
+    untold.drop(entry.url)
+    watches.delete(entry.url)
+    endedWatches.delete(entry.url)
+    checkCounts.delete(entry.url)
+    unowned.delete(entry.url)
+    watch.disarm(entry.url)
+  }
+
+  // ── Pull requests no chat opened ──────────────────────────────────────────
+
+  /** The GitHub pull request a URL names, or why the record cannot read it. */
+  function githubTarget(
+    url: unknown,
+  ): { ok: true; url: string; number: number; repoKey: string; repoName: string } | PullRequestTargetRefusal {
+    const classified = typeof url === 'string' ? classifyPullRequestUrl(url) : null
+    const repository = classified ? pullRequestRepository(classified.url) : null
+    if (!classified || !repository)
+      return {
+        ok: false,
+        code: 'not_a_pull_request',
+        message: copy.server.pullRequests.notAPullRequest,
+      }
+    if (classified.forge !== 'github')
+      return {
+        ok: false,
+        code: 'not_github',
+        message: copy.server.pullRequests.notGitHub,
+      }
+    return { ok: true, url: classified.url, number: classified.number, ...repository }
+  }
+
+  /** The entry for a pull request no chat opened yet: unread, kept in memory for holds and reads. */
+  function addUnowned(target: { url: string; number: number; repoKey: string; repoName: string }): BranchPullRequest {
+    const entry: BranchPullRequest = {
+      url: target.url,
+      repoKey: target.repoKey,
+      repoName: target.repoName,
+      number: target.number,
+      title: '',
+      state: 'open',
+      isDraft: false,
+      openedAt: 0,
+      stateAt: 0,
+    }
+    put(entry)
+    unowned.add(entry.url)
+    for (const url of unowned) {
+      if (unowned.size <= MAX_UNOWNED_PULL_REQUESTS) break
+      const old = entries.get(url)
+      if (url !== entry.url && !holds.has(url) && old) drop(old)
+    }
+    return entry
+  }
+
+  function letGo(url: string, holder: string): void {
+    const holders = holds.get(url)
+    if (!holders) return
+    const count = (holders.get(holder) ?? 0) - 1
+    if (count > 0) holders.set(holder, count)
+    else holders.delete(holder)
+    if (holders.size > 0) return
+    holds.delete(url)
+    const entry = entries.get(url)
+    if (entry && !isWatchable(entry)) watch.disarm(url)
+  }
+
+  function follow(url: string, holder: string): PullRequestFollowOutcome {
+    const target = githubTarget(url)
+    if (!target.ok) return target
+    let released = false
+    let held = false
+    // The stored rows are read first: an entry made before them would hide a
+    // chat's stored one.
+    void whenLoaded().then(() => {
+      if (released || disposed) return
+      held = true
+      const entry = entries.get(target.url) ?? addUnowned(target)
+      const holders = holds.get(entry.url) ?? new Map<string, number>()
+      holders.set(holder, (holders.get(holder) ?? 0) + 1)
+      holds.set(entry.url, holders)
+      if (!isWatchable(entry)) return
+      watch.arm(entry.url)
+      if (entry.stateAt === 0) void refresh(entry.url)
+    })
+    return {
+      ok: true,
+      url: target.url,
+      release() {
+        if (released) return
+        released = true
+        if (held) letGo(target.url, holder)
+      },
+    }
+  }
+
+  async function read(url: string): Promise<PullRequestReadOutcome> {
+    const target = githubTarget(url)
+    if (!target.ok) return target
+    await whenLoaded()
+    const entry = entries.get(target.url) ?? (disposed ? null : addUnowned(target))
+    if (entry) {
+      const watched = watch.watchedKeys().includes(entry.url)
+      const stale =
+        entry.stateAt === 0 || (entry.state === 'open' && !watched && now() - entry.stateAt > HOVER_REFRESH_STALE_MS)
+      if (stale) await refresh(entry.url)
+    }
+    const current = entries.get(target.url)
+    if (!current || current.stateAt === 0)
+      return {
+        ok: false,
+        code: 'unreadable',
+        message: copy.server.pullRequests.unreadable,
+      }
+    return { ok: true, reading: readingOf(current.url)! }
+  }
+
+  function readingOf(url: string): PullRequestReading | null {
+    const entry = entries.get(url)
+    return entry ? { entry, checks: checkCounts.get(url) ?? null } : null
+  }
+
+  /** Tell the reading listeners when what they read of `url` moved since `before`. */
+  function tellReading(url: string, before: PullRequestReading): void {
+    if (readingListeners.size === 0 || disposed) return
+    const after = readingOf(url)
+    if (!after || after.entry.stateAt === 0) return
+    const first = before.entry.stateAt === 0
+    const moved =
+      first ||
+      before.entry.state !== after.entry.state ||
+      before.entry.title !== after.entry.title ||
+      before.entry.isDraft !== after.entry.isDraft ||
+      before.entry.endedAt !== after.entry.endedAt ||
+      before.entry.number !== after.entry.number ||
+      !sameCheckCounts(before.checks, after.checks)
+    if (!moved) return
+    const change: PullRequestReadingChange = { reading: after, previous: first ? null : before }
+    for (const listener of [...readingListeners]) {
+      try {
+        listener(change)
+      } catch (error) {
+        warn('a pull request reading listener failed', error)
+      }
     }
   }
 
@@ -556,18 +769,21 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
 
   /** The record as rows: each pull request with its watch and the news its chat was not told yet. */
   function storedRows(): RecordRow[] {
-    return [...entries.values()].map((entry) => {
-      const watched = watches.get(entry.url)
-      const news = untold.of(entry.url)
-      return {
-        id: entry.url,
-        body: JSON.stringify({
-          ...entry,
-          ...(watched ? { watch: watched } : {}),
-          ...(news.length > 0 ? { untold: news } : {}),
-        }),
-      }
-    })
+    // One no chat opened is held for this run only.
+    return [...entries.values()]
+      .filter((entry) => !unowned.has(entry.url))
+      .map((entry) => {
+        const watched = watches.get(entry.url)
+        const news = untold.of(entry.url)
+        return {
+          id: entry.url,
+          body: JSON.stringify({
+            ...entry,
+            ...(watched ? { watch: watched } : {}),
+            ...(news.length > 0 ? { untold: news } : {}),
+          }),
+        }
+      })
   }
 
   function persist(): void {
@@ -627,16 +843,22 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return { ok: true, pullRequest: claimed, recorded: false }
     }
     const title = typeof input.title === 'string' ? input.title.trim().slice(0, 300) : ''
+    // One an extension held or read before any chat said it opened it keeps
+    // what was read of it, and is the chat's from now on.
+    const read = existing && existing.stateAt > 0 ? existing : null
+    unowned.delete(classified.url)
     const entry: BranchPullRequest = {
       url: classified.url,
       repoKey: repository.repoKey,
       repoName: repository.repoName,
-      number: classified.number,
-      title,
-      state: 'open',
-      isDraft: false,
-      openedAt: now(),
-      stateAt: 0,
+      number: read?.number ?? classified.number,
+      title: title || read?.title || '',
+      state: read?.state ?? 'open',
+      isDraft: read?.isDraft ?? false,
+      openedAt: read && read.openedAt > 0 ? read.openedAt : now(),
+      stateAt: read?.stateAt ?? 0,
+      ...(read?.endedAt !== undefined ? { endedAt: read.endedAt } : {}),
+      ...(read?.headRefName ? { headRefName: read.headRefName } : {}),
       ...(classified.forge !== 'github' ? { forge: classified.forge } : {}),
       openedByWorkspaceId: key.workspaceId,
       openedByAgentId: key.agentId,
@@ -648,7 +870,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (isWatchable(entry)) {
       watch.arm(entry.url)
       void refresh(entry.url)
-    }
+    } else watch.disarm(entry.url)
     return { ok: true, pullRequest: entry, recorded: true }
   }
 
@@ -665,10 +887,12 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       openedAt?: number | null
       number?: number | null
       endedAt?: number
+      checkCounts?: PullRequestCheckCounts
     },
   ): void {
     const entry = entries.get(url)
     if (!entry) return
+    const before: PullRequestReading = { entry, checks: checkCounts.get(url) ?? null }
     // The host's word wins where it gave one; a read that said nothing never
     // blanks what we have. One that is open again (reopened) has no end.
     const { endedAt: _endedAt, ...unended } = entry
@@ -685,6 +909,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     }
     const learned = !sameReading(entry, updated)
     put(updated)
+    if (next.checkCounts) checkCounts.set(url, next.checkCounts)
+    tellReading(url, before)
     // A read that learned nothing is not worth a write: only its time moved.
     if (!learned) return
     persist()
@@ -1125,6 +1351,14 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     watchedUrls() {
       return watch.watchedKeys()
     },
+    follow,
+    read,
+    onReading(listener) {
+      readingListeners.add(listener)
+      return () => {
+        readingListeners.delete(listener)
+      }
+    },
     untoldWakes: {
       async chats() {
         await whenLoaded()
@@ -1177,6 +1411,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     },
     dispose() {
       disposed = true
+      readingListeners.clear()
       watch.dispose()
       while (waitingReads.length > 0) waitingReads.shift()?.()
       refreshHolds.clear()

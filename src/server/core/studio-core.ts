@@ -73,7 +73,7 @@ import { ConversationPlanStore } from '../../main/conversation-plan-store'
 import { ConversationOutbox } from '../../main/conversation-outbox'
 import { createExtensionHooks } from '../extensions/hooks/extension-hooks'
 import { createExtensionEvents } from '../extensions/events/extension-events'
-import { followStudioEvents } from '../extensions/events/studio-events'
+import { followStudioEvents, followPullRequestEvents } from '../extensions/events/studio-events'
 import { createExtensionTerminals, workspacesShownIn } from '../../main/module-host/extension-terminals'
 import { headlessTerminalViewer } from '../terminals/terminal-viewer'
 import { LOCAL_HOST_ID, workspaceHostIdOf } from '../../shared/execution-host'
@@ -1071,6 +1071,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     workspaceRegistry.subscribe(() => pullRequests.pruneWatches()),
     powerActivity.onResume(() => pullRequests.wakeWatches()),
   ]
+  // A pull request the record reads changing state is an extensions' event.
+  const stopPullRequestEvents = followPullRequestEvents(extensionEvents, pullRequests.record)
 
   // What an agent of this app is running on now, for the gateway's launch cap:
   // an agent may start agents only at its own preset or stricter.
@@ -1770,6 +1772,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   async function shutdown(): Promise<void> {
     const legs: Array<() => unknown> = [
       () => stopStudioEvents(),
+      () => stopPullRequestEvents(),
       () => workspaceSyncService.flush(),
       () => pullRequests.flush(),
       () => localServers.flush(),

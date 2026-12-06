@@ -120,6 +120,7 @@ test('every callable a service hands back has a row: a function, and each member
   stop('scheduled-agents.module-service', 'onChanged', () => {})
   stop('scheduled-agents.module-service', 'onRun', () => {})
   stop('usage.module-service', 'onChanged', () => {})
+  stop('pull-requests.module-service', 'watch', { url: 'https://github.com/acme/app/pull/1' }, () => {})
 })
 
 test('the rows that carry the most weight', () => {
