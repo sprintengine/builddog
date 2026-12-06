@@ -5258,6 +5258,8 @@ export const en = {
     localServerShare: {
       notLinked: 'That chat has no server with that id.',
       notLoopback: 'That server listens beyond this machine, so it opens without a share.',
+      notShareable:
+        'Only a plain http server on localhost, 127.0.0.1 or ::1 can be shared on the tailnet, and this one is not.',
       noLink: 'Tailscale published the server but did not say where.',
     },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.

@@ -1,5 +1,5 @@
 import type { StudioLocalServersMethodMap } from '../../../packages/studio-protocol/src/public'
-import { listensOnLoopbackOnly } from '../../shared/browser'
+import { isTailnetShareableUrl, listensOnLoopbackOnly } from '../../shared/browser'
 import { copy } from '../../shared/copy'
 import type { StudioTailnetDomain } from '../rpc/studio-tailnet'
 import type { StudioLocalServers } from './local-server-domain'
@@ -37,6 +37,11 @@ export async function shareLinkedLocalServer(
   if (!server) return { ok: false, code: 'not_found', message: copy.server.localServerShare.notLinked }
   if (!listensOnLoopbackOnly(server.url))
     return { ok: false, code: 'invalid_params', message: copy.server.localServerShare.notLoopback }
+  // Serve proxies to http://localhost:<port> and nothing else, so an address
+  // it would not reach as it is (an https server, another 127.x address) is
+  // refused rather than published as whatever answers on that port.
+  if (!isTailnetShareableUrl(server.url))
+    return { ok: false, code: 'invalid_params', message: copy.server.localServerShare.notShareable }
 
   const status = await domains.tailnet.shares()
   const existing = status.shares.find((share) => share.localPort === server.port)

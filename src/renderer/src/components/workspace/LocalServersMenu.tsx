@@ -1,7 +1,7 @@
 import React, { useCallback, useId, useRef, useState, type JSX } from 'react'
 
 import type { StudioLocalServer, StudioLocalServerState } from '../../../../../packages/studio-protocol/src/public'
-import { isLoopbackUrl, listensOnLoopbackOnly } from '../../../../shared/browser'
+import { isLoopbackUrl, isTailnetShareableUrl, listensOnLoopbackOnly } from '../../../../shared/browser'
 import type { TailnetShareStatus } from '../../../../shared/tailnet-share'
 import { clientSupports } from '../../clientCapabilities'
 import { showToast } from '../../store/toastStore'
@@ -135,14 +135,18 @@ export function localServerActions(
   const actions: LocalServerAction[] = []
   if (context.elsewhere) {
     const { elsewhere } = context
-    if (localServerListensOnlyThere(server.url) && (!elsewhere.share || elsewhere.cannotShare))
+    // Shared only where Serve reaches the same server (`isTailnetShareableUrl`):
+    // an https or another 127.x address opens only there.
+    const shareable = Boolean(elsewhere.share) && isTailnetShareableUrl(server.url)
+    if (localServerListensOnlyThere(server.url) && (!shareable || elsewhere.cannotShare))
       actions.push({
         id: 'open',
         label: appCopy.workspace.localServersMenu.open,
         disabled: true,
-        reason: elsewhere.share
-          ? appCopy.workspace.localServersMenu.updateBuildDogThereToOpen(elsewhere.machineName)
-          : onlyThereReason(elsewhere.machineName),
+        reason:
+          shareable && elsewhere.cannotShare
+            ? appCopy.workspace.localServersMenu.updateBuildDogThereToOpen(elsewhere.machineName)
+            : onlyThereReason(elsewhere.machineName),
       })
     else {
       if (context.canOpenInPane) actions.push({ id: 'open', label: appCopy.workspace.localServersMenu.open })

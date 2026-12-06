@@ -47,6 +47,10 @@ const SERVERS = [
   linked({}),
   linked({ id: 'srv-shared', url: 'http://127.0.0.1:6006/', port: 6006, title: 'Storybook' }),
   linked({ id: 'srv-reachable', url: 'http://mac-mini.example.ts.net:8080/', port: 8080 }),
+  // Loopback, but not what Serve's http://localhost:<port> would reach.
+  linked({ id: 'srv-other-loopback', url: 'http://127.0.0.2:3000/', port: 3000 }),
+  linked({ id: 'srv-https', url: 'https://localhost:5174/', port: 5174 }),
+  linked({ id: 'srv-named', url: 'http://app.localhost:3001/', port: 3001 }),
 ]
 
 function localServers(): StudioLocalServers {
@@ -162,6 +166,12 @@ test('a server the chat did not link, or one that is reached without a share, is
   assert.equal(otherChat.error?.code, 'not_found')
   const reachable = await paired.request('localServers.share', { conversation: CONVERSATION, id: 'srv-reachable' })
   assert.equal(reachable.error?.code, 'invalid_params')
+  // Serve would reach whatever answers http://localhost on the port, which is
+  // not this server: another 127.x address, an https server, a *.localhost name.
+  for (const id of ['srv-other-loopback', 'srv-https', 'srv-named']) {
+    const refused = await paired.request('localServers.share', { conversation: CONVERSATION, id })
+    assert.deepEqual([id, refused.error?.code], [id, 'invalid_params'])
+  }
   // A port is not something it takes: only a linked server's id.
   const byPort = await paired.request('localServers.share', { conversation: CONVERSATION, localPort: 22 })
   assert.equal(byPort.error?.code, 'invalid_params')

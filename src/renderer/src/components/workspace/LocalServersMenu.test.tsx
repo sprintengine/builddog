@@ -152,6 +152,13 @@ test("a paired machine's loopback server opens by having that machine share it, 
   expect(ids(actions)).toEqual(['open', 'open-external', 'copy-link'])
   expect(actions.some((action) => action.disabled)).toBe(false)
   expect(ids(localServerActions(server(), { ...asking, canOpenInPane: false }))).toEqual(['open-external', 'copy-link'])
+  // Serve reaches http://localhost:<port> only: another address opens only there.
+  for (const url of ['http://127.0.0.2:3000/', 'https://localhost:5173/', 'http://app.localhost:3000/'])
+    expect(localServerActions(server({ url }), asking)[0]).toMatchObject({
+      id: 'open',
+      disabled: true,
+      reason: 'It listens on mac-mini only, so it opens there, not here.',
+    })
   const old = localServerActions(server(), {
     ...FULL,
     elsewhere: { machineName: 'mac-mini', share, cannotShare: true },

@@ -259,6 +259,23 @@ export function listensOnLoopbackOnly(url: string): boolean {
   }
 }
 
+/**
+ * Whether a server at this address can be published on the tailnet as it is.
+ * Tailscale Serve always proxies to `http://localhost:<port>`, so only a plain
+ * http address that names this machine's own loopback by `localhost`,
+ * `127.0.0.1` or `::1` reaches the same server through the share. Another
+ * `127.x` address or a `*.localhost` name may be a different server on the
+ * same port, and an https server would be spoken to in plain http.
+ */
+export function isTailnetShareableUrl(url: string): boolean {
+  if (!isLoopbackUrl(url)) return false
+  try {
+    return new URL(url).protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 /** The tab strip's label for a page with no title yet: the host, or the kind. */
 export function browserTabLabel(url: string | undefined, title: string | undefined): string {
   if (title?.trim()) return title.trim()
