@@ -103,6 +103,12 @@ export type AcpProfile = {
   // run only at that preset.
   ownModes?: Record<string, AcpPresetLaunch & { level: EnforcedPreset }>
   unsupported?: Partial<Record<EnforcedPreset, string>>
+  // Set when running an `unsupported` preset as anything else would be unsafe:
+  // a chat asked for one fails with these words and is marked so that the
+  // runtime never starts it again under No flag (`permissionRefusedFinal`).
+  // Without it, a refusal is marked `permissionRefused`, and the runtime may
+  // start the chat again with no flag and say so.
+  unsupportedIsFinal?: string
   // Commands the CLI accepts in the prompt that switch its own permission mode,
   // with the least permissive preset that already allows what they switch to.
   // Typed under a stricter preset, they would undo the person's choice from
@@ -286,6 +292,10 @@ export const ACP_PROFILES: AcpProfile[] = [
       bypass: { argv: ['acp', '--process-per-session', '--dangerously-skip-permissions'] },
     },
     unsupported: conversationPermissionPresetRefusals('antigravity'),
+    // No flag is agy's own startup mode, which the modes page says is auto
+    // wherever auto is available, so falling back to it from Manual would
+    // run looser than the person asked for.
+    unsupportedIsFinal: copy.server.acpConversationProvider.antigravityPresetRefused,
     // Not signed in, every request fails with "Authentication required"
     // (-32000), shown with this hint. Signing in through the protocol's
     // `authenticate` would open Google's sign-in from a child nobody sees, so
@@ -1795,7 +1805,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     async startSession(input) {
       const refused = input.permissionPreset ? presetRefusal(profile, input.permissionPreset) : null
       // Marked, so the runtime knows this is the preset's refusal (Cursor's
-      // Manual) and may start the chat again with no flag.
+      // Manual) and may start the chat again with no flag; or, for a CLI
+      // where that would be unsafe (Antigravity's Manual), that it must not.
+      if (refused && profile.unsupportedIsFinal)
+        throw Object.assign(new Error(profile.unsupportedIsFinal), { permissionRefusedFinal: true })
       if (refused) throw Object.assign(new Error(refused), { permissionRefused: true })
       const state: State = {
         input,
@@ -2077,7 +2090,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const state = sessions.get(input.sessionId)
       if (!state) return { ok: false, message: 'ACP session is unavailable.' }
       const refused = presetRefusal(profile, input.permissionPreset)
-      if (refused) return { ok: false, message: refused }
+      if (refused) return { ok: false, message: profile.unsupportedIsFinal ?? refused }
       const before = { preset: state.input.permissionPreset, mode: state.input.permissionMode }
       state.input.permissionPreset = input.permissionPreset
       if (input.permissionMode) state.input.permissionMode = input.permissionMode

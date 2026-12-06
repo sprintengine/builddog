@@ -376,7 +376,10 @@ levels, so Bypass is its documented flag. Manual and Auto would be its own
 session modes, set before every turn as Kimi Code's are, but the ids that
 `agy acp` gives them, and whether its `default` mode asks before every change
 under a chat, are not confirmed yet. Until they are, a chat refuses both rather
-than run something looser under the preset's name. The runtime already refuses
+than run something looser under the preset's name. That refusal is final: the
+chat fails and says to choose No flag, which is agy's own mode, or Bypass, and it
+is never started again under No flag in place of the preset, as a Cursor chat
+asked for Manual is. The runtime already refuses
 a turn whose preset names a session mode that the agent does not offer. Its child runs with
 `AGY_CLI_DISABLE_AUTO_UPDATE=true`, edits files itself rather than through the
 chat, and is refused at the handshake when it reports a version older than

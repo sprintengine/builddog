@@ -5316,6 +5316,8 @@ export const en = {
       antigravitySignIn: 'Run agy acp --login in a terminal to sign in to Antigravity with your Google account.',
       antigravityTooOld: (found: string, minimum: string) =>
         `Antigravity ${found} is older than ${minimum}, the first version that BuildDog's chats work with. Run agy update in a terminal, then send your message again.`,
+      antigravityPresetRefused:
+        "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
     },
     // src/main/model-discovery/probes.ts: why a CLI's model list could not be read.
     modelProbes: {

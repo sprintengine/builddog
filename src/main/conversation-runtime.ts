@@ -5938,11 +5938,17 @@ async function* fromArray(events: ConversationEvent[]): AsyncIterable<Conversati
 
 // Whether a failure is the runtime refusing the permission setting it was
 // started or sent with: the provider says so (`permissionRefused`), or its
-// message does (`looksLikePermissionSettingRefusal`). Only then is a retry
+// message does (`looksLikePermissionSettingRefusal`), and the provider has not
+// marked the refusal final (`permissionRefusedFinal`). Only then is a retry
 // with no flag worth it. A timeout or a crash retried under No flag could
 // work by luck and leave the chat on the CLI's own default, which may skip
 // every prompt, while blaming a flag that was never the problem.
 function isPermissionSettingRefusal(failure: unknown): boolean {
+  // A refusal the provider marks final is a preset that it cannot honour
+  // safely (Antigravity's Manual): No flag would be looser, so it is never
+  // retried, whatever its words say.
+  if (isRecord(failure) && failure.permissionRefusedFinal === true) return false
+  if (isRecord(failure) && isRecord(failure.payload) && failure.payload.permissionRefusedFinal === true) return false
   if (isRecord(failure) && failure.permissionRefused === true) return true
   if (isRecord(failure) && isRecord(failure.payload)) {
     if (failure.payload.permissionRefused === true) return true

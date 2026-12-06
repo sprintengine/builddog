@@ -1306,22 +1306,23 @@ test('Antigravity refuses Manual and Auto with the reason until its session mode
     buildEnv: async () => ({}),
   })
   expect(provider.capabilities?.permissionPresets).toEqual(['none', 'bypass'])
-  for (const [preset, reason] of [
-    ['manual', 'cannot yet confirm that Antigravity asks before every change'],
-    ['auto', "cannot yet confirm which of Antigravity's own modes matches Auto"],
-  ] as const) {
+  for (const preset of ['manual', 'auto'] as const) {
     expect(acpPresetSessionMode(antigravity, preset)).toBeUndefined()
-    await expect(
-      provider.startSession({
-        sessionId: preset,
-        workspaceId: 'workspace',
-        agentId: 'agent',
-        providerId: 'antigravity-agent',
-        modelId: 'default',
-        workspaceRoot: tmpdir(),
-        permissionPreset: preset,
-      }),
-    ).rejects.toThrow(reason)
+    const refused = provider.startSession({
+      sessionId: preset,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'antigravity-agent',
+      modelId: 'default',
+      workspaceRoot: tmpdir(),
+      permissionPreset: preset,
+    })
+    await expect(refused).rejects.toThrow(
+      "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
+    )
+    // Final: the runtime must not start it again with no flag in its place.
+    await expect(refused).rejects.toMatchObject({ permissionRefusedFinal: true })
+    await expect(refused).rejects.not.toHaveProperty('permissionRefused')
   }
 })
 
