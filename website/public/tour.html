@@ -8,6 +8,7 @@
 <link rel="icon" href="brand/hound-color.svg" type="image/svg+xml" />
 <meta name="theme-color" content="#171416" />
 <link rel="stylesheet" href="styles.css" />
+<noscript><style>.rise { opacity: 1; transform: none; filter: none; }</style></noscript>
 <link rel="stylesheet" href="app-window.css" />
 <link rel="stylesheet" href="app-clone-tokens.css" />
 <link rel="stylesheet" href="app-clone.css" />
@@ -20,7 +21,7 @@
   /* The intro card carries the name, so the header keeps only its links. */
   .top { justify-content: flex-end; }
   .intro { background: #efe6d8; padding: 56px 56px 48px; display: flex; flex-direction: column; gap: 26px; }
-  .intro .brandline { display: flex; align-items: center; gap: 18px; }
+  .intro .brandline { display: flex; align-self: flex-start; align-items: center; gap: 18px; }
   .intro .appicon { width: 72px; height: 72px; display: block; }
   .intro .wordmark { height: 30px; width: auto; display: block; }
   .intro .say { font-size: clamp(28px, 2.6vw, 40px); max-width: 24ch; }
@@ -111,7 +112,7 @@
 <main class="page">
   <!-- Intro -->
   <section class="card intro">
-    <div class="brandline rise"><img class="appicon" src="brand/stable-app-icon.svg" alt="" /><img class="wordmark" src="brand/wordmark-12deg.svg" alt="BuildDog" /></div>
+    <a class="brandline rise" href="/"><img class="appicon" src="brand/stable-app-icon.svg" alt="" /><img class="wordmark" src="brand/wordmark-12deg.svg" alt="BuildDog" /></a>
     <h1 class="say rise">Build your developer environment with our SDK. Sync it across all your machines.</h1>
     <div class="row rise">
       <a class="pill brand" href="/download"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download</a>
@@ -188,12 +189,11 @@
   </footer>
 </main>
 
-<!-- app-clone.js has a windowHtml of its own, and the tour's windowHtml is
-     app-window.js's, so app-window.js loads after the clone's files. -->
 <script src="app-clone-icons.js"></script>
 <script src="app-clone.js"></script>
 <script src="app-clone-scenes.js"></script>
 <script src="app-window.js"></script>
+<script src="app-clone-motion.js"></script>
 <script src="tour-review.js"></script>
 <script>
 function phoneHtml(title) {

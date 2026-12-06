@@ -16,7 +16,7 @@
    height follows the card, and app-clone-play.js sets it. */
 .ac-win {
   position: absolute; left: 0; top: 0; width: 1680px; height: 640px; transform-origin: top left;
-  display: grid; grid-template-columns: 56px 204px 440px 1fr; grid-template-rows: minmax(0, 1fr); background: var(--sem-color-bg-surface);
+  display: grid; grid-template-columns: 56px 188px 440px 1fr; grid-template-rows: minmax(0, 1fr); background: var(--sem-color-bg-surface);
   border-radius: 12px; overflow: hidden; font-size: var(--sem-font-size-meta);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 40px 90px -30px rgba(0, 0, 0, 0.8), 0 12px 30px -12px rgba(0, 0, 0, 0.6);
 }
@@ -54,25 +54,21 @@
    branch and the diff stat. */
 .ac-row { position: relative; margin: var(--sem-space-3xs) var(--sem-space-xs); padding: var(--sem-space-2xs) var(--sem-space-xs) var(--sem-space-2xs) var(--sem-space-xs); border-left: 4px solid transparent; border-radius: var(--sem-radius-overlay); display: flex; flex-direction: column; gap: var(--sem-space-3xs); font-size: var(--sem-font-size-heading); color: var(--sem-color-text-default); transition: background-color 0.4s, box-shadow 0.4s; }
 .ac-row.sel { background: var(--sem-color-bg-selected); color: var(--sem-color-text-primary); box-shadow: inset 0 0 0 2px var(--sem-color-border-subtle); }
-.ac-row.waiting { background: var(--sem-color-status-warn-soft); color: color-mix(in oklab, var(--sem-color-status-warn) 58%, var(--sem-color-text-primary)); }
 .ac-row.unread { background: color-mix(in oklab, var(--sem-color-status-good) 10%, transparent); color: color-mix(in oklab, var(--sem-color-status-good) 58%, var(--sem-color-text-primary)); }
 .ac-row-project, .ac-row-meta { height: 20px; display: flex; align-items: center; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); }
 .ac-row-project { gap: var(--sem-space-xs); }
 .ac-row-meta { gap: var(--sem-space-sm); }
-.ac-row.idle .ac-row-project, .ac-row.idle .ac-row-meta { color: var(--sem-color-text-subtle); }
 .ac-row-project > svg { width: 13px; height: 13px; flex: none; color: var(--project); }
 .ac-row-project > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-row-title { display: flex; align-items: center; gap: var(--sem-space-xs); min-width: 0; font-weight: 600; }
-.ac-row.idle .ac-row-title { font-weight: 400; color: var(--sem-color-text-muted); }
 .ac-machine { width: 13px; height: 13px; flex: none; color: var(--sem-color-text-muted); }
 .ac-row-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-agent { width: 16px; height: 16px; flex: none; border-radius: 50%; box-sizing: border-box; border: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-surface-raised); display: grid; place-items: center; color: var(--sem-color-text-muted); }
 .ac-agent svg { width: 10px; height: 10px; }
 .ac-pr { width: 13px; height: 13px; flex: none; color: var(--sem-color-accent-primary); }
-.ac-pr.merged { color: #8957e5; }
-.ac-row.idle .ac-pr { opacity: 0.6; }
 .ac-branch { display: flex; align-items: center; gap: var(--sem-space-2xs); min-width: 0; font-family: var(--sem-font-family-mono); font-size: var(--sem-font-size-micro); white-space: nowrap; overflow: hidden; }
 .ac-branch svg { width: 13px; height: 13px; flex: none; }
+.ac-branch span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ac-diff { display: flex; gap: var(--sem-space-2xs); font-family: var(--sem-font-family-mono); font-size: var(--sem-font-size-micro); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ac-diff em { font-style: normal; }
 .ac-diff .add { color: var(--sem-color-status-good); }

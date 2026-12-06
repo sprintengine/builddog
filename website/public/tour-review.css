@@ -8,7 +8,8 @@
 .review .say { color: #fff; }
 .review .say .soft { color: rgba(255, 255, 255, 0.55); }
 
-.lk-stage.ac { position: relative; inset: auto; height: 700px; }
+/* tour-review.js sets the stage's height, so that without script it takes no room. */
+.lk-stage.ac { position: relative; inset: auto; }
 .lk-win { width: 1240px; height: 700px; grid-template-columns: 56px 440px 1fr; }
 .lk-win .ac-work { box-shadow: inset 1px 0 0 var(--sem-color-border-subtle), inset 0 1px 0 var(--sem-color-border-subtle), inset 0 -1px 0 var(--sem-color-border-subtle); }
 .lk-win .ac-step { min-width: 0; }
@@ -45,7 +46,7 @@
 .lk-file-head { display: flex; align-items: center; gap: var(--sem-space-lg); height: 32px; padding: 0 var(--sem-space-lg); border-bottom: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-hover); }
 .lk-file-head code { flex: 1; font-family: var(--sem-font-family-mono); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-default); }
 .lk-diff { padding: var(--sem-space-2xs) 0; font-family: var(--sem-font-family-mono); font-size: 11.5px; font-variant-ligatures: none; }
-.lk-line { display: grid; grid-template-columns: 44px 16px 1fr; align-items: center; height: 20px; color: var(--sem-color-text-default); white-space: pre; }
+.lk-line { display: grid; grid-template-columns: 36px 36px 16px 1fr; align-items: center; height: 20px; color: var(--sem-color-text-default); white-space: pre; }
 .lk-line code { font-family: inherit; overflow: hidden; text-overflow: ellipsis; }
 .lk-num { padding-right: var(--sem-space-md); text-align: right; color: var(--sem-color-text-disabled); font-variant-numeric: tabular-nums; }
 .lk-sign { color: var(--sem-color-text-subtle); }
@@ -54,7 +55,7 @@
 .lk-line.del { background: color-mix(in srgb, var(--sem-color-diff-removed) 14%, transparent); }
 .lk-line.del .lk-sign { color: var(--sem-color-diff-removed); }
 
-.lk-note { display: flex; gap: var(--sem-space-sm); margin: var(--sem-space-2xs) var(--sem-space-lg) var(--sem-space-2xs) 60px; padding: var(--sem-space-sm) var(--sem-space-lg); border-radius: var(--sem-radius-control); border: 1px solid var(--sem-color-border-subtle); border-left: 3px solid var(--sem-color-accent-primary); background: var(--sem-color-bg-surface-raised); font-family: var(--sem-font-family-ui); font-size: var(--sem-font-size-meta); line-height: 1.5; color: var(--sem-color-text-default); white-space: normal; }
+.lk-note { display: flex; gap: var(--sem-space-sm); margin: var(--sem-space-2xs) var(--sem-space-lg) var(--sem-space-2xs) 88px; padding: var(--sem-space-sm) var(--sem-space-lg); border-radius: var(--sem-radius-control); border: 1px solid var(--sem-color-border-subtle); border-left: 3px solid var(--sem-color-accent-primary); background: var(--sem-color-bg-surface-raised); font-family: var(--sem-font-family-ui); font-size: var(--sem-font-size-meta); line-height: 1.5; color: var(--sem-color-text-default); white-space: normal; }
 .lk-note.warn { border-left-color: var(--sem-color-status-warn); }
 .lk-note-glyph { width: 14px; height: 14px; flex: none; margin-top: 2px; }
 

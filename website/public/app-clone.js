@@ -44,12 +44,12 @@ function seatHtml(c) {
 function chatRowHtml(c) {
   const glyph = c.agent === 'terminal' ? ICON.terminal : ICON.claude
   const pr = c.pr ? `<span class="ac-pr ${c.pr}">${ICON.pr}</span>` : ''
-  const cls = ['ac-row', c.state, c.idle ? 'idle' : '', c.sel ? 'sel' : ''].filter(Boolean).join(' ')
+  const cls = ['ac-row', c.state, c.sel ? 'sel' : ''].filter(Boolean).join(' ')
   return `
     <div class="${cls}" data-chat="${c.id}" style="--project: oklch(0.74 0.125 ${c.hue})">
       <div class="ac-row-project">${ICON.folder}<span>${c.project}</span>${seatHtml(c)}</div>
       <div class="ac-row-title">${c.machine ? `<i class="ac-machine">${ICON.remote}</i>` : ''}<span>${c.title}</span></div>
-      <div class="ac-row-meta"><span class="ac-agent ${c.agent}">${glyph}</span>${pr}<span class="ac-branch">${ICON.branch}${c.branch}</span>${diffStat(c)}</div>
+      <div class="ac-row-meta"><span class="ac-agent ${c.agent}">${glyph}</span>${pr}<span class="ac-branch">${ICON.branch}<span>${c.branch}</span></span>${diffStat(c)}</div>
     </div>`
 }
 
@@ -85,15 +85,15 @@ function asideHtml() {
   </section>`
 }
 
-function windowHtml() {
+function cloneWindowHtml() {
   return `
   <div class="ac-win">
     ${railHtml()}
     ${sidebarHtml()}
     <section class="ac-work">
       ${bandHtml()}
-      <div class="ac-scene ac-scene-chat">${typeof chatSceneHtml === 'function' ? chatSceneHtml() : ''}</div>
-      <div class="ac-scene ac-scene-term">${typeof termSceneHtml === 'function' ? termSceneHtml() : ''}</div>
+      <div class="ac-scene ac-scene-chat">${chatSceneHtml()}</div>
+      <div class="ac-scene ac-scene-term">${termSceneHtml()}</div>
     </section>
     ${asideHtml()}
   </div>`

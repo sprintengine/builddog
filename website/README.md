@@ -20,7 +20,10 @@ it.
     mirrors each scene. `app-clone.js` writes the
     window, the scene files write what plays in it, `app-clone-desktop.js`
     writes the dock, and `app-clone-play.js` places everything on the card
-    and runs the loop. The CSS is split the same way.
+    and runs the loop. `app-clone-motion.js` is the clock that both this
+    scene and the tour's play by. A scene plays only while its card is on
+    screen and the page is in view, and it shows its finished still with
+    reduced motion. The CSS is split the same way.
     `app-clone-tokens.css` copies the app's light and dark tokens from
     `design-system/`, because the site can't load files from outside
     `public/`. When those tokens change, copy them here again.

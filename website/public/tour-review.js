@@ -10,40 +10,41 @@
 // icons, the rail (app-clone.js) and the composer (app-clone-scenes.js).
 
 const LK_ASK = 'Review the upload retry on this branch. Explain it in Lookover and pin anything I should look at.'
-const LK_REPLY = 'The change does what it says, with one problem. A 401 from the server is caught and retried like a dropped connection, so an expired sign-in spins for half a minute before anyone hears about it. I pinned that to line 54, with a note on the waits beside it.'
+const LK_REPLY = 'The change does what it says, with one problem. A 401 from the server is caught and retried like a dropped connection, so an expired sign-in goes round for 15 seconds before anyone hears about it. I pinned that to line 54, with a note on the waits beside it.'
 const LK_EXPLAIN = 'An upload used to fail for good the moment the connection dropped. Now the queue keeps the file and tries again, waiting a little longer each time. After five tries it gives up and tells the person, and the file stays saved.'
 
-// The diff that the panel draws: [line, kind, code]. `+` is added, `-` is
-// removed, and a space is unchanged.
+// The diff that the panel draws: [old line, new line, kind, code]. `+` is
+// added and has only a new line, `-` is removed and has only an old line, and
+// a space is unchanged.
 const LK_DIFF = [
-  [50, ' ', '  async send(file: QueuedFile) {'],
-  [50, '-', '    const res = await this.put(file)'],
-  [51, '-', '    if (!res.ok) throw new UploadFailed(file, res)'],
-  [51, '+', '    for (let attempt = 1; ; attempt++) {'],
-  [52, '+', '      try {'],
-  [53, '+', '        return await this.put(file)'],
-  [54, '+', '      } catch (err) {'],
-  [55, '+', '        if (attempt === MAX_TRIES) throw new UploadFailed(file, err)'],
-  [56, '+', '        await sleep(backoff(attempt))'],
-  [57, '+', '      }'],
-  [58, '+', '    }'],
-  [59, ' ', '  }'],
+  [50, 50, ' ', '  async send(file: QueuedFile) {'],
+  [51, null, '-', '    const res = await this.put(file)'],
+  [52, null, '-', '    if (!res.ok) throw new UploadFailed(file, res)'],
+  [null, 51, '+', '    for (let attempt = 1; ; attempt++) {'],
+  [null, 52, '+', '      try {'],
+  [null, 53, '+', '        return await this.put(file)'],
+  [null, 54, '+', '      } catch (err) {'],
+  [null, 55, '+', '        if (attempt === MAX_TRIES) throw new UploadFailed(file, err)'],
+  [null, 56, '+', '        await sleep(backoff(attempt))'],
+  [null, 57, '+', '      }'],
+  [null, 58, '+', '    }'],
+  [53, 59, ' ', '  }'],
 ]
 
-// The notes that the agent pins, by the line that each one sits under. The
-// beat is the moment in the chat when its tool call lands.
+// The notes that the agent pins, by the new line that each one sits under.
+// The beat is the moment in the chat when its tool call lands.
 const LK_NOTES = {
   54: { beat: 4, tone: 'warn', text: 'A 401 lands here too, so an expired sign-in is retried five times before the person hears about it. Stop at once on a 401 and ask them to sign in again.' },
-  56: { beat: 5, tone: 'info', text: 'The wait doubles each time, from 1 s up to 16 s, so five tries take about half a minute.' },
+  56: { beat: 5, tone: 'info', text: 'The wait doubles after each try: 1 s, 2 s, 4 s, then 8 s. So the five tries take about 15 seconds in all.' },
 }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 function lkDiffHtml() {
-  return LK_DIFF.map(([n, kind, code]) => {
+  return LK_DIFF.map(([was, now, kind, code]) => {
     const cls = kind === '+' ? 'add' : kind === '-' ? 'del' : ''
-    const note = kind !== '-' && LK_NOTES[n]
-    const row = `<div class="lk-line ${cls}"><span class="lk-num">${n}</span><span class="lk-sign">${kind.trim()}</span><code>${esc(code)}</code></div>`
+    const note = now && LK_NOTES[now]
+    const row = `<div class="lk-line ${cls}"><span class="lk-num">${was ?? ''}</span><span class="lk-num">${now ?? ''}</span><span class="lk-sign">${kind.trim()}</span><code>${esc(code)}</code></div>`
     if (!note) return row
     return `${row}<div class="lk-note ${note.tone}" data-beat="${note.beat}"><span class="lk-note-glyph">${ICON.claude}</span><p>${note.text}</p></div>`
   }).join('')
@@ -137,7 +138,6 @@ function lkWindowHtml() {
   const stage = document.getElementById('review')
   stage.innerHTML = lkWindowHtml()
   const win = stage.querySelector('.lk-win')
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const $$ = (sel) => [...stage.querySelectorAll(sel)]
   const H = 700
 
@@ -168,28 +168,24 @@ function lkWindowHtml() {
     $$('[data-show]').forEach((el) => el.classList.add('lk-wait'))
     $$('.ac-fold').forEach((f) => f.classList.add('running'))
   }
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-  async function play() {
-    for (;;) {
-      reset()
-      await wait(800); show(1)
-      await wait(1100); show(2)
-      await wait(1500); show(3)
-      await wait(1900); show(4)
-      await wait(1900); show(5)
-      await wait(1300); $$('.ac-fold').forEach((f) => f.classList.remove('running'))
-      await wait(400); show(6)
-      await wait(7000)
-    }
-  }
-
-  // The scene plays once the card comes into view, and stands still with
-  // reduced motion.
-  if (reduced) finish()
-  else {
-    reset()
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); play() } }, { threshold: 0.25 })
-    io.observe(stage)
-  }
+  // The scene plays while its card is on screen, by the clock in
+  // app-clone-motion.js, and stands still with reduced motion.
+  reset()
+  scenePlayer(stage, {
+    still: finish,
+    async play(pass, wait) {
+      for (;;) {
+        reset()
+        await wait(800, pass); show(1)
+        await wait(1100, pass); show(2)
+        await wait(1500, pass); show(3)
+        await wait(1900, pass); show(4)
+        await wait(1900, pass); show(5)
+        await wait(1300, pass); $$('.ac-fold').forEach((f) => f.classList.remove('running'))
+        await wait(400, pass); show(6)
+        await wait(7000, pass)
+      }
+    },
+  })
 }
