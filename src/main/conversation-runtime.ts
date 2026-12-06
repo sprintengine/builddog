@@ -135,7 +135,7 @@ import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../shared
 import { copy } from '../shared/copy'
 import { plainLineBreaks } from '../shared/conversation/lineBreaks'
 import { STUDIO_NOTICE_PREFIX } from '../shared/studio-notice'
-import { expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
+import { defangQuoteSyntax, expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
 import { applyPromptCacheEvent } from '../shared/prompt-cache'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
 import { ConversationAttachmentStore } from './conversation-attachment-store'
@@ -1317,12 +1317,15 @@ export class ConversationRuntime {
     )
     if (outcome.kind === 'deny')
       return { ok: false, code: 'refused_by_extension', message: extensionHookRefusal(outcome) }
-    return this.sendTurnNow({ ...rest, message: outcome.event.prompt }, command)
+    return this.sendTurnNow({ ...rest, message: outcome.event.prompt }, command, { typed: false })
   }
 
   private async sendTurnNow(
     input: ConversationSendTurnInput,
     command?: CommandInFlight,
+    // `sendHooked` takes `hookAs` off before it sends, so it says here that
+    // nobody typed the message.
+    sent: { typed: boolean } = { typed: !input.hookAs && !readConversationMessageOrigin(input.origin) },
   ): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
@@ -1348,7 +1351,16 @@ export class ConversationRuntime {
     if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
     if (isSessionBusy(session) && !input.steer) return busyRefusal(session)
     // One message, whatever separators the text that typed it used.
-    const message = plainLineBreaks(input.message).trim()
+    //
+    // Only what the person typed in their own composer carries quotes. A
+    // message that nobody typed (a sub-agent's result that Studio passes on, a
+    // notice, an extension's or an agent's send) can hold a quote's token too,
+    // copied from anywhere, and expanded it would set a passage and a comment
+    // in front of the agent as the person's own. Its tokens are taken apart
+    // here, before the message is recorded, so that neither the agent, nor the
+    // history, nor a view of the chat reads them as quotes.
+    const typedMessage = plainLineBreaks(input.message).trim()
+    const message = sent.typed ? typedMessage : defangQuoteSyntax(typedMessage)
     const attachments = input.attachments ?? []
     // Read again here: a send reaches this from the IPC, the Studio protocol
     // and the backend wire, and only the first parses it on the way in.
@@ -5508,11 +5520,15 @@ function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
       // The files a message attached ride beside its words in the transcript;
       // the history hands them back to the model as it first read them, and
       // its quotes expanded as they were when it was sent.
+      //
+      // A message that Studio sent was never the person's, so a quote in it,
+      // recorded before such quotes were taken apart, stays unexpanded.
+      const text = event.payload?.text
       user =
-        typeof event.payload?.text === 'string'
+        typeof text === 'string'
           ? [
-              expandQuotesForAgent(event.payload.text),
-              attachedFilesContext(parseConversationAttachedFiles(event.payload.files) ?? []),
+              readConversationMessageOrigin(event.payload?.origin) ? text : expandQuotesForAgent(text),
+              attachedFilesContext(parseConversationAttachedFiles(event.payload?.files) ?? []),
             ]
               .filter(Boolean)
               .join('\n\n')
