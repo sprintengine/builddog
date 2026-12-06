@@ -91,6 +91,7 @@ if (!claimAppInstance(app)) {
     .then(({ runHeadlessRemoval }) => runHeadlessRemoval(app))
     .catch(() => app.exit(3))
 } else {
+  logDataFolderMoves()
   // Before anything the app builds reads `userData`: a folder an older build
   // wrote is set aside, and the app starts on an empty one (data-folder-set-aside.ts).
   // One that could not be, or that a newer build wrote, refuses the start.
@@ -105,22 +106,29 @@ if (!claimAppInstance(app)) {
   else startApp()
 }
 
+/**
+ * What the start's folder moves did, logged once the app is ready and its logs
+ * folder is settled. It is logged before the data folder is checked, so a
+ * start that is refused over its data folder still says what moved.
+ */
+function logDataFolderMoves(): void {
+  const moveLines = dataFolderMoveLines(dataFolderMoves)
+  if (moveLines.length === 0) return
+  void app.whenReady().then(() => {
+    for (const line of moveLines) {
+      ;(line.warning ? console.warn : console.info)(`[data-folders] ${line.text}`)
+      void writeDiagnosticLog({
+        level: line.warning ? 'warning' : 'info',
+        source: 'workspace',
+        title: 'Data folder',
+        message: line.text,
+      })
+    }
+  })
+}
+
 /** The app proper, on a data folder in this build's format. */
 function startApp(): void {
-  // Once the app is ready, when its logs folder is settled too.
-  const moveLines = dataFolderMoveLines(dataFolderMoves)
-  if (moveLines.length > 0)
-    void app.whenReady().then(() => {
-      for (const line of moveLines) {
-        ;(line.warning ? console.warn : console.info)(`[data-folders] ${line.text}`)
-        void writeDiagnosticLog({
-          level: line.warning ? 'warning' : 'info',
-          source: 'workspace',
-          title: 'Data folder',
-          message: line.text,
-        })
-      }
-    })
   // Chromium features are fixed once the app is ready.
   avoidHyprlandColorManagerCrash(app)
   // Chromium opens its GPU caches on the first event-loop turn, before `ready`.
