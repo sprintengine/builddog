@@ -15,10 +15,13 @@
   `@sprintengine/extension-sdk/components` or
   `@builddog/extension-sdk/components`, and both are the one module that
   BuildDog provides. `test` and `check` resolve the components module and
-  `/testing` to the SDK's own files under both names. Code that imports a
+  `/testing` to the SDK's own files under both names. In `check`, and in
+  `test` when it runs without the project's own Vitest, code that imports a
   name that its project does not have installed gets the CLI's own copy of
   the SDK, under either name, as a worker in BuildDog does. The `/source`
-  subpath is the exception, as it is in BuildDog.
+  subpath is the exception, as it is in BuildDog. Under the project's own
+  Vitest, only `/components` and `/testing` are mapped under both names, so
+  any other import of the SDK resolves from the project's node_modules.
 - The CLI is `builddog-extension`. The package also installs
   `sprintengine-extension`, the same file, which is deprecated and will be
   removed in the next major version. A project that was made before this
