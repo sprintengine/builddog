@@ -100,9 +100,9 @@ function lkChatHtml() {
         <div class="ac-fold open running" data-beat="2">${ICON.mcp}<span class="ac-fold-label"><span class="live">Calling</span><span class="done">Called 3 tools and ran 1 command</span></span>${ICON.chevron}</div>
         <div class="ac-steps">
           <div data-beat="2">${stepRow(ICON.prompt, 'Ran git', 'diff main...agent/upload-retry', '0.2s')}</div>
-          <div data-beat="3">${stepRow(ICON.mcp, 'sprintengine-studio: lookover explain', 'src/upload/queue.ts', '0.1s')}</div>
-          <div data-beat="4">${stepRow(ICON.mcp, 'sprintengine-studio: lookover pin', 'queue.ts:54', '0.1s')}</div>
-          <div data-beat="5">${stepRow(ICON.mcp, 'sprintengine-studio: lookover pin', 'queue.ts:56', '0.1s')}</div>
+          <div data-beat="3">${stepRow(ICON.mcp, 'Lookover: explain', 'src/upload/queue.ts', '0.1s')}</div>
+          <div data-beat="4">${stepRow(ICON.mcp, 'Lookover: pin', 'queue.ts:54', '0.1s')}</div>
+          <div data-beat="5">${stepRow(ICON.mcp, 'Lookover: pin', 'queue.ts:56', '0.1s')}</div>
         </div>
         <p class="ac-reply" data-beat="6">${LK_REPLY}</p>
         <div class="ac-turn-meta" data-beat="6">31s · 4 steps · 16:02</div>
