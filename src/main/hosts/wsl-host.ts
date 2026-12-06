@@ -66,6 +66,7 @@ import { WSL_DATA_REL } from './wsl-install'
 import { migrateHostEntries } from '../integrations/integration-boot'
 import { scanHomeIntegrations } from '../integrations/integration-scan'
 import { buildLauncherMcpServer, ensureStudioLauncher, launcherRefForHome } from '../integrations/launcher'
+import { noteDistributionHomeDirName, studioHomeDirName } from '../studio-home'
 import { integrationLedger, recordIntegrationWrite } from '../integrations/ledger'
 
 /**
@@ -310,6 +311,8 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
     }
     // The first ask may start (or install) the distribution's server.
     const answer = await deps.machine.home(distro)
+    // The app's folder in that home, as its server named it: no look across the share.
+    noteDistributionHomeDirName(distro, answer.studioHomeDir)
     const env: Record<string, string> = {}
     for (const [name, value] of Object.entries(answer.env)) {
       if (typeof value === 'string' && value.startsWith('/')) env[name] = toNativePath(value)
@@ -362,7 +365,9 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
         await ledger.record(await scanHomeIntegrations({ native: home.native, hostId: id }))
         // A bare `node` command here was written for this distribution's own
         // shell, so it moves to this distribution's launcher.
-        await migrateHostEntries(ledger, id, { localLauncher: launcherRefForHome(home.host, 'posix') })
+        await migrateHostEntries(ledger, id, {
+          localLauncher: launcherRefForHome(home.host, 'posix', studioHomeDirName(home.native)),
+        })
       })().catch(() => undefined)
     }
     return true
@@ -442,7 +447,9 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
     // this machine name it, never the pinned Node or this version's payload
     // folder, which the next update prunes (see `integrations/launcher.ts`).
     // Only once it is on disk; until then, the older form that names them.
-    const launcher = prepared.launcherReady ? launcherRefForHome(prepared.home.host, 'posix') : null
+    const launcher = prepared.launcherReady
+      ? launcherRefForHome(prepared.home.host, 'posix', studioHomeDirName(prepared.home.native))
+      : null
     const server = prepared.server
     return {
       agentStateSocketPath: server.agentStateSocket,

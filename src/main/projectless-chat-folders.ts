@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { projectlessChatFolderName, projectlessChatsRootIn } from '../shared/projectless-chats'
 import { randomId } from '../shared/random-id'
+import { studioHomeDirName } from './studio-home'
 import { studioStoreHome } from './workspace-store'
 
 // The folders chats started without a project run in
@@ -18,9 +19,10 @@ export type ProjectlessChatFolderDeps = {
   newId?: () => string
 }
 
-/** `~/.sprintengine/chats`, made if it is not there yet. */
+/** `~/.builddog/chats`, made if it is not there yet. */
 export async function ensureProjectlessChatsRoot(deps: ProjectlessChatFolderDeps = {}): Promise<string> {
-  const root = projectlessChatsRootIn((deps.home ?? studioStoreHome)())
+  const home = (deps.home ?? studioStoreHome)()
+  const root = projectlessChatsRootIn(home, studioHomeDirName(home))
   await (deps.makeDir ?? mkdir)(root, { recursive: true })
   return root
 }

@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve, sep } from 'path'
 import type { AgentPhase, AgentStateSource, SessionActivity } from '../shared/electron-api'
 import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import { isAbsoluteObservedPath, MAX_OBSERVED_CWD_LENGTH } from '../shared/observed-checkout'
+import { STUDIO_HOME_DIR_PATTERN } from '../shared/data-folder-names'
 import { isRecord } from '../shared/records'
 import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prompt-cache'
 import { isClaudeUsageWindowId } from '../shared/usage-limits'
@@ -19,6 +20,7 @@ import {
   type StudioLauncherRef,
 } from './integrations/launcher'
 import { recordIntegrationWrite } from './integrations/ledger'
+import { studioHomeDir } from './studio-home'
 import { runGitCommand } from './git-run'
 import { hasManagedBlock, stripManagedBlocks, type ManagedBlockMarkers } from './managed-toml-block'
 
@@ -1031,7 +1033,7 @@ export type AgentStateCommandRuntime = {
    */
   toCommandPath?: (nativePath: string) => string
   /**
-   * The Studio launcher inside that host (`~/.sprintengine/bin/studio-run`,
+   * The Studio launcher inside that host (`~/.builddog/bin/studio-run`,
    * as the host names it). Every hook written for the host runs it rather
    * than `executable` directly, so the hook survives the pinned Node or the
    * app payload moving (see `integrations/launcher.ts`).
@@ -1126,7 +1128,12 @@ async function readJsonIfExists<T>(path: string): Promise<T | null> {
 // they are the bytes in people's settings files, and claiming them is what lets
 // the next install replace a stale entry instead of leaving it to fire beside
 // the current one. Never rename these without adding the old spelling here.
-const AGENT_STATE_COMMAND_SIGNATURE = /\/\.(?:sprintengine|multicode)\/hooks\/agent-state\.mjs(["']) --socket \1/u
+// The app's own folder is matched under either of its names (`.builddog`, and
+// `.sprintengine` from before it moved).
+const AGENT_STATE_COMMAND_SIGNATURE = new RegExp(
+  `\\/(?:${STUDIO_HOME_DIR_PATTERN}|\\.multicode)\\/hooks\\/agent-state\\.mjs(["']) --socket \\1`,
+  'u',
+)
 const LEGACY_AGENT_STATE_HOOK_TAG = 'multicode-agent-state'
 const AGENT_STATE_LAUNCHER_SIGNATURE = launcherCommandPattern('agent-state')
 
@@ -1256,7 +1263,10 @@ export const STATUS_LINE_HOOK_SCRIPT_REL = join('.sprintengine', 'hooks', 'statu
 // command's shape too, exactly as buildStatusLineForwarderCommand emits it. The
 // `.multicode` directory (and `_multicode: true` below) is the forwarder from
 // before the app's rename, claimed for the reason the hook entries' is.
-const STATUS_LINE_COMMAND_SIGNATURE = /\/\.(?:sprintengine|multicode)\/hooks\/status-line\.mjs(["']) --socket \1/u
+const STATUS_LINE_COMMAND_SIGNATURE = new RegExp(
+  `\\/(?:${STUDIO_HOME_DIR_PATTERN}|\\.multicode)\\/hooks\\/status-line\\.mjs(["']) --socket \\1`,
+  'u',
+)
 const STATUS_LINE_LAUNCHER_SIGNATURE = launcherCommandPattern('status-line')
 
 export function isStatusLineForwarderCommand(command: unknown): boolean {
@@ -2174,7 +2184,7 @@ export async function installAgentStateReporter(
       } else {
         destScript =
           registration.scope === 'user'
-            ? resolve(homeDir, AGENT_STATE_HOOK_SCRIPT_REL)
+            ? join(studioHomeDir(homeDir), 'hooks', 'agent-state.mjs')
             : resolve(workspaceRoot, AGENT_STATE_HOOK_SCRIPT_REL)
         await mkdir(resolve(destScript, '..'), { recursive: true })
         await copyFile(options.sourceScriptPath, destScript)
@@ -2420,7 +2430,11 @@ async function workspaceRegistrationsNameReporter(
   return false
 }
 
-/** Remove `.sprintengine/hooks` (and an emptied `.sprintengine`) when only our files were in it. */
+/**
+ * Remove a `hooks` folder (a project's `.sprintengine/hooks`, or the one in the
+ * app's folder in a home) and the emptied folder above it, when only our files
+ * were in it.
+ */
 export async function removeHooksDirIfOnlyOurs(hooksDir: string): Promise<void> {
   const entries = await readdir(hooksDir).catch(() => null)
   if (entries === null) return

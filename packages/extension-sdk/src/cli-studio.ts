@@ -20,17 +20,19 @@ const INFO_FILENAMES = ['sprintengine-studio-mcp-info.json', 'automation-server-
 const PROTOCOL_VERSION = '2025-06-18'
 const CALL_TIMEOUT_MS = 60_000
 
+// BuildDog's data folder, then the name it had before the rename
+// (`sprintengine-studio`), which a newer build leaves a link at when it moves it.
 function defaultDataDirs(): string[] {
   if (process.platform === 'darwin') {
     const base = join(homedir(), 'Library', 'Application Support')
-    return [join(base, 'sprintengine-studio'), join(base, 'SprintEngine Studio')]
+    return [join(base, 'BuildDog'), join(base, 'sprintengine-studio')]
   }
   if (process.platform === 'win32') {
     const appData = process.env.APPDATA
-    return appData ? [join(appData, 'sprintengine-studio'), join(appData, 'SprintEngine Studio')] : []
+    return appData ? [join(appData, 'BuildDog'), join(appData, 'sprintengine-studio')] : []
   }
   const config = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  return [join(config, 'sprintengine-studio'), join(config, 'SprintEngine Studio')]
+  return [join(config, 'builddog'), join(config, 'sprintengine-studio')]
 }
 
 function infoPath(dataDir?: string): string | null {

@@ -1,5 +1,6 @@
 import type { WslMachineAccess } from '../../main/hosts/wsl-host'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
+import { noteDistributionHomeDirName } from '../../main/studio-home'
 
 // This desktop's side of what a WSL distribution's Studio does on its machine
 // for it (`distribution-machine.ts`), over the owner connection: git in a
@@ -64,7 +65,11 @@ export function createWslMachineAccess(
         ask.timeoutMs === null ? null : ask.timeoutMs + ANSWER_SLACK_MS,
         `The BuildDog server in ${distro}`,
       ),
-    home: async (distro) => (await connect(distro)).owner.request('environment.home', {}),
+    home: async (distro) => {
+      const answer = await (await connect(distro)).owner.request('environment.home', {})
+      noteDistributionHomeDirName(distro, answer.studioHomeDir)
+      return answer
+    },
     detectClis: async (distro, requests, force) =>
       (
         await within(

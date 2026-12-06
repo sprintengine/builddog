@@ -14,7 +14,7 @@
     "check": "npm run typecheck && npm test && sprintengine-extension check extension",
     "dev": "sprintengine-extension dev watch extension --check --shot extension/.sprintengine/shots",
     "pack": "sprintengine-extension pack extension",
-    "keygen": "sprintengine-extension keygen --out \"~/.sprintengine/keys/{{id}}.key\""
+    "keygen": "sprintengine-extension keygen --out \"~/.builddog/keys/{{id}}.key\""
   },
   "devDependencies": {
     "@sprintengine/extension-sdk": "^{{sdkVersion}}",

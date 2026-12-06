@@ -13,16 +13,17 @@
 //  - a profile whose entries are still in place holds the launcher they run:
 //    another profile's quit then removes its own entries but not the launcher.
 //
-// Under `~/.sprintengine/instances`, each running process keeps a file named
+// Under `~/.builddog/instances`, each running process keeps a file named
 // for its pid, touched every minute; one whose process is gone, or which has
 // not been touched in a while (the pid now names something else), is pruned by
 // the next instance that looks. Each profile holding the launcher keeps a
 // `held-<profile>` file until a quit of its own leaves nothing that runs it.
 
+import { readdirSync, statSync } from 'node:fs'
 import { mkdir, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { STUDIO_HOME_DIR } from './launcher'
+import { removeDanglingLegacyHomeLink, studioHomeDir } from '../studio-home'
 
 const INSTANCES_DIR = 'instances'
 const HELD_PREFIX = 'held-'
@@ -31,7 +32,7 @@ const HEARTBEAT_MS = 60_000
 const STALE_MS = 5 * HEARTBEAT_MS
 
 function instancesDir(home: string): string {
-  return join(home, STUDIO_HOME_DIR, INSTANCES_DIR)
+  return join(studioHomeDir(home), INSTANCES_DIR)
 }
 
 // Another Studio runs as the same user, so a pid that is not ours to signal
@@ -95,9 +96,39 @@ export async function otherInstanceRunning(
 }
 
 /**
+ * Whether a Studio process other than `pid` has a live entry under the app's
+ * folder `studioDir`, read without changing anything. Synchronous, for the move
+ * of that folder at start, which runs before the app does anything else.
+ */
+export function liveInstanceInFolderSync(
+  studioDir: string,
+  pid: number = process.pid,
+  { alive = isAlive, now = Date.now() }: LiveInstanceCheck = {},
+): boolean {
+  const dir = join(studioDir, INSTANCES_DIR)
+  let names: string[]
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return false
+  }
+  for (const name of names) {
+    if (name.startsWith(HELD_PREFIX)) continue
+    const other = Number(name)
+    if (!Number.isInteger(other) || other <= 0 || other === pid || !alive(other)) continue
+    try {
+      if (now - statSync(join(dir, name)).mtimeMs < STALE_MS) return true
+    } catch {
+      // Gone while it was read: that process has left.
+    }
+  }
+  return false
+}
+
+/**
  * Take this process off the list, and say whether another Studio process is
  * still running. The folder goes when this leaves it empty, so the launcher's
- * removal can take `~/.sprintengine` with it.
+ * removal can take `~/.builddog` with it.
  */
 export async function leaveLiveInstances(
   home: string,
@@ -122,9 +153,11 @@ export async function releaseLauncher(home: string, profile: string): Promise<vo
   const dir = instancesDir(home)
   await rm(join(dir, `${HELD_PREFIX}${profile}`), { force: true })
   await rmdir(dir).catch(() => undefined)
-  // The launcher's removal leaves `~/.sprintengine` while this folder is in it;
-  // it goes now if that was all, and stays if it holds anything else.
-  await rmdir(join(home, STUDIO_HOME_DIR)).catch(() => undefined)
+  // The launcher's removal leaves `~/.builddog` while this folder is in it;
+  // it goes now if that was all, and stays if it holds anything else. The
+  // link a move left at `~/.sprintengine` goes with it, once it leads nowhere.
+  await rmdir(studioHomeDir(home)).catch(() => undefined)
+  removeDanglingLegacyHomeLink(home)
 }
 
 /** Whether a profile other than `profile` holds the launcher. */

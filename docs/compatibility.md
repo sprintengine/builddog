@@ -508,7 +508,7 @@ are one build.
 ### Skills, MCP servers and model providers from extensions (no compatibility)
 
 An extension's `contributes.skills`, `.mcpServers` and `.providers` replace the
-plugin bundle and the provider folder (`~/.sprintengine/plugins`), which are
+plugin bundle and the provider folder (`~/.builddog/plugins`), which are
 gone with nothing reading what they left (owner ruling: there are no users
 yet). What they hand agents is projected on the BuildDog the extension is
 installed on and reaches the agents and chats that BuildDog runs, so a client

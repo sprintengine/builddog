@@ -176,7 +176,7 @@ the manifest uses; extension.json is read from BuildDog 0.13.0
 are generated from the validator's field table.
 
 **Install keys.** BuildDog installs an extension under `<publisher>.<id>`; a
-folder install is `local.<id>`, in `~/.sprintengine/extensions/local.<id>/`
+folder install is `local.<id>`, in `~/.builddog/extensions/local.<id>/`
 (`SPRINTENGINE_USER_EXTENSION_ROOT` moves the root). The key is
 `studio.moduleId`, and what approval and storage are keyed by. Ids starting
 `studio-` or `sprintengine-` install only from BuildDog's own catalogue.
@@ -735,7 +735,7 @@ protocol's `extension.events` stream); delivery pauses while your extension is o
 
 `getModuleStorage(studio)` → `get` / `set` / `delete` / `list`, keyed per extension
 and optionally per workspace. Workspace keys live in the project's store in
-the person's home (`~/.sprintengine/workspaces/<project>/modules/<install key>/`),
+the person's home (`~/.builddog/workspaces/<project>/modules/<install key>/`),
 never in the project's folder; global keys under the app's data; JSON
 values up to 1 MB, atomic writes. Declare `storage:own`.
 
@@ -944,11 +944,15 @@ nothing of BuildDog's. The guide's `styling` topic has the details.
 ## Signing and packaging
 
 ```sh
-npx sprintengine-extension keygen --out ~/.sprintengine/keys/my-extension.key   # once; keep it out of the project
-npx sprintengine-extension sign extension --key ~/.sprintengine/keys/my-extension.key
+npx sprintengine-extension keygen --out ~/.builddog/keys/my-extension.key   # once; keep it out of the project
+npx sprintengine-extension sign extension --key ~/.builddog/keys/my-extension.key
 npx sprintengine-extension verify extension
 npx sprintengine-extension pack extension --out packed/my-extension
 ```
+
+A path in `~/.builddog` goes to `~/.sprintengine` while only that folder
+exists. That is BuildDog's folder in the home on a build that has not yet
+moved it to its new name.
 
 `sign` validates extension.json, records the sha256 of every file the
 extension ships (everything `pack` copies, extension.json included) in

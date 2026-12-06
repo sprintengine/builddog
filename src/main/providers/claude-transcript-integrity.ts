@@ -40,25 +40,36 @@ const CLI_DIR_NAME_LIMIT = 200
 
 async function findTranscript(configDir: string, cwd: string, sessionId: string): Promise<string | null> {
   const projects = join(configDir, 'projects')
-  // The CLI names the folder after its cwd as the system resolves it.
-  const homes = [...new Set([cwd, await realpath(cwd).catch(() => cwd)].map(claudeProjectDirName))]
-  for (const home of homes) {
-    const expected = join(projects, home, `${sessionId}.jsonl`)
-    if (await isFile(expected)) return expected
+  // The CLI keeps a session in the folder named after its cwd as the system
+  // resolves it, so that spelling is looked in first.
+  const resolved = claudeProjectDirName(await realpath(cwd).catch(() => cwd))
+  const asGiven = claudeProjectDirName(cwd)
+  const inResolved = join(projects, resolved, `${sessionId}.jsonl`)
+  if (await isFile(inResolved)) return inResolved
+  // A session kept under the cwd as given, when that differs from how the
+  // system resolves it now: the cwd passed through a folder that has since
+  // become a link, as the app's home folder did when it moved to its new name
+  // (the CLI resolved `~/.sprintengine/chats/<chat>` as itself before the move,
+  // and resolves it as `~/.builddog/chats/<chat>` after). The CLI looks only
+  // in the resolved spelling's folder, so the session is copied there.
+  if (asGiven !== resolved) {
+    const inGiven = join(projects, asGiven, `${sessionId}.jsonl`)
+    if (await isFile(inGiven)) return (await bringAlong(projects, asGiven, resolved, sessionId)) ?? inGiven
   }
   // A long cwd is shortened and hashed by the CLI, so the folder name above is
   // not always its own; the session id is unique across every project.
   const dirs = await readdir(projects).catch(() => [] as string[])
   for (const dir of dirs) {
     const candidate = join(projects, dir, `${sessionId}.jsonl`)
-    if (await isFile(candidate)) return (await bringAlong(projects, dir, homes.at(-1)!, sessionId)) ?? candidate
+    if (await isFile(candidate)) return (await bringAlong(projects, dir, resolved, sessionId)) ?? candidate
   }
   return null
 }
 
 /**
  * A session found under another folder than its cwd's: the chat was moved to
- * another folder (conversation-move.ts), and the CLI, which resumes a session
+ * another folder (conversation-move.ts), or its cwd now resolves through a
+ * link to another spelling. The CLI, which resumes a session
  * only from the folder kept for the cwd it runs in, would not find it. The
  * session's file, and its folder of sub-agent transcripts beside it, are
  * copied to the cwd's folder; the originals stay where they were. Null when

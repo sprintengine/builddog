@@ -11,11 +11,11 @@
 // an "MCP server failed to start".
 //
 // So every entry names a small script at a path that does not move —
-// `~/.sprintengine/bin/studio-run` (a POSIX `sh` script) and, on Windows,
+// `~/.builddog/bin/studio-run` (a POSIX `sh` script) and, on Windows,
 // `studio-run.cmd` beside it — and the script finds the app through a pointer
 // file the app rewrites whenever it starts:
 //
-//   ~/.sprintengine/bin/current     node=<the Node to run>
+//   ~/.builddog/bin/current         node=<the Node to run>
 //                                   run_as_node=<1 when that Node is the app's Electron>
 //                                   payload=<the directory holding hooks/ and automation/>
 //
@@ -32,17 +32,19 @@
 //
 // The launcher is invoked through `/bin/sh` on POSIX rather than executed, so a
 // file written into a distribution over `\\wsl.localhost` needs no execute bit.
+//
+// An entry an earlier build wrote names `~/.sprintengine/bin/studio-run`. The
+// app's folder moved to `~/.builddog` and left a link at the old path, so that
+// entry still runs; every entry is recognised in either spelling, and the
+// app's own writers put the new one in when they next write it.
 
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, readFile } from 'node:fs/promises'
 import { join, posix, resolve, win32 } from 'node:path'
 
+import { STUDIO_HOME_DIR, STUDIO_HOME_DIR_PATTERN } from '../../shared/data-folder-names'
 import { writeFileAtomically } from '../config-file-write'
-
-/** The app's per-user directory under a home, which already holds `hooks/` for user-scoped reporters. */
-export const STUDIO_HOME_DIR = '.sprintengine'
-/** The launcher's directory, relative to the home. */
-export const LAUNCHER_DIR_REL = `${STUDIO_HOME_DIR}/bin`
+import { studioHomeDir, studioHomeDirName } from '../studio-home'
 export const POSIX_LAUNCHER_NAME = 'studio-run'
 export const WINDOWS_LAUNCHER_NAME = 'studio-run.cmd'
 /** The PowerShell companion the Windows launcher runs as its no-tools MCP server. */
@@ -71,17 +73,25 @@ export type StudioLauncherRef = {
   shell: LauncherShell
 }
 
-/** The launcher under `home`, for a machine whose shell is `shell`. `home` is a path on that machine. */
-export function launcherRefForHome(home: string, shell: LauncherShell): StudioLauncherRef {
+/**
+ * The launcher under `home`, for a machine whose shell is `shell`. `home` is a
+ * path on that machine, and `folder` is the name of the app's folder in it
+ * (`studio-home.ts`), which the caller reads where it can reach that home.
+ */
+export function launcherRefForHome(
+  home: string,
+  shell: LauncherShell,
+  folder: string = STUDIO_HOME_DIR,
+): StudioLauncherRef {
   if (shell === 'windows') {
-    return { path: win32.join(home, STUDIO_HOME_DIR, 'bin', WINDOWS_LAUNCHER_NAME).split('\\').join('/'), shell }
+    return { path: win32.join(home, folder, 'bin', WINDOWS_LAUNCHER_NAME).split('\\').join('/'), shell }
   }
-  return { path: posix.join(home, STUDIO_HOME_DIR, 'bin', POSIX_LAUNCHER_NAME), shell }
+  return { path: posix.join(home, folder, 'bin', POSIX_LAUNCHER_NAME), shell }
 }
 
 /** The launcher for this machine's own home. */
 export function localLauncherRef(home: string, platform: NodeJS.Platform = process.platform): StudioLauncherRef {
-  return launcherRefForHome(home, platform === 'win32' ? 'windows' : 'posix')
+  return launcherRefForHome(home, platform === 'win32' ? 'windows' : 'posix', studioHomeDirName(home))
 }
 
 // Whether this machine's launcher could be written this run. A command naming a
@@ -154,7 +164,7 @@ export function buildLauncherMcpServer(launcher: StudioLauncherRef): { command: 
   return { command: '/bin/sh', args: [launcher.path, 'mcp'] }
 }
 
-const LAUNCHER_PATH_SUFFIX = /[\\/]\.sprintengine[\\/]bin[\\/]studio-run(?:\.cmd)?$/u
+const LAUNCHER_PATH_SUFFIX = new RegExp(`[\\\\/]${STUDIO_HOME_DIR_PATTERN}[\\\\/]bin[\\\\/]studio-run(?:\\.cmd)?$`, 'u')
 
 /** Whether a path names a Studio launcher (either spelling, any home). */
 export function isLauncherPath(value: unknown): boolean {
@@ -163,7 +173,7 @@ export function isLauncherPath(value: unknown): boolean {
 
 /** The command-string shape of a launcher hook for `target`: the launcher path (quoted or not), then the target. */
 export function launcherCommandPattern(target: LauncherTarget): RegExp {
-  return new RegExp(`\\/\\.sprintengine\\/bin\\/studio-run(?:\\.cmd)?["']? ${target}(?: |$)`, 'u')
+  return new RegExp(`\\/${STUDIO_HOME_DIR_PATTERN}\\/bin\\/studio-run(?:\\.cmd)?["']? ${target}(?: |$)`, 'u')
 }
 
 /** Whether an MCP server entry (either `{command,args}` or OpenCode's command array) runs the launcher's MCP target. */
@@ -406,7 +416,7 @@ export function launcherFiles(shell: LauncherShell): Array<{ name: string; conte
 
 /** The launcher directory under a home, as THIS process opens it (a `\\wsl.localhost` path for a distribution). */
 export function launcherDirForHome(nativeHome: string): string {
-  return join(nativeHome, STUDIO_HOME_DIR, 'bin')
+  return join(studioHomeDir(nativeHome), 'bin')
 }
 
 async function writeIfDifferent(path: string, content: string, executable: boolean): Promise<boolean> {
@@ -454,5 +464,5 @@ export async function ensureStudioLauncher(input: {
 
 /** Whether a directory is the launcher directory of some home. */
 export function isLauncherDir(path: string): boolean {
-  return /[\\/]\.sprintengine[\\/]bin[\\/]?$/u.test(resolve(path))
+  return new RegExp(`[\\\\/]${STUDIO_HOME_DIR_PATTERN}[\\\\/]bin[\\\\/]?$`, 'u').test(resolve(path))
 }

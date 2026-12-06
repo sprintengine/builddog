@@ -44,14 +44,18 @@ async function findAvailablePort(start) {
   return null
 }
 
+// `builddog-dev-<port>`, the prefix in src/shared/data-folder-names.ts. A
+// profile an earlier checkout made under the old prefix, `sprintengine-dev-`,
+// is moved to this name by the app itself on its first start there
+// (src/main/data-folders/data-folders-at-start.ts).
 function devProfileDir(port) {
   if (process.platform === 'darwin') {
-    return path.join(os.homedir(), 'Library', 'Application Support', `sprintengine-dev-${port}`)
+    return path.join(os.homedir(), 'Library', 'Application Support', `builddog-dev-${port}`)
   }
   if (process.platform === 'win32') {
-    return path.join(process.env.APPDATA || os.homedir(), `sprintengine-dev-${port}`)
+    return path.join(process.env.APPDATA || os.homedir(), `builddog-dev-${port}`)
   }
-  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), `sprintengine-dev-${port}`)
+  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), `builddog-dev-${port}`)
 }
 
 // Both spellings of the app's variables are honoured, the way

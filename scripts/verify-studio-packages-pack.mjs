@@ -123,8 +123,8 @@ try {
   for (const loaded of await load('agent-sdk', './node')) {
     assert.equal(typeof loaded.connectToStudio, 'function')
     assert.equal(
-      loaded.studioDataDir({ env: {}, platform: 'darwin', home: '/Users/dev' }),
-      '/Users/dev/Library/Application Support/SprintEngine Studio',
+      loaded.studioDataDir({ env: {}, platform: 'darwin', home: '/Users/dev', exists: () => false }),
+      '/Users/dev/Library/Application Support/BuildDog',
     )
   }
   for (const loaded of await load('conversation-timeline')) {

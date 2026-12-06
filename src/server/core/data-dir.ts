@@ -229,6 +229,22 @@ export function runningDataDirHolder(
 }
 
 /**
+ * The process on this machine that has a data directory open now, or null: the
+ * holder of its run lock, else the app whose Electron profile lock is in it (an
+ * app older than the run lock holds only that one). Asked before the folder is
+ * moved to a new name, which must not happen under a running app.
+ */
+export function runningDataDirUser(
+  dataDir: string,
+  deps: Pick<DataDirLockDeps, 'hostname' | 'isRunning' | 'boot'> = {},
+): DataDirHolder | null {
+  return (
+    runningDataDirHolder(dataDir, deps) ??
+    runningElectronProfile(dataDir, deps.hostname ?? osHostname(), deps.isRunning ?? processIsRunning)
+  )
+}
+
+/**
  * A Studio server a desktop took the directory from, kept until its exit is
  * seen: `run/displaced-server.json`, its lock's record as it was. Written
  * before the desktop waits for it, so a desktop that gives up waiting (or is

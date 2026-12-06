@@ -220,7 +220,7 @@ Both kinds of extension are built against
 
 There is nothing to do before you delete BuildDog. So the agent CLIs it launches
 can report to it, BuildDog writes hooks and an MCP server entry into the
-repositories you open, and a small launcher at `~/.sprintengine/bin` that they
+repositories you open, and a small launcher at `~/.builddog/bin` that they
 run. It writes them when an agent needs them and takes them back out every time
 it quits, leaving your own hooks, servers and settings around them as they
 were. If BuildDog does not get to quit cleanly (a crash, a force quit), the next
@@ -232,6 +232,13 @@ closed: locks on agent worktrees, `tailscale serve` mappings for ports you
 shared, and BuildDog's runtime inside any WSL distribution it ran agents in. On Windows the
 uninstaller removes these as well, and asks whether to delete BuildDog's settings
 and logs.
+
+BuildDog keeps its own files in `~/.builddog` and in its data folder:
+`~/Library/Application Support/BuildDog` on macOS, `%APPDATA%\BuildDog` on
+Windows and `~/.config/builddog` on Linux. Builds from before the rename used
+`~/.sprintengine` and `sprintengine-studio`. The first start of a newer build
+moves those folders to the new names and leaves a link at each old path, so a
+path that was written down before still works.
 
 ## Licence
 

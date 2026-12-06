@@ -105,12 +105,27 @@ const seqs = (frames: ConversationFollowFrame[]): Array<number | string | undefi
 
 test('the data directory and the socket are found the way Studio writes them', async () => {
   assert.equal(
-    studioDataDir({ env: {}, platform: 'darwin', home: '/Users/dev' }),
-    '/Users/dev/Library/Application Support/SprintEngine Studio',
+    studioDataDir({ env: {}, platform: 'darwin', home: '/Users/dev', exists: () => false }),
+    '/Users/dev/Library/Application Support/BuildDog',
   )
   assert.equal(
-    studioDataDir({ env: { XDG_CONFIG_HOME: '/Users/dev/.cfg' }, platform: 'linux', home: '/Users/dev' }),
-    '/Users/dev/.cfg/SprintEngine Studio',
+    studioDataDir({
+      env: { XDG_CONFIG_HOME: '/Users/dev/.cfg' },
+      platform: 'linux',
+      home: '/Users/dev',
+      exists: () => false,
+    }),
+    '/Users/dev/.cfg/builddog',
+  )
+  assert.equal(
+    studioDataDir({
+      env: {},
+      platform: 'darwin',
+      home: '/Users/dev',
+      exists: (path) => path.endsWith('sprintengine-studio'),
+    }),
+    '/Users/dev/Library/Application Support/sprintengine-studio',
+    'a BuildDog that has not moved its folder yet is found under the old name',
   )
   assert.equal(studioDataDir({ env: { SPRINTENGINE_USER_DATA_DIR: '/Users/dev/p' } }), '/Users/dev/p')
   const target = await studio()

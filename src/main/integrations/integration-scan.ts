@@ -44,6 +44,7 @@ import {
   studioClaudePluginKey,
 } from '../skills/studio-plugin'
 import { launcherDirForHome } from './launcher'
+import { studioHomeDir } from '../studio-home'
 import type { IntegrationWrite } from './ledger'
 import { withoutLegacySharedPair, WORKTREE_EXCLUDE_FILE } from './worktree-exclude'
 
@@ -269,7 +270,7 @@ export async function scanHomeIntegrations(
   if ((await readText(kimiPath))?.includes(AGENT_STATE_TOML_START)) {
     found.push({ kind: 'agent-state-hooks', path: kimiPath, marker: 'toml-array-block', cli: 'kimi-code', ...base })
   }
-  const homeReporter = join(home.native, '.sprintengine', 'hooks', 'agent-state.mjs')
+  const homeReporter = join(studioHomeDir(home.native), 'hooks', 'agent-state.mjs')
   if (existsSync(homeReporter)) {
     found.push({ kind: 'hook-script', path: homeReporter, marker: 'owned', createdFile: true, ...base })
   }

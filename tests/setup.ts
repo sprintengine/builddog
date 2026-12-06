@@ -21,7 +21,7 @@ for (const name of Object.keys(process.env)) {
 afterAll(useFileTempFolder(expect.getState().testPath ?? 'an unnamed test file'))
 
 // The one variable set back: the home the app keeps each project's store in
-// (`~/.sprintengine/workspaces`, main/workspace-store.ts). Every chat a suite
+// (`~/.builddog/workspaces`, main/workspace-store.ts). Every chat a suite
 // runs writes its transcript there, so without this the suite would fill the
 // home of whoever ran it. One folder per test file, in its scratch folder; a
 // test that needs a store of its own sets the variable itself.

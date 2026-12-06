@@ -235,8 +235,26 @@ function isInsideOrEqual(parent: string, candidate: string): boolean {
 // A leading `~` is the home folder. The templates' `keygen` script quotes it,
 // so no shell expands it: npm runs scripts in cmd.exe on Windows, which
 // expands neither `~` nor `$HOME`.
+//
+// A path in `~/.builddog` goes to `~/.sprintengine` instead when only that
+// folder exists: it is the same folder, on a BuildDog that has not yet moved it
+// to its new name. A key made into a new `~/.builddog` of its own would
+// otherwise be the first thing in it, before BuildDog moves its folder there.
 function expandHome(path: string): string {
-  return path === '~' || path.startsWith('~/') || path.startsWith('~\\') ? join(homedir(), path.slice(1)) : path
+  const expanded =
+    path === '~' || path.startsWith('~/') || path.startsWith('~\\') ? join(homedir(), path.slice(1)) : path
+  return inStudioHomeAsItIs(resolve(expanded))
+}
+
+// The MCP stdio bridge has a copy of this rule
+// (`resources/automation/mcp-stdio-bridge.mjs`, `inStudioHomeAsItIs`), which
+// runs on its own and cannot import this. A change to one belongs in both.
+function inStudioHomeAsItIs(path: string): string {
+  const named = join(homedir(), '.builddog')
+  const rel = relative(named, path)
+  if (rel.startsWith('..') || isAbsolute(rel) || existsSync(named)) return path
+  const legacy = join(homedir(), '.sprintengine')
+  return existsSync(legacy) ? join(legacy, rel) : path
 }
 
 function keygen(args: string[]): void {

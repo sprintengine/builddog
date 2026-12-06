@@ -51,23 +51,26 @@ export function projectFolderOf(folderPath: string | null, recordedRoot?: string
 }
 
 /**
- * The root a chat started without a project runs under, segment by segment
- * below the home folder: each such chat gets a folder of its own there,
- * `~/.sprintengine/chats/<date>-<words>-<id>`, and the root plays the project.
- * The desktop's `PROJECTLESS_CHATS_SEGMENTS`.
+ * The root a chat started without a project runs under, below the home
+ * folder: each such chat gets a folder of its own there,
+ * `~/.builddog/chats/<date>-<words>-<id>`, and the root plays the project. A
+ * chat started before the desktop's folder took that name keeps its path under
+ * `~/.sprintengine/chats`, so both spellings are the root. The desktop's
+ * `isProjectlessChatsRoot`.
  */
-const PROJECTLESS_CHATS_SEGMENTS = [".sprintengine", "chats"] as const;
+const STUDIO_HOME_DIR_NAMES: readonly string[] = [".builddog", ".sprintengine"];
+const PROJECTLESS_CHATS_DIR = "chats";
 
 /** What the root is called wherever a project's name would be. The desktop's `PROJECTLESS_CHATS_LABEL`. */
 export const PROJECTLESS_CHATS_LABEL = "No project";
 
 function isProjectlessChatsRoot(path: string): boolean {
   const segments = trimPath(path.trim()).split(/[\\/]+/u);
-  // Something must stand above `.sprintengine` (the home folder), or this is
+  // Something must stand above `.builddog` (the home folder), or this is
   // a relative path that only looks like the root.
   if (segments.length < 3) return false;
-  const tail = segments.slice(-PROJECTLESS_CHATS_SEGMENTS.length).map((segment) => segment.toLowerCase());
-  return PROJECTLESS_CHATS_SEGMENTS.every((segment, index) => tail[index] === segment);
+  const [folder, chats] = segments.slice(-2).map((segment) => segment.toLowerCase());
+  return chats === PROJECTLESS_CHATS_DIR && STUDIO_HOME_DIR_NAMES.includes(folder ?? "");
 }
 
 /**

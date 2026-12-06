@@ -46,6 +46,8 @@ import {
   selectAgentStateTarget,
   unmergeAgentStateHooks,
   unmergeStatusLineForwarder,
+  isAgentStateReporterCommand,
+  isStatusLineForwarderCommand,
 } from './agent-state'
 import { test } from 'vitest'
 
@@ -1177,6 +1179,12 @@ test('agent-state', async () => {
                     type: 'command',
                     command: 'node "/old/root/.sprintengine/hooks/agent-state.mjs" --socket "/old/agent.sock"',
                   },
+                  // An entry written before the app's folder in the home took
+                  // BuildDog's name: it names the launcher under the old name.
+                  {
+                    type: 'command',
+                    command: "/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state --socket '/old/agent.sock'",
+                  },
                 ],
               },
             ],
@@ -1229,6 +1237,10 @@ test('agent-state', async () => {
     // dead absolute path must not survive install (nor duplicate our '*' entry).
     const postToolCommands = (settings.hooks?.PostToolUse ?? []).flatMap((b) => (b.hooks ?? []).map((h) => h.command))
     assert.ok(!postToolCommands.some((c) => c.includes('/old/root/')), 'untagged stale reporter survived install')
+    assert.ok(
+      !postToolCommands.some((c) => c.includes('/.sprintengine/bin/')),
+      'the entry naming the old folder is written with the new one',
+    )
     const starBlock = settings.hooks?.PostToolUse?.find((b) => b.matcher === '*')
     assert.equal(starBlock?.hooks?.length, 1, 'expected exactly one reporter entry in the * block')
 
@@ -1236,7 +1248,7 @@ test('agent-state', async () => {
     // cwd is not guaranteed — and copies no reporter into the workspace: the
     // launcher runs the one that ships with the app.
     const ourEntry = settings.hooks?.SessionStart?.[0]?.hooks?.find((h) => h._sprintengine === AGENT_STATE_HOOK_TAG)
-    const expectedLauncher = join(installHome, '.sprintengine', 'bin', 'studio-run').split('\\').join('/')
+    const expectedLauncher = join(installHome, '.builddog', 'bin', 'studio-run').split('\\').join('/')
     assert.ok(
       process.platform === 'win32' ||
         ourEntry?.command.startsWith(`/bin/sh '${expectedLauncher}' agent-state --socket `),
@@ -1626,7 +1638,7 @@ test('agent-state', async () => {
     // the moment that workspace (or a worktree it was launched into) is
     // removed, firing an error on every event of every kimi session.
     assert.ok(kimiConfig.includes(localLauncherRef(kimiHome).path), kimiConfig)
-    assert.ok(!existsSync(join(kimiHome, '.sprintengine', 'hooks', 'agent-state.mjs')), 'no reporter copy in the home')
+    assert.ok(!existsSync(join(kimiHome, '.builddog', 'hooks', 'agent-state.mjs')), 'no reporter copy in the home')
     // And it comes back out, leaving the rest of the file as it was.
     await writeFile(kimiConfigPath, `default_model = "k2"\n\n${kimiConfig}`, 'utf8')
     assert.equal(await removeAgentStateRegistrationAt(kimiConfigPath, 'toml-array-block'), 'removed')
@@ -2447,4 +2459,21 @@ test('removing the registration takes the former-name file too, even with the cu
   await writeFile(legacy, 'export const Mine = async () => ({})\n', 'utf8')
   assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'absent')
   assert.equal(existsSync(legacy), true, 'a plugin of their own keeps its place')
+})
+
+test("a reporter or status-line command from before the launcher is ours under either name of the app's folder", () => {
+  for (const folder of ['.builddog', '.sprintengine', '.multicode']) {
+    assert.equal(
+      isAgentStateReporterCommand(`node "/Users/dev/${folder}/hooks/agent-state.mjs" --socket "/s"`),
+      true,
+      folder,
+    )
+    assert.equal(
+      isStatusLineForwarderCommand(`node '/Users/dev/${folder}/hooks/status-line.mjs' --socket '/s'`),
+      true,
+      folder,
+    )
+  }
+  assert.equal(isAgentStateReporterCommand(`node "/Users/dev/.other/hooks/agent-state.mjs" --socket "/s"`), false)
+  assert.equal(isStatusLineForwarderCommand(`node '/Users/dev/.other/hooks/status-line.mjs' --socket '/s'`), false)
 })

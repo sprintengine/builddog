@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -105,6 +114,38 @@ test('a session left under the folder a chat was moved from is copied to its new
   expect(readFileSync(join(moved, sessionId, 'subagents', 'agent-1.jsonl'), 'utf8')).toBe('{}\n')
   // The folder it ran in keeps what it had.
   expect(parents(original)).toEqual([null, 'a'])
+})
+
+// A chat started without a project before the app's home folder moved runs in
+// `~/.sprintengine/chats/<chat>`, which is a link to `~/.builddog` now. The
+// CLI resolves its cwd, so it looks for the session under the new spelling.
+test('a session kept under a cwd that now resolves through a link is copied to the spelling the CLI looks in', async () => {
+  if (process.platform === 'win32') return
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'claude-transcript-home-')))
+  try {
+    mkdirSync(join(home, '.builddog', 'chats', 'hello'), { recursive: true })
+    symlinkSync('.builddog', join(home, '.sprintengine'))
+    const recorded = join(home, '.sprintengine', 'chats', 'hello')
+    const resolved = join(home, '.builddog', 'chats', 'hello')
+    const original = writeSession(
+      [
+        { type: 'user', uuid: 'a', parentUuid: null },
+        { type: 'assistant', uuid: 'b', parentUuid: 'a' },
+      ],
+      claudeProjectDirName(recorded),
+    )
+    expect(await ensureResumableTranscript(configDir, recorded, sessionId)).toEqual({ kind: 'ok', savedCostUsd: null })
+    const copy = join(configDir, 'projects', claudeProjectDirName(resolved), `${sessionId}.jsonl`)
+    expect(readFileSync(copy, 'utf8')).toBe(readFileSync(original, 'utf8'))
+
+    // Once the session has gone on under the new spelling, that copy is the one
+    // read, and the old one never overwrites it.
+    writeSession([{ type: 'user', uuid: 'c', parentUuid: null }], claudeProjectDirName(resolved))
+    expect(await ensureResumableTranscript(configDir, recorded, sessionId)).toEqual({ kind: 'ok', savedCostUsd: null })
+    expect(parents(copy)).toEqual([null])
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 })
 
 test('a session with no file is reported missing and says nothing of its own', async () => {

@@ -175,7 +175,7 @@ it is uninstalled, it moves, or it is killed before its quit runs. So none of
 it names the app directly.
 
 - **The launcher.** Every hook command and every MCP gateway entry runs
-  `~/.sprintengine/bin/studio-run` (a POSIX `sh` script, run as `/bin/sh
+  `~/.builddog/bin/studio-run` (a POSIX `sh` script, run as `/bin/sh
 <path> <target> …`) or, on Windows, `studio-run.cmd` beside it — inside a
   WSL distribution, the same script under that distribution's home. The app
   rewrites a small pointer file beside it (`current`: the Node to run, and the
@@ -192,7 +192,7 @@ it names the app directly.
   registration, the launcher — is recorded in `integration-ledger.json` in
   userData as it is written, with how our part is recognised
   (`src/main/integrations/ledger.ts`). A WSL distribution's entries are
-  mirrored into its own `~/.sprintengine/integration-ledger.json`. Every quit
+  mirrored into its own `~/.builddog/integration-ledger.json`. Every quit
   takes out what a launch writes again when it next needs it
   (`SESSION_INTEGRATION_KINDS`).
 - **The launch files** (`<userData>/agent-integration/launch/`: the
@@ -253,7 +253,7 @@ removed when the session ends.
 The app's own features keep their state out of the checkout: the backlog's
 config and link cache, browser captures and recordings, conversation records
 and module storage live in the project's store in the person's home,
-`~/.sprintengine/workspaces/<project>/` (`src/main/workspace-store.ts`). None of it is read by an agent
+`~/.builddog/workspaces/<project>/` (`src/main/workspace-store.ts`). None of it is read by an agent
 CLI's configuration loader, so none of it carries the app's behaviour into a
 plain-terminal session.
 

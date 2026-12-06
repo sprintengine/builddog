@@ -17,6 +17,7 @@
 import { readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
+import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { isRecord } from '../../shared/records'
 import { AGENT_STATE_TOML_END, AGENT_STATE_TOML_START, isStatusLineForwarderCommand } from '../agent-state'
@@ -26,12 +27,14 @@ import {
   buildLauncherCommand,
   buildLauncherMcpServer,
   isLauncherMcpServer,
+  launcherCommandPattern,
   launcherRefForHome,
   type LauncherShell,
   type LauncherTarget,
   type StudioLauncherRef,
 } from './launcher'
 import type { IntegrationLedgerEntry } from './ledger'
+import { studioHomeDirName } from '../studio-home'
 
 /** Mirrors the install's `MAX_STATUS_LINE_RENDERED_COMMAND_LENGTH` (agent-state.ts). */
 const MAX_MIGRATED_STATUS_LINE_LENGTH = 7000
@@ -133,13 +136,72 @@ export type MigrationContext = {
 function launcherForLegacy(node: string | null, context: MigrationContext): StudioLauncherRef | null {
   if (node === null) return context.localLauncher
   const home = wslHomeFromDataPath(node)
-  return home ? launcherRefForHome(home, 'posix') : null
+  return home ? distributionLauncher(home, context) : null
 }
 
-/** A legacy hook command in the launcher form, or null when it is not one of ours from before. */
+/**
+ * The launcher in a distribution's home, seen only as its Linux path. The
+ * distribution's own migration context already names it, in the folder that
+ * home really has. Otherwise this is an entry an earlier build wrote for a
+ * distribution it had set up, whose home has the app's folder under its old
+ * name: nothing moves a distribution's folder yet.
+ */
+function distributionLauncher(home: string, context: MigrationContext): StudioLauncherRef {
+  const own = context.localLauncher
+  if (own.shell === 'posix' && own.path.startsWith(`${home.replace(/\/+$/u, '')}/`)) return own
+  return launcherRefForHome(home, 'posix', LEGACY_STUDIO_HOME_DIR)
+}
+
+/**
+ * This machine's launcher as it was named before the home folder moved: the
+ * same path with the app's folder under its old name. Null when this machine's
+ * launcher is still in the old folder, so there is nothing to rename.
+ */
+function legacyLocalLauncherPath(context: MigrationContext): string | null {
+  const own = context.localLauncher.path
+  const folder = `/${STUDIO_HOME_DIR}/bin/`
+  const at = own.lastIndexOf(folder)
+  if (at < 0) return null
+  return `${own.slice(0, at)}/${LEGACY_STUDIO_HOME_DIR}/bin/${own.slice(at + folder.length)}`
+}
+
+/**
+ * A value that names this machine's launcher in the home folder's old place,
+ * with the launcher in its new place instead; null when it names no such
+ * launcher. Only the launcher's path changes: the target, the arguments, the
+ * variables in front, the quoting and the wrapped status line stay as written.
+ * A launcher in another home (a WSL distribution's, whose folder does not
+ * move) is not this machine's, and is left alone.
+ */
+function renameLegacyLauncher(value: string, context: MigrationContext): string | null {
+  const legacy = legacyLocalLauncherPath(context)
+  if (!legacy) return null
+  const own = context.localLauncher.path
+  // A Windows launcher is written with forward slashes in a hook command and
+  // with backslashes in an MCP entry's arguments.
+  for (const [from, to] of [
+    [legacy, own],
+    [legacy.split('/').join('\\'), own.split('/').join('\\')],
+  ] as const) {
+    if (value.includes(from)) return value.split(from).join(to)
+  }
+  return null
+}
+
+const LAUNCHER_HOOK_TARGETS = [launcherCommandPattern('agent-state'), launcherCommandPattern('status-line')]
+
+/**
+ * A hook command of ours in a form this build does not write any more, in the
+ * form it writes now; null when the command is not one of ours from before.
+ * That is a command from before the launcher (`node …/agent-state.mjs …`), or a
+ * launcher command that names this machine's launcher in the old home folder.
+ */
 export function migrateHookCommand(command: string, context: MigrationContext): string | null {
   const parsed = parseLegacyHookCommand(command)
-  if (!parsed) return null
+  if (!parsed) {
+    const ours = LAUNCHER_HOOK_TARGETS.some((pattern) => pattern.test(command.split('\\').join('/')))
+    return ours ? renameLegacyLauncher(command, context) : null
+  }
   const launcher = launcherForLegacy(parsed.node, context)
   if (!launcher) return null
   const args = [...parsed.args]
@@ -158,10 +220,11 @@ export function migrateGatewayServer(
   entry: Record<string, unknown>,
   context: MigrationContext,
 ): Record<string, unknown> | null {
-  if (!isManagedStudioGatewayEntry(entry) || isLauncherMcpServer(entry)) return null
+  if (!isManagedStudioGatewayEntry(entry)) return null
+  if (isLauncherMcpServer(entry)) return renameLegacyLauncherServer(entry, context)
   const command = typeof entry.command === 'string' ? entry.command : ''
   const home = wslHomeFromDataPath(command.split('\\').join('/'))
-  const launcher = home ? launcherRefForHome(home, 'posix') : context.localLauncher
+  const launcher = home ? distributionLauncher(home, context) : context.localLauncher
   const env = isRecord(entry.env) ? { ...entry.env } : {}
   // The launcher sets it for the app's own Electron; a Linux Node never needed it.
   delete env.ELECTRON_RUN_AS_NODE
@@ -169,6 +232,21 @@ export function migrateGatewayServer(
   if (Object.keys(env).length > 0) next.env = env
   else delete next.env
   return next
+}
+
+/** A launcher MCP entry that names this machine's launcher in the old home folder, renamed; null otherwise. */
+function renameLegacyLauncherServer(
+  entry: Record<string, unknown>,
+  context: MigrationContext,
+): Record<string, unknown> | null {
+  const rename = (value: unknown): unknown =>
+    typeof value === 'string' ? (renameLegacyLauncher(value, context) ?? value) : value
+  const command = rename(entry.command)
+  const args = Array.isArray(entry.args) ? entry.args.map(rename) : entry.args
+  const changed =
+    command !== entry.command ||
+    (Array.isArray(args) && args.some((arg, index) => arg !== (entry.args as unknown[])[index]))
+  return changed ? { ...entry, command, ...(args === undefined ? {} : { args }) } : null
 }
 
 // ── Per file format ─────────────────────────────────────────────────────────
@@ -374,5 +452,5 @@ export async function removeUnnamedHookScript(scriptPath: string, namers: readon
 }
 
 export function localMigrationContext(home: string, shell: LauncherShell): MigrationContext {
-  return { localLauncher: launcherRefForHome(home, shell) }
+  return { localLauncher: launcherRefForHome(home, shell, studioHomeDirName(home)) }
 }

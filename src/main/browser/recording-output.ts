@@ -10,7 +10,7 @@ import type { RecordingFailure, RecordingOutput, RecordingOutputs } from './brow
 import { webmDurationPatch } from './webm-duration'
 
 // Where a browser recording is saved: in the project's store in the person's
-// home, `~/.sprintengine/workspaces/<project>/browser/recordings/`
+// home, `~/.builddog/workspaces/<project>/browser/recordings/`
 // (workspace-store.ts), never in the project's folder, where it was one more
 // file the person had to teach git to ignore.
 //

@@ -2,6 +2,22 @@
 
 ## 4.0.0-beta.1
 
+### BuildDog's folder is `~/.builddog`
+
+- BuildDog keeps its folder in the home at `~/.builddog`, and its data folder
+  under the platform's application data as `BuildDog` (`builddog` on Linux).
+  A newer BuildDog moves the old `~/.sprintengine` and `sprintengine-studio`
+  folders there on its first start and leaves a link at each old path, so a
+  key or a path written down before still works.
+- The CLI's commands that reach a running BuildDog look in the new data folder
+  first, then the old one. A new project's `keygen` script writes the key to
+  `~/.builddog/keys/`, and its `check-toolchain` script looks for the
+  extensions and keys folders there.
+- `keygen --out` and `sign --key` take a path in `~/.builddog` to
+  `~/.sprintengine` while only that folder exists, on a BuildDog that has not
+  moved it yet. A key made before BuildDog's first newer start no longer makes
+  a new `~/.builddog` of its own.
+
 ### The Extensions drawer is gone
 
 - Extensions is one page, which draws every door's row itself.

@@ -74,7 +74,7 @@
     },
     {
       "name": "browser.record_start",
-      "sha256": "e63710a5b9b00085430724eb8b08a23adf02eee862fde0e5e6e8c50949622ebe"
+      "sha256": "44d2af9397e3efb527bdeb5c13fc2b2288d63f70b5b3a3e992fb948a20d21069"
     },
     {
       "name": "browser.record_stop",
@@ -572,7 +572,7 @@
     },
     {
       "name": "browser.record_start",
-      "sha256": "e63710a5b9b00085430724eb8b08a23adf02eee862fde0e5e6e8c50949622ebe"
+      "sha256": "44d2af9397e3efb527bdeb5c13fc2b2288d63f70b5b3a3e992fb948a20d21069"
     },
     {
       "name": "browser.record_stop",
