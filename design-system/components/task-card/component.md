@@ -19,11 +19,30 @@ in the product reading as one system.
 - Trailing: display-only meta (age, count) in `text.muted`; never
   interactive.
 
+The card variant (`.ds-task-card--card`) stacks its content in a body
+(`.ds-task-card-body`) instead of one line:
+
+| Part | Class | Required |
+|---|---|---|
+| Body | `.ds-task-card-body` | yes — the column that holds the parts below |
+| Title | `.ds-task-card-title` | yes — `font.size.body` at `font.weight.medium`, clamped to two lines |
+| Supporting line | `.ds-task-card-supporting` | no — `font.size.micro` in `text.muted`, clamped to two lines |
+| Footer | `.ds-task-card-footer` | no — one row in `font.size.micro` and `text.subtle` that never wraps |
+| Footer text | `.ds-task-card-footer-text` | no — the footer's words; they take the room that is left and truncate |
+| Footer mark | `.ds-task-card-footer-mark` | no — a display-only glyph at `icon.size.xs`: the agent that works the task, a pull request, a design preview |
+
+Everything in the card aligns to the start, so neighbouring cards whose titles
+take one and two lines still start their titles on the same line. In the
+footer, marks keep their width and the footer text takes what is left; a mark
+or a time placed after the text therefore sits at the end of the row.
+
 ## Variants
 
-- Row (shown): one line, identifier and title share the baseline.
-- Card: identifier above the title, title clamps to two lines — same tokens,
-  different stacking; rebuild per layout need.
+- Row: one line, identifier and title share the baseline.
+- Card (`--card`): the title clamps to two lines, an optional supporting line
+  clamps to two, and an optional footer row never wraps and truncates. An
+  identifier, where the board has one, sits above the title. Same tokens,
+  different stacking.
 - Mark tones: the `status-dot` set — default neutral (ring with a bar),
   `--good` (check), `--warn` (ring with "!"), `--danger` (ring with "×"), and
   `--working` for a task running now.
@@ -36,6 +55,9 @@ in the product reading as one system.
 - Selected (resting pane): `bg.selected-resting`. A board that is not the
   focused pane shows its selection at this tier — see `patterns/selection`.
 - Focus-visible: `focus.ring`.
+- Draggable: a card that can be moved shows the grab cursor; while it is in
+  flight it dims (`--dragging`, 0.6 opacity), and the lane shows where it
+  will land (see `board-lane`).
 
 Selection is neutral, never the accent, and carries no left bar. The accent is
 reserved for the primary action.
@@ -48,9 +70,25 @@ reserved for the primary action.
   context menu or the detail surface.
 - Keep the trailing slot to short meta (relative age, a count).
 
+**An icon inside a card carries its tooltip by pointer only, and its words
+live in the card.** The tooltip spec asks for a focusable trigger, and this
+spec forbids a second control in a card, so a footer mark is never a trigger
+of its own and never a tab stop. It shows its tooltip when the pointer rests
+on it, as an elaboration. The same words are part of the card's accessible
+description (the card points `aria-describedby` at its supporting line and
+footer, and each meaning-bearing mark carries `role="img"` with an
+`aria-label`), so a keyboard, screen reader or touch user loses nothing by
+never seeing the tooltip. The card stays the one focus stop and the one press
+target. A value that everyone must see at a glance is written out in the
+footer text rather than left to a tooltip.
+
 ## Accessibility
 
-- The card exposes one accessible name combining identifier and title.
+- The card exposes one accessible name combining identifier and title. The
+  card variant describes itself with its supporting line and footer
+  (`aria-describedby`), which is where a footer mark's words are read.
+- A card that can be moved has a keyboard path as well as a drag (see
+  `board-lane`); the card says how in its description.
 - Selection is conveyed with `aria-pressed` (or `aria-selected` in list
   semantics), never by the fill alone — assistive technology reads the state
   from the attribute, and the ink lift to `text.primary` carries it visually.

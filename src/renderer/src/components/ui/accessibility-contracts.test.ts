@@ -426,15 +426,20 @@ test('accessibility-contracts', async () => {
   assert.ok(!/\btitle=/.test(tooltip), 'Tooltip does not fall back to the native title attribute')
 
   // TaskCard — shared anatomy across row and card variants. The card is the
-  // interactive surface only when `onSelect` is provided; otherwise it must not
-  // steal keyboard focus or expose a button role.
+  // interactive surface only when `onSelect` is provided; otherwise it does not
+  // expose a button role, and joins the tab order only when it asks to (a card
+  // that a board moves by keyboard).
   expectIncludes(taskCard, 'data-task-card={variant}', 'TaskCard tags the variant on its root element')
   expectIncludes(
     taskCard,
     "role={onSelect ? 'button' : undefined}",
     'TaskCard exposes role="button" only when interactive',
   )
-  expectIncludes(taskCard, 'tabIndex={onSelect ? 0 : undefined}', 'TaskCard joins the tab order only when interactive')
+  expectIncludes(
+    taskCard,
+    'tabIndex={onSelect || focusable ? 0 : undefined}',
+    'TaskCard joins the tab order only when interactive or movable',
+  )
   expectIncludes(
     taskCard,
     'aria-pressed={onSelect ? selected : undefined}',
@@ -443,12 +448,12 @@ test('accessibility-contracts', async () => {
   expectIncludes(taskCard, 'aria-label={ariaLabel}', 'TaskCard accepts an accessible name')
   expectIncludes(
     taskCard,
-    'onKeyDown={onSelect ? handleKeyDown : undefined}',
+    'onKeyDown={onSelect || onKeyDown ? handleKeyDown : undefined}',
     'TaskCard only attaches keyboard handler when interactive',
   )
   expectMatches(
     taskCard,
-    /event\.key === 'Enter' \|\| event\.key === ' '[\s\S]*event\.preventDefault\(\)[\s\S]*onSelect\?\.\(\)/,
+    /event\.key === 'Enter' \|\| event\.key === ' '[\s\S]*event\.preventDefault\(\)[\s\S]*onSelect\(event\.currentTarget\)/,
     'TaskCard activates on Enter and Space and prevents default scroll',
   )
   expectIncludes(taskCard, 'FOCUS_RING_CLASS', 'TaskCard applies the shared focus ring class for visible focus')

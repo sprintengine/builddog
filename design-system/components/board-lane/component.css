@@ -116,6 +116,30 @@
   list-style: none;
 }
 
+/* ── Foot ────────────────────────────────────────────────────────────────
+ * An optional band under the body, outside its scroll: a quick-add field
+ * that stays in reach however long the lane grows. One control, filling the
+ * lane's width. */
+.ds-board-lane-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sem-space-xs);
+  padding: 0 var(--sem-space-sm) var(--sem-space-sm);
+}
+
+.ds-board-lane-foot > * {
+  width: 100%;
+}
+
+/* What an empty lane says: the body keeps its height and names what the
+ * emptiness means, in the lane's quiet ink. */
+.ds-board-lane-empty {
+  padding: var(--sem-space-md);
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-subtle);
+}
+
 /* ── Drop indicator ──────────────────────────────────────────────────────
  * A 2px accent hairline the consumer interleaves at the computed drop index
  * during a drag — one on the whole board. Negative block margins let it sit

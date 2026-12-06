@@ -21,12 +21,15 @@ that work moves through.
 | Label | `.ds-board-lane-label` | yes — `font.size.meta` at `font.weight.emphasis`, `text.primary`, sentence case, truncates |
 | Count | `.ds-board-lane-count` | yes — tabular, `font.size.micro`, `text.subtle` |
 | Body | `.ds-board-lane-body` | yes — an `<ol>` of cards, the lane's scroll region |
+| Empty line | `.ds-board-lane-empty` | when the lane has no cards — an `<li>` that says what empty means |
+| Foot | `.ds-board-lane-foot` | no — a band under the body, outside its scroll, for a quick-add field |
 | Drop indicator | `.ds-board-lane-drop` | during a drag — a 2px accent hairline `<li>` |
 
 Lanes flex to fill the board row and shrink to a floor —
 `--ds-board-lane-min-width`, 260px by default (a comfortable card width).
 Past the floor the **board row** scrolls horizontally; **inside** the lane
-only the body scrolls vertically. The header never scrolls away.
+only the body scrolls vertically. The header never scrolls away, and nor
+does the foot: a quick-add field at the bottom of a long lane stays in reach.
 
 ## Variants
 
@@ -61,6 +64,11 @@ a hairline say. At rest a board shows no accent at all.
 nothing else. Lane-level actions belong in the board's own chrome or a
 context menu — a button row per lane multiplies controls by column count.
 
+**The foot holds one thing.** A field for adding a card to this lane, filling
+the lane's width. It is not a second header and not a toolbar: the same rule
+that keeps buttons out of the header keeps them out of the foot. The field's
+own accessible name says which lane it adds to ("Add a task to Triage").
+
 **The count is the lane's canonical count.** Never restate it in the lane
 (an empty-state line that says "0 items" under a header that says 0).
 
@@ -76,9 +84,18 @@ entrance, not a fourth motion. Reduced motion swaps the slide for an
 immediate move; the reorder itself is never withheld.
 
 **Drag is never the only path.** A pointer drag has no keyboard equivalent,
-so every card move must also be reachable another way — a context-menu
-"Move to…" or the detail pane. A board you cannot operate from the keyboard
-is a bug, not a style.
+so every card move must also be reachable another way. The shipped board
+moves the focused card with Alt and an arrow key: up and down reorder it in
+its lane, left and right carry it to the next lane that accepts it. The card
+keeps focus as it moves, the move is said aloud through a polite live region,
+and a burst of key presses is sent as one move once the keys rest. A
+context-menu "Move to…" or the detail pane is a further path, not a
+replacement. A board you cannot operate from the keyboard is a bug, not a
+style.
+
+**A lane may refuse drops.** A lane that work cannot be put into by hand (a
+Done lane that only a merged pull request fills) is `--dimmed` for the whole
+drag, never shows the drop indicator, and is skipped by the keyboard move.
 
 **Empty is a state, not an absence.** An empty lane keeps its header and its
 body height, and says what the emptiness means ("Nothing in review") —
@@ -102,7 +119,7 @@ otherwise an empty column and a failed load render identically.
 
 ## Shipped implementation
 
-`src/renderer/src/components/ui/BoardLane.tsx`, exporting `BoardLane`,
-`BoardLaneDropIndicator` (the between-cards insertion mark) and
-`computeBoardLaneDropIndex` (the pure drop-target maths, kept separate so the
-drop position is testable without a drag).
+`src/renderer/src/components/ui/BoardLane.tsx`, exporting `BoardLane` (with
+its `foot` slot and `emptyText`), `BoardLaneDropIndicator` (the between-cards
+insertion mark) and `computeBoardLaneDropIndex` (the pure drop-target maths,
+kept separate so the drop position is testable without a drag).

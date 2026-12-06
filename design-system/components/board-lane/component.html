@@ -36,10 +36,17 @@
   .demo-board .ds-board-lane {
     --ds-board-lane-min-width: 200px;
   }
-  .demo-empty {
-    padding: var(--sem-space-md);
+  /* A stand-in for the input component, so this demo loads one stylesheet less. */
+  .demo-input {
+    box-sizing: border-box;
+    height: var(--sem-size-control-sm);
+    padding: 0 var(--sem-space-sm);
+    border: 1px solid var(--sem-color-border-default);
+    border-radius: var(--sem-radius-control);
+    background: var(--sem-color-bg-surface);
+    color: var(--sem-color-text-default);
+    font-family: var(--sem-font-family-ui);
     font-size: var(--sem-font-size-meta);
-    color: var(--sem-color-text-subtle);
   }
 </style>
 </head>
@@ -136,7 +143,7 @@
     </section>
   </div>
 
-  <p class="demo-label">Surface variant — lanes as discrete panels; cards lift one step with an inset hairline. The empty lane keeps its header and says what empty means.</p>
+  <p class="demo-label">Surface variant — lanes as discrete panels; cards lift one step with an inset hairline. The empty lane keeps its header and says what empty means, and the last lane has a quick-add field in its foot.</p>
   <div class="demo-board">
     <section class="ds-board-lane ds-board-lane--surface" aria-label="Todo lane">
       <div class="ds-board-lane-header">
@@ -168,8 +175,26 @@
         <span class="ds-board-lane-count">0</span>
       </div>
       <ol class="ds-board-lane-body">
-        <li class="demo-empty">Nothing blocked.</li>
+        <li class="ds-board-lane-empty">Nothing blocked.</li>
       </ol>
+    </section>
+    <section class="ds-board-lane ds-board-lane--surface" aria-label="Triage lane">
+      <div class="ds-board-lane-header">
+        <span class="ds-board-lane-title">
+          <span class="ds-board-lane-label">Triage</span>
+        </span>
+        <span class="ds-board-lane-count">1</span>
+      </div>
+      <ol class="ds-board-lane-body">
+        <li>
+          <button type="button" class="ds-task-card">
+            <span class="ds-task-card-title">Import the roadmap items</span>
+          </button>
+        </li>
+      </ol>
+      <div class="ds-board-lane-foot">
+        <input class="demo-input" type="text" placeholder="Add a task" aria-label="Add a task to Triage" />
+      </div>
     </section>
   </div>
 </div>
