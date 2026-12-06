@@ -46,6 +46,26 @@ export const TRANSCRIPT_FOOT = (
 )
 
 /**
+ * What keeps the transcript at its end while the reader is there: a row added
+ * or growing, the list itself resizing (a pane dragged, the composer tray
+ * growing), and the foot growing as the row of pills comes, goes or changes
+ * height (`--float-clearance`). Without the foot the list stays where it was,
+ * and the last line ends up under the pills. One path, not the list's plus an
+ * effect per token. While a turn streams the follow is instant (AgentChatView
+ * says so): the last row grows on every flush, and a smooth follow restarts
+ * its glide each time, so the list would be in a smooth scroll, a frame and a
+ * scroll handler per display refresh, for the whole reply.
+ */
+export const END_FOLLOW_TRIGGERS = { dataChange: true, itemLayout: true, layout: true, footerLayout: true }
+
+/**
+ * The room at the bottom of what stands in the transcript's place before it
+ * has rows (the first message waiting, a chat that cannot start, an empty
+ * chat): the gap, and room for the pills floating over it, as the foot keeps.
+ */
+export const FLOAT_CLEAR_BOTTOM_CLASS = 'pb-[calc(var(--float-clearance,0px)+1rem)]'
+
+/**
  * What a keyboard or a find match scrolls a row into view with: the same gap,
  * so a row brought into view at either edge does not land flush against it,
  * and at the foot not under the pills either.

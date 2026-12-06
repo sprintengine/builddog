@@ -120,6 +120,11 @@ export const ChatPill = React.forwardRef<HTMLButtonElement, ChatPillProps>(funct
   )
 })
 
+// The warning button's wash under the pointer and while its card is up: the
+// tone at the strength an open pill's wash has, over the ground where a row
+// sets one.
+const TOOL_WARN_DEEP = `color-mix(in srgb, var(--tone-warn) 26%, ${PILL_GROUND})`
+
 /**
  * A quiet button beside the composer's "+" for what the chat can use rather
  * than what it has going on: MCP and Skills (owner, 2026-12-05). Grey glyph,
@@ -139,7 +144,7 @@ export const ChatToolButton = React.forwardRef<
     /** Something here needs the person. */
     warn?: boolean
   }
->(function ChatToolButton({ glyph, label, count, open = false, warn = false, className, type, ...rest }, ref) {
+>(function ChatToolButton({ glyph, label, count, open = false, warn = false, className, style, type, ...rest }, ref) {
   return (
     <button
       ref={ref}
@@ -148,11 +153,16 @@ export const ChatToolButton = React.forwardRef<
       data-chat-tool=""
       data-attention={warn ? 'warn' : undefined}
       {...rest}
+      // The warning's wash deepens under the pointer and while its card is
+      // up, as a calm button's fill does.
+      style={warn ? { ['--tool-warn-deep' as string]: TOOL_WARN_DEEP, ...style } : style}
       className={[
         'interactive inline-flex h-control-sm shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2',
         'text-meta leading-none',
         warn
-          ? 'bg-[color:var(--tone-warn-soft)] text-[color:var(--tone-warn)]'
+          ? open
+            ? 'bg-[color:var(--tool-warn-deep)] text-[color:var(--tone-warn)]'
+            : 'bg-[color:var(--tone-warn-soft)] text-[color:var(--tone-warn)] hover:bg-[color:var(--tool-warn-deep)]'
           : open
             ? 'bg-[color:var(--bg-active)] text-[color:var(--text-strong)]'
             : 'text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]',

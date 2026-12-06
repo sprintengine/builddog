@@ -81,7 +81,7 @@ export function McpComposerButton({
   const ink = warn ? colors.toneWarn : colors.textMuted;
   return (
     <Pressable
-      accessibilityLabel={warn ? `${name}, ${mcpWords.needsAction(needing)}` : name}
+      accessibilityLabel={warn ? mcpWords.withNeedsAction(name, needing) : name}
       accessibilityRole="button"
       hitSlop={touchSlop(CONTROL_SIZE, CONTROL_SIZE)}
       onPress={onOpen}

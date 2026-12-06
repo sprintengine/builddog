@@ -107,6 +107,16 @@ test('the button beside the "+" counts only the connected servers, and warns whi
   expect(onToggle).toHaveBeenCalledTimes(1)
 })
 
+test('the warning button deepens its wash under the pointer and while its card is open', () => {
+  const mcp = { servers: SERVERS, reported: true, cardId: 'mcp-card', onToggle: () => undefined }
+  act(() => root.render(<Button mcp={{ ...mcp, open: false }} />))
+  expect(button()!.className).toContain('bg-[color:var(--tone-warn-soft)]')
+  expect(button()!.className).toContain('hover:bg-[color:var(--tool-warn-deep)]')
+  act(() => root.render(<Button mcp={{ ...mcp, open: true }} />))
+  expect(button()!.className).toContain('bg-[color:var(--tool-warn-deep)]')
+  expect(button()!.className).not.toContain('bg-[color:var(--tone-warn-soft)]')
+})
+
 test('with every server connected the button is quiet grey', () => {
   const connected = SERVERS.filter((server) => server.status === 'connected')
   act(() =>
@@ -149,6 +159,31 @@ test('until a server’s state is known, or for an agent that never says, the bu
   expect(button()!.getAttribute('aria-label')).toBe('MCP, 4 servers')
   expect(button()!.textContent).toBe('MCP')
   expect(button()!.dataset.attention).toBeUndefined()
+})
+
+test('clicking the MCP button while its card is up closes the card, and it stays closed', () => {
+  function Both() {
+    const [open, setOpen] = React.useState(true)
+    return (
+      <>
+        <McpComposerButton
+          pill={{ servers: SERVERS, reported: true, open, cardId: 'mcp-card', onToggle: () => setOpen((was) => !was) }}
+        />
+        {open ? (
+          <ChatMcpCard servers={SERVERS} reported loading={false} skills={SKILLS} onClose={() => setOpen(false)} />
+        ) : null}
+      </>
+    )
+  }
+  act(() => root.render(<Both />))
+  expect(host.querySelector('[data-chat-pill-card]')).not.toBeNull()
+  // A real press: the mousedown first, then the click.
+  act(() => {
+    button()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    button()!.click()
+  })
+  expect(host.querySelector('[data-chat-pill-card]')).toBeNull()
+  expect(button()!.getAttribute('aria-expanded')).toBe('false')
 })
 
 test('the pills row no longer carries MCP', () => {

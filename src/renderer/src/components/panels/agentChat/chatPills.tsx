@@ -597,7 +597,6 @@ function ScheduledCard({ scheduled }: { scheduled: ChatPillScheduled }): JSX.Ele
   )
 }
 
-/** The pill's face, its accessible name and its tooltip, per pill. */
 /**
  * Whether a pill's state needs the person, and why in words: a sub-agent
  * waiting on an answer, a workflow agent that failed, a scheduled message
@@ -653,6 +652,7 @@ function pillFace(
   }
 }
 
+/** The pill's face, its accessible name and its tooltip, per pill, while it is calm. */
 function calmPillFace(
   id: ChatStatusPillId,
   facts: ChatPillFacts,

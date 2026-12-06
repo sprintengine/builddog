@@ -236,17 +236,17 @@ test('the card says it is reading, and that a chat has none, rather than showing
   expect(card()?.textContent).toContain('no skills yet')
 })
 
-test('Esc and a press outside close the card; the Skills pill itself does not', () => {
+test('Esc and a press outside close the card; the Skills button itself does not', () => {
   const { onClose } = renderCard()
   act(() => {
     search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   })
   expect(onClose).toHaveBeenLastCalledWith(true)
-  const pill = document.createElement('button')
-  pill.dataset.chatPill = 'skills'
-  document.body.append(pill)
+  const button = document.createElement('button')
+  button.dataset.chatSkillsButton = ''
+  document.body.append(button)
   onClose.mockClear()
-  act(() => pill.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  act(() => button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
   expect(onClose).not.toHaveBeenCalled()
   act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
   expect(onClose).toHaveBeenCalledWith(false)
@@ -294,6 +294,36 @@ test('a count not known yet leaves the button without one', () => {
   )
   expect(skillsButton()!.getAttribute('aria-label')).toBe('Skills')
   expect(skillsButton()!.textContent).toBe('Skills')
+})
+
+test('clicking the Skills button while its card is up closes the card, and it stays closed', () => {
+  function Both() {
+    const [open, setOpen] = React.useState(true)
+    return (
+      <>
+        <SkillsComposerButton
+          skills={{ count: 2, recent: [], open, cardId: 'skills-card', onToggle: () => setOpen((was) => !was) }}
+        />
+        {open ? (
+          <ChatSkillsCard
+            skills={chatSkillEntries(commands, inventory)}
+            loading={false}
+            onPick={() => undefined}
+            onClose={() => setOpen(false)}
+          />
+        ) : null}
+      </>
+    )
+  }
+  act(() => root.render(<Both />))
+  expect(card()).not.toBeNull()
+  // A real press: the mousedown first, then the click.
+  act(() => {
+    skillsButton()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    skillsButton()!.click()
+  })
+  expect(card()).toBeNull()
+  expect(skillsButton()!.getAttribute('aria-expanded')).toBe('false')
 })
 
 test('a quiet chat draws no row: Skills is not one of the pills', () => {

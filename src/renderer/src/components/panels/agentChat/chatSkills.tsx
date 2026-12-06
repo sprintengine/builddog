@@ -302,13 +302,15 @@ export function ChatSkillsCard({
   useEffect(() => setHighlight(0), [query])
   const rootRef = useRef<HTMLDivElement>(null)
   // Focus goes to the search as the card opens; a press anywhere but the card,
-  // the pill that toggles it, or a surface the card opened closes it.
+  // the Skills button that toggles it, or a surface the card opened closes it.
+  // The button toggles the card on its own click: closing here on its
+  // mousedown would have the click open the card again.
   useEffect(() => {
     inputRef.current?.focus()
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node
       if (rootRef.current?.contains(target)) return
-      if (target instanceof Element && target.closest('[data-chat-pill="skills"],[role="dialog"],[role="tooltip"]'))
+      if (target instanceof Element && target.closest('[data-chat-skills-button],[role="dialog"],[role="tooltip"]'))
         return
       onCloseRef.current(false)
     }

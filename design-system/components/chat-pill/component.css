@@ -225,9 +225,15 @@
   outline-offset: var(--sem-focus-ring-offset);
 }
 
-.ds-chat-tool-button--warn,
-.ds-chat-tool-button--warn:hover {
+.ds-chat-tool-button--warn {
   background: var(--sem-color-status-warn-soft);
+  color: var(--sem-color-status-warn);
+}
+
+.ds-chat-tool-button--warn:hover,
+.ds-chat-tool-button--warn[aria-expanded='true'] {
+  /* ds-lint-allow: the warning tone at an open pill's strength, deeper than its soft wash */
+  background: color-mix(in srgb, var(--sem-color-status-warn) 26%, transparent);
   color: var(--sem-color-status-warn);
 }
 

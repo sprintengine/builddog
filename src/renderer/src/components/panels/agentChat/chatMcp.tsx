@@ -192,12 +192,12 @@ export function McpComposerButton({ pill }: { pill: ChatMcpPill }): JSX.Element 
     ? words.pillTip(facts.connected.map((server) => mcpServerShownName(server.id)))
     : words.serversTip(facts.servers.map((server) => mcpServerShownName(server.id)))
   return (
-    <Tooltip content={needing > 0 ? `${tip} · ${words.needsAction(needing)}` : tip} suppressed={pill.open}>
+    <Tooltip content={needing > 0 ? words.withNeedsAction(tip, needing) : tip} suppressed={pill.open}>
       <ChatToolButton
         ref={pill.pillRef}
         open={pill.open}
         warn={needing > 0}
-        aria-label={needing > 0 ? `${name}, ${words.needsAction(needing)}` : name}
+        aria-label={needing > 0 ? words.withNeedsAction(name, needing) : name}
         aria-controls={pill.open ? pill.cardId : undefined}
         data-chat-mcp-button=""
         glyph={<McpGlyph className="icon-sm" />}
@@ -306,7 +306,9 @@ export function ChatMcpCard({
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node
       if (rootRef.current?.contains(target)) return
-      if (target instanceof Element && target.closest('[data-chat-pill="mcp"],[role="dialog"],[role="tooltip"]')) return
+      // The MCP button toggles the card on its own click: closing here on its
+      // mousedown would have the click open the card again.
+      if (target instanceof Element && target.closest('[data-chat-mcp-button],[role="dialog"],[role="tooltip"]')) return
       onCloseRef.current(false)
     }
     document.addEventListener('mousedown', onPointerDown)

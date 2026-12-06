@@ -227,6 +227,8 @@ function openMacosPrivacySettings(): void {
 }
 import { settleDisclosureResize, useStickToBottom } from './agentChat/useStickToBottom'
 import {
+  END_FOLLOW_TRIGGERS,
+  FLOAT_CLEAR_BOTTOM_CLASS,
   sentMessageRestOffset,
   useFloatClearance,
   FLOAT_OVER_FOOT_CLASS,
@@ -429,15 +431,6 @@ export { dataTransferHasFiles }
 // (shared with the new-chat launch surface, which must not import this panel);
 // re-exported for the same reason.
 export { attachmentCountLabel, attachmentPreviewUrl, ComposerAttachmentStrip, openAttachmentImage }
-
-// What keeps the transcript at its end while the reader is there: a row added
-// or growing, and the list itself resizing (a pane dragged, the composer tray
-// growing). One path, not the list's plus an effect per token. While a turn
-// streams the follow is instant: the last row grows on every flush, and a
-// smooth follow restarts its glide each time, so the list would be in a
-// smooth scroll — a frame and a scroll handler per display refresh — for the
-// whole reply.
-const END_FOLLOW_TRIGGERS = { dataChange: true, itemLayout: true, layout: true }
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -5158,7 +5151,7 @@ function ConversationChatBodyAt({
                 ) : (
                   // A new chat starts from the New chat panel, which sends its
                   // first message; a chat with none yet only says so.
-                  <div className="flex h-full items-center justify-center">
+                  <div className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
                     <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
                       {appCopy.panels.agentChatView.noMessagesYet}
                     </p>
