@@ -367,3 +367,49 @@ test("a paired machine's server says where it runs, and asks Tailscale here noth
   await act(async () => action('open')!.click())
   expect(calls.pane).toEqual([['ws-1', 'http://mac-mini.tail1234.ts.net:5173/']])
 })
+
+test("pressing another server's row closes the open menu, so only one is ever open", async () => {
+  // The Running card draws one menu per server, side by side, each sealed in
+  // a wrapper that stops mousedown. Pressing the second row used to open its
+  // menu over the first, which never closed.
+  await act(async () => root?.unmount())
+  host?.remove()
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  const servers = [server(), server({ id: 'srv-2', title: 'Storybook', url: 'http://localhost:6006/', port: 6006 })]
+  await act(async () =>
+    root!.render(
+      <ConfirmDialogProvider>
+        {servers.map((one) => (
+          <LocalServersMenu
+            key={one.id}
+            workspaceId="ws-1"
+            servers={[one]}
+            ariaLabel={`${one.title} menu`}
+            renderTrigger={({ ref, togglePopover, triggerProps }) => (
+              <GhostButton ref={ref} onClick={togglePopover} {...triggerProps} data-test-row={one.id}>
+                {one.title}
+              </GhostButton>
+            )}
+          />
+        ))}
+      </ConfirmDialogProvider>,
+    ),
+  )
+  const press = async (id: string) => {
+    const row = host!.querySelector<HTMLButtonElement>(`[data-test-row="${id}"]`)!
+    await act(async () => {
+      row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+      row.click()
+    })
+  }
+  const openMenus = () =>
+    Array.from(document.querySelectorAll('[role="menu"]')).map((menu) => menu.getAttribute('aria-label'))
+  await press('srv-1')
+  expect(openMenus()).toEqual(['localhost:5173 menu'])
+  await press('srv-2')
+  expect(openMenus()).toEqual(['Storybook menu'])
+  await press('srv-1')
+  expect(openMenus()).toEqual(['localhost:5173 menu'])
+})
