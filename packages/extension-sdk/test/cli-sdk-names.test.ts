@@ -110,3 +110,13 @@ test('check and test load a worker that imports the SDK under either name and ha
     assert.equal(tested.status, 0, `${name}: ${tested.stdout}${tested.stderr}`)
   }
 }, 60_000)
+
+test('a lent copy does not serve the /source subpath, and the refusal says what to do', () => {
+  const dir = extensionImporting('@sprintengine/extension-sdk/source', 'imports-source')
+  const checked = run(['check', dir])
+  assert.notEqual(checked.status, 0)
+  assert.match(
+    checked.stdout,
+    /@sprintengine\/extension-sdk\/source is not served from a lent copy of the SDK, because it needs the SDK's own dependencies\. Add @sprintengine\/extension-sdk to the extension's dependencies/u,
+  )
+}, 60_000)

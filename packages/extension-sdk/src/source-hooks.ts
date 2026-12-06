@@ -73,9 +73,11 @@ export type TypeScriptHookOptions = {
 }
 
 /**
- * Subpaths of a fallback package Studio's copy cannot serve: they import the
- * SDK's dependencies (sucrase, es-module-lexer), which that copy leaves out.
- * An extension that uses one carries the SDK in its own node_modules.
+ * Subpaths of a fallback package that a lent copy never serves: they import
+ * the SDK's dependencies (sucrase, es-module-lexer), which the copy that the
+ * app lends a worker leaves out. `check` and `test` refuse them too, so they
+ * agree with the app. An extension that uses one carries the SDK in its own
+ * node_modules.
  */
 export const FALLBACK_REFUSED_SUBPATHS: ReadonlySet<string> = new Set(['./source'])
 
@@ -113,7 +115,7 @@ export function installTypeScriptHooks(root: string, options: TypeScriptHookOpti
           const subpath = specifier === name ? '.' : `.${specifier.slice(name.length)}`
           if (FALLBACK_REFUSED_SUBPATHS.has(subpath))
             throw new Error(
-              `${specifier} needs the SDK's own dependencies, which the copy BuildDog lends a worker leaves out: add ${name} to the extension's dependencies to use it.`,
+              `${specifier} is not served from a lent copy of the SDK, because it needs the SDK's own dependencies. Add ${name} to the extension's dependencies to use it.`,
             )
           const file = packageFile(dir, subpath)
           if (file && isFile(file)) return { url: pathToFileURL(file).href, shortCircuit: true }
