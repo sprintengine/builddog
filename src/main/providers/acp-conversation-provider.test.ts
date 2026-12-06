@@ -1298,18 +1298,29 @@ test('ACP launches Antigravity as `agy acp`, one process per session, with its o
   }
 })
 
-test("Antigravity's Manual and Auto are its own default and auto session modes, with no new process", async () => {
-  const f = await presetFixture('antigravity-agent', 'manual', { KIMI_MODES: '1' })
-  try {
-    const manual = await launched(f)
-    expect(manual.mode).toBe('default')
-    expect(await f.provider.setPermissionPreset?.({ ...f.input, permissionPreset: 'auto' })).toEqual({ ok: true })
-    const auto = await launched(f)
-    expect(auto.mode).toBe('auto')
-    expect(auto.pid).toBe(manual.pid)
-    expect(auto.argv).toEqual(['acp', '--process-per-session'])
-  } finally {
-    await f.cleanup()
+test('Antigravity refuses Manual and Auto with the reason until its session modes are confirmed, and still runs Bypass', async () => {
+  const antigravity = ACP_PROFILES.find((entry) => entry.id === 'antigravity-agent')!
+  const provider = createAcpConversationProvider(antigravity, {
+    detect: async () => process.execPath,
+    buildEnv: async () => ({}),
+  })
+  expect(provider.capabilities?.permissionPresets).toEqual(['none', 'bypass'])
+  for (const [preset, reason] of [
+    ['manual', 'cannot yet confirm that Antigravity asks before every change'],
+    ['auto', "cannot yet confirm which of Antigravity's own modes matches Auto"],
+  ] as const) {
+    expect(acpPresetSessionMode(antigravity, preset)).toBeUndefined()
+    await expect(
+      provider.startSession({
+        sessionId: preset,
+        workspaceId: 'workspace',
+        agentId: 'agent',
+        providerId: 'antigravity-agent',
+        modelId: 'default',
+        workspaceRoot: tmpdir(),
+        permissionPreset: preset,
+      }),
+    ).rejects.toThrow(reason)
   }
 })
 

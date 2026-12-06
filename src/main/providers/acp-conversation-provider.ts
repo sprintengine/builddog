@@ -273,18 +273,14 @@ export const ACP_PROFILES: AcpProfile[] = [
     // which its documentation says HTTP MCP servers the client configures
     // need; a chat's child holds one session, so it costs nothing else.
     argv: ['acp', '--process-per-session'],
-    // Its permission levels are its own session modes, told over the
-    // protocol before each turn: `default` sends every call its settings do
-    // not already answer as a permission request, and `auto` is its own
-    // classifier. It refuses the mode names other agents use for looser
-    // levels (`yolo`, `auto_edit`), so Bypass is the documented flag instead.
-    // A person's own deny rules apply under every one of them, as they do for
-    // Claude Code's modes.
+    // Bypass is the documented flag. Manual and Auto would be Antigravity's
+    // own session modes, but which ids `agy acp` offers for them, and how its
+    // default mode behaves under a chat, are not confirmed yet, so a chat
+    // refuses both rather than run looser than the preset's name.
     presets: {
-      manual: { mode: 'default' },
-      auto: { mode: 'auto' },
       bypass: { argv: ['acp', '--process-per-session', '--dangerously-skip-permissions'] },
     },
+    unsupported: conversationPermissionPresetRefusals('antigravity'),
     // Not signed in, every request fails with "Authentication required"
     // (-32000), shown with this hint. Signing in through the protocol's
     // `authenticate` would open Google's sign-in from a child nobody sees, so

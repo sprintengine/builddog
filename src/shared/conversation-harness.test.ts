@@ -19,8 +19,11 @@ test('Antigravity has a chat runtime, its own Antigravity agent provider', () =>
   expect(cliForConversationProvider('antigravity-agent')).toBe('antigravity')
 })
 
-test('an Antigravity chat runs every preset, and no other mode of its own', () => {
-  expect(conversationPermissionPresetRefusals('antigravity')).toEqual({})
+test('an Antigravity chat refuses Manual and Auto with the reason, and runs no other mode of its own', () => {
+  expect(conversationPermissionPresetRefusals('antigravity')).toEqual({
+    manual: 'BuildDog cannot yet confirm that Antigravity asks before every change in a chat.',
+    auto: "BuildDog cannot yet confirm which of Antigravity's own modes matches Auto in a chat.",
+  })
   expect(conversationPermissionModes('antigravity')).toEqual([])
 })
 

@@ -39,6 +39,15 @@ const CONVERSATION_PERMISSION_PRESET_REFUSALS: Readonly<
   'kimi-code': {
     manual: 'Kimi Code edits files in a git project without asking, so it cannot ask before every change.',
   },
+  // Antigravity's own documentation lists its terminal modes, but not the ids
+  // that `agy acp` gives its session modes, nor whether its default mode asks
+  // before every change when a chat drives it. Until both are confirmed on a
+  // real agy, a chat is not started on Manual or Auto under a mode that might
+  // be looser than the preset's name.
+  antigravity: {
+    manual: 'BuildDog cannot yet confirm that Antigravity asks before every change in a chat.',
+    auto: "BuildDog cannot yet confirm which of Antigravity's own modes matches Auto in a chat.",
+  },
 }
 
 // The CLI's own permission modes a chat runs beside each preset's own, by the
