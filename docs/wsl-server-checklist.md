@@ -344,7 +344,8 @@ distribution's own BuildDog server's. Run every step that is listed.
 12. Turn on a BuildDog skill in Settings (for example the canvas one), then
     start a Claude agent in a WSL terminal. **distro:**
     `ls ~/.local/share/sprintengine-studio/data/terminal-plugin/sprintengine-studio/skills/`
-    and `cat ~/.sprintengine/bin/current`.
+    and `cat ~/.sprintengine/bin/current` (`~/.builddog/bin/current` in a distribution
+    set up since the app's folder took that name).
     **Expect:** the copy holds that skill and its hooks name the server's own
     Node; the launcher's `payload=` names the server tree's `resources`; in the
     agent, `/backlog` is offered and its status line shows. Turn the skill off
