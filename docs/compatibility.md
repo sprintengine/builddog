@@ -276,6 +276,22 @@ activity since. It is additive: a BuildDog before it does not list the
 capability, and a client sends neither member to it, so the change is decided
 on the chat as it stands there, as before.
 
+Each agent runtime's global instructions file is kept the same across the
+paired machines that turned sync on (capability `agent-sync`, 2026-12-06).
+A machine reads another's sync with `agentSync.versions`, which answers
+whether sync is on there and, for each file, its version: the file's SHA-256,
+the version it was made from (`parent`), up to 64 earlier checksums
+(`lineage`), the machine that made it and when. `agentSync.read` gives one
+file's text. Both need `workspaces:read` (a device's `workspace:read`), and a
+machine with sync off answers no versions and no file. Everything that
+settles sync is an owner's: `agentSync.state` and its push
+`agentSync.changed`, `agentSync.setSettings`, `agentSync.compare` and
+`agentSync.apply`. A remote machine never writes a file; the machine that has
+the file applies an update to it. Items are named `<kind>:<name>`, as
+`instructions:claude-code`, so skills and MCP servers can join as further
+kinds on the same methods. It is additive: a machine built before it does not
+list the capability, and one that does skips it without asking.
+
 Bump the version instead when the change is not additive: a field that changes
 meaning or type, a field that is removed, a response whose shape a peer is
 already parsing. Nothing a capability flag can describe should bump the version,
