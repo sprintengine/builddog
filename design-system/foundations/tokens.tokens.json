@@ -1969,6 +1969,32 @@
               "components": ["code-block"]
             }
           }
+        },
+        "reply": {
+          "$type": "number",
+          "$value": 1.6,
+          "$description": "Line height for an agent's reply, read in a narrow conversation pane.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "typography",
+              "use": "Body prose of rendered Markdown at the conversation scale (font.size.heading). A reply is read a paragraph or a short list at a time between tool rows, in a column narrower than a document's, and the extra leading over relaxed keeps its short lines from packing into a block.",
+              "doNotUse": "UI labels, rows, tables and headings, and documents read at full width, which take relaxed.",
+              "components": ["safe-markdown"]
+            }
+          }
+        },
+        "reply-compact": {
+          "$type": "number",
+          "$value": 1.55,
+          "$description": "Line height for rendered Markdown one step down, inside a card.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "typography",
+              "use": "Body prose of rendered Markdown at the compact conversation scale (font.size.body): a plan, a pending question, a panel's Markdown block. Half a step under reply, because the text is a step smaller.",
+              "doNotUse": "Anything that is not rendered Markdown prose.",
+              "components": ["safe-markdown"]
+            }
+          }
         }
       },
       "tracking": {
@@ -2004,6 +2030,21 @@
               "role": "typography",
               "use": "font.family.mono identifiers and font.size.micro labels, which jam at their default metrics.",
               "doNotUse": "Uppercase-tracked section headings \u2014 the system has none."
+            }
+          }
+        }
+      },
+      "inline-pill": {
+        "size": {
+          "$type": "dimension",
+          "$value": "0.9em",
+          "$description": "The size of a pill set inside running text, as a share of that text's size.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "typography",
+              "use": "Inline code in rendered Markdown and in the composer's live preview, and the chip that names an image in rendered Markdown. Relative, so the pill follows whichever rung of the type ladder it sits in (a heading, a paragraph, a table cell); the mono face runs wide, so code steps under the words around it.",
+              "doNotUse": "Code in a block (it takes the block's own size) and any standalone control, which sizes from font.size.*.",
+              "components": ["safe-markdown"]
             }
           }
         }
@@ -2401,6 +2442,34 @@
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
+          }
+        }
+      },
+      "inline-pill": {
+        "inline": {
+          "$type": "dimension",
+          "$value": "0.3em",
+          "$description": "The side inset of a pill set inside running text, as a share of that text's size.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "spacing",
+              "use": "Inline code and the image chip in rendered Markdown, and the composer's live-preview code span. Relative rather than a step of the pixel ramp, so the inset grows and shrinks with the text the pill sits in.",
+              "doNotUse": "Any box that is not inside a line of text: those take the pixel steps of sem.space.*.",
+              "components": ["safe-markdown"]
+            }
+          }
+        },
+        "block": {
+          "$type": "dimension",
+          "$value": "0.05em",
+          "$description": "The top and bottom inset of a pill set inside running text, as a share of that text's size.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "spacing",
+              "use": "Inline code in rendered Markdown and in the composer's live preview. Just enough to keep the fill off the letters without pushing the line apart.",
+              "doNotUse": "Any box that is not inside a line of text.",
+              "components": ["safe-markdown"]
+            }
           }
         }
       }

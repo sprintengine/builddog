@@ -157,9 +157,12 @@
   --sem-font-line-default: 1.4;
   --sem-font-line-relaxed: 1.5;
   --sem-font-line-code: 1.6;
+  --sem-font-line-reply: 1.6;
+  --sem-font-line-reply-compact: 1.55;
   --sem-font-tracking-tight: -0.01em;
   --sem-font-tracking-normal: 0;
   --sem-font-tracking-wide: 0.02em;
+  --sem-font-inline-pill-size: 0.9em;
   --sem-icon-size-xs: 13px;
   --sem-icon-size-sm: 16px;
   --sem-icon-size-md: 18px;
@@ -190,6 +193,8 @@
   --sem-space-2xl: 20px;
   --sem-space-3xl: 24px;
   --sem-space-4xl: 32px;
+  --sem-space-inline-pill-inline: 0.3em;
+  --sem-space-inline-pill-block: 0.05em;
   --sem-size-control-xs: 26px;
   --sem-size-control-sm: 30px;
   --sem-size-control-md: 34px;
