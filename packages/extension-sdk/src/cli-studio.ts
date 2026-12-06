@@ -9,7 +9,7 @@
 // is presented here as Studio's own bridge presents it, so Studio knows the
 // call is that agent's (an agent does not approve extensions).
 
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -36,13 +36,30 @@ function defaultDataDirs(): string[] {
   return [join(config, 'builddog'), join(config, 'sprintengine-studio')]
 }
 
-function infoPath(dataDir?: string): string | null {
+/**
+ * The discovery file to read in the first data folder that has one. When it
+ * has more than one, the newest wins: an older app that starts after a newer
+ * one stopped without cleaning up rewrites only the older names, and the
+ * newer name would then name a process that is gone. A tie keeps the order of
+ * INFO_FILENAMES, BuildDog's name first.
+ */
+export function infoPath(dataDir?: string): string | null {
   const dirs = dataDir
     ? [dataDir]
     : process.env.SPRINTENGINE_USER_DATA_DIR?.trim()
       ? [process.env.SPRINTENGINE_USER_DATA_DIR.trim()]
       : defaultDataDirs()
-  for (const dir of dirs) for (const name of INFO_FILENAMES) if (existsSync(join(dir, name))) return join(dir, name)
+  for (const dir of dirs) {
+    const found = INFO_FILENAMES.flatMap((name) => {
+      const path = join(dir, name)
+      try {
+        return [{ path, at: statSync(path).mtimeMs }]
+      } catch {
+        return []
+      }
+    })
+    if (found.length > 0) return found.reduce((newest, each) => (each.at > newest.at ? each : newest)).path
+  }
   return null
 }
 

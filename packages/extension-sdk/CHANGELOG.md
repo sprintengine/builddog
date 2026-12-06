@@ -49,9 +49,10 @@
   `application/x-builddog-file-drop` (both are in `FILE_DROP_MIME_TYPES`), so
   that a later version can write the new type.
 - The commands that reach a running BuildDog read its discovery from
-  `builddog-mcp-info.json` first, then from `sprintengine-studio-mcp-info.json`
-  and `automation-server-info.json`, which BuildDog keeps writing for older
-  copies of the SDK.
+  `builddog-mcp-info.json`, `sprintengine-studio-mcp-info.json` or
+  `automation-server-info.json`, whichever is newest, and from the BuildDog
+  name on a tie. BuildDog keeps writing the older names for older copies of
+  the SDK, and an older app writes only those.
 - Unchanged for now: `engines.studio` in extension.json and `minimumStudio`
   in a catalogue keep their names until 5.0. So do the frame object's
   methods (`studio.on`, `studio.runCommand`), the fake frame host's `studio()`
