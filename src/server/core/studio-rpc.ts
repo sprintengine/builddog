@@ -57,6 +57,7 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { listKnownWorkspaceRoots, uniqueResolvedRoots } from '../../main/workspace-roots'
+import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 
 // The Studio RPC over a core: the owner socket in `<dataDir>/run` that local
 // applications follow, drive and start chats through. It serves the same
@@ -99,7 +100,36 @@ export function createStudioRpc(
   // The dev servers this machine publishes on the tailnet: Settings and the
   // browser pane share them (`tailnet.share*`), the phone opens them.
   const shares = createTailnetShareService()
+  // Each agent runtime's instructions file, kept the same as on the paired
+  // machines: a desktop's, since only a desktop drives other machines. A WSL
+  // distribution's or an SSH machine's BuildDog leaves it out.
+  const agentSync =
+    options.hostKind === 'wsl' || options.hostKind === 'ssh'
+      ? undefined
+      : createAgentSyncService({
+          dataDir: () => core.platform.paths.dataDir(),
+          peers: () => {
+            const mesh = gateway.mesh()
+            return {
+              list: () =>
+                mesh.listConnections().map((connection) => ({
+                  id: connection.id,
+                  machineName: connection.machineName,
+                  scopes: connection.scopes,
+                })),
+              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
+              onReached: (listener) => mesh.onMachineReached(listener),
+            }
+          },
+          log: (message) =>
+            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent sync', message }),
+        })
+  if (agentSync) {
+    core.onAgentLaunch(() => agentSync.beforeAgentLaunch())
+    agentSync.start()
+  }
   const service = createStudioRpcService({
+    ...(agentSync ? { agentSync } : {}),
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
     ...(options.terminalAgents ? { terminalAgents: options.terminalAgents } : {}),

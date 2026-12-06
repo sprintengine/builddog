@@ -99,6 +99,8 @@ import { createStudioPhoneReadsHandlers } from './studio-phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
 import { createStudioChatLifecycleHandlers } from './studio-chat-lifecycle'
 import { createStudioFileViewsHandlers } from './studio-file-views'
+import { createStudioAgentSyncHandlers } from './studio-agent-sync'
+import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { FileViews } from '../file-views/file-views'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import { createStudioCanvasHandlers } from './studio-canvas'
@@ -314,6 +316,8 @@ export type StudioRpcRouterOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
+  agentSync?: AgentSyncService
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
   canvas?: StudioCanvasDomain
   uploads?: StudioUploads
@@ -2545,6 +2549,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     ...createStudioFileViewsHandlers({
       ...(options.fileViews ? { views: options.fileViews } : {}),
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
+
+    // ── The agents' instructions, kept the same across paired machines ─────
+    // A paired machine reads; only an owner turns it on and applies, once per command id.
+
+    ...createStudioAgentSyncHandlers({
+      ...(options.agentSync ? { sync: options.agentSync } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 

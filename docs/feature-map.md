@@ -259,6 +259,16 @@ last-known conversation, drawn read only while its machine is not connected, in
 connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automation/tailnet/tailnet-device-reach.test.ts`,
 `tests/cross-client/`.
 
+**Agent instructions kept the same across paired machines** (each agent runtime's global instructions file, off
+until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and applies
+updates in `src/server/agent-sync/` (`agent-sync-service.ts`, `instruction-files.ts` for where each runtime's file
+lives, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data folder); the wire
+`agentSync.*` behind the `agent-sync` capability in `packages/studio-protocol/src/agent-sync.ts`, answered in
+`src/server/rpc/studio-agent-sync.ts`; the Settings rows in `src/renderer/src/components/settings/AgentSyncSection.tsx`
+and the diff window in `src/renderer/src/components/auxWindows/AgentSyncDiffWindow.tsx`. Doc: `docs/compatibility.md`.
+Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
+`packages/studio-protocol/test/agent-sync.test.ts`.
+
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
 `src/renderer/src/components/settings/SshMachinesSection.tsx`. Doc: `docs/ssh-machines-checklist.md`.
 

@@ -334,6 +334,7 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'agent-browser-tools.json',
   'agent-launch-settings.json',
   'agent-notifications.json',
+  'agent-sync.json',
   'agent-state.sock',
   'artifacts-cloudflare-token.bin',
   'artifacts-settings.json',

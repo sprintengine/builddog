@@ -105,6 +105,8 @@ export type StudioAgentTerminalsDeps = {
   chatInvoker?: (chat: { workspaceId: string; agentId: string }) => ExtensionInvoker
   /** An agent's starter, as a hook on what it does runs, held to its preset (hook-invokers.ts `ofAgent`). */
   agentInvoker?: (agent: { startedBy?: AgentStarter; cliPermissionPreset?: unknown }) => ExtensionInvoker
+  /** An agent is about to launch: told without waiting on it. */
+  beforeLaunch?: () => void
 }
 
 export type StudioAgentTerminals = NonNullable<ReturnType<typeof createStudioAgentTerminals>>
@@ -362,6 +364,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
   const launchService: AgentLaunchService = {
     ...registered,
     async launch(request) {
+      deps.beforeLaunch?.()
       const result = await registered.launch(request)
       if (result.ok) host.onLaunched?.(request, result)
       return result
