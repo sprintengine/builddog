@@ -11,6 +11,21 @@ function stepRow(glyph, title, path, time) {
   return `<div class="ac-step">${glyph}<span class="ac-step-title">${title}</span><span class="ac-step-path">${path}</span><span class="ac-step-time">${time}</span>${ICON.chevron}</div>`
 }
 
+// The composer under every chat: the field, the + button and the model chip.
+// The tour's extension scene draws it too.
+function composerHtml() {
+  return `
+      <div class="ac-composer">
+        <div class="ac-field"><span class="ac-placeholder">Ask anything. / for commands and skills</span></div>
+        <div class="ac-composer-row">
+          <span class="ac-plus">${ICON.plus}</span>
+          <span class="ac-grow"></span>
+          <span class="ac-model"><span class="ac-model-logo">${ICON.claude}</span>Opus 5.5<span class="ac-effort">· high</span><span class="ac-caret">${ICON.caret}</span></span>
+          <span class="ac-send">${ICON.send}</span>
+        </div>
+      </div>`
+}
+
 function chatSceneHtml() {
   return `
   <div class="ac-chat">
@@ -43,15 +58,7 @@ function chatSceneHtml() {
         <span class="ac-pill" style="--pill: var(--sem-color-pill-skills)"><span class="ac-pill-glyph">${ICON.skills}</span>Skills<b>12</b></span>
         <span class="ac-pill-min">${ICON.minimise}</span>
       </div>
-      <div class="ac-composer">
-        <div class="ac-field"><span class="ac-placeholder">Ask anything. / for commands and skills</span></div>
-        <div class="ac-composer-row">
-          <span class="ac-plus">${ICON.plus}</span>
-          <span class="ac-grow"></span>
-          <span class="ac-model"><span class="ac-model-logo">${ICON.claude}</span>Opus 5.5<span class="ac-effort">· high</span><span class="ac-caret">${ICON.caret}</span></span>
-          <span class="ac-send">${ICON.send}</span>
-        </div>
-      </div>
+      ${composerHtml()}
     </div>
   </div>`
 }

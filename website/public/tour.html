@@ -9,6 +9,10 @@
 <meta name="theme-color" content="#171416" />
 <link rel="stylesheet" href="styles.css" />
 <link rel="stylesheet" href="app-window.css" />
+<link rel="stylesheet" href="app-clone-tokens.css" />
+<link rel="stylesheet" href="app-clone.css" />
+<link rel="stylesheet" href="app-clone-chat.css" />
+<link rel="stylesheet" href="tour-review.css" />
 <style>
   .page { padding: var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
 
@@ -41,26 +45,6 @@
   .sheet .btns i.yes { background: #17161b; color: #fff; }
   .sheet .btns i.yes.press { transform: scale(.94); background: #3a3940; }
 
-  /* ---------- The floor: chats laid out flat and moving past ---------- */
-  .floor { height: 640px; }
-  .floor .words { position: absolute; left: 56px; top: 56px; z-index: 2; max-width: 560px; display: flex; flex-direction: column; gap: 18px; }
-  .floor .words .say { color: #fff; } .floor .words .say .soft { color: rgba(255,255,255,.5); }
-  .plane { position: absolute; left: 20%; top: 26%; width: 1500px; transform: rotateX(56deg) rotateZ(-30deg); transform-style: preserve-3d; perspective-origin: center; }
-  .floor-wrap { position: absolute; inset: 0; perspective: 1400px; -webkit-mask: radial-gradient(70% 80% at 60% 70%, #000 40%, transparent 90%); mask: radial-gradient(70% 80% at 60% 70%, #000 40%, transparent 90%); }
-  .lanes { display: grid; grid-template-columns: repeat(3, 460px); gap: 26px; }
-  .lane { display: flex; flex-direction: column; gap: 18px; animation: slide 26s linear infinite; }
-  .lane:nth-child(2) { animation-duration: 32s; animation-direction: reverse; }
-  .lane:nth-child(3) { animation-duration: 29s; }
-  @keyframes slide { from { transform: translateY(0) } to { transform: translateY(-50%) } }
-  .ticket { border-radius: 18px; background: #231d1d; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 30px 40px -20px rgba(0,0,0,.8); padding: 20px 22px; color: #fff; display: flex; flex-direction: column; gap: 8px; }
-  .ticket .st { display: flex; align-items: center; gap: 8px; font-size: 15px; color: rgba(255,255,255,.55); }
-  .ticket .st i { width: 9px; height: 9px; border-radius: 50%; }
-  .ticket .st i.w { background: var(--green); box-shadow: 0 0 14px var(--green); }
-  .ticket .st i.n { background: var(--amber); box-shadow: 0 0 14px var(--amber); }
-  .ticket .st i.d { background: #6d6c75; }
-  .ticket b { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
-  .ticket small { font-size: 15px; color: rgba(255,255,255,.4); }
-  .ticket.n { background: #2a2219; box-shadow: inset 0 0 0 1px rgba(226,160,74,.35), 0 30px 40px -20px rgba(0,0,0,.8); }
 
   /* ---------- Two up ---------- */
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
@@ -115,7 +99,6 @@
     .two { grid-template-columns: 1fr; }
     .focus { grid-template-columns: 1fr; height: auto; } .focus .stage { height: 600px; margin: 0 10px 10px; }
     .grid8 { grid-template-columns: repeat(2, 1fr); }
-    .floor .words { left: 32px; right: 32px; }
     .top nav a:not(.pill) { display: none; }
   }
 </style>
@@ -142,12 +125,12 @@
     </div>
   </section>
 
-  <!-- Floor -->
-  <section class="card dark floor">
-    <div class="floor-wrap"><div class="plane"><div class="lanes" id="lanes"></div></div></div>
+  <!-- Extensions -->
+  <section class="card dark review">
     <div class="words rise">
-      <p class="say">Run them side by side.<span class="soft">Start one agent or ten. Each works in its own copy of the repo, so none of them trips over another.</span></p>
+      <p class="say">Whatever you need, just build it.<span class="soft">Customize your developer environment in minutes. Build plugins on our platform SDK, and your agents can use the tools you build through our extensible MCP.</span></p>
     </div>
+    <div class="ac lk-stage" id="review" data-mode="light" aria-hidden="true"></div>
   </section>
 
   <!-- Two up -->
@@ -205,7 +188,13 @@
   </footer>
 </main>
 
+<!-- app-clone.js has a windowHtml of its own, and the tour's windowHtml is
+     app-window.js's, so app-window.js loads after the clone's files. -->
+<script src="app-clone-icons.js"></script>
+<script src="app-clone.js"></script>
+<script src="app-clone-scenes.js"></script>
 <script src="app-window.js"></script>
+<script src="tour-review.js"></script>
 <script>
 function phoneHtml(title) {
   return `
@@ -244,21 +233,6 @@ async function playPocket() {
     await wait(3600)
   }
 }
-
-// The floor: three lanes of chats, each listed twice so the slide loops cleanly.
-const T = [
-  ['w', 'Working', 'Fix the save migration', 'skyhold · Claude Code · 3m'],
-  ['n', 'Needs you', 'Allow git push?', 'skyhold · Codex · now'],
-  ['d', 'Done', 'Localise the main menu', 'skyhold · Claude Code · 2h'],
-  ['w', 'Working', 'Trailer page', 'skyhold-site · Gemini · 6m'],
-  ['w', 'Working', 'Profile the loading screen', 'skyhold · Cursor · 1m'],
-  ['d', 'Done', 'Push alerts when a build fails', 'companion · Codex · 5d'],
-  ['n', 'Needs you', 'Which save slot first?', 'skyhold · Claude Code · 1m'],
-  ['w', 'Working', 'Weapon recoil feels floaty', 'skyhold · OpenCode · 12m'],
-  ['d', 'Done', 'Press kit downloads', 'skyhold-site · Claude Code · 3d'],
-]
-const lane = (offset) => { const l = [0, 1, 2, 3, 4, 5].map((i) => T[(i * 2 + offset) % T.length]); return [...l, ...l].map(([k, s, t, m]) => `<div class="ticket ${k === 'n' ? 'n' : ''}"><div class="st"><i class="${k}"></i>${s}</div><b>${t}</b><small>${m}</small></div>`).join('') }
-document.getElementById('lanes').innerHTML = [0, 1, 2].map((o) => `<div class="lane">${lane(o * 3)}</div>`).join('')
 
 // Machines: one row in focus at a time.
 const M = [
