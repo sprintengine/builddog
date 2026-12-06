@@ -6,7 +6,11 @@
 .ac[data-scene='term'] .ac-band .ac-tab { opacity: 0; }
 .ac-band .ac-tab { transition: opacity 0.4s; }
 
-.ac-terms { position: absolute; inset: 0 4px 4px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ac-terms { position: absolute; inset: 0; display: flex; }
+.ac-terms .ac-term { flex: 1; border-radius: 12px 0 0 12px; }
+/* The lines that the dev server's window covers are kept clear, so Claude
+   Code's newest line always shows above it. app-clone-play.js sets --cover. */
+.ac-terms .ac-term-screen { padding-bottom: calc(var(--cover, 0px) + 8px); }
 .ac-term { position: relative; min-width: 0; border-radius: 12px; overflow: hidden; background: #000; display: flex; flex-direction: column; }
 .ac-term-strip { height: 36px; flex: none; display: flex; align-items: center; justify-content: center; }
 .ac-term-tab { height: 26px; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--sem-space-xs); padding: 0 12px 0 10px; border-radius: var(--sem-radius-pill); border: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-surface); font-size: var(--sem-font-size-meta); font-weight: 500; color: var(--sem-color-text-default); white-space: nowrap; }
@@ -29,3 +33,9 @@
 .t-type::after { content: ''; display: inline-block; width: 0.6em; height: 1.1em; margin-left: 1px; vertical-align: -0.2em; background: #ececec; }
 .t-type.done::after { display: none; }
 .t-input { border: 1px solid #5a5a5a; border-radius: 6px; padding: 4px 8px; margin-top: 2px; }
+
+/* The dev server's window: a smaller app window, in front of the first. */
+.ac-devwin { position: absolute; left: 0; top: 0; width: 560px; transform-origin: top left; display: flex; flex-direction: column; padding: 0 4px 4px; box-sizing: border-box; border-radius: 12px; background: var(--sem-color-bg-surface); font-family: var(--sem-font-family-ui); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 40px 80px -24px rgba(0, 0, 0, 0.85), 0 14px 30px -12px rgba(0, 0, 0, 0.6); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ac-devwin .ac-term { flex: 1; }
+.ac-devwin .ac-term-strip { height: 32px; }
+.ac[data-scene='chat'] .ac-devwin { opacity: 0; pointer-events: none; }

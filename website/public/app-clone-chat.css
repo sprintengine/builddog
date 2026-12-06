@@ -1,9 +1,9 @@
 /* Scene 1 of the app clone: the conversation, its pills row and the
    composer, drawn after the app's timeline rows, ChatPill and composer. */
 
-.ac-chat { position: absolute; inset: 0 4px 4px 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); border-radius: 0 0 12px 12px; }
+.ac-chat { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); border-radius: 12px 0 0 12px; }
 .ac-column { padding-inline: max(16px, calc((100% - 768px) / 2)); }
-.ac-transcript { flex: 1; min-height: 0; overflow: hidden; padding-top: 52px; display: flex; flex-direction: column; }
+.ac-transcript { position: relative; flex: 1; min-height: 0; overflow: hidden; padding-top: 52px; display: flex; flex-direction: column; -webkit-mask: linear-gradient(transparent 30px, #000 52px); mask: linear-gradient(transparent 30px, #000 52px); }
 
 /* Each part of the turn arrives with a short rise, as the app's rows do. */
 .ac [hidden] { display: none !important; }

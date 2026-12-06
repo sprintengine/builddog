@@ -87,10 +87,17 @@ function termCard(title, glyph, body, focused) {
   </div>`
 }
 
+// Claude Code runs where the chat was, in the app window.
 function termSceneHtml() {
+  return `<div class="ac-terms">${termCard('claude', `<span class="ac-term-glyph">${ICON.claude}</span>`, claudeTuiHtml(), true)}</div>`
+}
+
+// The dev server runs in a second, smaller app window that stands in front
+// of the first, lower down and to the right, and runs off the card's edge.
+function devWindowHtml() {
   return `
-  <div class="ac-terms">
-    ${termCard('claude', `<span class="ac-term-glyph">${ICON.claude}</span>`, claudeTuiHtml(), true)}
+  <div class="ac-devwin">
+    <div class="ac-lights"><i></i><i></i><i></i></div>
     ${termCard('npm run dev', `<span class="ac-term-glyph">${ICON.terminal}</span>`, devServerHtml(), false)}
   </div>`
 }

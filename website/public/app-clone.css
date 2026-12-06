@@ -9,10 +9,14 @@
 .ac { position: absolute; inset: 0; font-family: var(--sem-font-family-ui); color: var(--sem-color-text-default); -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01'; }
 .ac svg { display: block; width: 100%; height: 100%; }
 
-/* The window is drawn at the app's own size and scaled to fit the card. */
+/* The window is drawn at the app's own size and is far wider than the card.
+   The card crops it at its right edge, so the window looks as if it carries
+   on past the card. What matters sits at its left: the rail, the chat list
+   and the chat. The browser pane on the right is fine to lose. The window's
+   height follows the card, and app-clone-play.js sets it. */
 .ac-win {
-  position: absolute; left: 0; top: 0; width: 960px; height: 1000px; transform-origin: top left;
-  display: grid; grid-template-columns: 56px 260px 1fr; background: var(--sem-color-bg-app);
+  position: absolute; left: 0; top: 0; width: 1680px; height: 640px; transform-origin: top left;
+  display: grid; grid-template-columns: 56px 204px 440px 1fr; grid-template-rows: minmax(0, 1fr); background: var(--sem-color-bg-surface);
   border-radius: 12px; overflow: hidden; font-size: var(--sem-font-size-meta);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 40px 90px -30px rgba(0, 0, 0, 0.8), 0 12px 30px -12px rgba(0, 0, 0, 0.6);
 }
@@ -36,7 +40,7 @@
 
 /* The chat list: a card on the side ground with a 4px gap of window black
    between it and the workspace. */
-.ac-side { display: flex; flex-direction: column; background: var(--sem-color-bg-surface); border-right: 4px solid var(--sem-color-bg-app); min-width: 0; }
+.ac-side { display: flex; flex-direction: column; background: var(--sem-color-bg-surface); padding-right: 4px; min-width: 0; }
 .ac-side-chrome { height: 36px; flex: none; display: flex; justify-content: flex-end; align-items: center; gap: var(--sem-space-3xs); padding-right: var(--sem-space-sm); color: var(--sem-color-text-subtle); }
 .ac-side-chrome span { width: 26px; height: 26px; display: grid; place-items: center; }
 .ac-side-chrome svg { width: 16px; height: 16px; }
@@ -82,8 +86,11 @@
 .ac-working i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes ac-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-3px); } }
 
-/* The workspace: the band on top and one scene at a time below it. */
-.ac-work { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); }
+/* The workspace is one card on the chat's black, rounded against the
+   sidebar's grey: the chat at the left, and a pane beside it behind one
+   hairline. The band on top holds the chat's tab, and one scene at a time
+   plays below it. */
+.ac-work { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); border-radius: 12px 0 0 12px; margin-bottom: 4px; }
 .ac-band { position: relative; z-index: 3; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; }
 .ac-band-end { position: absolute; right: 6px; top: 5px; width: 26px; height: 26px; display: grid; place-items: center; color: var(--sem-color-text-subtle); }
 .ac-band-end svg { width: 16px; height: 16px; }
@@ -92,3 +99,16 @@
 .ac-notch { position: absolute; right: -8px; top: 3px; bottom: 3px; width: 6px; border-radius: 0 999px 999px 0; border: 1px solid var(--sem-color-border-default); border-left: 0; background: var(--sem-color-bg-hover); }
 .ac-scene { position: absolute; inset: 0; transition: opacity 0.6s ease, filter 0.6s ease; }
 .ac[data-scene='chat'] .ac-scene-term, .ac[data-scene='term'] .ac-scene-chat { opacity: 0; filter: blur(6px); pointer-events: none; }
+
+/* The browser pane beside the chat, on the same black behind a hairline. */
+.ac-aside { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--sem-color-bg-app); border-left: 1px solid var(--sem-color-border-subtle); border-radius: 0 12px 12px 0; margin: 0 4px 4px 0; overflow: hidden; }
+.ac-aside-strip { height: 36px; flex: none; display: flex; align-items: center; justify-content: center; }
+.ac-aside .ac-tab { font-weight: 500; }
+.ac-address { display: flex; align-items: center; gap: var(--sem-space-sm); margin: 0 var(--sem-space-lg) var(--sem-space-lg); height: 30px; padding: 0 var(--sem-space-md); border-radius: var(--sem-radius-overlay); background: var(--sem-color-bg-hover); color: var(--sem-color-text-subtle); }
+.ac-address span { width: 14px; height: 14px; }
+.ac-address code { font-family: var(--sem-font-family-mono); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); }
+.ac-page { flex: 1; margin: 0 var(--sem-space-lg) var(--sem-space-lg); padding: var(--sem-space-3xl); border-radius: var(--sem-radius-overlay); border: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-surface); }
+.ac-page h3 { font-size: var(--sem-font-size-title); font-weight: 600; color: var(--sem-color-text-primary); margin-bottom: var(--sem-space-xl); }
+.ac-page .ac-chart { max-width: 720px; }
+.ac-page .ac-line { stroke-dashoffset: 0; transition: none; }
+.ac-page .ac-area, .ac-page .ac-peak { opacity: 1; }

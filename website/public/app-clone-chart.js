@@ -16,7 +16,10 @@ function frameTimes() {
   return out
 }
 
+let chartCount = 0
+
 function chartHtml() {
+  const fill = `ac-fill-${++chartCount}`
   const data = frameTimes()
   const W = 584, H = 196, L = 30, R = 8, T = 10, B = 22
   const x = (i) => L + (i / (data.length - 1)) * (W - L - R)
@@ -34,11 +37,11 @@ function chartHtml() {
       <div class="ac-chart-stat"><b>3</b><span>spikes over budget</span></div>
     </div>
     <svg viewBox="0 0 ${W} ${H}" class="ac-chart-plot" aria-hidden="true">
-      <defs><linearGradient id="ac-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c84fa" stop-opacity=".28"/><stop offset="1" stop-color="#0c84fa" stop-opacity="0"/></linearGradient></defs>
+      <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c84fa" stop-opacity=".28"/><stop offset="1" stop-color="#0c84fa" stop-opacity="0"/></linearGradient></defs>
       ${grid}${ticks}
       <line x1="${L}" x2="${W - R}" y1="${y(16.7)}" y2="${y(16.7)}" class="budget"/>
       <text x="${L + 6}" y="${y(16.7) - 5}" class="budget-label">16.7 ms budget</text>
-      <path d="${area}" fill="url(#ac-fill)" class="ac-area"/>
+      <path d="${area}" fill="url(#${fill})" class="ac-area"/>
       <path d="${line}" pathLength="1" class="ac-line"/>
       ${peaks}
     </svg>

@@ -80,6 +80,18 @@ function bandHtml() {
   </div>`
 }
 
+// The pane beside the chat: the dev server's page in the app's browser,
+// with the chart that the agent made. It sits at the window's right, where
+// the card crops it, so it only has to look right in passing.
+function asideHtml() {
+  return `
+  <section class="ac-aside">
+    <div class="ac-aside-strip"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.server}</span><span class="ac-tab-title">localhost:5173</span></span></div>
+    <div class="ac-address"><span>${ICON.back}</span><span>${ICON.forward}</span><code>localhost:5173/soak</code></div>
+    <div class="ac-page"><h3>Soak report</h3>${chartHtml()}</div>
+  </section>`
+}
+
 function windowHtml() {
   return `
   <div class="ac-win">
@@ -90,5 +102,6 @@ function windowHtml() {
       <div class="ac-scene ac-scene-chat">${typeof chatSceneHtml === 'function' ? chatSceneHtml() : ''}</div>
       <div class="ac-scene ac-scene-term">${typeof termSceneHtml === 'function' ? termSceneHtml() : ''}</div>
     </section>
+    ${asideHtml()}
   </div>`
 }

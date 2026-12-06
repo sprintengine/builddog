@@ -33,7 +33,7 @@
 .ap-term { color: #2dd4bf; }
 
 /* The feed: the person's bubble, the agent's steps and its text. */
-.ap-feed { flex: 1; min-height: 0; overflow: hidden; padding: 72px 20px 12px; display: flex; flex-direction: column; gap: 12px; }
+.ap-feed { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 72px 20px 12px; display: flex; flex-direction: column; gap: 12px; }
 .ap-bubble { align-self: flex-end; max-width: 84%; padding: 10px 12px; border-radius: 16px; background: var(--m-inset); font-size: 15px; line-height: 22px; color: var(--m-primary); }
 .ap-text { font-size: 15px; line-height: 21px; color: var(--m-primary); }
 .ap-step { min-height: 32px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--m-default); white-space: nowrap; }

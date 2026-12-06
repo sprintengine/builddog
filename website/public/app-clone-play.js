@@ -1,45 +1,81 @@
-// Mounts the app clone in the homepage's right card, fits it to the card and
+// Mounts the app clone in the homepage's right card, places it on the card and
 // plays its two scenes in a loop. With reduced motion it shows the finished
 // chat as a still, and nothing moves.
 
 const clone = document.getElementById('clone')
-clone.innerHTML = windowHtml() + (typeof phoneHtml === 'function' ? phoneHtml() : '')
+clone.innerHTML = [
+  typeof desktopHtml === 'function' ? desktopHtml() : '',
+  windowHtml(),
+  typeof devWindowHtml === 'function' ? devWindowHtml() : '',
+  typeof phoneHtml === 'function' ? phoneHtml() : '',
+].join('')
 const win = clone.querySelector('.ac-win')
+const devWin = clone.querySelector('.ac-devwin')
 const phone = clone.querySelector('.ac-phone')
+const dock = clone.querySelector('.ac-dock-bar')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const $$ = (sel) => [...clone.querySelectorAll(sel)]
 
-// The window keeps the app's own size and scales down to fit the card. From
-// 1500px up the phone stands at the right and the window makes room for it.
+// The window is drawn at the app's own size at every width, so its text reads
+// as it does in the app. It sits at a fixed inset from the card's top and
+// left, ends above the dock, and runs off the card's right edge, where the
+// card crops it. Only on narrow, phone-sized screens is it drawn smaller, so
+// that the rail, the chat list and the chat still fit across the card.
 function fitClone() {
   const w = clone.clientWidth
   const h = clone.clientHeight
+  const narrow = innerWidth < 960
   const wide = innerWidth >= 1500 && phone
-  const pad = Math.max(20, Math.min(w, h) * 0.05)
-  if (phone) phone.hidden = !wide
-  if (!wide) {
-    const s = Math.min((w - pad * 2) / 960, (h - pad * 2) / 1000)
-    win.style.height = ''
-    win.style.transform = `translate(${(w - 960 * s) / 2}px, ${(h - 1000 * s) / 2}px) scale(${s})`
-    return
+  const s = narrow ? Math.min(1, (w - 32) / 700) : 1
+  const left = narrow ? 16 : 50
+  const top = narrow ? 20 : 56
+  const dockH = dock ? 64 * s + (narrow ? 10 : 14) : 0
+  const bottom = (dock ? dockH + 14 : 56) * (narrow ? 0.7 : 1)
+  const height = Math.max(360, (h - top - bottom) / s)
+  win.style.height = `${height}px`
+  win.style.transform = `translate(${left}px, ${top}px) scale(${s})`
+
+  // The dev server's window stands in front of the main one, lower down and to
+  // the right. When the phone shows, it starts further left, over the chat
+  // list, so that its tests stay in view beside the phone. The lines of
+  // Claude Code that it covers are kept clear.
+  if (devWin) {
+    const dTop = Math.round(height * 0.44)
+    const dLeft = wide ? 60 : 200
+    devWin.style.height = `${height - dTop + 8}px`
+    devWin.style.transform = `translate(${left + dLeft * s}px, ${top + dTop * s}px) scale(${s})`
+    clone.style.setProperty('--cover', `${height - 4 - dTop}px`)
   }
-  // The phone stands at the bottom right. The window takes the width that is
-  // left, less a strip that the phone overlaps at its lower-right edge, and
-  // grows taller so that it fills the card's height, as a window someone has
-  // stretched would. The composer's field stays clear of the phone.
-  const ph = Math.min(h * 0.6, 560)
-  const pw = 390 * (ph / 844)
-  const s = (w - pad * 2 - pw * 0.55) / 960
-  win.style.height = `${Math.max(1000, (h - pad * 2) / s)}px`
-  win.style.transform = `translate(${pad}px, ${pad}px) scale(${s})`
-  phone.style.transform = `translate(${w - pad - pw}px, ${h - pad - ph}px) scale(${ph / 844})`
+
+  // From 1500px up the phone stands at the bottom right, and the dock moves
+  // to the middle of the space to its left so that the phone doesn't cover it.
+  if (phone) phone.hidden = !wide
+  let dockRoom = w
+  if (wide) {
+    const ph = Math.min(h * 0.6, 560)
+    const pw = 390 * (ph / 844)
+    phone.style.transform = `translate(${w - 24 - pw}px, ${h - 24 - ph}px) scale(${ph / 844})`
+    dockRoom = w - 24 - pw
+  }
+  if (dock) {
+    dock.style.transform = `translate(${(dockRoom - dock.offsetWidth * s) / 2}px, ${h - dockH}px) scale(${s})`
+  }
 }
-// The feeds follow their newest line, as a chat scrolled to its end does.
-const follow = () => $$('.ac-follow, .ac-term-screen').forEach((el) => { el.scrollTop = el.scrollHeight })
+
+// The feeds follow their newest line, as a chat scrolled to its end does. A
+// chart that the agent drew stays in view while there is room for it.
+function follow(smooth = false) {
+  $$('.ac-follow, .ac-term-screen').forEach((el) => {
+    let to = el.scrollHeight - el.clientHeight
+    const visual = el.querySelector('.ac-visual:not([hidden]), .ap-visual:not([hidden])')
+    if (visual) to = Math.min(to, visual.offsetTop - 12)
+    el.scrollTo({ top: to, behavior: smooth && !reduced ? 'smooth' : 'auto' })
+  })
+}
 
 addEventListener('resize', () => { fitClone(); follow() })
 fitClone()
-document.fonts?.ready.then(follow)
+document.fonts?.ready.then(() => { fitClone(); follow() })
 
 // One row in the chat list is selected: the chat that the scene shows.
 function select(id) {
@@ -61,7 +97,7 @@ function setWorking(on) {
 
 function showBeat(n) {
   $$(`[data-beat="${n}"]`).forEach((el) => { el.hidden = false; el.classList.add('ac-enter') })
-  $$('.ac-follow').forEach((el) => el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' }))
+  follow(true)
 }
 
 // The chat at its end: every beat shown and every row settled.
@@ -105,7 +141,7 @@ async function playTerms() {
     const typed = l.querySelector('.t-type')
     if (typed) typeOut(typed)
     if (+l.dataset.t >= 4.6) $$('.until-4').forEach((u) => { u.hidden = true })
-    $$('.ac-term-screen, .ac-follow').forEach((el) => { el.scrollTop = el.scrollHeight })
+    follow()
   }
 }
 
