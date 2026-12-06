@@ -6982,6 +6982,7 @@ export const en = {
           pickAnElementToCopy: 'Pick an element to copy',
           quoteCopied: 'Quote copied',
           thereIsNoChatHere: 'There is no chat here to quote it into.',
+          theChatCouldNotTake: 'The chat could not take the quote, so you can paste it in.',
           screenshot: 'Screenshot',
           copyScreenshot: 'Copy screenshot',
           saveToWorkspace: 'Save to workspace',

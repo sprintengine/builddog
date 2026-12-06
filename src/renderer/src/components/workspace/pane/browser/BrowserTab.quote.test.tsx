@@ -67,7 +67,7 @@ const PICKED = {
   source: null,
 }
 
-async function mountTab(): Promise<{
+async function mountTab(paneHost: 'pane' | 'pop-out' = 'pane'): Promise<{
   root: Root
   host: HTMLElement
   cited: { citation: SelectionCitation; anchor: SelectionAnchor | null }[]
@@ -92,8 +92,15 @@ async function mountTab(): Promise<{
   dom.window.document.body.appendChild(host)
   const root = createRoot(host)
   const tab = { id: 'tab-1', kind: 'browser', url: 'http://localhost:5173/cart' } as WorkspacePaneTab
+  const { PaneHostContext } = await import('../paneHost')
   await act(async () => {
-    root.render(React.createElement(BrowserTab, { workspaceId: 'ws', tab, active: true }))
+    root.render(
+      React.createElement(
+        PaneHostContext.Provider,
+        { value: paneHost },
+        React.createElement(BrowserTab, { workspaceId: 'ws', tab, active: true }),
+      ),
+    )
   })
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   const webview = host.querySelector('webview') as unknown as HTMLElement & { send: (...args: unknown[]) => void }
@@ -182,4 +189,38 @@ test("words selected on the page get the chat's Quote button, which quotes them 
   assert.ok(dom.window.document.querySelector('[data-quote-toolbar]'))
   await fromGuest(host, BROWSER_SELECTION_CHANNEL, null)
   assert.equal(dom.window.document.querySelector('[data-quote-toolbar]'), null)
+})
+
+test('a browser tab in a window of its own says when the hand-off failed, rather than that there is no chat', async () => {
+  const { useToastStore } = await import('../../../../store/toastStore')
+  const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+  const sent: string[] = []
+  for (const [answer, says] of [
+    [{ accepted: false, refused: true }, 'The chat could not take the quote, so you can paste it in.'],
+    [null, 'The chat could not take the quote, so you can paste it in.'],
+    [{ accepted: false }, 'There is no chat here to quote it into.'],
+  ] as const) {
+    api.sendDiffToChat = async (input: { text: string }) => {
+      sent.push(input.text)
+      if (answer === null) throw new Error('gone')
+      return answer
+    }
+    useToastStore.setState({ toasts: [] })
+    const { host } = await mountTab('pop-out')
+    await fromGuest(host, BROWSER_SELECTION_CHANNEL, {
+      url: 'http://localhost:5173/pricing',
+      title: 'Pricing',
+      text: 'Start your free trial',
+      rect: { left: 40, top: 100, right: 120, bottom: 140 },
+      viewport: { width: 400, height: 800 },
+    })
+    const toolbar = dom.window.document.querySelector('[data-quote-toolbar]')!
+    await act(async () => (toolbar.querySelector('button') as HTMLButtonElement).click())
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    assert.ok(clipboard.at(-1)!.startsWith('> From a web page:'))
+    assert.equal(useToastStore.getState().toasts.at(-1)?.description, says)
+    for (const cleanup of cleanups.splice(0)) cleanup()
+  }
+  assert.ok(sent.every((text) => text.startsWith('[Quote 1](sprintengine-quote:')))
+  delete api.sendDiffToChat
 })

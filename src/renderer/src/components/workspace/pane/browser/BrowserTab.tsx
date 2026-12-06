@@ -52,7 +52,7 @@ import {
   readPickTheme,
   sendTextToFocusedAgent,
 } from './browserPick'
-import { pageQuoteAsMarkdown, quoteToken } from '../../../../../../shared/chat-quotes'
+import { QUOTE_TOKEN_MAX_CHARS, pageQuoteAsMarkdown, quoteToken } from '../../../../../../shared/chat-quotes'
 import { deliverPageQuoteToWorkspaceChat } from '../../../panels/agentChat/composerHandoff'
 import {
   QUOTE_MAX_CHARS,
@@ -174,6 +174,9 @@ function readWindowZoom(): number {
   const zoom: unknown = window.api.getWindowZoomFactor?.()
   return typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0 ? zoom : 1
 }
+
+/** What came of handing a page quote to the chat. */
+type PageQuoteDelivery = 'delivered' | 'no-chat' | 'failed' | 'too-long'
 
 type BrowserTabProps = {
   workspaceId: string
@@ -433,20 +436,45 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
 
   // Into the chat the pane belongs to. A pane out in a window of its own has
   // no chat drawn beside it: the quote goes to the window that holds the chat,
-  // the way the diff window's "Add to chat" does, as its token alone.
+  // the way the diff window's "Add to chat" does, as its token alone. What
+  // came of it: taken, no chat to take it, a hand-off that failed on the way,
+  // or a quote too long to carry, which has already been said.
   const deliverPageQuote = useCallback(
-    async (citation: SelectionCitation, anchor: SelectionAnchor | null): Promise<boolean> => {
+    async (citation: SelectionCitation, anchor: SelectionAnchor | null): Promise<PageQuoteDelivery> => {
       if (paneHost === 'pop-out') {
-        const result = await window.api.sendDiffToChat({
-          workspaceId,
-          text: quoteToken({ ...citation, n: 1, comment: '' }),
-        })
-        return result.accepted
+        const token = quoteToken({ ...citation, n: 1, comment: '' })
+        if (token.length > QUOTE_TOKEN_MAX_CHARS) {
+          showToast({
+            tone: 'neutral',
+            title: appCopy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
+            description: appCopy.panels.agentChat.useChatQuotes.selectAShorterPassage,
+          })
+          return 'too-long'
+        }
+        const result = await window.api.sendDiffToChat({ workspaceId, text: token }).catch(() => null)
+        if (!result || result.refused) return 'failed'
+        return result.accepted ? 'delivered' : 'no-chat'
       }
-      return deliverPageQuoteToWorkspaceChat(workspaceId, citation, anchor) !== null
+      return deliverPageQuoteToWorkspaceChat(workspaceId, citation, anchor) !== null ? 'delivered' : 'no-chat'
     },
     [paneHost, workspaceId],
   )
+
+  // A quote that could not be handed to the chat is copied with its page, and
+  // the toast says why: there is no chat, or the hand-off failed.
+  const copyPageQuote = useCallback(async (citation: SelectionCitation, delivery: 'no-chat' | 'failed') => {
+    await window.api.clipboardWriteText(
+      pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page! }),
+    )
+    showToast({
+      tone: 'neutral',
+      title: appCopy.workspace.pane.browser.browserTab.quoteCopied,
+      description:
+        delivery === 'failed'
+          ? appCopy.workspace.pane.browser.browserTab.theChatCouldNotTake
+          : appCopy.workspace.pane.browser.browserTab.thereIsNoChatHere,
+    })
+  }, [])
 
   const quotePageSelection = useCallback(async () => {
     const selection = pageSelection
@@ -461,19 +489,10 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
       return
     }
     const citation = pageQuoteOfSelection(selection)
-    if (await deliverPageQuote(citation, onScreen(selection.rect, selection.viewport))) {
-      sendToGuest(BROWSER_CLEAR_SELECTION_CHANNEL)
-      return
-    }
-    await window.api.clipboardWriteText(
-      pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page! }),
-    )
-    showToast({
-      tone: 'neutral',
-      title: appCopy.workspace.pane.browser.browserTab.quoteCopied,
-      description: appCopy.workspace.pane.browser.browserTab.thereIsNoChatHere,
-    })
-  }, [deliverPageQuote, onScreen, pageSelection])
+    const delivery = await deliverPageQuote(citation, onScreen(selection.rect, selection.viewport))
+    if (delivery === 'delivered') sendToGuest(BROWSER_CLEAR_SELECTION_CHANNEL)
+    else if (delivery !== 'too-long') await copyPageQuote(citation, delivery)
+  }, [copyPageQuote, deliverPageQuote, onScreen, pageSelection])
 
   const handlePicked = useCallback(
     async (picked: BrowserPickedElement) => {
@@ -487,7 +506,12 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
           right: picked.rect.x + picked.rect.width,
           bottom: picked.rect.y + picked.rect.height,
         }
-        if (await deliverPageQuote(pageQuoteOfElement(picked), onScreen(box, picked.viewport))) return
+        const citation = pageQuoteOfElement(picked)
+        const delivery = await deliverPageQuote(citation, onScreen(box, picked.viewport))
+        if (delivery === 'delivered' || delivery === 'too-long') return
+        // A chat that is there but could not be reached is still where the
+        // person meant it to go: the quote is copied for them to paste.
+        if (delivery === 'failed') return void (await copyPageQuote(citation, delivery))
       }
       let screenshotPath: string | null = null
       if (workspaceRoot) {
@@ -524,7 +548,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
             : appCopy.workspace.pane.browser.browserTab.theFocusedAgentHasNo,
       })
     },
-    [deliverPageQuote, onScreen, tab.id, workspaceId, workspaceRoot],
+    [copyPageQuote, deliverPageQuote, onScreen, tab.id, workspaceId, workspaceRoot],
   )
 
   useEffect(() => {
