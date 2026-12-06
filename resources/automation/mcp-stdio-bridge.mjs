@@ -149,6 +149,10 @@ function defaultUserDataDirs() {
 // on a build that has not yet moved it to its new name. Writing a token into a
 // new `~/.builddog` of its own would make that folder before BuildDog moves its
 // own there.
+//
+// The extension SDK's CLI has a copy of this rule
+// (`packages/extension-sdk/src/cli.ts`, `inStudioHomeAsItIs`). This script runs
+// on its own and cannot import it, so a change to one belongs in both.
 function inStudioHomeAsItIs(path) {
   const absolute = resolve(path)
   const named = join(homedir(), '.builddog')

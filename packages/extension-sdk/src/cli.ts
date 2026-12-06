@@ -246,6 +246,9 @@ function expandHome(path: string): string {
   return inStudioHomeAsItIs(resolve(expanded))
 }
 
+// The MCP stdio bridge has a copy of this rule
+// (`resources/automation/mcp-stdio-bridge.mjs`, `inStudioHomeAsItIs`), which
+// runs on its own and cannot import this. A change to one belongs in both.
 function inStudioHomeAsItIs(path: string): string {
   const named = join(homedir(), '.builddog')
   const rel = relative(named, path)
