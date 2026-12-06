@@ -156,6 +156,10 @@ test('tailnet-mesh-reachability', async () => {
       // Pairing just answered, so the row is reachable without waiting for a timer.
       assert.equal(reachabilityOf(laptop, connectionId)?.reachable, true, 'reachable straight after pairing')
 
+      // Agent sync asks a machine what it has each time this check finds it answering.
+      const reached: string[] = []
+      const stopHearing = laptop.mesh.onMachineReached((id) => reached.push(id))
+
       // Start: one check now. A snapshot read afterwards agrees with the event.
       laptop.mesh.start()
       await waitFor(
@@ -163,6 +167,7 @@ test('tailnet-mesh-reachability', async () => {
         'the start check',
       )
       assert.equal(reachabilityOf(laptop, connectionId)?.reachable, true)
+      assert.deepEqual(reached, [connectionId], 'heard as reached by the start check')
 
       // The lid closes: the next check says not answering, with the reason,
       // and keeps the last time it DID answer.
@@ -174,6 +179,8 @@ test('tailnet-mesh-reachability', async () => {
       assert.equal(asleep?.unauthorized, false, 'sleep is not revocation')
       assert.ok(asleep?.detail, 'the failure is named')
       assert.equal(asleep?.lastReachedAt, before?.lastReachedAt, 'last reached is kept from the last answer')
+      assert.deepEqual(reached, [connectionId], 'a machine that does not answer is not heard as reached')
+      stopHearing()
 
       // The lid opens: wake re-checks everything at once.
       await mini.restart()

@@ -67,6 +67,7 @@ import type {
   StudioDiscovery,
   StudioEnvironmentAccess,
 } from './studio-rpc-types'
+import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 
 // Test doubles for the Studio RPC: an in-memory conversation backend with the
 // follow semantics of the session API (snapshot or catch-up, fence, live), an
@@ -426,6 +427,7 @@ export async function startTestServer(
     agentSkills?: StudioAgentSkills
     schedules?: StudioSchedulesDomain
     chatLifecycle?: StudioChatLifecycleDomain
+    agentSync?: AgentSyncService
     canvas?: StudioCanvasDomain
     updates?: StudioUpdates
     protocol?: StudioProtocolWindow
@@ -493,6 +495,7 @@ export async function startTestServer(
     ...(input.agentSkills ? { agentSkills: input.agentSkills } : {}),
     ...(input.schedules ? { schedules: input.schedules } : {}),
     ...(input.chatLifecycle ? { chatLifecycle: input.chatLifecycle } : {}),
+    ...(input.agentSync ? { agentSync: input.agentSync } : {}),
     ...(input.canvas ? { canvas: input.canvas } : {}),
     ...(input.updates ? { updates: input.updates } : {}),
     ...(input.protocol ? { protocol: input.protocol } : {}),

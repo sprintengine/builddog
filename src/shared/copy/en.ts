@@ -65,6 +65,18 @@ export const en = {
       allChanges: 'All changes',
       allCommits: (length: unknown) => `All commits ${length}`,
     },
+    // src/renderer/src/components/auxWindows/AgentSyncDiffWindow.tsx
+    agentSyncDiffWindow: {
+      title: (fileName: string, machine: string) => `${fileName} from ${machine}`,
+      conflictTitle: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
+      reading: 'Reading both files…',
+      sync: 'Sync',
+      keepThisMachines: "Keep this machine's",
+      useTheirs: (machine: string) => `Use ${machine}'s`,
+      retry: 'Retry',
+      noRequest: 'This window was opened without a file to compare.',
+      diffLabel: (fileName: string, machine: string) => `${fileName} on this machine, beside the one from ${machine}`,
+    },
     // src/renderer/src/components/auxWindows/CheckpointDiffWindow.tsx
     checkpointDiffWindow: {
       onlyPartOfThisEdit: 'Only part of this edit was saved.',
@@ -3909,6 +3921,26 @@ export const en = {
         `${latest} is out. BuildDog cannot update this copy of ${displayName}; run this yourself:`,
       orRunItYourself: 'Or run this yourself:',
     },
+    // src/renderer/src/components/settings/AgentSyncSection.tsx
+    agentSyncSection: {
+      syncInstructions: "Keep each agent's instructions file the same on your paired machines",
+      applyWithoutAsking: 'Take updates from your other machines without asking',
+      runtimeNames: {
+        'claude-code': 'Claude Code',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        gemini: 'Gemini CLI',
+      } as Record<string, string>,
+      files: 'Agent instructions files',
+      update: (fileName: string, machine: string) => `${fileName} from ${machine}`,
+      conflict: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
+      updateWaiting: (fileName: string, machine: string) => `An update to ${fileName} is waiting from ${machine}`,
+      sync: 'Sync',
+      tooLarge: (path: string) => `${path} is larger than 1 MB, so it is not synced.`,
+      fileFor: (runtime: string) => `The instructions file for ${runtime}`,
+      couldNotChange: (why: string) => `The setting did not change. ${why}`,
+      couldNotOpen: (why: string) => `The two files could not be shown. ${why}`,
+    },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
       off: 'Off',
@@ -5217,6 +5249,28 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
+    agentSync: {
+      syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',
+      unknownItem: 'BuildDog does not sync that file.',
+      noFile: 'That file is not on this machine.',
+      tooLarge: 'That file is larger than 1 MB, so BuildDog does not sync it.',
+      unknownMachine: 'That machine is not paired with this one any more.',
+      notOffered: (machine: string) =>
+        `${machine} no longer offers that version. It may have changed again; it will show here once BuildDog has asked.`,
+      changedSince: "This machine's file changed after you looked at it. Open it again to see the change.",
+      machineChanged: (machine: string) => `The file on ${machine} changed while it was being read. Try again.`,
+      notAConflict: "This machine's file does not conflict with that version, so there is nothing to keep instead.",
+      pathNotAbsolute: "Give the file's full path, or start it with ~ for your home folder.",
+      machineNeedsUpdate: (machine: string) => `Update BuildDog on ${machine} to sync agent instructions with it.`,
+      cannotRead: (machine: string, why: string) => `BuildDog could not read the file from ${machine}. ${why}`,
+      cannotWrite: (why: string) => `BuildDog could not write the file. ${why}`,
+      notServed: (method: string) => `This BuildDog does not serve ${method}.`,
+    },
+    // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.
+    tailnetMesh: {
+      notPaired: 'That machine is not paired here.',
+    },
     // src/main/environments/ssh/ssh-environment.ts, src/server/wsl/wsl-environment-manager.ts and
     // src/main/environments/container/container-machines.ts: a build without the server that
     // other machines run. How to fix it is a developer's, so it goes to the log.
