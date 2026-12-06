@@ -189,7 +189,7 @@ Against the running BuildDog, with the extension loaded as a development folder
 and answers what it decided; nothing else in BuildDog happens:
 
 ```sh
-npx builddog-extension dev hook extension agent.tool.before --json \
+npx --no-install builddog-extension dev hook extension agent.tool.before --json \
   --data '{"agent":"claude-agent","workspaceId":"ws-1","agentId":"agent-1","tool":"Bash","input":{"command":"rm -rf build"},"callId":null}'
 ```
 

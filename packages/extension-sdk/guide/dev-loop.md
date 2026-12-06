@@ -1,6 +1,6 @@
 # The dev loop: `builddog-extension`
 
-The SDK's CLI, `builddog-extension` (`npx builddog-extension …` in a
+The SDK's CLI, `builddog-extension` (`npx --no-install builddog-extension …` in a
 project), does everything between an idea and a packed folder. None of it
 builds anything: BuildDog and the CLI load the source as written.
 

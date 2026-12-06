@@ -944,10 +944,10 @@ nothing of BuildDog's. The guide's `styling` topic has the details.
 ## Signing and packaging
 
 ```sh
-npx builddog-extension keygen --out ~/.builddog/keys/my-extension.key   # once; keep it out of the project
-npx builddog-extension sign extension --key ~/.builddog/keys/my-extension.key
-npx builddog-extension verify extension
-npx builddog-extension pack extension --out packed/my-extension
+npx --no-install builddog-extension keygen --out ~/.builddog/keys/my-extension.key   # once; keep it out of the project
+npx --no-install builddog-extension sign extension --key ~/.builddog/keys/my-extension.key
+npx --no-install builddog-extension verify extension
+npx --no-install builddog-extension pack extension --out packed/my-extension
 ```
 
 A path in `~/.builddog` goes to `~/.sprintengine` while only that folder

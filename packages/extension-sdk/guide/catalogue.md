@@ -21,7 +21,7 @@ and the kill list are read over HTTPS from BuildDog's catalogue repository.
 1. Commit the extension's folder (`extension.json` and every file it ships)
    in a public git repository. One repository can hold many extensions, each in
    a folder of its own.
-2. Run `npx builddog-extension release-entry <folder>`. It writes the
+2. Run `npx --no-install builddog-extension release-entry <folder>`. It writes the
    folder out from the committed HEAD exactly as BuildDog installs it, and prints
    the release entry: the commit, the content hash BuildDog checks, the tier, the
    BuildDog it needs, its permissions and its contributions. It also prints the

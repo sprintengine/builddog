@@ -19,9 +19,9 @@ Load it as a development folder, from this folder, and approve it once in
 BuildDog's window:
 
 ```sh
-npx builddog-extension dev load .
-npx builddog-extension check .     # renders each panel, once per scenario
-npx builddog-extension shot . --panel files
+npx --no-install builddog-extension dev load .
+npx --no-install builddog-extension check .     # renders each panel, once per scenario
+npx --no-install builddog-extension shot . --panel files
 ```
 
 It asks for no permissions. The `components` guide topic is the reference;

@@ -28,15 +28,18 @@ method and what the types do not say. BuildDog serves it to agents with the
 `extension.guide` tool, one topic at a time; the same files are in
 `node_modules/@builddog/extension-sdk/guide/`.
 
-A project made before the SDK took the BuildDog name depends on
-`@sprintengine/extension-sdk`, and its CLI is `sprintengine-extension`. Run
-that name in such a project, or move it to `@builddog/extension-sdk`: change
-the dependency and its imports, and run `npm install`. BuildDog loads an
+Run the CLI as `npx --no-install builddog-extension …`. With `--no-install`,
+npx runs only the project's own copy, and a missing one fails instead of
+being fetched from the registry. A project made before the SDK took the
+BuildDog name depends on `@sprintengine/extension-sdk`, and its CLI is
+`sprintengine-extension`: run `npx --no-install sprintengine-extension …`
+there, or move the project to `@builddog/extension-sdk` by changing the
+dependency and its imports and running `npm install`. BuildDog loads an
 extension that imports either name.
 
 ## The project
 
-`extension.create` (or `npx builddog-extension init`) makes a project like
+`extension.create` (or `npx --no-install builddog-extension init`) makes a project like
 this:
 
 ```
@@ -66,7 +69,7 @@ Every `entry` and `main` in extension.json names a source file under
 4. Pick the smallest surface and the lowest tier that do the job (the
    `surfaces` topic) and change the template toward it. Delete what the idea
    does not need. A part the template lacks is one command:
-   `npx builddog-extension add main|mcp|settings|door` adds its files and
+   `npx --no-install builddog-extension add main|mcp|settings|door` adds its files and
    test, merges its contributions and permissions into extension.json, raises
    `tier` when it needs to, and wires it in. For a panel, choose
    `"ui": "components"` (the `components` topic): BuildDog draws it with its
@@ -118,7 +121,7 @@ whether it is approved, and why it is not running when it is not. Say what the
 person should click and what they should see: the PNG shows you a surface, but
 only they can try it in BuildDog's window.
 
-Without `npm run dev`: `npx builddog-extension dev load extension` once
+Without `npm run dev`: `npx --no-install builddog-extension dev load extension` once
 does the same registration, and the folder stays loaded (and reloads on save)
 until `dev unload`.
 

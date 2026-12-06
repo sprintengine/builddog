@@ -163,7 +163,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           description:
             'Parts to add on top of the template: main (the worker, Node code that BuildDog runs for it), mcp (MCP tools ' +
             'from it), settings (a Settings section), door (a page of its own). The same as running ' +
-            '`npx builddog-extension add <part>` in the project later.',
+            '`npx --no-install builddog-extension add <part>` in the project later.',
         },
       },
       required: ['name'],

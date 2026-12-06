@@ -9,7 +9,7 @@ One validator reads it, the same one in BuildDog, the `builddog-extension`
 CLI and the project's scripts: `validateExtensionManifest(raw, { authoring })`
 from `@builddog/extension-sdk`. It is strict. A key it does not know is
 refused, at every level, so nothing reaches the install review that BuildDog
-does not read. `npx builddog-extension validate extension` (`npm run
+does not read. `npx --no-install builddog-extension validate extension` (`npm run
 validate`) runs it the way an author should (`authoring: true`), and checks
 the files it names too.
 

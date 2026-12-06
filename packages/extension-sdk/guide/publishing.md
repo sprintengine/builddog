@@ -37,9 +37,9 @@ npm run keygen    # builddog-extension keygen --out ~/.builddog/keys/<id>.key
 
 ```sh
 npm run check
-npx builddog-extension sign extension --key ~/.builddog/keys/<id>.key   # writes extension/extension.sig
-npx builddog-extension verify extension                                     # the signature AND every file, as BuildDog checks them
-npx builddog-extension pack extension --out packed/<id>                     # an installable copy without keys or node_modules
+npx --no-install builddog-extension sign extension --key ~/.builddog/keys/<id>.key   # writes extension/extension.sig
+npx --no-install builddog-extension verify extension                                     # the signature AND every file, as BuildDog checks them
+npx --no-install builddog-extension pack extension --out packed/<id>                     # an installable copy without keys or node_modules
 ```
 
 `sign` validates extension.json, checks that every file it names is there, and
@@ -57,7 +57,7 @@ There is nothing to build first: what you pack is the source you tried with
 1. Raise `version` in `extension/extension.json`.
 2. `npm run check`.
 3. Sign `extension/` (above), after its last change.
-4. `npx builddog-extension verify extension`.
+4. `npx --no-install builddog-extension verify extension`.
 5. Hand over the folder: `npm run pack` (`packed/<id>/`), or the repository
    with `extension/` committed, extension.sig included.
 
@@ -81,7 +81,7 @@ and the installed one asks for its own approval again.
 People also install from a catalogue (Settings → Extensions → Browse) or a
 git URL; BuildDog checks out the commit and installs the extension's folder
 under the repository owner's name. Listing an extension in a catalogue is the
-`catalogue` topic: `npx builddog-extension release-entry` prints the entry.
+`catalogue` topic: `npx --no-install builddog-extension release-entry` prints the entry.
 
 ## The SDK itself
 

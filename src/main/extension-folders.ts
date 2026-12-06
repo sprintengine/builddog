@@ -45,8 +45,8 @@ worker exports \`activate(studio)\`. Validate, pack and sign with the bundled
 CLI:
 
 \`\`\`
-npx builddog-extension pack ./my-extension
-npx builddog-extension sign ./my-extension --key ./signing.pem
+npx --no-install builddog-extension pack ./my-extension
+npx --no-install builddog-extension sign ./my-extension --key ./signing.pem
 \`\`\`
 
 Install an extension folder from **Settings → Extensions**, which copies it
