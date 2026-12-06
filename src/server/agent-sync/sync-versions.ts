@@ -34,13 +34,22 @@ export function newVersionId(): string {
   return randomBytes(16).toString('hex')
 }
 
-/** The version and every other name for it, as ancestors of whatever follows it. */
+/** The version as an ancestor of whatever follows it: one entry, with its other names beside its id. */
 function asAncestors(version: AgentSyncVersion): AgentSyncAncestor[] {
-  return [version.id, ...version.aliases].map((id) => ({ id, checksum: version.checksum }))
+  const { id, checksum, aliases } = version
+  return [aliases.length > 0 ? { id, checksum, aliases: [...aliases] } : { id, checksum }]
 }
 
 function namesOf(version: AgentSyncVersion): Set<string> {
   return new Set([version.id, ...version.aliases])
+}
+
+/** Whether `later` came after `earlier`: one of the names `earlier` goes by is in `later`'s lineage. */
+export function descendsFrom(later: AgentSyncVersion, earlier: AgentSyncVersion): boolean {
+  const names = namesOf(earlier)
+  return later.lineage.some(
+    (ancestor) => names.has(ancestor.id) || (ancestor.aliases ?? []).some((alias) => names.has(alias)),
+  )
 }
 
 /**
@@ -61,10 +70,8 @@ export function relateVersions(
 ): 'equal' | 'older' | 'newer' | 'conflict' {
   if (!mine) return 'newer'
   if (theirs.checksum === mine.checksum) return 'equal'
-  const theirNames = namesOf(theirs)
-  if (mine.lineage.some((ancestor) => theirNames.has(ancestor.id))) return 'older'
-  const myNames = namesOf(mine)
-  if (theirs.lineage.some((ancestor) => myNames.has(ancestor.id))) return 'newer'
+  if (descendsFrom(mine, theirs)) return 'older'
+  if (descendsFrom(theirs, mine)) return 'newer'
   if (mine.lineage.length === 0 && theirs.lineage.some((ancestor) => ancestor.checksum === mine.checksum))
     return 'newer'
   if (theirs.lineage.length === 0 && mine.lineage.some((ancestor) => ancestor.checksum === theirs.checksum))
@@ -72,14 +79,24 @@ export function relateVersions(
   return 'conflict'
 }
 
-/** Several lineages as one, each version once, in order, without `except`, at most the bound. */
+/**
+ * Several lineages as one, each version once (with every other name it was
+ * given), in order, without `except`, at most the bound. Only versions count
+ * toward the bound, not their other names.
+ */
 function mergeLineage(lists: ReadonlyArray<ReadonlyArray<AgentSyncAncestor>>, except: string): AgentSyncAncestor[] {
   const merged: AgentSyncAncestor[] = []
   for (const list of lists)
     for (const ancestor of list) {
-      if (ancestor.id === except || merged.some((known) => known.id === ancestor.id)) continue
-      merged.push(ancestor)
-      if (merged.length === AGENT_SYNC_MAX_LINEAGE) return merged
+      if (ancestor.id === except) continue
+      const known = merged.find((entry) => entry.id === ancestor.id)
+      if (known) {
+        const aliases = [...new Set([...(known.aliases ?? []), ...(ancestor.aliases ?? [])])]
+        if (aliases.length > 0) known.aliases = aliases.slice(-AGENT_SYNC_MAX_LINEAGE)
+        continue
+      }
+      if (merged.length === AGENT_SYNC_MAX_LINEAGE) continue
+      merged.push(ancestor.aliases ? { ...ancestor, aliases: [...ancestor.aliases] } : { ...ancestor })
     }
   return merged
 }
@@ -142,12 +159,18 @@ export function keptVersion(
 
 /**
  * This machine's version once it found another machine holding the same text
- * under another id: the same version, with the other's names recorded as its
- * own, so whatever the other machine does next descends from it. Null when
- * there is nothing new to record.
+ * under another id. When the other's came after this machine's (a file that
+ * went back to an earlier text), this machine takes it whole: it is where the
+ * file stands now, and what came between is behind it. When this machine's
+ * came after the other's, nothing changes. Only two versions that neither
+ * came after are the same version under two names: the other's names are
+ * recorded as this one's, so whatever the other machine does next descends
+ * from it. Null when there is nothing to change.
  */
 export function alignedVersion(mine: AgentSyncVersion, theirs: AgentSyncVersion): AgentSyncVersion | null {
   if (mine.checksum !== theirs.checksum) return null
+  if (descendsFrom(theirs, mine)) return theirs
+  if (descendsFrom(mine, theirs)) return null
   const known = namesOf(mine)
   const added = [theirs.id, ...theirs.aliases].filter((id) => !known.has(id))
   if (added.length === 0) return null

@@ -50,6 +50,9 @@ test('a version another machine sends is read with care', () => {
   assert.equal(readAgentSyncVersion({ ...version, lineage: ['nope'] }), null)
   assert.equal(readAgentSyncVersion({ ...version, lineage: [{ id: ID, checksum: 'nope' }] }), null)
   assert.equal(readAgentSyncVersion({ ...version, aliases: ['nope'] }), null)
+  const named = { ...version, lineage: [{ ...version.lineage[0]!, aliases: [ID] }] }
+  assert.deepEqual(readAgentSyncVersion(named), named)
+  assert.equal(readAgentSyncVersion({ ...version, lineage: [{ ...version.lineage[0]!, aliases: ['nope'] }] }), null)
   assert.equal(readAgentSyncVersion({ ...version, at: 'soon' }), null)
   assert.equal(readAgentSyncVersion(null), null)
   const long = readAgentSyncVersion({ ...version, lineage: Array.from({ length: 100 }, () => version.lineage[0]) })

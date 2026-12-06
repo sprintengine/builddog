@@ -48,8 +48,8 @@ export const AGENT_SYNC_MAX_BYTES = 1024 * 1024
 /** The longest path a person may point a runtime's file at. */
 export const AGENT_SYNC_MAX_PATH = 4096
 
-/** A version before another: its id, and the checksum of its text. */
-export type AgentSyncAncestor = { id: string; checksum: string }
+/** A version before another: its id, the checksum of its text, and the other names it went by (its `aliases`). */
+export type AgentSyncAncestor = { id: string; checksum: string; aliases?: string[] }
 
 /** One version of an item, as the machine that knows it records it. */
 export type AgentSyncVersion = {
@@ -240,7 +240,10 @@ export function isAgentSyncVersionId(value: unknown): value is string {
 function readAncestor(value: unknown): AgentSyncAncestor | null {
   if (typeof value !== 'object' || value === null) return null
   const v = value as Record<string, unknown>
-  return isAgentSyncVersionId(v.id) && isAgentSyncChecksum(v.checksum) ? { id: v.id, checksum: v.checksum } : null
+  if (!isAgentSyncVersionId(v.id) || !isAgentSyncChecksum(v.checksum)) return null
+  if (v.aliases === undefined) return { id: v.id, checksum: v.checksum }
+  if (!Array.isArray(v.aliases) || !v.aliases.every(isAgentSyncVersionId)) return null
+  return { id: v.id, checksum: v.checksum, aliases: v.aliases.slice(0, AGENT_SYNC_MAX_LINEAGE) }
 }
 
 /** A version as another machine sent it, or null when it is not one. Lineage past the limit is dropped. */

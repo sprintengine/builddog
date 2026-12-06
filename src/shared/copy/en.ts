@@ -5279,6 +5279,8 @@ export const en = {
       machineNeedsUpdate: (machine: string) => `Update BuildDog on ${machine} to sync agent instructions with it.`,
       cannotRead: (machine: string, why: string) => `BuildDog could not read the file from ${machine}. ${why}`,
       cannotWrite: (why: string) => `BuildDog could not write the file. ${why}`,
+      linkFolderMissing: (folder: string) =>
+        `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
     },
     // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.

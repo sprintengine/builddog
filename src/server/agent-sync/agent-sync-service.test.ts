@@ -8,6 +8,7 @@ import {
   statSync,
   symlinkSync,
   writeFileSync,
+  existsSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -645,6 +646,7 @@ test('a runtime pointed at a file that is not there takes the other machine’s,
 test('a link to a file that is not there yet is written through, and stays a link', async () => {
   const { a, b } = machines('a', 'b')
   const real = join(b!.home, 'dotfiles', 'CLAUDE.md')
+  mkdirSync(join(b!.home, 'dotfiles'), { recursive: true })
   mkdirSync(join(b!.home, '.claude'), { recursive: true })
   symlinkSync(real, b!.claudeFile)
   write(a!.claudeFile, 'from a\n')
@@ -654,6 +656,30 @@ test('a link to a file that is not there yet is written through, and stays a lin
   await b!.service.checkPeers()
   assert.equal(lstatSync(b!.claudeFile).isSymbolicLink(), true)
   assert.equal(readFileSync(real, 'utf8'), 'from a\n')
+})
+
+test('a link into a folder that is not there yet is not written, and the folder is not made', async () => {
+  const { a, b } = machines('a', 'b')
+  // A dotfiles repository that is not cloned yet: making its folder would stop the clone.
+  const repository = join(b!.home, 'dotfiles')
+  mkdirSync(join(b!.home, '.claude'), { recursive: true })
+  symlinkSync(join(repository, 'CLAUDE.md'), b!.claudeFile)
+  write(a!.claudeFile, 'from a\n')
+  await turnOn(a!)
+  await turnOn(b!)
+  await b!.service.checkPeers()
+  const offer = await offerOn(b!)
+  const refused = await b!.service.apply({
+    item: CLAUDE,
+    connectionId: offer.connectionId,
+    checksum: offer.version.checksum,
+    keep: 'incoming',
+    localChecksum: null,
+  })
+  assert.equal(refused.ok, false)
+  assert.match(!refused.ok ? refused.message : '', /not there yet/)
+  assert.equal(existsSync(repository), false)
+  assert.equal(lstatSync(b!.claudeFile).isSymbolicLink(), true)
 })
 
 test('a file that is not UTF-8 text is not synced, and is said so', async () => {
@@ -711,4 +737,73 @@ test('comparing an offer the other machine has since gone back on is refused, no
     checksum: offer.version.checksum,
   })
   assert.equal(!compared.ok && compared.code, 'not_found')
+})
+
+test('a revert on one machine reaches the others, however far behind each one was', async () => {
+  // Every machine starts on A's first version of the file, under one id.
+  async function threeOnOneVersion() {
+    const { a, b, c } = machines('a', 'b', 'c')
+    write(a!.claudeFile, 'x\n')
+    await turnOn(a!)
+    await turnOn(b!, true)
+    await turnOn(c!, true)
+    await b!.service.checkPeers()
+    await c!.service.checkPeers()
+    for (const machine of [b!, c!]) assert.equal(readFileSync(machine.claudeFile, 'utf8'), 'x\n')
+    return { a: a!, b: b!, c: c! }
+  }
+  async function settled(all: Machine[]) {
+    for (let round = 0; round < 2; round += 1) for (const machine of all) await machine.service.checkPeers()
+    for (const machine of all) {
+      assert.equal(readFileSync(machine.claudeFile, 'utf8'), 'x\n', machine.name)
+      assert.deepEqual(claudeOf(await machine.service.state()).incoming, [], machine.name)
+    }
+  }
+
+  // C takes A's edit while B sleeps; A then goes back to the first text.
+  // B, still on the first text, wakes with C's edit and A's revert both on offer.
+  {
+    const { a, b, c } = await threeOnOneVersion()
+    write(a.claudeFile, 'y\n')
+    await a.service.snapshot()
+    await c.service.checkPeers()
+    assert.equal(readFileSync(c.claudeFile, 'utf8'), 'y\n')
+    write(a.claudeFile, 'x\n')
+    await a.service.snapshot()
+    await b.service.checkPeers()
+    assert.equal(readFileSync(b.claudeFile, 'utf8'), 'x\n')
+    await settled([a, b, c])
+  }
+
+  // B takes A's edit; A goes back; C, which slept through both, has the first text again.
+  {
+    const { a, b, c } = await threeOnOneVersion()
+    write(a.claudeFile, 'y\n')
+    await a.service.snapshot()
+    await b.service.checkPeers()
+    write(a.claudeFile, 'x\n')
+    await a.service.snapshot()
+    await c.service.checkPeers()
+    await settled([c, b, a])
+  }
+})
+
+test('an offer and a later one of the same text from another machine still leave one to sync', async () => {
+  // `old` is still on the first version; `moved` changed it and went back.
+  const { old, moved, here } = machines('old', 'moved', 'here')
+  write(moved!.claudeFile, 'x\n')
+  await turnOn(moved!)
+  await turnOn(old!, true)
+  await old!.service.checkPeers()
+  write(moved!.claudeFile, 'y\n')
+  await moved!.service.snapshot()
+  write(moved!.claudeFile, 'x\n')
+  await moved!.service.snapshot()
+  write(here!.claudeFile, 'here\n')
+  await turnOn(here!)
+  await here!.service.checkPeers()
+  const incoming = claudeOf(await here!.service.state()).incoming
+  assert.equal(incoming.length, 1)
+  assert.equal(incoming[0]!.machineName, 'moved')
+  assert.equal(incoming[0]!.version.checksum, checksumOf('x\n'))
 })

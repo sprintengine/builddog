@@ -28,7 +28,15 @@ import {
   type InstructionsRuntime,
 } from './instruction-files'
 import { createAgentSyncStore, type AgentSyncRecord, type AgentSyncStore } from './sync-store'
-import { alignedVersion, checksumOf, keptVersion, nextVersion, relateVersions, takenVersion } from './sync-versions'
+import {
+  alignedVersion,
+  checksumOf,
+  descendsFrom,
+  keptVersion,
+  nextVersion,
+  relateVersions,
+  takenVersion,
+} from './sync-versions'
 
 // Sync of each agent runtime's global instructions file between a person's
 // paired machines (owner's design, step one).
@@ -140,8 +148,8 @@ function utf8Text(bytes: Uint8Array): string | null {
 
 /**
  * Where writing a path lands: the file a symbolic link points at, followed
- * link by link, even when that file is not there yet (a link into a dotfiles
- * folder that has not been cloned yet). A path that is not a link is itself.
+ * link by link, even when that file is not there yet. A path that is not a
+ * link is itself.
  */
 async function writeTarget(path: string): Promise<string> {
   try {
@@ -247,12 +255,11 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       if (relation === 'newer' || relation === 'conflict')
         found.push({ connectionId, machineName: machine, version, conflict: relation === 'conflict' })
     }
-    // Two machines offering the same text is one offer; a version another
-    // offer already descends from is not worth taking first.
-    return found.filter(
-      (offer, index) =>
-        found.findIndex((other) => other.version.checksum === offer.version.checksum) === index &&
-        !found.some((other) => other !== offer && other.version.lineage.some((past) => past.id === offer.version.id)),
+    // A version another offer already descends from is not worth taking
+    // first. Of what is left, two machines offering the same text is one offer.
+    const latest = found.filter((offer) => !found.some((other) => descendsFrom(other.version, offer.version)))
+    return latest.filter(
+      (offer, index) => latest.findIndex((other) => other.version.checksum === offer.version.checksum) === index,
     )
   }
 
@@ -267,6 +274,14 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   function notOffered(connectionId: string): Refused<'not_found'> {
     const machine = peerList().find((peer) => peer.id === connectionId)?.machineName
     return refuse('not_found', machine ? words.notOffered(machine) : words.unknownMachine)
+  }
+
+  async function isFolder(path: string): Promise<boolean> {
+    try {
+      return (await stat(path)).isDirectory()
+    } catch {
+      return false
+    }
   }
 
   async function exists(path: string): Promise<boolean> {
@@ -469,6 +484,9 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   /** Replace this machine's file whole, through a symbolic link to what it points at, keeping its mode. */
   async function writeInstructions(path: string, text: string): Promise<void> {
     const target = await writeTarget(path)
+    // A link into a folder that is not there (a dotfiles repository not
+    // cloned yet) is left alone: making the folder would stop the clone.
+    if (target !== path && !(await isFolder(dirname(target)))) throw new Error(words.linkFolderMissing(dirname(target)))
     await mkdir(dirname(target), { recursive: true })
     let mode: number | undefined
     try {

@@ -177,3 +177,27 @@ test('two machines with the same text record each other’s id, and what either 
   const [other] = chain(['other'])
   assert.equal(alignedVersion(onA!, other!), null)
 })
+
+test('a version that came after another of the same text is taken whole, not given a second name', () => {
+  const [x, y, xAgain] = chain(['x', 'y', 'x'])
+  // A machine still on the first version meets the revert: it takes the revert.
+  assert.deepEqual(alignedVersion(x!, xAgain!), xAgain)
+  // The machine with the revert meets the first version: nothing changes.
+  assert.equal(alignedVersion(xAgain!, x!), null)
+  // And the edit in between stays behind it, on every machine.
+  assert.equal(relateVersions(xAgain!, y!), 'older')
+})
+
+test('other names count toward no bound, and keep the versions before them', () => {
+  const [root] = chain(['same'])
+  let named = root!
+  for (let index = 0; index < AGENT_SYNC_MAX_LINEAGE; index += 1)
+    named = alignedVersion(named, nextVersion(null, sum('same'), 1)) ?? named
+  assert.equal(named.aliases.length, AGENT_SYNC_MAX_LINEAGE)
+  const after = chain(['one', 'two'], named)
+  assert.equal(after[1]!.lineage.length, 2)
+  assert.equal(after[1]!.lineage[1]!.id, named.id)
+  // A machine known by one of those names takes what followed as an update.
+  const other = { ...nextVersion(null, sum('same'), 1), id: named.aliases[0]! }
+  assert.equal(relateVersions(other, after[1]!), 'newer')
+})
