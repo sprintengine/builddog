@@ -2,6 +2,7 @@ import {
   BROWSER_MAX_OUTER_HTML,
   BROWSER_SELECTION_MAX_TEXT,
   type BrowserPageSelection,
+  type BrowserSelectionPlace,
   type BrowserPickTheme,
   type BrowserPickedElement,
 } from '../../../../../../shared/browser'
@@ -167,16 +168,22 @@ export function normalizePageSelection(input: unknown): BrowserPageSelection | n
   const raw = input as Record<string, unknown>
   const url = cappedString(raw.url, MAX_URL)
   const text = cappedString(raw.text, BROWSER_SELECTION_MAX_TEXT)?.trim()
+  const place = normalizeSelectionPlace(input)
+  if (!url || !text || !place) return null
+  return { url, title: cappedString(raw.title, MAX_TITLE) ?? '', text, ...place }
+}
+
+/** Where the page says its selection sits now, re-typed, or null when it is malformed. */
+export function normalizeSelectionPlace(input: unknown): BrowserSelectionPlace | null {
+  if (!input || typeof input !== 'object') return null
+  const raw = input as Record<string, unknown>
   const box = raw.rect as Record<string, unknown> | undefined
   const view = raw.viewport as Record<string, unknown> | undefined
   const finite = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < 1e7
-  if (!url || !text || !box || !view) return null
+  if (!box || !view) return null
   if (![box.left, box.top, box.right, box.bottom, view.width, view.height].every(finite)) return null
   return {
-    url,
-    title: cappedString(raw.title, MAX_TITLE) ?? '',
-    text,
     rect: {
       left: box.left as number,
       top: box.top as number,

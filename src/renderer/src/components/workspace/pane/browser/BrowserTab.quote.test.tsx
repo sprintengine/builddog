@@ -5,7 +5,11 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, test } from 'vitest'
 
-import { BROWSER_PICKED_CHANNEL, BROWSER_SELECTION_CHANNEL } from '../../../../../../shared/browser'
+import {
+  BROWSER_PICKED_CHANNEL,
+  BROWSER_SELECTION_CHANNEL,
+  BROWSER_SELECTION_MOVED_CHANNEL,
+} from '../../../../../../shared/browser'
 import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import type { SelectionAnchor, SelectionCitation } from '../../../panels/agentChat/quoteSelection'
 
@@ -223,4 +227,25 @@ test('a browser tab in a window of its own says when the hand-off failed, rather
   }
   assert.ok(sent.every((text) => text.startsWith('[Quote 1](sprintengine-quote:')))
   delete api.sendDiffToChat
+})
+
+test('a scroll moves the Quote button with the words, which keep what they were when they settled', async () => {
+  const { host, cited } = await mountTab()
+  await fromGuest(host, BROWSER_SELECTION_CHANNEL, {
+    url: 'http://localhost:5173/pricing',
+    title: 'Pricing',
+    text: 'Start your free trial',
+    rect: { left: 40, top: 100, right: 120, bottom: 140 },
+    viewport: { width: 400, height: 800 },
+  })
+  await fromGuest(host, BROWSER_SELECTION_MOVED_CHANNEL, { rect: { left: 'x' }, viewport: {} })
+  await fromGuest(host, BROWSER_SELECTION_MOVED_CHANNEL, {
+    rect: { left: 40, top: 200, right: 120, bottom: 240 },
+    viewport: { width: 400, height: 800 },
+  })
+  const toolbar = dom.window.document.querySelector('[data-quote-toolbar]')!
+  await act(async () => (toolbar.querySelector('button') as HTMLButtonElement).click())
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  assert.equal(cited[0]!.citation.quote, 'Start your free trial')
+  assert.deepEqual(cited[0]!.anchor, { left: 120, top: 150, right: 160, bottom: 170 })
 })

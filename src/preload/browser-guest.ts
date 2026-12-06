@@ -8,7 +8,9 @@ import {
   BROWSER_PICKED_CHANNEL,
   BROWSER_SELECTION_CHANNEL,
   BROWSER_SELECTION_MAX_TEXT,
+  BROWSER_SELECTION_MOVED_CHANNEL,
   type BrowserPageSelection,
+  type BrowserSelectionPlace,
   type BrowserPickTheme,
   type BrowserPickedElement,
 } from '../shared/browser'
@@ -236,6 +238,7 @@ let listening = false
 let selectionReported = false
 let pointerDown = false
 let selectionFrame = 0
+let moveFrame = 0
 
 function start(nextTheme: BrowserPickTheme): void {
   theme = nextTheme
@@ -266,29 +269,38 @@ function stop(): void {
   // The click that picked is not a selection settling.
   if (selectionFrame) cancelAnimationFrame(selectionFrame)
   selectionFrame = 0
+  if (moveFrame) cancelAnimationFrame(moveFrame)
+  moveFrame = 0
 }
 
 // ── Words selected on the page ──────────────────────────────────────────
 // Reported once the selection settles (the pointer is up, or a key moved it),
-// again on the next frame after anything scrolls so the host's Quote button
-// follows the words, and as null once there is none.
+// and as null once there is none. After anything scrolls, only where it sits
+// now is sent, on the next frame, so that the host's Quote button follows the
+// words: the host keeps the words from when the selection settled, and a
+// scroll reads neither them nor every line's box again.
+
+// The box from the first range's top-left to the last range's bottom-right:
+// two boxes, however many lines the selection runs over.
+function selectionBox(selection: Selection): BrowserPageSelection['rect'] {
+  const top = selection.getRangeAt(0).getBoundingClientRect()
+  const bottom = selection.getRangeAt(selection.rangeCount - 1).getBoundingClientRect()
+  return { left: top.left, top: top.top, right: bottom.right, bottom: bottom.bottom }
+}
+
+const viewportSize = () => ({ width: window.innerWidth, height: window.innerHeight })
 
 function readSelection(): BrowserPageSelection | null {
   const selection = document.getSelection()
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
   const text = selection.toString().trim()
   if (!text) return null
-  const rects = (range: Range) => Array.from(range.getClientRects()).filter((rect) => rect.width > 0 || rect.height > 0)
-  const first = selection.getRangeAt(0)
-  const last = selection.getRangeAt(selection.rangeCount - 1)
-  const top = rects(first)[0] ?? first.getBoundingClientRect()
-  const bottom = rects(last).at(-1) ?? last.getBoundingClientRect()
   return {
     url: location.href,
     title: document.title,
     text: text.slice(0, BROWSER_SELECTION_MAX_TEXT),
-    rect: { left: top.left, top: top.top, right: bottom.right, bottom: bottom.bottom },
-    viewport: { width: window.innerWidth, height: window.innerHeight },
+    rect: selectionBox(selection),
+    viewport: viewportSize(),
   }
 }
 
@@ -303,6 +315,15 @@ function reportSelection(): void {
 
 function scheduleSelection(): void {
   if (!selectionFrame) selectionFrame = requestAnimationFrame(reportSelection)
+}
+
+function reportMove(): void {
+  moveFrame = 0
+  if (!selectionReported || listening || pointerDown) return
+  const selection = document.getSelection()
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return forgetSelection()
+  const place: BrowserSelectionPlace = { rect: selectionBox(selection), viewport: viewportSize() }
+  ipcRenderer.sendToHost(BROWSER_SELECTION_MOVED_CHANNEL, place)
 }
 
 function forgetSelection(): void {
@@ -331,7 +352,7 @@ document.addEventListener('selectionchange', scheduleSelection)
 document.addEventListener(
   'scroll',
   () => {
-    if (selectionReported) scheduleSelection()
+    if (selectionReported && !moveFrame) moveFrame = requestAnimationFrame(reportMove)
   },
   true,
 )

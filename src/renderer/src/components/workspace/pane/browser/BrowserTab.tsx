@@ -7,6 +7,7 @@ import {
   BROWSER_PICK_STOP_CHANNEL,
   BROWSER_PICKED_CHANNEL,
   BROWSER_SELECTION_CHANNEL,
+  BROWSER_SELECTION_MOVED_CHANNEL,
   BROWSER_WEBPREFERENCES,
   type BrowserConfig,
   type BrowserHostKey,
@@ -46,6 +47,7 @@ import {
   buildBrowserElementBlock,
   guestBoxOnScreen,
   normalizePageSelection,
+  normalizeSelectionPlace,
   normalizePickedElement,
   pageQuoteOfElement,
   pageQuoteOfSelection,
@@ -567,6 +569,10 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
       } else if (message.channel === BROWSER_SELECTION_CHANNEL) {
         // The page's word too: re-typed and capped before it is offered.
         setPageSelection(normalizePageSelection(message.args[0]))
+      } else if (message.channel === BROWSER_SELECTION_MOVED_CHANNEL) {
+        // A scroll moved the words: the same selection, somewhere else.
+        const place = normalizeSelectionPlace(message.args[0])
+        if (place) setPageSelection((current) => (current ? { ...current, ...place } : current))
       }
     }
     element.addEventListener('ipc-message', onMessage)
