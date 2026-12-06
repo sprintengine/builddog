@@ -1,4 +1,4 @@
-// `sprintengine-extension release-entry <dir>`: the release a catalogue lists
+// `builddog-extension release-entry <dir>`: the release a catalogue lists
 // for the committed HEAD of the repository holding an extension's folder.
 // The folder is written out from the commit's own blobs and hashed exactly as
 // Studio does at install (git-source.ts), so the entry's `contentHash` is the

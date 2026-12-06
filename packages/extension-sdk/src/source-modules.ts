@@ -3,7 +3,7 @@
 // gathered into the one document its frame is drawn from.
 //
 // Reached through the `@builddog/extension-sdk/source` subpath. Studio
-// builds frames with it, and `sprintengine-extension check` checks surfaces
+// builds frames with it, and `builddog-extension check` checks surfaces
 // with it, so what an author checks and what Studio draws cannot disagree.
 //
 // - `.ts`, `.mts`, `.tsx` and `.jsx` load as written. Types and JSX are

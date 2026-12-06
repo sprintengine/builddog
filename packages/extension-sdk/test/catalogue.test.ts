@@ -1,7 +1,7 @@
 // The catalogue format: strict validation (what a catalogue's own checks
 // run), tolerant reading (what Studio runs on a catalogue it fetched), the
 // kill list, release entries against manifests, publishers from git URLs, and
-// `sprintengine-extension release-entry` over a local git repository.
+// `builddog-extension release-entry` over a local git repository.
 
 import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'

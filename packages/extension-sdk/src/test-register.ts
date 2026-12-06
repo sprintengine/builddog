@@ -1,4 +1,4 @@
-// What `sprintengine-extension test` preloads (`node --import`) into the test
+// What `builddog-extension test` preloads (`node --import`) into the test
 // runner: TypeScript under the project loads as written, as Studio loads an
 // extension's (source-hooks.ts), and `.tsx` and `.jsx` load with their types
 // and JSX removed as Studio removes them from a surface's (source-jsx-hooks.ts:

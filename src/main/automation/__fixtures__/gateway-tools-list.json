@@ -150,7 +150,7 @@
     },
     {
       "name": "visual.extension_shot",
-      "sha256": "e6f4d58d3f60b36cc067d22ed90f0002423645edd5000da08b2613420ca64029"
+      "sha256": "71a4b75539c61564af1d357552dd0ab3369d1a91c84767b6cbefe60d2d60538d"
     },
     {
       "name": "conversation.create",
@@ -406,11 +406,11 @@
     },
     {
       "name": "extension.create",
-      "sha256": "d367e2931a8212a66724ee1ed82584aeb8eb008bfa25e9436e81324c29d4badc"
+      "sha256": "19e19a2f36a5febd9907f9ef18b443f38354fb8a1b4c05a1ce505d686cfc0966"
     },
     {
       "name": "extension.guide",
-      "sha256": "a55bbf76801d12f0673bf4cab5c69628b1de13e863bcb2f7b7f796f52b5b587c"
+      "sha256": "c00ffa7b6058fcad6482f7048542a9c25e6287eae35e0e0f61e96e81f53154bb"
     },
     {
       "name": "extension.dev.load",
@@ -648,7 +648,7 @@
     },
     {
       "name": "visual.extension_shot",
-      "sha256": "e6f4d58d3f60b36cc067d22ed90f0002423645edd5000da08b2613420ca64029"
+      "sha256": "71a4b75539c61564af1d357552dd0ab3369d1a91c84767b6cbefe60d2d60538d"
     },
     {
       "name": "conversation.create",
@@ -904,11 +904,11 @@
     },
     {
       "name": "extension.create",
-      "sha256": "d367e2931a8212a66724ee1ed82584aeb8eb008bfa25e9436e81324c29d4badc"
+      "sha256": "19e19a2f36a5febd9907f9ef18b443f38354fb8a1b4c05a1ce505d686cfc0966"
     },
     {
       "name": "extension.guide",
-      "sha256": "a55bbf76801d12f0673bf4cab5c69628b1de13e863bcb2f7b7f796f52b5b587c"
+      "sha256": "c00ffa7b6058fcad6482f7048542a9c25e6287eae35e0e0f61e96e81f53154bb"
     },
     {
       "name": "extension.dev.load",

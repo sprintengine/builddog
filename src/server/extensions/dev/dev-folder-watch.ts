@@ -11,7 +11,7 @@ import { isDevelopmentSkippedPath } from '../../../../packages/extension-sdk/src
 // each folder that is not left out is watched on its own, and a new one is
 // followed as it appears. A burst of saves is one change after a short quiet. A folder that cannot be
 // watched (gone, or a network share) is read again by
-// `sprintengine-extension dev load`, which reads a registered folder again.
+// `builddog-extension dev load`, which reads a registered folder again.
 
 export type DevFolderWatch = {
   /** Watch exactly these folders now: new ones are followed, gone ones let go. */

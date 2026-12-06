@@ -1,6 +1,6 @@
 // extension.json: what an extension is, what it adds to Studio, and the most
 // authority it needs. One strict validator, used by the app, the
-// `sprintengine-extension` CLI and the templates, so an author and Studio
+// `builddog-extension` CLI and the templates, so an author and Studio
 // cannot disagree about a manifest.
 //
 // The field table below is the single description of the format: the
@@ -52,7 +52,7 @@ export { EXTENSION_TIERS, type ExtensionTier, type ManifestIssue } from './manif
 /** The manifest's file name, at the extension's root. */
 export const EXTENSION_MANIFEST_FILENAME = 'extension.json'
 
-/** The detached signature `sprintengine-extension sign` writes beside the manifest. */
+/** The detached signature `builddog-extension sign` writes beside the manifest. */
 export const EXTENSION_SIGNATURE_FILENAME = 'extension.sig'
 
 /** The first Studio that reads extension.json. */

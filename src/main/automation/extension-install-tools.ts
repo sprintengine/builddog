@@ -15,7 +15,7 @@ import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import type { ExtensionDevBackend } from './extension-dev-tools'
 
 // Installing, updating and opening a published extension from outside the
-// window, as tools on the Studio's gateway: what `sprintengine-extension
+// window, as tools on the Studio's gateway: what `builddog-extension
 // install`, `update` and `open` call over the local socket, and what an agent
 // with Studio's tools calls itself.
 //

@@ -4,7 +4,7 @@ import { parseComponentTree } from '../../../packages/extension-sdk/src/componen
 import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces as
-// Studio draws it, for its author and their agent (`sprintengine-extension
+// Studio draws it, for its author and their agent (`builddog-extension
 // shot`, `dev watch --shot`). The tool is here, apart from the hidden window
 // that draws it (extension-frames/extension-shot.ts), so the tools agents see
 // can be listed without Electron.
@@ -69,7 +69,7 @@ export function createExtensionShotTool(
         tree: {
           type: 'object',
           description:
-            'For a components panel: a tree it drew in a scenario, rendered by `sprintengine-extension shot --scenario` ' +
+            'For a components panel: a tree it drew in a scenario, rendered by `builddog-extension shot --scenario` ' +
             'on this machine. Checked as the window checks one and drawn instead of running the panel.',
         },
         scenario: { type: 'string', maxLength: 200, description: 'The scenario `tree` was drawn in.' },

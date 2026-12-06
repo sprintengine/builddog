@@ -4,7 +4,7 @@ import { isAbsolute, join, sep } from 'node:path'
 
 // The development folders the owner registered on this server: extensions
 // Studio loads straight from where they are, with no install copy, and reads
-// again on every save (`sprintengine-extension dev load`, or Settings ▸
+// again on every save (`builddog-extension dev load`, or Settings ▸
 // Extensions ▸ Development folders). They load after the installed
 // extensions, in the order they were registered; one whose key an installed
 // extension has takes its place while it is registered, and needs its own

@@ -21,7 +21,7 @@ and the kill list are read over HTTPS from BuildDog's catalogue repository.
 1. Commit the extension's folder (`extension.json` and every file it ships)
    in a public git repository. One repository can hold many extensions, each in
    a folder of its own.
-2. Run `npx sprintengine-extension release-entry <folder>`. It writes the
+2. Run `npx builddog-extension release-entry <folder>`. It writes the
    folder out from the committed HEAD exactly as BuildDog installs it, and prints
    the release entry: the commit, the content hash BuildDog checks, the tier, the
    BuildDog it needs, its permissions and its contributions. It also prints the
@@ -159,7 +159,7 @@ added asks first.
 | `extensions[].releases` | object[] (at most 32) | yes | 0.13.0 | Installable releases, newest first, at most 32. BuildDog installs the first whose `minimumStudio` it meets, so keep older releases listed when one raises `engines.studio`. |
 | `extensions[].releases[].version` | string | yes | 0.13.0 | The manifest’s `version` for this release. |
 | `extensions[].releases[].commit` | string | yes | 0.13.0 | The full commit BuildDog checks out for this release. A listed version keeps its commit: a tag moved later never replaces it. |
-| `extensions[].releases[].contentHash` | string | yes | 0.13.0 | The content identity of the extension’s installed files, as BuildDog computes it at install (`sprintengine-extension release-entry` prints it). BuildDog refuses bytes that differ. |
+| `extensions[].releases[].contentHash` | string | yes | 0.13.0 | The content identity of the extension’s installed files, as BuildDog computes it at install (`builddog-extension release-entry` prints it). BuildDog refuses bytes that differ. |
 | `extensions[].releases[].tier` | `content` \| `declarative` \| `ui` \| `worker` | yes | 0.13.0 | The manifest’s `tier`. |
 | `extensions[].releases[].minimumStudio` | string | yes | 0.13.0 | The manifest’s `engines.studio` without `>=`. An older BuildDog lists the extension but does not install this release. |
 | `extensions[].releases[].permissions` | `workspace:read` \| `workspace:operate` \| `conversation:read` \| `backlog:read` \| `backlog:operate` \| `providers:read` \| `usage:read` \| `workspace-files:read` \| `workspace-files:write` \| `storage:own` \| `settings:own` \| `secrets:own` \| `notifications:show` \| `conversation:own` \| `conversation:bypass` \| `chat:draft` \| `schedules:own` \| `agents:generate` \| `agents:companion` \| `github:api` \| `tools:contribute` \| `terminals:send` \| `terminals:read`[] (at most 23) | yes | 0.13.0 | Every permission the release asks for. BuildDog refuses an install whose manifest asks for different ones. |
@@ -216,6 +216,6 @@ added asks first.
 | `releases[].id` | string | yes | 0.13.0 | The install key. |
 | `releases[].version` | string | yes | 0.13.0 | The version. |
 | `releases[].commit` | string | yes | 0.13.0 | The full commit BuildDog checks out for this release. A listed version keeps its commit: a tag moved later never replaces it. |
-| `releases[].contentHash` | string | yes | 0.13.0 | The content identity of the extension’s installed files, as BuildDog computes it at install (`sprintengine-extension release-entry` prints it). BuildDog refuses bytes that differ. |
+| `releases[].contentHash` | string | yes | 0.13.0 | The content identity of the extension’s installed files, as BuildDog computes it at install (`builddog-extension release-entry` prints it). BuildDog refuses bytes that differ. |
 
 <!-- generated:extension-catalogue-reference:end -->

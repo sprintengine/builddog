@@ -1,4 +1,4 @@
-// `sprintengine-extension check`'s child: loads an extension's worker the way
+// `builddog-extension check`'s child: loads an extension's worker the way
 // Studio's worker process does (TypeScript as written, source-hooks.ts),
 // activates it against the SDK's fake host with the manifest's permissions,
 // and prints one JSON line: what it registered, or where it failed. It runs

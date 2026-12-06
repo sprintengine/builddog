@@ -1,4 +1,4 @@
-// What `sprintengine-extension install <source>` (and the `extension.install`
+// What `builddog-extension install <source>` (and the `extension.install`
 // tool) may name, read into what Studio installs from: a catalogue's entry by
 // its install key, or a git repository at a ref, optionally a folder in it.
 //

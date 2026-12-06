@@ -5,7 +5,7 @@ import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extens
 import type { InstalledModule } from './user-module-registry'
 import type { ExtensionInvoker } from '../module-host/extension-invocation'
 
-// What Studio says in an extension's own log (`sprintengine-extension dev
+// What Studio says in an extension's own log (`builddog-extension dev
 // logs <key>`) about the Studio actions it declares it `replaces`. The window
 // decides, when the person fires an action, which extension runs in its
 // place; but the window cannot write to an extension's log, so the two

@@ -1,5 +1,5 @@
 // What happened to each extension lately, one numbered event at a time, for
-// `sprintengine-extension dev watch` to follow (`extension.dev.events`): the
+// `builddog-extension dev watch` to follow (`extension.dev.events`): the
 // lines its worker and its frames printed, each reload, each change of
 // status, and an edit that asks for new access. Kept in memory per server,
 // the newest few hundred per extension; the worker's log file keeps more.

@@ -53,7 +53,7 @@ function approvalRequired(answer: LoadAnswer, inspectLine: string): CliError {
     },
     [
       `BuildDog's window asks the person to approve it now (also Settings > Extensions). What it asks for: ${inspectLine}.`,
-      'sprintengine-extension dev watch waits for the approval and goes on by itself.',
+      'builddog-extension dev watch waits for the approval and goes on by itself.',
     ],
   )
 }
@@ -91,7 +91,7 @@ async function moduleIdOf(studio: StudioTools, target: string): Promise<string> 
   if (found?.moduleId) return found.moduleId
   if (found) throw new CliError('extension_invalid', found.error ?? `${folder} holds no extension BuildDog loads.`)
   throw new CliError('not_found', `${folder} is not a development folder loaded in BuildDog.`, undefined, [
-    `sprintengine-extension dev load ${folder}`,
+    `builddog-extension dev load ${folder}`,
   ])
 }
 
@@ -100,10 +100,10 @@ export async function devLoad(output: Output, dir: string, options: { dataDir?: 
   validateExtensionFolder(path)
   const answer = await withStudio(options.dataDir, (studio) => studio.call('extension.dev.load', { path }))
   const loaded = answer as unknown as LoadAnswer
-  if (loaded.approval.state === 'pending') throw approvalRequired(loaded, `sprintengine-extension inspect ${dir}`)
+  if (loaded.approval.state === 'pending') throw approvalRequired(loaded, `builddog-extension inspect ${dir}`)
   output.done(loaded as unknown as Record<string, unknown>, [
     `${loaded.added ? 'Loaded' : 'Reloaded'} ${loaded.moduleId} from ${loaded.path} (${loaded.approval.state}).`,
-    'BuildDog reads it again on every save. `sprintengine-extension dev watch` follows what happens to it.',
+    'BuildDog reads it again on every save. `builddog-extension dev watch` follows what happens to it.',
   ])
 }
 
@@ -124,7 +124,7 @@ export async function devReload(output: Output, target: string | undefined, opti
           'not_found',
           `${target} is not a development folder loaded in BuildDog.`,
           undefined,
-          byKey ? undefined : [`sprintengine-extension dev load ${target}`],
+          byKey ? undefined : [`builddog-extension dev load ${target}`],
         )
       paths = [found.path]
     }

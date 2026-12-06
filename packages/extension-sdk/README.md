@@ -18,7 +18,7 @@ validator (`validateExtensionManifest`), the JSON Schema
 (`@builddog/extension-sdk/extension.schema.json`), a few small pure values
 (`EXTENSION_PERMISSIONS`, `EXTENSION_HOST_SERVICES`, `EXTENSION_MANIFEST_SINCE`,
 `createServiceToken`, the `get*Service` helpers), signing
-(`@builddog/extension-sdk/signing`), the `sprintengine-extension` CLI, the
+(`@builddog/extension-sdk/signing`), the `builddog-extension` CLI, the
 starter templates, the extension guide for agents (`guide/`,
 `@builddog/extension-sdk/guide`), and fake hosts for testing
 (`@builddog/extension-sdk/testing`). It has no runtime dependency on
@@ -28,7 +28,7 @@ alone. Node 22.15 or newer.
 ## Quick start
 
 ```sh
-npx -p @builddog/extension-sdk sprintengine-extension init my-extension --template panel
+npx -p @builddog/extension-sdk builddog-extension init my-extension --template panel
 cd my-extension
 npm install
 npm run dev          # load extension/ into BuildDog; it reloads on every save
@@ -56,7 +56,7 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 | `hook-guard` | A worker hooking agents' tool calls: refuses one that matches a rule, and logs each that finishes | `worker` |
 
 Templates combine. `--with` adds parts on top of the one you start from, and
-`sprintengine-extension add <part>...` adds them to a project you already have:
+`builddog-extension add <part>...` adds them to a project you already have:
 
 | Part | What it adds |
 | --- | --- |
@@ -111,9 +111,9 @@ scripts/                  check-toolchain.mjs
 IDEA.md                   the brief
 ```
 
-The scripts: `typecheck`, `test` (`sprintengine-extension test`), `validate`,
-`check` (typecheck, test, then `sprintengine-extension check extension`), `dev`
-(`sprintengine-extension dev watch extension --check --shot …`: BuildDog loads
+The scripts: `typecheck`, `test` (`builddog-extension test`), `validate`,
+`check` (typecheck, test, then `builddog-extension check extension`), `dev`
+(`builddog-extension dev watch extension --check --shot …`: BuildDog loads
 the folder where it is and again on every save), `pack` and `keygen`. BuildDog
 transpiles TypeScript and JSX as it reads them; a surface imports only its own
 files by relative paths (guide topic `dev-loop`).
@@ -268,7 +268,7 @@ const html = await renderToHtml(createElement(Notes, { studio }))
 
 A scaffolded project's tests are TypeScript: `npm test` runs every
 `*.test.ts` with `node --test`, TypeScript loaded as written, as BuildDog loads
-it. `sprintengine-extension check` validates extension.json, builds each
+it. `builddog-extension check` validates extension.json, builds each
 surface's modules and checks its `mount` export, and activates the worker
 against the fake main host, saying where anything fails at its file and line.
 
@@ -944,10 +944,10 @@ nothing of BuildDog's. The guide's `styling` topic has the details.
 ## Signing and packaging
 
 ```sh
-npx sprintengine-extension keygen --out ~/.builddog/keys/my-extension.key   # once; keep it out of the project
-npx sprintengine-extension sign extension --key ~/.builddog/keys/my-extension.key
-npx sprintengine-extension verify extension
-npx sprintengine-extension pack extension --out packed/my-extension
+npx builddog-extension keygen --out ~/.builddog/keys/my-extension.key   # once; keep it out of the project
+npx builddog-extension sign extension --key ~/.builddog/keys/my-extension.key
+npx builddog-extension verify extension
+npx builddog-extension pack extension --out packed/my-extension
 ```
 
 A path in `~/.builddog` goes to `~/.sprintengine` while only that folder

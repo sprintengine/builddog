@@ -157,7 +157,7 @@ const RELEASE_NODE: ObjectNode = {
     ),
     contentHash: field(
       { kind: 'string', max: 64, pattern: SHA256_RE, patternMessage: 'must be a lowercase SHA-256 hex digest.' },
-      'The content identity of the extension’s installed files, as BuildDog computes it at install (`sprintengine-extension release-entry` prints it). BuildDog refuses bytes that differ.',
+      'The content identity of the extension’s installed files, as BuildDog computes it at install (`builddog-extension release-entry` prints it). BuildDog refuses bytes that differ.',
       { required: true },
     ),
     tier: field({ kind: 'string', max: 16, enum: EXTENSION_TIERS }, 'The manifest’s `tier`.', {

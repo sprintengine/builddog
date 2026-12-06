@@ -55,7 +55,7 @@ export async function installExtension(
     if (error instanceof CliError && error.code === 'already_installed') {
       const key = read.source.kind === 'catalogue' ? read.source.key : '<key>'
       throw new CliError(error.code, error.message, error.data, [
-        `sprintengine-extension update ${key} installs the newer release its catalogue lists.`,
+        `builddog-extension update ${key} installs the newer release its catalogue lists.`,
         `To install it again from another source, the person removes it in BuildDog's Settings > Extensions first.`,
       ])
     }
@@ -65,7 +65,7 @@ export async function installExtension(
         error.code,
         error.message,
         error.data,
-        choices.map((choice) => `sprintengine-extension install ${source} --catalogue ${choice}`),
+        choices.map((choice) => `builddog-extension install ${source} --catalogue ${choice}`),
       )
     }
     throw error
@@ -79,7 +79,7 @@ export async function installExtension(
       { moduleId, ...(approval.growth?.length ? { growth: approval.growth } : {}) },
       [
         `BuildDog's window asks the person to approve it now (also Settings > Extensions).`,
-        `sprintengine-extension list shows it once it is approved.`,
+        `builddog-extension list shows it once it is approved.`,
       ],
     )
   output.done(answer, [

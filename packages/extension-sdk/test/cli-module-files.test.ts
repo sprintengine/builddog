@@ -1,4 +1,4 @@
-// `sprintengine-extension sign` records the digest of every file an extension
+// `builddog-extension sign` records the digest of every file an extension
 // ships in extension.sig, extension.json included, and `verify` and `pack`
 // hold the folder to them. Run as a real subprocess (bundled from source with
 // esbuild, as cli-roundtrip.test.ts does), then read back through the SDK's
@@ -30,7 +30,7 @@ let fixtureCount = 0
 
 beforeAll(() => {
   workDir = mkdtempSync(join(tmpdir(), 'sprintengine-cli-module-files-'))
-  cliBundle = join(workDir, 'sprintengine-extension.cjs')
+  cliBundle = join(workDir, 'builddog-extension.cjs')
   buildSync({
     entryPoints: [join(process.cwd(), 'packages/extension-sdk/src/cli.ts')],
     bundle: true,

@@ -1,4 +1,4 @@
-// JSX as written, in Node: what `sprintengine-extension test` and `check`
+// JSX as written, in Node: what `builddog-extension test` and `check`
 // install after the TypeScript hooks (source-hooks.ts), so an extension's
 // `.tsx` and `.jsx` load as Studio loads a surface's (source-modules.ts):
 // types and JSX removed, every line kept.

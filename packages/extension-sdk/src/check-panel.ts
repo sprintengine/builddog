@@ -1,4 +1,4 @@
-// `sprintengine-extension check`'s child for components panels: loads each
+// `builddog-extension check`'s child for components panels: loads each
 // panel's module as Studio loads it (TypeScript and JSX as written, the JSX
 // compiled for the components module), mounts the worker first when there is
 // one, and renders the panel against the SDK's fake Studio once per scenario

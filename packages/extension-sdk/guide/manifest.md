@@ -5,11 +5,11 @@ BuildDog, and the most authority it needs. Every path in it is relative to the
 folder that holds it, `extension/`, which is the folder BuildDog loads as a
 development folder and the folder you pack.
 
-One validator reads it, the same one in BuildDog, the `sprintengine-extension`
+One validator reads it, the same one in BuildDog, the `builddog-extension`
 CLI and the project's scripts: `validateExtensionManifest(raw, { authoring })`
 from `@builddog/extension-sdk`. It is strict. A key it does not know is
 refused, at every level, so nothing reaches the install review that BuildDog
-does not read. `npx sprintengine-extension validate extension` (`npm run
+does not read. `npx builddog-extension validate extension` (`npm run
 validate`) runs it the way an author should (`authoring: true`), and checks
 the files it names too.
 
@@ -251,7 +251,7 @@ topic).
 ## Signing
 
 A signature is a file beside the manifest, `extension/extension.sig`, written
-by `sprintengine-extension sign`. It holds the sha256 of every file in the
+by `builddog-extension sign`. It holds the sha256 of every file in the
 folder (extension.json included, extension.sig left out), the signer's public
 key and an ed25519 signature over those digests. The `publishing` topic has the
 rest.

@@ -402,7 +402,7 @@ function vitestConfig(componentFiles: string[]): string {
     find: `^${name.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&')}$`,
     replacement: file,
   }))
-  return `// Written by \`sprintengine-extension test\`. Do not edit.
+  return `// Written by \`builddog-extension test\`. Do not edit.
 import { transpileExtensionSource } from ${sourceModules}
 
 const SOURCE = /\\.(?:ts|tsx|mts|jsx)$/

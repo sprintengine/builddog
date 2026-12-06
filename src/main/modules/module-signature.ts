@@ -2,7 +2,7 @@
 //
 // The pure sign/verify logic and the walk that digests an extension's folder
 // live in the published SDK (packages/extension-sdk/src/signing.ts) so the app
-// and the `sprintengine-extension` CLI can never disagree about what a valid
+// and the `builddog-extension` CLI can never disagree about what a valid
 // signature is or which files an extension ships; this module re-exports them
 // and adds the app's policy on top. For an extension, a signature is a badge
 // (`verified` by a publisher key Studio trusts); what lets it run is the

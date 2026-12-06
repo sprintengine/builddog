@@ -268,7 +268,7 @@ test('a folder carrying .git or node_modules is refused with a pointer to pack',
     })
     const install = await installModuleFolder(src, join(dir, 'extensions'), EMPTY_TRUST)
     assert.equal(install.ok, false)
-    if (!install.ok) assert.match(install.message, /sprintengine-extension pack/)
+    if (!install.ok) assert.match(install.message, /builddog-extension pack/)
   })
 })
 

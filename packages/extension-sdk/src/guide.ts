@@ -30,7 +30,7 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   {
     id: 'dev-loop',
     summary:
-      'The sprintengine-extension commands (validate, inspect, test, check, dev load/watch/…, shot): every flag, the --json answers, the watch events, error and exit codes.',
+      'The builddog-extension commands (validate, inspect, test, check, dev load/watch/…, shot): every flag, the --json answers, the watch events, error and exit codes.',
   },
   {
     id: 'surfaces',

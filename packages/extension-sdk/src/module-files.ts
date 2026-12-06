@@ -1,4 +1,4 @@
-// Digests of an extension's own files: what `sprintengine-extension sign`
+// Digests of an extension's own files: what `builddog-extension sign`
 // records in `extension.sig`, the content identity Studio binds a trust grant
 // to, and what it checks again before it loads or serves the extension's code.
 //
@@ -33,7 +33,7 @@ import {
  * - `installed` (the default): every file in the folder. node_modules, .git and
  *   key files are refused, because pack never ships them — a folder that has
  *   one is a source tree, not a module.
- * - `pack`: the folder as `sprintengine-extension pack` will copy it, with those
+ * - `pack`: the folder as `builddog-extension pack` will copy it, with those
  *   paths left out. What `sign` records, so a module can be signed in its
  *   source tree and still match once packed.
  * - `development`: a development folder, the author's working copy, which

@@ -9,7 +9,7 @@ needs. Draw your own page (a panel without `ui`, the `styling` topic) only for
 what the catalogue cannot draw: a canvas, a chart, a custom widget.
 
 Start from the template: `extension.create` with `template: "components"`, or
-`npx sprintengine-extension init my-panel --template components`. It makes a
+`npx builddog-extension init my-panel --template components`. It makes a
 checklist panel with its tests and check scenarios. The SDK's
 `examples/components-sample/` folder has three more: a counter, a form, and a
 table with a tree.
@@ -240,7 +240,7 @@ components belong to a runtime BuildDog never started.
 BuildDog does, in Node with no window: the panel's own module on the real
 components runtime, against the SDK's fake BuildDog (which refuses what BuildDog
 refuses), each render checked as BuildDog checks it. `npm test`
-(`sprintengine-extension test`) runs `test/*.test.ts` and `.tsx` with `node
+(`builddog-extension test`) runs `test/*.test.ts` and `.tsx` with `node
 --test`, or the project's own Vitest, the panel's JSX compiled as BuildDog
 compiles it and the components module and the testing kit the SDK's own
 copies, so the panel and the test share one runtime. Import `test` and
@@ -293,7 +293,7 @@ and the test kit does not apply it.
 
 ## Check scenarios
 
-`sprintengine-extension check` (and `npm run check`, and `npm run dev`'s
+`builddog-extension check` (and `npm run check`, and `npm run dev`'s
 `--check` after every save) renders each components panel against the fake
 BuildDog: once against an empty BuildDog, or once per scenario when the entry has
 a `<entry-stem>.check.ts` beside it (`src/panel.check.ts` for
@@ -327,7 +327,7 @@ entry, scenarios?, results: [{ name, summary, errors, warnings, refusals, tree
 
 ## Shots
 
-`sprintengine-extension shot` (and `npm run dev`'s `--shot`) draws a
+`builddog-extension shot` (and `npm run dev`'s `--shot`) draws a
 components panel's tree with BuildDog's own renderer, as the window draws it, in
 the theme asked for: open the PNG to see the panel. Its host calls are
 answered by BuildDog. `shot <dir> --scenario <name>` pictures the panel in one

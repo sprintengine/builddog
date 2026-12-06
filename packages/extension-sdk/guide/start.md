@@ -28,9 +28,15 @@ method and what the types do not say. BuildDog serves it to agents with the
 `extension.guide` tool, one topic at a time; the same files are in
 `node_modules/@builddog/extension-sdk/guide/`.
 
+A project made before the SDK took the BuildDog name depends on
+`@sprintengine/extension-sdk`, and its CLI is `sprintengine-extension`. Run
+that name in such a project, or move it to `@builddog/extension-sdk`: change
+the dependency and its imports, and run `npm install`. BuildDog loads an
+extension that imports either name.
+
 ## The project
 
-`extension.create` (or `npx sprintengine-extension init`) makes a project like
+`extension.create` (or `npx builddog-extension init`) makes a project like
 this:
 
 ```
@@ -60,7 +66,7 @@ Every `entry` and `main` in extension.json names a source file under
 4. Pick the smallest surface and the lowest tier that do the job (the
    `surfaces` topic) and change the template toward it. Delete what the idea
    does not need. A part the template lacks is one command:
-   `npx sprintengine-extension add main|mcp|settings|door` adds its files and
+   `npx builddog-extension add main|mcp|settings|door` adds its files and
    test, merges its contributions and permissions into extension.json, raises
    `tier` when it needs to, and wires it in. For a panel, choose
    `"ui": "components"` (the `components` topic): BuildDog draws it with its
@@ -72,7 +78,7 @@ Every `entry` and `main` in extension.json names a source file under
 ## The loop
 
 ```sh
-npm run dev     # sprintengine-extension dev watch extension --check --shot extension/.sprintengine/shots
+npm run dev     # builddog-extension dev watch extension --check --shot extension/.sprintengine/shots
 ```
 
 `npm run dev` registers `extension/` with the BuildDog running on this machine as
@@ -112,7 +118,7 @@ whether it is approved, and why it is not running when it is not. Say what the
 person should click and what they should see: the PNG shows you a surface, but
 only they can try it in BuildDog's window.
 
-Without `npm run dev`: `npx sprintengine-extension dev load extension` once
+Without `npm run dev`: `npx builddog-extension dev load extension` once
 does the same registration, and the folder stays loaded (and reloads on save)
 until `dev unload`.
 
@@ -149,7 +155,7 @@ lists each code and what to do about it.
 the permissions every call needs (from the same table BuildDog's gate reads),
 storage's key and size limits, chat ownership, and the MCP tools extension.json
 declares. Write tests in `test/*.test.ts` with `node:test`; `npm test`
-(`sprintengine-extension test`) runs them with `node --test`, loading
+(`builddog-extension test`) runs them with `node --test`, loading
 TypeScript the way BuildDog loads the extension:
 
 ```ts
@@ -204,7 +210,7 @@ declared MCP tool must be among them.
 
 | Topic | Read it when |
 | --- | --- |
-| `dev-loop` | The `sprintengine-extension` commands: every flag, the `--json` answers, events, error and exit codes |
+| `dev-loop` | The `builddog-extension` commands: every flag, the `--json` answers, events, error and exit codes |
 | `surfaces` | Choosing what the extension adds to BuildDog, its tier, and which API does it |
 | `components` | A panel drawn with BuildDog's own controls (`"ui": "components"`): atoms, testing with `mountPanel`, check scenarios, the catalogue |
 | `manifest` | Writing `extension/extension.json` |

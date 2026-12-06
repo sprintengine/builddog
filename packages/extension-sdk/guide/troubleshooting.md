@@ -1,17 +1,17 @@
 # Troubleshooting
 
-Start with `npm run check` and `npx sprintengine-extension validate extension
+Start with `npm run check` and `npx builddog-extension validate extension
 --json`: most problems show up there first, with the validator BuildDog itself
 runs, each at its path in extension.json or at a file and line. With `npm run
 dev` running, read its `check`, `log` and `status` lines (the `dev-loop`
-topic); `npx sprintengine-extension dev logs extension` prints what BuildDog
+topic); `npx builddog-extension dev logs extension` prints what BuildDog
 kept of them.
 
 ## BuildDog does not load the extension
 
 | Check | Fix |
 | --- | --- |
-| Is the folder registered? `npx sprintengine-extension dev list` | `npm run dev`, or `npx sprintengine-extension dev load extension` |
+| Is the folder registered? `npx builddog-extension dev list` | `npm run dev`, or `npx builddog-extension dev load extension` |
 | `dev` fails `studio_unavailable` | Start BuildDog on this machine; for another profile, pass `--data-dir <its data folder>` |
 | `dev` fails `extension_invalid` | `data.issues` names each problem; `validate` prints the same |
 | `dev list` shows the folder with an `error` | Its extension.json does not load; or another development folder already holds that id: remove one of them |
@@ -81,6 +81,7 @@ kept of them.
 | `check`: a surface "must export mount" | Export `mount(root, studio)` from the entry, by that name |
 | `check`: the worker did not activate | The error is at its file and line; `activate` must finish within the check's 15 seconds |
 | `check`: a method, tool or hook is missing from what the worker registered | Register a command's method with `registerMethods` (access `operate`, the command's id), a declared tool with `registerMcpTools`, a hook with `registerHooks` |
+| `npx builddog-extension` is not found, or offers to install a package | The project's SDK is older than the BuildDog name: run `npx sprintengine-extension`, or move the project to `@builddog/extension-sdk` (the `start` topic). Never let npx install a package of that name from the registry |
 | `test`: `not_found` | No `*.test.ts` (or `.mts`, `.js`, `.mjs`) outside `node_modules`, `dist` and dotted folders |
 | `shot`: `shot_failed` | It needs the desktop app running; a surface that never calls `ready()` is pictured after eight seconds with `settled: false` |
 

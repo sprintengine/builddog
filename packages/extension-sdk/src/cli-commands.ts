@@ -294,7 +294,7 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
     default:
       throw new CliError(
         'invalid_argument',
-        'dev takes load, reload, watch, unload, list, logs, request, hook or emit. Run sprintengine-extension --help.',
+        'dev takes load, reload, watch, unload, list, logs, request, hook or emit. Run builddog-extension --help.',
       )
   }
 }

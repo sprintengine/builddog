@@ -1,5 +1,5 @@
 // TypeScript as written, in Node: what Studio's worker process installs before
-// it loads an extension's `main`, and what `sprintengine-extension test` and
+// it loads an extension's `main`, and what `builddog-extension test` and
 // `check` install before they load an extension's code, so a worker, its
 // tests and Studio load the same files the same way.
 //

@@ -3,7 +3,7 @@
 Pick the smallest surface and the lowest tier that do the job.
 `extension.create` takes a `template` that starts from one of these, and
 `parts` (`main`, `mcp`, `settings`, `door`) add more; in an existing project,
-`npx sprintengine-extension add <part>` does the same.
+`npx builddog-extension add <part>` does the same.
 
 ## What extension.json adds
 

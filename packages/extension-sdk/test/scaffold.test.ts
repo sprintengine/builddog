@@ -8,8 +8,8 @@
 // against this package's SOURCE (a paths mapping, so the test never depends on
 // dist/ being current); build each surface's module graph as Studio's frame
 // does; activate the worker from source against the fake main host, as
-// `sprintengine-extension check` does; and run the project's own tests with
-// `node --test` and the SDK's TypeScript hooks, as `sprintengine-extension
+// `builddog-extension check` does; and run the project's own tests with
+// `node --test` and the SDK's TypeScript hooks, as `builddog-extension
 // test` does.
 //
 // The projects resolve packages through one shared node_modules: the
@@ -117,7 +117,7 @@ function sharedNodeModules(root: string): string {
         './components': sub('components/index'),
         './components/jsx-runtime': sub('components/jsx-runtime'),
       },
-      bin: { 'sprintengine-extension': './dist/cli.js' },
+      bin: { 'builddog-extension': './dist/cli.js' },
     }),
   )
   return nodeModules
@@ -182,7 +182,7 @@ function buildSurfaces(dir: string, manifest: ExtensionManifest): void {
 let testHooks = ''
 let activateProbe = ''
 
-/** The project's tests, run as `sprintengine-extension test` runs them: node --test, TypeScript and JSX as written. */
+/** The project's tests, run as `builddog-extension test` runs them: node --test, TypeScript and JSX as written. */
 function runProjectTests(dir: string): string {
   const files = walk(join(dir, 'test'))
     .filter((file) => /\.test\.(?:ts|tsx|mts|js|mjs)$/.test(file))

@@ -19,9 +19,9 @@ Load it as a development folder, from this folder, and approve it once in
 BuildDog's window:
 
 ```sh
-npx sprintengine-extension dev load .
-npx sprintengine-extension check .     # renders each panel, once per scenario
-npx sprintengine-extension shot . --panel files
+npx builddog-extension dev load .
+npx builddog-extension check .     # renders each panel, once per scenario
+npx builddog-extension shot . --panel files
 ```
 
 It asks for no permissions. The `components` guide topic is the reference;

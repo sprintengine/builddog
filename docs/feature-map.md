@@ -508,7 +508,7 @@ gate rows in `packages/extension-sdk/src/services.ts`; closed on uninstall and k
 `src/server/rpc/studio-extension-browser.test.ts` (an owner's browser tab is refused them).
 
 **The extension dev loop** (no build step; a development folder loaded where it is and again on every save; the
-`sprintengine-extension` CLI): source as written in `packages/extension-sdk/src/source-modules.ts` (a surface's
+`builddog-extension` CLI): source as written in `packages/extension-sdk/src/source-modules.ts` (a surface's
 types, JSX and relative imports, gathered by `src/main/modules/extension-surface-entries.ts` `readSurfaceModules`
 into the frame document of `src/server/extensions/frames/frame-bootstrap.ts`) and
 `packages/extension-sdk/src/source-hooks.ts` (a worker's types, installed by

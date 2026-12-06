@@ -8,7 +8,7 @@ environment (none of BuildDog's variables or the shell's credentials), strips
 its TypeScript types in place (Node's own transpiler, every line and column
 kept), loads `main` there and calls `activate` with a `studio` object. Its
 output goes to the extension's log, in BuildDog's logs folder under
-`extensions/`, and to `sprintengine-extension dev watch` as `[worker]` lines.
+`extensions/`, and to `builddog-extension dev watch` as `[worker]` lines.
 A worker that fails to activate says where: `src/greet.ts:4:7 message`.
 
 When it runs:

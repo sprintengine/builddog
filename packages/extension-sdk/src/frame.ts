@@ -157,7 +157,7 @@ export type ExtensionFrameMethods = {
   'events.subscribe': { params: { event: ExtensionFrameEventName }; result: { ok: true } }
   // ── Its log ──
   /**
-   * A line in the extension's log, as `[frame]`: what `sprintengine-extension
+   * A line in the extension's log, as `[frame]`: what `builddog-extension
    * dev watch` and `logs` print. The frame's own `console.error` and
    * `console.warn`, and what it throws, arrive here already, at their file
    * and line; at most 20 lines every 10 seconds are kept.

@@ -3,7 +3,7 @@
 // scaffold the project there, on the Studio's machine (`extensionScaffold.*`).
 //
 // The project is written by the SDK's own scaffolder — the one
-// `sprintengine-extension init` runs — from the templates the app ships beside
+// `builddog-extension init` runs — from the templates the app ships beside
 // itself (`sdk-templates` in package.json `build.extraResources`), so a project
 // made here and one made on the command line are the same project. The
 // extension guide ships beside them (`sdk-guide`), for the `extension.*` tools

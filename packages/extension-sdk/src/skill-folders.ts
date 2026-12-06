@@ -1,7 +1,7 @@
 // The skill folders an extension hands agents (`contributes.skills`), checked
 // as Studio checks them when it installs or loads an extension: each is a
 // folder in the extension holding a SKILL.md, within the size and file-count
-// limits. One check, shared by Studio and `sprintengine-extension validate`,
+// limits. One check, shared by Studio and `builddog-extension validate`,
 // so a folder the CLI passes is one Studio loads.
 
 import { lstatSync, readdirSync } from 'node:fs'

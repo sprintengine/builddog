@@ -13,7 +13,7 @@ name: Publish extension SDK
 # The app release does not depend on this: the app ships the templates, the
 # skill and the SDK tarball itself, and a project "Build your own extension"
 # scaffolds depends on that tarball. The npm release is for projects made on
-# the command line with `sprintengine-extension init`.
+# the command line with `builddog-extension init`.
 on:
   push:
     tags:

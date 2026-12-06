@@ -30,12 +30,12 @@ signature. What the extension is for is in `IDEA.md`.
 npm install
 node scripts/check-toolchain.mjs   # is this machine ready
 npm run dev          # load extension/ into the running BuildDog, check it and reload it on every save
-npm run check        # typecheck, tests, then sprintengine-extension check — run before calling anything done
+npm run check        # typecheck, tests, then builddog-extension check — run before calling anything done
 npm test             # test/*.test.ts with node --test, TypeScript loaded as BuildDog loads it
 npm run validate     # extension.json as BuildDog reads it
 npm run pack         # the folder to publish
 npm run keygen       # once: a signing key in ~/.builddog/keys/{{id}}.key (never in this repo)
-npx sprintengine-extension add main|mcp|settings|door   # add a part: files, test, contributions, permissions
+npx builddog-extension add main|mcp|settings|door   # add a part: files, test, contributions, permissions
 ```
 
 `npm run dev` keeps running: it loads `extension/` into BuildDog as a
@@ -44,7 +44,7 @@ time, approve it once in BuildDog (Settings → Extensions). After every reload 
 checks the extension (`--check`: the manifest, the worker activated against
 the SDK's fake host, each surface's imports) and writes a PNG of each surface
 to `extension/.sprintengine/shots/` (`--shot`): open the picture to see what
-you drew. `npx sprintengine-extension shot` takes one on demand.
+you drew. `npx builddog-extension shot` takes one on demand.
 `.sprintengine/` is git-ignored, and BuildDog skips dotted folders, so the shots
 never ship.
 

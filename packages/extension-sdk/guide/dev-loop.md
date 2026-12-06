@@ -1,6 +1,6 @@
-# The dev loop: `sprintengine-extension`
+# The dev loop: `builddog-extension`
 
-The SDK's CLI, `sprintengine-extension` (`npx sprintengine-extension …` in a
+The SDK's CLI, `builddog-extension` (`npx builddog-extension …` in a
 project), does everything between an idea and a packed folder. None of it
 builds anything: BuildDog and the CLI load the source as written.
 
@@ -201,7 +201,7 @@ Every event from BuildDog also carries `seq` (rising) and `at`.
   frame at its file, line and column, and logs it.
 
 A project's `npm run dev` is
-`sprintengine-extension dev watch extension --check --shot extension/.sprintengine/shots`.
+`builddog-extension dev watch extension --check --shot extension/.sprintengine/shots`.
 
 ## The other `dev` commands
 

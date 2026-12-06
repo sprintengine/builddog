@@ -214,8 +214,8 @@ test('--ref and --catalogue reach BuildDog beside the source; a key named twice 
   assert.equal(twice.status, 1)
   assert.equal(codeOf(twice.last), 'catalogue_ambiguous')
   assert.deepEqual((twice.last.error as { nextSteps: string[] }).nextSteps, [
-    'sprintengine-extension install acme.twice --catalogue official',
-    'sprintengine-extension install acme.twice --catalogue community',
+    'builddog-extension install acme.twice --catalogue official',
+    'builddog-extension install acme.twice --catalogue community',
   ])
   // Studio's tools spell it invalid_arguments; the command line answers its one spelling.
   const bad = await run(['install', 'acme/bad@main'])

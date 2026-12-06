@@ -146,7 +146,7 @@ export async function connectStudio(options: { dataDir?: string } = {}): Promise
   await request('initialize', {
     protocolVersion: PROTOCOL_VERSION,
     capabilities: {},
-    clientInfo: { name: 'sprintengine-extension', version: '1' },
+    clientInfo: { name: 'builddog-extension', version: '1' },
   })
   write({ method: 'notifications/initialized' })
 

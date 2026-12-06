@@ -1,5 +1,5 @@
 // An installed-extension folder for tests: an extension.json, the files it
-// names, and, when asked, the extension.sig `sprintengine-extension sign`
+// names, and, when asked, the extension.sig `builddog-extension sign`
 // would write. One helper so every suite builds extensions the way the SDK
 // does, rather than each keeping its own idea of the format.
 
