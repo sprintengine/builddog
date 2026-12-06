@@ -80,12 +80,19 @@ test('every npx command that is served to agents runs the project’s own CLI an
     join(root, 'src/main/automation/extension-tools.ts'),
     join(root, 'src/main/extension-folders.ts'),
   ]
+  // `init` runs before there is a project, so it names the scoped package to
+  // fetch (`npx -p @builddog/extension-sdk`); `--no-install` would always fail there.
   let commands = 0
   for (const file of served) {
     const text = readFileSync(file, 'utf8')
-    commands += [...text.matchAll(/npx --no-install (?:builddog|sprintengine)-extension/gu)].length
-    for (const [command] of text.matchAll(/npx (?:-[-\w]+ )*(?:builddog|sprintengine)-extension/gu))
-      assert.match(command, /--no-install/u, `${file}: ${command}`)
+    for (const [command] of text.matchAll(
+      /npx (?:(?:-p|--package) \S+ |-[-\w]+ )*(?:builddog|sprintengine)-extension(?: init\b)?/gu,
+    )) {
+      commands += 1
+      if (command.endsWith(' init'))
+        assert.match(command, /^npx -p @builddog\/extension-sdk builddog-extension init$/u, `${file}: ${command}`)
+      else assert.match(command, /^npx --no-install /u, `${file}: ${command}`)
+    }
   }
   assert.ok(commands > 10, 'the guide and the tools name the CLI')
 })

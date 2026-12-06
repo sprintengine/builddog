@@ -9,7 +9,7 @@ needs. Draw your own page (a panel without `ui`, the `styling` topic) only for
 what the catalogue cannot draw: a canvas, a chart, a custom widget.
 
 Start from the template: `extension.create` with `template: "components"`, or
-`npx --no-install builddog-extension init my-panel --template components`. It makes a
+`npx -p @builddog/extension-sdk builddog-extension init my-panel --template components`. It makes a
 checklist panel with its tests and check scenarios. The SDK's
 `examples/components-sample/` folder has three more: a counter, a form, and a
 table with a tree.
