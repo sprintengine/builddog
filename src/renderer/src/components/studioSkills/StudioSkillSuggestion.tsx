@@ -24,7 +24,7 @@ import { copy } from '../../../../shared/copy'
  *
  * Shown until the person answers, then never again. Install switches it on
  * for every workspace (shared/studio-area-skills.ts); Not now records the
- * answer, and the skill stays a switch in Settings either way. Nothing renders
+ * answer. Nothing renders
  * before main has said what the person already chose.
  */
 export function StudioSkillSuggestion({

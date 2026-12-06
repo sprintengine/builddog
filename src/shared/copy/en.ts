@@ -4809,14 +4809,6 @@ export const en = {
       restartServer: 'Restart server',
       retry: 'Retry',
     },
-    // src/renderer/src/components/settings/StudioSkillsSettings.tsx
-    studioSkillsSettings: {
-      studioSkills: 'BuildDog skills',
-      skillsThatTeachAgentsTo: 'An agent picks up changes here the next time it launches.',
-      thatChangeWasNotSaved: 'That change was not saved.',
-      switchItAgainToRetry: 'Switch it again to retry.',
-      loadingStudioSkills: 'Loading BuildDog skills',
-    },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
     systemThemeRows: {
       inLightMode: 'In light mode',

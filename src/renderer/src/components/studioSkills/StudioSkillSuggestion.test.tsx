@@ -8,14 +8,12 @@ import { afterEach, beforeEach, test, vi } from 'vitest'
 import type { StudioAreaSkillChoices, StudioAreaSkillId } from '../../../../shared/studio-area-skills'
 import { agentSetupDouble } from '../../studio/agentSetup.double'
 import { resetStudioAreaSkillsStoreForTests } from '../../store/studioAreaSkillsStore'
-import { StudioSkillsSettings } from '../settings/StudioSkillsSettings'
 import { StudioSkillSuggestion } from './StudioSkillSuggestion'
 
 vi.mock('../../studio/agentSetup', () => import('../../studio/agentSetup.double'))
 
-// A surface offering its Studio skill, and the Settings switches for all six:
-// both read the one record the Studio keeps, so an answer in either place
-// shows in the other. The Studio here is an in-memory stand-in with the same rules.
+// A surface offering its Studio skill, which reads and writes the one record
+// the Studio keeps. The Studio here is an in-memory stand-in with the same rules.
 
 let root: Root
 let container: HTMLElement
@@ -58,10 +56,6 @@ async function mount(node: React.ReactNode) {
 const offer = () => container.querySelector('[role="group"][aria-label="Backlog skill for agents"]')
 const button = (label: string) =>
   [...container.querySelectorAll<HTMLButtonElement>('button')].find((el) => el.textContent === label)
-const backlogSwitch = () => {
-  const label = [...container.querySelectorAll('div')].find((el) => el.textContent === 'Backlog' && el.id)
-  return container.querySelector<HTMLElement>(`[aria-labelledby="${label?.id}"]`)
-}
 
 beforeEach(() => {
   const dom = new JSDOM('<!doctype html><html><body></body></html>', {
@@ -89,26 +83,19 @@ afterEach(async () => {
   await act(async () => root.unmount())
 })
 
-test('a surface offers its skill until the person answers, and Install switches it on in Settings', async () => {
+test('a surface offers its skill until the person answers, and Install switches it on', async () => {
   installMain({ enabled: [], dismissed: [] })
-  await mount(
-    <>
-      <StudioSkillSuggestion skillId="studio-backlog" />
-      <StudioSkillsSettings />
-    </>,
-  )
+  await mount(<StudioSkillSuggestion skillId="studio-backlog" />)
   assert.ok(offer(), 'nothing chosen yet: the Backlog surface offers its skill')
-  assert.equal(backlogSwitch()?.getAttribute('aria-checked'), 'false')
 
   await act(async () => {
     button('Install')!.click()
   })
   assert.deepEqual(record.enabled, ['studio-backlog'])
   assert.equal(offer(), null, 'answered: the offer is gone')
-  assert.equal(backlogSwitch()?.getAttribute('aria-checked'), 'true', 'and the Settings switch shows it on')
 })
 
-test('Not now is remembered, and a skill switched off in Settings is not offered back', async () => {
+test('Not now is remembered, and a skill that was installed and then switched off is not offered back', async () => {
   installMain({ enabled: [], dismissed: [] })
   await mount(<StudioSkillSuggestion skillId="studio-backlog" />)
   await act(async () => {
@@ -117,24 +104,19 @@ test('Not now is remembered, and a skill switched off in Settings is not offered
   assert.deepEqual(record.dismissed, ['studio-backlog'])
   assert.equal(offer(), null)
 
-  // A fresh window reading a record where the person installed it, then
-  // switched it off: that is an answer, so no offer.
+  // A fresh window reading a record where the person installed it: nothing
+  // to offer. Switching it off later is an answer too, so it is not offered back.
   await act(async () => root.unmount())
   root = createRoot(container)
   resetStudioAreaSkillsStoreForTests()
   installMain({ enabled: ['studio-backlog'], dismissed: [] })
-  await mount(
-    <>
-      <StudioSkillSuggestion skillId="studio-backlog" />
-      <StudioSkillsSettings />
-    </>,
-  )
+  await mount(<StudioSkillSuggestion skillId="studio-backlog" />)
   assert.equal(offer(), null, 'installed: nothing to offer')
   await act(async () => {
-    backlogSwitch()!.click()
+    await agentSetupDouble.studioAreaSkillsSetEnabled({ skillId: 'studio-backlog', enabled: false })
   })
   assert.deepEqual(record.enabled, [])
-  assert.equal(offer(), null, 'switched off in Settings: still not offered')
+  assert.equal(offer(), null, 'switched off: still not offered')
 })
 
 test('nothing is offered before main has said what was already chosen', async () => {

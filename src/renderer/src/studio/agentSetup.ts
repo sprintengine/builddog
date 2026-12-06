@@ -39,7 +39,7 @@ export type AgentSetupApi = {
   /** The built-in plugin's area skills, opted into one by one and machine-wide. */
   studioAreaSkillsGet(): Promise<StudioAreaSkillChoices>
   studioAreaSkillsSetEnabled(input: { skillId: StudioAreaSkillId; enabled: boolean }): Promise<StudioAreaSkillChoices>
-  /** Turn a surface's suggestion down; the skill stays a switch in Settings. */
+  /** Turn a surface's suggestion down. */
   studioAreaSkillsDismiss(input: { skillId: StudioAreaSkillId }): Promise<StudioAreaSkillChoices>
   onStudioAreaSkillsChanged(cb: (choices: StudioAreaSkillChoices) => void): () => void
 }
