@@ -203,6 +203,7 @@ test('the socket withholds no conversation capability but its handshake, its upl
     'conversation-commands',
     'conversation-permanent-approvals',
     'conversation-quote-tokens',
+    'conversation-browser-quotes',
     'conversation-fork',
     'conversation-images',
     'conversation-message-images',
