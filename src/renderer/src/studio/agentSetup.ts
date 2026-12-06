@@ -9,22 +9,17 @@ import {
   type McpSyncInput,
   type McpSyncResult,
   type KnowledgeRootStatus,
-  type StudioAreaSkillChoices,
-  type StudioAreaSkillId,
   type StudioMethod,
   type StudioMethodParams,
   type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
-import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
 
 // The window's way to what its Studio's agents are set up with beyond their
 // CLIs: the Studio protocol's `knowledge.resolveRoot`, `mcp.sync`,
-// `agentConfig.*`, `builtinSkills.*` and `areaSkills.*`, over the window's own
-// connection, as every other client reaches them. The members keep the names
-// the window has always called them by, so a caller changes only where it
-// imports them from. A follow (`on…`) is kept across reconnects and returns
-// its unsubscriber.
+// `agentConfig.*` and `builtinSkills.*`, over the window's own connection, as
+// every other client reaches them. The members keep the names the window has
+// always called them by, so a caller changes only where it imports them from.
 
 type Workspace = { workspaceRoot: string | null }
 type KnowledgeRoot = Workspace & { relativeRoot: string | null }
@@ -36,12 +31,6 @@ export type AgentSetupApi = {
   adoptAgentConfig(input: AgentConfigAdoptInput): Promise<AgentConfigAdoptResult>
   builtinSkillsList(): Promise<BuiltinSkill[]>
   builtinSkillStatus(input: { workspaceRoot: string | null; skillId: string }): Promise<BuiltinSkillStatus>
-  /** The built-in plugin's area skills, opted into one by one and machine-wide. */
-  studioAreaSkillsGet(): Promise<StudioAreaSkillChoices>
-  studioAreaSkillsSetEnabled(input: { skillId: StudioAreaSkillId; enabled: boolean }): Promise<StudioAreaSkillChoices>
-  /** Turn a surface's suggestion down; the skill stays a switch in Settings. */
-  studioAreaSkillsDismiss(input: { skillId: StudioAreaSkillId }): Promise<StudioAreaSkillChoices>
-  onStudioAreaSkillsChanged(cb: (choices: StudioAreaSkillChoices) => void): () => void
 }
 
 const UNSERVED =
@@ -58,15 +47,6 @@ async function call<M extends StudioMethod>(method: M, params: StudioMethodParam
   return client.request(method, params)
 }
 
-function follow<T>(topic: 'areaSkills.changed', cb: (payload: T) => void): () => void {
-  return followWindowStudioPush({
-    topic,
-    params: {},
-    capability: STUDIO_AGENT_SETUP_CAPABILITY,
-    onPayload: (payload) => cb(payload as T),
-  })
-}
-
 export { windowHasStudio } from './windowStudioClient'
 
 export const agentSetupApi: AgentSetupApi = {
@@ -78,8 +58,4 @@ export const agentSetupApi: AgentSetupApi = {
   builtinSkillsList: async () => (await call('builtinSkills.list', {})).skills,
   builtinSkillStatus: ({ workspaceRoot, skillId }) =>
     call('builtinSkills.status', { workspaceFolder: workspaceRoot, skillId }),
-  studioAreaSkillsGet: () => call('areaSkills.get', {}),
-  studioAreaSkillsSetEnabled: (input) => call('areaSkills.setEnabled', { ...input, commandId: randomId() }),
-  studioAreaSkillsDismiss: (input) => call('areaSkills.dismiss', { ...input, commandId: randomId() }),
-  onStudioAreaSkillsChanged: (cb) => follow('areaSkills.changed', cb),
 }

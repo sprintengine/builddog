@@ -21,7 +21,6 @@ import { NewDesignSystemScreen, type NewDesignSystemSource } from './NewDesignSy
 import { DesignRail } from './DesignRail'
 import { ProjectScopePicker, type ProjectScopeOption } from '../../agentComposer/ProjectScopePicker'
 import { newChatProjectOptionsOf } from '../../workspaceManagerHelpers'
-import { StudioSkillSuggestion } from '../../../studioSkills/StudioSkillSuggestion'
 import {
   designFailureLine,
   libraryRowId,
@@ -618,10 +617,6 @@ export default function DesignGlobalSurface(): JSX.Element {
       rail={rail}
     >
       <div className="flex h-full min-h-0 flex-col">
-        <StudioSkillSuggestion
-          skillId="studio-design-system"
-          className="shrink-0 border-b border-[color:var(--border-subtle)] px-4 py-2"
-        />
         <div className="min-h-0 flex-1">
           {newSelected ? (
             <NewDesignSystemScreen

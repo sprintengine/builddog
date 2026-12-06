@@ -4809,14 +4809,6 @@ export const en = {
       restartServer: 'Restart server',
       retry: 'Retry',
     },
-    // src/renderer/src/components/settings/StudioSkillsSettings.tsx
-    studioSkillsSettings: {
-      studioSkills: 'BuildDog skills',
-      skillsThatTeachAgentsTo: 'An agent picks up changes here the next time it launches.',
-      thatChangeWasNotSaved: 'That change was not saved.',
-      switchItAgainToRetry: 'Switch it again to retry.',
-      loadingStudioSkills: 'Loading BuildDog skills',
-    },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
     systemThemeRows: {
       inLightMode: 'In light mode',
@@ -5353,17 +5345,6 @@ export const en = {
       didNotRestart: "It couldn't restart on its own. Chats can't run until it does.",
       retry: 'Retry',
       openLog: 'Open log',
-    },
-  },
-  studioSkills: {
-    // src/renderer/src/components/studioSkills/StudioSkillSuggestion.tsx
-    studioSkillSuggestion: {
-      skillForAgents: (name: unknown) => `${name} skill for agents`,
-      installThe: ' Install the ',
-      skillForEveryWorkspaceOr: ' skill for every workspace, or later in Settings.',
-      install: 'Install',
-      notNow: 'Not now',
-      didnTSaveTryAgain: "Didn't save. Try again, or use Settings › Agents.",
     },
   },
   terminal: {

@@ -22,7 +22,6 @@ import {
   type CanvasOpenedBoard,
 } from './canvasBoardSource'
 import { canvasPushMatchesBoard, shouldApplyCanvasPush } from './canvasSync'
-import { StudioSkillSuggestion } from '../../../studioSkills/StudioSkillSuggestion'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // The Canvas tab: the board's lifecycle, the board actions, and the picker a
@@ -419,19 +418,10 @@ export function CanvasTab({ workspaceId, tab, active }: CanvasTabProps) {
   // the space the editor already spends: the board actions are items at
   // the top of its own menu, and an agent's presence is a badge in its
   // top-right corner.
-  //
-  // The one line allowed above it is the Canvas skill's offer, shown until the
-  // person answers it once (StudioSkillSuggestion); the host is measured, so the
-  // editor takes the height back when it goes.
   return (
     <div className="relative flex h-full w-full flex-col">
-      {/* The skill is installed for the agents on the machine the chat runs
-          on, and only its own Studio offers it. Neither notice draws a rule:
-          they stand on the surface and the board on the app ground, and the
-          change of ground is the edge. */}
-      {far ? null : (
-        <StudioSkillSuggestion skillId="studio-canvas" className="shrink-0 bg-[color:var(--bg-surface)] px-3 py-2" />
-      )}
+      {/* The notice draws no rule: it stands on the surface and the board on
+          the app ground, and the change of ground is the edge. */}
       {linkNote ? (
         <p
           role="status"
