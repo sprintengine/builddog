@@ -4809,14 +4809,6 @@ export const en = {
       restartServer: 'Restart server',
       retry: 'Retry',
     },
-    // src/renderer/src/components/settings/StudioSkillsSettings.tsx
-    studioSkillsSettings: {
-      studioSkills: 'BuildDog skills',
-      skillsThatTeachAgentsTo: 'An agent picks up changes here the next time it launches.',
-      thatChangeWasNotSaved: 'That change was not saved.',
-      switchItAgainToRetry: 'Switch it again to retry.',
-      loadingStudioSkills: 'Loading BuildDog skills',
-    },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
     systemThemeRows: {
       inLightMode: 'In light mode',
@@ -5198,6 +5190,8 @@ export const en = {
       nameTheRemoteChat: 'Select a remote chat.',
       canTStopWatchingPull: (machineName: unknown) =>
         `${machineName} can’t stop watching pull requests from here yet. Update BuildDog there.`,
+      cannotShareItsServers: (machineName: unknown) =>
+        `${machineName} can’t share its servers on the tailnet yet. Update BuildDog there to open them here.`,
       thatIsNotAChange: "This action isn't supported for this chat.",
       canTFromHereYet2: (machineName: unknown, ask: unknown) =>
         `${machineName} can’t ${ask} from here yet. Update BuildDog there.`,
@@ -5260,6 +5254,14 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/local-servers/local-server-share.ts: why a chat's server was not published on the tailnet.
+    localServerShare: {
+      notLinked: 'That chat has no server with that id.',
+      notLoopback: 'That server listens beyond this machine, so it opens without a share.',
+      notShareable:
+        'Only a plain http server on localhost, 127.0.0.1 or ::1 can be shared on the tailnet, and this one is not.',
+      noLink: 'Tailscale published the server but did not say where.',
+    },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
     agentSync: {
       syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',
@@ -6796,6 +6798,9 @@ export const en = {
       copyLink: 'Copy link',
       copyTailnetLink: 'Copy tailnet link',
       shareOnTailnet: 'Share on tailnet',
+      stopSharing: 'Stop sharing',
+      noLongerSharedOnTheTailnet: (title: unknown) => `${title} is no longer shared on the tailnet`,
+      couldNotStopSharing: 'Could not stop sharing this server',
       runAgain: 'Run again',
       stop: 'Stop',
       remove: 'Remove',
@@ -6811,6 +6816,14 @@ export const en = {
       couldNotAskBeforeRunning: "Couldn't show the confirmation dialog",
       runItAgainFromThe: 'Run this command from the BuildDog window.',
       on: 'On ',
+      updateBuildDogThereToOpen: (machineName: unknown) =>
+        `It listens on ${machineName} only. Update BuildDog there to open it here.`,
+      couldNotShareOnTheTailnet: (machineName: unknown, title: unknown) =>
+        `${machineName} could not share ${title} on the tailnet`,
+      nowSharesOnYourTailnet: (machineName: unknown, title: unknown) =>
+        `${title} is now shared on your tailnet from ${machineName}`,
+      howToStopSharingThere: (machineName: unknown) =>
+        `Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open this chat's local servers in BuildDog on ${machineName} and choose Stop sharing.`,
     },
     manager: {
       // src/renderer/src/components/workspace/manager/appUpdateToast.ts

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { browserTabLabel, isLoopbackUrl, normalizeBrowserUrlInput } from './browser'
+import { browserTabLabel, isLoopbackUrl, isTailnetShareableUrl, normalizeBrowserUrlInput } from './browser'
 import {
   fitViewportScale,
   nextZoomLevel,
@@ -45,6 +45,23 @@ test('browser', async () => {
     assert.equal(isLoopbackUrl('file:///tmp/x.html'), false)
     assert.equal(isLoopbackUrl('nonsense'), false)
   })
+
+  run(
+    'a server is shared on the tailnet only where Serve reaches it as it is: plain http on the three loopback names',
+    () => {
+      // Serve proxies to http://localhost:<port>, whatever the server's address said.
+      for (const url of ['http://localhost:3000/', 'http://127.0.0.1:5173/app', 'http://[::1]:8080/'])
+        assert.equal(isTailnetShareableUrl(url), true, url)
+      for (const url of [
+        'https://localhost:5173/',
+        'http://127.0.0.2:3000/',
+        'http://app.localhost:3000/',
+        'http://mac-mini.example.ts.net:5173/',
+        'nonsense',
+      ])
+        assert.equal(isTailnetShareableUrl(url), false, url)
+    },
+  )
 
   run('the strip label prefers the title, then the host, then the kind', () => {
     assert.equal(browserTabLabel('http://localhost:5173/chat', 'Chat — App'), 'Chat — App')

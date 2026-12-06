@@ -4,6 +4,10 @@
 
 ### Added
 
+- `ChatCapabilities.hostLocalServerShare`: the chat's server serves
+  `localServers.share` (`local-server-share`) and the grant reaches it, so a
+  window on another machine can have a server that the chat linked on that
+  machine's loopback published on its tailnet, and open it.
 - `environmentStatus(entry)`: what every list of machines says of one (its
   state in words, a tone and the one action), from its connection state,
   whether its protocol window overlaps and its name. The desktop's machine

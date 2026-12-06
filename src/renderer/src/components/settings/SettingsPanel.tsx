@@ -61,7 +61,6 @@ import { AgentSyncSection } from './AgentSyncSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
 import { AutoCompactChatsSetting } from './AutoCompactChatsSetting'
-import { StudioSkillsSettings } from './StudioSkillsSettings'
 import {
   agentsMachines,
   lastAgentsMachine,
@@ -1534,7 +1533,6 @@ export default function SettingsPanel({
               machine's list. */}
           {agentsOnWsl ? null : <AgentSyncSection />}
 
-          <StudioSkillsSettings />
           <TextGenerationSettingsSection />
           <ConversationApprovalSettings />
           <AgentBrowserSettings />

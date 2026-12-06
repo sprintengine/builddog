@@ -258,3 +258,91 @@ test('the open focus runs once the surface is placed and visible, once per open'
     }
   }
 })
+
+// A host may seal its subtree with `stopPropagation` on mousedown, as the
+// local servers menu's wrapper does so that a sidebar row under it does not
+// select its chat. React stops the native event at its root, so a dismissal
+// listening in the bubble phase never heard a press inside such a host: a
+// second menu opened over the first, which stayed open. The press is seen in
+// the capture phase now, and only the popover's own checks keep it open.
+test('a press inside a host that stops mousedown still closes another open popover, and not its own', async () => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: 'http://localhost',
+    pretendToBeVisual: true,
+  })
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+    MutationObserver: dom.window.MutationObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  Object.assign(globalThis, globals)
+  try {
+    const { act, createElement, useState } = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { Popover } = await import('./Popover')
+    const layer = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(layer)
+    const root = createRoot(layer)
+    function Sealed({ name }: { name: string }) {
+      const [open, change] = useState(false)
+      return createElement(
+        'span',
+        { onMouseDown: (event: { stopPropagation(): void }) => event.stopPropagation() },
+        createElement(Popover, {
+          open,
+          onOpenChange: change,
+          ariaLabel: name,
+          popupRole: 'menu',
+          renderTrigger: ({ ref, togglePopover, triggerProps }) =>
+            createElement(
+              'button',
+              { ref: ref as never, onClick: togglePopover, 'data-trigger': name, ...triggerProps },
+              name,
+            ),
+          children: createElement('button', { 'data-item': name }, `${name} item`),
+        }),
+      )
+    }
+    await act(async () =>
+      root.render(
+        createElement('div', null, createElement(Sealed, { name: 'A' }), createElement(Sealed, { name: 'B' })),
+      ),
+    )
+    const press = async (element: Element) =>
+      act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+      })
+    const openMenus = () =>
+      Array.from(dom.window.document.querySelectorAll('[role="menu"]')).map((menu) => menu.getAttribute('aria-label'))
+
+    await press(dom.window.document.querySelector('[data-trigger="A"]')!)
+    expect(openMenus()).toEqual(['A'])
+    await act(async () => {
+      dom.window.document
+        .querySelector('[data-item="A"]')!
+        .dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    })
+    expect(openMenus(), 'a press on its own surface keeps it open').toEqual(['A'])
+    await press(dom.window.document.querySelector('[data-trigger="B"]')!)
+    expect(openMenus(), 'pressing the other trigger closes the first').toEqual(['B'])
+    await press(dom.window.document.querySelector('[data-trigger="B"]')!)
+    expect(openMenus(), 'its own trigger still toggles it closed').toEqual([])
+    await act(async () => root.unmount())
+    layer.remove()
+  } finally {
+    dom.window.close()
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})

@@ -2,9 +2,10 @@
 // surface in this window reads them: one fetch, then the Studio's pushes
 // (`areaSkills.get`, `areaSkills.changed`).
 //
-// A surface's suggestion and the Settings switch read the same record, so
-// installing from the Backlog panel flips the switch, and switching one off in
-// Settings brings the suggestion back only if it was never turned down.
+// Every surface's suggestion reads the same record, so an answer given on one
+// surface is known to every window. Settings has no switches for these skills
+// (owner, 2026-12-06): BuildDog's own skills are a source on the Skills and
+// plugins page like any other.
 //
 // Until the first answer arrives the record is `null`, and a surface shows no
 // suggestion — offering one that the person already accepted, for the half
@@ -36,8 +37,7 @@ function start(): void {
   if (started) return
   started = true
   const bridge = api()
-  // A page with no Studio: no choices, so no suggestion and a Settings
-  // section with nothing to show.
+  // A page with no Studio: no choices, so no suggestion.
   if (!bridge) return
   bridge.onStudioAreaSkillsChanged((next) => publish(next))
   void bridge

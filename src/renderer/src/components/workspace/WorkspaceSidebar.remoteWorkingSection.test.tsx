@@ -204,7 +204,6 @@ async function createHarness() {
           workspaces,
           chatViews: [...(workspaces as SeedRecord[]).map((record) => seedViewOf(record)), ...(input.held ?? [])],
           chatListView: input.view,
-          chatListViewOverride: null,
           appSettings: { ...state.appSettings, sidebarWorkingSection: input.working !== false },
         }) as never,
     )

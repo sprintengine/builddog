@@ -208,6 +208,8 @@ import {
   clearNewChatDraft,
   currentNewChatDraftId,
   deleteNewChatDraft,
+  newChatBeginsAnotherDraft,
+  openDoorIsChatDraft,
   newChatDraftHasContent,
   readNewChatDraft,
   rescopeNewChatDraft,
@@ -3159,10 +3161,16 @@ export default function WorkspaceManager() {
     },
     [closeGlobalSurface, closeModalSurface, presentNewChatPanel],
   )
-  // New chat over a New chat door that holds something keeps that draft, in
-  // the sidebar's Drafts, and begins another; over an empty one, or anywhere
-  // else, it opens the door on the draft the window has, as it always did. A
-  // new scheduled agent's door is a draft too, and is kept the same way.
+  // New chat always begins a new draft (owner, 2026-12-06). When the window's
+  // draft has something in it, whether its door is open or parked behind a
+  // chat, that draft is kept in the sidebar's Drafts, where a click reopens
+  // it, and the door opens on an empty one. Several drafts can be under way
+  // at once. Back and a Drafts row are the ways back to a kept draft, and
+  // they go through `showNewChatPanel`, which reopens rather than begins.
+  // Over a door making an extension or editing a scheduled agent, the parked
+  // draft behind it is kept too, and the new draft does not take that door's
+  // folder, which is that work's. A connector's or a forced engine's New chat
+  // writes into the window's draft, so those open on it as they always did.
   const newChatPanelStateRef = useRef(newChatPanelState)
   newChatPanelStateRef.current = newChatPanelState
   const openNewChatPanel = useCallback(
@@ -3173,19 +3181,20 @@ export default function WorkspaceManager() {
     ) => {
       const open = newChatPanelStateRef.current
       if (
-        open &&
-        open.mode !== 'extension' &&
-        !open.editingScheduledAgentId &&
-        !open.editingRemoteScheduledAgent &&
-        folderPath === undefined &&
-        !connector &&
-        !forcedSelection &&
-        newChatDraftHasContent(readNewChatDraft(workspaceWindowId)) &&
+        newChatBeginsAnotherDraft({
+          connector,
+          forcedSelection,
+          draftHasContent: newChatDraftHasContent(readNewChatDraft(workspaceWindowId)),
+        }) &&
         startAnotherNewChatDraft(workspaceWindowId)
       ) {
         setNewChatDraftGeneration((generation) => generation + 1)
-        // The new draft starts on the project the kept one was on.
-        showNewChatPanel(open.folderPath)
+        // Pressed over an open chat draft, the new draft starts on the project
+        // the kept one was on. Pressed from a chat or over any other door, it
+        // scopes as a first open does.
+        showNewChatPanel(
+          folderPath !== undefined ? folderPath : openDoorIsChatDraft(open) ? open?.folderPath : undefined,
+        )
         return
       }
       showNewChatPanel(folderPath, connector, forcedSelection)
@@ -4082,7 +4091,8 @@ export default function WorkspaceManager() {
         // The page and the sidebar beside it, together.
         showNavLocation(entry, {
           windowId: workspaceWindowId,
-          openNewChat: () => openNewChatPanel(),
+          // Back to New chat is back to the draft that was left there.
+          openNewChat: () => showNewChatPanel(),
           parkNewChat: () => setNewChatPanelState(null),
         })
         return true
@@ -4297,6 +4307,7 @@ export default function WorkspaceManager() {
     [
       openSettings,
       openNewChatPanel,
+      showNewChatPanel,
       openNewChatWithoutProject,
       newChatPanelOpen,
       sidebarCollapsed,
@@ -4713,9 +4724,9 @@ export default function WorkspaceManager() {
   const sidebarNavigateForward = useStableCallback(() => runCommand('workspace.history.forward'))
   const sidebarOpenSearch = useStableCallback(() => runCommand('commandPalette.open'))
   const sidebarNewChat = useStableCallback(() => openNewChatPanel())
-  // The clock beside New chat: the same panel, switched to Scheduled agent. It
-  // keeps the chat's parked draft — a prompt typed as a chat can become a
-  // scheduled agent's.
+  // The clock beside New chat: the same panel, switched to Scheduled agent,
+  // on a new draft as New chat is. A prompt typed as a chat can still become a
+  // scheduled agent's from the door's own switch.
   const sidebarNewScheduledAgent = useStableCallback(() => {
     openNewChatPanel()
     setNewChatPanelState((prev) =>

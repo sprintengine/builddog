@@ -528,6 +528,21 @@ export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
 
 /**
+ * `localServers.share`: publish a server that one of the BuildDog's chats
+ * linked, and that listens on that machine's loopback only, on the tailnet
+ * through Tailscale Serve, and answer its https link. Named by the chat and
+ * the server's id, never by a port, so it reaches only what a chat linked; a
+ * port already shared is answered with its link and not shared again.
+ * Reached by `conversation:operate`, a paired device's included: a
+ * connection that drives the chat could already ask its agent to publish
+ * the server. Offered by a
+ * BuildDog that has both its local servers and its tailnet shares. A
+ * BuildDog before it does not list it, and a client says the server opens
+ * only on that machine.
+ */
+export const STUDIO_LOCAL_SERVER_SHARE_CAPABILITY = 'local-server-share' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -607,6 +622,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
+  STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
 ] as const
 
 /**

@@ -350,7 +350,15 @@ export function Popover({
         closePopover(true)
       }
     }
-    window.addEventListener('mousedown', onPointer)
+    // In the capture phase, so the press is seen before anything under it can
+    // stop it. A host that seals its subtree with `stopPropagation` on
+    // mousedown (a portalled card, the local servers menu's wrapper) stops
+    // the native event at React's root, and a bubble listener here never
+    // heard the press: pressing a second server's row opened its menu over
+    // the first, which stayed open. What may keep this popover open is
+    // decided by the checks above (its surface, its trigger, a popover
+    // stacked over it), never by whether someone else stopped the event.
+    window.addEventListener('mousedown', onPointer, true)
     // On document, not window: hosting dialogs key their own Escape handlers off
     // event.defaultPrevented, but their window listeners are registered at mount
     // — before this one — and same-target listeners fire in registration order.
@@ -359,7 +367,7 @@ export function Popover({
     document.addEventListener('keydown', onKey)
     return () => {
       removeOpenPopover(popoverId)
-      window.removeEventListener('mousedown', onPointer)
+      window.removeEventListener('mousedown', onPointer, true)
       document.removeEventListener('keydown', onKey)
     }
   }, [open, closePopover, onOpenChange, popoverId])
