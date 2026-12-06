@@ -1,8 +1,10 @@
 // The built-in plugin's area skills, and the one decision a person makes about
 // each: whether agents get it.
 //
-// Renderer-safe (no node imports): main installs from this list, the Settings
-// section lists it, and each surface's suggestion reads its own entry from it.
+// Renderer-safe (no node imports): main installs from this list, and each
+// surface's suggestion reads its own entry from it. Settings no longer lists
+// them (owner, 2026-12-06): BuildDog's own skills are a source on the Skills
+// and plugins page like any other.
 //
 // Opt-in, machine-wide (owner ruling 2026-09-28). They used to be installed
 // with the bridge and the agent-state hook into every workspace the app opened,
@@ -18,8 +20,8 @@
 // "ship it", and then it is the difference between an agent that pushes and
 // sleeps in a loop and one that has Studio watch the pull request and wake it.
 // Every chat can watch a pull request (the gateway's `pull_request.watch`),
-// so every chat gets the steps by default. Off is still a switch in Settings,
-// and turning it off is remembered like any other answer.
+// so every chat gets the steps by default. Turning it off is remembered like
+// any other answer.
 
 import type { StudioAreaSkillChoices, StudioAreaSkillId } from '../../packages/studio-protocol/src/public'
 
@@ -36,16 +38,16 @@ type StudioAreaSkillSurface = 'backlog' | 'design' | 'canvas' | 'scheduled-agent
 
 export type StudioAreaSkill = {
   id: StudioAreaSkillId
-  /** The surface's own name, as the rail and the Settings row say it. */
+  /** The surface's own name, as the rail says it. */
   name: string
-  /** What an agent gets, in a sentence — the suggestion's and the Settings row's help. */
+  /** What an agent gets, in a sentence: the suggestion's help. */
   gives: string
   surface: StudioAreaSkillSurface
   /** On for a person who never answered, until they turn it off (see the header). */
   onByDefault?: true
 }
 
-/** In the order Settings lists them: the surfaces first, then the app-wide one. */
+/** The surfaces' skills first, then the app-wide ones. */
 export const STUDIO_AREA_SKILLS: readonly StudioAreaSkill[] = [
   {
     id: 'studio-backlog',
