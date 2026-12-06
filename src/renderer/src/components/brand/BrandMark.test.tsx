@@ -8,9 +8,9 @@ import { afterEach, beforeEach, test } from 'vitest'
 import type { AppUpdateChannel, AppUpdateState, AppUpdateTrack } from '../../../../shared/electron-api'
 import { BrandMark, useBuildIdentity } from './BrandMark'
 
-// The dog that the signed-out account button wears: it stands on the night tile
+// The dog that the signed-out account button wears: it is the lavender head
 // only when main says the BUILD is a nightly, whatever channel the updater has
-// been pointed at since.
+// been pointed at since. Neither build draws the icon's square tile.
 
 const NIGHTLY = '0.6.0-nightly.20260923.41'
 
@@ -62,7 +62,7 @@ function Probe() {
   const identity = useBuildIdentity()
   return (
     <span data-version={identity?.version ?? ''}>
-      <BrandMark identity={identity} className="icon-lg" tileClassName="size-control-sm" />
+      <BrandMark identity={identity} className="icon-lg" />
     </span>
   )
 }
@@ -71,6 +71,10 @@ async function mount() {
   await act(async () => {
     root.render(<Probe />)
   })
+}
+
+function nightlyHead(): boolean {
+  return /nightly/.test(container.querySelector('img')?.getAttribute('src') ?? '')
 }
 
 function mark(): HTMLElement {
@@ -101,35 +105,36 @@ afterEach(async () => {
   await act(async () => root.unmount())
 })
 
-test('a stable build is the bare dog, with no tile', async () => {
+test('a stable build is the orange head', async () => {
   install(stateFor('0.5.2', 'stable', 'stable'))
   await mount()
   assert.ok(mark().querySelector('img'))
   assert.equal(mark().dataset.build, 'stable')
-  assert.equal(container.querySelector('.brand-night-tile'), null)
+  assert.equal(nightlyHead(), false)
   assert.equal((mark().textContent ?? '').trim(), '', 'the brand carries no text')
 })
 
 test('a stable build following nightly is still not drawn as a nightly', async () => {
   install(stateFor('0.5.2', 'stable', 'nightly'))
   await mount()
-  assert.equal(container.querySelector('.brand-night-tile'), null)
+  assert.equal(nightlyHead(), false)
 })
 
-test('a nightly build wears the night tile', async () => {
+test('a nightly build is the lavender head, with no tile behind it', async () => {
   install(stateFor(NIGHTLY, 'nightly', 'nightly'))
   await mount()
   assert.equal(mark().dataset.build, 'nightly')
-  assert.ok(container.querySelector('.brand-night-tile.size-control-sm img.icon-lg'))
+  assert.equal(nightlyHead(), true)
+  assert.ok(mark().querySelector(':scope > img.icon-lg'), 'the head sits straight in the mark')
 })
 
-test('a nightly switched to stable keeps the tile until the stable build installs', async () => {
+test('a nightly switched to stable keeps the lavender head until the stable build installs', async () => {
   install(stateFor(NIGHTLY, 'nightly', 'nightly'))
   await mount()
   await act(async () => push?.(stateFor(NIGHTLY, 'nightly', 'stable')))
-  assert.ok(container.querySelector('.brand-night-tile'))
+  assert.equal(nightlyHead(), true)
   await act(async () => push?.(stateFor('0.6.0', 'stable', 'stable')))
-  assert.equal(container.querySelector('.brand-night-tile'), null)
+  assert.equal(nightlyHead(), false)
   assert.equal(container.querySelector('[data-version]')?.getAttribute('data-version'), '0.6.0')
 })
 
