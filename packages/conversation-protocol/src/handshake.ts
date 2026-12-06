@@ -273,6 +273,16 @@ export const CONVERSATION_PERMANENT_APPROVALS_CAPABILITY = 'conversation-permane
  * words, and a client without it writes a quote as a blockquote.
  */
 export const CONVERSATION_QUOTE_TOKENS_CAPABILITY = 'conversation-quote-tokens' as const
+/**
+ * A quote's token may carry a web page it was taken from in a client's
+ * browser pane: the page's address and title, and for a picked element its
+ * selector, tag, attributes and the start of its HTML. The desktop advertises
+ * it, and sets the page out for its agent beside the passage. A client writes
+ * a page quote as a token only where this and `conversation-quote-tokens` are
+ * both listed; elsewhere it writes the quote as words, page and all. The
+ * token keeps a `turn`, so a reader from before it still reads the passage.
+ */
+export const CONVERSATION_BROWSER_QUOTES_CAPABILITY = 'conversation-browser-quotes' as const
 
 /**
  * Every conversation capability this version of the package knows, in the
@@ -315,6 +325,7 @@ export const CONVERSATION_CAPABILITIES = [
   CONVERSATION_SUBAGENTS_CAPABILITY,
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_SIDE_QUESTION_RECORDS_CAPABILITY,
+  CONVERSATION_BROWSER_QUOTES_CAPABILITY,
 ] as const
 
 export type ConversationCapability = (typeof CONVERSATION_CAPABILITIES)[number]

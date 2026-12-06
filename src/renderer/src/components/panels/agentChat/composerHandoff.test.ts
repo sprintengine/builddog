@@ -30,6 +30,7 @@ vi.mock('./chatMemory', () => ({
         : null,
 }))
 vi.mock('./draftStore', () => ({
+  MAX_DRAFT_CHARS: 200_000,
   composerDraftStore: () => ({
     getState: () => ({
       read: (chat: string, agentId: string) =>
@@ -40,7 +41,9 @@ vi.mock('./draftStore', () => ({
   }),
 }))
 
-const { answerDiffToChat, deliverQuoteToWorkspaceChat } = await import('./composerHandoff')
+const { answerDiffToChat, deliverPageQuoteToWorkspaceChat, deliverQuoteToWorkspaceChat } =
+  await import('./composerHandoff')
+const { BROWSER_QUOTE_TURN, collectQuotes, quoteToken } = await import('../../../../../shared/chat-quotes')
 const { registerMountedChatView } = await import('./mountedChatViews')
 
 const QUOTE = '> `src/a.ts:L3`\n> ```ts\n> const a = 1\n> ```'
@@ -231,5 +234,156 @@ test("another machine's chat held by address (no record here) takes the diff win
     expect(acks).toEqual(['req-3'])
   } finally {
     unpublish()
+  }
+})
+
+// ── A quote from a page in the browser pane ──────────────────────────────
+
+const PAGE_CITATION = {
+  turnId: BROWSER_QUOTE_TURN,
+  quote: 'Buy now',
+  exact: 'Buy now',
+  prefix: '',
+  suffix: '',
+  page: {
+    url: 'http://localhost:5173/cart',
+    title: 'Cart',
+    element: { selector: '#buy', tag: 'button', attributes: 'id="buy"', html: '<button id="buy">Buy now</button>' },
+  },
+}
+
+test('a page quote goes to the chat drawn here as a citation, with where its editor opens', () => {
+  chat({ agent: { conversation: { providerId: 'claude', modelId: 'x' } } })
+  const cited: unknown[] = []
+  const unregister = registerMountedChatView({
+    workspaceId: 'ws',
+    agentId: 'agent',
+    isFocused: () => false,
+    toggleModelPicker: () => undefined,
+    insertPageQuote: (citation, anchor) => cited.push({ citation, anchor }),
+  })
+  try {
+    const anchor = { left: 1, right: 2, top: 3, bottom: 4 }
+    expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, anchor)).toBe('agent')
+    expect(cited).toEqual([{ citation: PAGE_CITATION, anchor }])
+  } finally {
+    unregister()
+  }
+})
+
+test("a page quote for a chat not drawn here is set into its draft as a chip, numbered after the draft's own", () => {
+  chat({ agent: { conversation: { providerId: 'claude', modelId: 'x' } } })
+  const earlier = quoteToken({ ...PAGE_CITATION, n: 2, comment: '' })
+  fixtures.drafts.set('env-here:ws/agent', { text: `See ${earlier}`, skillIds: [], mentions: [], files: [] })
+  expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe('agent')
+  const quotes = collectQuotes(fixtures.drafts.get('env-here:ws/agent')!.text)
+  expect(quotes.map((each) => each.n)).toEqual([2, 3])
+  expect(quotes[1]?.page).toEqual(PAGE_CITATION.page)
+})
+
+test('with no chat in the workspace a page quote is not taken, so the browser pane falls back', () => {
+  chat({ shell: { cli: 'claude-code' } })
+  expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBeNull()
+})
+
+test('a page quote from a browser tab in a window of its own arrives as its token alone and is cited, not pasted', () => {
+  chat({ agent: { conversation: { providerId: 'claude', modelId: 'x' } } })
+  const cited: unknown[] = []
+  const pasted: string[] = []
+  const unregister = registerMountedChatView({
+    workspaceId: 'ws',
+    agentId: 'agent',
+    isFocused: () => false,
+    toggleModelPicker: () => undefined,
+    insertQuote: (text) => pasted.push(text),
+    insertPageQuote: (citation, anchor) => cited.push({ citation, anchor }),
+  })
+  try {
+    expect(deliverQuoteToWorkspaceChat('ws', quoteToken({ ...PAGE_CITATION, n: 1, comment: '' }))).toBe('agent')
+    expect(cited).toEqual([{ citation: PAGE_CITATION, anchor: null }])
+    expect(pasted).toEqual([])
+  } finally {
+    unregister()
+  }
+})
+
+test('a page quote for a chat no longer drawn is numbered after the quotes it had sent, not from the draft alone', () => {
+  chat({ sent: { conversation: { providerId: 'claude', modelId: 'x' } } })
+  // Quote 1 to 3 went out while the chat was drawn; its draft is empty now.
+  const unregister = registerMountedChatView({
+    workspaceId: 'ws',
+    agentId: 'sent',
+    isFocused: () => false,
+    toggleModelPicker: () => undefined,
+    quoteMemory: () => ({ nextNumber: 4, browserQuotes: true }),
+  })
+  unregister()
+  expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe('sent')
+  expect(collectQuotes(fixtures.drafts.get('env-here:ws/sent')!.text).map((each) => each.n)).toEqual([4])
+})
+
+test('a paired chat that is not drawn gets a page quote as words unless its machine is known to read the token', async () => {
+  const { publishRemoteChat } = await import('./remoteChatRegistry')
+  const publish = (agentId: string) =>
+    publishRemoteChat('ws', {
+      agentId,
+      key: { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId },
+      machineName: 'mac-mini',
+      hostChanges: true,
+      transport: {} as never,
+      binding: {} as never,
+      subagents: [],
+      subagentTransport: () => ({}) as never,
+    })
+  const drawnOnce = (agentId: string, browserQuotes: boolean) =>
+    registerMountedChatView({
+      workspaceId: 'ws',
+      agentId,
+      isFocused: () => false,
+      toggleModelPicker: () => undefined,
+      quoteMemory: () => ({ nextNumber: 1, browserQuotes }),
+    })()
+  for (const [agentId, drawn, chip] of [
+    ['never-drawn', null, false],
+    ['older', false, false],
+    ['newer', true, true],
+  ] as const) {
+    chat({})
+    const take = publish(agentId)
+    try {
+      if (drawn !== null) drawnOnce(agentId, drawn)
+      expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe(agentId)
+      const text = fixtures.drafts.get(`env-paired:far-workspace/${agentId}`)!.text
+      expect(text.includes('sprintengine-quote:')).toBe(chip)
+      if (!chip) expect(text).toContain('> From a web page:')
+    } finally {
+      take()
+    }
+  }
+})
+
+test('a page quote as words that would take a saved draft past its cap is refused, not cut', async () => {
+  const { useToastStore } = await import('../../../store/toastStore')
+  const { publishRemoteChat } = await import('./remoteChatRegistry')
+  chat({})
+  const take = publishRemoteChat('ws', {
+    agentId: 'full',
+    key: { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId: 'full' },
+    machineName: 'mac-mini',
+    hostChanges: true,
+    transport: {} as never,
+    binding: {} as never,
+    subagents: [],
+    subagentTransport: () => ({}) as never,
+  })
+  try {
+    const nearlyFull = 'x'.repeat(199_900)
+    fixtures.drafts.set('env-paired:far-workspace/full', { text: nearlyFull, skillIds: [], mentions: [], files: [] })
+    useToastStore.setState({ toasts: [] })
+    expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe('full')
+    expect(fixtures.drafts.get('env-paired:far-workspace/full')!.text).toBe(nearlyFull)
+    expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Selection too long to quote')
+  } finally {
+    take()
   }
 })

@@ -2168,22 +2168,27 @@ export function ConversationScreen({
               },
             }
           : {})}
-        onGoToSource={() => {
-          if (!shownQuote) return;
-          const row = quoteSource(chat.rows, shownQuote.quote);
-          setShownQuote(null);
-          if (!row) {
-            chat.setNotice(
-              chat.page.hasMore
-                ? "That reply is in an earlier part of the chat. Scroll up to load it, then try again."
-                : "That reply is no longer in this chat.",
-            );
-            return;
-          }
-          const index = chat.rows.indexOf(row);
-          setMarkedQuote(shownQuote.quote);
-          list.current?.scrollToIndex({ index, viewPosition: 0.1, animated: !reducedMotion });
-        }}
+        // A quote of a web page in a desktop's browser pane has no reply to go to here.
+        {...(shownQuote?.quote.page
+          ? {}
+          : {
+              onGoToSource: () => {
+                if (!shownQuote) return;
+                const row = quoteSource(chat.rows, shownQuote.quote);
+                setShownQuote(null);
+                if (!row) {
+                  chat.setNotice(
+                    chat.page.hasMore
+                      ? "That reply is in an earlier part of the chat. Scroll up to load it, then try again."
+                      : "That reply is no longer in this chat.",
+                  );
+                  return;
+                }
+                const index = chat.rows.indexOf(row);
+                setMarkedQuote(shownQuote.quote);
+                list.current?.scrollToIndex({ index, viewPosition: 0.1, animated: !reducedMotion });
+              },
+            })}
       />
       {/* The chat's page, which its title opens. */}
       <ChatPage

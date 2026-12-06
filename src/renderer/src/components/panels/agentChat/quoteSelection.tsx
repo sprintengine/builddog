@@ -1,11 +1,11 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
+import { forwardRef, memo, useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { GhostButton, Tooltip } from '../../ui'
 import { QuoteGlyph } from '../../ui/QuoteGlyph'
 import { OVERLAY_SURFACE_CLASS } from '../../ui/tokens'
 import { selectionClipboard } from '../../../utils/selectionToMarkdown'
 import { showToast } from '../../../store/toastStore'
-import { quoteAsMarkdown } from '../../../../../shared/chat-quotes'
+import { quoteAsMarkdown, type QuotePage } from '../../../../../shared/chat-quotes'
 import { citationForRange, type QuoteCitation } from './quoteAnchors'
 import { copy as appCopy } from '../../../../../shared/copy'
 
@@ -96,8 +96,11 @@ export function readQuotableSelection(root: HTMLElement, selection: Selection | 
   return { text, anchor: { left: top.left, right: bottom.right, top: top.top, bottom: bottom.bottom } }
 }
 
-/** A passage of one reply, cited: the markdown the agent reads and what finds the passage again. */
-export type SelectionCitation = QuoteCitation & { quote: string }
+/**
+ * A passage cited: the markdown the agent reads and what finds the passage
+ * again. A passage of a web page in the browser pane carries its page too.
+ */
+export type SelectionCitation = QuoteCitation & { quote: string; page?: QuotePage }
 
 export type SelectionQuote =
   | { kind: 'quote'; markdown: string }
@@ -317,30 +320,59 @@ export const QuoteSelectionToolbar = memo(function QuoteSelectionToolbar({
     }
   }, [showing, rootRef])
 
-  // Placed once the toolbar's own size is known, before it paints.
+  if (!selection) return null
+  return (
+    <QuoteToolbar
+      ref={toolbarRef}
+      anchor={selection.anchor}
+      shortcut={shortcut ?? null}
+      onQuote={() => {
+        const root = rootRef.current
+        if (root) quoteSelectionInto(root, document.getSelection(), onQuote, onCite)
+        setSelection(null)
+      }}
+    />
+  )
+})
+
+/**
+ * The floating Quote button itself, beside a selection's box on screen: the
+ * transcript's toolbar draws it, and so does the browser pane for words
+ * selected on a page. Placed before it paints, under the selection's last line
+ * where there is room and over its first line where there is not. A press
+ * does not take focus, so the selection is still there when it is read.
+ */
+export const QuoteToolbar = forwardRef<
+  HTMLDivElement,
+  { anchor: SelectionAnchor; onQuote: () => void; shortcut?: string | null }
+>(function QuoteToolbar({ anchor, onQuote, shortcut }, forwarded) {
+  const ownRef = useRef<HTMLDivElement | null>(null)
+  const setRef = (node: HTMLDivElement | null) => {
+    ownRef.current = node
+    if (typeof forwarded === 'function') forwarded(node)
+    else if (forwarded) forwarded.current = node
+  }
   useLayoutEffect(() => {
-    const toolbar = toolbarRef.current
-    if (!toolbar || !selection) return
+    const toolbar = ownRef.current
+    if (!toolbar) return
     const rect = toolbar.getBoundingClientRect()
     const place = placeQuoteToolbar(
-      selection.anchor,
+      anchor,
       { width: rect.width, height: rect.height },
       { width: window.innerWidth, height: window.innerHeight },
     )
     toolbar.style.left = `${place.left}px`
     toolbar.style.top = `${place.top}px`
     toolbar.dataset.side = place.side
-  }, [selection])
-
-  if (!selection) return null
+  }, [anchor])
   return createPortal(
     <div
-      ref={toolbarRef}
+      ref={setRef}
       role="toolbar"
       aria-label={appCopy.panels.agentChat.quoteSelection.selection}
       data-quote-toolbar=""
       className={`fixed z-[var(--z-popover)] p-0.5 ${OVERLAY_SURFACE_CLASS}`}
-      style={{ left: selection.anchor.right, top: selection.anchor.bottom + TOOLBAR_GAP }}
+      style={{ left: anchor.right, top: anchor.bottom + TOOLBAR_GAP }}
     >
       <Tooltip
         content={
@@ -354,11 +386,7 @@ export const QuoteSelectionToolbar = memo(function QuoteSelectionToolbar({
           // Keep the selection: a press that took focus would collapse it first.
           onPointerDown={(event) => event.preventDefault()}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            const root = rootRef.current
-            if (root) quoteSelectionInto(root, document.getSelection(), onQuote, onCite)
-            setSelection(null)
-          }}
+          onClick={onQuote}
         >
           <QuoteGlyph className="icon-xs shrink-0" />
           {appCopy.panels.agentChat.quoteSelection.quote}

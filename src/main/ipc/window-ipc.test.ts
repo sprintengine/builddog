@@ -193,3 +193,29 @@ test('Add to chat takes a workspace and bounded text, and nothing else', async (
   assert.equal(readDiffToChatInput({ workspaceId: 'ws-1', text: { evil: true } }, 100), null)
   assert.equal(readDiffToChatInput(null, 100), null)
 })
+
+test("a web page's quote token alone may run past the diff's ceiling, up to a quote token's own", async () => {
+  const { readDiffToChatInput } = await import('./dock-diff')
+  const { BROWSER_QUOTE_TURN, QUOTE_TOKEN_MAX_CHARS, quoteToken } = await import('../../shared/chat-quotes')
+  const pageToken = (html: string) =>
+    quoteToken({
+      turnId: BROWSER_QUOTE_TURN,
+      n: 1,
+      quote: 'Buy now',
+      exact: 'Buy now',
+      prefix: '',
+      suffix: '',
+      comment: '',
+      page: {
+        url: 'http://localhost:5173/',
+        title: 'Shop',
+        element: { selector: '#b', tag: 'div', attributes: '', html },
+      },
+    })
+  const long = pageToken('é'.repeat(1_000))
+  assert.ok(long.length > 100 && long.length <= QUOTE_TOKEN_MAX_CHARS)
+  assert.deepEqual(readDiffToChatInput({ workspaceId: 'ws-1', text: long }, 100), { workspaceId: 'ws-1', text: long })
+  assert.equal(readDiffToChatInput({ workspaceId: 'ws-1', text: `${long} and more` }, 100), null, 'not the token alone')
+  const tooLong = pageToken('é'.repeat(QUOTE_TOKEN_MAX_CHARS))
+  assert.equal(readDiffToChatInput({ workspaceId: 'ws-1', text: tooLong }, 100), null, "past a token's ceiling")
+})
