@@ -23,7 +23,7 @@ working copy is not what anybody signed, so sign the folder you pack.
 ## The key
 
 ```sh
-npm run keygen    # sprintengine-extension keygen --out ~/.sprintengine/keys/<id>.key
+npm run keygen    # sprintengine-extension keygen --out ~/.builddog/keys/<id>.key
 ```
 
 - The private key is a PKCS#8 PEM file, mode 600. It never goes in the
@@ -37,7 +37,7 @@ npm run keygen    # sprintengine-extension keygen --out ~/.sprintengine/keys/<id
 
 ```sh
 npm run check
-npx sprintengine-extension sign extension --key ~/.sprintengine/keys/<id>.key   # writes extension/extension.sig
+npx sprintengine-extension sign extension --key ~/.builddog/keys/<id>.key   # writes extension/extension.sig
 npx sprintengine-extension verify extension                                     # the signature AND every file, as BuildDog checks them
 npx sprintengine-extension pack extension --out packed/<id>                     # an installable copy without keys or node_modules
 ```
@@ -65,7 +65,7 @@ There is nothing to build first: what you pack is the source you tried with
 
 People install an extension from a folder: Settings → Extensions, install from
 a folder, pointing at a packed copy. BuildDog copies it under
-`~/.sprintengine/extensions/local.<id>/`; the `local` publisher is what a
+`~/.builddog/extensions/local.<id>/`; the `local` publisher is what a
 folder install is. It waits for the person's approval, which shows what it
 asks for and its signer, and loads as soon as it is approved, with no restart
 of BuildDog. A new version installed the same way keeps the approval when it

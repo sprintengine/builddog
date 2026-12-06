@@ -1099,7 +1099,7 @@ export type ModuleStorageResult<T> = ({ ok: true } & T) | { ok: false; code: Mod
  * Per-module, per-workspace JSON storage, scoped to your module by
  * `getModuleStorage(host)`. The host owns file placement — workspace-scoped
  * keys live in the project's store in the person's home
- * (`~/.sprintengine/workspaces/<project>/modules/<moduleId>/`, one per project
+ * (`~/.builddog/workspaces/<project>/modules/<moduleId>/`, one per project
  * whichever checkout asks), global keys under the app's per-user data — so modules stop inventing
  * locations (home-dir files, raw localStorage). Keys match
  * `^[a-z0-9][a-z0-9._-]{0,63}$`; values must be JSON-serializable and at most

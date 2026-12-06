@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { connect as connectSocket } from 'node:net'
 import { homedir } from 'node:os'
@@ -26,19 +27,33 @@ import {
 /**
  * Studio's data directory for the current user: `SPRINTENGINE_USER_DATA_DIR`
  * when set (a pinned development profile), else the platform's application
- * data directory.
+ * data directory, `BuildDog` on macOS and Windows and `builddog` on Linux. A
+ * machine whose BuildDog has not yet moved its folder from the name it had
+ * before, `sprintengine-studio`, is answered with that one.
  */
 export function studioDataDir(
-  input: { env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; home?: string } = {},
+  input: {
+    env?: NodeJS.ProcessEnv
+    platform?: NodeJS.Platform
+    home?: string
+    exists?: (path: string) => boolean
+  } = {},
 ): string {
   const env = input.env ?? process.env
   const platform = input.platform ?? process.platform
   const home = input.home ?? homedir()
+  const exists = input.exists ?? existsSync
   const pinned = env.SPRINTENGINE_USER_DATA_DIR?.trim()
   if (pinned) return pinned
-  if (platform === 'darwin') return join(home, 'Library', 'Application Support', 'SprintEngine Studio')
-  if (platform === 'win32') return join(env.APPDATA ?? join(home, 'AppData', 'Roaming'), 'SprintEngine Studio')
-  return join(env.XDG_CONFIG_HOME?.trim() || join(home, '.config'), 'SprintEngine Studio')
+  const base =
+    platform === 'darwin'
+      ? join(home, 'Library', 'Application Support')
+      : platform === 'win32'
+        ? (env.APPDATA ?? join(home, 'AppData', 'Roaming'))
+        : env.XDG_CONFIG_HOME?.trim() || join(home, '.config')
+  const current = join(base, platform === 'darwin' || platform === 'win32' ? 'BuildDog' : 'builddog')
+  const legacy = join(base, 'sprintengine-studio')
+  return !exists(current) && exists(legacy) ? legacy : current
 }
 
 /**

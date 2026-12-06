@@ -25,11 +25,11 @@
 //     # Settings → Remote (QR or "copy pairing link"):
 //     node mcp-stdio-bridge.mjs pair \
 //       --pairing-url 'sprintengine-tailnet://pair?endpoint=100.x.y.z:8471&token=mcpair_...' \
-//       --token-file ~/.sprintengine/mac-mini.json
+//       --token-file ~/.builddog/mac-mini.json
 //
 //     # then register the remote Studio like any other MCP server:
 //     claude mcp add sprintengine-studio-mac-mini -- \
-//       node /path/to/mcp-stdio-bridge.mjs --token-file ~/.sprintengine/mac-mini.json
+//       node /path/to/mcp-stdio-bridge.mjs --token-file ~/.builddog/mac-mini.json
 //
 // The device token is read from a file (or `SPRINTENGINE_TAILNET_TOKEN`) and never
 // from argv: process arguments are visible to every user on the machine via
@@ -123,20 +123,22 @@ function parseArgs(argv) {
   return { command, values }
 }
 
-// Electron derives userData from package.json's `name` ("sprintengine-studio").
-// The productName spelling is kept as a fallback for case-sensitive
-// filesystems in case a future release promotes productName to the app name.
+// The app's data folder: `BuildDog` on macOS and Windows, `builddog` on Linux
+// (src/shared/data-folder-names.ts). A build from before the rename used
+// `sprintengine-studio`, Electron's default from the package name; the first
+// start of a newer build moves it and leaves a link there, so the old name is
+// looked at second, for a machine still running an older build.
 function defaultUserDataDirs() {
   if (process.platform === 'darwin') {
     const base = join(homedir(), 'Library', 'Application Support')
-    return [join(base, 'sprintengine-studio'), join(base, 'SprintEngine Studio')]
+    return [join(base, 'BuildDog'), join(base, 'sprintengine-studio')]
   }
   if (process.platform === 'win32') {
     const appData = process.env.APPDATA
-    return appData ? [join(appData, 'sprintengine-studio'), join(appData, 'SprintEngine Studio')] : []
+    return appData ? [join(appData, 'BuildDog'), join(appData, 'sprintengine-studio')] : []
   }
   const configHome = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  return [join(configHome, 'sprintengine-studio'), join(configHome, 'SprintEngine Studio')]
+  return [join(configHome, 'builddog'), join(configHome, 'sprintengine-studio')]
 }
 
 function resolveInfoPath(explicit) {

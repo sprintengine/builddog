@@ -281,7 +281,7 @@ beforeAll(() => {
   const { SPRINTENGINE_SIGNING_KEY: _ownKey, ...inherited } = process.env
   env = {
     ...inherited,
-    // Keep everything away from the real ~/.sprintengine.
+    // Keep everything away from the real ~/.builddog.
     HOME: join(work, 'home'),
     SPRINTENGINE_USER_EXTENSION_ROOT: join(work, 'installed'),
     npm_config_update_notifier: 'false',
