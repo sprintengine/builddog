@@ -59,8 +59,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
  // AUTH_REQUIRED: as Antigravity answers every request before it is signed in.
  if(process.env.AUTH_REQUIRED&&m.method.startsWith('session/'))return send({id:m.id,error:{code:-32000,message:'Authentication required'}});
- // NEON_MODELS: a session whose model option lists Gemini 4 Neon at each level, beside a thinking level option.
- if(process.env.NEON_MODELS&&m.method==='session/new'){opened=m.method;return result(m.id,{sessionId:'native',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'gemini-4-neon-medium',options:['xhigh','high','medium','low'].map(level=>({value:'gemini-4-neon-'+level,name:'Gemini 4 Neon ('+level+')'}))},{id:'thinking',name:'Thinking level',category:'thought_level',type:'select',currentValue:'medium',options:[{value:'low',name:'Low'},{value:'medium',name:'Medium'},{value:'high',name:'High'}]}]})}
+ // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
+ if(process.env.AGY_MODELS&&m.method==='session/new'){opened=m.method;return result(m.id,{sessionId:'native',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'agy-model-one',options:[{value:'agy-model-one',name:'Model One'},{value:'agy-model-two',name:'Model Two'}]},{id:'thinking',name:'Thinking level',category:'thought_level',type:'select',currentValue:'medium',options:[{value:'low',name:'Low'},{value:'medium',name:'Medium'},{value:'high',name:'High'}]}]})}
  if(m.method==='session/new'||m.method==='session/load'){
    opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
    if(p.mcpServers?.length)require('node:fs').writeFileSync('mcp-servers.json',JSON.stringify(p.mcpServers));
@@ -1340,18 +1340,16 @@ test('an Antigravity whose handshake reports its version in another form starts,
     await (await presetFixture('antigravity-agent', 'none', { AGY_VERSION_RAW: reported })).cleanup()
 })
 
-test("an Antigravity chat lists the Neon models its handshake reports, and switches to one through the agent's model option", async () => {
-  const f = await presetFixture('antigravity-agent', 'none', { NEON_MODELS: '1' })
+test("an Antigravity chat lists the models its session's model option names, not its thinking levels, and switches through that option", async () => {
+  const f = await presetFixture('antigravity-agent', 'none', { AGY_MODELS: '1' })
   try {
     const started = f.started.find((event) => event.type === 'session_started')
     expect((started?.payload?.capabilities as { models?: unknown }).models).toEqual([
-      { id: 'gemini-4-neon-xhigh', label: 'Gemini 4 Neon (xhigh)' },
-      { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (high)' },
-      { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (medium)' },
-      { id: 'gemini-4-neon-low', label: 'Gemini 4 Neon (low)' },
+      { id: 'agy-model-one', label: 'Model One' },
+      { id: 'agy-model-two', label: 'Model Two' },
     ])
-    expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'gemini-4-neon-high' })).toEqual({ ok: true })
-    expect((await launched(f)).model).toBe('gemini-4-neon-high')
+    expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'agy-model-two' })).toEqual({ ok: true })
+    expect((await launched(f)).model).toBe('agy-model-two')
   } finally {
     await f.cleanup()
   }
