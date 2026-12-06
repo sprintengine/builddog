@@ -1,4 +1,3 @@
-import { existsSync, realpathSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
@@ -13,12 +12,10 @@ import {
   userDataDirName,
   WINDOWS_LOCAL_DIR_NAME,
 } from '../../shared/data-folder-names'
-import { PROJECTLESS_CHATS_DIR } from '../../shared/projectless-chats'
 import { runningDataDirUser } from '../../server/core/data-dir'
 import { configureDevUserData } from '../app-instance'
 import { liveInstanceInFolderSync } from '../integrations/live-instances'
 import { settleStudioHome, settleWindowsLocalDir, windowsLocalAppData } from '../studio-home'
-import { storeKey, WORKSPACE_STORES_DIR } from '../workspace-store'
 import {
   describeDataFolderMove,
   moveDataFolder,
@@ -103,7 +100,6 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
     inUse: () => (deps.homeInUse ?? ((dir: string) => liveInstanceInFolderSync(dir)))(legacyHome),
   })
   settleStudioHome(home, studioHome.folder)
-  if (studioHome.outcome === 'moved') carryProjectlessChatsStore(home)
 
   // The managed Node on Windows.
   if (platform === 'win32') {
@@ -115,32 +111,6 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
     settleWindowsLocalDir(localAppData, local.folder)
   }
   return notes
-}
-
-/**
- * The chats started without a project share one workspace store, keyed by the
- * real path of their root (`workspace-store.ts`). Moving the home folder
- * changes that path from `.sprintengine/chats` to `.builddog/chats`, so the
- * store is renamed to the new key with it, or those chats would lose their
- * transcripts. Left alone when a store under the new key is there already.
- */
-export function carryProjectlessChatsStore(home: string): boolean {
-  let real = home
-  try {
-    real = realpathSync.native(home)
-  } catch {
-    // The home as given.
-  }
-  const stores = join(home, STUDIO_HOME_DIR, WORKSPACE_STORES_DIR)
-  const from = join(stores, storeKey(join(real, LEGACY_STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR)))
-  const to = join(stores, storeKey(join(real, STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR)))
-  if (!existsSync(from) || existsSync(to)) return false
-  try {
-    renameSync(from, to)
-    return true
-  } catch {
-    return false
-  }
 }
 
 /** The sentences worth a line in the diagnostics log: what moved, and what could not. */

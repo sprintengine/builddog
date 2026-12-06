@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import { forgetStudioHomes, studioHomeDir, windowsLocalDir } from '../studio-home'
-import { storeKey } from '../workspace-store'
+import { openTestDatabase } from '../../../tests/studio-database'
+import { createChatLogs } from '../../server/db/chat-logs'
+import { workspaceStorePath, workspaceStoreRoot } from '../workspace-store'
 import { dataFolderMoveLines, settleDataFoldersAtStart } from './data-folders-at-start'
 
 // A machine in a scratch folder: a home, the platform's application data
@@ -57,11 +59,7 @@ test('an install from before the rename moves both folders and leaves links at t
   const m = machine()
   fill(join(m.appData, 'sprintengine-studio'), 'Preferences')
   fill(join(m.home, '.sprintengine', 'bin'), 'current')
-  // The chats started without a project share a store keyed by their root's real path.
-  const oldChats = join(m.home, '.sprintengine', 'chats')
-  fill(join(oldChats, '2026-10-10-hello-ab12cd34'), 'notes.md')
-  const oldStore = join(m.home, '.sprintengine', 'workspaces', storeKey(oldChats))
-  fill(join(oldStore, 'conversations'), 'chat.jsonl')
+  fill(join(m.home, '.sprintengine', 'chats', '2026-10-10-hello-ab12cd34'), 'notes.md')
 
   const notes = settleDataFoldersAtStart(m.app, { platform: 'linux', home: m.home, ...quiet })
   assert.equal(m.paths.userData, join(m.appData, 'builddog'), 'Linux keeps a lower-case name')
@@ -72,17 +70,42 @@ test('an install from before the rename moves both folders and leaves links at t
   assert.ok(lstatSync(join(m.home, '.sprintengine')).isSymbolicLink())
   assert.ok(existsSync(join(m.home, '.sprintengine', 'chats', '2026-10-10-hello-ab12cd34', 'notes.md')))
 
-  const newStore = join(m.home, '.builddog', 'workspaces', storeKey(join(m.home, '.builddog', 'chats')))
-  assert.equal(
-    readFileSync(join(newStore, 'conversations', 'chat.jsonl'), 'utf8'),
-    '{}',
-    "the chats' store moved to its new key",
-  )
-  assert.equal(existsSync(join(m.home, '.builddog', 'workspaces', storeKey(oldChats))), false)
-
   const lines = dataFolderMoveLines(notes)
   assert.equal(lines.length, 2)
   assert.ok(lines.every((line) => !line.warning && /Moved/u.test(line.text)))
+})
+
+test('a chat started without a project before the move still has its history after it', async () => {
+  const m = machine()
+  const storeHome = process.env.SPRINTENGINE_STORE_HOME
+  process.env.SPRINTENGINE_STORE_HOME = m.home
+  try {
+    const chat = '2026-10-10-hello-ab12cd34'
+    fill(join(m.home, '.sprintengine', 'chats', chat), 'notes.md')
+    const database = openTestDatabase()
+    const logs = createChatLogs({ database })
+    // The database names a log by the store that the chat's transcript is kept in.
+    const logIn = (chatsFolder: string) => {
+      const root = join(m.home, chatsFolder, 'chats', chat)
+      return { root, path: workspaceStorePath(root, 'conversations', 'chat-1', 'agent.jsonl') }
+    }
+    const before = logIn('.sprintengine')
+    await logs.append(before.path, before.root, [{ seq: 1, firstSeq: 1, type: 'user_message', turnId: null, body: '{}' }], [])
+
+    settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
+    assert.ok(lstatSync(join(m.home, '.sprintengine')).isSymbolicLink())
+
+    // The chat's recorded folder still names the old path, which is a link now;
+    // a chat opened from the new path finds the same history.
+    for (const after of [logIn('.sprintengine'), logIn('.builddog')]) {
+      assert.equal((await logs.info(after.path, after.root))?.lastSeq, 1, after.root)
+    }
+    assert.equal(workspaceStoreRoot(logIn('.builddog').root), workspaceStoreRoot(join(m.home, '.builddog', 'chats')))
+    assert.match(workspaceStoreRoot(logIn('.builddog').root), /\.builddog[\\/]workspaces[\\/]chats-/u)
+  } finally {
+    if (storeHome === undefined) delete process.env.SPRINTENGINE_STORE_HOME
+    else process.env.SPRINTENGINE_STORE_HOME = storeHome
+  }
 })
 
 test('a second start finds everything moved and logs nothing', () => {

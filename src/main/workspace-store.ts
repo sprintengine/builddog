@@ -6,7 +6,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { distroOfUncPath, toWslPath, wslToWindowsPath } from '../shared/host-paths'
 import { isMachinePath } from '../shared/machine-paths'
 import { slugify } from '../shared/paths'
-import { projectlessChatsRootOf } from '../shared/projectless-chats'
+import { LEGACY_STUDIO_HOME_DIR } from '../shared/data-folder-names'
+import { PROJECTLESS_CHATS_DIR, projectlessScopeOf } from '../shared/projectless-chats'
 import { repoRootFromWorktreePath } from '../shared/worktree-paths'
 import { studioHomeDir, studioHomeDirName } from './studio-home'
 
@@ -138,11 +139,24 @@ function resolveWslShare(root: string, distro: string): Resolved {
 }
 
 /** `<slug>-<hash16>`: readable in a file browser, and unique to the project's canonical path. */
-export function storeKey(canonicalProject: string): string {
+function storeKey(canonicalProject: string): string {
   const spelled = forward(canonicalProject)
   const hash = createHash('sha256').update(spelled).digest('hex').slice(0, 16)
   const slug = slugify(spelled.split('/').filter(Boolean).at(-1)).slice(0, 40) || 'project'
   return `${slug}-${hash}`
+}
+
+/**
+ * The key of the store that the chats without a project share. It is always
+ * the key of `<real home>/.sprintengine/chats`, whatever the app's folder in
+ * the home is called now. The database names each chat's history by its
+ * store's key (`chatKey` in chat-logs.ts), so a key that followed the folder
+ * to `.builddog` would leave the history of every chat started before the
+ * move under a name that nothing asks for.
+ */
+function projectlessStoreKey(root: string): string {
+  const home = canonical(dirname(dirname(resolve(root))))
+  return storeKey(join(home, LEGACY_STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR))
 }
 
 const resolved = new Map<string, Resolved>()
@@ -164,8 +178,10 @@ function resolveStore(root: string): Resolved {
     // A chat started without a project runs in a folder of its own under the
     // "No project" root, which plays the project (projectless-chats.ts): they
     // share its one store rather than each making one.
-    const project = canonical(projectlessChatsRootOf(root) ?? projectRootOf(resolve(root)))
-    answer = { project, store: join(workspaceStoresRoot(), storeKey(project)) }
+    const projectless = projectlessScopeOf(root)
+    const project = canonical(projectless ?? projectRootOf(resolve(root)))
+    const key = projectless ? projectlessStoreKey(projectless) : storeKey(project)
+    answer = { project, store: join(workspaceStoresRoot(), key) }
   }
   if (resolved.size >= MAX_RESOLVED) resolved.clear()
   resolved.set(cacheKey, answer)
