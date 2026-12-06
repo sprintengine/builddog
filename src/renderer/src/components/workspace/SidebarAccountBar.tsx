@@ -176,7 +176,7 @@ function AccountMenuRoot({
           />
         ) : (
           <span className="flex size-control-sm shrink-0 items-center justify-center">
-            <BrandMark identity={build} className="icon-lg" tileClassName="size-control-sm" />
+            <BrandMark identity={build} className="icon-lg" />
           </span>
         )}
         <div className="min-w-0 flex-1">
@@ -438,15 +438,7 @@ export function AccountControl({
             className="relative"
             {...triggerProps}
           >
-            {signedIn ? (
-              avatar
-            ) : (
-              <BrandMark
-                identity={build}
-                className={onRail ? 'icon-lg' : 'icon-md'}
-                tileClassName={onRail ? 'size-control-sm' : 'size-control-xs'}
-              />
-            )}
+            {signedIn ? avatar : <BrandMark identity={build} className={onRail ? 'icon-lg' : 'icon-md'} />}
             {corner}
           </IconButton>
         </Tooltip>

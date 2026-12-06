@@ -1,6 +1,6 @@
 // The BuildDog mark inside the app: the hound from the application icon, cut
 // out of its tile so it stands on whatever ground it sits on (the rail's
-// canvas, the nightly tile, a list row) the way the icon's hound stands on its
+// canvas, a list row) the way the icon's hound stands on its
 // tile.
 //
 // The image is rendered from the brand kit's vector hound

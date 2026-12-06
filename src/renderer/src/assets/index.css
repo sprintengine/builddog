@@ -5436,33 +5436,6 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
-/* The nightly build's brand tile behind the signed-out account button (BrandMark):
- * the nightly application icon's midnight-indigo ground, cut to a rail-sized
- * rounded square, with the icon's lavender hound on it. Fixed colours rather than theme tokens, on
- * purpose: it is the icon, and the icon is the same night in every theme and
- * both modes. The colours are the icon's tile gradient (resources/brand/kit/
- * nightly-app-icon.svg). A few faint stars sit at the edges, away from the
- * hound, the way the icon keeps its stars off the figure; the inset top highlight is the splash tile's bezel.
- * design-tokens-allow-block: the nightly application icon's fixed colours */
-.brand-night-tile {
-  background-color: #181137;
-  background-image:
-    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.7) 0 0.5px, transparent 1px),
-    radial-gradient(circle at 84% 16%, rgba(255, 255, 255, 0.5) 0 0.5px, transparent 1px),
-    radial-gradient(circle at 78% 86%, rgba(255, 255, 255, 0.45) 0 0.5px, transparent 1px),
-    radial-gradient(circle at 12% 80%, rgba(255, 255, 255, 0.35) 0 0.5px, transparent 1px),
-    linear-gradient(160deg, #342568 0%, #181137 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-/* design-tokens-allow-end */
-/* A forced palette decides the ground. */
-@media (forced-colors: active) {
-  .brand-night-tile {
-    background-image: none;
-  }
-}
-
-
 /* A workflow's progress bar (agentChat/workflowBoard.tsx): one segment per
  * agent, done ones in the workflow's sand, running ones at half strength and
  * breathing while their agents work (owner, 2026-12-03: the pulsing segments

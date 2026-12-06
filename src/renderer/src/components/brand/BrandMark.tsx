@@ -4,10 +4,10 @@
 // once. It used to stand on its own square below Settings at the rail's foot,
 // and before that as a wordmark at the top of the sidebar.
 //
-// A nightly build wears the icon's night ground behind the dog: a small
-// rounded tile, the same square the nightly application icon is drawn on. A
-// stable build wears no ground at all, and the dog stands on the rail's own
-// canvas, the way the stable icon's dog stands on its dark card.
+// Only the dog's head is drawn, never the square tile of the application icon.
+// The icon belongs to the operating system's dock and taskbar (owner,
+// 2026-12-06). A stable build shows the orange head, and a nightly shows the
+// lavender one. Both stand on the rail's own canvas.
 //
 // It says what the BUILD is, never what the updater follows. Main reads both
 // (`AppUpdateState.buildChannel` from the version it was cut with, `channel`
@@ -45,32 +45,12 @@ export function useBuildIdentity(): BuildIdentity | null {
   return identity
 }
 
-/**
- * The hound, on the night tile (and in lavender) when the build is a nightly. `tileClassName`
- * sizes the tile (a control step), and `className` sizes the dog (an icon step).
- */
-export function BrandMark({
-  identity,
-  className,
-  tileClassName,
-}: {
-  identity: BuildIdentity | null
-  className: string
-  tileClassName: string
-}) {
-  if (identity?.buildChannel === 'nightly') {
-    return (
-      <span
-        data-build="nightly"
-        className={`brand-night-tile flex shrink-0 items-center justify-center rounded-sm ${tileClassName}`}
-      >
-        <BuildDogMark className={className} channel="nightly" />
-      </span>
-    )
-  }
+/** The hound, in lavender when the build is a nightly. Size it with `className` (an icon step). */
+export function BrandMark({ identity, className }: { identity: BuildIdentity | null; className: string }) {
+  const nightly = identity?.buildChannel === 'nightly'
   return (
-    <span data-build="stable" className="flex shrink-0 items-center justify-center">
-      <BuildDogMark className={className} />
+    <span data-build={nightly ? 'nightly' : 'stable'} className="flex shrink-0 items-center justify-center">
+      <BuildDogMark className={className} channel={nightly ? 'nightly' : 'stable'} />
     </span>
   )
 }
