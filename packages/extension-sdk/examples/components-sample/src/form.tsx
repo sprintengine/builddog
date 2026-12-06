@@ -20,7 +20,7 @@ import {
   Separator,
   Stack,
   Switch,
-} from '@sprintengine/extension-sdk/components'
+} from '@builddog/extension-sdk/components'
 
 type Kind = 'bug' | 'idea' | 'question'
 type Draft = { title: string; kind: Kind; urgent: boolean }

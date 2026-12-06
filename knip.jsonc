@@ -59,7 +59,7 @@
   ],
   "ignore": [
     // Scaffold sources: copied into an author's own project, whose package.json
-    // depends on @sprintengine/extension-sdk. They are not part of this one.
+    // depends on @builddog/extension-sdk. They are not part of this one.
     "packages/extension-sdk/templates/**",
     // The phone app: its own package, with its own package.json and lockfile.
     // Its dependencies are declared there, not in this one.
@@ -100,7 +100,7 @@
     "@fontsource/inter",
     "@fontsource/jetbrains-mono",
     // The pack check installs the freshly packed tarball and imports it by name.
-    "@sprintengine/conversation-protocol",
-    "@sprintengine/extension-sdk",
+    "@builddog/conversation-protocol",
+    "@builddog/extension-sdk",
   ],
 }

@@ -36,9 +36,9 @@ runs only once the person approved it, and every call it makes into BuildDog is
 checked against what they approved and against what whoever set the call off
 may do (the `permissions` reference).
 
-- Author against [`@sprintengine/extension-sdk`](../../packages/extension-sdk/README.md).
+- Author against [`@builddog/extension-sdk`](../../packages/extension-sdk/README.md).
   The fastest start is a template:
-  `npx -p @sprintengine/extension-sdk sprintengine-extension init my-extension --template panel`,
+  `npx -p @builddog/extension-sdk sprintengine-extension init my-extension --template panel`,
   or **Build your own extension** (the Extensions door, or the palette), which
   opens New chat in extension mode: name the extension, pick the project it goes
   in, describe it, and the project is scaffolded in `<project>/<name>` with a
@@ -62,7 +62,7 @@ may do (the `permissions` reference).
   BuildDog measures the time from opening to that call.
 - **Or BuildDog draws a panel.** A panel with `"ui": "components"` default-exports
   a component instead: its module runs hidden and sandboxed and renders a tree
-  of BuildDog's components (`@sprintengine/extension-sdk/components`, which
+  of BuildDog's components (`@builddog/extension-sdk/components`, which
   BuildDog provides), and BuildDog checks the tree and draws it with its own
   controls, on the desktop window, a paired desktop and the web client. Its
   state lives in atoms BuildDog can keep for it; its tests mount it with
@@ -75,7 +75,7 @@ may do (the `permissions` reference).
   `ExtensionCommandContext`: where it ran and what it was picked on. Menu items
   and top bar items run a contributed command, or a top bar item opens a
   contributed door.
-- Test without the app. `@sprintengine/extension-sdk/testing` has fake hosts
+- Test without the app. `@builddog/extension-sdk/testing` has fake hosts
   that keep this app's rules (the permissions it checks, storage's limits, chat
   ownership, the MCP tools extension.json declares); a scaffolded project's
   `npm run check` typechecks it, runs its TypeScript tests with `node --test`
@@ -157,7 +157,7 @@ A worker can create workspaces through the always-on core, the same flow the
 UI uses:
 
 ```ts
-import { WorkspaceServiceToken } from '@sprintengine/extension-sdk'
+import { WorkspaceServiceToken } from '@builddog/extension-sdk'
 
 const workspaces = studio.requireService(WorkspaceServiceToken)
 const result = await workspaces.create({ name: 'Scratch', folderPath: '/abs/path' })

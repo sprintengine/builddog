@@ -1,6 +1,6 @@
 name: Publish extension SDK
 
-# Publishes @sprintengine/extension-sdk to npm, with provenance.
+# Publishes @builddog/extension-sdk to npm, with provenance.
 #
 # A push of an `sdk-v<version>` tag publishes that version; the tag must name
 # packages/extension-sdk/package.json's version exactly. A dispatch publishes
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish @sprintengine/extension-sdk
+    name: Publish @builddog/extension-sdk
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

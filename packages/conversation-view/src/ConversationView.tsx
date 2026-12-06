@@ -17,9 +17,9 @@ import {
 
 // A Studio conversation, read-only, for another app to show (phase 9 spec,
 // 5.1 to 5.3; R58, R59). The app brings its own Studio connection, an
-// `@sprintengine/agent-sdk` client's `conversations` (or anything that follows
+// `@builddog/agent-sdk` client's `conversations` (or anything that follows
 // a conversation by its stream frames), and the view follows one conversation
-// through `@sprintengine/conversation-timeline`, drawing its turns, replies,
+// through `@builddog/conversation-timeline`, drawing its turns, replies,
 // tool steps and decisions. It reads and never acts: it sends nothing,
 // answers nothing and opens nothing; a link goes to `onLink`.
 //

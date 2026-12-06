@@ -14,7 +14,7 @@
 //
 // The projects resolve packages through one shared node_modules: the
 // repository's own @types and the SDK's runtime dependencies, symlinked, plus
-// this SDK transpiled from source into @sprintengine/extension-sdk.
+// this SDK transpiled from source into @builddog/extension-sdk.
 //
 // Also: the scaffolder's refusals, the placeholder and tarball handling, and
 // projects composed from parts (`parts`, `addModuleParts`) loading the same way.
@@ -65,7 +65,7 @@ const SDK_VERSION = '4.0.0-beta.1'
 
 const PROJECT_SCRIPTS = ['typecheck', 'test', 'validate', 'check', 'dev', 'pack', 'keygen']
 const BUILD_SCRIPTS = ['build', 'build:ui', 'build:main', 'build:server', 'build:test', 'dev:install']
-const PROJECT_DEV_DEPENDENCIES = ['@sprintengine/extension-sdk', '@types/node', 'typescript']
+const PROJECT_DEV_DEPENDENCIES = ['@builddog/extension-sdk', '@types/node', 'typescript']
 
 function walk(dir: string, prefix = ''): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -92,7 +92,7 @@ function sharedNodeModules(root: string): string {
   // The SDK as a project installs it, transpiled from source: one file per
   // source file, so `./signing`, `./testing`, `./components` and the source
   // hooks exist as they do in dist/.
-  const sdkPackage = join(nodeModules, '@sprintengine', 'extension-sdk')
+  const sdkPackage = join(nodeModules, '@builddog', 'extension-sdk')
   const sources = walk(join(SDK, 'src')).filter((name) => name.endsWith('.ts'))
   buildSync({
     entryPoints: sources.map((name) => join(SDK, 'src', name)),
@@ -105,7 +105,7 @@ function sharedNodeModules(root: string): string {
   writeFileSync(
     join(sdkPackage, 'package.json'),
     JSON.stringify({
-      name: '@sprintengine/extension-sdk',
+      name: '@builddog/extension-sdk',
       version: SDK_VERSION,
       type: 'module',
       main: './dist/index.js',
@@ -131,10 +131,10 @@ function typecheckAgainstSource(dir: string, env: NodeJS.ProcessEnv): void {
       extends: './tsconfig.json',
       compilerOptions: {
         paths: {
-          '@sprintengine/extension-sdk': [join(SDK, 'src/index.ts')],
-          '@sprintengine/extension-sdk/testing': [join(SDK, 'src/testing.ts')],
-          '@sprintengine/extension-sdk/components': [join(SDK, 'src/components/index.ts')],
-          '@sprintengine/extension-sdk/components/jsx-runtime': [join(SDK, 'src/components/jsx-runtime.ts')],
+          '@builddog/extension-sdk': [join(SDK, 'src/index.ts')],
+          '@builddog/extension-sdk/testing': [join(SDK, 'src/testing.ts')],
+          '@builddog/extension-sdk/components': [join(SDK, 'src/components/index.ts')],
+          '@builddog/extension-sdk/components/jsx-runtime': [join(SDK, 'src/components/jsx-runtime.ts')],
         },
       },
     }),
@@ -207,7 +207,7 @@ function checkComponentPanels(dir: string, manifest: ExtensionManifest): void {
     .map((panel) => ({ id: panel.id, entry: panel.entry, files: [panel.entry] }))
   if (panels.length === 0) return
   const extensionDir = join(dir, 'extension')
-  const checker = join(work, 'node_modules/@sprintengine/extension-sdk/dist/check-panel.js')
+  const checker = join(work, 'node_modules/@builddog/extension-sdk/dist/check-panel.js')
   const output = run(
     process.execPath,
     [checker, extensionDir, join(extensionDir, 'extension.json'), JSON.stringify(panels)],
@@ -286,9 +286,9 @@ beforeAll(() => {
     SPRINTENGINE_USER_EXTENSION_ROOT: join(work, 'installed'),
     npm_config_update_notifier: 'false',
   }
-  const hooks = pathToFileURL(join(work, 'node_modules/@sprintengine/extension-sdk/dist/source-hooks.js')).href
+  const hooks = pathToFileURL(join(work, 'node_modules/@builddog/extension-sdk/dist/source-hooks.js')).href
   // What `test` preloads: TypeScript, then JSX (a components panel's for the SDK's own module).
-  testHooks = pathToFileURL(join(work, 'node_modules/@sprintengine/extension-sdk/dist/test-register.js')).href
+  testHooks = pathToFileURL(join(work, 'node_modules/@builddog/extension-sdk/dist/test-register.js')).href
   activateProbe = join(work, 'activate-probe.mjs')
   writeFileSync(
     activateProbe,
@@ -298,8 +298,8 @@ beforeAll(() => {
       "import { join, resolve } from 'node:path'",
       "import { pathToFileURL } from 'node:url'",
       `import { installTypeScriptHooks } from '${hooks}'`,
-      "import { validateExtensionManifest } from '@sprintengine/extension-sdk'",
-      "import { createFakeMainHost } from '@sprintengine/extension-sdk/testing'",
+      "import { validateExtensionManifest } from '@builddog/extension-sdk'",
+      "import { createFakeMainHost } from '@builddog/extension-sdk/testing'",
       'const root = resolve(process.argv[2])',
       'installTypeScriptHooks(root)',
       "const result = validateExtensionManifest(JSON.parse(readFileSync(join(root, 'extension.json'), 'utf8')), { authoring: true })",
@@ -490,7 +490,7 @@ for (const template of templates) {
       assert.ok(isExtensionPermission(permission), `${template.id}: unknown permission ${permission}`)
     }
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
-    assert.equal(pkg.devDependencies['@sprintengine/extension-sdk'], `^${SDK_VERSION}`)
+    assert.equal(pkg.devDependencies['@builddog/extension-sdk'], `^${SDK_VERSION}`)
     assertNoBuild(dir, template.id, manifest)
 
     // Loaded as Studio loads it, and its own tests.
@@ -588,7 +588,7 @@ test('projects composed from parts load the same way', async () => {
 })
 
 test('a local SDK tarball stands in for the npm release', async () => {
-  const tarball = join(work, 'sprintengine-extension-sdk-9.9.9.tgz')
+  const tarball = join(work, 'builddog-extension-sdk-9.9.9.tgz')
   writeFileSync(tarball, 'not really a tarball')
   const local = await scaffoldModuleProject({
     ...base,
@@ -597,10 +597,7 @@ test('a local SDK tarball stands in for the npm release', async () => {
     sdkTarballPath: tarball,
   })
   assert.ok(local.ok)
-  assert.ok(existsSync(join(work, 'local/vendor/sprintengine-extension-sdk-9.9.9.tgz')))
+  assert.ok(existsSync(join(work, 'local/vendor/builddog-extension-sdk-9.9.9.tgz')))
   const localPkg = JSON.parse(readFileSync(join(work, 'local/package.json'), 'utf8'))
-  assert.equal(
-    localPkg.devDependencies['@sprintengine/extension-sdk'],
-    'file:vendor/sprintengine-extension-sdk-9.9.9.tgz',
-  )
+  assert.equal(localPkg.devDependencies['@builddog/extension-sdk'], 'file:vendor/builddog-extension-sdk-9.9.9.tgz')
 })

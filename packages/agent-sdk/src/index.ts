@@ -1,6 +1,6 @@
-// `@sprintengine/agent-sdk`: drive SprintEngine Studio's agents from your own
-// code. This entry is the transport-agnostic client, `@sprintengine/client-runtime`'s,
-// and runs in Node and in a browser; `@sprintengine/agent-sdk/node` adds the
+// `@builddog/agent-sdk`: drive SprintEngine Studio's agents from your own
+// code. This entry is the transport-agnostic client, `@builddog/client-runtime`'s,
+// and runs in Node and in a browser; `@builddog/agent-sdk/node` adds the
 // owner socket on this machine, discovery and token keeping.
 //
 // The protocol is re-exported whole, so the frames, events and validators a

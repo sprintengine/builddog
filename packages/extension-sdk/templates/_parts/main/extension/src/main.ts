@@ -1,4 +1,4 @@
-import type { MainHost, ModuleMethodParsed } from '@sprintengine/extension-sdk'
+import type { MainHost, ModuleMethodParsed } from '@builddog/extension-sdk'
 
 import type { MainMethods } from './methods'
 

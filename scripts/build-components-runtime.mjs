@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Write src/server/extensions/frames/components-runtime.generated.ts: the
-// components panel module (`@sprintengine/extension-sdk/components`, from
+// components panel module (`@builddog/extension-sdk/components`, from
 // packages/extension-sdk/src/components/) bundled into one ES module, as a
 // string the Studio server puts into every components panel's frame document.
 // A panel's imports of the module and of its JSX runtime both load it.

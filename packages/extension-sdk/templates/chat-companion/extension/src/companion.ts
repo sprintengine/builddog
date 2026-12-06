@@ -1,4 +1,4 @@
-import type { ExtensionMount, ModuleConversationSummary } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ModuleConversationSummary } from '@builddog/extension-sdk'
 
 import { CHANGED_TOPIC, type CompanionMethods } from './protocol'
 

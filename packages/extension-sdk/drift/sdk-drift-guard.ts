@@ -684,7 +684,7 @@ for (const [name, requirement] of allRequirements) {
     )
 }
 for (const subpath of ['./testing', './extension.schema.json']) {
-  assert.ok(sdkPackageJson.exports[subpath], `@sprintengine/extension-sdk is missing the "${subpath}" export`)
+  assert.ok(sdkPackageJson.exports[subpath], `@builddog/extension-sdk is missing the "${subpath}" export`)
 }
 
 console.log('extension-sdk drift guard passed')

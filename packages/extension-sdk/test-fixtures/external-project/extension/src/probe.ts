@@ -3,7 +3,7 @@
 // long a surface takes from being opened to drawn in its frame, so it stays
 // plain: no framework, no data to wait for.
 
-import type { ExtensionMount, ExtensionMountStudio } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ExtensionMountStudio } from '@builddog/extension-sdk'
 
 export const PROBE_ROWS = 200
 

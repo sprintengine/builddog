@@ -64,7 +64,7 @@ function packageFile(packageDir: string, subpath: string): string | null {
 export type TypeScriptHookOptions = {
   /**
    * Packages to load from Studio's own copy when the extension does not carry
-   * one, by name: a worker's `import … from '@sprintengine/extension-sdk'`
+   * one, by name: a worker's `import … from '@builddog/extension-sdk'`
    * resolves to the SDK of the Studio running it. That copy ships without
    * the SDK's own dependencies, so a subpath that needs them
    * (`FALLBACK_REFUSED_SUBPATHS`) is refused, saying so.

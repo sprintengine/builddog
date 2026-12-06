@@ -1,7 +1,7 @@
 // The contract between the worker and the surfaces: what the worker declares
 // with `registerMethods` and what a surface calls through `studio.methods`.
 
-import type { ExtensionCommandContext, ModuleMethodParsed } from '@sprintengine/extension-sdk'
+import type { ExtensionCommandContext, ModuleMethodParsed } from '@builddog/extension-sdk'
 
 export type Outlook = { city: string; summary: string; refreshedAt: number }
 

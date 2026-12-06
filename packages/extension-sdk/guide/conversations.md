@@ -62,7 +62,7 @@ extension drives itself is the worker's (below).
 ## The conversation service (the worker)
 
 ```ts
-import { getConversationService, type MainHost } from '@sprintengine/extension-sdk'
+import { getConversationService, type MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   if (!studio.supports('conversations')) return
@@ -180,7 +180,7 @@ For a summary, a classification or a digest — a question and an answer, not
 work in a project — do not open a chat:
 
 ```ts
-import { getTextGenerationService } from '@sprintengine/extension-sdk'
+import { getTextGenerationService } from '@builddog/extension-sdk'
 
 const generated = await getTextGenerationService(studio).generate({
   prompt: digest,                          // up to 400,000 characters

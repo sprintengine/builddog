@@ -99,7 +99,7 @@ run them only on code you trust.
   either way TypeScript and JSX (classic `h()` and `Fragment`, or for
   the components module in every file a components panel's entry
   imports, as `check` and BuildDog compile them) load as BuildDog loads
-  them, and `@sprintengine/extension-sdk/components` and `/testing` are
+  them, and `@builddog/extension-sdk/components` and `/testing` are
   the SDK's own copies, so a panel and the test that mounts it share one
   runtime. Answers
   `runner` (`vitest` or `node:test`), `code`, `files`.

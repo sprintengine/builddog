@@ -1,4 +1,4 @@
-// @sprintengine/extension-sdk — the published contract surface external authors
+// @builddog/extension-sdk — the published contract surface external authors
 // compile against when building SprintEngine Studio capability modules.
 //
 // The repository is the consumer-of-record: a drift guard inside the studio

@@ -3,7 +3,7 @@
 // package's `guide/` folder; this list says which ones there are, in reading
 // order, and what each answers.
 //
-// Subpath export `@sprintengine/extension-sdk/guide`. Node-only (it reads the
+// Subpath export `@builddog/extension-sdk/guide`. Node-only (it reads the
 // files), like `./scaffold`. SprintEngine Studio serves the same topics to
 // agents with its `extension.guide` tool, and `extension.create` answers with
 // the `start` topic, so an agent working on an extension never needs a copy of

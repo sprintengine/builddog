@@ -1,4 +1,4 @@
-// `@sprintengine/extension-sdk/testing`: the fake hosts hold an extension to
+// `@builddog/extension-sdk/testing`: the fake hosts hold an extension to
 // the host's rules, read what its extension.json declares, and run a ui
 // entry's `mount` the way Studio does.
 

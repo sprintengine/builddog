@@ -56,7 +56,7 @@ own transpiler, so an `enum`, a `namespace` or a parameter property (code
 TypeScript would write for you) fails to load, and there is no JSX. Relative
 imports may leave out the extension. It runs as plain Node in a process of
 its own, where `electron` is never there to require. A packed extension has no
-`node_modules`: `@sprintengine/extension-sdk` comes from the BuildDog running
+`node_modules`: `@builddog/extension-sdk` comes from the BuildDog running
 it, and any other package must be copied in or bundled. `react` has no
 business in the worker. Worker threads are fine: ship each thread's file as
 JavaScript and start it with

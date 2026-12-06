@@ -4,7 +4,7 @@
 // repository `src/protocol.ts` re-exports the Studio protocol's source by path,
 // so the app's tests drive this runtime against the server they ship with. The
 // build stages the sources with that one file replaced by a re-export of
-// `@sprintengine/studio-protocol`, and compiles the staged tree against the
+// `@builddog/studio-protocol`, and compiles the staged tree against the
 // protocol packages' own declarations, so the tarball names its dependency.
 //
 // It compiles with `lib: ES2023`, no DOM and no Node types, and only the
@@ -31,7 +31,7 @@ try {
     recursive: true,
     filter: (source) => !source.endsWith('.test.ts'),
   })
-  writeFileSync(join(stage, 'src', 'protocol.ts'), "export * from '@sprintengine/studio-protocol'\n")
+  writeFileSync(join(stage, 'src', 'protocol.ts'), "export * from '@builddog/studio-protocol'\n")
   for (const [directory, module, type] of [
     ['esm', 'ES2022', 'module'],
     ['cjs', 'CommonJS', 'commonjs'],
@@ -53,8 +53,8 @@ try {
           skipLibCheck: true,
           types: [],
           paths: {
-            '@sprintengine/studio-protocol': [join(packagesDir, 'studio-protocol', 'dist', directory, 'public.d.ts')],
-            '@sprintengine/conversation-protocol': [
+            '@builddog/studio-protocol': [join(packagesDir, 'studio-protocol', 'dist', directory, 'public.d.ts')],
+            '@builddog/conversation-protocol': [
               join(packagesDir, 'conversation-protocol', 'dist', directory, 'public.d.ts'),
             ],
           },

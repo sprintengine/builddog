@@ -480,7 +480,7 @@ export type MeshSubagent = ConversationSubagent
 /**
  * `capabilities`: what the machine publishes of itself, as it said it. A chat
  * pane reads what it may offer off them and `access`
- * (`negotiateChatCapabilities`, `@sprintengine/client-runtime`); an empty list
+ * (`negotiateChatCapabilities`, `@builddog/client-runtime`); an empty list
  * is a machine that published none, which offers nothing beyond following.
  *
  * What of a chat's record the machine keeps for this one (its rest and read

@@ -15,7 +15,7 @@ import {
   type TableRow,
   type TableSort,
   type TreeItem,
-} from '@sprintengine/extension-sdk/components'
+} from '@builddog/extension-sdk/components'
 
 type SampleFile = { path: string; kind: string; size: number; changedMinutesAgo: number }
 

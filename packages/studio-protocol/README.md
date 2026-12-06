@@ -3,9 +3,9 @@
 The protocol BuildDog serves to its clients: the connection
 envelope, the handshake, the scopes a client is granted and the table of
 methods and streams. It carries the conversation contract from
-[`@sprintengine/conversation-protocol`](../conversation-protocol/README.md)
+[`@builddog/conversation-protocol`](../conversation-protocol/README.md)
 unchanged and re-exports all of it, so a client depends on this one package.
-[`@sprintengine/agent-sdk`](../agent-sdk/README.md) is the client library
+[`@builddog/agent-sdk`](../agent-sdk/README.md) is the client library
 built on it.
 
 The conversation package is the contract alone, with no transport of its own.

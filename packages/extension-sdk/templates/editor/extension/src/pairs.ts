@@ -1,4 +1,4 @@
-import type { ExtensionEditorSession, ExtensionMount } from '@sprintengine/extension-sdk'
+import type { ExtensionEditorSession, ExtensionMount } from '@builddog/extension-sdk'
 
 // A custom editor for .kv files: one `key = value` a line. Studio hands the
 // editor the file's text (`studio.document`) and keeps everything else: the

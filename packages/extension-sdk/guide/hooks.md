@@ -16,7 +16,7 @@ from `activate` with `studio.registerHooks`:
 ```
 
 ```ts
-import type { MainHost } from '@sprintengine/extension-sdk'
+import type { MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   studio.registerHooks({

@@ -1,4 +1,4 @@
-# @sprintengine/extension-sdk
+# @builddog/extension-sdk
 
 The contract, templates and authoring CLI for building **BuildDog
 extensions**: the `extension.json` manifest, its validator and JSON Schema,
@@ -15,20 +15,20 @@ of the SDK.
 
 The package is types-first. Beyond the declarations it ships the manifest
 validator (`validateExtensionManifest`), the JSON Schema
-(`@sprintengine/extension-sdk/extension.schema.json`), a few small pure values
+(`@builddog/extension-sdk/extension.schema.json`), a few small pure values
 (`EXTENSION_PERMISSIONS`, `EXTENSION_HOST_SERVICES`, `EXTENSION_MANIFEST_SINCE`,
 `createServiceToken`, the `get*Service` helpers), signing
-(`@sprintengine/extension-sdk/signing`), the `sprintengine-extension` CLI, the
+(`@builddog/extension-sdk/signing`), the `sprintengine-extension` CLI, the
 starter templates, the extension guide for agents (`guide/`,
-`@sprintengine/extension-sdk/guide`), and fake hosts for testing
-(`@sprintengine/extension-sdk/testing`). It has no runtime dependency on
+`@builddog/extension-sdk/guide`), and fake hosts for testing
+(`@builddog/extension-sdk/testing`). It has no runtime dependency on
 Electron or on the app's code, so a project compiles against the tarball
 alone. Node 22.15 or newer.
 
 ## Quick start
 
 ```sh
-npx -p @sprintengine/extension-sdk sprintengine-extension init my-extension --template panel
+npx -p @builddog/extension-sdk sprintengine-extension init my-extension --template panel
 cd my-extension
 npm install
 npm run dev          # load extension/ into BuildDog; it reloads on every save
@@ -77,7 +77,7 @@ goes in and describe it (or start from one of the ideas, one per template);
 BuildDog scaffolds `<project>/<name>` from the `blank` template and opens a chat
 on it with the agent you pick, which adds what your description needs. The app
 ships this SDK beside itself, so such a project depends on its own copy,
-`vendor/sprintengine-extension-sdk-<version>.tgz`, by `file:`: `npm install`
+`vendor/builddog-extension-sdk-<version>.tgz`, by `file:`: `npm install`
 needs no registry, and the project builds against the SDK of the BuildDog that
 made it. Commit `vendor/` with the project.
 
@@ -90,12 +90,12 @@ a newer BuildDog" mean — is a set of topics in the package's `guide/` folder
 (`start`, `surfaces`, `manifest`, `permissions`, `rules`, `api-renderer`,
 `api-main`, `conversations`, `brokers`, `styling`, `troubleshooting`,
 `publishing`), listed by `EXTENSION_GUIDE_TOPICS` in
-`@sprintengine/extension-sdk/guide`.
+`@builddog/extension-sdk/guide`.
 
 An agent BuildDog serves reads them with BuildDog's `extension.guide` tool, and
 `extension.create` makes a new project the way `init` does, answering with the
 `start` topic. A scaffolded project's `AGENTS.md` sends its agent to the
-guide, and to `node_modules/@sprintengine/extension-sdk/guide/` when BuildDog's
+guide, and to `node_modules/@builddog/extension-sdk/guide/` when BuildDog's
 tools are not to hand. Projects carry no copy of it, so they never hold a
 stale one.
 
@@ -125,7 +125,7 @@ in it is relative to that folder.
 
 ```json
 {
-  "$schema": "../node_modules/@sprintengine/extension-sdk/extension.schema.json",
+  "$schema": "../node_modules/@builddog/extension-sdk/extension.schema.json",
   "manifestVersion": 1,
   "id": "notes",
   "version": "1.0.0",
@@ -191,11 +191,11 @@ still approves. Changed after signing, it is refused.
 
 ## Testing
 
-`@sprintengine/extension-sdk/testing` runs an extension in Node without the app:
+`@builddog/extension-sdk/testing` runs an extension in Node without the app:
 
 ```ts
 import { createElement } from 'react'
-import { createFakeFrameStudio, createFakeMainHost, renderToHtml } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameStudio, createFakeMainHost, renderToHtml } from '@builddog/extension-sdk/testing'
 import { manifest } from './manifest' // extension.json, validated
 import { activate } from '../src/main'
 import { Notes } from '../src/notes'
@@ -338,7 +338,7 @@ in the app repository.
 ### From the worker: the conversation service
 
 ```ts
-import { getConversationService, type MainHost } from '@sprintengine/extension-sdk'
+import { getConversationService, type MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   if (!studio.supports('conversations')) return
@@ -487,7 +487,7 @@ it has no tools — use it for any prompt carrying text you did not write;
 ### One prompt, no chat: text generation
 
 ```ts
-import { getTextGenerationService } from '@sprintengine/extension-sdk'
+import { getTextGenerationService } from '@builddog/extension-sdk'
 
 const answer = await getTextGenerationService(studio).generate({
   prompt: digest,
@@ -513,7 +513,7 @@ eight waiting, and more than thirty a minute answer `busy`. Failures are typed
 ### Secrets
 
 ```ts
-import { getSecretsService } from '@sprintengine/extension-sdk'
+import { getSecretsService } from '@builddog/extension-sdk'
 
 const secrets = getSecretsService(studio)
 await secrets.set('weather-api', apiKey, { allowedOrigins: ['https://api.weather.example'] })
@@ -534,7 +534,7 @@ Declare `secrets:own`; check `studio.supports('secrets')`.
 ### GitHub
 
 ```ts
-import { getGitHubService } from '@sprintengine/extension-sdk'
+import { getGitHubService } from '@builddog/extension-sdk'
 
 const github = getGitHubService(studio)
 const { signedIn } = await github.status()
@@ -750,7 +750,7 @@ belongs in `studio.getModuleDataDir()` (`supports('module-data-dir')`).
 ## Workspaces from the worker
 
 ```ts
-import { WorkspaceContextToken, WorkspaceServiceToken } from '@sprintengine/extension-sdk'
+import { WorkspaceContextToken, WorkspaceServiceToken } from '@builddog/extension-sdk'
 
 const created = await studio.requireService(WorkspaceServiceToken).create({ name: 'Scratch', folderPath: '/abs/path' })
 const view = await studio.requireService(WorkspaceContextToken).get(workspaceId) // { id, name, folderPath, mode } | null
@@ -773,7 +773,7 @@ reading or writing item files itself. `getBacklogService(studio)` in
 the worker, and the same calls on a surface's `studio`:
 
 ```ts
-import { getBacklogService } from '@sprintengine/extension-sdk'
+import { getBacklogService } from '@builddog/extension-sdk'
 
 const backlog = getBacklogService(studio)
 const created = await backlog.create(workspaceId, { title: 'Faster refunds', status: 'ready', epic: 'payments' })
@@ -818,7 +818,7 @@ Codex sessions a person ran in a terminal (read from the CLIs' own session
 logs). The twin in a surface is `studio.queryUsage(query)`.
 
 ```ts
-import { getUsageService } from '@sprintengine/extension-sdk'
+import { getUsageService } from '@builddog/extension-sdk'
 
 const usage = getUsageService(studio)
 const week = await usage.query({ from: Date.now() - 7 * 864e5, to: Date.now(), groupBy: ['day', 'model'] })
@@ -881,7 +881,7 @@ and `runNow` refuse an id you did not create. They appear in the person's
 sidebar like the ones they make themselves, and they can close them.
 
 ```ts
-import { getScheduledAgentsService, type MainHost } from '@sprintengine/extension-sdk'
+import { getScheduledAgentsService, type MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   studio.registerMethods({
@@ -965,7 +965,7 @@ names is there and copies an installable folder, leaving out `node_modules`,
 The pieces are exported for tooling: `signExtensionFiles`,
 `verifyExtensionSignature`, `parseExtensionSignature`,
 `extensionContentFingerprint`, `computeModuleFileDigestsSync` and
-`moduleFileDigestIssuesSync` (`@sprintengine/extension-sdk/signing`, Node).
+`moduleFileDigestIssuesSync` (`@builddog/extension-sdk/signing`, Node).
 
 ## Installing
 

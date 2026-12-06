@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameStudio } from '@builddog/extension-sdk/testing'
 
 import { loadNotes, saveNotes } from '../extension/src/notes'
 import { manifest } from './manifest'

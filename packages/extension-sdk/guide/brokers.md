@@ -8,7 +8,7 @@ Check `studio.supports('secrets')` / `studio.supports('github')` first.
 ## Secrets (`secrets:own` permission)
 
 ```ts
-import { getSecretsService, type MainHost } from '@sprintengine/extension-sdk'
+import { getSecretsService, type MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   const secrets = getSecretsService(studio)
@@ -63,7 +63,7 @@ or a settings value: all of those are readable files.
 ## GitHub (`github:api` permission)
 
 ```ts
-import { getGitHubService } from '@sprintengine/extension-sdk'
+import { getGitHubService } from '@builddog/extension-sdk'
 
 const github = getGitHubService(studio)
 const { signedIn, login } = await github.status()

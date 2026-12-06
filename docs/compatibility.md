@@ -16,7 +16,7 @@ a private data structure, and changing one is not a local edit.**
 | Tailnet transport — a paired phone or BuildDog reaching this one                          | `TAILNET_TRANSPORT_VERSION` (integer)   | current only (3)                                 | `src/main/automation/tailnet/tailnet-routes.ts`    |
 | MCP                                                                                       | dated strings, newest first             | every entry in the list                          | `src/shared/mcp/protocol.ts`                       |
 | Extension manifest — an installed extension's `extension.json`                            | `engines.studio` (`>=x.y.z`)            | every manifest up to `STUDIO_EXTENSION_VERSION`  | `packages/extension-sdk/src/extension-manifest.ts` |
-| BuildDog protocol — a client on BuildDog's owner socket (`@sprintengine/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current       | `packages/studio-protocol/src/handshake.ts`        |
+| BuildDog protocol — a client on BuildDog's owner socket (`@builddog/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current       | `packages/studio-protocol/src/handshake.ts`        |
 | Embed `postMessage` — a page framing an embedded conversation (`se.embed`)                | `EMBED_PROTOCOL_VERSION` (integer, `v`) | current only (one version of slack when 2 ships) | `src/renderer/src/web/embed/embedProtocol.ts`      |
 
 One more version number is near these and is **not** a wire window: the
@@ -162,7 +162,7 @@ shipped behind a setting.
 
 A BuildDog says what it serves on its protocol's welcome: the BuildDog
 capabilities (`STUDIO_CAPABILITIES`) and, for chats, the conversation
-capabilities `@sprintengine/conversation-protocol` names. A client asks the
+capabilities `@builddog/conversation-protocol` names. A client asks the
 welcome (`client.supports`), never the version. A capability a BuildDog does not
 list is one it does not serve, and a client offers nothing that needs it.
 
@@ -197,7 +197,7 @@ alone, so the client runtime refuses a call with a limit to it
 (`ceiling_exceeded`) before anything is sent; an agent here asked to drive
 a chat on such a machine is told to update it. Every `conversation-`
 capability a BuildDog advertises
-is one `@sprintengine/conversation-protocol` names, since its welcome lists
+is one `@builddog/conversation-protocol` names, since its welcome lists
 them from the package (`studioRpcConversationCapabilities`).
 
 A paired machine's usage, for a desktop's Usage dashboard, is that machine's
@@ -303,7 +303,7 @@ and nothing a capability flag cannot describe should ship without one.
 ## The extension host API
 
 An extension is a folder with an `extension.json` at its root, built against
-`@sprintengine/extension-sdk` and run by whatever BuildDog later loads it, so the
+`@builddog/extension-sdk` and run by whatever BuildDog later loads it, so the
 contract between them — the manifest's fields, the `mount(root, studio)` a
 panel, door or settings section exports, the `activate(studio)` its worker
 exports, the `studio` objects (the frame's `ExtensionMountStudio` and the
@@ -625,7 +625,7 @@ Backlog and file actions, link providers, notification actions, commands,
 Settings sections, nav entries, door badges, top bar items, global and modal
 surfaces), `openWorkspace`, `openModalSurface`, `setSurfaceView`; the worker's
 `registerMain` and `registerSkills`; and the window-shared React, UI kit and
-door shell (`@sprintengine/extension-sdk/ui` and `/surface`). A worker keeps
+door shell (`@builddog/extension-sdk/ui` and `/surface`). A worker keeps
 `registerMethods` and `registerMcpTools`; the tools it registers must be
 declared in `contributes.mcpTools`. (A plugin bundle stopped carrying an
 extension here; the bundle itself has since gone, its MCP servers and skills
@@ -687,7 +687,7 @@ IPC channels are gone.
 
 ### The conversation contract package
 
-`@sprintengine/conversation-protocol` is the portable package for the
+`@builddog/conversation-protocol` is the portable package for the
 conversation contract: the event layer, the command vocabulary, create
 requests, the frames a chat's stream carries, the conversation capability names
 and their validators, and pure tool-presentation helpers. The BuildDog protocol
@@ -744,10 +744,10 @@ release step.
 
 ### The BuildDog protocol
 
-`@sprintengine/studio-protocol` is what BuildDog serves on its owner socket (a
+`@builddog/studio-protocol` is what BuildDog serves on its owner socket (a
 Unix socket in `<userData>/run/`, or a named pipe on Windows) to the
 applications on this machine a person has paired with it, and is the protocol
-`@sprintengine/agent-sdk` speaks. The tailnet listener serves the same
+`@builddog/agent-sdk` speaks. The tailnet listener serves the same
 protocol to a paired device at `/tailnet/v1/studio`: a WebSocket opened with a
 ticket from `POST /tailnet/v1/ws-ticket` (good once, for thirty seconds, for
 the device whose token bought it), whose `hello` presents that ticket. The
@@ -797,7 +797,7 @@ surface's in `STUDIO_CHAT_CAPABILITIES`) advertised in the `welcome`, a BuildDog
 leaving out any it does not serve; the conversation contract's own `protocolVersion` and capabilities
 travel inside it, in `welcome.conversation`, unchanged. A client reads what a
 chat may offer off the welcome alone (`negotiateChatCapabilities` in
-`@sprintengine/client-runtime`): a control is offered where the BuildDog serves
+`@builddog/client-runtime`): a control is offered where the BuildDog serves
 the method behind it and the grant reaches that method, never by
 `grant.owner`, and a chat on the client's own machine is read the same way as
 any other. A new method or topic
@@ -1040,11 +1040,11 @@ A failure carries an optional `failure` since 2026-11-29: `turn_failed`'s
 payload, and an install's or update's answer (`cliRuntimes.install`,
 `.update`). It is `{ kind, retryable, resetAt?, path?, cli? }`, the kind
 from a closed list that only grows (`AGENT_FAILURE_KINDS` in
-`@sprintengine/conversation-protocol`); a reader reads a kind it does not
+`@builddog/conversation-protocol`); a reader reads a kind it does not
 know as `unknown`. `message` (and an answer's `error`) stays the raw words.
 An event or answer from before it has none, and a reader reads its words
 with the patterns it always used (`presentAgentFailure` in
-`@sprintengine/conversation-timeline` does both, for every client). The
+`@builddog/conversation-timeline` does both, for every client). The
 phone's failed-turn row carries the presented `failure` beside its text.
 `agent-setup` (2026-11-12) adds what a BuildDog's agents are set up with beyond
 their CLIs: `knowledge.resolveRoot` (where a project's knowledge folder is,

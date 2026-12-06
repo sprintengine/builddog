@@ -20,13 +20,13 @@ Code comes in two kinds, and each is optional:
   something needs it (or kept running, with `background: true`), and serves
   the extension's commands, methods, hooks and MCP tools.
 
-The contract is `@sprintengine/extension-sdk` and nothing else; an extension
+The contract is `@builddog/extension-sdk` and nothing else; an extension
 never imports BuildDog's source. The SDK's type declarations
-(`node_modules/@sprintengine/extension-sdk/dist/*.d.ts`) are the authority on
+(`node_modules/@builddog/extension-sdk/dist/*.d.ts`) are the authority on
 every signature; its README is the long-form guide. This guide is the working
 method and what the types do not say. BuildDog serves it to agents with the
 `extension.guide` tool, one topic at a time; the same files are in
-`node_modules/@sprintengine/extension-sdk/guide/`.
+`node_modules/@builddog/extension-sdk/guide/`.
 
 ## The project
 
@@ -132,20 +132,20 @@ lists each code and what to do about it.
   with the file and line: copy the package's ESM files into the extension, or
   bundle it yourself and import the bundle. `import type` from the SDK is
   fine; types are removed. A components panel also imports
-  `@sprintengine/extension-sdk/components`, which BuildDog provides, and no
+  `@builddog/extension-sdk/components`, which BuildDog provides, and no
   other package.
 - JSX is the classic form: `<b>x</b>` calls `h('b', null, 'x')` and `<>` is
   `Fragment`. Import both from a file of your own; nothing supplies them.
 - The worker runs in Node with its types stripped (Node's own transpiler): no
   `enum`, no `namespace`, no parameter properties, no JSX. Relative imports may leave out the
-  extension. `@sprintengine/extension-sdk` resolves from the extension's own
+  extension. `@builddog/extension-sdk` resolves from the extension's own
   `node_modules` if it has one, else from the SDK of the BuildDog running it.
 - Nothing type-checks at load: `npm run typecheck` (part of `npm run check`)
   is the only type check.
 
 ## Testing without BuildDog
 
-`@sprintengine/extension-sdk/testing` has fake hosts that keep the host's rules:
+`@builddog/extension-sdk/testing` has fake hosts that keep the host's rules:
 the permissions every call needs (from the same table BuildDog's gate reads),
 storage's key and size limits, chat ownership, and the MCP tools extension.json
 declares. Write tests in `test/*.test.ts` with `node:test`; `npm test`
@@ -155,7 +155,7 @@ TypeScript the way BuildDog loads the extension:
 ```ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createFakeFrameStudio, createFakeMainHost } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameStudio, createFakeMainHost } from '@builddog/extension-sdk/testing'
 import { manifest } from './manifest'
 import { activate } from '../extension/src/main'
 import { loadNotes } from '../extension/src/notes'

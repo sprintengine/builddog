@@ -17,7 +17,7 @@
     "keygen": "sprintengine-extension keygen --out \"~/.builddog/keys/{{id}}.key\""
   },
   "devDependencies": {
-    "@sprintengine/extension-sdk": "^{{sdkVersion}}",
+    "@builddog/extension-sdk": "^{{sdkVersion}}",
     "@types/node": "^24.0.0",
     "typescript": "^7.0.2"
   }

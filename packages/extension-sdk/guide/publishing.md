@@ -85,9 +85,9 @@ under the repository owner's name. Listing an extension in a catalogue is the
 
 ## The SDK itself
 
-Projects depend on `@sprintengine/extension-sdk` from npm. To try an
+Projects depend on `@builddog/extension-sdk` from npm. To try an
 unreleased SDK, depend on a local tarball
-(`"@sprintengine/extension-sdk": "file:vendor/sprintengine-extension-sdk-<v>.tgz"`)
+(`"@builddog/extension-sdk": "file:vendor/builddog-extension-sdk-<v>.tgz"`)
 — the scaffolder's `--sdk-tarball` option sets that up, and a project BuildDog
 scaffolds depends on the copy that ships with BuildDog.
 

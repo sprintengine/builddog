@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // sprintengine-extension — packaging and signing CLI for SprintEngine Studio
 // extension authors. Runs without repo access: everything it needs
-// ships in the @sprintengine/extension-sdk tarball.
+// ships in the @builddog/extension-sdk tarball.
 //
 //   init             create an extension project from one of the templates
 //   add              add a part (main, mcp, settings, door) to an extension project

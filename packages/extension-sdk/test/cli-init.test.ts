@@ -64,12 +64,12 @@ describe('sprintengine-extension init', () => {
     assert.equal(manifest.name, 'Focus Notes')
     assert.equal(existsSync(join(dir, 'plugin.json')), false)
     const pkg = readJson(join(dir, 'package.json')) as { devDependencies: Record<string, string> }
-    assert.equal(pkg.devDependencies['@sprintengine/extension-sdk'], `^${SDK_VERSION}`)
+    assert.equal(pkg.devDependencies['@builddog/extension-sdk'], `^${SDK_VERSION}`)
     assert.equal(existsSync(join(dir, '.gitignore')), true)
   })
 
   test('takes --id and --name, and depends on a local tarball when given one', () => {
-    const tarball = join(workDir, 'sprintengine-extension-sdk-9.9.9.tgz')
+    const tarball = join(workDir, 'builddog-extension-sdk-9.9.9.tgz')
     writeFileSync(tarball, 'not really a tarball')
     const dir = join(workDir, 'named')
     const run = runCli([
@@ -89,8 +89,8 @@ describe('sprintengine-extension init', () => {
     assert.equal(manifest.id, 'pomodoro')
     assert.equal(manifest.name, 'Pomodoro timer')
     const pkg = readJson(join(dir, 'package.json')) as { devDependencies: Record<string, string> }
-    assert.equal(pkg.devDependencies['@sprintengine/extension-sdk'], 'file:vendor/sprintengine-extension-sdk-9.9.9.tgz')
-    assert.equal(existsSync(join(dir, 'vendor', 'sprintengine-extension-sdk-9.9.9.tgz')), true)
+    assert.equal(pkg.devDependencies['@builddog/extension-sdk'], 'file:vendor/builddog-extension-sdk-9.9.9.tgz')
+    assert.equal(existsSync(join(dir, 'vendor', 'builddog-extension-sdk-9.9.9.tgz')), true)
   })
 
   test('without --template, or with an unknown one, it lists the templates', () => {
@@ -130,7 +130,7 @@ describe('sprintengine-extension init', () => {
     assert.equal(existsSync(join(dir, '.claude')), false)
     const agents = readFileSync(join(dir, 'AGENTS.md'), 'utf8')
     assert.match(agents, /`extension\.guide`/)
-    assert.match(agents, /node_modules\/@sprintengine\/extension-sdk\/guide\//)
+    assert.match(agents, /node_modules\/@builddog\/extension-sdk\/guide\//)
   })
 
   test('--with adds parts on top of the template', () => {

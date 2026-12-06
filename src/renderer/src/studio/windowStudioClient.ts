@@ -8,7 +8,7 @@ import {
 import type { StudioWelcomeFrame } from '../../../../packages/studio-protocol/src/public'
 import type { ElectronApi } from '../../../shared/electron-api'
 
-// This window's client of the Studio RPC: the same `@sprintengine/agent-sdk`
+// This window's client of the Studio RPC: the same `@builddog/agent-sdk`
 // client a script or a web page uses, over a WebSocket to the window listener
 // of the Studio server that holds this machine's chats. Before each
 // connection, reconnects included, it asks for a ticket: main mints a desktop

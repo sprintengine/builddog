@@ -1,4 +1,4 @@
-import { WorkspaceContextToken, type MainHost, type McpToolResult } from '@sprintengine/extension-sdk'
+import { WorkspaceContextToken, type MainHost, type McpToolResult } from '@builddog/extension-sdk'
 
 const text = (value: string): McpToolResult => ({ content: [{ type: 'text', text: value }] })
 const failure = (value: string): McpToolResult => ({ content: [{ type: 'text', text: value }], isError: true })

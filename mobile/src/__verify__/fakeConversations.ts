@@ -1396,7 +1396,7 @@ const ESC = "\u001b";
 // What the settled turn's failing test run printed, colours and all: long
 // enough that a closed step shows its tail and "Show all".
 const TEST_RUN_OUTPUT = [
-  "> @sprintengine/mobile@0.1.0 test:mobile",
+  "> @builddog/mobile@0.1.0 test:mobile",
   "> tsc -p tsconfig.test.json && node --test",
   "",
   ...Array.from({ length: 24 }, (_, index) => `${ESC}[32m✔${ESC}[39m toast ${index + 1} clears itself on its own clock ${ESC}[90m(0.${(index * 7) % 9 + 1}ms)${ESC}[39m`),

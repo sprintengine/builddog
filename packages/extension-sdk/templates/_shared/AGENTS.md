@@ -1,17 +1,17 @@
 # {{displayName}} — a BuildDog extension
 
 This project is a BuildDog extension, written with
-`@sprintengine/extension-sdk`. It never compiles against the app's source: the
+`@builddog/extension-sdk`. It never compiles against the app's source: the
 SDK is the whole contract.
 
 **Read first:** the extension guide. Call BuildDog's
 `extension.guide` tool (on the `sprintengine-studio` MCP server) with topic
 `start` before changing anything; its other topics answer "which surface",
 "which API", "which permission" and "why won't it load". Without BuildDog's tools
-the same topics are the files in `node_modules/@sprintengine/extension-sdk/guide/`
+the same topics are the files in `node_modules/@builddog/extension-sdk/guide/`
 (after `npm install`). The SDK's own README is
-`node_modules/@sprintengine/extension-sdk/README.md`, and its type declarations in
-`node_modules/@sprintengine/extension-sdk/dist/*.d.ts` are the authority on every
+`node_modules/@builddog/extension-sdk/README.md`, and its type declarations in
+`node_modules/@builddog/extension-sdk/dist/*.d.ts` are the authority on every
 signature. What the extension is for is in `IDEA.md`.
 
 ## Layout
@@ -55,7 +55,7 @@ BuildDog loads the files in `extension/` as they are; nothing is compiled.
 - A surface (`mount`) runs in a sandboxed frame. BuildDog removes its types and
   gathers the files it imports by a relative path (`./list` finds `list.ts`).
   It cannot import a package by name (`react`, or the SDK's values): only
-  `import type` from `@sprintengine/extension-sdk`. Draw with DOM APIs, and
+  `import type` from `@builddog/extension-sdk`. Draw with DOM APIs, and
   put styles in a TypeScript string appended as a `<style>` element in
   `mount`: a frame cannot import a CSS file.
 - The worker (`main`) runs in Node. BuildDog strips its types with Node's own
@@ -63,7 +63,7 @@ BuildDog loads the files in `extension/` as they are; nothing is compiled.
   `tsc` refuses them here), and import relative files without an extension.
 - A components panel (`"ui": "components"` on a panel) is the exception: its
   entry default-exports a component, imports
-  `@sprintengine/extension-sdk/components` (which BuildDog provides), and
+  `@builddog/extension-sdk/components` (which BuildDog provides), and
   renders BuildDog's own controls from JSX that BuildDog compiles for that
   module, with no HTML or CSS. Read the guide's `components` topic.
 - `tsc` is the only type check: run `npm run typecheck` (or `npm run check`).
@@ -75,14 +75,14 @@ Write tests in TypeScript as `test/*.test.ts` with `node:test` and
 TypeScript the way BuildDog loads the extension. Import the source extensionless
 (`../extension/src/main`, `../extension/src/<surface>`) and drive it with
 `createFakeMainHost` (the worker) / `createFakeFrameStudio` (a surface) from
-`@sprintengine/extension-sdk/testing`, handing them `manifest` from
+`@builddog/extension-sdk/testing`, handing them `manifest` from
 `./manifest`: they keep BuildDog's rules, so a missing permission fails here
 rather than in BuildDog. A test has no DOM: keep what a surface asks BuildDog for,
 and how it reads the answer, in functions a test can call, and look at the
 drawing in the shots `npm run dev` writes.
 
 A components panel is tested whole: `mountPanel` from
-`@sprintengine/extension-sdk/testing` boots it as BuildDog does, acts on it as
+`@builddog/extension-sdk/testing` boots it as BuildDog does, acts on it as
 the person would (`type`, `press`, `toggle`, …) and reads back what BuildDog
 would draw and store. Its `<entry>.check.ts` names the states `npm run check`
 renders it in (`defineCheck`).

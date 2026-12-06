@@ -33,7 +33,7 @@ BuildDog becomes a headless **BuildDog server** that every client builds on
 - The Electron desktop app is one client of it. It spawns a local server, or
   connects to one that is already running somewhere else.
 - A web page can connect to it, with the UI served by the server as a web app.
-- `@sprintengine/agent-sdk` and `@sprintengine/conversation-protocol` are how
+- `@builddog/agent-sdk` and `@builddog/conversation-protocol` are how
   third parties drive it. The protocol is published and documented; a client we
   did not write is a supported client, not a reverse-engineering project.
 
@@ -213,7 +213,7 @@ document, the command catalog, @-mention search, history — are still direct
   snapshots in parts, a `synchronized` fence, cursor resume, delta merging,
   bounded queues and `busy` / `too_large` refusals. This is the server's
   network transport in all but name.
-- **`@sprintengine/conversation-protocol`** after the full-contract step:
+- **`@builddog/conversation-protocol`** after the full-contract step:
   events, commands with `commandId`, `ConversationCreateRequest`, the `hello`
   handshake (`protocolVersion`, `minProtocolVersion`, capabilities),
   `parseConversationClientMessage`, server-frame parsers for clients. No
@@ -502,8 +502,8 @@ grants on every frame.
 
 ### 5.4 Where the protocol lives
 
-The protocol is `@sprintengine/studio-protocol` (owner ruling 2026-10-01), a
-package of its own that depends on `@sprintengine/conversation-protocol` and
+The protocol is `@builddog/studio-protocol` (owner ruling 2026-10-01), a
+package of its own that depends on `@builddog/conversation-protocol` and
 re-exports all of it, so a client imports one package. The conversation
 package was to stay the conversation lane on its own, the phone's subset, with
 its five pinned files untouched. Since the lane went (2026-11-14) it is the
@@ -515,7 +515,7 @@ its build swaps that file for the published dependency; the pack check
 installs the tarballs together. New namespaces are new files in the BuildDog
 protocol package.
 
-`@sprintengine/agent-sdk` is the client library built on it, for Node and the
+`@builddog/agent-sdk` is the client library built on it, for Node and the
 browser: connect (owner socket, loopback with a token, or a ticketed WebSocket
 URL), `hello`, typed calls, stream resume with stored cursors, reconnection
 with backoff, command-id retry. The desktop renderer and the web client use
@@ -524,7 +524,7 @@ the same library, so the public client is the one the app itself depends on.
 ### 5.5 The preload becomes a thin client
 
 The renderer talks to the server directly over the WebSocket, through
-`@sprintengine/agent-sdk`, exactly as the web client does. The preload keeps
+`@builddog/agent-sdk`, exactly as the web client does. The preload keeps
 only what a browser page cannot do:
 
 - `studioConnection.current()` — the descriptor of the environment this window
@@ -605,7 +605,7 @@ workspace.
   `canvas` (the canvas service and its hidden worker window, moved to the
   client) in phase 5; `editor`, `tour` and `terminal` in phase 6. The web
   client may offer `canvas` (phase 9).
-- **App toolsets**: a third-party app built on `@sprintengine/agent-sdk`
+- **App toolsets**: a third-party app built on `@builddog/agent-sdk`
   offers its own (a game offers `spawn_enemy`), with the `tools:offer` scope,
   reaching the conversations it started unless the owner widens it.
 - **Nobody offering.** An agent works without the tools. A tool it was already
@@ -1277,7 +1277,7 @@ included. A record's `hostId` says only where this computer runs the chat's
 terminals (`wsl.exe`, for a WSL terminal chat), never where the chat lives.
 
 _As built so far (2026-11-11)_: the types are in
-`@sprintengine/studio-protocol` (`environment.ts`: `EnvironmentDescriptor`,
+`@builddog/studio-protocol` (`environment.ts`: `EnvironmentDescriptor`,
 `EnvironmentRoute` with its order, `ChatAddress` `{ environmentId, chatId }`);
 today's machine keys (`hostId`, the router's keys, `ssh://` paths, pairing
 ids) map onto them in
@@ -1438,7 +1438,7 @@ Each phase lands as reviewable commits on `feat/studio-agent-sdk`, leaves
   `welcome`, method and scope tables, the `conversation` and `server`
   namespaces); `src/server/rpc/` (router, scope checks, stream fan-out over
   `ConversationSessionApi`, command receipts); the owner socket and token in
-  `<userData>/run/`; `packages/agent-sdk/` (`@sprintengine/agent-sdk`: connect,
+  `<userData>/run/`; `packages/agent-sdk/` (`@builddog/agent-sdk`: connect,
   hello, `conversations.create/follow/send/respond/interrupt`, resume, retry),
   with a pack check like the protocol's. `docs/compatibility.md` gains the
   BuildDog protocol row. This is where the "local socket" the protocol README
@@ -1924,7 +1924,7 @@ own open decisions are rows R80–R86 of that file. The questions as they were
 asked, with where each is answered:
 
 1. **Package names.** Answered (owner ruling 2026-10-01):
-   `@sprintengine/studio-protocol`, depending on and re-exporting the
+   `@builddog/studio-protocol`, depending on and re-exporting the
    conversation package, which stays the phone's subset (5.4).
 2. **Local server lifetime.** Settled: it exits with the app (R01).
 3. **Secrets on headless hosts.** Settled: a 0600 key file, with no keyring

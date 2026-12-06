@@ -30,7 +30,7 @@ import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
 // Settings → Agents, under the MCP gateway: the applications on this machine
-// paired with Studio's owner socket (the Studio RPC that @sprintengine/agent-sdk
+// paired with Studio's owner socket (the Studio RPC that @builddog/agent-sdk
 // speaks). Each row says what the app may do — its scopes, and the loosest
 // preset its chats may run on — and whether it is connected, and revokes it.
 // Pairing mints a one-time code the app presents once; the code is shown here
@@ -250,7 +250,7 @@ export function LocalAppsSettings() {
         {empty ? (
           <SettingsRow
             label={copy.settings.localAppsSettings.noAppsArePaired}
-            help="When a script or app built with @sprintengine/agent-sdk pairs with BuildDog, it will be listed here."
+            help="When a script or app built with @builddog/agent-sdk pairs with BuildDog, it will be listed here."
           >
             <span className="text-body text-[color:var(--text-muted)]">{status.running ? 'Ready' : 'Off'}</span>
           </SettingsRow>

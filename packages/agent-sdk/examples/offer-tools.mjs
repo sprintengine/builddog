@@ -12,8 +12,8 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { StudioToolError, toolResult } from '@sprintengine/agent-sdk'
-import { connectToStudio } from '@sprintengine/agent-sdk/node'
+import { StudioToolError, toolResult } from '@builddog/agent-sdk'
+import { connectToStudio } from '@builddog/agent-sdk/node'
 
 const [workspaceId] = process.argv.slice(2)
 if (!workspaceId) {

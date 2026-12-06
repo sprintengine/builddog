@@ -2,7 +2,7 @@
 // workspaces, asks the worker for the outlook, and hears it change. Plain DOM,
 // as an author who brings no framework writes it.
 
-import type { ExtensionMount } from '@sprintengine/extension-sdk'
+import type { ExtensionMount } from '@builddog/extension-sdk'
 
 import type { WeatherMethods } from './methods'
 

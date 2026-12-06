@@ -29,7 +29,7 @@ test('the components module the server ships is the one the SDK builds now', asy
 
 const files: Record<string, string> = {
   'src/panel.tsx': [
-    "import { atom, read, Stack, Text } from '@sprintengine/extension-sdk/components'",
+    "import { atom, read, Stack, Text } from '@builddog/extension-sdk/components'",
     "import { label } from './label'",
     "const count = atom('count', 0, { persist: 'plugin' })",
     'export default function Panel() {',

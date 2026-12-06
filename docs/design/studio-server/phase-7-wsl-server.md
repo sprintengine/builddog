@@ -25,7 +25,7 @@ Owner rulings of 2026-10-02 (decisions R70–R74, R78, R87) and of 2026-10-03
 (R88: any folder runs on the machine picked) are applied throughout. This file hardens
 phase 7 of `docs/design/studio-server.md` (sections 10.2 and 13) and assumes
 phases 1–6 have landed: an Electron-free core (`createStudioCore`), the BuildDog
-protocol and `@sprintengine/agent-sdk`, and a Windows-side local server running
+protocol and `@builddog/agent-sdk`, and a Windows-side local server running
 out of process. Where this file disagrees with the parent design, section 12
 lists the change the parent needs.
 
@@ -343,7 +343,7 @@ open on the mutual proof (4.2) before anything else is said
 talk only to the local server. A desktop or web client that later connects to a
 WSL server directly (phase 8 and later) uses TCP with a ticket. Over the bridge,
 main hands the renderer a `MessagePort` bridged to its owner connection.
-`@sprintengine/agent-sdk` therefore needs a transport interface (WebSocket URL,
+`@builddog/agent-sdk` therefore needs a transport interface (WebSocket URL,
 Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
 
 ### 3.5 Lifetime

@@ -47,7 +47,7 @@ kept of them.
 | `is larger than 1 MiB` | A transpiled file is at most 1 MiB; split it. A surface loads at most 500 modules |
 | `h is not defined` | JSX calls `h()` and `Fragment`: import them from a file of your own |
 | The worker fails on an `enum`, a `namespace` or a parameter property ("not supported in strip-only mode") | Node strips types only, and those need code; use a union, an object or a plain field instead |
-| Cannot find module '…' from the worker | Only Node's own modules, the extension's own files and `@sprintengine/extension-sdk` are there once packed: copy or bundle anything else into the extension |
+| Cannot find module '…' from the worker | Only Node's own modules, the extension's own files and `@builddog/extension-sdk` are there once packed: copy or bundle anything else into the extension |
 | A command does nothing | It has no `action`, and the worker has no `operate` method of its name |
 | MCP tool rejected at registration | Declare it in `contributes.mcpTools` and `tools:contribute`; or a name another extension already holds |
 | MCP tool answers "extension disabled" | Turn the extension on |

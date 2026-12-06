@@ -1,4 +1,4 @@
-import type { ExtensionMount } from '@sprintengine/extension-sdk'
+import type { ExtensionMount } from '@builddog/extension-sdk'
 
 const NAME = '{{displayName}}'
 

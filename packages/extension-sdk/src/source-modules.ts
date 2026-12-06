@@ -2,7 +2,7 @@
 // are transpiled as Studio reads them, and a surface's relative imports are
 // gathered into the one document its frame is drawn from.
 //
-// Reached through the `@sprintengine/extension-sdk/source` subpath. Studio
+// Reached through the `@builddog/extension-sdk/source` subpath. Studio
 // builds frames with it, and `sprintengine-extension check` checks surfaces
 // with it, so what an author checks and what Studio draws cannot disagree.
 //
@@ -12,7 +12,7 @@
 // - JSX is the classic form: `<b>x</b>` calls `h('b', null, 'x')`, and `<>`
 //   is `Fragment`. Import both from a file of your own; there is no runtime.
 //   A components panel (`ui: "components"`) is the exception: its JSX
-//   compiles for `@sprintengine/extension-sdk/components`, which Studio
+//   compiles for `@builddog/extension-sdk/components`, which Studio
 //   provides, and that module is the one bare name it may import.
 // - A surface imports relative files only (`./list` finds `list.tsx`,
 //   `list.ts`, … then `list/index.*`; `./list.js` finds `list.ts` too). A bare

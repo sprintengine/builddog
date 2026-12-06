@@ -104,7 +104,7 @@ beforeAll(async () => {
   writeFileSync(
     join(counter, 'src', 'panel.tsx'),
     [
-      "import { atom, read, update, Stack, Text, Button } from '@sprintengine/extension-sdk/components'",
+      "import { atom, read, update, Stack, Text, Button } from '@builddog/extension-sdk/components'",
       "const count = atom('count', 0, { persist: 'plugin' })",
       'export default function Panel() {',
       '  return (',
@@ -119,7 +119,7 @@ beforeAll(async () => {
   )
   writeFileSync(
     join(counter, 'src', 'panel.check.ts'),
-    "import { defineCheck } from '@sprintengine/extension-sdk/testing'\nexport default defineCheck({ fresh: {}, 'clicked before': { persisted: { plugin: { count: 7 } } } })\n",
+    "import { defineCheck } from '@builddog/extension-sdk/testing'\nexport default defineCheck({ fresh: {}, 'clicked before': { persisted: { plugin: { count: 7 } } } })\n",
   )
 
   dataDir = join(workDir, 'data')

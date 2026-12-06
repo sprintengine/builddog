@@ -14,7 +14,7 @@ anything from `node_modules`) is refused: nothing resolves it. Plain DOM is
 the default, and what the templates do:
 
 ```ts
-import type { ExtensionMount } from '@sprintengine/extension-sdk'
+import type { ExtensionMount } from '@builddog/extension-sdk'
 
 export const mount: ExtensionMount = (root, studio) => {
   const heading = root.ownerDocument.createElement('p')
@@ -55,7 +55,7 @@ follows every theme, light and dark:
 | Charts | `--chart-1` … `--chart-8`, `--chart-other` |
 | Motion | `--motion-normal`, `--motion-ease` |
 
-The list is `THEME_TOKENS` in `@sprintengine/extension-sdk`. Only the names are
+The list is `THEME_TOKENS` in `@builddog/extension-sdk`. Only the names are
 a contract: values differ per theme and change between releases, so never
 copy them as hex. A soft fill of a colour is
 `color-mix(in srgb, var(--accent-primary) 15%, transparent)`. The frame's

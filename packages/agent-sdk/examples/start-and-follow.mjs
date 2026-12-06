@@ -10,8 +10,8 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { approvalRequestOf } from '@sprintengine/agent-sdk'
-import { connectToStudio } from '@sprintengine/agent-sdk/node'
+import { approvalRequestOf } from '@builddog/agent-sdk'
+import { connectToStudio } from '@builddog/agent-sdk/node'
 
 const [workspaceId, prompt = 'Say hello, and name the files in this folder.'] = process.argv.slice(2)
 if (!workspaceId) {

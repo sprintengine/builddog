@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ExtensionMountStudio } from '@builddog/extension-sdk'
 
 // The door the top bar button opens. extension.json declares both: the button
 // (`contributes.topBarItems`, with `door: "timer"`) and the door

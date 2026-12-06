@@ -4,7 +4,7 @@ import type { StudioAuth } from '../../../packages/studio-protocol/src/public'
 import type { StudioTransport, StudioTransportFactory } from '../../../packages/client-runtime/src/public'
 
 // A Studio connection whose two ends are in one process: the server reads and
-// writes a stream, and a client holds an `@sprintengine/agent-sdk` transport.
+// writes a stream, and a client holds an `@builddog/agent-sdk` transport.
 // It is how the desktop's own shell reaches the server it runs beside, the
 // same SDK every other client uses, with no socket and no credential that
 // leaves the process. Once the server runs in a process of its own, the shell

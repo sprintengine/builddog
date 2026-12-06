@@ -160,7 +160,7 @@ test('check activates the worker and builds each surface; a worker that throws f
   assert.match(throwing.answer.error?.message ?? '', /src\/greet\.ts:2:7 boom/u)
 })
 
-const PANEL = `import { atom, read, update, Stack, Heading, Button, Text, host } from '@sprintengine/extension-sdk/components'
+const PANEL = `import { atom, read, update, Stack, Heading, Button, Text, host } from '@builddog/extension-sdk/components'
 
 const count = atom('count', 0, { persist: 'plugin' })
 
@@ -218,7 +218,7 @@ test('check renders a components panel once, or once per scenario, and says what
     componentsExtension('cli-components-scenarios', {
       'src/panel.tsx': PANEL,
       'src/panel.check.ts':
-        "import { defineCheck } from '@sprintengine/extension-sdk/testing'\nexport default defineCheck({ fresh: {}, 'clicked before': { persisted: { plugin: { count: 7 } } } })\n",
+        "import { defineCheck } from '@builddog/extension-sdk/testing'\nexport default defineCheck({ fresh: {}, 'clicked before': { persisted: { plugin: { count: 7 } } } })\n",
     }),
   ])
   assert.equal(scenarios.status, 0, JSON.stringify(scenarios.answer))
@@ -235,7 +235,7 @@ test('check renders a components panel once, or once per scenario, and says what
     componentsExtension('cli-components-no-scenarios', {
       'src/panel.tsx': PANEL,
       'src/panel.check.ts':
-        "import { defineCheck } from '@sprintengine/extension-sdk/testing'\nexport default defineCheck({})\n",
+        "import { defineCheck } from '@builddog/extension-sdk/testing'\nexport default defineCheck({})\n",
     }),
   ])
   assert.equal(empty.status, 1, JSON.stringify(empty.answer))
@@ -244,7 +244,7 @@ test('check renders a components panel once, or once per scenario, and says what
 
 test('check’s answer survives a pipe when its drawing is larger than the pipe’s buffer', () => {
   const panel = [
-    "import { Table } from '@sprintengine/extension-sdk/components'",
+    "import { Table } from '@builddog/extension-sdk/components'",
     '',
     'const rows = Array.from({ length: 2000 }, (_, i) => ({',
     '  key: `row-${i}`,',
@@ -270,7 +270,7 @@ test('check fails a components panel that throws, at its file and line, and one 
     'check',
     componentsExtension('cli-components-throws', {
       'src/panel.tsx':
-        "import { Text } from '@sprintengine/extension-sdk/components'\n\nexport default function Panel() {\n  throw new Error('no data')\n  return <Text>never</Text>\n}\n",
+        "import { Text } from '@builddog/extension-sdk/components'\n\nexport default function Panel() {\n  throw new Error('no data')\n  return <Text>never</Text>\n}\n",
     }),
   ])
   assert.equal(throwing.status, 1)
@@ -281,7 +281,7 @@ test('check fails a components panel that throws, at its file and line, and one 
     'validate',
     componentsExtension('cli-components-nothing', {
       'src/panel.tsx':
-        "import { Text } from '@sprintengine/extension-sdk/components'\nexport const Panel = () => <Text>hi</Text>\n",
+        "import { Text } from '@builddog/extension-sdk/components'\nexport const Panel = () => <Text>hi</Text>\n",
     }),
   ])
   assert.equal(nothing.status, 2)
@@ -297,7 +297,7 @@ test('test mounts a components panel from its .tsx with the SDK’s own runtime,
     [
       "import { test } from 'node:test'",
       "import assert from 'node:assert/strict'",
-      "import { mountPanel } from '@sprintengine/extension-sdk/testing'",
+      "import { mountPanel } from '@builddog/extension-sdk/testing'",
       "import * as panel from './src/panel'",
       "test('counts', async () => {",
       "  const view = await mountPanel(panel, { manifest: { id: 'cli-components-tests', permissions: [] } })",
@@ -469,7 +469,7 @@ test('test uses the project’s own Vitest when it has one installed', () => {
 // A panel whose tags come from a local barrel, with a helper that draws with fragments alone:
 // neither file imports the components module, and both compile for it as Studio compiles them.
 const BARREL_PANEL = {
-  'src/ui.ts': "export { Stack, Text } from '@sprintengine/extension-sdk/components'\n",
+  'src/ui.ts': "export { Stack, Text } from '@builddog/extension-sdk/components'\n",
   'src/pair.tsx': 'export const Pair = (props: { a: unknown; b: unknown }) => <>{props.a}{props.b}</>\n',
   'src/panel.tsx': [
     "import { Stack, Text } from './ui'",
@@ -490,7 +490,7 @@ function barrelPanelTest(runner: 'node' | 'vitest'): string {
   return [
     runner === 'vitest' ? "import { expect, test } from 'vitest'" : "import { test } from 'node:test'",
     "import assert from 'node:assert/strict'",
-    "import { mountPanel } from '@sprintengine/extension-sdk/testing'",
+    "import { mountPanel } from '@builddog/extension-sdk/testing'",
     "import * as panel from './src/panel'",
     "test('draws both sides', async () => {",
     "  const view = await mountPanel(panel, { manifest: { id: 'cli-barrel', permissions: [] } })",

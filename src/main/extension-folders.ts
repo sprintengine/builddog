@@ -34,7 +34,7 @@ its install key: the publisher BuildDog derived from where it came from
 Author extensions against the published SDK:
 
 \`\`\`
-npm install --save-dev @sprintengine/extension-sdk
+npm install --save-dev @builddog/extension-sdk
 \`\`\`
 
 An \`extension.json\` declares what the extension adds (panels, doors,

@@ -4,7 +4,7 @@
 // In this repository `src/conversation.ts` re-exports the conversation
 // package's source by path, so the app, its tests and this package compile
 // against one tree. The build stages the sources with that one file replaced
-// by a re-export of `@sprintengine/conversation-protocol`, and compiles the
+// by a re-export of `@builddog/conversation-protocol`, and compiles the
 // staged tree against that package's own declarations, so the tarball names
 // the dependency instead of carrying a second copy of it.
 import { execFileSync } from 'node:child_process'
@@ -27,7 +27,7 @@ try {
     recursive: true,
     filter: (source) => !source.endsWith('.test.ts'),
   })
-  writeFileSync(join(stage, 'src', 'conversation.ts'), "export * from '@sprintengine/conversation-protocol'\n")
+  writeFileSync(join(stage, 'src', 'conversation.ts'), "export * from '@builddog/conversation-protocol'\n")
   for (const [directory, module, type] of [
     ['esm', 'ES2022', 'module'],
     ['cjs', 'CommonJS', 'commonjs'],
@@ -48,7 +48,7 @@ try {
           skipLibCheck: true,
           types: [],
           paths: {
-            '@sprintengine/conversation-protocol': [join(dependencyDir, 'dist', directory, 'public.d.ts')],
+            '@builddog/conversation-protocol': [join(dependencyDir, 'dist', directory, 'public.d.ts')],
           },
         },
         include: [join(stage, 'src')],

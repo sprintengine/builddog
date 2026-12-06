@@ -46,7 +46,7 @@ The table of every host method and what it needs is
 `packages/extension-sdk/src/services.ts` (`EXTENSION_HOST_SERVICES`,
 `EXTENSION_MAIN_HOST_METHODS`, and a surface's `EXTENSION_FRAME_METHODS`).
 BuildDog's gate reads it, and so do the fake hosts in
-`@sprintengine/extension-sdk/testing`.
+`@builddog/extension-sdk/testing`.
 
 ## Approval
 

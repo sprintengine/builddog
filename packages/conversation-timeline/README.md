@@ -1,4 +1,4 @@
-# @sprintengine/conversation-timeline
+# @builddog/conversation-timeline
 
 A BuildDog conversation as the rows a view draws, with no React,
 DOM or Electron in it.
@@ -9,7 +9,7 @@ DOM or Electron in it.
 - **The timeline** groups those entries into rows: one per user turn, one
   per reply with its steps and decisions, and the notes between them.
 - **The follower** keeps both current over a BuildDog connection: give it what
-  follows a conversation (an `@sprintengine/agent-sdk` client's
+  follows a conversation (an `@builddog/agent-sdk` client's
   `conversations`) and the conversation's address, and read its state.
 
 It is the same code BuildDog's own chat view runs, so a conversation reads the
@@ -18,8 +18,8 @@ same here as in the app.
 ## Use
 
 ```ts
-import { connect } from '@sprintengine/agent-sdk'
-import { checkConversationTimelineProtocol, createConversationFollower } from '@sprintengine/conversation-timeline'
+import { connect } from '@builddog/agent-sdk'
+import { checkConversationTimelineProtocol, createConversationFollower } from '@builddog/conversation-timeline'
 
 const client = await connect({ transport, client: { name: 'My dashboard' }, auth: { token } })
 const supported = checkConversationTimelineProtocol(client.welcome.conversation)
@@ -47,4 +47,4 @@ when. From 1.0 it is public API. New event types are additive: the projection
 skips a type it does not know.
 
 The conversation protocol is a dependency, not a copy:
-`@sprintengine/conversation-protocol` must be installed beside it.
+`@builddog/conversation-protocol` must be installed beside it.

@@ -26,11 +26,11 @@ try {
   const tarball = join(fixture, packed[0].filename)
   writeFileSync(join(fixture, 'package.json'), JSON.stringify({ private: true }))
   run('npm', ['install', '--ignore-scripts', '--no-save', '--no-package-lock', '--no-audit', '--no-fund', tarball])
-  const installed = join(fixture, 'node_modules', '@sprintengine', 'conversation-protocol')
+  const installed = join(fixture, 'node_modules', '@builddog', 'conversation-protocol')
   const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
   const fixtureRequire = createRequire(join(fixture, 'package.json'))
   const esm = await import(pathToFileURL(join(installed, manifest.exports['.'].import.default)).href)
-  const cjs = fixtureRequire('@sprintengine/conversation-protocol')
+  const cjs = fixtureRequire('@builddog/conversation-protocol')
   for (const loaded of [esm, cjs]) {
     assert.equal(loaded.CONVERSATION_CAPABILITY, 'conversations')
     assert.equal(
@@ -85,7 +85,7 @@ try {
       allowedTools: ['Write'],
     })
   }
-  const consumer = `import { presentToolItem, parseConversationClientFrame, parseConversationWireModels, isConversationEventType, parseConversationClientMessage, type ConversationClientFrame, type ConversationClientMessage, type ConversationCreateRequest, type ConversationEvent, type ConversationStreamFrame, type ConversationToolKind, type ConversationWireModels } from '@sprintengine/conversation-protocol'
+  const consumer = `import { presentToolItem, parseConversationClientFrame, parseConversationWireModels, isConversationEventType, parseConversationClientMessage, type ConversationClientFrame, type ConversationClientMessage, type ConversationCreateRequest, type ConversationEvent, type ConversationStreamFrame, type ConversationToolKind, type ConversationWireModels } from '@builddog/conversation-protocol'
 const kind: ConversationToolKind = 'file_read'
 const frame: ConversationClientFrame | null = parseConversationClientFrame({ type: 'command', commandId: 'c-0', command: { kind: 'interrupt' } })
 const models: ConversationWireModels | null = parseConversationWireModels(null)

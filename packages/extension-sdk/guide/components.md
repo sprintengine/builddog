@@ -38,11 +38,11 @@ it calls BuildDog for needs what that call needs (`storage:own` for storage,
 
 The entry's default export is a component: a function returning JSX of the
 catalogue's components, which it imports by name from
-`@sprintengine/extension-sdk/components`. BuildDog provides that module when it
+`@builddog/extension-sdk/components`. BuildDog provides that module when it
 loads the panel; the panel never bundles it.
 
 ```tsx
-import { atom, read, update, Button, Stack, Text } from '@sprintengine/extension-sdk/components'
+import { atom, read, update, Button, Stack, Text } from '@builddog/extension-sdk/components'
 
 const count = atom('count', 0, { persist: 'plugin' })
 
@@ -57,9 +57,9 @@ export default function Counter() {
 ```
 
 - BuildDog compiles the `.tsx` with the automatic JSX runtime, its import source
-  `@sprintengine/extension-sdk/components`. For TypeScript to check it the
+  `@builddog/extension-sdk/components`. For TypeScript to check it the
   same way, the project's tsconfig.json has `"jsx": "react-jsx"` and
-  `"jsxImportSource": "@sprintengine/extension-sdk/components"` (the template
+  `"jsxImportSource": "@builddog/extension-sdk/components"` (the template
   has them).
 - There are no lowercase tags: a components panel never draws HTML. Your own
   function components are fine; they are called while rendering, and only
@@ -156,7 +156,7 @@ from `setup` or a handler.
 | `panel` | `{ id, workspaceId? }`: which panel, in which workspace |
 
 ```ts
-import { atom, set, worker, type PanelContext } from '@sprintengine/extension-sdk/components'
+import { atom, set, worker, type PanelContext } from '@builddog/extension-sdk/components'
 
 const progress = atom(0)
 const status = atom<unknown>(null)
@@ -227,8 +227,8 @@ provides:
 
 ```sh
 esbuild src/panel.tsx --bundle --format=esm --outfile=extension/dist/panel.js \
-  --jsx=automatic --jsx-import-source=@sprintengine/extension-sdk/components \
-  --external:@sprintengine/extension-sdk/components*
+  --jsx=automatic --jsx-import-source=@builddog/extension-sdk/components \
+  --external:@builddog/extension-sdk/components*
 ```
 
 A bundle that includes its own copy of the module draws nothing: its atoms and
@@ -236,7 +236,7 @@ components belong to a runtime BuildDog never started.
 
 ## Testing
 
-`mountPanel` from `@sprintengine/extension-sdk/testing` boots the panel as
+`mountPanel` from `@builddog/extension-sdk/testing` boots the panel as
 BuildDog does, in Node with no window: the panel's own module on the real
 components runtime, against the SDK's fake BuildDog (which refuses what BuildDog
 refuses), each render checked as BuildDog checks it. `npm test`
@@ -250,7 +250,7 @@ testing module does not re-export them.
 ```tsx
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mountPanel, stored } from '@sprintengine/extension-sdk/testing'
+import { mountPanel, stored } from '@builddog/extension-sdk/testing'
 import * as panel from '../extension/src/panel'
 import { manifest } from './manifest'
 
@@ -301,7 +301,7 @@ a `<entry-stem>.check.ts` beside it (`src/panel.check.ts` for
 name:
 
 ```ts
-import { defineCheck, hostError } from '@sprintengine/extension-sdk/testing'
+import { defineCheck, hostError } from '@builddog/extension-sdk/testing'
 
 export default defineCheck({
   empty: {},
@@ -366,7 +366,7 @@ colours. `ui.has` says what this BuildDog draws; the catalogue version a
 component arrived in is in the table. A prop BuildDog does not know, or a value
 it refuses, is dropped with a warning; a component it does not know, or one
 missing a required prop, is drawn as a neutral placeholder. The types in
-`@sprintengine/extension-sdk/components` are the authority on each prop.
+`@builddog/extension-sdk/components` are the authority on each prop.
 
 The shared vocabulary: `Gap` is `'none' | 'xs' | 'sm' | 'md' | 'lg'`, `Align`
 `'start' | 'center' | 'end' | 'stretch'`, `Justify` `'start' | 'center' |

@@ -2,7 +2,7 @@
 // runner: TypeScript under the project loads as written, as Studio loads an
 // extension's (source-hooks.ts), and `.tsx` and `.jsx` load with their types
 // and JSX removed as Studio removes them from a surface's (source-jsx-hooks.ts:
-// a components panel's JSX for `@sprintengine/extension-sdk/components`, every
+// a components panel's JSX for `@builddog/extension-sdk/components`, every
 // file of its module graph as `check` compiles it and any file importing the
 // module; any other's classic `h()` and `Fragment`; every line kept). The
 // worker's own hooks stay free of JSX: only tests and surfaces carry it.

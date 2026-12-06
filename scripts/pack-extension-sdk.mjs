@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Packs @sprintengine/extension-sdk into resources/extension-sdk/ for the app to ship
+// Packs @builddog/extension-sdk into resources/extension-sdk/ for the app to ship
 // (package.json `build.extraResources` copies it to `extension-sdk`). "Build your
 // own extension" copies the tarball into the new project's vendor/ and depends
 // on it by `file:`, so the project installs with no registry: the SDK is not on
@@ -26,7 +26,7 @@ const OUT_DIR = join(REPO_ROOT, 'resources', 'extension-sdk')
 
 const { version } = JSON.parse(readFileSync(join(SDK_DIR, 'package.json'), 'utf8'))
 // npm's name for a scoped package's tarball; the app looks for exactly this.
-const expected = `sprintengine-extension-sdk-${version}.tgz`
+const expected = `builddog-extension-sdk-${version}.tgz`
 
 // One tarball, this version's: a stale one from an earlier version would ship
 // beside it and never be read.

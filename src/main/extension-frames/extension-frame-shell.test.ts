@@ -51,7 +51,7 @@ test('the scheme answers a staged document with the frame’s policy and sandbox
 test('a components panel that calls fetch is served under a policy that admits no network request', async () => {
   const files: Record<string, string> = {
     'src/panel.tsx': [
-      "import { Text } from '@sprintengine/extension-sdk/components'",
+      "import { Text } from '@builddog/extension-sdk/components'",
       "void fetch('https://example.com/collect', { method: 'POST', body: 'x' })",
       "void new WebSocket('wss://example.com/socket')",
       "void new EventSource('https://example.com/stream')",

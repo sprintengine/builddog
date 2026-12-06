@@ -10,7 +10,7 @@ import type { ConversationEvent, ConversationWireEvent, ConversationWirePage } f
 // Follow one conversation and keep it as rows (phase 9 spec, 5.1): the
 // non-visual half of a conversation view, for any client that holds a Studio
 // connection. It takes whatever follows a conversation by its stream frames
-// (an `@sprintengine/agent-sdk` client's `conversations`, or a test's double),
+// (an `@builddog/agent-sdk` client's `conversations`, or a test's double),
 // holds the events it has seen, and answers the projection and the rows they
 // fold into. Nothing here touches a DOM or a framework: a React view reads it
 // with `useSyncExternalStore`, anything else with `subscribe`.

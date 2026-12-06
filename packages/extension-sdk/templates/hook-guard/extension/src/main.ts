@@ -1,4 +1,4 @@
-import type { ExtensionAgentToolCall, MainHost } from '@sprintengine/extension-sdk'
+import type { ExtensionAgentToolCall, MainHost } from '@builddog/extension-sdk'
 
 // The worker: Studio loads extension/src/main.ts in Node, as written, and calls
 // `activate` with a `studio` for this extension. It hooks the points

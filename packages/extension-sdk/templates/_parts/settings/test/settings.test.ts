@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameStudio } from '@builddog/extension-sdk/testing'
 
 import { loadLabel, saveLabel } from '../extension/src/settings'
 import { manifest } from './manifest'

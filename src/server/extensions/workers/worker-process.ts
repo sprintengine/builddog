@@ -33,7 +33,7 @@ export function resolveWorkerEntryPath(dir: string = __dirname): string {
 
 /**
  * Studio's own copy of the extension SDK package, which a worker's
- * `import … from '@sprintengine/extension-sdk'` loads when the extension does
+ * `import … from '@builddog/extension-sdk'` loads when the extension does
  * not carry one: beside the app in an installed build (`extension-sdk-runtime`,
  * package.json `build.extraResources`), the checkout's in development. Null
  * when it is not there (a checkout whose SDK was never built).

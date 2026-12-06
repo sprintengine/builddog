@@ -2,7 +2,7 @@
 // records in `extension.sig`, the content identity Studio binds a trust grant
 // to, and what it checks again before it loads or serves the extension's code.
 //
-// Reached through the `@sprintengine/extension-sdk/signing` subpath (it needs
+// Reached through the `@builddog/extension-sdk/signing` subpath (it needs
 // node:crypto and node:fs, and the root index must stay loadable in a
 // renderer). The app and the CLI both walk a folder through this file, so what
 // an author signs and what the app accepts cannot disagree about which files

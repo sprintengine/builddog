@@ -46,7 +46,7 @@ it), runs as the person who approved it for as long as the worker runs. A
 worker provides no services of its own.
 
 ```ts
-import type { MainHost } from '@sprintengine/extension-sdk'
+import type { MainHost } from '@builddog/extension-sdk'
 
 export function activate(studio: MainHost): void {
   studio.registerMethods({ /* … */ })
@@ -58,7 +58,7 @@ export function activate(studio: MainHost): void {
 the handlers of the MCP tools extension.json declares. Everything else the
 extension adds is declared in extension.json. Types: `MainHost`,
 `ExtensionActivate`, `ExtensionCommandContext` in
-`@sprintengine/extension-sdk`.
+`@builddog/extension-sdk`.
 
 Use a worker only when the idea needs Node, a service only the worker has, a
 command that runs your code, MCP tools, or work with no window open. It takes
@@ -68,7 +68,7 @@ Write only erasable TypeScript: an `enum`, a `namespace` or a parameter
 property needs code, so it fails to load, and there is no JSX. Relative imports
 may leave out the extension (`./methods` finds `methods.ts`, and `./methods.js`
 does too). A worker runs as plain Node: `electron` is never there to require.
-`@sprintengine/extension-sdk` resolves from the extension's own
+`@builddog/extension-sdk` resolves from the extension's own
 `node_modules` when it has one, else from the SDK of the BuildDog running it; a
 packed extension has no `node_modules`, so copy any other package into the
 extension or bundle it and import the bundle. It may start worker threads from
@@ -84,7 +84,7 @@ an `ExtensionCommandContext`: `where` it ran from (`palette`, `topBar`,
 was opened on (`backlogItemIds`, `filePaths`, `notification`).
 
 ```ts
-import type { ExtensionCommandContext, MainHost, ModuleMethodParsed } from '@sprintengine/extension-sdk'
+import type { ExtensionCommandContext, MainHost, ModuleMethodParsed } from '@builddog/extension-sdk'
 
 const readContext = (value: unknown): ModuleMethodParsed<ExtensionCommandContext> =>
   typeof value === 'object' && value !== null && 'where' in value

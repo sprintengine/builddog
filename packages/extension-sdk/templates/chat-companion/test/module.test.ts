@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio, createFakeMainHost } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameStudio, createFakeMainHost } from '@builddog/extension-sdk/testing'
 
 import { chatLabel } from '../extension/src/companion'
 import { activate } from '../extension/src/main'

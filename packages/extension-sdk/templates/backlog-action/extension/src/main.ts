@@ -4,7 +4,7 @@ import {
   type ExtensionCommandContext,
   type MainHost,
   type ModuleMethodParsed,
-} from '@sprintengine/extension-sdk'
+} from '@builddog/extension-sdk'
 
 // extension.json declares the command "Plan in a chat" and puts it in a
 // Backlog item's menu (`contributes.menus`, where "backlog.item"). The command

@@ -1,4 +1,4 @@
-// `@sprintengine/extension-sdk/testing` — fake hosts for testing a module in Node,
+// `@builddog/extension-sdk/testing` — fake hosts for testing a module in Node,
 // without the app.
 //
 // - `createFakeMainHost` is a `MainHost` with stateful fakes of every service

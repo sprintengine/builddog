@@ -1,4 +1,4 @@
-import type { MainHost } from '@sprintengine/extension-sdk'
+import type { MainHost } from '@builddog/extension-sdk'
 
 // Tools on Studio's MCP server, which every agent in every workspace is
 // connected to, served from the worker's `activate` (src/main.ts). Each one is

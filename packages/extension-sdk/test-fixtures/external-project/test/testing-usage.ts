@@ -9,13 +9,13 @@ import {
   type ExtensionSurface,
   type ExtensionUiEntry,
   type ExtensionWorkerEntry,
-} from '@sprintengine/extension-sdk'
+} from '@builddog/extension-sdk'
 import {
   createFakeFrameStudio,
   createFakeMainHost,
   type FakeFrameStudio,
   type FakeMainHost,
-} from '@sprintengine/extension-sdk/testing'
+} from '@builddog/extension-sdk/testing'
 
 import raw from '../extension/extension.json'
 import * as door from '../extension/src/door'

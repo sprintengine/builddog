@@ -23,7 +23,7 @@ import { quotesToReadableMarkdown } from '../../shared/chat-quotes'
 // A chat as an export reads it: the one model the Markdown, Word and PDF
 // writers all write from, so the three never disagree about what the chat
 // said. It is built from the chat's transcript by the same projection and
-// timeline the chat view draws (`@sprintengine/conversation-timeline`), so a
+// timeline the chat view draws (`@builddog/conversation-timeline`), so a
 // turn the view hides (one taken back with Edit from here) is not in it, and a
 // step is labelled as its row is.
 //

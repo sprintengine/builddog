@@ -1,5 +1,5 @@
 {
-  "name": "@sprintengine/extension-sdk",
+  "name": "@builddog/extension-sdk",
   "version": "4.0.0-beta.1",
   "description": "Contract types, templates and authoring CLI for building BuildDog extensions: the extension.json manifest and its JSON Schema, the mount/activate entry contract, chat conversations with the app's agents, brokered secrets and GitHub access, notifications, and signing.",
   "license": "MIT",

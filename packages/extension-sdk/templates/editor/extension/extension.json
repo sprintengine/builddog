@@ -1,5 +1,5 @@
 {
-  "$schema": "../node_modules/@sprintengine/extension-sdk/extension.schema.json",
+  "$schema": "../node_modules/@builddog/extension-sdk/extension.schema.json",
   "manifestVersion": 1,
   "id": "{{id}}",
   "version": "0.1.0",

@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ExtensionMountStudio } from '@builddog/extension-sdk'
 
 const NOTES_KEY = 'notes'
 const SAVE_DELAY_MS = 400

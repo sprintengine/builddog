@@ -1,4 +1,4 @@
-import type { ExtensionMount, ExtensionMountStudio } from '@sprintengine/extension-sdk'
+import type { ExtensionMount, ExtensionMountStudio } from '@builddog/extension-sdk'
 
 // A section in Settings, declared in extension.json
 // (`contributes.settingsSections`), drawn in a frame of its own. What it saves

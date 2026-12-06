@@ -142,7 +142,7 @@ describe('extensionScaffold.create', () => {
     assert.equal(manifest.name, 'Pr radar', 'the display name comes from the id')
     const pkg = JSON.parse(readFileSync(join(result.folder, 'package.json'), 'utf8'))
     assert.equal(
-      pkg.devDependencies['@sprintengine/extension-sdk'],
+      pkg.devDependencies['@builddog/extension-sdk'],
       `^${SCAFFOLD_SDK_VERSION}`,
       'with no tarball shipped, the npm release',
     )
@@ -161,7 +161,7 @@ describe('extensionScaffold.create', () => {
     assert.equal(result.ok, true, JSON.stringify(result))
     if (!result.ok) return
     const pkg = JSON.parse(readFileSync(join(result.folder, 'package.json'), 'utf8'))
-    assert.equal(pkg.devDependencies['@sprintengine/extension-sdk'], `file:vendor/${SCAFFOLD_SDK_TARBALL}`)
+    assert.equal(pkg.devDependencies['@builddog/extension-sdk'], `file:vendor/${SCAFFOLD_SDK_TARBALL}`)
     assert.equal(readFileSync(join(result.folder, 'vendor', SCAFFOLD_SDK_TARBALL), 'utf8'), 'the packed SDK')
   })
 
@@ -199,7 +199,7 @@ describe('extensionScaffold.create', () => {
 })
 
 test('reads the shipped copies when packaged and the SDK package in a checkout', () => {
-  assert.equal(SCAFFOLD_SDK_TARBALL, `sprintengine-extension-sdk-${SCAFFOLD_SDK_VERSION}.tgz`)
+  assert.equal(SCAFFOLD_SDK_TARBALL, `builddog-extension-sdk-${SCAFFOLD_SDK_VERSION}.tgz`)
   assert.deepEqual(resolveScaffoldRoots({ isPackaged: true, resourcesPath: '/App/Resources', appPath: '/x' }), {
     templatesRoot: join('/App/Resources', 'sdk-templates'),
     guideRoot: join('/App/Resources', 'sdk-guide'),

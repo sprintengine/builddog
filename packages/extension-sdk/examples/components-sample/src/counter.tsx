@@ -2,7 +2,7 @@
 // extension, the same in every workspace, and read back before the first
 // render of the next run.
 
-import { atom, read, set, update, Button, Heading, Row, Stack, Text } from '@sprintengine/extension-sdk/components'
+import { atom, read, set, update, Button, Heading, Row, Stack, Text } from '@builddog/extension-sdk/components'
 
 const count = atom('counter.count', 0, { persist: 'plugin' })
 

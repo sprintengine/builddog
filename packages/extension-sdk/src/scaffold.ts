@@ -1,7 +1,7 @@
 // Scaffold a new extension project from one of the templates this package
 // ships (`templates/<id>/`).
 //
-// Subpath export `@sprintengine/extension-sdk/scaffold`. Node-only (it reads and
+// Subpath export `@builddog/extension-sdk/scaffold`. Node-only (it reads and
 // writes the file system), so it is kept out of the root index, which must
 // stay loadable in a renderer. The `sprintengine-extension init` command and the
 // app's "Build your own extension" flow both call it, so a project made from
@@ -32,6 +32,7 @@ import {
 } from './extension-manifest.js'
 import { EXTENSION_TIERS, tierRank } from './manifest-schema.js'
 import type { ExtensionPermission } from './permissions.js'
+import { EXTENSION_SDK_PACKAGE } from './sdk-package.js'
 
 export type ModuleTemplateInfo = {
   id: string
@@ -89,7 +90,6 @@ export type ScaffoldModuleResult =
 
 const SHARED_TEMPLATE_DIR = '_shared'
 const TEMPLATE_MANIFEST = 'template.json'
-const SDK_PACKAGE = '@sprintengine/extension-sdk'
 /** Where a project keeps its manifest: `extension/` is the folder Studio installs. */
 const MANIFEST_PATH = 'extension/extension.json'
 const MAX_DISPLAY_NAME = 64
@@ -397,7 +397,7 @@ export async function scaffoldModuleProject(options: ScaffoldModuleOptions): Pro
 
 function dependOnTarball(packageJson: string, spec: string): string {
   const pkg = JSON.parse(packageJson) as { devDependencies?: Record<string, string> }
-  pkg.devDependencies = { ...pkg.devDependencies, [SDK_PACKAGE]: spec }
+  pkg.devDependencies = { ...pkg.devDependencies, [EXTENSION_SDK_PACKAGE]: spec }
   return `${JSON.stringify(pkg, null, 2)}\n`
 }
 

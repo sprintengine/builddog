@@ -182,7 +182,7 @@ export function evaluateTree(
     if (type === Fragment) emit(props.children, key, `${key}.`, out, parentPath, depth + 1)
     else if (typeof type === 'function') emit(type(props), key, `${key}:`, out, parentPath, depth + 1)
     else if (typeof type === 'string') out.push(hostNode(type, props, key, parentPath, depth))
-    else throw new TypeError('invalid element type; import components from "@sprintengine/extension-sdk/components"')
+    else throw new TypeError('invalid element type; import components from "@builddog/extension-sdk/components"')
   }
 
   const root: (WireNode | string)[] = []

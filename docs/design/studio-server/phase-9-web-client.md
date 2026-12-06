@@ -548,12 +548,12 @@ verifies it with the missing-member report on the chat route:
 ### 5.1 Layers
 
 ```
- @sprintengine/conversation-protocol   (exists; wire types, parsers)
+ @builddog/conversation-protocol   (exists; wire types, parsers)
             ▲
- @sprintengine/conversation-timeline   (new; React-free, DOM-free)
+ @builddog/conversation-timeline   (new; React-free, DOM-free)
    events → projection → rows; session store with cursors, merge, paging
             ▲
- @sprintengine/conversation-view       (new; React 19 peer)
+ @builddog/conversation-view       (new; React 19 peer)
    <ConversationView>, row components, compiled scoped CSS, theme API
             ▲
  /embed/conversation/<id>  (served by the server; iframe; uses the view)
@@ -597,7 +597,7 @@ apiKeySource,subagents}`, `shared/records`, `shared/prompt-cache`);
 
 | Strategy                                            | For                                                                | Auth                                                                                | Styling                                              | Recommendation                                                      |
 | --------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
-| React component (`@sprintengine/conversation-view`) | apps that already run React and talk to the server through the SDK | the host app's SDK connection (owner token on the same machine, or a paired device) | shadow root by default (5.3)                         | **v1**                                                              |
+| React component (`@builddog/conversation-view`) | apps that already run React and talk to the server through the SDK | the host app's SDK connection (owner token on the same machine, or a paired device) | shadow root by default (5.3)                         | **v1**                                                              |
 | iframe (`/embed/conversation/<id>`)                 | any page, no build step                                            | an embed token (5.4)                                                                | the server's own page; theme by `postMessage` or URL | **v1**                                                              |
 | Web component (`<sprintengine-conversation>`)       | non-React apps that want no iframe                                 | as the React component                                                              | shadow DOM                                           | later; a thin wrapper over the React view once the two above settle |
 
@@ -1216,7 +1216,7 @@ unchanged)
 **D. The embeddable view**
 
 22. `refactor(chat): the conversation timeline as a package`
-    (`@sprintengine/conversation-timeline`, files moved unchanged, the app
+    (`@builddog/conversation-timeline`, files moved unchanged, the app
     imports it, pack check)
 23. `feat(conversation-view): the read-only conversation view as a React package`
     (row components, compiled scoped CSS, generated `--se-*` tokens, shadow
@@ -1295,7 +1295,7 @@ parent's "Phase 9 (M)" is low; with the embed this is L.
 | 8   | Embed delivery                                                                                                                             | **iframe and React component in v1**; the web component later                                                                                                                                                                                                           |
 | 9   | Account sign-in (`authGetState`, `authLogin`) on the web                                                                                   | **Hidden in v1.** Nothing in chat needs it, and its deep-link return needs a redirect route designed with the account service.                                                                                                                                          |
 | 10  | Web keymap: remap the reserved chords to Alt-based defaults (4.2)?                                                                         | **Yes**, as default overrides a person can change                                                                                                                                                                                                                       |
-| 11  | Package names `@sprintengine/conversation-timeline` and `@sprintengine/conversation-view`, or fold the timeline into the protocol package? | **Separate packages.** The protocol package stays types and parsers, which the phone pins.                                                                                                                                                                              |
+| 11  | Package names `@builddog/conversation-timeline` and `@builddog/conversation-view`, or fold the timeline into the protocol package? | **Separate packages.** The protocol package stays types and parsers, which the phone pins.                                                                                                                                                                              |
 | 12  | Service worker                                                                                                                             | **None in v1**; a manifest only                                                                                                                                                                                                                                         |
 | 13  | How the web client shows an agent's dev server (3.6)                                                                                       | **`previews`**: a listener and an origin per preview on the server's loopback, its own one-time code and cookie, BuildDog's cookies stripped, WebSocket upgrades passed through; offered ports are the agents' listeners plus an owner-typed port, never BuildDog's own |
 | 14  | The web client offers `canvas` (3.8)                                                                                                       | **Yes, from owner sessions** (`kind: 'web'`); never from a tailnet browser pairing in v1                                                                                                                                                                                |
@@ -1557,7 +1557,7 @@ keeps the same swaps, since the browser's own window still takes
 
 ### 14.10 The timeline and view packages (2026-10-03)
 
-- **`@sprintengine/conversation-timeline`** holds the projection, the
+- **`@builddog/conversation-timeline`** holds the projection, the
   incremental projection, the timeline, the session event log, the todo
   progress, the turn folds and step durations, moved unchanged with their
   tests, and the helpers they read (records, mentions, the API-key source,
@@ -1571,7 +1571,7 @@ keeps the same swaps, since the browser's own window still takes
   `conversations`), and the protocol window check of 5.5. Not extracted: the
   app's own session store in `useConversationSession.ts`, which the app keeps;
   the follower is a new, smaller one for other clients.
-- **`@sprintengine/conversation-view`** is a React component over the
+- **`@builddog/conversation-view`** is a React component over the
   follower, read-only, in a shadow root it makes (or under `@layer
 sprintengine` with `isolation="none"`), themed through `--se-*` tokens. Its
   rows are its own compact ones, not the app's: the app's rows depend on

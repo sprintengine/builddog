@@ -3,7 +3,7 @@
 // sandboxed, renders a tree of Studio's own components, and Studio draws them
 // with its own controls, in light and dark, with its keyboard and focus rules.
 // There is no HTML and no CSS here, and nothing to build: Studio compiles this
-// file's JSX for `@sprintengine/extension-sdk/components`, which it provides.
+// file's JSX for `@builddog/extension-sdk/components`, which it provides.
 //
 // State lives in atoms. Reading one while rendering draws the panel again
 // whenever it changes; `set` and `update` change one from an event handler.
@@ -23,7 +23,7 @@ import {
   Row,
   Stack,
   Text,
-} from '@sprintengine/extension-sdk/components'
+} from '@builddog/extension-sdk/components'
 
 export type Item = { id: string; text: string; done: boolean }
 

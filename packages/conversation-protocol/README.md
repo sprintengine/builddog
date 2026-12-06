@@ -3,7 +3,7 @@
 The conversation contract BuildDog speaks to everything that follows or drives
 its chats: its windows, a paired phone or desktop, and the module SDK. Events,
 commands, frames, capabilities and their validators are declared once, here.
-The BuildDog protocol ([`@sprintengine/studio-protocol`](../studio-protocol/README.md))
+The BuildDog protocol ([`@builddog/studio-protocol`](../studio-protocol/README.md))
 carries them on its connection, unchanged, and re-exports this package. This
 package has no transport of its own.
 
@@ -324,5 +324,5 @@ CLI again needs `conversation:operate`.
 `ConversationCreateRequest` is what starting a conversation takes, with
 `allowedTools` — tools the chat may use without asking — beside the preset.
 Validate one with `parseConversationCreateRequest`. The BuildDog protocol's
-`conversation.create` takes it; `@sprintengine/agent-sdk` is the client for
+`conversation.create` takes it; `@builddog/agent-sdk` is the client for
 it.

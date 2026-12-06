@@ -7,7 +7,7 @@ development folder and the folder you pack.
 
 One validator reads it, the same one in BuildDog, the `sprintengine-extension`
 CLI and the project's scripts: `validateExtensionManifest(raw, { authoring })`
-from `@sprintengine/extension-sdk`. It is strict. A key it does not know is
+from `@builddog/extension-sdk`. It is strict. A key it does not know is
 refused, at every level, so nothing reaches the install review that BuildDog
 does not read. `npx sprintengine-extension validate extension` (`npm run
 validate`) runs it the way an author should (`authoring: true`), and checks
@@ -21,7 +21,7 @@ file.
 
 ```json
 {
-  "$schema": "../node_modules/@sprintengine/extension-sdk/extension.schema.json",
+  "$schema": "../node_modules/@builddog/extension-sdk/extension.schema.json",
   "manifestVersion": 1,
   "id": "notes",
   "version": "1.0.0",
@@ -43,7 +43,7 @@ file.
 ```
 
 `$schema` is for your editor: the SDK ships the JSON Schema as
-`@sprintengine/extension-sdk/extension.schema.json`. BuildDog ignores the key.
+`@builddog/extension-sdk/extension.schema.json`. BuildDog ignores the key.
 
 ## Tiers
 
@@ -303,7 +303,7 @@ markers.
 | `contributes.panels[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.panels[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.panels[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.panels[].entry` | string | yes | 0.13.0 |  | What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@sprintengine/extension-sdk/components`, which BuildDog provides. |
+| `contributes.panels[].entry` | string | yes | 0.13.0 |  | What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@builddog/extension-sdk/components`, which BuildDog provides. |
 | `contributes.panels[].ui` | `html` \| `components` |  | 0.13.0 |  | How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of BuildDog’s components, which BuildDog draws with its own controls, in light and dark, with its keyboard and focus rules. |
 | `contributes.doors` | object[] (at most 8) |  | 0.13.0 | ui | Full-window surfaces, opened from the Extensions page. |
 | `contributes.doors[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |

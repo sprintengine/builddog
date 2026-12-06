@@ -53,7 +53,7 @@ import { defaultUserModuleRoot } from './modules/user-module-registry'
 export const SCAFFOLD_SDK_VERSION: string = sdkPackage.version
 
 /** npm's name for this version's tarball, as scripts/pack-extension-sdk.mjs packs it. */
-export const SCAFFOLD_SDK_TARBALL = `sprintengine-extension-sdk-${SCAFFOLD_SDK_VERSION}.tgz`
+export const SCAFFOLD_SDK_TARBALL = `builddog-extension-sdk-${SCAFFOLD_SDK_VERSION}.tgz`
 
 // An IDEA.md longer than this is not a brief.
 const MAX_IDEA_CHARS = 20_000

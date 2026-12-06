@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createFakeFrameStudio } from '@sprintengine/extension-sdk/testing'
+import { createFakeFrameStudio } from '@builddog/extension-sdk/testing'
 
 import { formatRemaining, readEndsAt, saveEndsAt, timerView } from '../extension/src/timer'
 import { manifest } from './manifest'

@@ -43,11 +43,11 @@ function pack(name) {
 
 /** Both module systems' view of an installed package's entry, by name. */
 async function load(name, entry = '.') {
-  const installed = join(fixture, 'node_modules', '@sprintengine', name)
+  const installed = join(fixture, 'node_modules', '@builddog', name)
   const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
   const fixtureRequire = createRequire(join(fixture, 'package.json'))
   const esm = await import(pathToFileURL(join(installed, manifest.exports[entry].import.default)).href)
-  return [esm, fixtureRequire(entry === '.' ? `@sprintengine/${name}` : `@sprintengine/${name}/${entry.slice(2)}`)]
+  return [esm, fixtureRequire(entry === '.' ? `@builddog/${name}` : `@builddog/${name}/${entry.slice(2)}`)]
 }
 
 try {
@@ -139,41 +139,41 @@ try {
     assert.equal(loaded.themeStyle('dark')['--se-text'], '#ececec')
   }
   for (const [name, file, dependency] of [
-    ['client-runtime', 'protocol.js', '@sprintengine/studio-protocol'],
-    ['agent-sdk', 'runtime.js', '@sprintengine/client-runtime'],
-    ['conversation-timeline', 'protocol.js', '@sprintengine/conversation-protocol'],
-    ['conversation-view', 'timeline.js', '@sprintengine/conversation-timeline'],
+    ['client-runtime', 'protocol.js', '@builddog/studio-protocol'],
+    ['agent-sdk', 'runtime.js', '@builddog/client-runtime'],
+    ['conversation-timeline', 'protocol.js', '@builddog/conversation-protocol'],
+    ['conversation-view', 'timeline.js', '@builddog/conversation-timeline'],
   ]) {
-    const source = readFileSync(join(fixture, 'node_modules', '@sprintengine', name, 'dist', 'esm', file), 'utf8')
+    const source = readFileSync(join(fixture, 'node_modules', '@builddog', name, 'dist', 'esm', file), 'utf8')
     assert.match(source, new RegExp(dependency.replace('/', '\\/')))
   }
   const sdkSource = readFileSync(
-    join(fixture, 'node_modules', '@sprintengine', 'agent-sdk', 'dist', 'esm', 'protocol.js'),
+    join(fixture, 'node_modules', '@builddog', 'agent-sdk', 'dist', 'esm', 'protocol.js'),
     'utf8',
   )
-  assert.match(sdkSource, /@sprintengine\/studio-protocol/)
+  assert.match(sdkSource, /@builddog\/studio-protocol/)
   const studioSource = readFileSync(
-    join(fixture, 'node_modules', '@sprintengine', 'studio-protocol', 'dist', 'esm', 'conversation.js'),
+    join(fixture, 'node_modules', '@builddog', 'studio-protocol', 'dist', 'esm', 'conversation.js'),
     'utf8',
   )
-  assert.match(studioSource, /@sprintengine\/conversation-protocol/)
+  assert.match(studioSource, /@builddog\/conversation-protocol/)
 
-  const consumer = `import { parseStudioServerFrame, STUDIO_METHODS, parseConversationServerFrame, type StudioMethodResult, type StudioWelcomeFrame, type ConversationEvent, type ConversationThread } from '@sprintengine/studio-protocol'
+  const consumer = `import { parseStudioServerFrame, STUDIO_METHODS, parseConversationServerFrame, type StudioMethodResult, type StudioWelcomeFrame, type ConversationEvent, type ConversationThread } from '@builddog/studio-protocol'
 const listed: StudioMethodResult<'conversation.list'> = { conversations: [] as ConversationThread[] }
 const welcome: StudioWelcomeFrame | null = null
 const event: ConversationEvent | null = null
 console.log(parseStudioServerFrame({}), STUDIO_METHODS['conversation.list'].scope, parseConversationServerFrame({}), listed, welcome, event)
-import { ConnectionSupervisor, type ConnectionState, connect as connectRuntime } from '@sprintengine/client-runtime'
+import { ConnectionSupervisor, type ConnectionState, connect as connectRuntime } from '@builddog/client-runtime'
 const supervised: ConnectionState | null = null
 console.log(ConnectionSupervisor, supervised, connectRuntime)
-import { connect, approvalRequestOf, StudioError, type StudioClient, type Conversation, type ConversationEventStream } from '@sprintengine/agent-sdk'
-import { connectToStudio, socketTransport } from '@sprintengine/agent-sdk/node'
+import { connect, approvalRequestOf, StudioError, type StudioClient, type Conversation, type ConversationEventStream } from '@builddog/agent-sdk'
+import { connectToStudio, socketTransport } from '@builddog/agent-sdk/node'
 const client: StudioClient | null = null
 const conversation: Conversation | null = null
 const stream: ConversationEventStream | null = null
 console.log(connect, approvalRequestOf, new StudioError('x', 'y').code, client, conversation, stream, connectToStudio, socketTransport)
-import { createConversationFollower, type ConversationTimelineRow, type ConversationFollowSource } from '@sprintengine/conversation-timeline'
-import { ConversationView, type ConversationViewProps } from '@sprintengine/conversation-view'
+import { createConversationFollower, type ConversationTimelineRow, type ConversationFollowSource } from '@builddog/conversation-timeline'
+import { ConversationView, type ConversationViewProps } from '@builddog/conversation-view'
 const row: ConversationTimelineRow | null = null
 const followSource: ConversationFollowSource | null = null
 const props: ConversationViewProps | null = null

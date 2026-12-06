@@ -1,4 +1,4 @@
-// Whether @sprintengine/extension-sdk is ready to publish, and under which npm
+// Whether @builddog/extension-sdk is ready to publish, and under which npm
 // dist-tag. Run by sdk-publish.yml before `npm publish`, and covered offline by
 // sdk-release-check.test.mjs, which also runs it against this tree so a
 // release-blocking mismatch fails `npm run test:release` on the pull request
@@ -120,7 +120,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const problem of result.problems) console.error(`- ${problem}`)
     process.exit(1)
   }
-  console.log(`@sprintengine/extension-sdk ${result.version} is ready to publish under the "${result.distTag}" tag.`)
+  console.log(`@builddog/extension-sdk ${result.version} is ready to publish under the "${result.distTag}" tag.`)
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `version=${result.version}\ndist_tag=${result.distTag}\n`)
   }

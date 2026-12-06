@@ -9,10 +9,10 @@
 // Imports nothing, so any part of the SDK may import it.
 
 /** The SDK's package name. */
-export const EXTENSION_SDK_PACKAGE = '@sprintengine/extension-sdk'
+export const EXTENSION_SDK_PACKAGE = '@builddog/extension-sdk'
 
 /** Every name an extension may import the SDK by, the package's own name first. */
-export const EXTENSION_SDK_PACKAGES: readonly string[] = [EXTENSION_SDK_PACKAGE, '@builddog/extension-sdk']
+export const EXTENSION_SDK_PACKAGES: readonly string[] = [EXTENSION_SDK_PACKAGE, '@sprintengine/extension-sdk']
 
 /** `specifier` with the SDK's package name in place of another name it is imported by, or null when it names another package. */
 export function canonicalSdkSpecifier(specifier: string): string | null {

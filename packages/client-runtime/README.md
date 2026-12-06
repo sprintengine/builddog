@@ -1,11 +1,11 @@
-# @sprintengine/client-runtime
+# @builddog/client-runtime
 
 What every BuildDog client runs, whatever draws it: the desktop
 window, a web page, a script through
-[`@sprintengine/agent-sdk`](../agent-sdk/README.md), and the phone app.
+[`@builddog/agent-sdk`](../agent-sdk/README.md), and the phone app.
 
 - **`connect({ transport, client, auth })`**: the client of
-  [`@sprintengine/studio-protocol`](../studio-protocol/README.md) over any
+  [`@builddog/studio-protocol`](../studio-protocol/README.md) over any
   transport that carries whole frames. One connection with every request and
   stream multiplexed on it: requests typed by the protocol's method table
   (`client.request`, or `client.rpc`, one call per method), conversation
@@ -22,7 +22,7 @@ window, a web page, a script through
   waits for a person. The clock, timers and randomness are injectable.
 
 The fold of a conversation's events into the rows a view draws is
-[`@sprintengine/conversation-timeline`](../conversation-timeline/README.md),
+[`@builddog/conversation-timeline`](../conversation-timeline/README.md),
 held to the same rules below.
 
 ## Runs anywhere
@@ -42,7 +42,7 @@ same files pass in both suites.
 ## Transports
 
 A transport is anything that carries whole frames both ways
-(`StudioTransport`): Node's owner socket (`@sprintengine/agent-sdk/node`), a
+(`StudioTransport`): Node's owner socket (`@builddog/agent-sdk/node`), a
 WebSocket (a desktop window's too, to its server's window listener), or a test
 double. `StudioTransportFactory` is
 called again for every reconnect, so it may find BuildDog somewhere new.

@@ -1,4 +1,4 @@
-import { getConversationService, type MainHost } from '@sprintengine/extension-sdk'
+import { getConversationService, type MainHost } from '@builddog/extension-sdk'
 
 import { CHANGED_TOPIC, readNothing, readStartRequest, readStopRequest, type CompanionMethods } from './protocol'
 
