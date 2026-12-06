@@ -119,13 +119,17 @@ test('studio-server-plugins', async () => {
         `${entry.name} declares no version`,
       )
 
-      // Rule 1, for every entry including our own two.
+      // Rule 1, for every server. The built-in plugin is the exception the other
+      // way: it ships no skill at all since its area skills were removed
+      // (2026-12-06), and its bridge and hook are the whole of it.
       const skillDirs = await skillDirsOf(pluginDir)
-      assert.equal(
-        skillDirs.length > 0,
-        true,
-        `${entry.name} ships no skill; a server without one is not listed, because a bad manual is worse than none`,
-      )
+      if (entry.name === STUDIO_PLUGIN_ID) assert.deepEqual(skillDirs, [], `${entry.name} ships no skill`)
+      else
+        assert.equal(
+          skillDirs.length > 0,
+          true,
+          `${entry.name} ships no skill; a server without one is not listed, because a bad manual is worse than none`,
+        )
       for (const dirName of skillDirs) await assertSkillLoadable(entry.name, join(pluginDir, 'skills'), dirName)
 
       if (NOT_SERVERS.has(entry.name)) continue
