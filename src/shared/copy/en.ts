@@ -3940,6 +3940,7 @@ export const en = {
         codex: 'Codex',
         opencode: 'OpenCode',
         gemini: 'Gemini CLI',
+        antigravity: 'Antigravity',
       } as Record<string, string>,
       files: 'Agent instructions files',
       update: (fileName: string, machine: string) => `${fileName} from ${machine}`,
