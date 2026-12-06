@@ -534,7 +534,9 @@
      the FlexLayout tab controls are third-party markup styled from here. */
   --hit-target-min: var(--sem-size-hit-target-min);
 
-  /* Radius. */
+  /* Radius. The four steps are published to extensions as THEME_TOKENS, so an
+     extension's frame rounds by the same amounts as the app. Declared once,
+     here, and never per theme. */
   --radius-xs: var(--sem-radius-chip);
   --radius-sm: var(--sem-radius-control);
   --radius-md: var(--sem-radius-overlay);
@@ -587,7 +589,8 @@
      state still reaches for a hairline instead; structure in the document flow
      comes from edges, not from depth. Panel-local drawers and dialogs use
      these rather than hand-rolling `shadow-[...]` literals or a Tailwind
-     `shadow-lg`. */
+     `shadow-lg`. `--shadow-popover` is also published to extensions as
+     THEME_TOKENS, for a menu or a popover that a frame draws itself. */
   --shadow-drawer: var(--sem-shadow-drawer);
   --shadow-popover: var(--sem-shadow-popover);
   --shadow-modal: var(--sem-shadow-modal);

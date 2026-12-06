@@ -192,6 +192,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'pull-requests',
   'module-id',
   'chart-tokens',
+  'shape-tokens',
   // Main-host plumbing: settings, workspaces, storage, GitHub, skills, MCP.
   'skill-status',
   'mcp-verified-identity',

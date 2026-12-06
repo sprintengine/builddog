@@ -938,7 +938,10 @@ BuildDog puts the person's theme in its frame as CSS custom properties
 (`THEME_TOKENS`: `--bg-surface`, `--text-default`, `--text-muted`,
 `--border-subtle`, `--accent-primary` and the rest) and updates them in place,
 plus a small kit stylesheet (`se-heading`, `se-muted`, `se-button`,
-`se-input`, `se-list`, `se-list-row`). Only the names are contract; never copy
+`se-input`, `se-list`, `se-list-row`). The same properties carry the app's
+corner radii (`--radius-xs` … `--radius-lg`) and its popover shadow
+(`--shadow-popover`); a worker can check for those with
+`studio.supports('shape-tokens')`. Only the names are contract; never copy
 a value as hex. The frame is the surface's own document, so its CSS touches
 nothing of BuildDog's. The guide's `styling` topic has the details.
 

@@ -42,7 +42,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "light": {
@@ -81,7 +86,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0581a3",
       "--chart-other": "#808088",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
   },
   "paper": {
@@ -120,7 +130,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0581a3",
       "--chart-other": "#808088",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
   },
   "vellum": {
@@ -159,7 +174,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0581a3",
       "--chart-other": "#808088",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
   },
   "herbarium": {
@@ -198,7 +218,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0581a3",
       "--chart-other": "#808088",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
   },
   "herbarium-dark": {
@@ -237,7 +262,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "slate": {
@@ -276,7 +306,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "sage": {
@@ -315,7 +350,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "lantern": {
@@ -354,7 +394,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "tokyo-night": {
@@ -393,7 +438,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "rose-pine": {
@@ -432,7 +482,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "nord": {
@@ -471,7 +526,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "dracula": {
@@ -510,7 +570,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "catppuccin-mocha": {
@@ -549,7 +614,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0da4cf",
       "--chart-other": "#949494",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
     }
   },
   "catppuccin-latte": {
@@ -588,7 +658,12 @@ export const EXTENSION_FRAME_THEMES: Readonly<Record<string, ExtensionFrameTheme
       "--chart-8": "#0581a3",
       "--chart-other": "#808088",
       "--motion-normal": "180ms",
-      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      "--motion-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--radius-xs": "4px",
+      "--radius-sm": "6px",
+      "--radius-md": "8px",
+      "--radius-lg": "12px",
+      "--shadow-popover": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)"
     }
   }
 }

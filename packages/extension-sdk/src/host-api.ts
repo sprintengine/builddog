@@ -62,6 +62,8 @@ export type HostCapability =
   | 'module-id'
   // `--chart-1` … `--chart-8` and `--chart-other` in THEME_TOKENS.
   | 'chart-tokens'
+  // `--radius-xs` … `--radius-lg` and `--shadow-popover` in THEME_TOKENS.
+  | 'shape-tokens'
   // ── Worker plumbing: settings, workspaces, storage, GitHub, skills, MCP ──
   // `MainHost.getSkillStatus`: is a skill present, without writing it.
   | 'skill-status'
