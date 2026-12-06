@@ -12,6 +12,9 @@
 // going on, are quiet buttons beside the composer's "+" (owner, 2026-12-05;
 // `chatMcp.tsx`, `chatSkills.tsx`), and open their cards above this row.
 //
+// Every pill is calm, a neutral fill with its hue in the glyph alone, until
+// its state needs the person (`pillAttention`).
+//
 // They took over the composer tray's checklist, background-work, goal and
 // scheduled rows; the tray keeps only what needs the person now.
 //
@@ -68,6 +71,7 @@ import {
   WorkingMark,
   chatPillInk,
   useCardOverPill,
+  type ChatPillAttention,
   type ChatPillHue,
 } from '../../ui'
 import { LocalServersMenu, LocalServerStateWord } from '../../workspace/LocalServersMenu'
@@ -90,7 +94,7 @@ const words = copy.panels.agentChat.chatPills
 const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
 const workflowWords = copy.panels.agentChat.workflows
 
-/** The hue each pill wears: agents green, tasks blue, pull request copper, running teal, scheduled lime. */
+/** The hue each pill's glyph wears: agents green, tasks blue, pull request copper, running teal, scheduled lime. */
 const HUE: Readonly<Record<ChatStatusPillId, ChatPillHue>> = {
   agents: 'agents',
   workflow: 'workflow',
@@ -594,7 +598,62 @@ function ScheduledCard({ scheduled }: { scheduled: ChatPillScheduled }): JSX.Ele
 }
 
 /** The pill's face, its accessible name and its tooltip, per pill. */
+/**
+ * Whether a pill's state needs the person, and why in words: a sub-agent
+ * waiting on an answer, a workflow agent that failed, a scheduled message
+ * that did not go. Every other state is calm (owner, 2026-12-05). The pull
+ * request has no such state yet: the list it reads says only whether it is
+ * open, merged or closed, not whether it conflicts or its checks failed.
+ */
+export function pillAttention(
+  id: ChatStatusPillId,
+  facts: ChatPillFacts,
+): { tone: ChatPillAttention; why: string } | null {
+  switch (id) {
+    case 'agents': {
+      const waiting = facts.agents.filter(
+        (agent) => agent.source.kind === 'chat' && agent.source.subagent.status === 'needs_input',
+      ).length
+      return waiting > 0 ? { tone: 'warn', why: words.agentsWaiting(waiting) } : null
+    }
+    case 'workflow': {
+      const failed = facts.workflow?.failed ?? 0
+      return failed > 0 ? { tone: 'error', why: words.workflowAgentsFailed(failed) } : null
+    }
+    case 'scheduled': {
+      const notSent = (facts.input.scheduled?.messages ?? []).filter((message) => message.failure !== undefined).length
+      return notSent > 0 ? { tone: 'error', why: words.scheduledNotSent(notSent) } : null
+    }
+    default:
+      return null
+  }
+}
+
+/** The pill's face, with its state's tone and its words where that needs the person. */
 function pillFace(
+  id: ChatStatusPillId,
+  facts: ChatPillFacts,
+): {
+  glyph: React.ReactNode
+  label?: string
+  body?: React.ReactNode
+  count?: React.ReactNode
+  name: string
+  tip: string
+  attention: ChatPillAttention | null
+} {
+  const face = calmPillFace(id, facts)
+  const attention = pillAttention(id, facts)
+  if (!attention) return { ...face, attention: null }
+  return {
+    ...face,
+    name: words.needsYou(face.name, attention.why),
+    tip: words.needsYou(face.tip, attention.why),
+    attention: attention.tone,
+  }
+}
+
+function calmPillFace(
   id: ChatStatusPillId,
   facts: ChatPillFacts,
 ): {
@@ -887,6 +946,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
                 ref={pillRef(id)}
                 hue={HUE[id]}
                 open={open === id}
+                attention={face.attention}
                 aria-label={face.name}
                 aria-controls={open === id ? cardId : undefined}
                 glyph={face.glyph}
@@ -930,14 +990,25 @@ export const ChatPillsRow = memo(function ChatPillsRow({
 
 /**
  * While the row is hidden, the small pill beside the "+" that brings it back:
- * the live agents' logos and how many pills have something to say.
+ * the live agents' logos and how many pills have something to say. While a
+ * hidden pill's state needs the person, it wears that tone and says why, so
+ * hiding the row never hides something waiting on them.
  */
 export function ChatPillsShowButton({ facts, onShow }: { facts: ChatPillFacts; onShow: () => void }): JSX.Element {
-  const label = words.showPills
+  const needs = CHAT_STATUS_PILLS.filter((id) => facts.shown[id])
+    .map((id) => pillAttention(id, facts))
+    .filter((attention) => attention !== null)
+  const tone: ChatPillAttention | null = needs.some((attention) => attention.tone === 'error')
+    ? 'error'
+    : needs.length > 0
+      ? 'warn'
+      : null
+  const label = needs.length > 0 ? words.needsYou(words.showPills, needs.map((attention) => attention.why).join(', ')) : words.showPills
   return (
     <Tooltip content={label}>
       <ChatPill
         hue="agents"
+        attention={tone}
         aria-label={label}
         data-chat-pills-show=""
         onClick={onShow}

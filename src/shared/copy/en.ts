@@ -1013,6 +1013,11 @@ export const en = {
         openInPanel: 'Open in panel',
         agentsWord: (count: number) => (count === 1 ? 'agent' : 'agents'),
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        // Said after a pill's name while its state needs the person, which its colour says too.
+        agentsWaiting: (count: number) => `${count} waiting on you`,
+        workflowAgentsFailed: (count: number) => (count === 1 ? '1 agent failed' : `${count} agents failed`),
+        scheduledNotSent: (count: number) => (count === 1 ? '1 did not send' : `${count} did not send`),
+        needsYou: (name: string, why: string) => `${name}, ${why}`,
         tasks: 'Tasks',
         tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
         ofDone: (completed: number, total: number) => `${completed} of ${total} done`,

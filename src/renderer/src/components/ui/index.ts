@@ -291,4 +291,4 @@ export {
   chatPillInk,
   useCardOverPill,
 } from './ChatPill'
-export type { ChatPillHue, ChatPillProps } from './ChatPill'
+export type { ChatPillAttention, ChatPillHue, ChatPillProps } from './ChatPill'

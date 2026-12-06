@@ -1231,6 +1231,7 @@ export function ConversationScreen({
         pullRequests: activeThread.pullRequests ?? listedThread.pullRequests,
         localServers: activeThread.localServers ?? listedThread.localServers,
         scheduledCount: chat.desktopScheduled.length,
+        scheduledFailed: chat.desktopScheduled.filter((message) => message.failure !== undefined).length,
         workflows: chat.pills.workflows,
       }),
     [
@@ -1243,10 +1244,10 @@ export function ConversationScreen({
       listedThread.pullRequests,
       activeThread.localServers,
       listedThread.localServers,
-      chat.desktopScheduled.length,
+      chat.desktopScheduled,
     ],
   );
-  // The skills the chat's CLI runs, for the Skills pill's sheet: read from the
+  // The skills the chat's CLI runs, for the Skills button's sheet: read from the
   // desktop each time the sheet opens (asking may start the CLI there), and
   // offered where this phone may put a message in the box.
   const [skillsOpen, setSkillsOpen] = useState(false);

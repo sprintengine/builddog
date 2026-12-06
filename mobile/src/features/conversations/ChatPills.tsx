@@ -22,7 +22,13 @@ import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./conversationListLogic";
-import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from "./chatPillsLogic";
+import {
+  phonePillAttention,
+  phonePillRow,
+  type PhonePillAgent,
+  type PhonePillFacts,
+  type PhonePillPullRequest,
+} from "./chatPillsLogic";
 
 // The pills above a chat's composer on the phone: what the chat has going on,
 // one pill each, shown only while it has something to say (the desktop's row,
@@ -35,6 +41,10 @@ import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillP
 // its sheet names where it is and nothing else (owner, 2026-12-03). MCP and
 // Skills are quiet buttons beside the composer's "+" (`ChatToolButtons.tsx`,
 // owner, 2026-12-05), as on the desktop.
+//
+// A pill is calm, a neutral fill with its hue in the glyph alone and its count
+// in muted ink, until its state needs the person (`phonePillAttention`): then
+// it wears that tone's wash and hairline, and its label says why.
 
 const words = copy.phone.conversations.chatPills;
 // The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
@@ -96,6 +106,29 @@ function StepMark({ status, color }: { status: "completed" | "in_progress" | "pe
   );
 }
 
+/**
+ * A pill's ground and hairline: neutral while calm, and the tone's wash while
+ * its state needs the person, as the desktop's `ChatPill` draws them.
+ */
+function pillGround(
+  colors: ThemeColors,
+  tone: "warn" | "error" | null,
+  pressedOrOpen: boolean,
+): { borderColor: string; backgroundColor: string } {
+  if (!tone)
+    return {
+      borderColor: pressedOrOpen ? colors.borderStrong : colors.borderDefault,
+      backgroundColor: pressedOrOpen ? colors.bgActive : colors.bgHover,
+    };
+  const ink = tone === "warn" ? colors.toneWarn : colors.toneError;
+  return { borderColor: wash(ink, pressedOrOpen ? 0.62 : 0.34), backgroundColor: wash(ink, pressedOrOpen ? 0.22 : 0.11) };
+}
+
+/** The tone's ink, for the count of a pill that needs the person. */
+function toneInk(colors: ThemeColors, tone: "warn" | "error"): string {
+  return tone === "warn" ? colors.toneWarn : colors.toneError;
+}
+
 /** The hue at a strength, as the desktop mixes its wash: `#rrggbb` plus alpha. */
 function wash(hex: string, alpha: number): string {
   if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
@@ -141,30 +174,33 @@ export function ChatPills({
   const row = phonePillRow(facts, { knowledge });
   if (!row.draws) return null;
 
-  if (!shown)
+  if (!shown) {
+    // A hidden pill that needs the person still shows, in its tone and words.
+    const needs = facts.order.map((id) => phonePillAttention(id, facts)).filter((attention) => attention !== null);
+    const tone = needs.some((attention) => attention.tone === "error") ? "error" : needs.length > 0 ? "warn" : null;
     return (
       <View style={styles.row}>
         <Pressable
-          accessibilityLabel={words.showPills}
+          accessibilityLabel={
+            needs.length > 0
+              ? desktopWords.needsYou(words.showPills, needs.map((attention) => attention.why).join(", "))
+              : words.showPills
+          }
           accessibilityRole="button"
           hitSlop={space.sm}
           onPress={() => onShownChange(true)}
-          style={({ pressed }) => [
-            styles.pill,
-            styles.showPill,
-            {
-              borderColor: wash(colors.pillAgents, 0.34),
-              backgroundColor: wash(colors.pillAgents, pressed ? 0.19 : 0.11),
-            },
-          ]}
+          style={({ pressed }) => [styles.pill, styles.showPill, pillGround(colors, tone, pressed)]}
         >
           <ChevronIcon direction="up" size={iconSize.xs} tone="textMuted" />
           {row.hiddenCount !== null ? (
-            <Text style={[styles.count, { color: colors.pillAgents }]}>{row.hiddenCount}</Text>
+            <Text style={[styles.count, { color: tone ? toneInk(colors, tone) : colors.textMuted }]}>
+              {row.hiddenCount}
+            </Text>
           ) : null}
         </Pressable>
       </View>
     );
+  }
 
   const face = (id: ChatStatusPillId): { glyph: ReactNode; text: string; count?: string; label: string } => {
     const ink = colors[HUE[id]];
@@ -255,12 +291,13 @@ export function ChatPills({
         showsHorizontalScrollIndicator={false}
       >
         {facts.order.map((id) => {
-          const ink = colors[HUE[id]];
           const { glyph, text, count, label } = face(id);
+          const attention = phonePillAttention(id, facts);
+          const tone = attention?.tone ?? null;
           return (
             <Pressable
               key={id}
-              accessibilityLabel={label}
+              accessibilityLabel={attention ? desktopWords.needsYou(label, attention.why) : label}
               accessibilityRole="button"
               accessibilityState={{ expanded: open === id }}
               onPress={() => {
@@ -269,14 +306,13 @@ export function ChatPills({
                   if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId);
                 } else setOpen(id);
               }}
-              style={({ pressed }) => [
-                styles.pill,
-                { borderColor: wash(ink, 0.34), backgroundColor: wash(ink, pressed || open === id ? 0.22 : 0.11) },
-              ]}
+              style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed || open === id)]}
             >
               {glyph}
               <Text style={styles.pillText}>{text}</Text>
-              {count ? <Text style={[styles.count, { color: ink }]}>{count}</Text> : null}
+              {count ? (
+                <Text style={[styles.count, { color: tone ? toneInk(colors, tone) : colors.textMuted }]}>{count}</Text>
+              ) : null}
             </Pressable>
           );
         })}
@@ -286,13 +322,7 @@ export function ChatPills({
             accessibilityRole="button"
             accessibilityState={{ expanded: open === "knowledge" }}
             onPress={() => setOpen("knowledge")}
-            style={({ pressed }) => [
-              styles.pill,
-              {
-                borderColor: wash(colors.pillKnowledge, 0.34),
-                backgroundColor: wash(colors.pillKnowledge, pressed || open === "knowledge" ? 0.22 : 0.11),
-              },
-            ]}
+            style={({ pressed }) => [styles.pill, pillGround(colors, null, pressed || open === "knowledge")]}
           >
             <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
             <Text style={styles.pillText}>{desktopWords.knowledge}</Text>

@@ -24,7 +24,7 @@ the minimised tray's line ends in the same button pointing up.
 | Pill            | `.ds-chat-pill` + a hue modifier (`--agents`, `--tasks`, `--pr`, `--running`, `--scheduled`, `--mcp`, `--skills`, `--knowledge`) | yes: a button                                                                         |
 | Glyph           | `.ds-chat-pill__glyph`                                                                                                           | no: the pill's own glyph, in its hue; the Agents pill wears the harness logos instead |
 | Label           | `.ds-chat-pill__label`                                                                                                           | no: the words, dropped when the row is tight                                          |
-| Count           | `.ds-chat-pill__count`                                                                                                           | no: a number or a fraction, in the hue                                                |
+| Count           | `.ds-chat-pill__count`                                                                                                           | no: a number or a fraction, in muted ink, or in the tone while the pill needs the person |
 | Card            | `.ds-chat-pill-card`, `__head`, `__sub`, `__body`                                                                                | when a pill is open                                                                   |
 | Search          | `.ds-chat-pill-card__search`                                                                                                     | no: a card you search through puts its field in the head, in the title's place        |
 | Minimise button | `.ds-minimise-button`                                                                                                            | yes, at the end of the row and in the card's head                                     |
@@ -35,8 +35,21 @@ the minimised tray's line ends in the same button pointing up.
 - **Hue.** Every pill has a hue of its own (`sem.color.pill.*`): agents green,
   tasks blue, pull request copper, running teal, scheduled lime, MCP indigo,
   skills pink, knowledge purple, workflow sand. Copper, lime and sand rather
-  than amber, because amber means a warning. The glyph and count take the hue; the wash and
-  hairline are the hue mixed toward transparent; the words stay in text ink.
+  than amber, because amber means a warning. Only the glyph takes the hue.
+  A pill is otherwise calm (owner, 2026-12-05): a neutral fill and hairline,
+  the words in text ink and the count in muted ink, so a row of live work
+  reads as one quiet line rather than a row of colours.
+- **Needs the person (`--warn`, `--error`).** Strong colour is kept for a
+  state that needs the person. A sub-agent waiting on an answer wears the
+  warning tone. A workflow agent that failed, or a scheduled message that did
+  not send, wears the error tone. The pill takes the tone's wash and hairline
+  and its count takes the tone, and its accessible name and tooltip say why
+  ("2 sub-agents working, 1 waiting on you"). While the row is hidden, the
+  small pill that brings it back wears the same tone and says the same. The
+  pull request has no such state yet, because the list it reads says only
+  whether it is open, merged or closed, not whether it conflicts or its
+  checks failed. Nothing is shown on hover alone: live activity stays in
+  sight.
 - **`.ds-chat-pill-row--tight`.** A row that would overflow drops every
   pill's label, keeping the glyph or logos and the count. It never wraps to a
   second line.
@@ -69,10 +82,10 @@ board's title return to the chat (owner, 2026-12-03).
 
 | State                         | Treatment                                                    |
 | ----------------------------- | ------------------------------------------------------------ |
-| Rest                          | The hue's 11% wash and 34% hairline                          |
-| Hover                         | A 19% wash. Nothing moves or grows (owner ruling 2026-11-30) |
-| Open (`aria-expanded="true"`) | A 26% wash and a 62% hairline, while its card is up          |
-| Focus                         | The shared focus ring                                        |
+| Rest                          | `bg.hover` fill and `border.default` hairline; a state that needs the person takes its tone's 11% wash and 34% hairline |
+| Hover                         | `bg.active`, or the tone's 19% wash. Nothing moves or grows (owner ruling 2026-11-30)                                 |
+| Open (`aria-expanded="true"`) | `bg.active` and `border.strong`, or the tone's 26% wash and 62% hairline, while its card is up                         |
+| Focus                         | The shared focus ring                                                                                                  |
 
 ## Usage
 
@@ -132,10 +145,11 @@ board's title return to the chat (owner, 2026-12-03).
   space between the pills belongs to the transcript, to scroll and to select
   text in. The transcript's foot grows by the row's height, so its last line
   still comes to rest clear of the pills.
-- Over the transcript a pill and the minimise button are opaque. The wash is
+- Over the transcript a pill and the minimise button are opaque. A calm
+  pill's fill is opaque already. The wash of a pill that needs the person is
   mixed toward the chat's own ground (`--pill-ground`) rather than toward
-  transparent, so a pill looks as it does on the bare ground and the text
-  under it does not show through its words.
+  transparent, so it looks as it does on the bare ground and the text under
+  it does not show through its words.
 - No status dots. A state is said in words, a lifecycle glyph or the working
   mark.
 - The Knowledge pill stands at the row's far end. It shows while the chat's project has a knowledge base,
