@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// builddog-extension — packaging and signing CLI for SprintEngine Studio
+// builddog-extension — packaging and signing CLI for BuildDog
 // extension authors. Runs without repo access: everything it needs
 // ships in the @builddog/extension-sdk tarball.
 //
