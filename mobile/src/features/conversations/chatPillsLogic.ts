@@ -211,19 +211,21 @@ export function phonePillAttention(
 }
 
 /**
- * Whether the row draws at all: while any status pill has something to say
- * or the chat's project has a knowledge base; and what the small pill that
- * brings a hidden row back counts. That count is the status pills only, as on
- * the desktop: a knowledge base is what the chat can use, not what it has
- * going on. MCP and Skills are buttons beside the composer's "+", not pills
- * (owner, 2026-12-05).
+ * Whether the row draws at all: while any status pill has something to say,
+ * the chat's project has a knowledge base, or the row carries the MCP entry;
+ * and what the small pill that brings a hidden row back counts. That count is
+ * the status pills only, as on the desktop: a knowledge base and MCP servers
+ * are what the chat can use, not what it has going on. MCP and Skills are
+ * buttons beside the composer's "+", not pills (owner, 2026-12-05). The row
+ * carries MCP only while there is no composer to put it beside, so that a
+ * read-only chat can still show a server that failed.
  */
 export function phonePillRow(
   facts: Pick<PhonePillFacts, "order">,
-  input: { knowledge: string | null | undefined },
+  input: { knowledge: string | null | undefined; mcp?: boolean },
 ): { draws: boolean; hiddenCount: number | null } {
   return {
-    draws: facts.order.length > 0 || Boolean(input.knowledge),
+    draws: facts.order.length > 0 || Boolean(input.knowledge) || Boolean(input.mcp),
     hiddenCount: facts.order.length > 0 ? facts.order.length : null,
   };
 }

@@ -2931,6 +2931,8 @@ export const en = {
         rowLabel: 'What this chat has going on',
         hide: 'Hide agent activity',
         showPills: 'See agent activity',
+        mcpNeedsAttention: (count: number) =>
+          count === 1 ? '1 MCP server needs attention' : `${count} MCP servers need attention`,
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
         working: 'Working',
         waitingOnYou: 'Waiting on you',

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { iconSize } from "../../components/glyphs";
@@ -20,6 +20,15 @@ const mcpWords = copy.panels.agentChat.chatMcp;
 
 // The composer's controls are this high, padded out to the touch floor.
 const CONTROL_SIZE = 36;
+// Narrower than this, a phone (a small or older one) drops the words and keeps
+// each button's glyph and count, so the "+", a send-time tag, the microphone,
+// Stop and Send still fit; the row wraps before anything is pushed off.
+const WORDS_FROM_WIDTH = 380;
+
+/** Whether the buttons have room for their words on a screen this wide. */
+function useShowsWords(): boolean {
+  return useWindowDimensions().width >= WORDS_FROM_WIDTH;
+}
 
 /** A four-pointed spark with a smaller one beside it: the Skills button's mark, as on the desktop. */
 function SkillsGlyph({ color }: { color: string }) {
@@ -45,6 +54,7 @@ function SkillsGlyph({ color }: { color: string }) {
 export function SkillsComposerButton({ count, onOpen }: { count: number | null; onOpen: () => void }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const words = useShowsWords();
   return (
     <Pressable
       accessibilityLabel={skillWords.pill(count)}
@@ -54,7 +64,7 @@ export function SkillsComposerButton({ count, onOpen }: { count: number | null; 
       style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
     >
       <SkillsGlyph color={colors.textMuted} />
-      <Text style={styles.text}>{skillWords.skills}</Text>
+      {words ? <Text style={styles.text}>{skillWords.skills}</Text> : null}
       {count !== null ? <Text style={[styles.text, styles.count]}>{String(count)}</Text> : null}
     </Pressable>
   );
@@ -76,6 +86,7 @@ export function McpComposerButton({
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const words = useShowsWords();
   const warn = needing > 0;
   const name = known ? mcpWords.pill(connected, total) : mcpWords.pillServers(total);
   const ink = warn ? colors.toneWarn : colors.textMuted;
@@ -88,7 +99,7 @@ export function McpComposerButton({
       style={({ pressed }) => [styles.button, warn ? styles.warn : null, pressed ? styles.pressed : null]}
     >
       <ToolKindGlyph kind="mcp" color={ink} size={iconSize.sm} />
-      <Text style={[styles.text, { color: ink }]}>{mcpWords.mcp}</Text>
+      {words ? <Text style={[styles.text, { color: ink }]}>{mcpWords.mcp}</Text> : null}
       {known && connected > 0 ? <Text style={[styles.text, styles.count, { color: ink }]}>{String(connected)}</Text> : null}
     </Pressable>
   );

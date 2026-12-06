@@ -237,28 +237,32 @@ export function ChatComposer({
         ) : null}
 
         <View style={styles.controls}>
-          {(rows.length || options?.thisChat || options?.knowledge) && options ? (
-            <Pressable
-              accessibilityLabel={
-                options.busy
-                  ? copy.phone.conversations.chatComposer.addingAPicture
-                  : options.thisChat || options.knowledge
-                    ? copy.workspace.agentComposer.composerPlusMenu.options
-                    : composerOptionsLabel(rows)
-              }
-              accessibilityRole="button"
-              accessibilityState={{ disabled: options.disabled }}
-              disabled={options.disabled}
-              hitSlop={touchSlop(CONTROL_SIZE, CONTROL_SIZE)}
-              onPress={() => setOptionsOpen(true)}
-              style={({ pressed }) => [styles.round, pressed ? styles.pressed : null]}
-            >
-              <PlusIcon size={iconSize.sm} tone="textMuted" />
-            </Pressable>
-          ) : null}
-          {tools}
-          {tags}
-          <View style={styles.grow} />
+          {/* The "+", the MCP and Skills buttons and the tags take what the
+            controls at the end leave, and wrap onto a second line rather
+            than pushing the send off a narrow phone. */}
+          <View style={styles.leading}>
+            {(rows.length || options?.thisChat || options?.knowledge) && options ? (
+              <Pressable
+                accessibilityLabel={
+                  options.busy
+                    ? copy.phone.conversations.chatComposer.addingAPicture
+                    : options.thisChat || options.knowledge
+                      ? copy.workspace.agentComposer.composerPlusMenu.options
+                      : composerOptionsLabel(rows)
+                }
+                accessibilityRole="button"
+                accessibilityState={{ disabled: options.disabled }}
+                disabled={options.disabled}
+                hitSlop={touchSlop(CONTROL_SIZE, CONTROL_SIZE)}
+                onPress={() => setOptionsOpen(true)}
+                style={({ pressed }) => [styles.round, pressed ? styles.pressed : null]}
+              >
+                <PlusIcon size={iconSize.sm} tone="textMuted" />
+              </Pressable>
+            ) : null}
+            {tools}
+            {tags}
+          </View>
           {picker ? (
             <Pressable
               accessibilityLabel={picker.accessibilityLabel}
@@ -522,6 +526,17 @@ const createStyles = ({ colors }: Theme) =>
       minWidth: 0,
     },
     grow: { flex: 1 },
+    // Grows into the room the controls at the end leave, and shrinks and
+    // wraps before they would be pushed off the box.
+    leading: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: space["2xs"],
+      flexGrow: 1,
+      flexShrink: 1,
+      minWidth: CONTROL_SIZE,
+    },
     // Ghost: no edge and no ground until pressed. The send is the one fill.
     round: {
       width: CONTROL_SIZE,

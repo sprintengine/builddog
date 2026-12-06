@@ -115,7 +115,12 @@ board's title return to the chat (owner, 2026-12-03).
   on it (owner, 2026-12-03). While a server failed or waits on a sign-in, the
   button wears the warning tone, glyph, word and fill, and its accessible name
   says how many need attention, because that needs the person to act (owner,
-  2026-12-05). Its card's head is a search over servers
+  2026-12-05). The warning fill deepens while its card is open or the pointer
+  is on it, as the quiet buttons gain a ground. On the phone, a chat with no
+  composer (read-only there, or with a request in the composer's place) shows
+  MCP as a pill at the end of the row instead, in the same warning tone, so a
+  server that failed still shows. On a narrow phone the buttons drop their
+  words and keep the glyph and the count. Its card's head is a search over servers
   and tools, with Add a server beside it. Its body is two columns that scroll
   on their own (`ChatPillCard`'s `columns`): the servers on the left, each
   with its state in words, and the selected one on the right. A connected

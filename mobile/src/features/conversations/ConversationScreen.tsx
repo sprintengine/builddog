@@ -1405,6 +1405,9 @@ export function ConversationScreen({
     [chat.desktopHeld, chat.handing, chat.queued],
   );
   const queuedShown = bubbles.length > 0 && canOperate && !pending;
+  // The pills show wherever the chat can be read; the composer, with the MCP
+  // and Skills buttons beside its "+", only while `composerShown`.
+  const pillsShownHere = chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
   // Counted only while away, and from the mark back to the end, so a delta
   // costs the rows since the reader left.
   const newReplies = useMemo(
@@ -1761,97 +1764,106 @@ export function ConversationScreen({
             <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.loading2}</Text>
           </View>
         ) : null}
-        {queuedShown ? (
-          <View
-            pointerEvents="box-none"
-            style={styles.floating}
-            onLayout={(event) => setFloatHeight(event.nativeEvent.layout.height)}
-          >
-            {bubbles.map((bubble) => (
-              <QueuedEntry
-                key={bubble.key}
-                bubble={bubble}
-                live={chat.state === "live"}
-                canAct={canAct}
-                stoppable={chat.turnBusy && !!activeThread.capabilities?.interrupt}
-                onStop={() => command({ kind: "interrupt" })}
-                onEdit={() => {
-                  if (bubble.where === "phone") editQueued(bubble);
-                  else if (bubble.where === "desktop") editHeld(bubble.queuedId, bubble.text);
-                }}
-                onRemove={bubble.where === "desktop" ? () => removeHeld(bubble.queuedId) : undefined}
-              />
-            ))}
-          </View>
-        ) : null}
+        {/* The foot that floats over the end of the conversation, as on the
+            desktop: the messages that wait to go, then what the chat has going
+            on, one pill each (in a read-only chat and beside a pending request
+            too). Its measured height is the room under the last message, so
+            the last reply comes to rest clear of it, and a touch beside its
+            pills passes through to the conversation. */}
+        <View
+          pointerEvents="box-none"
+          style={styles.floatFoot}
+          onLayout={(event) => setFloatHeight(event.nativeEvent.layout.height)}
+        >
+          {queuedShown ? (
+            <View pointerEvents="box-none" style={styles.floating}>
+              {bubbles.map((bubble) => (
+                <QueuedEntry
+                  key={bubble.key}
+                  bubble={bubble}
+                  live={chat.state === "live"}
+                  canAct={canAct}
+                  stoppable={chat.turnBusy && !!activeThread.capabilities?.interrupt}
+                  onStop={() => command({ kind: "interrupt" })}
+                  onEdit={() => {
+                    if (bubble.where === "phone") editQueued(bubble);
+                    else if (bubble.where === "desktop") editHeld(bubble.queuedId, bubble.text);
+                  }}
+                  onRemove={bubble.where === "desktop" ? () => removeHeld(bubble.queuedId) : undefined}
+                />
+              ))}
+            </View>
+          ) : null}
+          {pillsShownHere ? (
+            <ChatPills
+              facts={pillFacts}
+              shown={pillsShown}
+              onShownChange={setPillsShown}
+              onOpenAgent={(agent) => {
+                if (agent.subagent && openSubagent) openSubagent(agent.subagent);
+                else if (agent.lane && onOpenAgent) onOpenAgent(agent.lane.id);
+              }}
+              {...(onOpenWorkflow ? { onOpenWorkflow } : {})}
+              onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
+              {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
+              knowledge={knowledgeLocation(knowledge?.state ?? null)}
+              // With no composer to stand beside, MCP comes into the row, so
+              // that a read-only chat still shows a server that failed.
+              mcp={composerShown ? null : mcpPill}
+              scheduledRows={
+                <View>
+                  {chat.desktopScheduled.map((message) => {
+                    const failed = message.failure !== undefined;
+                    return (
+                      <ComposerTrayRow
+                        key={`scheduled-${message.id}`}
+                        group
+                        tone={failed ? "warn" : "neutral"}
+                        glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
+                        actions={
+                          message.sending ? null : (
+                            <>
+                              <ComposerTrayAction
+                                disabled={!canAct}
+                                label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
+                                onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
+                              />
+                              <ComposerTrayAction
+                                disabled={!canAct}
+                                label={appCopy.phone.conversations.conversationScreen.edit}
+                                onPress={() => editScheduled(message.id, message.text, message.sendAt)}
+                              />
+                              <ComposerTrayAction
+                                disabled={!canAct}
+                                label={appCopy.phone.conversations.conversationScreen.delete}
+                                onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
+                              />
+                            </>
+                          )
+                        }
+                      >
+                        <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
+                          <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
+                          {`  ${messageInline(message.text)}`}
+                        </Text>
+                      </ComposerTrayRow>
+                    );
+                  })}
+                </View>
+              }
+            />
+          ) : null}
+        </View>
         {jump ? (
           <JumpToLatest
             accessibilityLabel={jump.accessibilityLabel}
             label={jump.label}
-            lift={queuedShown ? floatHeight : 0}
+            lift={floatHeight}
             onPress={jumpToEnd}
           />
         ) : null}
       </View>
       <View style={[styles.dock, { paddingBottom: Math.max(inset, space.md) }]}>
-        {/* What the chat has going on, one pill each, above the tray: in a
-            read-only chat and beside a pending request too, as on the desktop. */}
-        {chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable" ? (
-          <ChatPills
-            facts={pillFacts}
-            shown={pillsShown}
-            onShownChange={setPillsShown}
-            onOpenAgent={(agent) => {
-              if (agent.subagent && openSubagent) openSubagent(agent.subagent);
-              else if (agent.lane && onOpenAgent) onOpenAgent(agent.lane.id);
-            }}
-            {...(onOpenWorkflow ? { onOpenWorkflow } : {})}
-            onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
-            {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
-            knowledge={knowledgeLocation(knowledge?.state ?? null)}
-            scheduledRows={
-              <View>
-                {chat.desktopScheduled.map((message) => {
-                  const failed = message.failure !== undefined;
-                  return (
-                    <ComposerTrayRow
-                      key={`scheduled-${message.id}`}
-                      group
-                      tone={failed ? "warn" : "neutral"}
-                      glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
-                      actions={
-                        message.sending ? null : (
-                          <>
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
-                              onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
-                            />
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={appCopy.phone.conversations.conversationScreen.edit}
-                              onPress={() => editScheduled(message.id, message.text, message.sendAt)}
-                            />
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={appCopy.phone.conversations.conversationScreen.delete}
-                              onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
-                            />
-                          </>
-                        )
-                      }
-                    >
-                      <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
-                        <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
-                        {`  ${messageInline(message.text)}`}
-                      </Text>
-                    </ComposerTrayRow>
-                  );
-                })}
-              </View>
-            }
-          />
-        ) : null}
         {chat.state === "revoked" || chat.state === "blocked" ? (
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
@@ -3133,11 +3145,8 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
       textDecorationLine: "underline",
       textDecorationColor: colors.buttonOutline,
     },
+    floatFoot: { position: "absolute", left: 0, right: 0, bottom: 0 },
     floating: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: 0,
       paddingHorizontal: space.xl,
       paddingBottom: space.sm,
       gap: space.sm,

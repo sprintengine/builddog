@@ -22,6 +22,7 @@ import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./conversationListLogic";
+import { ToolKindGlyph } from "./toolGlyphs";
 import {
   phonePillAttention,
   phonePillRow,
@@ -40,7 +41,14 @@ import {
 // After them stands Knowledge, while the chat's project has a knowledge base:
 // its sheet names where it is and nothing else (owner, 2026-12-03). MCP and
 // Skills are quiet buttons beside the composer's "+" (`ChatToolButtons.tsx`,
-// owner, 2026-12-05), as on the desktop.
+// owner, 2026-12-05), as on the desktop. Where a chat has no composer (it is
+// read-only here, or a request stands in its place), MCP comes into the row
+// instead, so that a server that failed still shows, in the warning tone.
+//
+// The row floats over the end of the conversation, as on the desktop. Each
+// pill has an opaque ground, so the messages under it do not show through,
+// and the row is only as wide as its pills, so a touch beside them reaches
+// the conversation.
 //
 // A pill is calm, a neutral fill with its hue in the glyph alone and its count
 // in muted ink, until its state needs the person (`phonePillAttention`): then
@@ -50,6 +58,7 @@ const words = copy.phone.conversations.chatPills;
 // The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
 const desktopWords = copy.panels.agentChat.chatPills;
 const workflowWords = copy.panels.agentChat.workflows;
+const mcpWords = copy.panels.agentChat.chatMcp;
 
 const HUE: Readonly<Record<ChatStatusPillId, keyof ThemeColors>> = {
   agents: "pillAgents",
@@ -121,7 +130,10 @@ function pillGround(
       backgroundColor: pressedOrOpen ? colors.bgActive : colors.bgHover,
     };
   const ink = tone === "warn" ? colors.toneWarn : colors.toneError;
-  return { borderColor: wash(ink, pressedOrOpen ? 0.62 : 0.34), backgroundColor: wash(ink, pressedOrOpen ? 0.22 : 0.11) };
+  return {
+    borderColor: wash(ink, colors.agentSurface, pressedOrOpen ? 0.62 : 0.34),
+    backgroundColor: wash(ink, colors.agentSurface, pressedOrOpen ? 0.22 : 0.11),
+  };
 }
 
 /** The tone's ink, for the count of a pill that needs the person. */
@@ -129,12 +141,22 @@ function toneInk(colors: ThemeColors, tone: "warn" | "error"): string {
   return tone === "warn" ? colors.toneWarn : colors.toneError;
 }
 
-/** The hue at a strength, as the desktop mixes its wash: `#rrggbb` plus alpha. */
-function wash(hex: string, alpha: number): string {
-  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
-  return `${hex}${Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, "0")}`;
+/**
+ * The hue at a strength over the conversation's paper, as the desktop mixes
+ * its wash, but opaque: the row floats over the messages, and a translucent
+ * wash would let them show through.
+ */
+function wash(hex: string, ground: string, amount: number): string {
+  const six = /^#[0-9a-f]{6}$/iu;
+  if (!six.test(hex) || !six.test(ground)) return hex;
+  const channel = (color: string, at: number) => Number.parseInt(color.slice(at, at + 2), 16);
+  return `#${[1, 3, 5]
+    .map((at) =>
+      Math.round(channel(hex, at) * amount + channel(ground, at) * (1 - amount))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 export type ChatPillsProps = {
@@ -152,6 +174,11 @@ export type ChatPillsProps = {
   scheduledRows: ReactNode;
   /** Where the chat's knowledge base is, as a person reads it: the Knowledge pill shows while there is one. */
   knowledge?: string | null;
+  /**
+   * The chat's MCP servers, for a chat with no composer to put the MCP
+   * button beside: the row carries it then, and it opens the same sheet.
+   */
+  mcp?: McpPillProps | null;
 };
 
 export function ChatPills({
@@ -164,6 +191,7 @@ export function ChatPills({
   onStopBackground,
   scheduledRows,
   knowledge = null,
+  mcp = null,
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -171,15 +199,18 @@ export function ChatPills({
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
     openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
-  const row = phonePillRow(facts, { knowledge });
+  const row = phonePillRow(facts, { knowledge, mcp: mcp !== null });
   if (!row.draws) return null;
 
   if (!shown) {
     // A hidden pill that needs the person still shows, in its tone and words.
-    const needs = facts.order.map((id) => phonePillAttention(id, facts)).filter((attention) => attention !== null);
+    const needs = [
+      ...facts.order.map((id) => phonePillAttention(id, facts)).filter((attention) => attention !== null),
+      ...(mcp && mcp.needing > 0 ? [{ tone: "warn" as const, why: words.mcpNeedsAttention(mcp.needing) }] : []),
+    ];
     const tone = needs.some((attention) => attention.tone === "error") ? "error" : needs.length > 0 ? "warn" : null;
     return (
-      <View style={styles.row}>
+      <View pointerEvents="box-none" style={[styles.row, styles.hug]}>
         <Pressable
           accessibilityLabel={
             needs.length > 0
@@ -286,6 +317,7 @@ export function ChatPills({
       <ScrollView
         accessibilityLabel={words.rowLabel}
         contentContainerStyle={styles.row}
+        style={styles.hug}
         horizontal
         keyboardShouldPersistTaps="handled"
         showsHorizontalScrollIndicator={false}
@@ -328,7 +360,8 @@ export function ChatPills({
             <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
           </Pressable>
         ) : null}
-        <MinimiseButton label={words.hide} onPress={() => onShownChange(false)} />
+        {mcp ? <McpPill {...mcp} /> : null}
+        <MinimiseButton filled label={words.hide} onPress={() => onShownChange(false)} />
       </ScrollView>
       <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={sheetTitle}>
         {open === "agents"
@@ -457,6 +490,29 @@ export function ChatPills({
   );
 }
 
+type McpPillProps = { connected: number; total: number; known: boolean; needing: number; onOpen: () => void };
+
+/** MCP as a pill, for a chat with no composer: it opens the MCP sheet, and wears the warning tone while a server needs the person. */
+function McpPill({ connected, total, known, needing, onOpen }: McpPillProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const tone = needing > 0 ? "warn" : null;
+  const ink = tone ? toneInk(colors, tone) : colors.textMuted;
+  const name = known ? mcpWords.pill(connected, total) : mcpWords.pillServers(total);
+  return (
+    <Pressable
+      accessibilityLabel={tone ? mcpWords.withNeedsAction(name, needing) : name}
+      accessibilityRole="button"
+      onPress={onOpen}
+      style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed)]}
+    >
+      <ToolKindGlyph kind="mcp" color={ink} size={iconSize.sm} />
+      <Text style={styles.pillText}>{mcpWords.mcp}</Text>
+      {known && connected > 0 ? <Text style={[styles.count, { color: ink }]}>{String(connected)}</Text> : null}
+    </Pressable>
+  );
+}
+
 function createStyles(theme: Theme) {
   const { colors } = theme;
   return StyleSheet.create({
@@ -467,6 +523,9 @@ function createStyles(theme: Theme) {
       paddingHorizontal: space.lg,
       paddingBottom: space.sm,
     },
+    // Only as wide as the pills, so that a touch beside them reaches the
+    // conversation under the row. A long row still scrolls within the screen.
+    hug: { alignSelf: "flex-start", flexGrow: 0, maxWidth: "100%" },
     pill: {
       flexDirection: "row",
       alignItems: "center",

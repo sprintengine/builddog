@@ -105,6 +105,13 @@ test("the row draws for a knowledge base alone, and its hidden pill counts only 
   });
 });
 
+test("a chat with no composer draws the row for its MCP entry alone, which the hidden pill does not count", () => {
+  const { phonePillRow } = require(path.join(buildRoot, "src/features/conversations/chatPillsLogic.js"));
+  const quiet = phonePillFacts(QUIET);
+  assert.deepEqual(phonePillRow(quiet, { knowledge: null, mcp: true }), { draws: true, hiddenCount: null });
+  assert.deepEqual(phonePillRow(quiet, { knowledge: null, mcp: false }), { draws: false, hiddenCount: null });
+});
+
 const workflow = {
   taskId: "task_flow",
   toolUseId: "toolu_flow",
