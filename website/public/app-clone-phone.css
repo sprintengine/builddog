@@ -52,7 +52,14 @@
 .ap-cmd-body .t-red { color: #fc787c; }
 
 /* The composer floats at the foot, with the chat's branch under it. */
-.ap-dock { flex: none; padding: 0 16px 26px; }
+.ap-dock { position: relative; flex: none; padding: 0 16px 26px; }
+.ap-feed { padding-bottom: 52px; -webkit-mask: linear-gradient(transparent 84px, #000 100px); mask: linear-gradient(transparent 84px, #000 100px); }
+.ap-pills { position: relative; z-index: 2; display: flex; gap: 8px; margin: -42px 0 8px; height: 32px; }
+.ap-pills:empty { display: none; }
+.ap-pill { height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; border-radius: 999px; border: 1px solid var(--m-border); background: var(--m-inset); font-size: 13px; color: var(--m-primary); white-space: nowrap; }
+.ap-pill > i { width: 16px; height: 16px; flex: none; color: var(--pill); }
+.ap-pill b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--m-muted); }
+.ap-pill code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
 .ap-composer { border-radius: 22px; border: 1px solid var(--m-border); background: linear-gradient(#141414, #101010); padding: 12px 0 8px; }
 .ap-input { padding: 0 16px; font-size: 16px; line-height: 22px; color: var(--m-subtle); }
 .ap-controls { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; }

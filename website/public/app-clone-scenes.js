@@ -11,14 +11,17 @@ function stepRow(glyph, title, path, time) {
   return `<div class="ac-step">${glyph}<span class="ac-step-title">${title}</span><span class="ac-step-path">${path}</span><span class="ac-step-time">${time}</span>${ICON.chevron}</div>`
 }
 
-// The composer under every chat: the field, the + button and the model chip.
-// The tour's extension scene draws it too.
-function composerHtml() {
+// The composer under every chat: the field, the + button with the MCP and
+// Skills buttons beside it, and the model chip. The tour's extension scene
+// draws it too, with its own counts.
+function composerHtml(mcp = 3, skills = 12) {
   return `
       <div class="ac-composer">
         <div class="ac-field"><span class="ac-placeholder">Ask anything. / for commands and skills</span></div>
         <div class="ac-composer-row">
           <span class="ac-plus">${ICON.plus}</span>
+          <span class="ac-tool"><i>${ICON.mcp}</i>MCP<b>${mcp}</b></span>
+          <span class="ac-tool"><i>${ICON.skills}</i>Skills<b>${skills}</b></span>
           <span class="ac-grow"></span>
           <span class="ac-model"><span class="ac-model-logo">${ICON.claude}</span>Opus 5.5<span class="ac-effort">· high</span><span class="ac-caret">${ICON.caret}</span></span>
           <span class="ac-send">${ICON.send}</span>
@@ -54,8 +57,6 @@ function chatSceneHtml() {
         <span class="ac-pill" style="--pill: var(--sem-color-pill-pr)"><span class="ac-pill-glyph">${ICON.pr}</span>#214 open</span>
         <span class="ac-pill" style="--pill: var(--sem-color-pill-running)"><span class="ac-pill-glyph">${ICON.server}</span><code>:5173</code></span>
         <span class="ac-pills-gap"></span>
-        <span class="ac-pill" style="--pill: var(--sem-color-pill-mcp)"><span class="ac-pill-glyph">${ICON.mcp}</span>MCP<b>3</b></span>
-        <span class="ac-pill" style="--pill: var(--sem-color-pill-skills)"><span class="ac-pill-glyph">${ICON.skills}</span>Skills<b>12</b></span>
         <span class="ac-pill-min">${ICON.minimise}</span>
       </div>
       ${composerHtml()}

@@ -112,11 +112,9 @@ function lkChatHtml() {
       <div class="ac-pills">
         <span class="ac-pill" style="--pill: var(--sem-color-pill-pr)"><span class="ac-pill-glyph">${ICON.pr}</span>#88 open</span>
         <span class="ac-pills-gap"></span>
-        <span class="ac-pill" style="--pill: var(--sem-color-pill-mcp)"><span class="ac-pill-glyph">${ICON.mcp}</span>MCP<b>4</b></span>
-        <span class="ac-pill" style="--pill: var(--sem-color-pill-skills)"><span class="ac-pill-glyph">${ICON.skills}</span>Skills<b>12</b></span>
         <span class="ac-pill-min">${ICON.minimise}</span>
       </div>
-      ${composerHtml()}
+      ${composerHtml(4, 12)}
     </div>
   </div>`
 }

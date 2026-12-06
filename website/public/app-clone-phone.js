@@ -12,9 +12,17 @@ function phoneHeader(title, place) {
   </div>`
 }
 
-function phoneComposer(branch) {
+// The pills float over the foot of the feed, as they do in the mobile app:
+// calm, with a neutral fill, the hue only in the glyph, and the count in
+// muted ink.
+function phonePill(hue, glyph, words, count = '', cls = '') {
+  return `<span class="ap-pill" style="--pill: var(--sem-color-pill-${hue})"><i class="${cls}">${glyph}</i>${words}${count}</span>`
+}
+
+function phoneComposer(branch, pills = '') {
   return `
   <div class="ap-dock">
+    <div class="ap-pills">${pills}</div>
     <div class="ap-composer">
       <div class="ap-input">Reply…</div>
       <div class="ap-controls"><span class="ap-round">${ICON.plus}</span><span class="ac-grow"></span><span class="ap-model"><i>${ICON.claude}</i>Opus 5.5<i class="ap-caret">${ICON.caret}</i></span><span class="ap-round ring">${ICON.mic}</span><span class="ap-send">${ICON.send}</span></div>
@@ -35,7 +43,7 @@ function phoneChatHtml() {
       <div class="ap-visual" data-beat="5">${chartHtml()}</div>
       <p class="ap-text" data-beat="6">${REPLY_2}</p>
     </div>
-    ${phoneComposer('agent/frame-chart')}
+    ${phoneComposer('agent/frame-chart', phonePill('tasks', taskRing(1, 3), 'Tasks', '<b class="ac-tasks-count">1/3</b>', 'ac-tasks') + phonePill('running', ICON.server, '<code>:5173</code>'))}
   </div>`
 }
 
@@ -57,7 +65,7 @@ function phoneTermHtml() {
       <div class="ap-step tl" data-t="12.6">${ICON.prompt}<span>Ran</span><code>npx vitest run budget</code><em>3 passed</em></div>
       <p class="ap-text tl" data-t="13.2">Every frame is inside the budget now. The slowest is 12.9 ms.</p>
     </div>
-    ${phoneComposer('main')}
+    ${phoneComposer('main', phonePill('running', ICON.server, '<code>:5173</code>'))}
   </div>`
 }
 
