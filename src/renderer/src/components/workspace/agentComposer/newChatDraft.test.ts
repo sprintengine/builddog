@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   clearNewChatDraft,
   mergeDraftConnectors,
+  newChatBeginsAnotherDraft,
   newChatDraftHasContent,
   readNewChatDraft,
   rescopeNewChatDraft,
@@ -132,4 +133,27 @@ test('the worktree chip is parked as it was left: off, on, or named', () => {
   writeNewChatDraft('w1', { folderPath: '/w/app', worktreeName: 'fix-login' })
   assert.equal(rescopeNewChatDraft('w1', '/w/other')?.worktreeName, 'fix-login')
   resetNewChatDraftsForTests()
+})
+
+test('New chat begins another draft whenever the window’s draft has something in it, door open or not', () => {
+  const base = { connector: null, forcedSelection: null, draftHasContent: true }
+  assert.equal(newChatBeginsAnotherDraft({ ...base, open: null }), true, 'pressed from a chat, with a parked draft')
+  assert.equal(newChatBeginsAnotherDraft({ ...base, open: { mode: 'chat' } }), true, 'pressed over the open door')
+  assert.equal(
+    newChatBeginsAnotherDraft({ ...base, open: null, draftHasContent: false }),
+    false,
+    'an empty draft is reused',
+  )
+  assert.equal(newChatBeginsAnotherDraft({ ...base, open: { mode: 'extension' } }), false, 'a door making an extension')
+  assert.equal(
+    newChatBeginsAnotherDraft({ ...base, open: { editingScheduledAgentId: 'agent-1' } }),
+    false,
+    'a door editing a scheduled agent',
+  )
+  assert.equal(newChatBeginsAnotherDraft({ ...base, open: null, connector: { id: 'linear' } }), false, 'a connector')
+  assert.equal(
+    newChatBeginsAnotherDraft({ ...base, open: null, forcedSelection: { kind: 'conversation' } }),
+    false,
+    'a forced engine',
+  )
 })
