@@ -9,7 +9,7 @@ import { slugify } from '../shared/paths'
 import { LEGACY_STUDIO_HOME_DIR } from '../shared/data-folder-names'
 import { PROJECTLESS_CHATS_DIR, projectlessScopeOf } from '../shared/projectless-chats'
 import { repoRootFromWorktreePath } from '../shared/worktree-paths'
-import { studioHomeDir, studioHomeDirName } from './studio-home'
+import { distributionHomeDirName, studioHomeDir } from './studio-home'
 
 // Where Studio keeps what it knows about a project: the chats' transcripts and
 // tool output, the backlog's config and link cache, the browser pane's
@@ -130,8 +130,10 @@ function resolveWslShare(root: string, distro: string): Resolved {
   const home = /^(\/home\/[^/]+|\/root)(?:\/|$)/u.exec(project)?.[1]
   const key = storeKey(project)
   if (!home) return { project: root, store: join(workspaceStoresRoot(), key) }
-  // The distribution's server picks its folder by the same rule, from its side.
-  const folder = studioHomeDirName(wslToWindowsPath(home, { distro }))
+  // The distribution's server picks its folder by the same rule, from its
+  // side, and says which when it is asked for its home. Until then the folder
+  // has its old name. Nothing here looks across the share for it.
+  const folder = distributionHomeDirName(distro)
   return {
     project: wslToWindowsPath(project, { distro }),
     store: wslToWindowsPath(`${home}/${folder}/${WORKSPACE_STORES_DIR}/${key}`, { distro }),

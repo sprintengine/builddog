@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, test } from 'vitest'
+import { afterAll, afterEach, beforeAll, test } from 'vitest'
 
 import {
   STUB_AGENT_STATE_SOCKET,
@@ -23,6 +23,7 @@ import {
 } from '../../../tests/wsl-distribution-stub'
 import { createPluginRegistry } from '../plugin-registry'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest } from '../plugin-registry-instance'
+import { forgetStudioHomes } from '../studio-home'
 import { createWslHost, nativeGitOutput, wslGitArg, wslHostState } from './wsl-host'
 import type {
   StudioCliProbeAnswer,
@@ -102,6 +103,8 @@ function hostWith(
   const pluginAsks = () => distribution.asked.filter((ask) => ask.method === 'pluginCopy')
   return { machine, host, distribution, pluginAsks, launchers }
 }
+
+afterEach(() => forgetStudioHomes())
 
 test('a git argument that is a Windows path crosses as the path in the distribution', () => {
   assert.equal(
@@ -356,7 +359,13 @@ test("a forced detection tells the distribution's Studio to look again", async (
 test("prepare asks the distribution's server for the plugin copy with the chosen skills, and exposes the integration", async () => {
   let skills: readonly string[] = ['studio-canvas']
   const { host, pluginAsks, launchers } = hostWith(
-    { home: () => ({ home: '/home/dev', env: { CLAUDE_CONFIG_DIR: '/home/dev/.claude-work', BAD: 'relative' } }) },
+    {
+      home: () => ({
+        home: '/home/dev',
+        env: { CLAUDE_CONFIG_DIR: '/home/dev/.claude-work', BAD: 'relative' },
+        studioHomeDir: '.builddog',
+      }),
+    },
     { skills: () => skills },
   )
   assert.equal(host.agentIntegration(), null, 'nothing before a launch is prepared')
@@ -417,6 +426,22 @@ test("prepare asks the distribution's server for the plugin copy with the chosen
   skills = ['studio-canvas', 'studio-backlog']
   await host.prepare()
   assert.deepEqual(pluginAsks()[1]?.params, ['studio-canvas', 'studio-backlog'])
+})
+
+test("the distribution's launcher is in the folder its server names, and in the old one when its server names none", async () => {
+  const older = hostWith({ home: () => ({ home: '/home/dev' }) })
+  await older.host.prepare()
+  assert.deepEqual(older.host.agentIntegration()?.commandRuntime.launcher, {
+    path: '/home/dev/.sprintengine/bin/studio-run',
+    shell: 'posix',
+  })
+  forgetStudioHomes()
+  const newer = hostWith({ home: () => ({ home: '/home/dev', studioHomeDir: '.builddog' }) })
+  await newer.host.prepare()
+  assert.deepEqual(newer.host.agentIntegration()?.commandRuntime.launcher, {
+    path: '/home/dev/.builddog/bin/studio-run',
+    shell: 'posix',
+  })
 })
 
 test("a launcher that could not be written leaves hooks and the gateway naming the server's Node", async () => {

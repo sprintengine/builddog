@@ -251,6 +251,11 @@ Every other process finds the folder in a home by the same rule
 when it exists, else the new one. A WSL distribution or an SSH machine keeps
 whatever folder its home already has; nothing moves a remote home's folder
 yet, and its server's data folder is still `~/.local/share/sprintengine-studio`.
+The desktop never looks across `\\wsl.localhost` for a distribution's folder,
+because that look holds the thread and can wake a stopped distribution. The
+server inside the distribution says which folder it uses when the desktop asks
+for its home (`environment.home`), and until it has, the desktop takes the old
+name.
 
 Where BuildDog writes its own entry into another tool's config (the MCP
 server, the agent-state hooks), it names the launcher in the new folder, and

@@ -66,7 +66,7 @@ import { WSL_DATA_REL } from './wsl-install'
 import { migrateHostEntries } from '../integrations/integration-boot'
 import { scanHomeIntegrations } from '../integrations/integration-scan'
 import { buildLauncherMcpServer, ensureStudioLauncher, launcherRefForHome } from '../integrations/launcher'
-import { studioHomeDirName } from '../studio-home'
+import { noteDistributionHomeDirName, studioHomeDirName } from '../studio-home'
 import { integrationLedger, recordIntegrationWrite } from '../integrations/ledger'
 
 /**
@@ -311,6 +311,8 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
     }
     // The first ask may start (or install) the distribution's server.
     const answer = await deps.machine.home(distro)
+    // The app's folder in that home, as its server named it: no look across the share.
+    noteDistributionHomeDirName(distro, answer.studioHomeDir)
     const env: Record<string, string> = {}
     for (const [name, value] of Object.entries(answer.env)) {
       if (typeof value === 'string' && value.startsWith('/')) env[name] = toNativePath(value)

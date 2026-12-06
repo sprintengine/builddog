@@ -4,7 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
-import { forgetStudioHomes, removeDanglingLegacyHomeLink, settleStudioHome, studioHomeDir } from './studio-home'
+import {
+  distributionHomeDirName,
+  forgetStudioHomes,
+  noteDistributionHomeDirName,
+  removeDanglingLegacyHomeLink,
+  settleStudioHome,
+  studioHomeDir,
+} from './studio-home'
 
 const home = (): string => mkdtempSync(join(tmpdir(), 'studio-home-'))
 
@@ -47,4 +54,17 @@ test('the link left at the old name goes once the folder it led to is gone, and 
   const elsewhere = home()
   symlinkSync(join(elsewhere, 'gone'), join(elsewhere, '.sprintengine'))
   assert.equal(removeDanglingLegacyHomeLink(elsewhere), false, "a link of the person's own is left alone")
+})
+
+test("a distribution's home is answered from what its server said, never by a look across the share", () => {
+  const home = '\\\\wsl.localhost\\Debian\\home\\dev'
+  // Nothing is on disk at this path on any machine that runs the suite, so an
+  // answer that looked would be the new name.
+  assert.equal(studioHomeDir(home), join(home, '.sprintengine'), 'the old name until the server says otherwise')
+  noteDistributionHomeDirName('Debian', '.builddog')
+  assert.equal(studioHomeDir(home), join(home, '.builddog'))
+  assert.equal(distributionHomeDirName('debian'), '.builddog', 'a distribution is named in any case')
+  noteDistributionHomeDirName('Debian', '../elsewhere')
+  assert.equal(distributionHomeDirName('Debian'), '.builddog', 'only one of the two names is taken')
+  assert.equal(distributionHomeDirName('Ubuntu'), '.sprintengine')
 })
