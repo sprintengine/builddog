@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'vitest'
 
 import { describeDataFolderMove, moveDataFolder } from './move-data-folder'
@@ -160,6 +160,28 @@ test('a join stops when the name that a copy would be kept under is taken too', 
   assert.equal(move.outcome, 'failed')
   assert.equal(move.folder, from)
   assert.equal(readFileSync(join(to, 'keys', 'new.pem'), 'utf8'), 'new', 'nothing was renamed over anything')
+})
+
+test('an old folder that is a link to storage elsewhere is joined and moved as a link', () => {
+  if (!posix) return
+  const { from, to } = place()
+  const storage = join(dirname(from), 'other-disk')
+  fill(storage, 'chats.json', 'old chats')
+  symlinkSync(storage, from)
+  fill(join(to, 'keys'), 'new.pem', 'new')
+  const move = moveDataFolder({ from, to, join: true })
+  assert.equal(move.outcome, 'joined')
+  assert.equal(lstatSync(to).isSymbolicLink(), true, "the person's link now has the new name")
+  assert.equal(readFileSync(join(to, 'keys', 'new.pem'), 'utf8'), 'new')
+  assert.equal(readFileSync(join(storage, 'chats.json'), 'utf8'), 'old chats')
+  assert.equal(readFileSync(join(from, 'chats.json'), 'utf8'), 'old chats')
+  // Without joining, such a link beside a new folder is a second copy, not a move already made.
+  const other = place()
+  const elsewhere = join(dirname(other.from), 'other-disk')
+  fill(elsewhere)
+  symlinkSync(elsewhere, other.from)
+  fill(other.to)
+  assert.equal(moveDataFolder({ from: other.from, to: other.to }).outcome, 'both')
 })
 
 test('joining waits for a start when no running BuildDog has the old folder open', () => {

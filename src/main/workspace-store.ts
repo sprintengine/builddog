@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { distroOfUncPath, toWslPath, wslToWindowsPath } from '../shared/host-paths'
 import { isMachinePath } from '../shared/machine-paths'
 import { slugify } from '../shared/paths'
-import { LEGACY_STUDIO_HOME_DIR } from '../shared/data-folder-names'
+import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../shared/data-folder-names'
 import { PROJECTLESS_CHATS_DIR, projectlessScopeOf } from '../shared/projectless-chats'
 import { repoRootFromWorktreePath } from '../shared/worktree-paths'
 import { distributionHomeDirName, studioHomeDir } from './studio-home'
@@ -141,7 +141,7 @@ function resolveWslShare(root: string, distro: string): Resolved {
 }
 
 /** `<slug>-<hash16>`: readable in a file browser, and unique to the project's canonical path. */
-function storeKey(canonicalProject: string): string {
+export function storeKey(canonicalProject: string): string {
   const spelled = forward(canonicalProject)
   const hash = createHash('sha256').update(spelled).digest('hex').slice(0, 16)
   const slug = slugify(spelled.split('/').filter(Boolean).at(-1)).slice(0, 40) || 'project'
@@ -149,16 +149,63 @@ function storeKey(canonicalProject: string): string {
 }
 
 /**
- * The key of the store that the chats without a project share. It is always
- * the key of `<real home>/.sprintengine/chats`, whatever the app's folder in
- * the home is called now. The database names each chat's history by its
- * store's key (`chatKey` in chat-logs.ts), so a key that followed the folder
- * to `.builddog` would leave the history of every chat started before the
- * move under a name that nothing asks for.
+ * The file in the app's home folder that holds the key of the store that the
+ * chats without a project share, when that key is not the one that
+ * `projectlessStoreKey` would work out by itself (`keepProjectlessStoreKey`).
+ */
+export const PROJECTLESS_STORE_KEY_FILE = 'projectless-store-key'
+
+/**
+ * The key of the store that the chats without a project share. The database
+ * names each chat's history by its store's key (`chatKey` in chat-logs.ts), so
+ * the key must not change when the home folder moves, or the history of every
+ * chat started before the move would be under a name that nothing asks for.
+ *
+ * Builds from before the move keyed it by the real path of
+ * `~/.sprintengine/chats`. That is `<real home>/.sprintengine/chats` unless the
+ * folder, or its `chats`, was a link to storage elsewhere. In that case the
+ * move writes the old key into the home folder first, and it is read from
+ * there. Otherwise the key is that of `<real home>/.sprintengine/chats`,
+ * whatever the folder is called now.
  */
 function projectlessStoreKey(root: string): string {
-  const home = canonical(dirname(dirname(resolve(root))))
-  return storeKey(join(home, LEGACY_STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR))
+  const folder = dirname(resolve(root))
+  try {
+    const recorded = readFileSync(join(folder, PROJECTLESS_STORE_KEY_FILE), 'utf8').trim()
+    if (/^[^\s/\\]{1,120}$/u.test(recorded)) return recorded
+  } catch {
+    // None was written: the key is worked out below.
+  }
+  return defaultProjectlessStoreKey(dirname(folder))
+}
+
+function defaultProjectlessStoreKey(home: string): string {
+  return storeKey(join(canonical(home), LEGACY_STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR))
+}
+
+/**
+ * Before the home folder moves, write down the key that the chats without a
+ * project had their store under, when it is not the one that would be worked
+ * out after the move. That is when `~/.sprintengine`, or its `chats` folder, is
+ * a link to storage elsewhere. The file goes in the old folder, so it moves
+ * with it. Returns whether a key was written.
+ */
+export function keepProjectlessStoreKey(home: string): boolean {
+  const legacy = join(home, LEGACY_STUDIO_HOME_DIR)
+  const chats = join(legacy, PROJECTLESS_CHATS_DIR)
+  const file = join(legacy, PROJECTLESS_STORE_KEY_FILE)
+  try {
+    if (!existsSync(chats) || existsSync(file)) return false
+    // Moved already: the old path leads into the new folder.
+    if (existsSync(join(home, STUDIO_HOME_DIR)) && canonical(legacy) === canonical(join(home, STUDIO_HOME_DIR)))
+      return false
+    const before = storeKey(canonical(chats))
+    if (before === defaultProjectlessStoreKey(home)) return false
+    writeFileSync(file, `${before}\n`, 'utf8')
+    return true
+  } catch {
+    return false
+  }
 }
 
 const resolved = new Map<string, Resolved>()

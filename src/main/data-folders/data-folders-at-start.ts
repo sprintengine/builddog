@@ -16,6 +16,7 @@ import { runningDataDirUser } from '../../server/core/data-dir'
 import { configureDevUserData } from '../app-instance'
 import { liveInstanceInFolderSync } from '../integrations/live-instances'
 import { settleStudioHome, settleWindowsLocalDir, windowsLocalAppData } from '../studio-home'
+import { keepProjectlessStoreKey } from '../workspace-store'
 import {
   describeDataFolderMove,
   moveDataFolder,
@@ -97,6 +98,9 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
   // Something outside the app can make `~/.builddog` before the app first
   // starts (an extension's key, made with the extension template's `keygen`),
   // so the two home folders are joined rather than the new one used alone.
+  // The key that the chats without a project keep their history under, when
+  // the move would change it (`workspace-store.ts`).
+  keepProjectlessStoreKey(home)
   const studioHome = move('the home folder', {
     from: legacyHome,
     to: join(home, STUDIO_HOME_DIR),

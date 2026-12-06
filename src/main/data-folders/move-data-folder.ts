@@ -249,11 +249,11 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
     if (target === 'none' || target === 'dangling') return result('fresh')
     return result('already-moved')
   }
-  if (source === 'link' && target !== 'none' && target !== 'empty' && target !== 'dangling') {
-    return result('already-moved')
-  }
+  // A link at the old path that leads elsewhere (a person's own, to storage on
+  // another disk) is the old folder: it is joined or reported as a second copy
+  // like a real one, and moved as a link.
   let joined: JoinDone | null = null
-  if (target === 'folder' && source === 'folder' && options.join) {
+  if (target === 'folder' && (source === 'folder' || source === 'link') && options.join) {
     const joining = joinInto()
     if ('stop' in joining) return joining.stop
     joined = joining

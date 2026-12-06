@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import { forgetStudioHomes, studioHomeDir, windowsLocalDir } from '../studio-home'
 import { openTestDatabase } from '../../../tests/studio-database'
 import { createChatLogs } from '../../server/db/chat-logs'
-import { workspaceStorePath, workspaceStoreRoot } from '../workspace-store'
+import { storeKey, workspaceStorePath, workspaceStoreRoot } from '../workspace-store'
 import { dataFolderMoveLines, settleDataFoldersAtStart } from './data-folders-at-start'
 
 // A machine in a scratch folder: a home, the platform's application data
@@ -126,6 +126,37 @@ test('a second start finds everything moved and logs nothing', () => {
   )
   assert.equal(m.paths.userData, join(m.appData, 'BuildDog'))
   assert.deepEqual(dataFolderMoveLines(again), [])
+})
+
+test('a home folder that was a link to storage elsewhere keeps the key that its projectless chats were stored under', async () => {
+  if (process.platform === 'win32') return
+  const m = machine()
+  const storeHome = process.env.SPRINTENGINE_STORE_HOME
+  process.env.SPRINTENGINE_STORE_HOME = m.home
+  try {
+    const chat = '2026-10-10-hello-ab12cd34'
+    const storage = join(m.root, 'other-disk', 'app-folder')
+    fill(join(storage, 'chats', chat), 'notes.md')
+    symlinkSync(storage, join(m.home, '.sprintengine'))
+    // A build from before the move keyed the store by the chats folder's real path.
+    const oldKey = storeKey(join(storage, 'chats'))
+    const database = openTestDatabase()
+    const logs = createChatLogs({ database })
+    const before = join(m.home, '.sprintengine', 'workspaces', oldKey, 'conversations', 'chat-1', 'agent.jsonl')
+    await logs.append(before, m.home, [{ seq: 1, firstSeq: 1, type: 'user_message', turnId: null, body: '{}' }], [])
+
+    const notes = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
+    assert.equal(notes[1]?.move.outcome, 'moved')
+    assert.equal(realpathSync(join(m.home, '.builddog')), storage, 'the link itself moved to the new name')
+
+    const root = join(m.home, '.builddog', 'chats', chat)
+    const after = workspaceStorePath(root, 'conversations', 'chat-1', 'agent.jsonl')
+    assert.equal(basename(dirname(dirname(dirname(after)))), oldKey)
+    assert.equal((await logs.info(after, root))?.lastSeq, 1)
+  } finally {
+    if (storeHome === undefined) delete process.env.SPRINTENGINE_STORE_HOME
+    else process.env.SPRINTENGINE_STORE_HOME = storeHome
+  }
 })
 
 test('with both data folders present the new one is used, the old one is kept, and that is logged', () => {

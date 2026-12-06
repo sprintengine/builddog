@@ -227,8 +227,12 @@ service starts (`src/main/data-folders/data-folders-at-start.ts`).
   Linux, a directory junction on Windows. A path written down earlier, in
   BuildDog's records or in another tool's config, still leads to the same
   files. The store that the chats started without a project share keeps its
-  key, which is always that of `<home>/.sprintengine/chats`, so their history
-  in the database keeps its name (`workspace-store.ts`).
+  key, which is that of `<home>/.sprintengine/chats`, so their history in the
+  database keeps its name (`workspace-store.ts`). When `~/.sprintengine`, or
+  its `chats` folder, was a link to storage elsewhere, the key that earlier
+  builds used is written to `projectless-store-key` in the folder before it
+  moves, and read from there. An old folder that is a link elsewhere is moved
+  as a link.
 - **Only the new folder, or neither:** nothing moves.
 - **Both:** the new one is used, and the diagnostics log says so. For
   `userData` and the other folders, nothing is merged or deleted. The folder in
