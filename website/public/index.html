@@ -28,7 +28,7 @@
   /* What it does, one thing in focus and the rest out of focus, moving through. */
   .features { position: relative; height: 184px; margin-top: 30px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
   .features ul { list-style: none; position: absolute; left: 0; right: 0; top: 0; transition: transform 1s cubic-bezier(.65,0,.25,1); }
-  .features li { height: 46px; display: flex; align-items: center; gap: 14px; white-space: nowrap; font-size: clamp(20px, 1.9vw, 27px); letter-spacing: -0.02em; font-weight: 460; color: rgba(249, 241, 223, 0.5); filter: blur(3px); opacity: 0.5; transition: color 0.8s, filter 0.8s, opacity 0.8s; }
+  .features li { height: 46px; display: flex; align-items: center; gap: 14px; white-space: nowrap; font-size: var(--roll-size, clamp(20px, 1.9vw, 27px)); letter-spacing: -0.02em; font-weight: 460; color: rgba(249, 241, 223, 0.5); filter: blur(3px); opacity: 0.5; transition: color 0.8s, filter 0.8s, opacity 0.8s; }
   .features li.near { filter: blur(1.4px); opacity: 0.7; }
   .features li.on { color: var(--warm); filter: none; opacity: 1; }
   .features li i { width: 9px; height: 9px; border-radius: 50%; background: rgba(249, 241, 223, 0.35); flex: none; transition: background 0.8s, box-shadow 0.8s; }
@@ -42,7 +42,7 @@
     .stage { grid-template-columns: 1fr; height: auto; max-height: none; }
     .stage .card { min-height: 560px; padding: 28px; }
     .shot { min-height: 420px !important; }
-    .features li { font-size: 17px; }
+    .features li { font-size: var(--roll-size, 17px); }
     .foot { flex-wrap: wrap; } .foot .rule { display: none; }
   }
 </style>
@@ -115,6 +115,22 @@
     if (jump) { list.offsetHeight; list.style.transition = '' }
   }
   show(true)
+
+  // Every item stays on one line inside the card. When the widest one would
+  // run past the card's edge, the roll's text gets smaller until it fits.
+  const roll = list.parentElement
+  const fitRoll = () => {
+    roll.style.removeProperty('--roll-size')
+    for (let pass = 0; pass < 3; pass++) {
+      const widest = Math.max(...items.map((li) => li.scrollWidth))
+      if (widest <= roll.clientWidth) break
+      const size = parseFloat(getComputedStyle(items[0]).fontSize)
+      roll.style.setProperty('--roll-size', `${Math.floor((size * roll.clientWidth) / widest * 10) / 10 - 0.3}px`)
+    }
+  }
+  fitRoll()
+  addEventListener('resize', fitRoll)
+  document.fonts?.ready.then(fitRoll)
 
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     setInterval(() => {
