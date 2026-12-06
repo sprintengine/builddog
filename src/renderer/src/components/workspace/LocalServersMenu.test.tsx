@@ -460,8 +460,14 @@ test("Open on a paired machine's loopback server asks that machine to share it, 
   for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
   expect(asked.map((one) => one.id)).toEqual(['srv-1'])
   expect(calls.pane).toEqual([['ws-1', 'https://mac-mini.example.ts.net:8443/']])
-  expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual([
-    'mac-mini now shares Web on your tailnet',
+  expect(
+    useToastStore.getState().toasts.map((toast) => ({ title: toast.title, description: toast.description })),
+  ).toEqual([
+    {
+      title: 'Web is now shared on your tailnet from mac-mini',
+      description:
+        'Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open a new browser tab in BuildDog on mac-mini and turn off sharing beside localhost:5173.',
+    },
   ])
 })
 

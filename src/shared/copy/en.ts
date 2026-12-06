@@ -6818,7 +6818,9 @@ export const en = {
       couldNotShareOnTheTailnet: (machineName: unknown, title: unknown) =>
         `${machineName} could not share ${title} on the tailnet`,
       nowSharesOnYourTailnet: (machineName: unknown, title: unknown) =>
-        `${machineName} now shares ${title} on your tailnet`,
+        `${title} is now shared on your tailnet from ${machineName}`,
+      howToStopSharingThere: (machineName: unknown, port: unknown) =>
+        `Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open a new browser tab in BuildDog on ${machineName} and turn off sharing beside localhost:${port}.`,
     },
     manager: {
       // src/renderer/src/components/workspace/manager/appUpdateToast.ts

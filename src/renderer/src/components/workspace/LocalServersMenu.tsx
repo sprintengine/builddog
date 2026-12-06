@@ -334,12 +334,13 @@ async function reachableUrl(server: StudioLocalServer, elsewhere?: LocalServersE
     })
     return null
   }
-  // Sharing outlives this menu, so a new share is said once.
+  // A new share publishes the server to the whole tailnet and outlives the
+  // app, so it is said once, plainly, with how to take it down there.
   if (answer.shared)
     showToast({
       tone: 'good',
       title: words.nowSharesOnYourTailnet(elsewhere.machineName, server.title),
-      description: answer.url,
+      description: words.howToStopSharingThere(elsewhere.machineName, server.port),
     })
   return onSharedOrigin(server.url, answer.url)
 }
