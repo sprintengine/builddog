@@ -102,6 +102,7 @@ import { powerActivity } from '../../main/power-activity'
 import { getSharedCredentialStore } from '../../main/secret-store'
 import { createWorkspaceRegistryService } from '../../main/workspace-registry-service'
 import { createWorkspaceRegistryStore } from '../../main/workspace-registry-store'
+import { startRetiredSkillSweep } from '../workspaces/retired-skill-sweep'
 import { readRepositoryIdentity } from '../../main/repository-identity'
 import { createStudioWorkspaceList } from '../workspaces/studio-workspace-list'
 import { createStudioWorkspaceReads } from '../workspaces/studio-workspace-reads'
@@ -1313,6 +1314,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
+  // The built-in plugin's retired skill copies in this server's own
+  // workspaces. On the desktop, the shell's workspace pass removes them from
+  // the same registry, so only a server elsewhere (a WSL distribution, an SSH
+  // machine) runs this.
+  const retiredSkillSweep =
+    options.role === 'server'
+      ? startRetiredSkillSweep({
+          roots: () => workspaceRegistry.getRecords().map((record) => record.folderPath),
+          subscribe: (listener) => workspaceRegistry.subscribe(() => listener()),
+          log: (diagnostic) => {
+            void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
+          },
+        })
+      : null
   // The composer's `/` lists, one set for the process, made on first ask: a
   // window's `conversation-commands:list` (server-chat.ts) and a paired
   // desktop's read of a chat here (`conversation-commands`) share its probes,
@@ -1755,6 +1770,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => localServers.flush(),
       () => conversationRuntime.flushTranscripts(),
       stopSettlementSweep,
+      () => retiredSkillSweep?.stop(),
       stopUsageLimitResumes,
       stopScheduledMessages,
       () => scheduledAgents.stop(),
