@@ -498,3 +498,61 @@ test("a workspace pass leaves the workspace's git clean: no change for a turn to
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('with the launch carrying the plugins, a committed or renamed copy under .claude/skills is kept', async () => {
+  // The Claude tidy that runs when the launch carries the plugins used to
+  // delete every marked copy under `.claude/skills` on its own terms. Only the
+  // guarded prune decides now, and it keeps both of these.
+  const { runGitCommand } = await import('./git-utils')
+  const { mkdir, realpath } = await import('node:fs/promises')
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-studio-claude-skills-')))
+  try {
+    const git = async (...args: string[]) => {
+      const result = await runGitCommand(repo, args)
+      assert.ok(result.ok, `git ${args.join(' ')}: ${result.message ?? ''}`)
+      return result.stdout
+    }
+    const repo = join(root, 'repo')
+    await mkdir(repo)
+    await git('init', '-q')
+    const copy = async (dir: string, skillId: string) => {
+      const path = join(repo, '.claude', 'skills', dir)
+      await mkdir(path, { recursive: true })
+      await writeFile(join(path, 'SKILL.md'), `# ${dir}\n`, 'utf8')
+      await writeFile(
+        join(path, '.sprintengine-skill.json'),
+        JSON.stringify({ sourceId: 'sprintengine-studio', skillId, commitSha: '1.6.0' }),
+        'utf8',
+      )
+      return path
+    }
+    const committed = await copy('studio-ship', 'studio-ship')
+    await git('add', '.claude')
+    await git('-c', 'user.email=dev@example.com', '-c', 'user.name=dev', 'commit', '-q', '-m', 'keep the skill')
+    const renamed = await copy('my-ship', 'studio-ship')
+    const loose = await copy('studio-canvas', 'studio-canvas')
+
+    const userData = join(root, 'userData')
+    await mkdir(userData)
+    const reporter = join(root, 'sprintengine-agent-state.mjs')
+    await writeFile(reporter, '// reporter\n', 'utf8')
+    const service = createStudioPluginService({
+      resolveTemplateRoot: () => resolve(process.cwd(), 'resources', 'studio-plugin'),
+      resolveAgentStateReporterPath: () => reporter,
+      resolveBridgeScriptPath: () => join(root, 'mcp-stdio-bridge.mjs'),
+      resolveNodeCommand: () => join(root, 'Electron'),
+      resolveUserDataDir: () => userData,
+      resolveAgentStateSocketPath: () => '',
+      listHarnesses: async (): Promise<SkillHarness[]> => ['agents', 'claude'],
+      resolveLaunchPluginsActive: () => true,
+    })
+    await service.ensureInstalled(repo)
+
+    assert.equal(existsSync(join(committed, 'SKILL.md')), true, 'the committed copy is the project’s')
+    assert.equal(existsSync(join(renamed, 'SKILL.md')), true, 'the renamed copy is the person’s')
+    assert.equal(existsSync(loose), false, 'an untracked copy under its own name is ours and goes')
+    assert.equal(await git('status', '--porcelain', '--', '.claude/skills/studio-ship'), '')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

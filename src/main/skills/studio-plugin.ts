@@ -803,17 +803,18 @@ export function studioClaudePluginKey(): string {
  *
  * Every workspace opened before the launch carried these plugins still holds
  * the older arrangement: the reporter merged into `.claude/settings.local.json`
- * pointing at a script under `.sprintengine/hooks`, the two settings keys, and a
- * copy of each skill under `.claude/skills`. Left alone, the stale hook and the
- * one the launch now registers would BOTH fire for every event — the doubling
+ * pointing at a script under `.sprintengine/hooks`, and the two settings keys.
+ * The skill copies that it also wrote under `.claude/skills` are removed by
+ * `pruneStudioPluginSkillCopies`, which every workspace pass runs.
+ *
+ * Left alone, the stale hook and the one the launch now registers would BOTH
+ * fire for every event — the doubling
  * this file's notes describe — and the files would stay in the person's
  * repository, which is the thing the launch flag exists to stop.
  *
  * Deliberately narrow about what it will delete:
  *   - Only a hook entry or status line this app wrote is removed; the unmerge
  *     helpers identify ours by tag or command shape and leave everything else.
- *   - Only a skill directory carrying OUR provenance marker is removed, so a
- *     skill someone wrote by hand, or one another source installed, survives.
  *   - No file is created. A workspace that never had any of this is untouched.
  *
  * Best-effort and never throws: it runs on the path a person is waiting behind,
@@ -867,22 +868,9 @@ export async function removeStudioPluginClaudeRegistration(
     removed.push(CLAUDE_SETTINGS_RELATIVE_PATH)
   }
 
-  // The skill copies. Claude reads these from the directory the launch passes
-  // now, so a copy here is a second, ageing set of the same bytes.
-  const skillsRoot = join(root, SKILL_HARNESS_DIR.claude, 'skills')
-  const entries = await readdir(skillsRoot, { withFileTypes: true }).catch(() => null)
-  for (const entry of entries ?? []) {
-    if (!entry.isDirectory()) continue
-    const directory = join(skillsRoot, entry.name)
-    const provenance = await readSkillProvenance(directory)
-    if (provenance?.sourceId !== STUDIO_PLUGIN_SOURCE_ID) continue
-    try {
-      await rm(directory, { recursive: true, force: true })
-      removed.push(join(SKILL_HARNESS_DIR.claude, 'skills', entry.name))
-    } catch {
-      // Leaving it costs a stale copy, never a broken workspace.
-    }
-  }
+  // The skill copies under `.claude/skills` are not touched here. The
+  // workspace pass removes them with `pruneStudioPluginSkillCopies`, which
+  // keeps a copy the repository committed or the person renamed.
 
   return removed
 }
