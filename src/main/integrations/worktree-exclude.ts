@@ -117,8 +117,8 @@ function unionEntries(held: readonly string[], adding: readonly string[]): strin
 
 /**
  * Keep `entries` out of one worktree's git, beside whatever this app already
- * keeps out of it: the generated MCP config and Studio's own skill copies are
- * excluded by different callers, and neither may drop the other's. A linked worktree gets its own
+ * keeps out of it. Different callers exclude different files, and neither may
+ * drop the other's entries. A linked worktree gets its own
  * excludes file as above. The main worktree has no private directory to give
  * it, so its entries go into the shared `info/exclude` between markers the
  * removal can find — the one case where shared and own are the same thing.

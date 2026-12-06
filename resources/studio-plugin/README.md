@@ -99,10 +99,10 @@ absolute path).
 Those two keys are **not enough on their own**. Measured against Claude Code
 2.1.261 on 2026-09-06:
 
-| `known_marketplaces.json` | workspace `extraKnownMarketplaces` | workspace `enabledPlugins` | plugin loads |
-| --- | --- | --- | --- |
-| absent | present (directory source) | present | **no** — no skills, no MCP server, no hooks |
-| present | absent | present | **yes** — skills, MCP server and hooks all load |
+| `known_marketplaces.json` | workspace `extraKnownMarketplaces` | workspace `enabledPlugins` | plugin loads                                    |
+| ------------------------- | ---------------------------------- | -------------------------- | ----------------------------------------------- |
+| absent                    | present (directory source)         | present                    | **no** — no skills, no MCP server, no hooks     |
+| present                   | absent                             | present                    | **yes** — skills, MCP server and hooks all load |
 
 So native loading needs the marketplace to be in Claude Code's own user-global
 `~/.claude/plugins/known_marketplaces.json`, which `claude plugin marketplace
@@ -148,7 +148,14 @@ Copies an earlier build wrote are removed:
   the next workspace pass, which runs over every known workspace at start
   (`pruneStudioPluginSkillCopies` in `src/main/skills/studio-plugin.ts`). A
   skill a person wrote, or one another source installed under the same name,
-  carries no such marker and stays. So does a copy the repository committed.
+  carries no such marker and stays. So does a copy the repository committed,
+  and so does a copy in a skills folder that is reached through a link,
+  because that folder lives outside the workspace. The same pass takes the
+  area skills' lines out of BuildDog's marked block in the git exclude file.
+- **In a server's own workspaces**, such as those of a server in a WSL
+  distribution, the server runs the same prune once at start and once for
+  each workspace that opens later
+  (`src/server/workspaces/retired-skill-sweep.ts`).
 - **In the app-owned launch copy** under userData, the layout number in its
   marker went up (`AGENT_INTEGRATION_LAYOUT`), so the copy is rebuilt from a
   template with no `skills/`, and the plugin's version went up, so older
@@ -157,7 +164,7 @@ Copies an earlier build wrote are removed:
   when its contents change, which they did.
 
 The person's old choices file, `studio-area-skills.json` in the data folder,
-is left where it is and nothing reads it.
+is deleted when the app or a server starts.
 
 ## Why no third-party servers live here
 
