@@ -279,10 +279,13 @@ on the chat as it stands there, as before.
 Each agent runtime's global instructions file is kept the same across the
 paired machines that turned sync on (capability `agent-sync`, 2026-12-06).
 A machine reads another's sync with `agentSync.versions`, which answers
-whether sync is on there and, for each file, its version: the file's SHA-256,
-the version it was made from (`parent`), up to 64 earlier checksums
-(`lineage`), the machine that made it and when. `agentSync.read` gives one
-file's text. Both need `workspaces:read` (a device's `workspace:read`), and a
+whether sync is on there and, for each file, its version: an id of its own,
+the file's SHA-256, up to 64 earlier versions with their checksums
+(`lineage`, its parent first), the ids of versions on other machines that
+held the same text (`aliases`), and when it was made. Versions are told apart
+by id, so a file that goes back to an earlier text is still a newer version.
+A version names no machine. `agentSync.read` gives one file's text, and only
+a file of UTF-8 text up to 1 MB is synced. Both need `workspaces:read` (a device's `workspace:read`), and a
 machine with sync off answers no versions and no file. Everything that
 settles sync is an owner's: `agentSync.state` and its push
 `agentSync.changed`, `agentSync.setSettings`, `agentSync.compare` and

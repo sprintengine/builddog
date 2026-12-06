@@ -137,6 +137,8 @@ function AgentSyncRow({
     (offer.conflict ? words.conflict : words.update)(file, offer.machineName)
   ) : item.tooLarge ? (
     words.tooLarge(item.path)
+  ) : item.notText ? (
+    words.notText(item.path)
   ) : (
     <span className="font-mono" title={item.path}>
       {item.path}

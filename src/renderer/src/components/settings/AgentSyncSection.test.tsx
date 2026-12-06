@@ -33,7 +33,7 @@ vi.mock('../auxWindows/openAgentSyncDiffWindow', () => ({
 const { AgentSyncSection } = await import('./AgentSyncSection')
 
 const SUM = 'a'.repeat(64)
-const version = { checksum: SUM, parent: null, lineage: [], machine: 'mac-mini', at: 1 }
+const version = { id: 'b'.repeat(32), checksum: SUM, lineage: [], aliases: [], at: 1 }
 
 function item(overrides: Partial<AgentSyncItemState> = {}): AgentSyncItemState {
   return {

@@ -9,8 +9,10 @@
   the versions and the text of each agent runtime's global instructions file,
   and the owner's `agentSync.state`, `agentSync.setSettings`,
   `agentSync.compare` and `agentSync.apply`, with the push
-  `agentSync.changed`. A version is a file's SHA-256 with its parent and a
-  bounded lineage, so a machine can tell an update from a conflict. Items are
+  `agentSync.changed`. A version has an id of its own beside the file's
+  SHA-256, with a bounded lineage of the versions before it, so a machine can
+  tell an update from a conflict, and a file that goes back to an earlier
+  text is still an update. Items are
   named `<kind>:<name>`, so later kinds fit the same methods. A BuildDog from
   before it does not list the capability and is not asked.
 

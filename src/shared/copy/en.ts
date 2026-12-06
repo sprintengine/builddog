@@ -3947,6 +3947,7 @@ export const en = {
       updateWaiting: (fileName: string, machine: string) => `An update to ${fileName} is waiting from ${machine}`,
       sync: 'Sync',
       tooLarge: (path: string) => `${path} is larger than 1 MB, so it is not synced.`,
+      notText: (path: string) => `${path} is not plain text, so it is not synced.`,
       fileFor: (runtime: string) => `The instructions file for ${runtime}`,
       couldNotChange: (why: string) => `The setting did not change. ${why}`,
       couldNotOpen: (why: string) => `The two files could not be shown. ${why}`,
@@ -5265,6 +5266,9 @@ export const en = {
       unknownItem: 'BuildDog does not sync that file.',
       noFile: 'That file is not on this machine.',
       tooLarge: 'That file is larger than 1 MB, so BuildDog does not sync it.',
+      notText: 'That file is not plain text, so BuildDog does not sync it.',
+      conflictNeedsPerson:
+        "This machine's file changed too, so BuildDog will not write over it without you. Open it in Settings to choose.",
       unknownMachine: 'That machine is not paired with this one any more.',
       notOffered: (machine: string) =>
         `${machine} no longer offers that version. It may have changed again; it will show here once BuildDog has asked.`,

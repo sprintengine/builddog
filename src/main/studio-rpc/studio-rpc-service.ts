@@ -599,6 +599,8 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
     },
     async stop() {
       await starting
+      // Sync of the agents' instructions stops asking the paired machines with the server that answers for it.
+      options.agentSync?.stop()
       await server?.stop()
       await windows?.stop()
     },

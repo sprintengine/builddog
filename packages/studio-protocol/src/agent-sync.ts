@@ -20,12 +20,14 @@ import { STUDIO_AGENT_SYNC_CAPABILITY } from './handshake.js'
 // reads without either being refused.
 //
 // A machine takes a checksum of each item at start, before it launches an
-// agent, and once a day. A checksum it has not seen makes a new version, which
-// records the checksum, the one it replaced (`parent`), the checksums before
-// that (`lineage`, newest first), the machine that made it and when. Comparing
-// one machine's version with another's says which is newer: the same checksum
-// is the same version; a checksum in the other's lineage is older; anything
-// else was changed on both machines from the same point, and is a conflict.
+// agent, and once a day. A checksum that differs from the one it has makes a
+// new version, with an id of its own, the checksum, the versions before it
+// (`lineage`, its parent first) and when it was made. Versions are told apart
+// by id, not by checksum, so a file that goes back to an earlier text is still
+// a newer version. Comparing one machine's version with another's says which
+// is newer: the same checksum is the same text; an id in the other's lineage
+// is older; anything else was changed on both machines from the same point,
+// and is a conflict.
 //
 // Paired machines read each other's versions and files (`versions`, `read`)
 // on `workspaces:read`, the read a paired device's `workspace:read` carries:
@@ -46,16 +48,26 @@ export const AGENT_SYNC_MAX_BYTES = 1024 * 1024
 /** The longest path a person may point a runtime's file at. */
 export const AGENT_SYNC_MAX_PATH = 4096
 
+/** A version before another: its id, and the checksum of its text. */
+export type AgentSyncAncestor = { id: string; checksum: string }
+
 /** One version of an item, as the machine that knows it records it. */
 export type AgentSyncVersion = {
+  /** This version's own id: 32 random hex digits, made when the version was. */
+  id: string
   /** The SHA-256 of the file's bytes, in hex. */
   checksum: string
-  /** The checksum of the version it replaced; null for the first one a machine knew. */
-  parent: string | null
-  /** The checksums before it, newest (its parent) first, at most `AGENT_SYNC_MAX_LINEAGE`. */
-  lineage: string[]
-  /** The name of the machine that made it. */
-  machine: string
+  /**
+   * The versions before it, newest first, so its parent is the first; at most
+   * `AGENT_SYNC_MAX_LINEAGE`. Empty for the first version a machine knew.
+   */
+  lineage: AgentSyncAncestor[]
+  /**
+   * The ids of versions on other machines that held the same text when this
+   * one did, so are the same version: what descends from any of them descends
+   * from this one. At most `AGENT_SYNC_MAX_LINEAGE`.
+   */
+  aliases: string[]
   /** When it was made, ms epoch. */
   at: number
 }
@@ -99,6 +111,8 @@ export type AgentSyncItemState = {
   incoming: AgentSyncIncoming[]
   /** The file is larger than `AGENT_SYNC_MAX_BYTES` and is not synced. */
   tooLarge?: boolean
+  /** The file is not UTF-8 text and is not synced. */
+  notText?: boolean
 }
 
 /** Whether sync is on here, and what it holds. */
@@ -146,20 +160,23 @@ export type StudioAgentSyncMethodMap = {
   }
   /**
    * One item's file as this machine has it now, with its version. Refused
-   * `not_found` while sync is off here, or when there is no such file.
+   * `not_found` while sync is off here, when there is no such file, or when
+   * it is not UTF-8 text, and `too_large` past `AGENT_SYNC_MAX_BYTES`.
    */
   'agentSync.read': {
     params: { item: string }
     result: AgentSyncSide
     errors: 'not_found' | 'too_large'
   }
-  /** Sync on this machine, as Settings shows it. Reads each file's checksum first. */
+  /** Sync on this machine, as Settings shows it. Takes each file's checksum first, while sync is on. */
   'agentSync.state': { params: Record<string, never>; result: AgentSyncState }
   /** Turn sync or auto-apply on or off, or point a runtime at another file. */
   'agentSync.setSettings': { params: Commanded<AgentSyncSettingsPatch>; result: AgentSyncState }
   /**
    * This machine's file beside the one a paired machine has, for the diff
-   * viewer. Refused `not_found` when that machine no longer offers that version.
+   * viewer. Refused `not_found` when that machine no longer offers that
+   * version, or what it has now is not newer than this machine's and does not
+   * conflict with it.
    */
   'agentSync.compare': {
     params: { item: string; connectionId: string; checksum: string }
@@ -171,7 +188,8 @@ export type StudioAgentSyncMethodMap = {
    * and `local` (a conflict only) keeps this machine's file as a new version
    * the other machines then take. `localChecksum`, when given, is this
    * machine's file as the person saw it: a file changed since is refused
-   * `conflict` and left alone.
+   * `conflict` and left alone. Taking the incoming side of a conflict needs
+   * it, so only a person who saw both sides writes over a conflict.
    */
   'agentSync.apply': {
     params: Commanded<{
@@ -196,6 +214,7 @@ export type StudioAgentSyncTopicMap = {
 // ── Validation ──────────────────────────────────────────────────────────────
 
 const CHECKSUM = /^[0-9a-f]{64}$/u
+const VERSION_ID = /^[0-9a-f]{32}$/u
 const ITEM = /^[a-z][a-z-]{0,31}:[A-Za-z0-9._/-]{1,200}$/u
 
 /** Whether a value names an item: `<kind>:<name>`. */
@@ -213,22 +232,32 @@ export function agentInstructionsItem(runtime: string): string {
   return `instructions:${runtime}`
 }
 
+/** Whether a value is a version's id. */
+export function isAgentSyncVersionId(value: unknown): value is string {
+  return typeof value === 'string' && VERSION_ID.test(value)
+}
+
+function readAncestor(value: unknown): AgentSyncAncestor | null {
+  if (typeof value !== 'object' || value === null) return null
+  const v = value as Record<string, unknown>
+  return isAgentSyncVersionId(v.id) && isAgentSyncChecksum(v.checksum) ? { id: v.id, checksum: v.checksum } : null
+}
+
 /** A version as another machine sent it, or null when it is not one. Lineage past the limit is dropped. */
 export function readAgentSyncVersion(value: unknown): AgentSyncVersion | null {
   if (typeof value !== 'object' || value === null) return null
   const v = value as Record<string, unknown>
-  if (!isAgentSyncChecksum(v.checksum)) return null
-  if (v.parent !== null && !isAgentSyncChecksum(v.parent)) return null
-  if (!Array.isArray(v.lineage) || !v.lineage.every(isAgentSyncChecksum)) return null
-  if (typeof v.machine !== 'string' || v.machine.length > 200) return null
-  if (typeof v.at !== 'number' || !Number.isFinite(v.at)) return null
-  return {
-    checksum: v.checksum,
-    parent: v.parent,
-    lineage: (v.lineage as string[]).slice(0, AGENT_SYNC_MAX_LINEAGE),
-    machine: v.machine,
-    at: v.at,
+  if (!isAgentSyncVersionId(v.id) || !isAgentSyncChecksum(v.checksum)) return null
+  if (!Array.isArray(v.lineage)) return null
+  const lineage: AgentSyncAncestor[] = []
+  for (const entry of v.lineage.slice(0, AGENT_SYNC_MAX_LINEAGE)) {
+    const ancestor = readAncestor(entry)
+    if (!ancestor) return null
+    lineage.push(ancestor)
   }
+  if (!Array.isArray(v.aliases) || !v.aliases.every(isAgentSyncVersionId)) return null
+  if (typeof v.at !== 'number' || !Number.isFinite(v.at)) return null
+  return { id: v.id, checksum: v.checksum, lineage, aliases: v.aliases.slice(0, AGENT_SYNC_MAX_LINEAGE), at: v.at }
 }
 
 function id(value: unknown): value is string {

@@ -29,7 +29,6 @@ function syncOverTemporaryHome() {
   return createAgentSyncService({
     dataDir: () => join(root, 'data'),
     pathContext: () => ({ home, env: {}, platform: process.platform }),
-    machineName: () => 'mac-mini',
   })
 }
 

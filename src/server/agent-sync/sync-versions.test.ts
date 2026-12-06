@@ -2,39 +2,50 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { AGENT_SYNC_MAX_LINEAGE, type AgentSyncVersion } from '../../../packages/studio-protocol/src/agent-sync'
-import { checksumOf, keptVersion, nextVersion, relateVersions, takenVersion } from './sync-versions'
+import {
+  alignedVersion,
+  checksumOf,
+  keptVersion,
+  newVersionId,
+  nextVersion,
+  relateVersions,
+  takenVersion,
+} from './sync-versions'
 
 // The parent chain: how one machine's version of a file stands against
-// another's, by checksum and the checksums before it.
+// another's, by the ids of the versions before it, and by checksum for the
+// text itself.
 
 const sum = (text: string) => checksumOf(Buffer.from(text, 'utf8'))
 
 /** Versions made one after another on one machine, from a list of texts. */
-function chain(texts: string[], machine = 'mac-mini'): AgentSyncVersion[] {
+function chain(texts: string[], from: AgentSyncVersion | null = null): AgentSyncVersion[] {
   const versions: AgentSyncVersion[] = []
-  for (const [index, text] of texts.entries())
-    versions.push(nextVersion(versions.at(-1) ?? null, sum(text), machine, index + 1))
+  for (const [index, text] of texts.entries()) versions.push(nextVersion(versions.at(-1) ?? from, sum(text), index + 1))
   return versions
 }
 
-test('a checksum is the SHA-256 of the bytes', () => {
+const ids = (version: AgentSyncVersion) => version.lineage.map((ancestor) => ancestor.id)
+
+test('a checksum is the SHA-256 of the bytes, and a version id is 32 hex digits of its own', () => {
   assert.equal(sum(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
   assert.equal(checksumOf('a'), sum('a'))
+  assert.match(newVersionId(), /^[0-9a-f]{32}$/)
+  assert.notEqual(newVersionId(), newVersionId())
 })
 
 test('a new version records the one it replaced as its parent, and the ones before that', () => {
   const [first, second, third] = chain(['one', 'two', 'three'])
-  assert.equal(first!.parent, null)
   assert.deepEqual(first!.lineage, [])
-  assert.equal(second!.parent, sum('one'))
-  assert.deepEqual(third!.lineage, [sum('two'), sum('one')])
-  assert.equal(third!.machine, 'mac-mini')
+  assert.deepEqual(second!.lineage, [{ id: first!.id, checksum: sum('one') }])
+  assert.deepEqual(ids(third!), [second!.id, first!.id])
   assert.equal(third!.at, 3)
 })
 
-test('the same checksum is the same version, whoever made it', () => {
-  const [mine] = chain(['same'], 'mac-mini')
-  const [theirs] = chain(['same'], 'build-box')
+test('the same text is equal, whatever ids the two machines gave it', () => {
+  const [mine] = chain(['same'])
+  const [theirs] = chain(['same'])
+  assert.notEqual(mine!.id, theirs!.id)
   assert.equal(relateVersions(mine!, theirs!), 'equal')
 })
 
@@ -52,13 +63,13 @@ test('a version this machine has moved past is older', () => {
 
 test('two machines that changed the file from the same parent are in conflict', () => {
   const [base] = chain(['base'])
-  const mine = nextVersion(base!, sum('mine'), 'mac-mini', 2)
-  const theirs = nextVersion(base!, sum('theirs'), 'build-box', 2)
+  const mine = nextVersion(base!, sum('mine'), 2)
+  const theirs = nextVersion(base!, sum('theirs'), 2)
   assert.equal(relateVersions(mine, theirs), 'conflict')
   assert.equal(relateVersions(theirs, mine), 'conflict')
   // Two first versions of different text have no common parent and conflict too.
-  const [a] = chain(['a'], 'mac-mini')
-  const [b] = chain(['b'], 'build-box')
+  const [a] = chain(['a'])
+  const [b] = chain(['b'])
   assert.equal(relateVersions(a!, b!), 'conflict')
 })
 
@@ -67,41 +78,102 @@ test('a machine with no version takes any other’s as newer', () => {
   assert.equal(relateVersions(null, theirs!), 'newer')
 })
 
+test('a first version whose text another machine has moved past is behind it', () => {
+  // B turned sync on with the text A had two edits ago.
+  const onA = chain(['old', 'middle', 'now'])
+  const [onB] = chain(['old'])
+  assert.equal(relateVersions(onB!, onA[2]!), 'newer')
+  assert.equal(relateVersions(onA[2]!, onB!), 'older')
+  // Once B has a history of its own, the text alone says nothing.
+  const [, edited] = chain(['old', 'b edit'])
+  assert.equal(relateVersions(edited!, onA[2]!), 'conflict')
+})
+
 test('the lineage is bounded, and a machine further behind than it reads as a conflict', () => {
   const versions = chain(Array.from({ length: AGENT_SYNC_MAX_LINEAGE + 3 }, (_, index) => `v${index}`))
   const last = versions.at(-1)!
   assert.equal(last.lineage.length, AGENT_SYNC_MAX_LINEAGE)
-  assert.equal(relateVersions(versions[0]!, last), 'conflict')
+  assert.equal(relateVersions(versions[1]!, last), 'conflict')
   assert.equal(relateVersions(versions[3]!, last), 'newer')
 })
 
-test('a text that comes back is not its own ancestor', () => {
-  const versions = chain(['x', 'y', 'x'])
-  assert.deepEqual(versions[2]!.lineage, [sum('y')])
-  assert.equal(relateVersions(versions[0]!, versions[2]!), 'equal')
+test('a file that goes back to an earlier text is a newer version, on both machines', () => {
+  // A goes X, Y, then back to X; B took Y.
+  const [x, y, xAgain] = chain(['x', 'y', 'x'])
+  const onB = takenVersion(x!, y!, 2)
+  assert.equal(onB, y)
+  assert.notEqual(xAgain!.id, x!.id)
+  assert.equal(relateVersions(onB, xAgain!), 'newer')
+  assert.equal(relateVersions(xAgain!, onB), 'older')
 })
 
-test('settling a conflict makes a version both sides, and machines behind either, take as an update', () => {
+test('keeping this machine’s side of a conflict makes a version both sides, and machines behind either, take', () => {
   const [base] = chain(['base'])
-  const mine = nextVersion(base!, sum('mine'), 'mac-mini', 2)
-  const theirs = nextVersion(base!, sum('theirs'), 'build-box', 2)
-
-  // Keeping this machine's text: a new version whose parent is theirs.
-  const kept = keptVersion(mine, theirs, 'mac-mini', 3)
+  const mine = nextVersion(base!, sum('mine'), 2)
+  const theirs = nextVersion(base!, sum('theirs'), 2)
+  const kept = keptVersion(mine, theirs, 3)
   assert.equal(kept.checksum, mine.checksum)
-  assert.equal(kept.parent, theirs.checksum)
+  assert.deepEqual(ids(kept).slice(0, 2), [mine.id, theirs.id])
   assert.equal(relateVersions(theirs, kept), 'newer')
   assert.equal(relateVersions(base!, kept), 'newer')
   assert.equal(relateVersions(mine, kept), 'equal')
+})
 
-  // Taking theirs: their version, with this machine's old one behind it too.
-  const taken = takenVersion(mine, theirs)
+test('taking the other side of a conflict is a new version that descends from both', () => {
+  const [base] = chain(['base'])
+  const mine = nextVersion(base!, sum('mine'), 2)
+  const theirs = nextVersion(base!, sum('theirs'), 2)
+  const taken = takenVersion(mine, theirs, 3)
   assert.equal(taken.checksum, theirs.checksum)
+  assert.notEqual(taken.id, theirs.id)
   assert.equal(relateVersions(theirs, taken), 'equal')
-  const third = mine // a machine still on this machine's old version
-  assert.equal(relateVersions(third, taken), 'newer')
-
+  assert.equal(relateVersions(mine, taken), 'newer')
   // A plain update is taken as it is.
-  const update = nextVersion(mine, sum('later'), 'build-box', 4)
-  assert.deepEqual(takenVersion(mine, update), update)
+  const update = nextVersion(mine, sum('later'), 4)
+  assert.deepEqual(takenVersion(mine, update, 5), update)
+})
+
+test('one conflict settled on both machines: the same choice agrees, opposite choices conflict again', () => {
+  const [base] = chain(['base'])
+  const onA = nextVersion(base!, sum('a'), 2)
+  const onB = nextVersion(base!, sum('b'), 2)
+
+  // Each takes the other's text: the files swap, and that is still a conflict
+  // for the person, rather than each machine thinking the other is behind.
+  const aTookB = takenVersion(onA, onB, 3)
+  const bTookA = takenVersion(onB, onA, 3)
+  assert.equal(relateVersions(aTookB, bTookA), 'conflict')
+  assert.equal(relateVersions(bTookA, aTookB), 'conflict')
+
+  // Each keeps its own: still a conflict.
+  const aKept = keptVersion(onA, onB, 3)
+  const bKept = keptVersion(onB, onA, 3)
+  assert.equal(relateVersions(aKept, bKept), 'conflict')
+
+  // A keeps its own and B takes A's, or the other way round: the same text.
+  assert.equal(relateVersions(aKept, bTookA), 'equal')
+  const bKeptToo = keptVersion(onB, onA, 3)
+  assert.equal(relateVersions(aTookB, bKeptToo), 'equal')
+})
+
+test('two machines with the same text record each other’s id, and what either does next descends from both', () => {
+  const [onA] = chain(['same'])
+  const [, onB] = chain(['before', 'same'])
+  const alignedB = alignedVersion(onB!, onA!)
+  assert.ok(alignedB)
+  assert.equal(alignedB.id, onB!.id)
+  assert.deepEqual(alignedB.aliases, [onA!.id])
+  // Once is enough.
+  assert.equal(alignedVersion(alignedB, onA!), null)
+  // Only B has recorded it, and still A's next edit is an update for B, and B's for A.
+  const editOnA = nextVersion(onA!, sum('a edit'), 5)
+  assert.equal(relateVersions(alignedB, editOnA), 'newer')
+  assert.equal(relateVersions(editOnA, alignedB), 'older')
+  const editOnB = nextVersion(alignedB, sum('b edit'), 5)
+  assert.equal(relateVersions(onA!, editOnB), 'newer')
+  // Without it, B, which has a history of its own, could not tell.
+  assert.equal(relateVersions(onB!, editOnA), 'conflict')
+  // Different text is never aligned.
+  const [other] = chain(['other'])
+  assert.equal(alignedVersion(onA!, other!), null)
 })

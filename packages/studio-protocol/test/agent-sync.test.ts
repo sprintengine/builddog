@@ -42,14 +42,17 @@ test('an item is <kind>:<name>, so later kinds fit the same methods', () => {
 })
 
 test('a version another machine sends is read with care', () => {
-  const version = { checksum: SUM, parent: null, lineage: [], machine: 'mac-mini', at: 1 }
-  assert.deepEqual(readAgentSyncVersion({ ...version, extra: true }), version)
+  const ID = 'b'.repeat(32)
+  const version = { id: ID, checksum: SUM, lineage: [{ id: 'c'.repeat(32), checksum: SUM }], aliases: [], at: 1 }
+  assert.deepEqual(readAgentSyncVersion({ ...version, extra: true, machine: 'mac-mini' }), version)
+  assert.equal(readAgentSyncVersion({ ...version, id: 'nope' }), null)
   assert.equal(readAgentSyncVersion({ ...version, checksum: 'nope' }), null)
-  assert.equal(readAgentSyncVersion({ ...version, parent: 'nope' }), null)
   assert.equal(readAgentSyncVersion({ ...version, lineage: ['nope'] }), null)
+  assert.equal(readAgentSyncVersion({ ...version, lineage: [{ id: ID, checksum: 'nope' }] }), null)
+  assert.equal(readAgentSyncVersion({ ...version, aliases: ['nope'] }), null)
   assert.equal(readAgentSyncVersion({ ...version, at: 'soon' }), null)
   assert.equal(readAgentSyncVersion(null), null)
-  const long = readAgentSyncVersion({ ...version, lineage: Array.from({ length: 100 }, () => SUM) })
+  const long = readAgentSyncVersion({ ...version, lineage: Array.from({ length: 100 }, () => version.lineage[0]) })
   assert.equal(long?.lineage.length, 64)
 })
 
