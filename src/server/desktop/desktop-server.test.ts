@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import {
-  connect as connectBuildDog,
+  connect as connectStudio,
   webSocketTransport,
   type StudioClient,
   type StudioWebSocketConstructor,
@@ -288,7 +288,7 @@ async function windowStudio(shellRpc: { call<T>(method: string, params: unknown)
       return new NodeWebSocket(url, { headers: { origin: 'file://' } }) as never
     }
   } as unknown as StudioWebSocketConstructor
-  const client = await connectBuildDog({
+  const client = await connectStudio({
     transport: webSocketTransport({
       ticket: () =>
         shellRpc.call<StudioWindowTicket>(SERVER_METHODS.windowTicket, { windowKey: 'window-1-1', origin: 'file://' }),
