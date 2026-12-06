@@ -62,7 +62,11 @@ Every `entry` and `main` in extension.json names a source file under
    does not need. A part the template lacks is one command:
    `npx sprintengine-extension add main|mcp|settings|door` adds its files and
    test, merges its contributions and permissions into extension.json, raises
-   `tier` when it needs to, and wires it in.
+   `tier` when it needs to, and wires it in. For a panel, choose
+   `"ui": "components"` (the `components` topic): BuildDog draws it with its
+   own controls, in light and dark, and there is no HTML, CSS or theme to get
+   right. Draw a page of your own only for what those controls cannot draw,
+   such as a canvas, a chart or a custom widget.
 5. Start the loop below and keep it running while you work.
 
 ## The loop
@@ -82,7 +86,9 @@ JSON object per line. The `dev-loop` topic is the full reference.
    the folder and what it may do (also in **Settings → Extensions**, marked
    "Development folder"). Only the person approves, with a click there;
    nothing on the command line can. Tell them it is waiting. Once they
-   approve it, `npm run dev` goes on by itself.
+   approve it, `npm run dev` goes on by itself. Never approve it yourself,
+   and never edit BuildDog's approval or extension files to get around an
+   approval.
 2. **Edit and save.** Each save prints `reloaded`: the worker restarted on the
    new code and every open surface redrew, on every client. There is nothing
    to build, copy or reinstall.
@@ -110,6 +116,14 @@ Without `npm run dev`: `npx sprintengine-extension dev load extension` once
 does the same registration, and the folder stays loaded (and reloads on save)
 until `dev unload`.
 
+An agent with BuildDog's MCP tools has the same loop as tools:
+`extension.dev.load`, `extension.dev.events`, `extension.dev.list`,
+`extension.dev.unload` and `visual.extension_shot`, and `extension.install`,
+`extension.update` and `extension.open` for a published extension. The last
+section of the `dev-loop` topic lists them all. When a command or a tool
+fails, branch on its `error.code`, never on its words. The `dev-loop` topic
+lists each code and what to do about it.
+
 ## How the source loads
 
 - A surface imports only its own files, by relative paths: `./list` finds
@@ -117,11 +131,13 @@ until `dev unload`.
   `list.ts`. A package by name (`react`, or a value from the SDK) is refused,
   with the file and line: copy the package's ESM files into the extension, or
   bundle it yourself and import the bundle. `import type` from the SDK is
-  fine; types are removed.
+  fine; types are removed. A components panel also imports
+  `@sprintengine/extension-sdk/components`, which BuildDog provides, and no
+  other package.
 - JSX is the classic form: `<b>x</b>` calls `h('b', null, 'x')` and `<>` is
   `Fragment`. Import both from a file of your own; nothing supplies them.
 - The worker runs in Node with its types stripped (Node's own transpiler): no
-  `enum`, no `namespace`, no JSX. Relative imports may leave out the
+  `enum`, no `namespace`, no parameter properties, no JSX. Relative imports may leave out the
   extension. `@sprintengine/extension-sdk` resolves from the extension's own
   `node_modules` if it has one, else from the SDK of the BuildDog running it.
 - Nothing type-checks at load: `npm run typecheck` (part of `npm run check`)
@@ -207,7 +223,8 @@ declared MCP tool must be among them.
 
 ## Done means
 
-- `npm run check` passes with no warnings you have not explained.
+- `npm run check` passes with no warnings you have not explained. When a test
+  fails, fix the code, not the test.
 - The last `npm run dev` reload printed a passing `check`, no `[frame]` or
   `[worker]` errors, and a PNG that shows what the person asked for; you told
   them exactly what to click and what they should see.
