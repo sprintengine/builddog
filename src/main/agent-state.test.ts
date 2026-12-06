@@ -46,6 +46,8 @@ import {
   selectAgentStateTarget,
   unmergeAgentStateHooks,
   unmergeStatusLineForwarder,
+  isAgentStateReporterCommand,
+  isStatusLineForwarderCommand,
 } from './agent-state'
 import { test } from 'vitest'
 
@@ -2457,4 +2459,21 @@ test('removing the registration takes the former-name file too, even with the cu
   await writeFile(legacy, 'export const Mine = async () => ({})\n', 'utf8')
   assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'absent')
   assert.equal(existsSync(legacy), true, 'a plugin of their own keeps its place')
+})
+
+test("a reporter or status-line command from before the launcher is ours under either name of the app's folder", () => {
+  for (const folder of ['.builddog', '.sprintengine', '.multicode']) {
+    assert.equal(
+      isAgentStateReporterCommand(`node "/Users/dev/${folder}/hooks/agent-state.mjs" --socket "/s"`),
+      true,
+      folder,
+    )
+    assert.equal(
+      isStatusLineForwarderCommand(`node '/Users/dev/${folder}/hooks/status-line.mjs' --socket '/s'`),
+      true,
+      folder,
+    )
+  }
+  assert.equal(isAgentStateReporterCommand(`node "/Users/dev/.other/hooks/agent-state.mjs" --socket "/s"`), false)
+  assert.equal(isStatusLineForwarderCommand(`node '/Users/dev/.other/hooks/status-line.mjs' --socket '/s'`), false)
 })

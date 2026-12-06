@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve, sep } from 'path'
 import type { AgentPhase, AgentStateSource, SessionActivity } from '../shared/electron-api'
 import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import { isAbsoluteObservedPath, MAX_OBSERVED_CWD_LENGTH } from '../shared/observed-checkout'
+import { STUDIO_HOME_DIR_PATTERN } from '../shared/data-folder-names'
 import { isRecord } from '../shared/records'
 import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prompt-cache'
 import { isClaudeUsageWindowId } from '../shared/usage-limits'
@@ -1127,7 +1128,12 @@ async function readJsonIfExists<T>(path: string): Promise<T | null> {
 // they are the bytes in people's settings files, and claiming them is what lets
 // the next install replace a stale entry instead of leaving it to fire beside
 // the current one. Never rename these without adding the old spelling here.
-const AGENT_STATE_COMMAND_SIGNATURE = /\/\.(?:sprintengine|multicode)\/hooks\/agent-state\.mjs(["']) --socket \1/u
+// The app's own folder is matched under either of its names (`.builddog`, and
+// `.sprintengine` from before it moved).
+const AGENT_STATE_COMMAND_SIGNATURE = new RegExp(
+  `\\/(?:${STUDIO_HOME_DIR_PATTERN}|\\.multicode)\\/hooks\\/agent-state\\.mjs(["']) --socket \\1`,
+  'u',
+)
 const LEGACY_AGENT_STATE_HOOK_TAG = 'multicode-agent-state'
 const AGENT_STATE_LAUNCHER_SIGNATURE = launcherCommandPattern('agent-state')
 
@@ -1257,7 +1263,10 @@ export const STATUS_LINE_HOOK_SCRIPT_REL = join('.sprintengine', 'hooks', 'statu
 // command's shape too, exactly as buildStatusLineForwarderCommand emits it. The
 // `.multicode` directory (and `_multicode: true` below) is the forwarder from
 // before the app's rename, claimed for the reason the hook entries' is.
-const STATUS_LINE_COMMAND_SIGNATURE = /\/\.(?:sprintengine|multicode)\/hooks\/status-line\.mjs(["']) --socket \1/u
+const STATUS_LINE_COMMAND_SIGNATURE = new RegExp(
+  `\\/(?:${STUDIO_HOME_DIR_PATTERN}|\\.multicode)\\/hooks\\/status-line\\.mjs(["']) --socket \\1`,
+  'u',
+)
 const STATUS_LINE_LAUNCHER_SIGNATURE = launcherCommandPattern('status-line')
 
 export function isStatusLineForwarderCommand(command: unknown): boolean {
