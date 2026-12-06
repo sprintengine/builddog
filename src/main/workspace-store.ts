@@ -165,14 +165,17 @@ const resolved = new Map<string, Resolved>()
 const MAX_RESOLVED = 1024
 
 function resolveStore(root: string): Resolved {
-  // Keyed by the home too, so a test that moves it between cases is answered afresh.
-  const cacheKey = `${studioStoreHome()}\0${root}`
+  const distro = process.platform === 'win32' ? distroOfUncPath(root) : null
+  // Keyed by the home too, so a test that moves it between cases is answered
+  // afresh. A distribution's project is keyed by the name of the app's folder
+  // in its home as well: that name is known only once the distribution's
+  // server has said it, and a store resolved before then must not outlive it.
+  const cacheKey = `${studioStoreHome()}\0${distro ? `${distributionHomeDirName(distro)}\0` : ''}${root}`
   const known = resolved.get(cacheKey)
   if (known) return known
   if (!root.trim() || isMachinePath(root) || !isAbsolute(root)) {
     throw new Error(`A workspace store is kept for a folder on this computer, not for ${JSON.stringify(root)}.`)
   }
-  const distro = process.platform === 'win32' ? distroOfUncPath(root) : null
   let answer: Resolved
   if (distro) {
     answer = resolveWslShare(root, distro)

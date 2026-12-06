@@ -13,6 +13,7 @@ import {
   workspaceStoreRoot,
   workspaceStoresRoot,
 } from './workspace-store'
+import { forgetStudioHomes, noteDistributionHomeDirName } from './studio-home'
 
 const made: string[] = []
 let home = ''
@@ -133,4 +134,25 @@ test('a conversation file in the store is confined to the store; any other to th
   // Another project's store is not this one's to reach.
   const other = workspaceStoreRoot(folder())
   assert.equal(await conversationConfinementRoot(project, join(other, 'conversations', 'x.jsonl')), project)
+})
+
+test("a distribution's store follows the folder name its server reports, even after a resolve made before", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  try {
+    // Forward slashes, so the path reads as absolute wherever the suite runs.
+    const project = '//wsl.localhost/Debian/home/dev/acme'
+    const before = workspaceStoreRoot(project)
+    assert.match(
+      before,
+      /[\\/]home[\\/]dev[\\/]\.sprintengine[\\/]workspaces[\\/]acme-/u,
+      'the old name until the server says',
+    )
+    noteDistributionHomeDirName('Debian', '.builddog')
+    const after = workspaceStoreRoot(project)
+    assert.match(after, /[\\/]home[\\/]dev[\\/]\.builddog[\\/]workspaces[\\/]acme-/u)
+  } finally {
+    if (platform) Object.defineProperty(process, 'platform', platform)
+    forgetStudioHomes()
+  }
 })
