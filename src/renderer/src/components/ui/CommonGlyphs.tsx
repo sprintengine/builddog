@@ -2,11 +2,11 @@ import React from 'react'
 
 // Everyday marks on the 16-grid at the ui/ primitives' stroke (1.4), in
 // `currentColor`: find, dismiss, the two notices (info, error), download,
-// filter, link, launch and data. An extension's panel names them through its
-// `icon` props, and the app's own surfaces take them from here rather than
-// drawing their own copies (design-system/glyphs/search.svg, close.svg,
-// info.svg, error.svg, download.svg, filter.svg, link.svg, rocket.svg and
-// database.svg are the framework-neutral samples).
+// filter, link, launch, data and a design preview. An extension's panel names
+// them through its `icon` props, and the app's own surfaces take them from here
+// rather than drawing their own copies (design-system/glyphs/search.svg,
+// close.svg, info.svg, error.svg, download.svg, filter.svg, link.svg,
+// rocket.svg, database.svg and mockup.svg are the framework-neutral samples).
 
 type GlyphProps = { className?: string }
 
@@ -119,6 +119,21 @@ export function DatabaseGlyph({ className }: GlyphProps): React.JSX.Element {
         d="M3.25 4v8c0 .97 2.13 1.75 4.75 1.75s4.75-.78 4.75-1.75V4M3.25 8c0 .97 2.13 1.75 4.75 1.75S12.75 8.97 12.75 8"
         {...STROKE}
       />
+    </svg>
+  )
+}
+
+/**
+ * A design preview: a window holding a layout sketch, a picture beside two
+ * lines. The mark for a mock-up of the work, not for the work itself.
+ */
+export function MockupGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5" {...STROKE} />
+      <path d="M2.25 5.5h11.5" {...STROKE} />
+      <rect x="4.5" y="7.75" width="3" height="3.25" rx="0.5" {...STROKE} strokeWidth={1.2} />
+      <path d="M9.5 8.25h2M9.5 10.5h2" {...STROKE} />
     </svg>
   )
 }

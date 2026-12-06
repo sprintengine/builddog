@@ -1,7 +1,7 @@
 # Glyphs
 
 The product's icon language: one concept per glyph, drawn in `currentColor`
-line work, sized only by the `--sem-icon-size-*` ramp. The eighty-four SVGs in
+line work, sized only by the `--sem-icon-size-*` ramp. The one hundred and ten SVGs in
 `glyphs/` (close, search, spinner, git-branch, remote-machine,
 schedule, wsl-machine,
 the four `device-*` marks, the six `machine-*` kinds, the composer's six —
@@ -17,8 +17,9 @@ the diff tour's four — tour, play, pause, step-list — and the copy
 affordance's pair — copy, and the check it confirms with — and the code
 block's three — wrap-lines, terminal-prompt, view-source — the chat's ten tool-step
 marks, `tool-*`, the quote mark — quote — open-in-window, and the
-everyday marks' seven — info, error, download, filter, link, rocket,
-database) are
+everyday marks' eight — info, error, download, filter, link, rocket,
+database, mockup — the lifecycle's ten, `lifecycle-*`, and the runtimes'
+nine, `cli-*`) are
 the framework-neutral assets; the shipped vocabulary lives in React —
 `src/renderer/src/components/AppIcons.tsx` and the `ui/` glyph primitives
 beside it. This entry documents that vocabulary so a consumer can pick, size,
@@ -283,6 +284,15 @@ Held states (`blocked`, `paused`) are neutral ink, never the accent — the
 accent means _startable or live right now_, and never `--tone-error` —
 waiting is calm, not a defect.
 
+Each state has a framework-neutral asset, `glyphs/lifecycle-<state>.svg` with
+the state in kebab case (`lifecycle-in-progress.svg`, `lifecycle-needs-input.svg`),
+drawn exactly as the primitive draws it. The assets are one ink,
+`currentColor`: the consumer inks them, in the lifecycle tone or, where a
+board's lane names its stage, in the lane's quiet `text.subtle`. The one
+drawing that differs is `done`: the primitive knocks its check out in
+`bg.app`, which an asset cannot know, so the asset cuts the check out of the
+disc with a mask and reads on any ground.
+
 ### Pull request (16-grid — `ui/PullRequestGlyph.tsx`)
 
 _Where did this work go_ — the state of a pull request, in the three marks
@@ -340,6 +350,15 @@ marks (`zai`, `grok`, `kimi`, `cursor`, `muse` — placeholders until official
 brand SVGs are bundled; both Kimi runtimes share one mark so they read as one
 provider), with `terminal` as the fallback. Tile marks keep the 24-grid
 discipline: 1.7 frame, 1.9 letterform.
+
+The bare marks are published as `glyphs/cli-<kind>.svg`, one per kind
+(`cli-claude-code.svg` … `cli-terminal.svg`), lifted from the component's
+drawings without the badge or plate a surface may set them on. They keep
+their own grids (the vendor marks their vendors' view boxes, the tiles the
+24-grid) and their colour rule: `cli-claude-code.svg` is the one asset with a
+hex fill of its own, the vendor's (principles.md → "Identity colour"), and
+every other mark is `currentColor`. A mark names a runtime; the model the
+runtime drives is words beside it or in its tooltip, never a second mark.
 
 ### File type (16-grid — `ui/FileTypeGlyph.tsx`)
 
@@ -495,6 +514,7 @@ drawn at), `currentColor`.
 | `LinkGlyph`     | `glyphs/link.svg`     | Two chain links joined on the diagonal. Not the open-external arrow, which leaves; this one joins                     |
 | `RocketGlyph`   | `glyphs/rocket.svg`   | A rocket climbing to the top right, two fins and a short flame: launch, ship                                          |
 | `DatabaseGlyph` | `glyphs/database.svg` | A drum of three disks: stored data                                                                                    |
+| `MockupGlyph`   | `glyphs/mockup.svg`   | A window holding a layout sketch, a picture beside two lines: a design preview of the work. Not `open-in-window`, which leaves for a window; not `link`, which joins |
 
 ### Code block actions (16-grid — `ui/CodeBlockGlyphs.tsx`)
 

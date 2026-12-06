@@ -85,6 +85,7 @@ export { OpenInWindowGlyph } from './OpenInWindowGlyph'
 export {
   CloseGlyph,
   DatabaseGlyph,
+  MockupGlyph,
   DownloadGlyph,
   ErrorGlyph,
   FilterGlyph,
