@@ -140,8 +140,20 @@ test('a paired connection that drives the chat publishes a linked server and get
   const started = await serve({ localServers: localServers(), tailnet: share.domain })
   const paired = await client(started.path, pairFakeClient(started.auth, 'mac', ['conversation:operate']))
   const answer = await paired.request('localServers.share', { conversation: CONVERSATION, id: 'srv-1' })
-  assert.deepEqual(answer.result, { url: 'https://mac-mini.example.ts.net:8444/', shared: true })
+  assert.deepEqual(answer.result, { url: 'https://mac-mini.example.ts.net:8444/', shared: true, localPort: 5173 })
   assert.deepEqual(share.shared, [5173])
+  // Audited as a change: who asked, for which chat, which server, and the port it published.
+  const audited = started.audit.filter((entry) => entry.tool === 'localServers.share')
+  assert.deepEqual(
+    audited.map(({ workspaceId, agentId, serverId, localPort, ok }) => ({
+      workspaceId,
+      agentId,
+      serverId,
+      localPort,
+      ok,
+    })),
+    [{ ...CONVERSATION, serverId: 'srv-1', localPort: 5173, ok: true }],
+  )
 })
 
 test('a port that is already shared is answered with its link and not shared again', async () => {
@@ -149,7 +161,7 @@ test('a port that is already shared is answered with its link and not shared aga
   const started = await serve({ localServers: localServers(), tailnet: share.domain })
   const owner = await client(started.path, OWNER_TOKEN)
   const answer = await owner.request('localServers.share', { conversation: CONVERSATION, id: 'srv-shared' })
-  assert.deepEqual(answer.result, { url: 'https://mac-mini.example.ts.net:8443/', shared: false })
+  assert.deepEqual(answer.result, { url: 'https://mac-mini.example.ts.net:8443/', shared: false, localPort: 6006 })
   assert.deepEqual(share.shared, [])
 })
 
@@ -185,6 +197,17 @@ test('a paired connection that only reads the chat is refused', async () => {
   const refused = await reader.request('localServers.share', { conversation: CONVERSATION, id: 'srv-1' })
   assert.equal(refused.error?.code, 'scope_required')
   assert.deepEqual(share.shared, [])
+  // A refusal is audited too, with the chat and the server it named, and no port.
+  const audited = started.audit.find((entry) => entry.tool === 'localServers.share')
+  assert.deepEqual(
+    audited && {
+      workspaceId: audited.workspaceId,
+      serverId: audited.serverId,
+      localPort: audited.localPort,
+      code: audited.code,
+    },
+    { workspaceId: 'ws-1', serverId: 'srv-1', localPort: undefined, code: 'scope_required' },
+  )
 })
 
 test('when Tailscale cannot publish, its own words come back', async () => {

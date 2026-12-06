@@ -7,8 +7,10 @@
 - Capability `local-server-share` and the method `localServers.share`
   (`conversation:operate`), which publishes a server that one of the
   BuildDog's chats linked, and that listens on that machine's loopback only,
-  on the tailnet through Tailscale Serve, and answers its https link. A port
-  already shared is answered with its link and not shared again. It names
+  on the tailnet through Tailscale Serve, and answers its https link and the
+  loopback port it publishes (`localPort`). A port already shared is answered
+  with its link and not shared again. It takes no command id, because a retry
+  changes nothing more. It names
   the server by its chat and id, never by a port, and it is the one
   `localServers.*` method that a paired device reaches. `tailnet.share` is
   unchanged and stays with BuildDog's own desktop windows. A BuildDog from

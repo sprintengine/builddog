@@ -141,8 +141,9 @@ export type StudioLocalServersMethodMap = {
   /** Forget the link (and stop the Studio's own run of it, if any). `removed` is false when there was none. */
   'localServers.remove': { params: { conversation: StudioLocalServerOwner; id: string }; result: { removed: boolean } }
   /**
-   * Publish the server on the tailnet and answer its https link; a port this
-   * machine already shares is answered with its link, and `shared` is false.
+   * Publish the server on the tailnet and answer its https link and the
+   * loopback port it publishes; a port this machine already shares is
+   * answered with its link, and `shared` is false.
    * Refused as `not_found` when the conversation has no server with that id,
    * `invalid_params` when the server's address is not this machine's
    * loopback (it is reached without a share), and `unavailable`, with
@@ -150,7 +151,7 @@ export type StudioLocalServersMethodMap = {
    */
   'localServers.share': {
     params: { conversation: StudioLocalServerOwner; id: string }
-    result: { url: string; shared: boolean }
+    result: { url: string; shared: boolean; localPort: number }
     errors: 'not_found'
   }
 }
@@ -230,7 +231,10 @@ const operate: StudioMethodDefinition<OneServer> = {
 }
 
 // Publishing a linked server on the tailnet: driving the chat's work, so the
-// chat's operate scope, and no owner rule (see the header).
+// chat's operate scope, and no owner rule (see the header). Audited as a
+// change, with the chat, the server and the port it published. It takes no
+// command id: sharing is idempotent, since a retry finds the port shared and
+// answers the same link, so a repeat changes nothing more.
 const share: StudioMethodDefinition<StudioLocalServersMethodMap['localServers.share']> = {
   scope: 'conversation:operate',
   mutation: true,

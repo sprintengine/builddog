@@ -45,10 +45,10 @@ export async function shareLinkedLocalServer(
 
   const status = await domains.tailnet.shares()
   const existing = status.shares.find((share) => share.localPort === server.port)
-  if (existing) return { ok: true, url: existing.url, shared: false }
+  if (existing) return { ok: true, url: existing.url, shared: false, localPort: server.port }
 
   const shared = await domains.tailnet.share(server.port)
   if (!shared.ok) return { ok: false, code: 'unavailable', message: shared.message }
   if (!shared.share) return { ok: false, code: 'unavailable', message: copy.server.localServerShare.noLink }
-  return { ok: true, url: shared.share.url, shared: true }
+  return { ok: true, url: shared.share.url, shared: true, localPort: server.port }
 }
