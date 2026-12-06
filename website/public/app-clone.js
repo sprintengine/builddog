@@ -15,6 +15,12 @@ const CHATS = [
   { id: 'alerts', project: 'skyhold', hue: 40, title: 'Push alerts when a build fails', agent: 'claude', branch: 'agent/build-alerts', add: 96, del: 3, state: 'unread', seat: '1h' },
   { id: 'trails', project: 'orbit', hue: 190, title: 'Ring-buffer orbit trails', agent: 'claude', branch: 'agent/orbit-trails', pr: 'merged', seat: '3h', idle: true },
   { id: 'octree', project: 'orbit', hue: 190, title: 'Flat Morton-ordered octree', agent: 'claude', branch: 'agent/flat-octree', pr: 'merged', seat: '5h', idle: true },
+  // The rows below show when the window is stretched tall, on wide screens.
+  { id: 'keys', project: 'atlas', hue: 250, title: 'Keyboard navigation in the star list', agent: 'claude', branch: 'agent/star-keys', pr: 'merged', seat: '1d', idle: true },
+  { id: 'saves', project: 'skyhold', hue: 40, title: 'Save files survive a crash', agent: 'claude', branch: 'agent/safe-saves', pr: 'merged', seat: '1d', idle: true },
+  { id: 'drift', project: 'orbit', hue: 190, title: 'Energy-drift test flakes on CI', agent: 'claude', branch: 'agent/drift-flake', pr: 'merged', seat: '2d', idle: true },
+  { id: 'menu', project: 'skyhold', hue: 40, title: 'Localise the main menu', agent: 'claude', branch: 'agent/menu-l10n', pr: 'merged', seat: '3d', idle: true },
+  { id: 'prefetch', project: 'atlas', hue: 250, title: 'Prefetch the catalogue pages', agent: 'claude', branch: 'agent/prefetch', pr: 'merged', seat: '4d', idle: true },
 ]
 
 function railHtml() {

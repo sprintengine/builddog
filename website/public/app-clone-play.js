@@ -19,16 +19,20 @@ function fitClone() {
   if (phone) phone.hidden = !wide
   if (!wide) {
     const s = Math.min((w - pad * 2) / 960, (h - pad * 2) / 1000)
+    win.style.height = ''
     win.style.transform = `translate(${(w - 960 * s) / 2}px, ${(h - 1000 * s) / 2}px) scale(${s})`
     return
   }
-  // The window sits up at the left and the phone stands at the bottom right,
-  // overlapping only the window's lower corner.
-  const ph = Math.min(h * 0.68, 620)
-  const ps = ph / 844
-  const s = Math.min((w - pad * 2 - 390 * ps * 0.4) / 960, (h - pad * 2) / 1000)
+  // The phone stands at the bottom right. The window takes the width that is
+  // left, less a strip that the phone overlaps at its lower-right edge, and
+  // grows taller so that it fills the card's height, as a window someone has
+  // stretched would. The composer's field stays clear of the phone.
+  const ph = Math.min(h * 0.6, 560)
+  const pw = 390 * (ph / 844)
+  const s = (w - pad * 2 - pw * 0.55) / 960
+  win.style.height = `${Math.max(1000, (h - pad * 2) / s)}px`
   win.style.transform = `translate(${pad}px, ${pad}px) scale(${s})`
-  phone.style.transform = `translate(${w - pad - 390 * ps}px, ${h - pad - ph}px) scale(${ps})`
+  phone.style.transform = `translate(${w - pad - pw}px, ${h - pad - ph}px) scale(${ph / 844})`
 }
 // The feeds follow their newest line, as a chat scrolled to its end does.
 const follow = () => $$('.ac-follow, .ac-term-screen').forEach((el) => { el.scrollTop = el.scrollHeight })
