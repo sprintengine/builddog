@@ -382,7 +382,8 @@ a turn whose preset names a session mode that the agent does not offer. Its chil
 chat, and is refused at the handshake when it reports a version older than
 1.5.1. Signed out, it answers every request "Authentication required", and the
 chat offers its sign-in, `agy acp --login`, in a terminal. BuildDog reads none
-of its credentials and calls no Google service itself.
+of its credentials and calls no Google service itself. Container workspaces do not
+run Antigravity yet, because their image does not install agy.
 
 Claude's Auto is its own classifier mode, `auto`, as Grok's is, Cursor's its
 auto-review and Codex's its auto-review (owner ruling 2026-10-01): someone who
