@@ -90,7 +90,12 @@ test('a chat started without a project before the move still has its history aft
       return { root, path: workspaceStorePath(root, 'conversations', 'chat-1', 'agent.jsonl') }
     }
     const before = logIn('.sprintengine')
-    await logs.append(before.path, before.root, [{ seq: 1, firstSeq: 1, type: 'user_message', turnId: null, body: '{}' }], [])
+    await logs.append(
+      before.path,
+      before.root,
+      [{ seq: 1, firstSeq: 1, type: 'user_message', turnId: null, body: '{}' }],
+      [],
+    )
 
     settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
     assert.ok(lstatSync(join(m.home, '.sprintengine')).isSymbolicLink())
@@ -138,7 +143,7 @@ test('with both folders present the new ones are used, the old ones are kept, an
   assert.ok(lines.every((line) => line.warning))
 })
 
-test("a home folder that something else made first is joined with the old one, not used alone", () => {
+test('a home folder that something else made first is joined with the old one, not used alone', () => {
   const m = machine()
   fill(join(m.home, '.sprintengine', 'bin'), 'current')
   // The extension template's keygen made the new folder before the app's first start.
