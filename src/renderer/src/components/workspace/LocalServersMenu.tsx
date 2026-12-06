@@ -99,6 +99,24 @@ export function localServerListensOnlyThere(url: string): boolean {
   return listensOnLoopbackOnly(url)
 }
 
+/**
+ * How a chat elsewhere may open its servers on that machine's loopback: by
+ * asking the machine to share them, only where this window may drive the
+ * chat and the machine offers the share; a machine that lets this window
+ * drive the chat but does not offer it runs a BuildDog too old to be asked.
+ * A read-only pairing, or a machine not connected, gets neither: the server
+ * opens only there.
+ */
+export function localServerShareOf<Share>(input: {
+  operate: boolean
+  hostLocalServerShare: boolean
+  share: Share | undefined
+}): { share?: Share; cannotShare?: true } {
+  if (!input.operate) return {}
+  if (!input.hostLocalServerShare) return { cannotShare: true }
+  return input.share ? { share: input.share } : {}
+}
+
 /** What a paired machine's chat gives the menu about its servers. */
 export type LocalServersElsewhere = {
   /** The machine, by the name the rest of the app gives it. */
@@ -137,8 +155,8 @@ export function localServerActions(
     const { elsewhere } = context
     // Shared only where Serve reaches the same server (`isTailnetShareableUrl`):
     // an https or another 127.x address opens only there.
-    const shareable = Boolean(elsewhere.share) && isTailnetShareableUrl(server.url)
-    if (localServerListensOnlyThere(server.url) && (!shareable || elsewhere.cannotShare))
+    const shareable = isTailnetShareableUrl(server.url)
+    if (localServerListensOnlyThere(server.url) && (!shareable || !elsewhere.share || elsewhere.cannotShare))
       actions.push({
         id: 'open',
         label: appCopy.workspace.localServersMenu.open,

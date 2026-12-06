@@ -44,8 +44,14 @@ vi.mock('./pane/browser/openInPane', () => ({
 const { GhostButton } = await import('../ui')
 const { useToastStore } = await import('../../store/toastStore')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
-const { LocalServersMenu, NO_COMMAND_REASON, localServerActions, localServerExitLine, onSharedOrigin } =
-  await import('./LocalServersMenu')
+const {
+  LocalServersMenu,
+  NO_COMMAND_REASON,
+  localServerActions,
+  localServerExitLine,
+  localServerShareOf,
+  onSharedOrigin,
+} = await import('./LocalServersMenu')
 type Elsewhere = import('./LocalServersMenu').LocalServersElsewhere
 
 function server(overrides: Partial<StudioLocalServer> = {}): StudioLocalServer {
@@ -505,4 +511,36 @@ test('the shared link keeps the page the linked address names: only its origin c
   await act(async () => action('open')!.click())
   for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
   expect(calls.pane).toEqual([['ws-1', 'https://mac-mini.example.ts.net:8443/docs?q=1#intro']])
+})
+
+test('only a window that may drive the chat is offered the share; a read-only pairing is told it opens only there', () => {
+  const share = async () => ({ ok: true as const, url: 'https://mac-mini.example.ts.net:8443/', shared: false })
+  expect(localServerShareOf({ operate: true, hostLocalServerShare: true, share })).toEqual({ share })
+  expect(localServerShareOf({ operate: true, hostLocalServerShare: false, share })).toEqual({ cannotShare: true })
+  expect(localServerShareOf({ operate: false, hostLocalServerShare: true, share })).toEqual({})
+  expect(localServerShareOf({ operate: false, hostLocalServerShare: false, share })).toEqual({})
+  const reading = localServerActions(server(), {
+    ...FULL,
+    elsewhere: {
+      machineName: 'mac-mini',
+      ...localServerShareOf({ operate: false, hostLocalServerShare: true, share }),
+    },
+  })
+  expect(reading[0]).toMatchObject({
+    id: 'open',
+    disabled: true,
+    reason: 'It listens on mac-mini only, so it opens there, not here.',
+  })
+  const older = localServerActions(server(), {
+    ...FULL,
+    elsewhere: {
+      machineName: 'mac-mini',
+      ...localServerShareOf({ operate: true, hostLocalServerShare: false, share }),
+    },
+  })
+  expect(older[0]).toMatchObject({
+    id: 'open',
+    disabled: true,
+    reason: 'It listens on mac-mini only. Update BuildDog there to open it here.',
+  })
 })

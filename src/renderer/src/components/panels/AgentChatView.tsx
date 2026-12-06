@@ -168,7 +168,7 @@ import { ContextComposerButton, type ContextBreakdownSource } from './agentChat/
 import { useConversationStripFacts } from './agentChat/conversationStripFacts'
 import { useChatActivityCard } from './agentChat/ChatActivityCard'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
-import type { LocalServersElsewhere } from '../workspace/LocalServersMenu'
+import { localServerShareOf, type LocalServersElsewhere } from '../workspace/LocalServersMenu'
 import { shortMachineName } from '../remote/machineRowModel'
 import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
@@ -4598,24 +4598,23 @@ function ConversationChatBodyAt({
   // name it: the part after the first label is the same for every machine.
   const remoteMachineName = environment.label !== null ? shortMachineName(environment.label) : null
   // A server on that machine's loopback only is opened by having that
-  // machine share it on the tailnet. Its BuildDog is known to be too old to
-  // ask only once it has said what it serves and lets this window drive the
-  // chat; until then a click asks, and says why it could not.
+  // machine share it on the tailnet, which only a window that may drive the
+  // chat can ask (`localServers.share` is `conversation:operate`). A
+  // read-only pairing, or a machine not connected, is told that the server
+  // opens only there. A machine that lets this window drive the chat but does
+  // not offer the share runs a BuildDog too old to be asked.
   const shareLocalServer = transport.shareLocalServer
-  const cannotShareLocalServers = operate && !transport.capabilities.hostLocalServerShare
-  const serversElsewhere = useMemo<LocalServersElsewhere | null>(
-    () =>
-      remoteMachineName === null
-        ? null
-        : {
-            machineName: remoteMachineName,
-            ...(shareLocalServer
-              ? { share: (server: StudioLocalServer) => shareLocalServer({ key: chatKey, serverId: server.id }) }
-              : {}),
-            ...(cannotShareLocalServers ? { cannotShare: true } : {}),
-          },
-    [remoteMachineName, shareLocalServer, cannotShareLocalServers, chatKey],
-  )
+  const { hostLocalServerShare } = transport.capabilities
+  const serversElsewhere = useMemo<LocalServersElsewhere | null>(() => {
+    if (remoteMachineName === null) return null
+    const ask = shareLocalServer
+      ? (server: StudioLocalServer) => shareLocalServer({ key: chatKey, serverId: server.id })
+      : undefined
+    return {
+      machineName: remoteMachineName,
+      ...localServerShareOf({ operate, hostLocalServerShare, share: ask }),
+    }
+  }, [remoteMachineName, shareLocalServer, operate, hostLocalServerShare, chatKey])
   const stripLocalServers = useMemo(
     () =>
       conversationLocalServers.length > 0
