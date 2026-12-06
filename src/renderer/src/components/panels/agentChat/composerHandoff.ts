@@ -7,7 +7,13 @@ import { showToast } from '../../../store/toastStore'
 import { copy } from '../../../../../shared/copy'
 import { mountedChatViewFor, rememberedChatQuotes } from './mountedChatViews'
 import { insertQuoteIntoDraft, type SelectionAnchor, type SelectionCitation } from './quoteSelection'
-import { QUOTE_TOKEN_MAX_CHARS, collectQuotes, nextQuoteNumber, quoteToken } from '../../../../../shared/chat-quotes'
+import {
+  QUOTE_TOKEN_MAX_CHARS,
+  collectQuotes,
+  nextQuoteNumber,
+  pageQuoteAsMarkdown,
+  quoteToken,
+} from '../../../../../shared/chat-quotes'
 import { readSubagentViews, subagentViewOwner } from './subagentViewStack'
 import { readRemoteChats } from './remoteChatRegistry'
 
@@ -99,7 +105,9 @@ function loneQuoteToken(text: string): SelectionCitation | null {
  * is not drawn has its token set into its saved draft, for when it is opened.
  * The token is numbered after every quote that the chat held when it was last
  * drawn (its sent, queued and scheduled messages) and after the draft's own.
- * Answers the agent that took it, or null when the workspace has no chat here.
+ * A chat on a paired machine takes the token only when that machine is known
+ * to read it; otherwise it gets the page quote as a blockquote. Answers the
+ * agent that took it, or null when the workspace has no chat here.
  */
 export function deliverPageQuoteToWorkspaceChat(
   workspaceId: string,
@@ -119,6 +127,15 @@ export function deliverPageQuoteToWorkspaceChat(
   const drafts = composerDraftStore().getState()
   const draft = drafts.read(chat, agentId)
   const remembered = rememberedChatQuotes(workspaceId, agentId)
+  // A machine that does not read a page quote's token would show the agent
+  // its raw address, so a paired chat gets one only when its view has said
+  // that it reads them.
+  if (citation.page && !(remembered ? remembered.browserQuotes : pane === null)) {
+    const markdown = pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page })
+    const next = insertQuoteIntoDraft(draft.text, markdown, draft.text.length)
+    drafts.put(chat, agentId, { ...draft, text: next.text })
+    return agentId
+  }
   const n = Math.max(remembered?.nextNumber ?? 1, nextQuoteNumber([draft.text]))
   const token = quoteToken({ ...citation, n, comment: '' })
   const head = draft.text.replace(/\s+$/u, '')

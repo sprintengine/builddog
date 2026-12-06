@@ -321,3 +321,43 @@ test('a page quote for a chat no longer drawn is numbered after the quotes it ha
   expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe('sent')
   expect(collectQuotes(fixtures.drafts.get('env-here:ws/sent')!.text).map((each) => each.n)).toEqual([4])
 })
+
+test('a paired chat that is not drawn gets a page quote as words unless its machine is known to read the token', async () => {
+  const { publishRemoteChat } = await import('./remoteChatRegistry')
+  const publish = (agentId: string) =>
+    publishRemoteChat('ws', {
+      agentId,
+      key: { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId },
+      machineName: 'mac-mini',
+      hostChanges: true,
+      transport: {} as never,
+      binding: {} as never,
+      subagents: [],
+      subagentTransport: () => ({}) as never,
+    })
+  const drawnOnce = (agentId: string, browserQuotes: boolean) =>
+    registerMountedChatView({
+      workspaceId: 'ws',
+      agentId,
+      isFocused: () => false,
+      toggleModelPicker: () => undefined,
+      quoteMemory: () => ({ nextNumber: 1, browserQuotes }),
+    })()
+  for (const [agentId, drawn, chip] of [
+    ['never-drawn', null, false],
+    ['older', false, false],
+    ['newer', true, true],
+  ] as const) {
+    chat({})
+    const take = publish(agentId)
+    try {
+      if (drawn !== null) drawnOnce(agentId, drawn)
+      expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe(agentId)
+      const text = fixtures.drafts.get(`env-paired:far-workspace/${agentId}`)!.text
+      expect(text.includes('sprintengine-quote:')).toBe(chip)
+      if (!chip) expect(text).toContain('> From a web page:')
+    } finally {
+      take()
+    }
+  }
+})
