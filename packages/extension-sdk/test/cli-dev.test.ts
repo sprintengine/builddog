@@ -184,7 +184,8 @@ beforeAll(async () => {
     socket.on('error', () => undefined)
   })
   await new Promise<void>((resolve) => server.listen(socketPath, resolve))
-  writeFileSync(join(dataDir, 'sprintengine-studio-mcp-info.json'), JSON.stringify({ socketPath }))
+  // The discovery under BuildDog's name; cli-install.test.ts writes only the older name, as an older app does.
+  writeFileSync(join(dataDir, 'builddog-mcp-info.json'), JSON.stringify({ socketPath }))
 })
 
 afterAll(async () => {

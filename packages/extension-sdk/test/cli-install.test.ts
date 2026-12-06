@@ -141,6 +141,7 @@ beforeAll(async () => {
     socket.on('error', () => undefined)
   })
   await new Promise<void>((resolve) => server.listen(socketPath, resolve))
+  // Only the older discovery name, as an app older than BuildDog's name writes; cli-dev.test.ts writes the new one.
   writeFileSync(join(dataDir, 'sprintengine-studio-mcp-info.json'), JSON.stringify({ socketPath }))
 })
 

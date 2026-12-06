@@ -16,7 +16,8 @@ import { join } from 'node:path'
 
 import { CliError } from './cli-output.js'
 
-const INFO_FILENAMES = ['sprintengine-studio-mcp-info.json', 'automation-server-info.json']
+// BuildDog's name first, then the names that an app older than it writes.
+const INFO_FILENAMES = ['builddog-mcp-info.json', 'sprintengine-studio-mcp-info.json', 'automation-server-info.json']
 const PROTOCOL_VERSION = '2025-06-18'
 const CALL_TIMEOUT_MS = 60_000
 
