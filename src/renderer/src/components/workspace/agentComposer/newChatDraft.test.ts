@@ -4,6 +4,7 @@ import {
   clearNewChatDraft,
   mergeDraftConnectors,
   newChatBeginsAnotherDraft,
+  openDoorIsChatDraft,
   newChatDraftHasContent,
   readNewChatDraft,
   rescopeNewChatDraft,
@@ -135,25 +136,28 @@ test('the worktree chip is parked as it was left: off, on, or named', () => {
   resetNewChatDraftsForTests()
 })
 
-test('New chat begins another draft whenever the window’s draft has something in it, door open or not', () => {
+test('New chat begins another draft whenever the window’s draft has something in it, whatever door is open', () => {
   const base = { connector: null, forcedSelection: null, draftHasContent: true }
-  assert.equal(newChatBeginsAnotherDraft({ ...base, open: null }), true, 'pressed from a chat, with a parked draft')
-  assert.equal(newChatBeginsAnotherDraft({ ...base, open: { mode: 'chat' } }), true, 'pressed over the open door')
+  // Pressed from a chat, over the open door, over a door making an extension
+  // or editing a scheduled agent: the parked draft is kept, and a new one begun.
+  assert.equal(newChatBeginsAnotherDraft(base), true, 'a parked draft with something in it')
+  assert.equal(newChatBeginsAnotherDraft({ ...base, draftHasContent: false }), false, 'an empty draft is reused')
+  assert.equal(newChatBeginsAnotherDraft({ ...base, connector: { id: 'linear' } }), false, 'a connector')
   assert.equal(
-    newChatBeginsAnotherDraft({ ...base, open: null, draftHasContent: false }),
-    false,
-    'an empty draft is reused',
-  )
-  assert.equal(newChatBeginsAnotherDraft({ ...base, open: { mode: 'extension' } }), false, 'a door making an extension')
-  assert.equal(
-    newChatBeginsAnotherDraft({ ...base, open: { editingScheduledAgentId: 'agent-1' } }),
-    false,
-    'a door editing a scheduled agent',
-  )
-  assert.equal(newChatBeginsAnotherDraft({ ...base, open: null, connector: { id: 'linear' } }), false, 'a connector')
-  assert.equal(
-    newChatBeginsAnotherDraft({ ...base, open: null, forcedSelection: { kind: 'conversation' } }),
+    newChatBeginsAnotherDraft({ ...base, forcedSelection: { kind: 'conversation' } }),
     false,
     'a forced engine',
+  )
+})
+
+test('a draft begun over an open door takes its project only when that door is a chat draft', () => {
+  assert.equal(openDoorIsChatDraft(null), false, 'pressed from a chat')
+  assert.equal(openDoorIsChatDraft({ mode: 'chat' }), true, 'the open New chat door')
+  assert.equal(openDoorIsChatDraft({ mode: 'extension' }), false, 'a door making an extension')
+  assert.equal(openDoorIsChatDraft({ editingScheduledAgentId: 'agent-1' }), false, 'a door editing a scheduled agent')
+  assert.equal(
+    openDoorIsChatDraft({ editingRemoteScheduledAgent: { id: 'agent-2' } }),
+    false,
+    'a door editing another machine’s scheduled agent',
   )
 })

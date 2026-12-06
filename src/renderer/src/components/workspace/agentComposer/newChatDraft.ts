@@ -387,21 +387,30 @@ export function startAnotherNewChatDraft(key: string): boolean {
 /**
  * Whether New chat keeps the window's draft and begins another, rather than
  * opening on it: whenever that draft has something in it, wherever New chat
- * was pressed from (owner, 2026-12-06). A door that is not a draft (making an
- * extension, editing a scheduled agent) and a New chat that writes into the
- * draft (a connector's, a forced engine's) open as they always did.
+ * was pressed from (owner, 2026-12-06). That includes a door that is not a
+ * draft (making an extension, editing a scheduled agent): the parked draft
+ * behind it is kept, not reopened. Only a New chat that writes into the draft
+ * (a connector's, a forced engine's) opens on it, as it always did.
  */
 export function newChatBeginsAnotherDraft(input: {
-  open: { mode?: string; editingScheduledAgentId?: string | null; editingRemoteScheduledAgent?: unknown } | null
   connector: unknown
   forcedSelection: unknown
   draftHasContent: boolean
 }): boolean {
-  const { open } = input
-  const notADraft =
-    open !== null &&
-    (open.mode === 'extension' || Boolean(open.editingScheduledAgentId) || Boolean(open.editingRemoteScheduledAgent))
-  return !notADraft && !input.connector && !input.forcedSelection && input.draftHasContent
+  return !input.connector && !input.forcedSelection && input.draftHasContent
+}
+
+/**
+ * Whether the open door is itself a chat's draft, whose project a draft begun
+ * over it starts on. A door making an extension or editing a scheduled agent
+ * is not: its folder is that work's, so the new draft scopes as a first open does.
+ */
+export function openDoorIsChatDraft(
+  open: { mode?: string; editingScheduledAgentId?: string | null; editingRemoteScheduledAgent?: unknown } | null,
+): boolean {
+  return (
+    open !== null && open.mode !== 'extension' && !open.editingScheduledAgentId && !open.editingRemoteScheduledAgent
+  )
 }
 
 /** Make a kept draft this window's, the one its New chat door opens on. False when it is gone. */

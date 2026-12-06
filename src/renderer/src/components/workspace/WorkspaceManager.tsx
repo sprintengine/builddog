@@ -209,6 +209,7 @@ import {
   currentNewChatDraftId,
   deleteNewChatDraft,
   newChatBeginsAnotherDraft,
+  openDoorIsChatDraft,
   newChatDraftHasContent,
   readNewChatDraft,
   rescopeNewChatDraft,
@@ -3166,9 +3167,10 @@ export default function WorkspaceManager() {
   // it, and the door opens on an empty one. Several drafts can be under way
   // at once. Back and a Drafts row are the ways back to a kept draft, and
   // they go through `showNewChatPanel`, which reopens rather than begins.
-  // A door making an extension or editing a scheduled agent is not a draft,
-  // and a connector's or a forced engine's New chat writes into the window's
-  // draft, so those open as they always did.
+  // Over a door making an extension or editing a scheduled agent, the parked
+  // draft behind it is kept too, and the new draft does not take that door's
+  // folder, which is that work's. A connector's or a forced engine's New chat
+  // writes into the window's draft, so those open on it as they always did.
   const newChatPanelStateRef = useRef(newChatPanelState)
   newChatPanelStateRef.current = newChatPanelState
   const openNewChatPanel = useCallback(
@@ -3180,7 +3182,6 @@ export default function WorkspaceManager() {
       const open = newChatPanelStateRef.current
       if (
         newChatBeginsAnotherDraft({
-          open,
           connector,
           forcedSelection,
           draftHasContent: newChatDraftHasContent(readNewChatDraft(workspaceWindowId)),
@@ -3188,9 +3189,12 @@ export default function WorkspaceManager() {
         startAnotherNewChatDraft(workspaceWindowId)
       ) {
         setNewChatDraftGeneration((generation) => generation + 1)
-        // Pressed over an open door, the new draft starts on the project the
-        // kept one was on. Pressed from a chat, it scopes as a first open does.
-        showNewChatPanel(folderPath !== undefined ? folderPath : open?.folderPath)
+        // Pressed over an open chat draft, the new draft starts on the project
+        // the kept one was on. Pressed from a chat or over any other door, it
+        // scopes as a first open does.
+        showNewChatPanel(
+          folderPath !== undefined ? folderPath : openDoorIsChatDraft(open) ? open?.folderPath : undefined,
+        )
         return
       }
       showNewChatPanel(folderPath, connector, forcedSelection)
