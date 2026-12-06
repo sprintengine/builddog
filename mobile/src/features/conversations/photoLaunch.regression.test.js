@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 
-// Starting a chat with pictures from New. The session a picture uploads to
+// Starting a chat with pictures from New. The chat a picture is uploaded for
 // exists only once `conversation.create` has made it, so New starts the chat
 // bare, uploads each picture, and only then hands the words and the upload
 // ids to the chat. Every failure must leave the words and every picture in
@@ -40,8 +40,8 @@ function desktop({ create = started, failUploads = new Set() } = {}) {
         calls.create += 1;
         return create;
       },
-      async upload(sessionId, image) {
-        calls.uploads.push([sessionId, image.name]);
+      async upload(image) {
+        calls.uploads.push(image.name);
         if (failUploads.has(image.name)) throw new Error("The picture is over the desktop's 5 MB limit.");
         return `upload-${image.name}`;
       },
@@ -49,15 +49,12 @@ function desktop({ create = started, failUploads = new Set() } = {}) {
   };
 }
 
-test("a launch with pictures starts the chat once, uploads each picture to its session, and hands over the ids in order", async () => {
+test("a launch with pictures starts the chat once, uploads each picture for it, and hands over the ids in order", async () => {
   const { calls, steps } = desktop();
   const result = await launchWithPhotos({ target, images: [photo(1), photo(2)], progress: null }, steps);
   assert.equal(result.ok, true);
   assert.equal(calls.create, 1);
-  assert.deepEqual(calls.uploads, [
-    ["session-1", "photo-1.jpg"],
-    ["session-1", "photo-2.jpg"],
-  ]);
+  assert.deepEqual(calls.uploads, ["photo-1.jpg", "photo-2.jpg"]);
   assert.deepEqual(result.uploads, [
     { id: "upload-photo-1.jpg", name: "photo-1.jpg" },
     { id: "upload-photo-2.jpg", name: "photo-2.jpg" },
@@ -106,7 +103,7 @@ test("a picture that fails to upload keeps the chat it started, and the retry us
   const retried = await launchWithPhotos({ target, images: [photo(1), photo(2)], progress: failed.progress }, second.steps);
   assert.equal(retried.ok, true);
   assert.equal(second.calls.create, 0, "a retry must not start a second chat beside the first");
-  assert.deepEqual(second.calls.uploads, [["session-1", "photo-2.jpg"]], "a picture that already uploaded is not sent twice");
+  assert.deepEqual(second.calls.uploads, ["photo-2.jpg"], "a picture that already uploaded is not sent twice");
   assert.equal(retried.conversation.agentId, "agent-1");
   assert.deepEqual(
     retried.uploads.map((upload) => upload.id),
@@ -141,13 +138,20 @@ test("progress from another project or machine is not resumed: that chat is some
   assert.equal(elsewhere.calls.create, 1);
 });
 
-test("a started chat with no session to upload to says so rather than sending the words without their pictures", async () => {
-  const { calls, steps } = desktop({ create: { ok: true, conversation: { ...started.conversation, sessionId: "" } } });
-  const result = await launchWithPhotos({ target, images: [photo(1)], progress: null }, steps);
-  assert.equal(result.ok, false);
-  assert.equal(result.started, true);
-  assert.deepEqual(calls.uploads, []);
-  assert.match(result.message, /under Chats/);
+test("a started chat whose session has already ended still takes its pictures, and its first send resumes it", async () => {
+  // A create retried after a dropped connection answers the chat it made, with
+  // no session when that chat has rested since. Uploads are made for the chat,
+  // not a session, so the pictures still go up and are handed over.
+  for (const sessionId of ["", null]) {
+    const { calls, steps } = desktop({ create: { ok: true, conversation: { ...started.conversation, sessionId } } });
+    const result = await launchWithPhotos({ target, images: [photo(1), photo(2)], progress: null }, steps);
+    assert.equal(result.ok, true);
+    assert.deepEqual(calls.uploads, ["photo-1.jpg", "photo-2.jpg"]);
+    assert.deepEqual(
+      result.uploads.map((upload) => upload.id),
+      ["upload-photo-1.jpg", "upload-photo-2.jpg"],
+    );
+  }
 });
 
 test("the chat sends New's opening only while the box still holds it as New left it", () => {

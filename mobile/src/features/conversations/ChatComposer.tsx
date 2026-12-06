@@ -65,7 +65,8 @@ type ComposerInput = {
  * desktop's New chat composer): one box, rounder than a card, holding the
  * words, the pictures they carry, and on the same ground with no rule between
  * them the controls. Left to right: the "+" (pictures, where the chat takes
- * them), a tag for each choice that is not the default, New's model picker
+ * them), an open chat's MCP and Skills buttons, a tag for each choice that is
+ * not the default, New's model picker
  * (the access lives in its sheet, as the desktop's engine picker keeps it; an
  * open chat's model is on its page), the microphone, and a small round send in the accent, or stop while a reply
  * runs. Every control but the send is ghost. While a reply runs and words
@@ -90,6 +91,7 @@ export function ChatComposer({
   quotes,
   options,
   tags,
+  tools,
   picker,
   dictation,
   action,
@@ -123,6 +125,11 @@ export function ChatComposer({
     knowledge?: PhoneKnowledgeBase | null;
   } | null;
   tags?: ReactNode;
+  /**
+   * What the chat can use, beside the "+": the MCP and Skills buttons
+   * (`ChatToolButtons.tsx`), as on the desktop's composer.
+   */
+  tools?: ReactNode;
   /** The CLI's mark and the model. `onPress` absent: read-only, no chevron. */
   picker?: {
     cli: string | null;
@@ -230,27 +237,32 @@ export function ChatComposer({
         ) : null}
 
         <View style={styles.controls}>
-          {(rows.length || options?.thisChat || options?.knowledge) && options ? (
-            <Pressable
-              accessibilityLabel={
-                options.busy
-                  ? copy.phone.conversations.chatComposer.addingAPicture
-                  : options.thisChat || options.knowledge
-                    ? copy.workspace.agentComposer.composerPlusMenu.options
-                    : composerOptionsLabel(rows)
-              }
-              accessibilityRole="button"
-              accessibilityState={{ disabled: options.disabled }}
-              disabled={options.disabled}
-              hitSlop={touchSlop(CONTROL_SIZE, CONTROL_SIZE)}
-              onPress={() => setOptionsOpen(true)}
-              style={({ pressed }) => [styles.round, pressed ? styles.pressed : null]}
-            >
-              <PlusIcon size={iconSize.sm} tone="textMuted" />
-            </Pressable>
-          ) : null}
-          {tags}
-          <View style={styles.grow} />
+          {/* The "+", the MCP and Skills buttons and the tags take what the
+            controls at the end leave, and wrap onto a second line rather
+            than pushing the send off a narrow phone. */}
+          <View style={styles.leading}>
+            {(rows.length || options?.thisChat || options?.knowledge) && options ? (
+              <Pressable
+                accessibilityLabel={
+                  options.busy
+                    ? copy.phone.conversations.chatComposer.addingAPicture
+                    : options.thisChat || options.knowledge
+                      ? copy.workspace.agentComposer.composerPlusMenu.options
+                      : composerOptionsLabel(rows)
+                }
+                accessibilityRole="button"
+                accessibilityState={{ disabled: options.disabled }}
+                disabled={options.disabled}
+                hitSlop={touchSlop(CONTROL_SIZE, CONTROL_SIZE)}
+                onPress={() => setOptionsOpen(true)}
+                style={({ pressed }) => [styles.round, pressed ? styles.pressed : null]}
+              >
+                <PlusIcon size={iconSize.sm} tone="textMuted" />
+              </Pressable>
+            ) : null}
+            {tools}
+            {tags}
+          </View>
           {picker ? (
             <Pressable
               accessibilityLabel={picker.accessibilityLabel}
@@ -514,6 +526,17 @@ const createStyles = ({ colors }: Theme) =>
       minWidth: 0,
     },
     grow: { flex: 1 },
+    // Grows into the room the controls at the end leave, and shrinks and
+    // wraps before they would be pushed off the box.
+    leading: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: space["2xs"],
+      flexGrow: 1,
+      flexShrink: 1,
+      minWidth: CONTROL_SIZE,
+    },
     // Ghost: no edge and no ground until pressed. The send is the one fill.
     round: {
       width: CONTROL_SIZE,
