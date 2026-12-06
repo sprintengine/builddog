@@ -80,6 +80,11 @@ export type ChatCapabilities = {
   resumeInTerminal: boolean
   /** The chat's server pages its transcript out for an export; elsewhere the view exports what it holds. */
   transcriptExport: boolean
+  /**
+   * The chat's server publishes a server the chat linked, one on its own
+   * loopback, on its tailnet, so a window on another machine can open it.
+   */
+  hostLocalServerShare: boolean
 }
 
 /**
@@ -150,5 +155,6 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
     providerSignIn: offers('providers.signIn') && offers('terminal.open'),
     resumeInTerminal: offers('session.terminalHandoff') && offers('terminal.open'),
     transcriptExport: offers('conversation.exportPage'),
+    hostLocalServerShare: offers('localServers.share'),
   }
 }

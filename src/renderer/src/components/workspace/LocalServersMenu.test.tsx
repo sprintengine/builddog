@@ -42,9 +42,11 @@ vi.mock('./pane/browser/openInPane', () => ({
 }))
 
 const { GhostButton } = await import('../ui')
+const { useToastStore } = await import('../../store/toastStore')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 const { LocalServersMenu, NO_COMMAND_REASON, localServerActions, localServerExitLine } =
   await import('./LocalServersMenu')
+type Elsewhere = import('./LocalServersMenu').LocalServersElsewhere
 
 function server(overrides: Partial<StudioLocalServer> = {}): StudioLocalServer {
   return {
@@ -143,6 +145,24 @@ test("a paired machine's server opens from here only where its address reaches h
   ])
 })
 
+test("a paired machine's loopback server opens by having that machine share it, unless its BuildDog is too old", () => {
+  const share = async () => ({ ok: true as const, url: 'https://mac-mini.example.ts.net:8443/', shared: true })
+  const asking = { ...FULL, elsewhere: { machineName: 'mac-mini', share } }
+  const actions = localServerActions(server(), asking)
+  expect(ids(actions)).toEqual(['open', 'open-external', 'copy-link'])
+  expect(actions.some((action) => action.disabled)).toBe(false)
+  expect(ids(localServerActions(server(), { ...asking, canOpenInPane: false }))).toEqual(['open-external', 'copy-link'])
+  const old = localServerActions(server(), {
+    ...FULL,
+    elsewhere: { machineName: 'mac-mini', share, cannotShare: true },
+  })
+  expect(ids(old)).toEqual(['open', 'copy-link'])
+  expect(old[0]).toMatchObject({
+    disabled: true,
+    reason: 'It listens on mac-mini only. Update BuildDog there to open it here.',
+  })
+})
+
 test('how a run ended is said only for a stopped server', () => {
   const exit = { code: 1, at: 2, output: 'Error: port in use' }
   expect(localServerExitLine(server({ state: 'stopped', lastExit: exit }))).toBe('Exited with code 1')
@@ -171,6 +191,7 @@ beforeEach(() => {
   calls.stop.length = 0
   calls.remove.length = 0
   calls.pane.length = 0
+  useToastStore.setState({ toasts: [] })
   window.localStorage.clear()
 })
 
@@ -181,7 +202,7 @@ afterEach(async () => {
   host = null
 })
 
-async function openMenu(servers: StudioLocalServer[], elsewhere?: { machineName: string }): Promise<void> {
+async function openMenu(servers: StudioLocalServer[], elsewhere?: Elsewhere): Promise<void> {
   await act(async () => root?.unmount())
   host?.remove()
   host = document.createElement('div')
@@ -412,4 +433,55 @@ test("pressing another server's row closes the open menu, so only one is ever op
   expect(openMenus()).toEqual(['Storybook menu'])
   await press('srv-1')
   expect(openMenus()).toEqual(['localhost:5173 menu'])
+})
+
+test("Open on a paired machine's loopback server asks that machine to share it, then opens the link it answers", async () => {
+  const asked: StudioLocalServer[] = []
+  const share = async (shared: StudioLocalServer) => {
+    asked.push(shared)
+    return { ok: true as const, url: 'https://mac-mini.example.ts.net:8443/', shared: true }
+  }
+  await openMenu([server({ title: 'Web' })], { machineName: 'mac-mini', share })
+  expect(action('open')?.disabled).toBe(false)
+  await act(async () => action('open')!.click())
+  for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
+  expect(asked.map((one) => one.id)).toEqual(['srv-1'])
+  expect(calls.pane).toEqual([['ws-1', 'https://mac-mini.example.ts.net:8443/']])
+  expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual([
+    'mac-mini now shares Web on your tailnet',
+  ])
+})
+
+test('a port the machine already shared opens without a toast, and Open in browser uses the system browser', async () => {
+  const share = async () => ({ ok: true as const, url: 'https://mac-mini.example.ts.net:8443/', shared: false })
+  await openMenu([server()], { machineName: 'mac-mini', share })
+  await act(async () => action('open-external')!.click())
+  for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
+  expect(api.openExternal).toHaveBeenCalledWith('https://mac-mini.example.ts.net:8443/')
+  expect(calls.pane).toEqual([])
+  expect(useToastStore.getState().toasts).toEqual([])
+})
+
+test('when the machine cannot share it, the click says why in its words and opens nothing', async () => {
+  const share = async () => ({ ok: false as const, message: 'Tailscale is not running on this machine.' })
+  await openMenu([server({ title: 'Web' })], { machineName: 'mac-mini', share })
+  await act(async () => action('open')!.click())
+  for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
+  expect(calls.pane).toEqual([])
+  expect(api.openExternal).not.toHaveBeenCalled()
+  expect(
+    useToastStore.getState().toasts.map((toast) => ({ title: toast.title, description: toast.description })),
+  ).toEqual([
+    { title: 'mac-mini could not share Web on the tailnet', description: 'Tailscale is not running on this machine.' },
+  ])
+})
+
+test('a reason an item is off is a line of text in the menu, not only a tooltip', async () => {
+  const share = async () => ({ ok: true as const, url: 'https://example.ts.net/', shared: false })
+  await openMenu([server()], { machineName: 'mac-mini', share, cannotShare: true })
+  const reason = document.querySelector('[data-local-server-reason="open"]')
+  expect(reason?.textContent).toBe('It listens on mac-mini only. Update BuildDog there to open it here.')
+  expect(action('open')?.getAttribute('aria-describedby')).toBe(reason?.id)
+  await openMenu([server({ state: 'stopped', command: undefined })])
+  expect(document.querySelector('[data-local-server-reason="run"]')?.textContent).toBe(NO_COMMAND_REASON)
 })

@@ -5198,6 +5198,8 @@ export const en = {
       nameTheRemoteChat: 'Select a remote chat.',
       canTStopWatchingPull: (machineName: unknown) =>
         `${machineName} can’t stop watching pull requests from here yet. Update BuildDog there.`,
+      cannotShareItsServers: (machineName: unknown) =>
+        `${machineName} can’t share its servers on the tailnet yet. Update BuildDog there to open them here.`,
       thatIsNotAChange: "This action isn't supported for this chat.",
       canTFromHereYet2: (machineName: unknown, ask: unknown) =>
         `${machineName} can’t ${ask} from here yet. Update BuildDog there.`,
@@ -6817,6 +6819,12 @@ export const en = {
       couldNotAskBeforeRunning: "Couldn't show the confirmation dialog",
       runItAgainFromThe: 'Run this command from the BuildDog window.',
       on: 'On ',
+      updateBuildDogThereToOpen: (machineName: unknown) =>
+        `It listens on ${machineName} only. Update BuildDog there to open it here.`,
+      couldNotShareOnTheTailnet: (machineName: unknown, title: unknown) =>
+        `${machineName} could not share ${title} on the tailnet`,
+      nowSharesOnYourTailnet: (machineName: unknown, title: unknown) =>
+        `${machineName} now shares ${title} on your tailnet`,
     },
     manager: {
       // src/renderer/src/components/workspace/manager/appUpdateToast.ts

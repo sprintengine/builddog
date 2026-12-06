@@ -1,11 +1,11 @@
-import React, { useCallback, useRef, useState, type JSX } from 'react'
+import React, { useCallback, useId, useRef, useState, type JSX } from 'react'
 
 import type { StudioLocalServer, StudioLocalServerState } from '../../../../../packages/studio-protocol/src/public'
-import { isLoopbackUrl } from '../../../../shared/browser'
+import { isLoopbackUrl, listensOnLoopbackOnly } from '../../../../shared/browser'
 import type { TailnetShareStatus } from '../../../../shared/tailnet-share'
 import { clientSupports } from '../../clientCapabilities'
 import { showToast } from '../../store/toastStore'
-import { MenuDivider, MenuFlyoutItem, MenuItem, Popover, Tooltip, roveMenuFocus, type PopoverProps } from '../ui'
+import { MenuDivider, MenuFlyoutItem, MenuItem, Popover, roveMenuFocus, type PopoverProps } from '../ui'
 import { useOptionalConfirmDialog, type ConfirmDialogOptions } from '../ui/ConfirmDialog'
 import { MENU_LIST_CLASS } from '../ui/menuClasses'
 import { openUrlInPane } from './pane/browser/openInPane'
@@ -38,17 +38,25 @@ import { copy as appCopy } from '../../../../shared/copy'
 //                      belongs to the agent's process
 //   Remove             forget the link
 //
-// Rows that cannot apply are left out rather than greyed, with one exception:
-// "Run again" on a stopped server the agent gave no command for stays, off,
-// and says why — that is the one a person reaches for and has to be told
-// about.
+// Rows that cannot apply are left out rather than greyed, with the few
+// exceptions a person reaches for and has to be told about: "Run again" on a
+// stopped server the agent gave no command for, "Share on tailnet" while
+// every port is taken, and "Open" on a paired machine's server that machine
+// cannot share. Each stays, off, with its reason as a line of text under it.
+// A disabled button never shows a tooltip, so a reason only there was never
+// seen.
 //
 // A server a chat on a paired machine linked is that machine's, drawn from
-// what its list says (`elsewhere`): it is opened from here only where its
-// address reaches here (a tailnet name, the machine's own address), and
-// otherwise says it is on that machine, its link still to copy. Nothing that
-// acts on a server (Share, Run again, Stop, Remove) is offered: each would
-// act on this computer's own servers, or its own tailnet.
+// what its list says (`elsewhere`). One whose address reaches here (a tailnet
+// name, the machine's own address) opens directly. One on that machine's
+// loopback only is opened by asking that machine to publish it on the
+// tailnet (`localServers.share`, Tailscale Serve, tailnet-only) and opening
+// the https link it answers; a port it already shares answers its link. When
+// that fails (Tailscale off there, the machine out of reach), the click says
+// why in a toast; when the machine's BuildDog is too old to be asked, the
+// menu says so before any click. Nothing else that acts on a server (Share,
+// Run again, Stop, Remove) is offered: each would act on this computer's own
+// servers, or its own tailnet.
 //
 // One server lists its actions in the menu itself. Several list one row per
 // server, each opening its actions beside it, so the menu stays as tall as
@@ -88,13 +96,22 @@ export const NO_COMMAND_REASON = "The agent didn't say how to start it, so Build
  * another machine is that machine's own.
  */
 export function localServerListensOnlyThere(url: string): boolean {
-  if (isLoopbackUrl(url)) return true
-  try {
-    const host = new URL(url).hostname.toLowerCase()
-    return host.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/u.test(host)
-  } catch {
-    return false
-  }
+  return listensOnLoopbackOnly(url)
+}
+
+/** What a paired machine's chat gives the menu about its servers. */
+export type LocalServersElsewhere = {
+  /** The machine, by the name the rest of the app gives it. */
+  machineName: string
+  /**
+   * Ask that machine to publish a server on its loopback on the tailnet, and
+   * answer the link to open here; absent where the chat cannot ask it.
+   */
+  share?: (
+    server: StudioLocalServer,
+  ) => Promise<{ ok: true; url: string; shared: boolean } | { ok: false; message: string }>
+  /** That machine's BuildDog is known to be too old to be asked. */
+  cannotShare?: boolean
 }
 
 /** Why a paired machine's server on its own loopback does not open here. */
@@ -113,16 +130,19 @@ export function onlyThereReason(machineName: string): string {
  */
 export function localServerActions(
   server: StudioLocalServer,
-  context: { tailnet: TailnetShareStatus | null; canOpenInPane: boolean; elsewhere?: { machineName: string } },
+  context: { tailnet: TailnetShareStatus | null; canOpenInPane: boolean; elsewhere?: LocalServersElsewhere },
 ): LocalServerAction[] {
   const actions: LocalServerAction[] = []
   if (context.elsewhere) {
-    if (localServerListensOnlyThere(server.url))
+    const { elsewhere } = context
+    if (localServerListensOnlyThere(server.url) && (!elsewhere.share || elsewhere.cannotShare))
       actions.push({
         id: 'open',
         label: appCopy.workspace.localServersMenu.open,
         disabled: true,
-        reason: onlyThereReason(context.elsewhere.machineName),
+        reason: elsewhere.share
+          ? appCopy.workspace.localServersMenu.updateBuildDogThereToOpen(elsewhere.machineName)
+          : onlyThereReason(elsewhere.machineName),
       })
     else {
       if (context.canOpenInPane) actions.push({ id: 'open', label: appCopy.workspace.localServersMenu.open })
@@ -255,25 +275,62 @@ async function confirmRun(
   return true
 }
 
+/**
+ * The link to open a paired machine's server by: its own address where that
+ * reaches here, else the https link that machine answers once it has shared
+ * it on the tailnet. Null when it could not, after saying why.
+ */
+async function reachableUrl(server: StudioLocalServer, elsewhere?: LocalServersElsewhere): Promise<string | null> {
+  if (!elsewhere?.share || !localServerListensOnlyThere(server.url)) return server.url
+  const words = appCopy.workspace.localServersMenu
+  let answer: Awaited<ReturnType<NonNullable<LocalServersElsewhere['share']>>>
+  try {
+    answer = await elsewhere.share(server)
+  } catch (error) {
+    answer = { ok: false, message: error instanceof Error ? error.message : String(error) }
+  }
+  if (!answer.ok) {
+    showToast({
+      tone: 'error',
+      title: words.couldNotShareOnTheTailnet(elsewhere.machineName, server.title),
+      description: answer.message,
+    })
+    return null
+  }
+  // Sharing outlives this menu, so a new share is said once.
+  if (answer.shared)
+    showToast({
+      tone: 'good',
+      title: words.nowSharesOnYourTailnet(elsewhere.machineName, server.title),
+      description: answer.url,
+    })
+  return answer.url
+}
+
 async function runAction(
   action: LocalServerActionId,
   server: StudioLocalServer,
   workspaceId: string,
   tailnet: TailnetShareStatus | null,
   ask: (options: ConfirmDialogOptions) => Promise<boolean>,
+  elsewhere?: LocalServersElsewhere,
 ): Promise<void> {
   // Run, stop and remove name the conversation that linked the server, which
   // the server itself says: a sidebar row's servers can be several agents'.
   const owner = { workspaceId, agentId: server.agentId }
   switch (action) {
-    case 'open':
+    case 'open': {
+      const url = await reachableUrl(server, elsewhere)
       // The pane refuses when it cannot take another tab; the system browser
       // still can.
-      if (!openUrlInPane(workspaceId, server.url)) await openExternal(server.url)
+      if (url && !openUrlInPane(workspaceId, url)) await openExternal(url)
       return
-    case 'open-external':
-      await openExternal(server.url)
+    }
+    case 'open-external': {
+      const url = await reachableUrl(server, elsewhere)
+      if (url) await openExternal(url)
       return
+    }
     case 'copy-link':
       await copy(server.url, 'Link copied')
       return
@@ -347,8 +404,8 @@ type MenuProps = {
   renderTrigger: PopoverProps['renderTrigger']
   /** The face is a row: it takes the width it is given. */
   fill?: boolean
-  /** The paired machine the servers run on, for a chat there: read-only, opened from here where they reach. */
-  elsewhere?: { machineName: string }
+  /** The paired machine the servers run on, for a chat there: opened from here, and nothing else acts on them. */
+  elsewhere?: LocalServersElsewhere
 }
 
 export function LocalServersMenu({
@@ -412,7 +469,7 @@ export function LocalServersMenu({
 
   const choose = (action: LocalServerActionId, server: StudioLocalServer) => {
     setOpen(false)
-    void runAction(action, server, workspaceId, tailnet, ask)
+    void runAction(action, server, workspaceId, tailnet, ask, elsewhere)
   }
 
   const context = { tailnet, canOpenInPane, ...(elsewhere ? { elsewhere } : {}) }
@@ -481,6 +538,7 @@ function ServerSection({
   const exit = localServerExitLine(server)
   const output = exit ? server.lastExit?.output.trimEnd() : ''
   const actions = localServerActions(server, context)
+  const reasonId = useId()
   return (
     <>
       <div className="flex min-w-0 flex-col gap-0.5 px-2.5 py-1.5" data-local-server={server.id}>
@@ -534,27 +592,29 @@ function ServerSection({
         </>
       ) : null}
       <MenuDivider />
-      {actions.map((action) => {
-        const item = (
+      {actions.map((action) => (
+        <React.Fragment key={action.id}>
           <MenuItem
-            key={action.id}
             data-local-server-action={action.id}
             disabled={action.disabled}
             variant={action.destructive ? 'danger' : undefined}
-            aria-label={action.reason ? `${action.label} — ${action.reason}` : undefined}
+            aria-describedby={action.reason ? `${reasonId}-${action.id}` : undefined}
             onClick={() => onChoose(action.id, server)}
           >
             {action.label}
           </MenuItem>
-        )
-        return action.reason ? (
-          <Tooltip key={action.id} content={action.reason} layer="menu" multiline wrapperClassName="flex">
-            {item}
-          </Tooltip>
-        ) : (
-          item
-        )
-      })}
+          {action.reason ? (
+            // Said in the menu, not in a tooltip: a disabled item never shows one.
+            <span
+              id={`${reasonId}-${action.id}`}
+              className="block px-2.5 pb-1.5 text-micro text-[color:var(--text-subtle)]"
+              data-local-server-reason={action.id}
+            >
+              {action.reason}
+            </span>
+          ) : null}
+        </React.Fragment>
+      ))}
     </>
   )
 }

@@ -2,6 +2,7 @@ import { StudioError } from '../../../../../../packages/client-runtime/src/publi
 import { negotiateChatCapabilities } from '../../../../../../packages/client-runtime/src/public'
 import {
   STUDIO_COMMAND_METHODS,
+  STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
   type StudioMethodParams,
   type StudioWelcomeFrame,
 } from '../../../../../../packages/studio-protocol/src/public'
@@ -9,7 +10,7 @@ import type { ConversationSendTurnInput } from '../../../../../shared/conversati
 import type { MeshConversationKey } from '../../../../../shared/tailnet-mesh'
 import { randomId } from '../../../../../shared/random-id'
 import { environmentChatSourceFor } from '../../../studio/environmentChats'
-import { pairedTarget, type EnvironmentTarget } from '../../../studio/environmentStudio'
+import { askEnvironment, pairedTarget, type EnvironmentTarget } from '../../../studio/environmentStudio'
 import { changeEnvironmentChat } from '../../../studio/environmentChatRecords'
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from '../../../studio/environmentChatSnapshots'
 import type {
@@ -348,6 +349,23 @@ export function createPairedChatTransport(input: {
         url: asked.url,
       })
       return answer.ok ? { ok: true } : { ok: false, message: answer.message }
+    },
+    // A server the chat linked on that machine's loopback, published on the
+    // tailnet there and opened here by its https link. That machine checks
+    // the server is the chat's; one too old to take it says so in words.
+    shareLocalServer: async ({ serverId }) => {
+      const answer = await askEnvironment(
+        target,
+        STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
+        (machineName) => ({
+          code: 'share_unsupported',
+          message: copy.studio.pairedChats.cannotShareItsServers(machineName),
+        }),
+        (client) => client.request('localServers.share', { conversation: ref, id: serverId }),
+      )
+      return answer.ok
+        ? { ok: true, url: answer.value.url, shared: answer.value.shared }
+        : { ok: false, message: answer.message }
     },
   }
 }

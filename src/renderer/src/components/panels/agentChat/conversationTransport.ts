@@ -180,6 +180,17 @@ export type ConversationTransport = {
    */
   unwatchPullRequest?(input: { key: ConversationKey; url: string }): Promise<ConversationTransportResult>
   /**
+   * Have the machine the chat runs on publish a server the chat linked, one
+   * on that machine's loopback only, on its tailnet, and answer the https
+   * link (`localServers.share` on its Studio). `shared` is false when the
+   * port was shared already. Used where `capabilities.hostLocalServerShare`
+   * is; a Studio that cannot take it, or Tailscale there, says why in words.
+   */
+  shareLocalServer?(input: {
+    key: ConversationKey
+    serverId: string
+  }): Promise<{ ok: true; url: string; shared: boolean } | { ok: false; message: string }>
+  /**
    * Have the server the chat runs on keep a message and send it at `sendAt`
    * (epoch ms), or when `untilLimitReset`'s usage limit resets; answered once
    * it keeps it. Used where `capabilities.hostSchedule` is.

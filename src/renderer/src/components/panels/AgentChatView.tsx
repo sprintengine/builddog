@@ -168,6 +168,7 @@ import { ContextComposerButton, type ContextBreakdownSource } from './agentChat/
 import { useConversationStripFacts } from './agentChat/conversationStripFacts'
 import { useChatActivityCard } from './agentChat/ChatActivityCard'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
+import type { LocalServersElsewhere } from '../workspace/LocalServersMenu'
 import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
 import { type ScheduledMessageView } from './agentChat/scheduledMessages'
@@ -4593,16 +4594,35 @@ function ConversationChatBodyAt({
   // here. Another machine's are labelled with its name.
   const conversationLocalServers = binding.listed?.localServers ?? NO_LOCAL_SERVERS
   const remoteMachineName = environment.label
+  // A server on that machine's loopback only is opened by having that
+  // machine share it on the tailnet. Its BuildDog is known to be too old to
+  // ask only once it has said what it serves and lets this window drive the
+  // chat; until then a click asks, and says why it could not.
+  const shareLocalServer = transport.shareLocalServer
+  const cannotShareLocalServers = operate && !transport.capabilities.hostLocalServerShare
+  const serversElsewhere = useMemo<LocalServersElsewhere | null>(
+    () =>
+      remoteMachineName === null
+        ? null
+        : {
+            machineName: remoteMachineName,
+            ...(shareLocalServer
+              ? { share: (server: StudioLocalServer) => shareLocalServer({ key: chatKey, serverId: server.id }) }
+              : {}),
+            ...(cannotShareLocalServers ? { cannotShare: true } : {}),
+          },
+    [remoteMachineName, shareLocalServer, cannotShareLocalServers, chatKey],
+  )
   const stripLocalServers = useMemo(
     () =>
       conversationLocalServers.length > 0
         ? {
             workspaceId,
             servers: conversationLocalServers,
-            ...(remoteMachineName !== null ? { elsewhere: { machineName: remoteMachineName } } : {}),
+            ...(serversElsewhere ? { elsewhere: serversElsewhere } : {}),
           }
         : null,
-    [conversationLocalServers, remoteMachineName, workspaceId],
+    [conversationLocalServers, serversElsewhere, workspaceId],
   )
   // The subscription limits of the agent this chat runs on, as the chat's
   // server says its agents reported them (`hostUsageLimits`). A chat on WSL
@@ -4740,7 +4760,7 @@ function ConversationChatBodyAt({
       pullRequests: conversationPullRequests,
       ...(unwatch ? { onStopWatchingPullRequest: stopWatchingPullRequest } : {}),
       localServers: conversationLocalServers,
-      ...(remoteMachineName !== null ? { serversElsewhere: { machineName: remoteMachineName } } : {}),
+      ...(serversElsewhere ? { serversElsewhere } : {}),
       scheduled: pillScheduled,
       workflows: projection.workflows,
       ...(openWorkflow ? { onOpenWorkflow: openWorkflow } : {}),
@@ -4763,7 +4783,7 @@ function ConversationChatBodyAt({
       unwatch,
       stopWatchingPullRequest,
       conversationLocalServers,
-      remoteMachineName,
+      serversElsewhere,
       pillScheduled,
     ],
   )
