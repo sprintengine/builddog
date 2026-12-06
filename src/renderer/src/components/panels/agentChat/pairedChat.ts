@@ -239,6 +239,9 @@ export function createPairedChatTransport(input: {
     toolDetail: (detail) => parts.toolDetail(detail),
     readEvent: (read) => parts.readEvent(read),
     turnDiff: (diff) => parts.turnDiff(diff),
+    // A file the chat's agent showed, read and saved on that machine (`fileViews.*`).
+    readFileView: (input) => parts.readFileView(input),
+    writeFileView: (input) => parts.writeFileView(input),
     attachment: (stored) => parts.attachment(stored),
     rewind: (turn) => parts.rewind(turn),
     handoff: (handed) => parts.handoff(handed),
