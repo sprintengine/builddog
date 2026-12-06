@@ -310,6 +310,43 @@ take a quote's token (`conversation-quote-tokens`). With a machine that does
 not, a chat quotes as a blockquote. A passage holding a path of that machine
 carries it as this machine reads it, relative to the chat's folder.
 
+#### Quoting a web page
+
+The browser pane quotes into the chat it sits beside, in the same way. Select
+words on a page and the same **Quote** button appears beside them. Or press the
+element picker in the pane's toolbar and click an element on the page. Either
+way the quote goes into the composer as a chip with the next number, so quotes
+from the page and from the chat build up together, and the comment editor
+opens under the words or the element. The comment is a plain text field, so
+the system's dictation types into it as it does into the composer. Enter saves
+the comment and ⌘Enter sends the message with all of its quotes.
+
+A quote of a page tells the agent which page it is: its title and address.
+For a picked element it also gives the element's tag, a short selector, its
+telling attributes (id, classes, test ids, role, accessible name, href or src),
+the start of its HTML, and the nearest React component's name when the page is
+a development build that says. It gives no source file. The agent finds the
+code by searching for the words and the selector.
+
+```
+[quote 3] from the page "Pricing" at http://localhost:5173/pricing
+> Start your free trial
+Element: button, selector #cta, in the React component TrialButton
+Attributes: id="cta" class="btn primary"
+HTML: <button id="cta" class="btn primary">Start your free trial</button>
+Comment: Make this say "Try it free"
+```
+
+Its chip's **Go to source** opens the page in the pane. With no chat beside
+the pane, a picked element goes to the focused agent terminal's prompt, or to
+the clipboard, as a pick did before, and selected words are copied with their
+page. Right-click the element picker for **Pick an element to copy**, which
+copies the element instead of quoting it. A browser tab in a window of its own
+quotes into the window that holds its chat. A chat on a paired machine takes
+the quote as a chip where that machine reads a page quote's token
+(`conversation-browser-quotes`). With an older machine, the page, the element
+and the words go into the composer as a blockquote instead.
+
 ## Installed CLI providers
 
 Claude and Codex use their native headless interfaces. ACP providers share an

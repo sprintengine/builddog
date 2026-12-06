@@ -1,15 +1,31 @@
 import {
   BROWSER_MAX_OUTER_HTML,
+  BROWSER_SELECTION_MAX_TEXT,
+  type BrowserPageSelection,
   type BrowserPickTheme,
   type BrowserPickedElement,
 } from '../../../../../../shared/browser'
+import {
+  BROWSER_QUOTE_TURN,
+  QUOTE_ELEMENT_ATTRIBUTES_CHARS,
+  QUOTE_ELEMENT_HTML_CHARS,
+} from '../../../../../../shared/chat-quotes'
+import type { SelectionAnchor, SelectionCitation } from '../../../panels/agentChat/quoteSelection'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { focusedAgentTabInLayout } from '../../../../utils/modelRegistry'
 import { bracketedPaste } from '../../../../utils/terminalDrop'
 import { listTerminals, writeTerminal } from '../../../../studio/terminals'
 
-// What an element pick becomes for an agent (browser-pane epic, decision 8):
+// What a pick, or words selected on the page, become for an agent.
+//
+// In a chat they become a quote, as a passage of a reply does: a numbered chip
+// in the composer with a comment, which reaches the agent with the page and,
+// for an element, its selector, attributes and the start of its HTML
+// (`pageQuoteOfElement`, `pageQuoteOfSelection`; shared/chat-quotes.ts sets it
+// out for the agent).
+//
+// Copied, or with no chat to quote into, an element pick is
 // a `<browser_element>` block with the page URL, a stable selector, the React
 // component and source when the page exposes them, the element's HTML and the
 // styles that decide how it looks — parked at the focused agent terminal's
@@ -64,6 +80,8 @@ const MAX_STYLE_VALUE = 200
 const MAX_STYLES = 40
 const MAX_COMPONENTS = 3
 const MAX_COMPONENT_NAME = 80
+const MAX_ATTRIBUTES = 20
+const MAX_ATTRIBUTE_VALUE = 200
 
 // C0/C1 controls (and DEL) are stripped, keeping only tab and newline: the
 // block is delivered as a bracketed paste, and an ESC sequence in an attribute
@@ -105,6 +123,13 @@ export function normalizePickedElement(input: unknown): BrowserPickedElement | n
       if (typeof value === 'string' && /^[a-z-]+$/.test(key)) styles[key] = value.slice(0, MAX_STYLE_VALUE)
     }
   }
+  const attributes: Record<string, string> = {}
+  if (raw.attributes && typeof raw.attributes === 'object') {
+    for (const [key, value] of Object.entries(raw.attributes as Record<string, unknown>).slice(0, MAX_ATTRIBUTES)) {
+      if (typeof value === 'string' && /^[a-z][a-z-]*$/.test(key))
+        attributes[key] = value.replace(CONTROL_CHARS, '').slice(0, MAX_ATTRIBUTE_VALUE)
+    }
+  }
   const components = Array.isArray(raw.components)
     ? raw.components
         .filter((c): c is string => typeof c === 'string')
@@ -121,8 +146,154 @@ export function normalizePickedElement(input: unknown): BrowserPickedElement | n
     rect,
     viewport,
     styles,
+    attributes,
     components,
     source: cappedString(raw.source, 500),
+  }
+}
+
+/** Words selected on a page, as the guest reported them, re-typed and capped; null when they are not that. */
+export function normalizePageSelection(input: unknown): BrowserPageSelection | null {
+  if (!input || typeof input !== 'object') return null
+  const raw = input as Record<string, unknown>
+  const url = cappedString(raw.url, MAX_URL)
+  const text = cappedString(raw.text, BROWSER_SELECTION_MAX_TEXT)?.trim()
+  const box = raw.rect as Record<string, unknown> | undefined
+  const view = raw.viewport as Record<string, unknown> | undefined
+  const finite = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < 1e7
+  if (!url || !text || !box || !view) return null
+  if (![box.left, box.top, box.right, box.bottom, view.width, view.height].every(finite)) return null
+  return {
+    url,
+    title: cappedString(raw.title, MAX_TITLE) ?? '',
+    text,
+    rect: {
+      left: box.left as number,
+      top: box.top as number,
+      right: box.right as number,
+      bottom: box.bottom as number,
+    },
+    viewport: { width: view.width as number, height: view.height as number },
+  }
+}
+
+/**
+ * A box in the guest's viewport, in the host window's coordinates: the guest
+ * is drawn into `frame` (its <webview>'s box on screen, after any device
+ * frame's scale or the miniature's), and `viewport` is the guest's own size
+ * in its CSS px, so the ratio between the two covers every zoom at once.
+ */
+export function guestBoxOnScreen(
+  box: { left: number; top: number; right: number; bottom: number },
+  viewport: { width: number; height: number },
+  frame: { left: number; top: number; width: number; height: number },
+): SelectionAnchor {
+  const scaleX = viewport.width > 0 ? frame.width / viewport.width : 1
+  const scaleY = viewport.height > 0 ? frame.height / viewport.height : scaleX
+  const clampX = (x: number) => Math.max(frame.left, Math.min(frame.left + frame.width, x))
+  const clampY = (y: number) => Math.max(frame.top, Math.min(frame.top + frame.height, y))
+  return {
+    left: clampX(frame.left + box.left * scaleX),
+    right: clampX(frame.left + box.right * scaleX),
+    top: clampY(frame.top + box.top * scaleY),
+    bottom: clampY(frame.top + box.bottom * scaleY),
+  }
+}
+
+/** Words selected on a page, as a quote: the passage and the page it is on. */
+export function pageQuoteOfSelection(selection: BrowserPageSelection): SelectionCitation {
+  const text = selection.text.trim()
+  return {
+    turnId: BROWSER_QUOTE_TURN,
+    quote: text,
+    exact: text.replace(/\s+/gu, ' '),
+    prefix: '',
+    suffix: '',
+    page: { url: selection.url, title: selection.title.trim() },
+  }
+}
+
+// The attributes in the order an agent searches by: the ones a person names
+// an element with first, then where it points.
+const ATTRIBUTE_ORDER = [
+  'id',
+  'data-testid',
+  'data-test-id',
+  'data-test',
+  'data-cy',
+  'data-qa',
+  'class',
+  'name',
+  'type',
+  'role',
+  'aria-label',
+  'title',
+  'alt',
+  'placeholder',
+  'for',
+  'href',
+  'src',
+]
+
+/** An element's attributes as HTML writes them, the telling ones first, held to the cap a quote carries. */
+export function elementAttributesText(attributes: Record<string, string>): string {
+  const keys = [
+    ...ATTRIBUTE_ORDER.filter((key) => key in attributes),
+    ...Object.keys(attributes).filter((key) => !ATTRIBUTE_ORDER.includes(key)),
+  ]
+  let text = ''
+  for (const key of keys) {
+    const value = attributes[key]!.replace(/\s+/gu, ' ').trim()
+    if (!value) continue
+    const pair = `${key}="${value.replace(/"/gu, '&quot;')}"`
+    const next = text ? `${text} ${pair}` : pair
+    if (next.length > QUOTE_ELEMENT_ATTRIBUTES_CHARS) break
+    text = next
+  }
+  return text
+}
+
+/** The start of an element's HTML, whitespace folded, cut with an ellipsis past the cap a quote carries. */
+export function elementHtmlSnippet(outerHtml: string): string {
+  const folded = outerHtml.replace(/\s+/gu, ' ').trim()
+  return folded.length <= QUOTE_ELEMENT_HTML_CHARS ? folded : `${folded.slice(0, QUOTE_ELEMENT_HTML_CHARS - 1)}…`
+}
+
+/**
+ * A picked element, as a quote: its visible words are the passage (else its
+ * accessible name, else its tag), and the page, its selector, tag,
+ * attributes, the start of its HTML and the nearest React component go with
+ * them. Not the source file: React 19 dropped the debug source it came from,
+ * and an agent finds the code by the words and the selector.
+ */
+export function pageQuoteOfElement(picked: BrowserPickedElement): SelectionCitation {
+  const named =
+    picked.text.trim() ||
+    picked.attributes['aria-label'] ||
+    picked.attributes.alt ||
+    picked.attributes.title ||
+    picked.attributes.placeholder ||
+    `<${picked.tagName}>`
+  const passage = named.replace(/\s+/gu, ' ').trim()
+  const component = picked.components[0]
+  return {
+    turnId: BROWSER_QUOTE_TURN,
+    quote: passage,
+    exact: passage,
+    prefix: '',
+    suffix: '',
+    page: {
+      url: picked.url,
+      title: picked.title.trim(),
+      element: {
+        selector: picked.selector,
+        tag: picked.tagName,
+        attributes: elementAttributesText(picked.attributes),
+        html: elementHtmlSnippet(picked.outerHtml),
+        ...(component ? { component } : {}),
+      },
+    },
   }
 }
 

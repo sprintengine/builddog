@@ -1,16 +1,21 @@
 import { ipcRenderer, webFrame } from 'electron'
 import {
+  BROWSER_CLEAR_SELECTION_CHANNEL,
   BROWSER_MAX_OUTER_HTML,
   BROWSER_PICK_CANCELLED_CHANNEL,
   BROWSER_PICK_START_CHANNEL,
   BROWSER_PICK_STOP_CHANNEL,
   BROWSER_PICKED_CHANNEL,
+  BROWSER_SELECTION_CHANNEL,
+  BROWSER_SELECTION_MAX_TEXT,
+  type BrowserPageSelection,
   type BrowserPickTheme,
   type BrowserPickedElement,
 } from '../shared/browser'
 import { readReactContext } from './browser-guest-react'
 
-// The browser guest's preload (browser-pane epic): the element picker. It
+// The browser guest's preload (browser-pane epic): the element picker, and
+// the words selected on the page, which the host offers to quote. It
 // runs sandboxed (no Node) in an isolated world, so the page shares its DOM
 // but none of its objects: `ipcRenderer` and everything else here are out of
 // the page's reach, whatever the page does to its own globals. The one thing
@@ -32,6 +37,29 @@ const STYLE_KEYS = [
   'border-radius',
   'border',
   'opacity',
+] as const
+
+// The attributes that say which element was picked, for the agent that goes
+// looking for it in the code. Not `value` or `style`: a field's value can be
+// what the person typed, and inline styles are noise next to the classes.
+const ATTRIBUTE_KEYS = [
+  'id',
+  'class',
+  'name',
+  'type',
+  'role',
+  'aria-label',
+  'title',
+  'alt',
+  'placeholder',
+  'href',
+  'src',
+  'for',
+  'data-testid',
+  'data-test-id',
+  'data-test',
+  'data-cy',
+  'data-qa',
 ] as const
 
 let overlay: { host: HTMLElement; box: HTMLElement; chip: HTMLElement } | null = null
@@ -84,12 +112,26 @@ function describe(element: Element): Omit<BrowserPickedElement, 'components' | '
     title: document.title,
     selector: selectorFor(element),
     tagName: element.tagName.toLowerCase(),
-    text: (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200),
+    // The words the element shows, not the text of whatever it hides.
+    text: ((element instanceof HTMLElement ? element.innerText : null) ?? element.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200),
     outerHtml: element.outerHTML.slice(0, BROWSER_MAX_OUTER_HTML),
     rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
     viewport: { width: window.innerWidth, height: window.innerHeight },
     styles,
+    attributes: attributesOf(element),
   }
+}
+
+function attributesOf(element: Element): Record<string, string> {
+  const attributes: Record<string, string> = {}
+  for (const key of ATTRIBUTE_KEYS) {
+    const value = element.getAttribute(key)
+    if (value) attributes[key] = value.replace(/\s+/g, ' ').trim().slice(0, 200)
+  }
+  return attributes
 }
 
 const runInPageWorld = (code: string): Promise<unknown> => webFrame.executeJavaScript(code)
@@ -189,12 +231,19 @@ function onKey(event: KeyboardEvent): void {
 }
 
 let listening = false
+// The words selected on the page (below): whether the host has been told of
+// some, whether a press is still extending them, and the frame a report waits on.
+let selectionReported = false
+let pointerDown = false
+let selectionFrame = 0
 
 function start(nextTheme: BrowserPickTheme): void {
   theme = nextTheme
   ensureOverlay()
   if (listening) return
   listening = true
+  // A pick is not a selection: the offer to quote the words goes while the picker is up.
+  forgetSelection()
   document.addEventListener('mousemove', onMove, true)
   document.addEventListener('click', onClick, true)
   document.addEventListener('mousedown', swallow, true)
@@ -214,11 +263,90 @@ function stop(): void {
   document.documentElement.style.cursor = ''
   target = null
   paint(null)
+  // The click that picked is not a selection settling.
+  if (selectionFrame) cancelAnimationFrame(selectionFrame)
+  selectionFrame = 0
 }
+
+// ── Words selected on the page ──────────────────────────────────────────
+// Reported once the selection settles (the pointer is up, or a key moved it),
+// again on the next frame after anything scrolls so the host's Quote button
+// follows the words, and as null once there is none.
+
+function readSelection(): BrowserPageSelection | null {
+  const selection = document.getSelection()
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
+  const text = selection.toString().trim()
+  if (!text) return null
+  const rects = (range: Range) => Array.from(range.getClientRects()).filter((rect) => rect.width > 0 || rect.height > 0)
+  const first = selection.getRangeAt(0)
+  const last = selection.getRangeAt(selection.rangeCount - 1)
+  const top = rects(first)[0] ?? first.getBoundingClientRect()
+  const bottom = rects(last).at(-1) ?? last.getBoundingClientRect()
+  return {
+    url: location.href,
+    title: document.title,
+    text: text.slice(0, BROWSER_SELECTION_MAX_TEXT),
+    rect: { left: top.left, top: top.top, right: bottom.right, bottom: bottom.bottom },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+  }
+}
+
+function reportSelection(): void {
+  selectionFrame = 0
+  if (listening || pointerDown) return
+  const selection = readSelection()
+  if (!selection && !selectionReported) return
+  selectionReported = selection !== null
+  ipcRenderer.sendToHost(BROWSER_SELECTION_CHANNEL, selection)
+}
+
+function scheduleSelection(): void {
+  if (!selectionFrame) selectionFrame = requestAnimationFrame(reportSelection)
+}
+
+function forgetSelection(): void {
+  if (!selectionReported) return
+  selectionReported = false
+  ipcRenderer.sendToHost(BROWSER_SELECTION_CHANNEL, null)
+}
+
+document.addEventListener(
+  'pointerdown',
+  () => {
+    pointerDown = true
+    forgetSelection()
+  },
+  true,
+)
+document.addEventListener(
+  'pointerup',
+  () => {
+    pointerDown = false
+    scheduleSelection()
+  },
+  true,
+)
+document.addEventListener('selectionchange', scheduleSelection)
+document.addEventListener(
+  'scroll',
+  () => {
+    if (selectionReported) scheduleSelection()
+  },
+  true,
+)
+
+ipcRenderer.on(BROWSER_CLEAR_SELECTION_CHANNEL, () => {
+  document.getSelection()?.removeAllRanges()
+  forgetSelection()
+})
 
 ipcRenderer.on(BROWSER_PICK_START_CHANNEL, (_event, nextTheme: BrowserPickTheme) => start(nextTheme))
 ipcRenderer.on(BROWSER_PICK_STOP_CHANNEL, () => stop())
 
 // A navigation tears the picker down with the document; the host learns of
 // it through the tab's own state, so nothing to report here.
-window.addEventListener('pagehide', () => stop())
+window.addEventListener('pagehide', () => {
+  stop()
+  forgetSelection()
+})

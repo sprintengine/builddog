@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+
+import { JSDOM } from 'jsdom'
+import React, { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeAll, test } from 'vitest'
+
+import { BROWSER_PICKED_CHANNEL, BROWSER_SELECTION_CHANNEL } from '../../../../../../shared/browser'
+import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
+import type { SelectionAnchor, SelectionCitation } from '../../../panels/agentChat/quoteSelection'
+
+// The element picker and words selected on a page, in a browser tab beside a
+// chat: a pick becomes a quote in that chat's composer instead of a copy, the
+// picker's right-click menu still copies, and a selection gets the chat's own
+// Quote button.
+
+let dom: JSDOM
+const clipboard: string[] = []
+
+beforeAll(() => {
+  dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost', pretendToBeVisual: true })
+  const anyGlobal = globalThis as unknown as Record<string, unknown>
+  anyGlobal.window = dom.window
+  anyGlobal.document = dom.window.document
+  anyGlobal.navigator = dom.window.navigator
+  anyGlobal.HTMLElement = dom.window.HTMLElement
+  anyGlobal.Element = dom.window.Element
+  anyGlobal.Node = dom.window.Node
+  anyGlobal.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+  anyGlobal.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window)
+  anyGlobal.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window)
+  anyGlobal.IS_REACT_ACT_ENVIRONMENT = true
+  ;(dom.window as unknown as Record<string, unknown>).api = new Proxy(
+    {
+      platform: 'darwin',
+      getWindowZoomFactor: () => 1,
+      browserConfig: async () => ({ partition: 'persist:test', preloadUrl: 'file:///guest.js' }),
+      clipboardWriteText: async (text: string) => {
+        clipboard.push(text)
+      },
+    } as Record<string, unknown>,
+    {
+      get: (target, key: string) =>
+        key in target ? target[key] : key.startsWith('on') ? () => () => {} : () => Promise.resolve(undefined),
+    },
+  )
+})
+
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup()
+  clipboard.length = 0
+})
+
+const PICKED = {
+  url: 'http://localhost:5173/cart',
+  title: 'Cart',
+  selector: '#buy',
+  tagName: 'button',
+  text: 'Buy now',
+  outerHtml: '<button id="buy">Buy now</button>',
+  rect: { x: 10, y: 20, width: 100, height: 30 },
+  viewport: { width: 400, height: 800 },
+  styles: {},
+  attributes: { id: 'buy' },
+  components: ['BuyButton'],
+  source: null,
+}
+
+async function mountTab(): Promise<{
+  root: Root
+  host: HTMLElement
+  cited: { citation: SelectionCitation; anchor: SelectionAnchor | null }[]
+}> {
+  const { useWorkspaceStore } = await import('../../../../store/workspaceStore')
+  const { registerMountedChatView } = await import('../../../panels/agentChat/mountedChatViews')
+  const { BrowserTab } = await import('./BrowserTab')
+  useWorkspaceStore.setState({
+    workspaces: [{ id: 'ws', agents: { agent: { conversation: { providerId: 'claude', modelId: 'x' } } } }] as never,
+  })
+  const cited: { citation: SelectionCitation; anchor: SelectionAnchor | null }[] = []
+  cleanups.push(
+    registerMountedChatView({
+      workspaceId: 'ws',
+      agentId: 'agent',
+      isFocused: () => false,
+      toggleModelPicker: () => undefined,
+      insertPageQuote: (citation, anchor) => cited.push({ citation, anchor }),
+    }),
+  )
+  const host = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(host)
+  const root = createRoot(host)
+  const tab = { id: 'tab-1', kind: 'browser', url: 'http://localhost:5173/cart' } as WorkspacePaneTab
+  await act(async () => {
+    root.render(React.createElement(BrowserTab, { workspaceId: 'ws', tab, active: true }))
+  })
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  const webview = host.querySelector('webview') as unknown as HTMLElement & { send: (...args: unknown[]) => void }
+  webview.send = () => undefined
+  webview.getBoundingClientRect = () =>
+    ({ left: 100, top: 50, width: 200, height: 400, right: 300, bottom: 450 }) as DOMRect
+  cleanups.push(() => {
+    act(() => root.unmount())
+    host.remove()
+  })
+  return { root, host, cited }
+}
+
+async function fromGuest(host: HTMLElement, channel: string, payload: unknown): Promise<void> {
+  const event = new dom.window.Event('ipc-message') as Event & { channel: string; args: unknown[] }
+  event.channel = channel
+  event.args = [payload]
+  await act(async () => {
+    host.querySelector('webview')!.dispatchEvent(event)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+test('a pick becomes a quote in the chat beside the pane, under the element on screen, and nothing is copied', async () => {
+  const { host, cited } = await mountTab()
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Pick an element to quote"]')!.click())
+  await fromGuest(host, BROWSER_PICKED_CHANNEL, PICKED)
+  assert.equal(cited.length, 1)
+  assert.equal(cited[0]!.citation.quote, 'Buy now')
+  assert.equal(cited[0]!.citation.page?.element?.selector, '#buy')
+  assert.equal(cited[0]!.citation.page?.element?.component, 'BuyButton')
+  // The page is drawn at half its size: the element's box, halved, from the guest's corner.
+  assert.deepEqual(cited[0]!.anchor, { left: 105, top: 60, right: 155, bottom: 75 })
+  assert.deepEqual(clipboard, [])
+})
+
+test("the picker's right-click menu still copies the element, and quotes nothing", async () => {
+  const { host, cited } = await mountTab()
+  const picker = host.querySelector<HTMLButtonElement>('[aria-label="Pick an element to quote"]')!
+  await act(async () => {
+    picker.dispatchEvent(
+      new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }),
+    )
+  })
+  const copyItem = Array.from(dom.window.document.querySelectorAll('[role="menuitem"]')).find(
+    (item) => item.textContent === 'Pick an element to copy',
+  ) as HTMLElement
+  assert.ok(copyItem)
+  await act(async () => copyItem.click())
+  await fromGuest(host, BROWSER_PICKED_CHANNEL, PICKED)
+  assert.equal(cited.length, 0)
+  assert.equal(clipboard.length, 1)
+  assert.ok(clipboard[0]!.startsWith('<browser_element url="http://localhost:5173/cart" selector="#buy"'))
+  // The next pick quotes again.
+  await act(async () => picker.click())
+  await fromGuest(host, BROWSER_PICKED_CHANNEL, PICKED)
+  assert.equal(cited.length, 1)
+})
+
+test("words selected on the page get the chat's Quote button, which quotes them with their page", async () => {
+  const { host, cited } = await mountTab()
+  await fromGuest(host, BROWSER_SELECTION_CHANNEL, {
+    url: 'http://localhost:5173/pricing',
+    title: 'Pricing',
+    text: 'Start your free trial',
+    rect: { left: 40, top: 100, right: 120, bottom: 140 },
+    viewport: { width: 400, height: 800 },
+  })
+  const toolbar = dom.window.document.querySelector('[data-quote-toolbar]')
+  assert.ok(toolbar, 'the Quote button shows beside the words')
+  await act(async () => (toolbar!.querySelector('button') as HTMLButtonElement).click())
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  assert.equal(cited.length, 1)
+  assert.equal(cited[0]!.citation.quote, 'Start your free trial')
+  assert.deepEqual(cited[0]!.citation.page, { url: 'http://localhost:5173/pricing', title: 'Pricing' })
+  assert.deepEqual(cited[0]!.anchor, { left: 120, top: 100, right: 160, bottom: 120 })
+  assert.equal(dom.window.document.querySelector('[data-quote-toolbar]'), null)
+  // A selection that is gone takes the button with it.
+  await fromGuest(host, BROWSER_SELECTION_CHANNEL, {
+    url: 'http://localhost:5173/pricing',
+    title: 'Pricing',
+    text: 'Again',
+    rect: { left: 0, top: 0, right: 1, bottom: 1 },
+    viewport: { width: 400, height: 800 },
+  })
+  assert.ok(dom.window.document.querySelector('[data-quote-toolbar]'))
+  await fromGuest(host, BROWSER_SELECTION_CHANNEL, null)
+  assert.equal(dom.window.document.querySelector('[data-quote-toolbar]'), null)
+})

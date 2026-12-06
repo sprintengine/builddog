@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import {
+  BROWSER_CLEAR_SELECTION_CHANNEL,
   BROWSER_PICK_CANCELLED_CHANNEL,
   BROWSER_PICK_START_CHANNEL,
   BROWSER_PICK_STOP_CHANNEL,
   BROWSER_PICKED_CHANNEL,
+  BROWSER_SELECTION_CHANNEL,
   BROWSER_WEBPREFERENCES,
   type BrowserConfig,
   type BrowserHostKey,
+  type BrowserPageSelection,
   type BrowserPickedElement,
   type BrowserTabState,
 } from '../../../../../../shared/browser'
@@ -30,6 +33,7 @@ import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import type { EmbeddedWebviewElement, WebviewIpcMessageEvent } from '../../../../types/webview'
 import { showToast } from '../../../../store/toastStore'
 import { AgentPill, IconButton, OverflowMenu, Tooltip } from '../../../ui'
+import { ContextMenu, MenuItem } from '../../../ui/ContextMenu'
 import { BrowserDeviceToolbar } from './BrowserDeviceToolbar'
 import { BrowserStartPage } from './BrowserStartPage'
 import { BrowserErrorPage } from './BrowserErrorPage'
@@ -38,7 +42,24 @@ import { BrowserToolbar, type BrowserToolbarHandle } from './BrowserToolbar'
 import { BrowserViewMenu } from './BrowserViewMenu'
 import { BrowserRecordingIndicator } from './BrowserRecordingIndicator'
 import { useTabRecording } from './useTabRecording'
-import { buildBrowserElementBlock, normalizePickedElement, readPickTheme, sendTextToFocusedAgent } from './browserPick'
+import {
+  buildBrowserElementBlock,
+  guestBoxOnScreen,
+  normalizePageSelection,
+  normalizePickedElement,
+  pageQuoteOfElement,
+  pageQuoteOfSelection,
+  readPickTheme,
+  sendTextToFocusedAgent,
+} from './browserPick'
+import { pageQuoteAsMarkdown, quoteToken } from '../../../../../../shared/chat-quotes'
+import { deliverPageQuoteToWorkspaceChat } from '../../../panels/agentChat/composerHandoff'
+import {
+  QUOTE_MAX_CHARS,
+  QuoteToolbar,
+  type SelectionAnchor,
+  type SelectionCitation,
+} from '../../../panels/agentChat/quoteSelection'
 import { usePaneHost } from '../paneHost'
 import { replayGuestFocusAsPress } from './guestPress'
 import { copy as appCopy } from '../../../../../../shared/copy'
@@ -56,6 +77,14 @@ import { browserConfig } from './browserConfig'
 // Device emulation is sizing only (epic decision 7): with a viewport set, the
 // guest is laid out at that CSS size and CSS-scaled to fit the tab body on a
 // `bg.app` canvas behind a 1px frame.
+//
+// Quoting (agentChat/useChatQuotes): words selected on the page get the
+// chat's own floating Quote button, and a pick of the element picker becomes a
+// quote too. Either goes to the composer of the chat this pane belongs to as a
+// numbered chip, with its comment editor opened under the words or the element
+// (composerHandoff.ts). With no chat to take it, an element goes to the
+// focused agent terminal's prompt as before, and anything else is copied. The
+// picker's right-click menu still copies an element, as a pick once did.
 //
 // Floating, the tab is a miniature (FloatingPlayer): no toolbar, and the guest
 // laid out at `FLOAT_PAGE_WIDTH` and CSS-scaled down to the player's width, the
@@ -162,6 +191,12 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // guest is (browser.record_start).
   useTabRecording(tab.id, workspaceId)
   const [picking, setPicking] = useState(false)
+  // What a pick does: quote the element (a click on the picker), or copy it
+  // (the picker's right-click menu).
+  const pickModeRef = useRef<'quote' | 'copy'>('quote')
+  const [pickMenu, setPickMenu] = useState<{ x: number; y: number } | null>(null)
+  // Words selected on the page, as the guest last reported them.
+  const [pageSelection, setPageSelection] = useState<BrowserPageSelection | null>(null)
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 })
   const windowZoom = useSyncExternalStore(subscribeToWindowZoom, readWindowZoom)
   // The URL the guest starts on. Read once: a later change to the tab record
@@ -365,26 +400,111 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
     sendToGuest(BROWSER_PICK_STOP_CHANNEL)
   }, [])
 
-  const startPicking = useCallback(() => {
-    const element = webviewRef.current
-    if (!element || !config?.preloadUrl) {
-      showToast({ tone: 'warn', title: appCopy.workspace.pane.browser.browserTab.inspectIsNotAvailableIn })
+  const startPicking = useCallback(
+    (mode: 'quote' | 'copy' = 'quote') => {
+      const element = webviewRef.current
+      if (!element || !config?.preloadUrl) {
+        showToast({ tone: 'warn', title: appCopy.workspace.pane.browser.browserTab.inspectIsNotAvailableIn })
+        return
+      }
+      if (!sendToGuest(BROWSER_PICK_START_CHANNEL, readPickTheme())) return
+      pickModeRef.current = mode
+      setPageSelection(null)
+      setPicking(true)
+      element.focus()
+    },
+    [config?.preloadUrl],
+  )
+
+  // ── Quote ──────────────────────────────────────────────────────────────
+  // A box in the guest's viewport, on screen: where a quote's comment editor
+  // opens, under the words or the element it quotes.
+  const onScreen = useCallback(
+    (
+      box: { left: number; top: number; right: number; bottom: number },
+      viewport: { width: number; height: number },
+    ): SelectionAnchor | null => {
+      const frame = webviewRef.current?.getBoundingClientRect()
+      if (!frame || frame.width <= 0 || frame.height <= 0) return null
+      return guestBoxOnScreen(box, viewport, frame)
+    },
+    [],
+  )
+
+  // Into the chat the pane belongs to. A pane out in a window of its own has
+  // no chat drawn beside it: the quote goes to the window that holds the chat,
+  // the way the diff window's "Add to chat" does, as its token alone.
+  const deliverPageQuote = useCallback(
+    async (citation: SelectionCitation, anchor: SelectionAnchor | null): Promise<boolean> => {
+      if (paneHost === 'pop-out') {
+        const result = await window.api.sendDiffToChat({
+          workspaceId,
+          text: quoteToken({ ...citation, n: 1, comment: '' }),
+        })
+        return result.accepted
+      }
+      return deliverPageQuoteToWorkspaceChat(workspaceId, citation, anchor) !== null
+    },
+    [paneHost, workspaceId],
+  )
+
+  const quotePageSelection = useCallback(async () => {
+    const selection = pageSelection
+    if (!selection) return
+    setPageSelection(null)
+    if (selection.text.length > QUOTE_MAX_CHARS) {
+      showToast({
+        tone: 'neutral',
+        title: appCopy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
+        description: appCopy.panels.agentChat.useChatQuotes.selectAShorterPassage,
+      })
       return
     }
-    if (!sendToGuest(BROWSER_PICK_START_CHANNEL, readPickTheme())) return
-    setPicking(true)
-    element.focus()
-  }, [config?.preloadUrl])
+    const citation = pageQuoteOfSelection(selection)
+    if (await deliverPageQuote(citation, onScreen(selection.rect, selection.viewport))) {
+      sendToGuest(BROWSER_CLEAR_SELECTION_CHANNEL)
+      return
+    }
+    await window.api.clipboardWriteText(
+      pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page! }),
+    )
+    showToast({
+      tone: 'neutral',
+      title: appCopy.workspace.pane.browser.browserTab.quoteCopied,
+      description: appCopy.workspace.pane.browser.browserTab.thereIsNoChatHere,
+    })
+  }, [deliverPageQuote, onScreen, pageSelection])
 
   const handlePicked = useCallback(
     async (picked: BrowserPickedElement) => {
       setPicking(false)
+      const mode = pickModeRef.current
+      pickModeRef.current = 'quote'
+      if (mode === 'quote') {
+        const box = {
+          left: picked.rect.x,
+          top: picked.rect.y,
+          right: picked.rect.x + picked.rect.width,
+          bottom: picked.rect.y + picked.rect.height,
+        }
+        if (await deliverPageQuote(pageQuoteOfElement(picked), onScreen(box, picked.viewport))) return
+      }
       let screenshotPath: string | null = null
       if (workspaceRoot) {
         const capture = await window.api.browserCapture({ tabId: tab.id, rect: picked.rect, kind: 'element' })
         if (capture.ok) screenshotPath = capture.path
       }
       const block = buildBrowserElementBlock(picked, screenshotPath)
+      if (mode === 'copy') {
+        await window.api.clipboardWriteText(block)
+        showToast({
+          tone: 'good',
+          title: appCopy.workspace.pane.browser.browserTab.elementCopied,
+          description: picked.selector,
+        })
+        return
+      }
+      // No chat to quote into: the focused agent terminal's prompt, else the clipboard.
       const sent = await sendTextToFocusedAgent(workspaceId, block)
       if (sent.ok) {
         showToast({
@@ -404,7 +524,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
             : appCopy.workspace.pane.browser.browserTab.theFocusedAgentHasNo,
       })
     },
-    [tab.id, workspaceId, workspaceRoot],
+    [deliverPageQuote, onScreen, tab.id, workspaceId, workspaceRoot],
   )
 
   useEffect(() => {
@@ -418,7 +538,11 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         if (payload) void handlePicked(payload)
         else setPicking(false)
       } else if (message.channel === BROWSER_PICK_CANCELLED_CHANNEL) {
+        pickModeRef.current = 'quote'
         setPicking(false)
+      } else if (message.channel === BROWSER_SELECTION_CHANNEL) {
+        // The page's word too: re-typed and capped before it is offered.
+        setPageSelection(normalizePageSelection(message.args[0]))
       }
     }
     element.addEventListener('ipc-message', onMessage)
@@ -447,6 +571,9 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
     if (pickingDocumentRef.current === undefined) pickingDocumentRef.current = documentUrl
     else if (pickingDocumentRef.current !== documentUrl) stopPicking()
   }, [documentUrl, picking, stopPicking])
+
+  // Words selected on a page are gone with it.
+  useEffect(() => setPageSelection(null), [documentUrl])
 
   // ── Screenshot ─────────────────────────────────────────────────────────
   const capturePage = useCallback(
@@ -516,6 +643,18 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
     : initialSrcRef.current === 'about:blank'
   // The device frame waits while the tab floats, and comes back when it docks.
   const framed = !miniature && viewport.mode !== 'fill'
+  // The Quote button beside words selected on the page, while they are in
+  // view on a page the person can see and the picker is not up.
+  const selectionAnchor =
+    pageSelection &&
+    active &&
+    !miniature &&
+    !picking &&
+    !state?.error &&
+    pageSelection.rect.bottom >= 0 &&
+    pageSelection.rect.top <= pageSelection.viewport.height
+      ? onScreen(pageSelection.rect, pageSelection.viewport)
+      : null
   // The guest's element is sized in this window's CSS px, which the window's
   // zoom stretches, so the device's size and the miniature's page width are
   // divided by it: the page is laid out at the size asked for at any zoom.
@@ -611,6 +750,10 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
               >
                 <IconButton
                   onClick={() => (picking ? stopPicking() : startPicking())}
+                  onContextMenu={(event) => {
+                    event.preventDefault()
+                    if (canCapture) setPickMenu({ x: event.clientX, y: event.clientY })
+                  }}
                   aria-label={
                     picking
                       ? appCopy.workspace.pane.browser.browserTab.stopInspecting
@@ -622,6 +765,23 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
                   <InspectGlyph />
                 </IconButton>
               </Tooltip>
+              {pickMenu ? (
+                <ContextMenu
+                  x={pickMenu.x}
+                  y={pickMenu.y}
+                  ariaLabel={appCopy.workspace.pane.browser.browserTab.elementPicker}
+                  onClose={() => setPickMenu(null)}
+                >
+                  <MenuItem
+                    onClick={() => {
+                      setPickMenu(null)
+                      startPicking('copy')
+                    }}
+                  >
+                    {appCopy.workspace.pane.browser.browserTab.pickAnElementToCopy}
+                  </MenuItem>
+                </ContextMenu>
+              ) : null}
               {/* OverflowMenu draws the trigger button itself; a custom trigger is
                 its CONTENT, never a second button inside it. One menu whatever
                 the page state, so a focused trigger is never unmounted under
@@ -755,6 +915,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
             <BrowserErrorPage error={state.error} onReload={() => void window.api.browserReload(tab.id)} />
           </div>
         ) : null}
+        {selectionAnchor ? <QuoteToolbar anchor={selectionAnchor} onQuote={() => void quotePageSelection()} /> : null}
       </div>
     </div>
   )
