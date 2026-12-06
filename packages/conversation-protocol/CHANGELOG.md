@@ -12,6 +12,13 @@
 
 ### Added
 
+- **A quote can come from a page in the browser pane.**
+  `CONVERSATION_BROWSER_QUOTES_CAPABILITY` (`conversation-browser-quotes`)
+  names a desktop that reads a quote's token carrying the web page it was taken
+  from, and the element when one was picked, and sets them out for its agent.
+  A client writes such a token only where the desktop lists this and
+  `conversation-quote-tokens`. No frame changed; a reader built before it
+  reads the token's passage and comment as before.
 - **`pluginArtwork` on a skill's `ConversationWireSlashCommand`**: for a
   skill that ships inside a plugin, that plugin's glyph (`icon`) or https
   picture (`logo`), as a `ConversationSkillArtwork`, which the skill wears in

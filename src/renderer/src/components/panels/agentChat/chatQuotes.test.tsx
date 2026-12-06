@@ -1,6 +1,12 @@
 import { JSDOM } from 'jsdom'
 import { expect, test } from 'vitest'
-import { collectQuotes, quoteToken, type ChatQuote } from '../../../../../shared/chat-quotes'
+import {
+  BROWSER_QUOTE_TURN,
+  collectQuotes,
+  expandQuotesForAgent,
+  quoteToken,
+  type ChatQuote,
+} from '../../../../../shared/chat-quotes'
 import type { ConversationTimelineRow } from './conversationTimeline'
 import type { QuoteHighlightControl, ShownQuote } from './quoteHighlights'
 import type { ChatQuotes } from './useChatQuotes'
@@ -73,7 +79,7 @@ async function mountChat(dom: JSDOM, initial: string, rows: ConversationTimeline
   const { ComposerField } = await import('./ComposerField')
   const { useChatQuotes } = await import('./useChatQuotes')
   const document = dom.window.document
-  const state = { draft: initial, sent: [] as string[], quotes: null as ChatQuotes | null }
+  const state = { draft: initial, sent: [] as string[], opened: [] as string[], quotes: null as ChatQuotes | null }
   function Chat() {
     const [draft, setDraft] = useState(initial)
     state.draft = draft
@@ -99,6 +105,7 @@ async function mountChat(dom: JSDOM, initial: string, rows: ConversationTimeline
         state.sent.push(state.draft)
         return true
       },
+      openPage: (url) => state.opened.push(url),
     })
     state.quotes = quotes
     return createElement(
@@ -628,5 +635,100 @@ test("a sent message's bubble is what its chips' popovers keep clear of", async 
     )
     const holder = new JSDOM(html).window.document.querySelector('[data-quote-chip-holder]')
     expect(holder?.querySelector('[data-quote-chip]')).not.toBeNull()
+  })
+})
+
+test("a quote from a page in the browser pane takes the next number after the chat's own, and goes with them when sent", async () => {
+  await inDom(async (dom) => {
+    const sent: ConversationTimelineRow = {
+      kind: 'user',
+      id: 'u1',
+      entry: { kind: 'user', id: 'u1', text: `Earlier ${quoteToken(quote({ n: 1 }))}` },
+    }
+    const chat = await mountChat(dom, `Fix ${quoteToken(quote({ n: 2, turnId: 't2' }))} `, [sent])
+    try {
+      chat.view().dispatch({ selection: { anchor: chat.state.draft.length } })
+      await chat.cite({
+        turnId: BROWSER_QUOTE_TURN,
+        quote: 'Start your free trial',
+        exact: 'Start your free trial',
+        page: { url: 'http://localhost:5173/pricing', title: 'Pricing' },
+      })
+      const page = collectQuotes(chat.state.draft).find((each) => each.page)
+      expect(page?.n).toBe(3)
+      // The same chip, and the same comment editor, as a passage of a reply.
+      expect(chat.host.querySelector('[data-quote-chip="3"]')!.textContent).toContain('Start your free trial')
+      await chat.typeComment('Say "Try it free"')
+      await chat.press('Enter', { metaKey: true })
+      await chat.act(async () => sleep(0))
+      expect(chat.state.sent).toHaveLength(1)
+      const expanded = expandQuotesForAgent(chat.state.sent[0]!)
+      expect(expanded.startsWith('Fix [quote 2] [quote 3]')).toBe(true)
+      expect(expanded).toContain(
+        '[quote 3] from a web page\nPage: {"title":"Pricing","url":"http://localhost:5173/pricing"}\n> Start your free trial\nComment: Say "Try it free"',
+      )
+    } finally {
+      await chat.unmount()
+    }
+  })
+})
+
+test("a page quote's chip names its page, and Go to source opens the page", async () => {
+  await inDom(async (dom) => {
+    const pageQuote = quote({
+      n: 3,
+      turnId: BROWSER_QUOTE_TURN,
+      quote: 'Buy now',
+      exact: 'Buy now',
+      page: { url: 'http://localhost:5173/cart', title: 'Cart' },
+    })
+    const chat = await mountChat(dom, `${quoteToken(pageQuote)} `)
+    try {
+      const chip = chat.host.querySelector<HTMLElement>('[data-quote-chip="3"] button')!
+      await chat.act(async () => chip.click())
+      const popover = dom.window.document.querySelector('[data-quote-popover="3"]')!
+      expect(popover.querySelector('[data-quote-page]')?.textContent).toBe('Cart')
+      const goTo = Array.from(popover.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Go to source',
+      )!
+      await chat.act(async () => goTo.click())
+      expect(chat.state.opened).toEqual(['http://localhost:5173/cart'])
+    } finally {
+      await chat.unmount()
+    }
+  })
+})
+
+test("a page quote's words show as the page showed them, not read as markdown", async () => {
+  await inDom(async (dom) => {
+    const { act, createElement } = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { QuotePopover } = await import('./chatQuotes')
+    const document = dom.window.document
+    document.body.innerHTML = '<div id="host"></div>'
+    const words = '# 50% *off* _today_ C:\\path'
+    const root = createRoot(document.getElementById('host')!)
+    try {
+      await act(async () =>
+        root.render(
+          createElement(QuotePopover, {
+            quote: quote({
+              turnId: BROWSER_QUOTE_TURN,
+              quote: words,
+              exact: words,
+              page: { url: 'http://x/', title: 'X' },
+            }),
+            x: 0,
+            y: 0,
+            onClose: () => {},
+          }),
+        ),
+      )
+      const popover = document.querySelector('[data-quote-popover]')!
+      expect(popover.querySelector('[data-quote-page-words]')?.textContent).toBe(words)
+      expect(popover.querySelector('em, strong, h1')).toBeNull()
+    } finally {
+      await act(async () => root.unmount())
+    }
   })
 })

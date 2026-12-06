@@ -85,6 +85,7 @@ import {
   CONVERSATION_SIDE_QUESTION_MAX_ANSWER,
   isStaleConversationSend,
   type ConversationSideQuestionPayload,
+  type ConversationStudioMessageReason,
 } from '../../packages/conversation-protocol/src/public'
 import { chatCliRuntimes } from '../shared/execution-host'
 import { inferConversationToolKind } from '../shared/conversation/toolKind'
@@ -135,7 +136,7 @@ import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../shared
 import { copy } from '../shared/copy'
 import { plainLineBreaks } from '../shared/conversation/lineBreaks'
 import { STUDIO_NOTICE_PREFIX } from '../shared/studio-notice'
-import { expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
+import { defangQuoteSyntax, expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
 import { applyPromptCacheEvent } from '../shared/prompt-cache'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
 import { ConversationAttachmentStore } from './conversation-attachment-store'
@@ -1317,12 +1318,15 @@ export class ConversationRuntime {
     )
     if (outcome.kind === 'deny')
       return { ok: false, code: 'refused_by_extension', message: extensionHookRefusal(outcome) }
-    return this.sendTurnNow({ ...rest, message: outcome.event.prompt }, command)
+    return this.sendTurnNow({ ...rest, message: outcome.event.prompt }, command, { typed: false })
   }
 
   private async sendTurnNow(
     input: ConversationSendTurnInput,
     command?: CommandInFlight,
+    // `sendHooked` takes `hookAs` off before it sends, so it says here that
+    // nobody typed the message.
+    sent: { typed: boolean } = { typed: !input.hookAs && thePersonsWords(input.origin) },
   ): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
@@ -1348,7 +1352,18 @@ export class ConversationRuntime {
     if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
     if (isSessionBusy(session) && !input.steer) return busyRefusal(session)
     // One message, whatever separators the text that typed it used.
-    const message = plainLineBreaks(input.message).trim()
+    //
+    // Only what the person typed carries quotes: a message from their own
+    // composer, or their message to one of the chat's sub-agents that Studio
+    // relays (`thePersonsWords`). A message that they did not type (a
+    // sub-agent's result that Studio passes on, a notice, an extension's or an
+    // agent's send) can hold a quote's token too,
+    // copied from anywhere, and expanded it would set a passage and a comment
+    // in front of the agent as the person's own. Its tokens are taken apart
+    // here, before the message is recorded, so that neither the agent, nor the
+    // history, nor a view of the chat reads them as quotes.
+    const typedMessage = plainLineBreaks(input.message).trim()
+    const message = sent.typed ? typedMessage : defangQuoteSyntax(typedMessage)
     const attachments = input.attachments ?? []
     // Read again here: a send reaches this from the IPC, the Studio protocol
     // and the backend wire, and only the first parses it on the way in.
@@ -5499,6 +5514,21 @@ function isWaitingPhase(phase: ConversationSessionSummary['phase']): boolean {
 // came from `sendTurn` or from the adapter's continuation channel. A
 // continuation turn clears `pendingRequestId`, so that field alone would report
 // an occupied session as free and let a second turn take it over.
+// Whose words a message holds, by its recorded `origin`, as far as quotes go.
+// A message with none is the person's. Of the messages Studio sends, only its
+// relay of what the person wrote to one of the chat's sub-agents
+// (`agent-message`, from `messageSubagent`) holds the person's words, and the
+// quotes in them are the person's. Every other origin (a notice that passes on
+// a sub-agent's result, a resume, a wake, a compaction) holds words that the
+// person did not type. A send made on someone's behalf (`hookAs`) is not the
+// person's either, but that is known only at the send.
+const ORIGINS_WITH_THE_PERSONS_WORDS: ReadonlySet<ConversationStudioMessageReason> = new Set(['agent-message'])
+
+function thePersonsWords(value: unknown): boolean {
+  const origin = readConversationMessageOrigin(value)
+  return !origin || (origin.reason !== undefined && ORIGINS_WITH_THE_PERSONS_WORDS.has(origin.reason))
+}
+
 function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
   const history: ConversationMessage[] = []
   let user: string | undefined
@@ -5508,11 +5538,16 @@ function completedHistory(events: ConversationEvent[]): ConversationMessage[] {
       // The files a message attached ride beside its words in the transcript;
       // the history hands them back to the model as it first read them, and
       // its quotes expanded as they were when it was sent.
+      //
+      // A message that Studio sent with words that were not the person's
+      // stays unexpanded, for a quote in it that was recorded before such
+      // quotes were taken apart.
+      const text = event.payload?.text
       user =
-        typeof event.payload?.text === 'string'
+        typeof text === 'string'
           ? [
-              expandQuotesForAgent(event.payload.text),
-              attachedFilesContext(parseConversationAttachedFiles(event.payload.files) ?? []),
+              thePersonsWords(event.payload?.origin) ? expandQuotesForAgent(text) : text,
+              attachedFilesContext(parseConversationAttachedFiles(event.payload?.files) ?? []),
             ]
               .filter(Boolean)
               .join('\n\n')

@@ -21,6 +21,33 @@ export const BROWSER_PICK_START_CHANNEL = 'browser:pick:start'
 export const BROWSER_PICK_STOP_CHANNEL = 'browser:pick:stop'
 export const BROWSER_PICKED_CHANNEL = 'browser:picked'
 export const BROWSER_PICK_CANCELLED_CHANNEL = 'browser:pick:cancelled'
+// Words selected on the page, reported as the selection settles so the host
+// can offer to quote them (`BrowserPageSelection`, or null once it is gone);
+// the host clears the page's selection once it has quoted it.
+export const BROWSER_SELECTION_CHANNEL = 'browser:selection'
+export const BROWSER_CLEAR_SELECTION_CHANNEL = 'browser:selection:clear'
+// Where the reported selection sits now, after the page scrolled: its box
+// alone (`BrowserSelectionPlace`), since its words have not changed.
+export const BROWSER_SELECTION_MOVED_CHANNEL = 'browser:selection:moved'
+
+/** Words selected on a page in the browser pane, and where they sit in its viewport. */
+export type BrowserPageSelection = {
+  url: string
+  title: string
+  text: string
+  /** Viewport (CSS px) box of the selection: its first range's top-left, its last range's bottom-right. */
+  rect: { left: number; top: number; right: number; bottom: number }
+  viewport: { width: number; height: number }
+}
+
+/** Where a selection sits in the page's viewport, as a scroll moves it. */
+export type BrowserSelectionPlace = Pick<BrowserPageSelection, 'rect' | 'viewport'>
+
+/**
+ * The most of a selection the guest reports: one past the most a quote takes,
+ * so that the host can tell a selection that is too long from one that fits.
+ */
+export const BROWSER_SELECTION_MAX_TEXT = 8_001
 
 // Colours the picker overlay draws with, resolved from the app's tokens by
 // the host and sent with the start message so the overlay matches the theme.
@@ -43,6 +70,11 @@ export type BrowserPickedElement = {
   rect: { x: number; y: number; width: number; height: number }
   viewport: { width: number; height: number }
   styles: Record<string, string>
+  /**
+   * The attributes that tell an agent which element this is (id, class, test
+   * ids, role, accessible names, href, src), as the page wrote them.
+   */
+  attributes: Record<string, string>
   /** React owner chain, nearest first, when the page exposes its fiber. */
   components: string[]
   /** `file:line:col` from React's debug source, when the page ships it. */

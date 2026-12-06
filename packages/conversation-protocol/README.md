@@ -271,6 +271,14 @@ under their `requestId`, as it answers `watchQueued`.
   where it is listed. The BuildDog protocol sends every client a chat as it is
   kept, tokens included, in the `text` of `user_message` events and held and
   scheduled messages.
+- `conversation-browser-quotes`: a quote's token may carry the web page it was
+  taken from in a client's browser pane (`src=browser`, with `url`, `title`
+  and, for a picked element, `sel`, `tag`, `attrs`, `html` and `comp`). The
+  desktop advertises it and sets the page out for its agent beside the
+  passage. Write a page quote as a token only where this and
+  `conversation-quote-tokens` are both listed, and as words elsewhere. The
+  token keeps a `turn`, so a reader from before it still reads the passage
+  and the comment.
 - `conversation-agent-message`: `messageSubagent` passes the person's words to
   one agent a chat spawned, through that chat's model, where its provider can (a
   listed thread's `capabilities.messageSubagent`). The words are recorded on the
