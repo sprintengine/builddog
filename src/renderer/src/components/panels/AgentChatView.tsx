@@ -169,6 +169,7 @@ import { useConversationStripFacts } from './agentChat/conversationStripFacts'
 import { useChatActivityCard } from './agentChat/ChatActivityCard'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
 import type { LocalServersElsewhere } from '../workspace/LocalServersMenu'
+import { shortMachineName } from '../remote/machineRowModel'
 import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
 import { type ScheduledMessageView } from './agentChat/scheduledMessages'
@@ -4593,7 +4594,9 @@ function ConversationChatBodyAt({
   // Drawn read-only, and opened from here only where their address reaches
   // here. Another machine's are labelled with its name.
   const conversationLocalServers = binding.listed?.localServers ?? NO_LOCAL_SERVERS
-  const remoteMachineName = environment.label
+  // The machine by its name, not its tailnet address, as its tabs and rows
+  // name it: the part after the first label is the same for every machine.
+  const remoteMachineName = environment.label !== null ? shortMachineName(environment.label) : null
   // A server on that machine's loopback only is opened by having that
   // machine share it on the tailnet. Its BuildDog is known to be too old to
   // ask only once it has said what it serves and lets this window drive the
