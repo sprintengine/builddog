@@ -128,19 +128,17 @@ test('a second start finds everything moved and logs nothing', () => {
   assert.deepEqual(dataFolderMoveLines(again), [])
 })
 
-test('with both folders present the new ones are used, the old ones are kept, and that is logged', () => {
+test('with both data folders present the new one is used, the old one is kept, and that is logged', () => {
   const m = machine()
   fill(join(m.appData, 'sprintengine-studio'))
   fill(join(m.appData, 'BuildDog'))
-  fill(join(m.home, '.sprintengine'))
-  fill(join(m.home, '.builddog'))
   const notes = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
   assert.equal(m.paths.userData, join(m.appData, 'BuildDog'))
-  assert.equal(studioHomeDir(m.home), join(m.home, '.builddog'))
-  assert.ok(lstatSync(join(m.home, '.sprintengine')).isDirectory())
+  assert.ok(lstatSync(join(m.appData, 'sprintengine-studio')).isDirectory())
+  assert.equal(notes[0]?.move.outcome, 'both')
   const lines = dataFolderMoveLines(notes)
-  assert.equal(lines.length, 2)
-  assert.ok(lines.every((line) => line.warning))
+  assert.equal(lines.length, 1)
+  assert.equal(lines[0]?.warning, true)
 })
 
 test('a home folder that something else made first is joined with the old one, not used alone', () => {

@@ -234,10 +234,13 @@ service starts (`src/main/data-folders/data-folders-at-start.ts`).
   `userData` and the other folders, nothing is merged or deleted. The folder in
   the home is different, because something outside the app can make
   `~/.builddog` before BuildDog first starts, such as a key that an extension
-  project's `keygen` makes. Each entry of the old folder that the new one has
-  no entry of that name for is renamed into it. Nothing is overwritten. When
-  the old folder is empty after that, it is replaced by the link. Otherwise it
-  keeps the entries that both folders have, and the log names them.
+  project's `keygen` makes. The new folder's few entries are renamed into the
+  old folder, and the old folder then moves to the new name in one rename, as
+  it does when it is alone. When the old folder has its own entry of a name,
+  the new folder's copy goes in beside it as `<name>.from-builddog`, so
+  nothing is overwritten. If any rename fails, the join stops before the old
+  folder moves, and that run uses the old folder, so no path under
+  `~/.sprintengine` leads nowhere. The next start finishes the join.
 - **A running BuildDog has the old folder open** (its run lock or Electron's
   profile lock in `userData`, its entry in `~/.sprintengine/instances`), or the
   rename fails: this run uses the old folder, the log says why, and the next

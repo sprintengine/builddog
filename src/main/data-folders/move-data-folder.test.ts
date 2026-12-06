@@ -81,7 +81,7 @@ test('when both folders exist, the new one is used and neither is merged or dele
   assert.match(describeDataFolderMove(move, 'the home folder') ?? '', /Nothing was merged or deleted/u)
 })
 
-test('when both exist and joining is asked for, the old entries move in and the old folder becomes a link', () => {
+test('joining moves what the new folder has into the old one, then moves the old one whole and leaves a link', () => {
   const { from, to } = place()
   fill(join(from, 'bin'), 'current', 'node=/usr/bin/node\n')
   fill(join(from, 'chats', 'hello'), 'notes.md', 'hi')
@@ -90,34 +90,76 @@ test('when both exist and joining is asked for, the old entries move in and the 
   const move = moveDataFolder({ from, to, join: true })
   assert.equal(move.outcome, 'joined')
   assert.equal(move.folder, to)
-  assert.deepEqual(move.carried?.sort(), ['bin', 'chats'])
-  assert.deepEqual(move.kept, [])
+  assert.deepEqual(move.carried, ['keys'])
+  assert.deepEqual(move.setAside, [])
   assert.equal(readFileSync(join(to, 'bin', 'current'), 'utf8'), 'node=/usr/bin/node\n')
   assert.equal(readFileSync(join(to, 'keys', 'extension.pem'), 'utf8'), 'key')
   assert.equal(lstatSync(from).isSymbolicLink(), true)
   assert.equal(readFileSync(join(from, 'chats', 'hello', 'notes.md'), 'utf8'), 'hi', 'an old path still leads there')
-  assert.match(describeDataFolderMove(move, 'the home folder') ?? '', /left at the old path/u)
+  assert.match(describeDataFolderMove(move, 'the home folder') ?? '', /Moved what was in the new one \(keys\)/u)
   assert.equal(moveDataFolder({ from, to, join: true }).outcome, 'already-moved', 'a second run changes nothing')
 })
 
-test('joining never overwrites: an entry that both folders have stays in each, and the old folder stays', () => {
+test("an entry that both folders have keeps the old folder's copy, and the new folder's copy is kept beside it", () => {
   const { from, to } = place()
   fill(join(from, 'keys'), 'old.pem', 'old')
   fill(from, 'chats.json', 'old chats')
   fill(join(to, 'keys'), 'new.pem', 'new')
   const move = moveDataFolder({ from, to, join: true })
-  assert.equal(move.outcome, 'both')
-  assert.equal(move.folder, to)
-  assert.deepEqual(move.carried, ['chats.json'])
-  assert.deepEqual(move.kept, ['keys'])
+  assert.equal(move.outcome, 'joined')
+  assert.deepEqual(move.carried, [])
+  assert.deepEqual(move.setAside, [{ name: 'keys', as: 'keys.from-builddog' }])
+  assert.equal(readFileSync(join(to, 'keys', 'old.pem'), 'utf8'), 'old')
+  assert.equal(readFileSync(join(to, 'keys.from-builddog', 'new.pem'), 'utf8'), 'new')
   assert.equal(readFileSync(join(to, 'chats.json'), 'utf8'), 'old chats')
-  assert.equal(readFileSync(join(from, 'keys', 'old.pem'), 'utf8'), 'old')
-  assert.equal(existsSync(join(to, 'keys', 'old.pem')), false)
-  assert.equal(lstatSync(from).isDirectory(), true)
-  const text = describeDataFolderMove(move, 'the home folder') ?? ''
-  assert.match(text, /Moved chats\.json into the new one/u)
-  assert.match(text, /Kept keys in the old one/u)
-  assert.match(text, /Nothing was overwritten or deleted/u)
+  assert.equal(lstatSync(from).isSymbolicLink(), true)
+  assert.match(describeDataFolderMove(move, 'the home folder') ?? '', /keys as keys\.from-builddog/u)
+})
+
+test('a join that cannot finish stops before the old folder moves, so every old path still leads somewhere', () => {
+  const { from, to } = place()
+  fill(join(from, 'chats', 'hello'), 'notes.md', 'hi')
+  fill(join(to, 'keys'), 'a.pem', 'a')
+  fill(join(to, 'logs'), 'b.log', 'b')
+  let renames = 0
+  const move = moveDataFolder({
+    from,
+    to,
+    join: true,
+    fs: {
+      // The second entry cannot be moved: a file in it is open.
+      renameSync: (source, target) => {
+        renames += 1
+        if (renames === 2) throw Object.assign(new Error('EBUSY: resource busy or locked, rename'), { code: 'EBUSY' })
+        renameSync(source, target)
+      },
+    },
+  })
+  assert.equal(move.outcome, 'failed')
+  assert.equal(move.folder, from)
+  assert.equal(move.carried?.length, 1)
+  assert.equal(lstatSync(from).isDirectory(), true, 'the old folder is still a folder of its own')
+  assert.equal(readFileSync(join(from, 'chats', 'hello', 'notes.md'), 'utf8'), 'hi')
+  assert.equal(lstatSync(to).isDirectory(), true)
+  assert.match(describeDataFolderMove(move, 'the home folder') ?? '', /this run uses the old folder/u)
+
+  // The next start finishes the join.
+  const next = moveDataFolder({ from, to, join: true })
+  assert.equal(next.outcome, 'joined')
+  assert.equal(readFileSync(join(to, 'keys', 'a.pem'), 'utf8'), 'a')
+  assert.equal(readFileSync(join(to, 'logs', 'b.log'), 'utf8'), 'b')
+  assert.equal(readFileSync(join(to, 'chats', 'hello', 'notes.md'), 'utf8'), 'hi')
+})
+
+test('a join stops when the name that a copy would be kept under is taken too', () => {
+  const { from, to } = place()
+  fill(join(from, 'keys'))
+  fill(join(from, 'keys.from-builddog'))
+  fill(join(to, 'keys'), 'new.pem', 'new')
+  const move = moveDataFolder({ from, to, join: true })
+  assert.equal(move.outcome, 'failed')
+  assert.equal(move.folder, from)
+  assert.equal(readFileSync(join(to, 'keys', 'new.pem'), 'utf8'), 'new', 'nothing was renamed over anything')
 })
 
 test('joining waits for a start when no running BuildDog has the old folder open', () => {
@@ -127,10 +169,10 @@ test('joining waits for a start when no running BuildDog has the old folder open
   const move = moveDataFolder({ from, to, join: true, inUse: () => true })
   assert.equal(move.outcome, 'in-use')
   assert.equal(move.folder, from)
-  assert.equal(existsSync(join(to, 'chats.json')), false)
+  assert.equal(existsSync(join(from, 'keys.json')), false)
 })
 
-test('two processes joining at once: the one that loses finds the entries moved and the link left', () => {
+test('two processes joining at once: the one that loses finds the folders joined and the link left', () => {
   const { from, to } = place()
   fill(from, 'a.json')
   fill(to, 'keys.json')
@@ -152,6 +194,7 @@ test('two processes joining at once: the one that loses finds the entries moved 
   assert.equal(move.outcome, 'already-moved')
   assert.equal(move.folder, to)
   assert.equal(readFileSync(join(to, 'a.json'), 'utf8'), '{"chats":1}')
+  assert.equal(readFileSync(join(to, 'keys.json'), 'utf8'), '{"chats":1}')
 })
 
 test('a move that fails keeps the old folder for this run, and the next start tries again', () => {

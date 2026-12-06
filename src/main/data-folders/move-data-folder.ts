@@ -22,11 +22,9 @@ import { basename, dirname, join, resolve } from 'node:path'
 // Nothing here copies or deletes a folder with anything in it, and nothing is
 // overwritten. When both folders exist, the new one is used and the old one is
 // left as it is, unless the caller asks for the two to be joined (`join`).
-// Then each entry of the old folder that the new one has no entry of that name
-// for is moved into it, one rename each. When the move cannot be made, the old
-// folder is used for this run and the next start tries again. Two processes may
-// run this at once: only one rename can succeed, and the other finds the
-// folder already moved.
+// When the move cannot be made, the old folder is used for this run and the
+// next start tries again. Two processes may run this at once: only one rename
+// can succeed, and the other finds the folder already moved.
 
 export type DataFolderMoveOutcome =
   /** Neither folder exists: the new one is used, made by whoever writes there first. */
@@ -35,9 +33,12 @@ export type DataFolderMoveOutcome =
   | 'moved'
   /** The new folder was already there, and the old path is a link to it or is gone. */
   | 'already-moved'
-  /** Both were real folders, and every entry of the old one was moved into the new one, which is used. */
+  /**
+   * Both were real folders: the new one's entries were moved into the old one,
+   * and then the old one was moved to the new name, as in 'moved'.
+   */
   | 'joined'
-  /** Both are real folders: the new one is used, and nothing in it was overwritten or deleted. */
+  /** Both are real folders: the new one is used, and nothing was merged or deleted. */
   | 'both'
   /** A running process holds the old folder, so it was left for this run. */
   | 'in-use'
@@ -54,10 +55,15 @@ export type DataFolderMove = {
   linked: boolean
   /** Why the move failed or the link could not be made, in the system's words. */
   error?: string
-  /** When both folders were joined: the entries moved into the new folder. */
+  /** When the folders were joined, or a join stopped: the new folder's entries that were moved into the old one. */
   carried?: string[]
-  /** When both folders were joined: the entries left in the old folder, because the new one has its own. */
-  kept?: string[]
+  /** The new folder's entries that the old one has its own of, moved into it under another name. */
+  setAside?: Array<{ name: string; as: string }>
+}
+
+/** The name that the new folder's copy of an entry is given in the old folder when the old one has its own. */
+export function setAsideName(name: string, to: string): string {
+  return `${name}.from-${basename(to).replace(/^\.+/u, '')}`
 }
 
 /** The file operations a move makes, so a suite can fail one the way a locked folder does. */
@@ -79,8 +85,8 @@ export type MoveDataFolderOptions = {
   /** Whether a running process holds the old folder; asked only when there is something to move. */
   inUse?: () => boolean
   /**
-   * When both folders exist, move the old folder's entries into the new one
-   * where the new one has no entry of that name. For a folder that something
+   * When both folders exist, move the new folder's entries into the old one,
+   * and then move the old one to the new name. For a folder that something
    * outside the app may make first, such as a key made into `~/.builddog/keys`.
    */
   join?: boolean
@@ -180,52 +186,54 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
     }
   }
 
-  // Both folders are real: each entry of the old one that the new one has no
-  // entry of that name for is renamed into it. An entry of the same name in
-  // both is left where it is, so nothing is overwritten. The old folder is
-  // replaced by the link only once it is empty.
-  const joinFolders = (): DataFolderMove => {
-    if (options.inUse?.()) return result('in-use')
+  // Both folders are real, and the new one was made by something outside the
+  // app, so it holds a few entries at most. They are moved into the old folder
+  // one by one, and the old folder then moves to the new name in one rename,
+  // as it does when it is alone. An entry that the old folder has its own of
+  // is moved in under another name (`setAsideName`), so nothing is lost or
+  // overwritten. If any of these renames fails, the join stops before the old
+  // folder is moved, and this run uses the old folder, which still has
+  // everything that was in it. Its paths never lead nowhere.
+  type JoinStop = { stop: DataFolderMove }
+  type JoinDone = { carried: string[]; setAside: Array<{ name: string; as: string }> }
+  const joinInto = (): JoinStop | JoinDone => {
+    if (options.inUse?.()) return { stop: result('in-use') }
     const carried: string[] = []
-    const kept: string[] = []
-    let error: string | undefined
+    const setAside: Array<{ name: string; as: string }> = []
+    const stop = (cause: unknown): JoinStop => ({
+      stop: result('failed', { error: errorText(cause), carried, setAside }),
+    })
     let entries: string[]
     try {
-      entries = fs.readdirSync(from)
+      entries = fs.readdirSync(to)
     } catch (cause) {
-      return result('both', { error: errorText(cause) })
+      return stop(cause)
     }
-    for (const entry of entries) {
-      const into = join(to, entry)
-      // There is a moment between this look and the rename in which something
-      // else could make the same name; nothing but another BuildDog writes
-      // there at start, and it would be doing this same join.
-      if (exists(into)) {
-        kept.push(entry)
-        continue
+    for (const name of entries) {
+      const own = exists(join(from, name))
+      const as = own ? setAsideName(name, to) : name
+      // Two names taken in the old folder: nothing is renamed over either.
+      if (own && exists(join(from, as))) {
+        return stop(`${join(from, name)} and ${join(from, as)} both exist`)
       }
       try {
-        fs.renameSync(join(from, entry), into)
-        carried.push(entry)
+        fs.renameSync(join(to, name), join(from, as))
       } catch (cause) {
         // Another process starting at the same moment moved it first.
-        if (!exists(join(from, entry))) continue
-        kept.push(entry)
-        error ??= errorText(cause)
+        if (!exists(join(to, name))) continue
+        return stop(cause)
       }
+      if (own) setAside.push({ name, as })
+      else carried.push(name)
     }
-    const details = { carried, kept, ...(error ? { error } : {}) }
-    if (kindOf(from) === 'link') return result('already-moved', details)
-    if (kept.length > 0) return result('both', details)
     try {
-      fs.rmdirSync(from)
+      fs.rmdirSync(to)
     } catch (cause) {
-      // Another process removed it and left the link, or something was put in it since.
-      if (kindOf(from) === 'link') return result('already-moved', details)
-      return result('both', { ...details, error: errorText(cause) })
+      // Another process finished the join first, or something was put in the new folder since.
+      if (kindOf(from) === 'link' && leadsToNew()) return { stop: result('already-moved', { carried, setAside }) }
+      if (kindOf(to) !== 'none') return stop(cause)
     }
-    const linkError = leaveLink()
-    return result('joined', linkError ? { ...details, error: linkError } : details)
+    return { carried, setAside }
   }
 
   let source = kindOf(from)
@@ -244,12 +252,18 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
   if (source === 'link' && target !== 'none' && target !== 'empty' && target !== 'dangling') {
     return result('already-moved')
   }
-  if (target === 'folder' && source === 'folder' && options.join) return joinFolders()
+  let joined: JoinDone | null = null
+  if (target === 'folder' && source === 'folder' && options.join) {
+    const joining = joinInto()
+    if ('stop' in joining) return joining.stop
+    joined = joining
+    target = 'none'
+  }
   if (target === 'folder' || target === 'link' || target === 'other') return result('both')
 
   // From here the old folder has something in it and the new one is missing
   // or empty: there is something to move.
-  if (options.inUse?.()) return result('in-use')
+  if (!joined && options.inUse?.()) return result('in-use')
   if (target === 'empty') {
     // Only an empty folder can be removed here; one that filled since is kept.
     try {
@@ -259,6 +273,7 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
       if (target !== 'none') return result(target === 'empty' ? 'failed' : 'both')
     }
   }
+  const details = joined ?? {}
   try {
     fs.renameSync(from, to)
   } catch (error) {
@@ -266,12 +281,12 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
     const now = kindOf(to)
     if (now === 'folder' || now === 'link') {
       const linkError = kindOf(from) === 'none' ? leaveLink() : undefined
-      return result('already-moved', linkError ? { error: linkError } : {})
+      return result('already-moved', linkError ? { ...details, error: linkError } : details)
     }
-    return result('failed', { error: errorText(error) })
+    return result('failed', { ...details, error: errorText(error) })
   }
   const linkError = leaveLink()
-  return result('moved', linkError ? { error: linkError } : {})
+  return result(joined ? 'joined' : 'moved', linkError ? { ...details, error: linkError } : details)
 }
 
 /** A sentence for the diagnostics log about a move worth noting, or null for one that is not. */
@@ -281,24 +296,35 @@ export function describeDataFolderMove(move: DataFolderMove, what: string): stri
       return move.linked
         ? `Moved ${what} from ${move.from} to ${move.to}, and left a link at the old path.`
         : `Moved ${what} from ${move.from} to ${move.to}, but could not leave a link at the old path${move.error ? `: ${move.error}` : ''}.`
-    case 'joined':
-      return move.linked
-        ? `Both ${move.from} and ${move.to} existed, so the old folder's entries were moved into ${what} at the new path, and a link was left at the old path.`
-        : `Both ${move.from} and ${move.to} existed, so the old folder's entries were moved into ${what} at the new path, but a link could not be left at the old path${move.error ? `: ${move.error}` : ''}.`
+    case 'joined': {
+      const linked = move.linked
+        ? 'and left a link at the old path'
+        : `but could not leave a link at the old path${move.error ? ` (${move.error})` : ''}`
+      return `Both ${move.from} and ${move.to} existed. Moved what was in the new one (${joinedEntries(move)}) into the old one, then moved ${what} to ${move.to}, ${linked}.${setAsideSentence(move)}`
+    }
     case 'both':
-      if (move.carried || move.kept) {
-        const carried = move.carried?.length ? ` Moved ${move.carried.join(', ')} into the new one.` : ''
-        const kept = move.kept?.length
-          ? ` Kept ${move.kept.join(', ')} in the old one, because the new one has entries of the same names${move.error ? ` or the move failed (${move.error})` : ''}.`
-          : ''
-        return `Both ${move.from} and ${move.to} exist, so ${what} is the new one.${carried}${kept} Nothing was overwritten or deleted.`
-      }
       return `Both ${move.from} and ${move.to} exist, so ${what} is the new one and the old one was left as it is. Nothing was merged or deleted.`
     case 'in-use':
       return `Kept ${what} at ${move.from} for now, because a running BuildDog has it open. It moves to ${move.to} on a start when nothing else is running.`
-    case 'failed':
-      return `Could not move ${what} from ${move.from} to ${move.to}${move.error ? ` (${move.error})` : ''}, so this run uses the old folder. The next start tries again.`
+    case 'failed': {
+      const carried =
+        move.carried?.length || move.setAside?.length
+          ? ` ${joinedEntries(move)} had already been moved from the new folder into the old one.${setAsideSentence(move)}`
+          : ''
+      return `Could not move ${what} from ${move.from} to ${move.to}${move.error ? ` (${move.error})` : ''}, so this run uses the old folder. The next start tries again.${carried}`
+    }
     default:
       return null
   }
+}
+
+function joinedEntries(move: DataFolderMove): string {
+  const names = [...(move.carried ?? []), ...(move.setAside ?? []).map((entry) => entry.name)]
+  return names.length > 0 ? names.join(', ') : 'nothing'
+}
+
+function setAsideSentence(move: DataFolderMove): string {
+  if (!move.setAside?.length) return ''
+  const list = move.setAside.map((entry) => `${entry.name} as ${entry.as}`).join(', ')
+  return ` The old folder had its own of some of them, so the new folder's copies were kept beside them: ${list}.`
 }
