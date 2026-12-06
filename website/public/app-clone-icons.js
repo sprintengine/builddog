@@ -15,6 +15,7 @@ const ICON = {
   sidebar: svg('0 0 24 24', '<rect x="4" y="5" width="16" height="14" rx="2.5" stroke-width="1.8"/><path d="M10 5v14" stroke-width="1.8"/>'),
   newChat: svg('0 0 24 24', '<path d="M12 4H6.5C5.4 4 4.5 4.9 4.5 6v11.5c0 1.1.9 2 2 2H18c1.1 0 2-.9 2-2V12" stroke-width="1.6"/><path d="M17.6 4a1.6 1.6 0 0 1 2.4 2.4l-7.3 7.3a2 2 0 0 1-.85.5l-2.4.66a.5.5 0 0 1-.62-.62l.66-2.4a2 2 0 0 1 .5-.85z" stroke-width="1.6"/>'),
   schedule: svg('0 0 16 16', '<circle cx="8" cy="8" r="5.6" stroke-width="1.4"/><path d="M8 4.9V8l2.1 1.4" stroke-width="1.4"/>'),
+  remote: svg('0 0 16 16', '<path d="M1.8 6.6h7.4v5.2H1.8ZM5.5 11.8v1.8M3.6 13.6h3.8M10.6 3.2a2.2 2.2 0 0 1 2.2 2.2M10.6 1.4a4 4 0 0 1 4 4" stroke-width="1.4"/>'),
   folder: svg('0 0 16 16', '<path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.4 1.6h4.6a1 1 0 0 1 1 1v6.4a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" stroke-width="1.4"/>'),
   branch: svg('0 0 16 16', '<circle cx="4.5" cy="4" r="1.7" stroke-width="1.4"/><circle cx="4.5" cy="12" r="1.7" stroke-width="1.4"/><circle cx="11.5" cy="5.5" r="1.7" stroke-width="1.4"/><path d="M4.5 5.7v4.6M11.5 7.2c0 2.4-3.2 2.3-7 2.9" stroke-width="1.4"/>'),
   pr: svg('0 0 16 16', '<circle cx="4.5" cy="3.5" r="1.6" stroke-width="1.4"/><circle cx="4.5" cy="12.5" r="1.6" stroke-width="1.4"/><circle cx="11.5" cy="12.5" r="1.6" stroke-width="1.4"/><path d="M4.5 5.1v5.8M11.5 10.9V6.2a1.9 1.9 0 0 0-1.9-1.9H7.9M9.6 2.6 7.9 4.3l1.7 1.7" stroke-width="1.4"/>'),

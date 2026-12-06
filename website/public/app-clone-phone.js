@@ -26,7 +26,7 @@ function phoneComposer(branch) {
 function phoneChatHtml() {
   return `
   <div class="ap-scene ap-scene-chat">
-    ${phoneHeader('Chart the frame times', 'mac-mini')}
+    ${phoneHeader('Chart the frame times', 'build-box')}
     <div class="ap-feed ac-follow">
       <div class="ap-bubble" data-beat="1">${ASK}</div>
       <div class="ap-step" data-beat="2">${ICON.bulb}<span>Thought for 6s</span></div>
@@ -43,7 +43,7 @@ function phoneTermHtml() {
   const out = (t, html) => `<div class="tl" data-t="${t}">${html}</div>`
   return `
   <div class="ap-scene ap-scene-term">
-    ${phoneHeader('Dev server and tests', 'mac-mini')}
+    ${phoneHeader('Dev server and tests', 'dev-macbook-air')}
     <div class="ap-feed ac-follow">
       <div class="ap-bubble tl" data-t="2.8">Add a test that fails when a frame takes longer than 16.7 ms</div>
       <div class="ap-step tl" data-t="5.6">${ICON.edit}<span>Wrote</span><code>budget.test.ts</code></div>

@@ -64,6 +64,7 @@
 .ac-row-project > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-row-title { display: flex; align-items: center; gap: var(--sem-space-xs); min-width: 0; font-weight: 600; }
 .ac-row.idle .ac-row-title { font-weight: 400; color: var(--sem-color-text-muted); }
+.ac-machine { width: 13px; height: 13px; flex: none; color: var(--sem-color-text-muted); }
 .ac-row-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-agent { width: 16px; height: 16px; flex: none; border-radius: 50%; box-sizing: border-box; border: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-surface-raised); display: grid; place-items: center; color: var(--sem-color-text-muted); }
 .ac-agent svg { width: 10px; height: 10px; }

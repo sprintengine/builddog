@@ -27,7 +27,7 @@
 .ap-circle svg { width: 18px; height: 18px; }
 .ap-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-left: 4px; }
 .ap-title b { font-size: 17px; line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ap-sub { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--m-muted); white-space: nowrap; }
+.ap-sub { display: flex; align-items: center; gap: 5px; overflow: hidden; font-size: 13px; color: var(--m-muted); white-space: nowrap; }
 .ap-sub i { width: 14px; height: 14px; flex: none; margin-left: 8px; }
 .ap-sub i:first-child { margin-left: 0; }
 .ap-term { color: #2dd4bf; }
