@@ -221,6 +221,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
   }
   return {
     list: () => host.list(),
+    ...(host.dispose ? { dispose: () => host.dispose!() } : {}),
     resolveKey: (workspaceId, agentId) => host.resolveKey(workspaceId, agentId),
     follow: (key, cursor, listener) => host.subscribe(key, cursor, listener),
     loadEarlier: (key, beforeCursor, turnLimit) => host.loadEarlier(key, beforeCursor, turnLimit),

@@ -306,8 +306,10 @@ for (const rest of ['restarted', 'stopped'] as const)
     const workspaceRoot = mkdtempSync(join(tmpdir(), 'studio-backend-resting-'))
     const chat = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
     const adapter = createMockConversationProvider()
-    const runtimeOn = () =>
-      new ConversationRuntime({ database: testChatDatabase(), adapters: [adapter], getProviderById: () => undefined })
+    // One database for both runtimes, as the app keeps one across a restart,
+    // so the runtime after it reads the history the one before it wrote.
+    const database = testChatDatabase()
+    const runtimeOn = () => new ConversationRuntime({ database, adapters: [adapter], getProviderById: () => undefined })
     let runtime = runtimeOn()
     try {
       const started = await runtime.startSession({
@@ -331,6 +333,7 @@ for (const rest of ['restarted', 'stopped'] as const)
       )
       const listed = (await host.list()).find((thread) => thread.agentId === chat.agentId)
       assert.equal(listed?.sessionId, undefined, 'the chat is listed at rest, with no session')
+      assert.ok((listed?.turnCount ?? 0) > 0, 'with the history it had before')
       const stage = createStudioConversationBackend({
         host,
         launch: async () => ({ ok: false, code: 'unused', message: 'unused' }),

@@ -89,6 +89,9 @@ import {
 } from '../../shared/conversation-attachments'
 
 const UPLOAD_TTL_MS = 60 * 60_000
+// How often the uploads that no send spent are looked over for expiry, while
+// any are held.
+const UPLOAD_SWEEP_MS = 5 * 60_000
 const MAX_UPLOAD_REFS = 256
 const MAX_DEVICE_UPLOAD_REFS = 32
 const MAX_SPENT_UPLOAD_REFS = 256
@@ -248,6 +251,12 @@ export type ConversationGatewayHost = {
     kind?: 'file'
     dispose?: () => void
   }): string
+  /**
+   * Let go of what the host holds: the timer that expires uploads, and every
+   * upload that no send spent. The host stays usable; a later upload starts
+   * the timer again.
+   */
+  dispose?(): void
   /**
    * Follow what this desktop holds for a chat until its turn ends: told now,
    * and again whenever it changes. Absent on a host that holds nothing (one
@@ -1030,6 +1039,20 @@ export function createConversationGatewayHost(
   const discardUpload = (id: string) => {
     uploads.get(id)?.dispose?.()
     uploads.delete(id)
+  }
+  // Uploads that no send spends expire on a timer, not only when another
+  // upload comes in. The timer runs only while uploads are held, so a host
+  // that never takes one never starts it, and it never keeps the process up.
+  // A refused send leaves its uploads alone: a retry of that send names the
+  // same ids again.
+  let uploadSweep: ReturnType<typeof setInterval> | null = null
+  const sweepUploads = () => {
+    const now = Date.now()
+    for (const [id, entry] of uploads) if (now - entry.at > UPLOAD_TTL_MS) discardUpload(id)
+    if (uploads.size === 0 && uploadSweep) {
+      clearInterval(uploadSweep)
+      uploadSweep = null
+    }
   }
   // A sent file stays on disk: the message names its path, and the agent may
   // read it in any later turn. Only its reference goes.
@@ -1913,13 +1936,22 @@ export function createConversationGatewayHost(
         }
       : {}),
     registerUpload(input) {
-      for (const [id, entry] of uploads) if (Date.now() - entry.at > UPLOAD_TTL_MS) discardUpload(id)
+      sweepUploads()
       const ownIds = [...uploads].filter(([, entry]) => entry.deviceId === input.deviceId).map(([id]) => id)
       while (ownIds.length >= MAX_DEVICE_UPLOAD_REFS) discardUpload(ownIds.shift()!)
       while (uploads.size >= MAX_UPLOAD_REFS) discardUpload(uploads.keys().next().value!)
       const id = randomUUID()
       uploads.set(id, { ...input, at: Date.now() })
+      if (!uploadSweep) {
+        uploadSweep = setInterval(sweepUploads, UPLOAD_SWEEP_MS)
+        uploadSweep.unref?.()
+      }
       return id
+    },
+    dispose() {
+      if (uploadSweep) clearInterval(uploadSweep)
+      uploadSweep = null
+      for (const id of [...uploads.keys()]) discardUpload(id)
     },
     ...(registry.heldMessages
       ? { watchQueued: (key, listener) => watchHeld(registry.heldMessages!, key, listener) }

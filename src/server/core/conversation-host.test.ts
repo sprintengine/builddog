@@ -514,6 +514,46 @@ test('an upload made while the chat had a session is sent on the session the sen
   }
 })
 
+test('uploads that no send spends expire on a timer, and the host lets go of the rest when it is disposed', async () => {
+  const f = await fixture()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const disposed: string[] = []
+    const upload = (name: string) =>
+      f.host.registerUpload!({
+        deviceId: 'phone',
+        workspaceId: f.key.workspaceId,
+        agentId: f.key.agentId,
+        path: join(f.key.workspaceRoot, name),
+        name,
+        mediaType: 'image/png',
+        bytes: 5,
+        dispose: () => disposed.push(name),
+      })
+    upload('early.png')
+    assert.equal(vi.getTimerCount(), 1, 'the sweep starts with the first upload')
+    vi.advanceTimersByTime(30 * 60_000)
+    upload('late.png')
+    assert.equal(vi.getTimerCount(), 1, 'and only once')
+    vi.advanceTimersByTime(30 * 60_000)
+    assert.deepEqual(disposed, [], 'nothing goes before its hour is up')
+    // No other upload comes in: the timer alone expires the first.
+    vi.advanceTimersByTime(10 * 60_000)
+    assert.deepEqual(disposed, ['early.png'])
+    vi.advanceTimersByTime(30 * 60_000)
+    assert.deepEqual(disposed, ['early.png', 'late.png'])
+    assert.equal(vi.getTimerCount(), 0, 'with nothing held, the sweep stops')
+    // Disposing the host lets go of what is still held, and stops the sweep.
+    upload('held.png')
+    f.host.dispose!()
+    assert.deepEqual(disposed, ['early.png', 'late.png', 'held.png'])
+    assert.equal(vi.getTimerCount(), 0)
+  } finally {
+    vi.useRealTimers()
+    await f.cleanup()
+  }
+})
+
 test('an accepted send removes its staged images, and a retry of that send does not need them', async () => {
   const f = await fixture()
   try {
