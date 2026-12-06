@@ -8,15 +8,25 @@ it.
   - `index.html` is the homepage.
   - `tour.html` is served at `/tour`. It is the page that "See it work" opens.
   - `styles.css` holds what both pages share. `app-window.css` and
-    `app-window.js` draw the hand-built app window that the tour shows.
-  - The `app-clone*` files draw the homepage's clone of the app in its dark
-    theme. The clone plays a chat and then a workspace of two terminals, and
-    on wide screens a phone beside it mirrors each scene. `app-clone.js`
-    writes the window, the scene files write what plays in it, and
-    `app-clone-play.js` fits it to its card and runs the loop. The CSS is
-    split the same way. `app-clone-tokens.css` copies the app's dark tokens
-    from `design-system/`, because the site can't load files from outside
+    `app-window.js` draw the hand-built app window in the tour's focus
+    section.
+  - The `app-clone*` files draw the homepage's clone of the app, in the app's
+    light theme, on a small desktop. The window is drawn at the app's own
+    size and runs off the card's right edge, and only on phone-sized screens
+    is it drawn smaller. It plays a chat and then a terminal, with the dev
+    server's tests in a second window in front. From 1500px up, a phone in
+    the app's dark theme mirrors each scene. `app-clone.js` writes the
+    window, the scene files write what plays in it, `app-clone-desktop.js`
+    writes the dock, and `app-clone-play.js` places everything on the card
+    and runs the loop. The CSS is split the same way.
+    `app-clone-tokens.css` copies the app's light and dark tokens from
+    `design-system/`, because the site can't load files from outside
     `public/`. When those tokens change, copy them here again.
+  - `desktop/dawn-wallpaper.jpg` is the desktop's wallpaper. It is rendered
+    from `scripts/brand/dawn-mountains.js` at the card's shape.
+  - `tour-review.js` and `tour-review.css` draw the tour's extension scene:
+    the same window, with a made-up review extension open beside a chat. It
+    reuses the clone's tokens, styles, icons, rail and composer.
   - `fonts/` holds Inter and JetBrains Mono, served from the site itself,
     with their licences.
   - `404.html` is the page for anything that isn't found.

@@ -1,8 +1,9 @@
-/* The app clone on the homepage draws with the app's own dark tokens. These
-   values are copied from design-system/foundations/tokens.css (the
-   [data-mode="dark"] block and the shared scale), because the site is served
-   on its own and cannot load files from outside website/public. When the
-   tokens change there, change them here too. */
+/* The app clone on the homepage, and the tour's extension scene, draw with
+   the app's own tokens. These values are copied from
+   design-system/foundations/tokens.css (the light and dark blocks and the
+   shared scale), because the site is served on its own and cannot load files
+   from outside website/public. When the tokens change there, change them
+   here too. */
 
 /* The clone draws the app in its light theme, and the phone beside it in
    dark. The dark block below is the app's dark tokens, which the phone wears,

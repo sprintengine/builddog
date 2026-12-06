@@ -1,4 +1,4 @@
-/* The clone of the BuildDog window on the homepage, in the app's dark theme.
+/* The clone of the BuildDog window on the homepage, in the app's light theme.
    This file draws the card it sits on, the window frame, the rail and the
    chat list. app-clone-chat.css draws the conversation, app-clone-term.css
    the terminals and app-clone-phone.css the phone. Values come from the
