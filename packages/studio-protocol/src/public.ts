@@ -31,6 +31,8 @@ export * from './terminals.js'
 export * from './agent-settings.js'
 // What a Studio's agents are set up with beyond their CLIs.
 export * from './agent-setup.js'
+// Keeping each machine's agent setup the same as its paired machines'.
+export * from './agent-sync.js'
 export * from './chat-stores.js'
 // The projects' backlogs, the pages the machine shares, and a pull request read in full.
 export * from './backlog.js'

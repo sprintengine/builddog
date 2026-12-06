@@ -209,6 +209,13 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // on `workspace:operate`, as a person closes one in the pane.
   'browserTabs.list': WORKSPACE,
   'browserTabs.close': WORKSPACE_OPERATE,
+
+  // Another desktop's sync of the agents' instructions: what this machine has
+  // of each file, and the file itself, on a workspace read, the read that
+  // already lists this machine's CLIs and a project's skills. Nothing a device
+  // holds writes them here.
+  'agentSync.versions': WORKSPACE,
+  'agentSync.read': WORKSPACE,
 }
 
 const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
@@ -249,6 +256,11 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'textGeneration.chatTitle': 'runs an agent CLI here outside any chat, for the window’s own boxes',
   'commitMessage.draft': 'the same, over a checkout on this disk',
   'commitMessage.cancel': 'the same',
+  'agentSync.state': 'sync on this machine, with the paths of the agents’ files here: the person’s own Settings',
+  'agentSync.setSettings': 'turns sync on or off here: only the person at this machine decides that',
+  'agentSync.compare': 'this machine’s own file beside another machine’s, for the person deciding here',
+  'agentSync.apply': 'writes an agent’s instructions file on this machine: only this machine applies an update',
+  'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
 }
 
 /**

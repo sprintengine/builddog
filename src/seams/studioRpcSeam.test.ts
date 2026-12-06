@@ -626,6 +626,13 @@ test('every method the server serves has its call in the SDK, under the same sco
     // And the files a chat's agent showed, which the chat's view reads and saves, by name.
     'fileViews.read': 'request',
     'fileViews.write': 'request',
+    // And the agents' instructions kept the same across paired machines, which Settings and the diff window use, by name.
+    'agentSync.versions': 'request',
+    'agentSync.read': 'request',
+    'agentSync.state': 'request',
+    'agentSync.setSettings': 'request',
+    'agentSync.compare': 'request',
+    'agentSync.apply': 'request',
     // And who reaches it over the tailnet and the machines it drives, which its Settings uses, by name.
     ...(Object.fromEntries(Object.keys(STUDIO_TAILNET_METHODS).map((method) => [method, 'request'])) as Record<
       keyof StudioTailnetMethodMap,
