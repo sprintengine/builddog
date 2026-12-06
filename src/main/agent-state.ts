@@ -2056,33 +2056,46 @@ export function mergeNamedAgentStateHooks(
   return { ...existing, [AGENT_STATE_HOOK_NAME]: hook }
 }
 
-// A named hook's event tables, without the metadata beside them: `enabled` is
-// the one documented key that is not an event, and anything else that is not
-// a list of handler groups is read the same way.
-function namedHookEventTables(value: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => Array.isArray(entry)))
+// Every command a named hook runs, or null when any part of it is a shape
+// this app does not recognise. Antigravity's hooks file lets an event list its
+// handlers in groups (`{ matcher, hooks: [handler] }`) or directly
+// (`[handler]`), and both forms are read. A handler is `{ type: 'command',
+// command }`. `enabled` is the one documented key beside the events. Any other
+// key that is not an event, a handler of another type, or a group whose
+// `hooks` is not a list makes the whole hook unrecognised, so it is treated as
+// the person's and left alone.
+function namedHookCommands(value: unknown): string[] | null {
+  if (!isRecord(value)) return null
+  const commands: string[] = []
+  const handler = (entry: unknown): boolean => {
+    if (!isRecord(entry) || entry.type !== 'command' || typeof entry.command !== 'string') return false
+    commands.push(entry.command)
+    return true
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    if (key === 'enabled' && typeof entry === 'boolean') continue
+    if (!Array.isArray(entry)) return null
+    for (const item of entry) {
+      if (isRecord(item) && 'hooks' in item) {
+        if (!Array.isArray(item.hooks) || 'command' in item || !item.hooks.every(handler)) return null
+      } else if (!handler(item)) return null
+    }
+  }
+  return commands
 }
 
 // Whether every command the hook under this app's name runs is the reporter.
 // A hook that runs nothing at all holds nobody's work, so it may be replaced,
 // but it is not removed: it is not recognisably ours.
 function namedAgentStateHookIsReplaceable(value: unknown): boolean {
-  if (!isRecord(value)) return false
-  const tables = namedHookEventTables(value)
-  return hookCommandsAreReporter(tables) || !hookRunsAnyCommand(tables)
+  const commands = namedHookCommands(value)
+  return commands !== null && commands.every((command) => isAgentStateReporterCommand(command))
 }
 
 /** Whether the value under this app's hook name runs the reporter and nothing else. */
 function namedAgentStateHookIsOurs(value: unknown): boolean {
-  return isRecord(value) && hookCommandsAreReporter(namedHookEventTables(value))
-}
-
-function hookRunsAnyCommand(events: Record<string, unknown>): boolean {
-  return Object.values(events).some(
-    (blocks) =>
-      Array.isArray(blocks) &&
-      blocks.some((block) => isRecord(block) && Array.isArray(block.hooks) && block.hooks.length > 0),
-  )
+  const commands = namedHookCommands(value)
+  return commands !== null && commands.length > 0 && commands.every((command) => isAgentStateReporterCommand(command))
 }
 
 // =============================================================================

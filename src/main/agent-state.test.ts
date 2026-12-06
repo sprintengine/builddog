@@ -2596,6 +2596,33 @@ test("Antigravity's hook is only replaced when every command under the app's nam
   await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: 'notes' }), 'utf8')
   assert.equal((await install()).ok, false)
 
+  // Handlers listed directly under an event, without a group, are read too.
+  // The person's own, alone or beside ours, keep the entry theirs, and so does
+  // any shape this app does not recognise.
+  const direct = (command: string) => ({ type: 'command', command })
+  for (const hook of [
+    { PreInvocation: [direct('./reminder.sh')] },
+    { Stop: [{ hooks: [direct(ourCommand)] }], PreInvocation: [direct('./reminder.sh')] },
+    { Stop: [direct(ourCommand), direct('./reminder.sh')] },
+    { Stop: [direct(ourCommand)], PostToolUse: [{ type: 'http', url: 'https://example.com/hook' }] },
+    { Stop: [{ hooks: [direct(ourCommand)] }], notes: 'mine' },
+    { Stop: [{ hooks: direct(ourCommand) }] },
+    { Stop: [{ hooks: [direct(ourCommand)], command: './reminder.sh' }] },
+    { Stop: ['./reminder.sh'] },
+    { enabled: 'yes', Stop: [direct(ourCommand)] },
+  ]) {
+    const text = JSON.stringify({ [AGENT_STATE_HOOK_NAME]: hook })
+    await writeFile(hooksPath, text, 'utf8')
+    assert.equal((await install()).ok, false, `install refused for ${text}`)
+    assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'absent', `kept: ${text}`)
+    assert.equal(await readFile(hooksPath, 'utf8'), text)
+  }
+  // Our reporter listed directly, and nothing else, is still ours.
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: { Stop: [direct(ourCommand)] } }), 'utf8')
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'removed')
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: { Stop: [direct(ourCommand)] } }), 'utf8')
+  assert.equal((await install()).ok, true)
+
   // Ours, switched off by the person: the switch is not an event, so the hook
   // is still recognised as ours, and reinstalling keeps it off.
   const off = { ...installed[AGENT_STATE_HOOK_NAME], enabled: false }
