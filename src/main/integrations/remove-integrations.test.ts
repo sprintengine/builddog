@@ -76,7 +76,7 @@ async function world() {
     pointer: { node: process.execPath, runAsNode: false, payload: RESOURCES, packaged: false },
   })
   await ledger.record([
-    { kind: 'launcher', path: join(home, '.sprintengine', 'bin'), marker: 'owned', hostId: 'local', createdFile: true },
+    { kind: 'launcher', path: join(home, '.builddog', 'bin'), marker: 'owned', hostId: 'local', createdFile: true },
   ])
 
   // The person's own content first.
@@ -149,8 +149,8 @@ test("removal takes out only what Studio wrote, leaving the person's content byt
   // Files Studio created and nothing else lives in are gone.
   assert.equal(existsSync(join(repo, '.cursor', 'hooks.json')), false)
   assert.equal(existsSync(join(repo, '.grok')), false)
-  // The launcher, and `~/.sprintengine` once empty.
-  assert.equal(existsSync(join(home, '.sprintengine')), false)
+  // The launcher, and `~/.builddog` once empty.
+  assert.equal(existsSync(join(home, '.builddog')), false)
   assert.deepEqual(await ledger.list(), [], 'everything removed is off the list')
 
   // Idempotent: a second run finds nothing, and fails nothing.
@@ -327,7 +327,7 @@ test('a ledger path of the wrong shape is never deleted, and only the launcherâ€
   const dotfiles = join(root, 'person')
   await write(join(dotfiles, '.zshrc'), 'export A=1\n')
   await write(join(dotfiles, 'agent-state.mjs'), '// theirs\n')
-  await write(join(home, '.sprintengine', 'bin', '.bashrc'), 'theirs\n')
+  await write(join(home, '.builddog', 'bin', '.bashrc'), 'theirs\n')
   await ledger.record([
     { kind: 'launcher', path: dotfiles, marker: 'owned', hostId: 'local' },
     { kind: 'hook-script', path: join(dotfiles, 'agent-state.mjs'), marker: 'owned', hostId: 'local' },
@@ -337,8 +337,8 @@ test('a ledger path of the wrong shape is never deleted, and only the launcherâ€
   await removeIntegrations(deps(ledger))
   assert.equal(await readFile(join(dotfiles, '.zshrc'), 'utf8'), 'export A=1\n')
   assert.ok(existsSync(join(dotfiles, 'agent-state.mjs')))
-  assert.ok(existsSync(join(home, '.sprintengine', 'bin', '.bashrc')), 'a file of theirs in the launcher folder stays')
-  assert.ok(!existsSync(join(home, '.sprintengine', 'bin', 'studio-run')), 'while the launcher itself goes')
+  assert.ok(existsSync(join(home, '.builddog', 'bin', '.bashrc')), 'a file of theirs in the launcher folder stays')
+  assert.ok(!existsSync(join(home, '.builddog', 'bin', 'studio-run')), 'while the launcher itself goes')
 })
 
 test('an unreachable Tailscale fails the share rather than forgetting it', async () => {
@@ -421,7 +421,7 @@ test("the quit's removal takes out the session's entries and leaves what does it
   assert.equal(report.failed, 0, JSON.stringify(report.outcomes))
   const mcp = JSON.parse(await readFile(join(repo, '.mcp.json'), 'utf8')) as { mcpServers: Record<string, unknown> }
   assert.deepEqual(Object.keys(mcp.mcpServers), ['theirs'])
-  assert.equal(existsSync(join(home, '.sprintengine', 'bin')), false, 'nothing left runs the launcher')
+  assert.equal(existsSync(join(home, '.builddog', 'bin')), false, 'nothing left runs the launcher')
   assert.match(await git(repo, 'worktree', 'list', '--porcelain'), /^locked/mu, 'the lock stays')
   assert.equal(unshared, false, 'the share stays')
   assert.deepEqual(
@@ -436,7 +436,7 @@ test('a removal keeps the launcher while an entry it leaves still runs it', asyn
   // The agent-state hooks are out of this run's scope, and they run the launcher.
   const report = await removeIntegrations(deps(ledger), { kinds: new Set(['mcp-gateway', 'launcher']) })
   assert.equal(report.failed, 0)
-  assert.equal(existsSync(join(home, '.sprintengine', 'bin', 'studio-run')), true)
+  assert.equal(existsSync(join(home, '.builddog', 'bin', 'studio-run')), true)
   const kinds = new Set((await ledger.list()).map((entry) => entry.kind))
   assert.equal(kinds.has('mcp-gateway'), false, 'the gateway went')
   assert.equal(kinds.has('agent-state-hooks'), true)
@@ -449,7 +449,7 @@ test('a removal past its deadline stops, and what it did not reach stays listed'
   const report = await removeIntegrations(deps(ledger), { deadline: Date.now() - 1 })
   assert.equal(report.outcomes.length, 0)
   assert.equal((await ledger.list()).length, before)
-  assert.equal(existsSync(join(home, '.sprintengine', 'bin', 'studio-run')), true)
+  assert.equal(existsSync(join(home, '.builddog', 'bin', 'studio-run')), true)
 })
 
 test('at quit, an entry the repository committed stays, and so does the launcher it runs', async () => {
@@ -460,14 +460,14 @@ test('at quit, an entry the repository committed stays, and so does the launcher
   assert.equal(report.failed, 0)
   assert.match(report.outcomes.find((outcome) => outcome.label.startsWith('BuildDog MCP'))?.reason ?? '', /committed/u)
   assert.equal(await git(repo, 'status', '--porcelain', '--', '.mcp.json'), '', 'the checkout is left as committed')
-  assert.equal(existsSync(join(home, '.sprintengine', 'bin', 'studio-run')), true)
+  assert.equal(existsSync(join(home, '.builddog', 'bin', 'studio-run')), true)
 })
 
 test("the launcher stays when told another profile's entries still run it", async () => {
   const { home, ledger } = await world()
   const report = await removeIntegrations(deps(ledger), { kinds: SESSION_INTEGRATION_KINDS, keepLauncher: true })
   assert.equal(report.failed, 0)
-  assert.equal(existsSync(join(home, '.sprintengine', 'bin', 'studio-run')), true)
+  assert.equal(existsSync(join(home, '.builddog', 'bin', 'studio-run')), true)
   assert.deepEqual(
     (await ledger.list()).map((entry) => entry.kind),
     ['launcher'],
@@ -482,7 +482,7 @@ test('a removal told to stop leaves the kinds it has not reached listed', async 
   const left = new Set((await ledger.list()).map((entry) => entry.kind))
   assert.ok(!left.has('agent-state-hooks'), 'the first kind went')
   assert.ok(left.has('mcp-gateway') && left.has('launcher'))
-  assert.ok(existsSync(join(home, '.sprintengine', 'bin', 'studio-run')))
+  assert.ok(existsSync(join(home, '.builddog', 'bin', 'studio-run')))
   assert.match(await readFile(join(repo, '.mcp.json'), 'utf8'), /sprintengine-studio/u)
 })
 

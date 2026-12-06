@@ -21,7 +21,7 @@ its install key: the publisher BuildDog derived from where it came from
 ## Layout
 
 \`\`\`
-~/.sprintengine/extensions/
+~/.builddog/extensions/
   local.<extension-id>/
     extension.json  # required — its id must match the folder's
     extension.sig   # optional signature, written by sprintengine-extension sign

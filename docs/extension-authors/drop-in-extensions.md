@@ -7,7 +7,7 @@ always a discoverable place to look.
 
 | Kind | Folder | Manifest | Surfaced in |
 | --- | --- | --- | --- |
-| **Extension** | `~/.sprintengine/extensions/<publisher>.<id>/` | `extension.json` | Settings → Extensions, the Extensions door |
+| **Extension** | `~/.builddog/extensions/<publisher>.<id>/` | `extension.json` | Settings → Extensions, the Extensions door |
 
 An extension's folder is named for its install key, `<publisher>.<id>`; one
 installed from a folder is `local.<id>`. A development folder (below) is not
@@ -98,7 +98,7 @@ may do (the `permissions` reference).
   extension ships (extension.json included) and an ed25519 signature over
   them, so the signature covers the code and the declaration together.
 - Install a folder from **Settings → Extensions**: BuildDog copies it to
-  `~/.sprintengine/extensions/local.<id>/`. Symbolic links are left out of the
+  `~/.builddog/extensions/local.<id>/`. Symbolic links are left out of the
   copy, and Settings names them; a folder with `node_modules`, `.git` or key
   files in it is refused, and `pack` leaves those out. An install, an
   approval or an update loads live, worker and surfaces alike, with no
@@ -181,7 +181,7 @@ signing authority for anybody else.
 
 ```bash
 # once
-sprintengine-extension keygen --out ~/.sprintengine/keys/my-dev.key
+sprintengine-extension keygen --out ~/.builddog/keys/my-dev.key
 # prints: Public key fingerprint: <fingerprint>
 
 cat > resources/marketplace/trusted-publishers.dev.json <<'JSON'

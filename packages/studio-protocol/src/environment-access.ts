@@ -126,6 +126,11 @@ export type StudioEnvironmentRunOutcome = {
 export type StudioEnvironmentHome = {
   home: string
   env: { CLAUDE_CONFIG_DIR?: string; CODEX_HOME?: string; XDG_CONFIG_HOME?: string }
+  /**
+   * The name of the app's folder in that home (`.builddog`, or `.sprintengine`
+   * where it has not moved). A server from before the rename leaves it out.
+   */
+  studioHomeDir?: string
 }
 
 /** A CLI to find on the distribution's login PATH (`binary`: a name, or a path), and how to ask its version. */

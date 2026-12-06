@@ -8,6 +8,7 @@ import type {
   StudioEnvironmentRunAsk,
   StudioEnvironmentRunOutcome,
 } from '../../../packages/studio-protocol/src/environment-access'
+import { studioHomeDirName } from '../../main/studio-home'
 import { createCliDetector } from './distribution/cli-detect.mjs'
 import { checkRunRequest, decodeStdin, killAllChildren, runArgv } from './distribution/run.mjs'
 
@@ -68,8 +69,11 @@ export function createDistributionMachine(
       const claude = absolute(vars.CLAUDE_CONFIG_DIR?.split(',')[0])
       const codex = absolute(vars.CODEX_HOME)
       const xdg = absolute(vars.XDG_CONFIG_HOME)
+      const home = absolute(vars.HOME) ?? homedir()
       return {
-        home: absolute(vars.HOME) ?? homedir(),
+        home,
+        // Said here so the desktop never has to look across the share for it.
+        studioHomeDir: studioHomeDirName(home),
         env: {
           ...(claude ? { CLAUDE_CONFIG_DIR: claude } : {}),
           ...(codex ? { CODEX_HOME: codex } : {}),

@@ -201,3 +201,70 @@ set-aside folder's entries back into the data folder, and start the older
 build. An entry a start a crash cut short moved twice is in the set-aside
 folder as `<name>.2` (`.3` and so on): the one without a number is the older
 one.
+
+## The folders' names
+
+BuildDog's folders carry its name:
+
+| Folder | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| The desktop's data folder (`userData`) | `~/Library/Application Support/BuildDog` | `%APPDATA%\BuildDog` | `~/.config/builddog` |
+| A parallel development profile (`scripts/dev.js`) | `builddog-dev-<port>` beside it | the same | the same |
+| The folder in the home: the launcher, extensions, keys, chats without a project, the workspace stores, the managed Node | `~/.builddog` | `%USERPROFILE%\.builddog` | `~/.builddog` |
+| The managed Node and its shims | in `~/.builddog` | `%LOCALAPPDATA%\BuildDog` | in `~/.builddog` |
+
+Builds from before the rename used `sprintengine-studio`, `sprintengine-dev-<port>`,
+`~/.sprintengine` and `%LOCALAPPDATA%\SprintEngine`. The names are in
+`src/shared/data-folder-names.ts`.
+
+The desktop's entry moves each old folder to its new name once, before
+anything opens a file in it: before `userData` is read, before the
+single-instance lock (which Electron keys on `userData`), and before any
+service starts (`src/main/data-folders/data-folders-at-start.ts`).
+
+- **Only the old folder:** it is renamed, which is atomic on one volume, and a
+  link to the new folder is left at the old path: a symbolic link on macOS and
+  Linux, a directory junction on Windows. A path written down earlier, in
+  BuildDog's records or in another tool's config, still leads to the same
+  files. The store that the chats started without a project share keeps its
+  key, which is that of `<home>/.sprintengine/chats`, so their history in the
+  database keeps its name (`workspace-store.ts`). When `~/.sprintengine`, or
+  its `chats` folder, was a link to storage elsewhere, the key that earlier
+  builds used is written to `projectless-store-key` in the folder before it
+  moves, and read from there. An old folder that is a link elsewhere is moved
+  as a link.
+- **Only the new folder, or neither:** nothing moves.
+- **Both:** the new one is used, and the diagnostics log says so. For
+  `userData` and the other folders, nothing is merged or deleted. The folder in
+  the home is different, because something outside the app can make
+  `~/.builddog` before BuildDog first starts, such as a key that an extension
+  project's `keygen` makes. The new folder's few entries are renamed into the
+  old folder, and the old folder then moves to the new name in one rename, as
+  it does when it is alone. When the old folder has its own entry of a name,
+  the new folder's copy goes in beside it as `<name>.from-builddog`, so
+  nothing is overwritten. If any rename fails, the join stops before the old
+  folder moves, and that run uses the old folder, so no path under
+  `~/.sprintengine` leads nowhere. The next start finishes the join.
+- **A running BuildDog has the old folder open** (its run lock or Electron's
+  profile lock in `userData`, its entry in `~/.sprintengine/instances`), or the
+  rename fails: this run uses the old folder, the log says why, and the next
+  start tries again. The app always starts.
+
+Two processes starting at once cannot both move a folder: only one rename
+succeeds, and the other finds the folder already moved.
+
+Every other process finds the folder in a home by the same rule
+(`src/main/studio-home.ts`): the new folder when it exists, else the old one
+when it exists, else the new one. A WSL distribution or an SSH machine keeps
+whatever folder its home already has; nothing moves a remote home's folder
+yet, and its server's data folder is still `~/.local/share/sprintengine-studio`.
+The desktop never looks across `\\wsl.localhost` for a distribution's folder,
+because that look holds the thread and can wake a stopped distribution. The
+server inside the distribution says which folder it uses when the desktop asks
+for its home (`environment.home`), and until it has, the desktop takes the old
+name.
+
+Where BuildDog writes its own entry into another tool's config (the MCP
+server, the agent-state hooks), it names the launcher in the new folder, and
+an entry that names the old folder is still recognised as BuildDog's and
+written with the new path.

@@ -325,6 +325,13 @@ before any of its services reads `userData` in `src/server/core/desktop-data-fol
 `src/server/environment/data-format.test.ts`, `src/server/core/take-data-dir.test.ts`,
 `src/main/data-folder-set-aside.test.ts`.
 
+**The folders' names, and the move from the old ones** (the home's `.builddog`, `userData` named `BuildDog` or
+`builddog`, a development profile's `builddog-dev-<port>`): the names in `src/shared/data-folder-names.ts`, the one-time move with a link
+left at the old path in `src/main/data-folders/move-data-folder.ts`, run by the entry before the single-instance lock in
+`src/main/data-folders/data-folders-at-start.ts`, and which folder in a home is the app's in `src/main/studio-home.ts`.
+Doc: `docs/data-folder.md`. Tests: `src/main/data-folders/move-data-folder.test.ts`,
+`src/main/data-folders/data-folders-at-start.test.ts`, `src/main/studio-home.test.ts`.
+
 ## Panes beside the chat
 
 **Windows and the chats they hold** (a window arranges chats by address: its views, layouts, pane tabs, active chat):

@@ -13,7 +13,8 @@
 // found by the first-run scan (`integration-scan.ts`) and recorded the same way.
 //
 // Entries for a WSL distribution are mirrored into that distribution, under
-// its own `~/.sprintengine`, so what was written there is listed there too.
+// its own app folder (`~/.sprintengine`, or `~/.builddog` in one set up
+// since the rename), so what was written there is listed there too.
 
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -166,7 +167,7 @@ export type IntegrationLedger = {
 export type IntegrationLedgerOptions = {
   /** Absolute path of the ledger file. */
   path: string
-  /** Where to mirror a WSL distribution's entries (its own `~/.sprintengine/<file>`, as this process opens it), or null. */
+  /** Where to mirror a WSL distribution's entries (in its own app folder, as this process opens it), or null. */
   mirrorPathFor?: (hostId: string) => string | null
   now?: () => Date
   onError?: (error: unknown) => void

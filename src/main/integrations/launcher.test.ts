@@ -72,24 +72,24 @@ test('the pointer round-trips and refuses a path with a line break in it', () =>
 
 test('commands name the launcher, quote for the shell that runs them, and are recognised as ours', () => {
   const posix = launcherRefForHome('/Users/dev', 'posix')
-  assert.equal(posix.path, '/Users/dev/.sprintengine/bin/studio-run')
+  assert.equal(posix.path, '/Users/dev/.builddog/bin/studio-run')
   const hook = buildLauncherCommand(posix, 'agent-state', ['--socket', "/tmp/it's here.sock"])
-  assert.equal(hook, `/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state --socket '/tmp/it'"'"'s here.sock'`)
+  assert.equal(hook, `/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/tmp/it'"'"'s here.sock'`)
   assert.ok(launcherCommandPattern('agent-state').test(hook))
   assert.ok(!launcherCommandPattern('status-line').test(hook))
 
   const windows = launcherRefForHome('C:\\Users\\dev', 'windows')
-  assert.equal(windows.path, 'C:/Users/dev/.sprintengine/bin/studio-run.cmd')
+  assert.equal(windows.path, 'C:/Users/dev/.builddog/bin/studio-run.cmd')
   const pipe = '\\\\.\\pipe\\sprintengine-agent-state-abc'
   const windowsHook = buildLauncherCommand(windows, 'agent-state', ['--socket', pipe])
   // Unquoted: a line that starts with a quote is one `cmd /c` strips and PowerShell reads as a string.
-  assert.equal(windowsHook, `C:/Users/dev/.sprintengine/bin/studio-run.cmd agent-state --socket "${pipe}"`)
+  assert.equal(windowsHook, `C:/Users/dev/.builddog/bin/studio-run.cmd agent-state --socket "${pipe}"`)
   assert.ok(launcherCommandPattern('agent-state').test(windowsHook))
   const spaced = buildLauncherCommand(launcherRefForHome('C:\\Users\\Dev User', 'windows'), 'agent-state', [
     '--socket',
     pipe,
   ])
-  assert.ok(spaced.startsWith('"C:/Users/Dev User/.sprintengine/bin/studio-run.cmd" agent-state'), spaced)
+  assert.ok(spaced.startsWith('"C:/Users/Dev User/.builddog/bin/studio-run.cmd" agent-state'), spaced)
   assert.ok(launcherCommandPattern('agent-state').test(spaced))
 
   const env = buildLauncherCommand(posix, 'agent-state', ['--socket', '/s'], { WSLENV: 'X' })
@@ -98,13 +98,26 @@ test('commands name the launcher, quote for the shell that runs them, and are re
   assert.deepEqual(buildLauncherMcpServer(posix), { command: '/bin/sh', args: [posix.path, 'mcp'] })
   assert.deepEqual(buildLauncherMcpServer(windows), {
     command: 'cmd',
-    args: ['/d', '/c', 'C:\\Users\\dev\\.sprintengine\\bin\\studio-run.cmd', 'mcp'],
+    args: ['/d', '/c', 'C:\\Users\\dev\\.builddog\\bin\\studio-run.cmd', 'mcp'],
   })
   assert.ok(isLauncherMcpServer(buildLauncherMcpServer(posix)))
   assert.ok(isLauncherMcpServer(buildLauncherMcpServer(windows)))
   assert.ok(isLauncherMcpServer({ command: ['/bin/sh', posix.path, 'mcp'] }), 'OpenCode spells it as one array')
   assert.ok(!isLauncherMcpServer({ command: '/bin/sh', args: [posix.path, 'agent-state'] }))
   assert.ok(!isLauncherMcpServer({ command: 'node', args: ['/x/studio-run', 'mcp'] }), 'only our directory counts')
+
+  // An entry an earlier build wrote names the folder's old name, which a link now leads through.
+  const legacy = launcherRefForHome('/Users/dev', 'posix', '.sprintengine')
+  assert.equal(legacy.path, '/Users/dev/.sprintengine/bin/studio-run')
+  assert.ok(launcherCommandPattern('agent-state').test(buildLauncherCommand(legacy, 'agent-state', ['--socket', '/s'])))
+  assert.ok(isLauncherMcpServer(buildLauncherMcpServer(legacy)))
+  assert.ok(
+    isLauncherMcpServer({
+      command: 'cmd',
+      args: ['/d', '/c', 'C:\\Users\\dev\\.sprintengine\\bin\\studio-run.cmd', 'mcp'],
+    }),
+  )
+  assert.ok(!isLauncherMcpServer({ command: '/bin/sh', args: ['/Users/dev/.other/bin/studio-run', 'mcp'] }))
 })
 
 test('the Windows launcher passes the arguments after the target on, and falls back to the empty server', () => {

@@ -7,15 +7,32 @@ import {
   projectlessChatsRootIn,
   projectlessChatsRootOf,
   projectlessScopeOf,
+  sameProjectlessRootSpelling,
 } from './projectless-chats'
 import { workspaceProjectRootOf } from './worktree-paths'
 
-const ROOT = '/Users/dev/.sprintengine/chats'
+const ROOT = '/Users/dev/.builddog/chats'
+const LEGACY_ROOT = '/Users/dev/.sprintengine/chats'
 const CHAT = `${ROOT}/2026-10-10-convert-these-pngs-3f9a2c1d`
 
 test('the root sits in the home folder, in its separator', () => {
   assert.equal(projectlessChatsRootIn('/Users/dev'), ROOT)
-  assert.equal(projectlessChatsRootIn('C:\\Users\\dev'), 'C:\\Users\\dev\\.sprintengine\\chats')
+  assert.equal(projectlessChatsRootIn('C:\\Users\\dev'), 'C:\\Users\\dev\\.builddog\\chats')
+  assert.equal(
+    projectlessChatsRootIn('/Users/dev', '.sprintengine'),
+    LEGACY_ROOT,
+    'in a home whose folder has not moved',
+  )
+})
+
+test('a chat started before the folder moved is under the same root, spelled the old way', () => {
+  assert.equal(isProjectlessChatsRoot(LEGACY_ROOT), true)
+  assert.equal(projectlessChatsRootOf(`${LEGACY_ROOT}/2026-10-10-hello-ab12cd34`), LEGACY_ROOT)
+  assert.equal(sameProjectlessRootSpelling(LEGACY_ROOT), ROOT, 'and both spellings file under one header')
+  assert.equal(sameProjectlessRootSpelling(`${LEGACY_ROOT}/`), ROOT)
+  assert.equal(sameProjectlessRootSpelling('C:\\Users\\dev\\.sprintengine\\chats'), 'C:\\Users\\dev\\.builddog\\chats')
+  assert.equal(sameProjectlessRootSpelling(ROOT), ROOT)
+  assert.equal(sameProjectlessRootSpelling('/Users/dev/app'), '/Users/dev/app', 'any other path is left as it is')
 })
 
 test('the root is recognised whatever its separator or trailing slash', () => {

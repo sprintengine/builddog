@@ -17,7 +17,7 @@ kept of them.
 | `dev list` shows the folder with an `error` | Its extension.json does not load; or another development folder already holds that id: remove one of them |
 | Does its id start `studio-` or `sprintengine-`? | Those install only from BuildDog's own catalogue; choose another id |
 | A development folder is refused for its size | It holds more than 2000 files or 50 MiB, leaving out `node_modules`, `.git` and dotted folders: point it at `extension/`, not the project or a home folder |
-| An installed copy (`~/.sprintengine/extensions/local.<id>/`) is not listed | Close and reopen Settings; the list rescans the folder |
+| An installed copy (`~/.builddog/extensions/local.<id>/`) is not listed | Close and reopen Settings; the list rescans the folder |
 
 ## Loaded, but not running
 
@@ -76,7 +76,7 @@ kept of them.
 | `validate`: `engines.studio` must be at least … | Raise it to the version named: the newest "Since" of the fields you use |
 | `validate`: a file extension.json names "is not in the folder" | Paths are relative to `extension/`: `src/<name>.ts`, not `extension/src/…` |
 | `validate`: a worker's main is … | `main` is `.js`, `.cjs`, `.mjs`, `.ts`, `.mts` or `.cts` |
-| `validate`: key material in the project | Move the key to `~/.sprintengine/keys/` and rotate it if it was ever committed |
+| `validate`: key material in the project | Move the key to `~/.builddog/keys/` and rotate it if it was ever committed |
 | `validate` warns about `extension.sig` | A development folder's signature is not read; sign the folder you pack |
 | `check`: a surface "must export mount" | Export `mount(root, studio)` from the entry, by that name |
 | `check`: the worker did not activate | The error is at its file and line; `activate` must finish within the check's 15 seconds |

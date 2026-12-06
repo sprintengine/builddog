@@ -96,11 +96,18 @@ if (!existsSync(packagePath)) {
 
 // ── Where Studio looks ───────────────────────────────────────────────────────
 
-const extensionsRoot = process.env.SPRINTENGINE_USER_EXTENSION_ROOT || join(homedir(), '.sprintengine', 'extensions')
+// BuildDog's folder in the home is `~/.builddog`. A BuildDog from before the
+// rename kept it at `~/.sprintengine`, and a newer one moves it on its first start.
+const studioHome =
+  !existsSync(join(homedir(), '.builddog')) && existsSync(join(homedir(), '.sprintengine'))
+    ? join(homedir(), '.sprintengine')
+    : join(homedir(), '.builddog')
+
+const extensionsRoot = process.env.SPRINTENGINE_USER_EXTENSION_ROOT || join(studioHome, 'extensions')
 if (existsSync(extensionsRoot)) ok(`BuildDog's extensions folder: ${extensionsRoot}`)
 else note(`${extensionsRoot} does not exist yet; BuildDog creates it on first launch.`)
 
-const keysDir = join(homedir(), '.sprintengine', 'keys')
+const keysDir = join(studioHome, 'keys')
 if (existsSync(keysDir)) ok(`signing keys folder: ${keysDir}`)
 else note(`no ${keysDir} yet; \`npm run keygen\` makes a key there when you want to sign.`)
 

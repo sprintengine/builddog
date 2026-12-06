@@ -13,6 +13,7 @@ import {
   isProjectlessChatsRoot,
   PROJECTLESS_CHATS_LABEL,
   projectlessScopeOf,
+  sameProjectlessRootSpelling,
 } from '../../../../../shared/projectless-chats'
 
 export type FolderGroup = {
@@ -105,7 +106,8 @@ export function normalizeFolder(value: string): string {
 // project it hands to New chat is null.
 export function folderKey(value: string | null): string {
   if (!value?.trim()) return NULL_FOLDER_KEY
-  return normalizeFolder(value).toLowerCase()
+  // The "No project" root in either spelling of the app's folder is one header.
+  return normalizeFolder(sameProjectlessRootSpelling(value)).toLowerCase()
 }
 
 export function folderDisplayName(value: string | null): string {

@@ -67,6 +67,7 @@ test('the home and config-home variables are the login environment’s absolute 
   })
   assert.deepEqual(machine.home(), {
     home: '/home/dev',
+    studioHomeDir: '.builddog',
     env: { CLAUDE_CONFIG_DIR: '/home/dev/.claude-work', XDG_CONFIG_HOME: '/home/dev/.config' },
   })
 })

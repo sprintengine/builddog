@@ -34,6 +34,7 @@ import { pluginIdForCli } from './agent-launch-render'
 import { commandOnPathAsync } from './command-on-path'
 import { getPluginById } from './plugin-registry-instance'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
+import { studioHomeDir } from './studio-home'
 
 export { normalizeMcpClients, normalizeMcpServerConfig }
 
@@ -201,7 +202,7 @@ function defaultUserDataDir(homeDir: () => string): string {
   // Node-only tests install no platform.
   const userData = installedStudioPlatform()?.paths.dataDir()
   if (userData) return userData
-  return join(homeDir(), '.sprintengine')
+  return studioHomeDir(homeDir())
 }
 
 function normalizeSettings(settings: McpSettings | undefined): McpSettings {

@@ -288,7 +288,7 @@ test('studio-plugin', async () => {
     ])
     const entry = local.hooks.Stop[0].hooks[0]
     assert.equal(entry._sprintengine, 'sprintengine-agent-state')
-    assert.match(entry.command, /\/\.sprintengine\/bin\/studio-run(\.cmd)?["'] agent-state --socket /)
+    assert.match(entry.command, /\/\.(builddog|sprintengine)\/bin\/studio-run(\.cmd)?["'] agent-state --socket /)
     assert.equal(existsSync(join(workspace, '.sprintengine', 'hooks', 'agent-state.mjs')), false, 'nothing copied')
     // PreToolUse is deliberately absent: PostToolUse alone is load-bearing.
     assert.equal('PreToolUse' in local.hooks, false)

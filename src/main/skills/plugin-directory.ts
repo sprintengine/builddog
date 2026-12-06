@@ -18,7 +18,7 @@
 // 85cce0381e7860082641b59d961a2b8c368b8b79.
 //
 // **Where it lands: `claude-plugins/<plugin id>` in the workspace's store**
-// (`~/.sprintengine/workspaces/<slug>-<hash>/`, `workspace-store.ts`): per
+// (`~/.builddog/workspaces/<slug>-<hash>/`, `workspace-store.ts`): per
 // workspace because installs are, writable because `bun install` writes
 // `node_modules` into it, and outside the repository, which keeps nothing of
 // the app's that a person would have to ignore (owner ruling 2026-10-16). It
