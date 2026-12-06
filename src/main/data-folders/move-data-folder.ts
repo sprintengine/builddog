@@ -1,5 +1,5 @@
-import { lstatSync, readdirSync, renameSync, rmdirSync, statSync, symlinkSync } from 'node:fs'
-import { basename, dirname } from 'node:path'
+import { lstatSync, readdirSync, readlinkSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync } from 'node:fs'
+import { basename, dirname, resolve } from 'node:path'
 
 // Moving one of the app's folders from its old name to its new one, once.
 //
@@ -47,6 +47,8 @@ export type DataFolderMoveFs = {
   lstatSync: typeof lstatSync
   statSync: typeof statSync
   readdirSync: typeof readdirSync
+  readlinkSync: typeof readlinkSync
+  realpathSync: typeof realpathSync
   renameSync: typeof renameSync
   rmdirSync: typeof rmdirSync
   symlinkSync: typeof symlinkSync
@@ -73,6 +75,8 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
     lstatSync,
     statSync,
     readdirSync,
+    readlinkSync,
+    realpathSync,
     renameSync,
     rmdirSync,
     symlinkSync,
@@ -127,8 +131,25 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
     }
   }
 
+  // Whether the old path is a link that already leads to the new folder, by
+  // where it resolves or by what it says. Such a link is never renamed onto its
+  // own target, which would leave a link that leads to itself.
+  const leadsToNew = (): boolean => {
+    try {
+      if (resolve(dirname(from), fs.readlinkSync(from)) === resolve(to)) return true
+    } catch {
+      // Not a link, or not one that can be read.
+    }
+    try {
+      return fs.realpathSync(from) === fs.realpathSync(to)
+    } catch {
+      return false
+    }
+  }
+
   let source = kindOf(from)
   let target = kindOf(to)
+  if (source === 'link' && leadsToNew()) return result('already-moved')
 
   // Something with nothing in it, or not a folder at all, is nothing to move.
   // Electron may make an empty folder under the app's name before any of the

@@ -7,6 +7,7 @@ import {
   readFileSync,
   readlinkSync,
   renameSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -127,6 +128,25 @@ test('an empty old folder is not a second copy, so nothing is reported', () => {
   const move = moveDataFolder({ from, to })
   assert.equal(move.outcome, 'already-moved')
   assert.equal(move.folder, to)
+})
+
+test('a link at the old path that leads to an empty new folder is never renamed onto itself', () => {
+  if (!posix) return
+  const { from, to } = place()
+  mkdirSync(to)
+  symlinkSync('.builddog', from)
+  const move = moveDataFolder({ from, to, inUse: () => assert.fail('nothing to move, so nobody is asked') })
+  assert.equal(move.outcome, 'already-moved')
+  assert.equal(move.folder, to)
+  assert.equal(lstatSync(to).isDirectory(), true, 'the new folder is still a folder')
+  assert.equal(readlinkSync(from), '.builddog')
+
+  // The same holds for a link that names the new folder by its full path.
+  const other = place()
+  mkdirSync(other.to)
+  symlinkSync(other.to, other.from)
+  assert.equal(moveDataFolder({ from: other.from, to: other.to }).outcome, 'already-moved')
+  assert.equal(lstatSync(other.to).isDirectory(), true)
 })
 
 test('two processes starting at once: the one that loses the rename finds the folder moved', () => {
