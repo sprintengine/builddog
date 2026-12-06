@@ -36,6 +36,7 @@ import {
   STUDIO_PULL_REQUEST_TOOL_CALLS_CAPABILITY,
   STUDIO_PULL_REQUEST_LINK_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
+  STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
   STUDIO_PULL_REQUEST_CREATE_CAPABILITY,
   STUDIO_LOCAL_SERVERS_CAPABILITY,
   STUDIO_PROCESSES_CAPABILITY,
@@ -344,6 +345,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_PULL_REQUEST_WATCH_CAPABILITY || options.pullRequests?.unwatch !== undefined) &&
         (capability !== STUDIO_PULL_REQUEST_CREATE_CAPABILITY || options.pullRequestCreation !== undefined) &&
         (capability !== STUDIO_LOCAL_SERVERS_CAPABILITY || options.localServers !== undefined) &&
+        (capability !== STUDIO_LOCAL_SERVER_SHARE_CAPABILITY ||
+          (options.localServers !== undefined && options.tailnet !== undefined)) &&
         (capability !== STUDIO_PROCESSES_CAPABILITY || options.processes !== undefined) &&
         (capability !== STUDIO_BROWSER_TABS_CAPABILITY || options.browserTabs !== undefined) &&
         ((capability !== STUDIO_WORKSPACES_CAPABILITY && capability !== STUDIO_CHAT_ROWS_CAPABILITY) ||

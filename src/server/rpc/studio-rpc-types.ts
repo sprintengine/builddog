@@ -472,6 +472,9 @@ export type StudioAuditEntry = {
   /** A module method's call: the module and the method it named. Never its params or answer. */
   moduleId?: string
   moduleMethod?: string
+  /** A chat's local server the call named, and the loopback port a share published. */
+  serverId?: string
+  localPort?: number
   ok: boolean
   code?: string
   durationMs: number

@@ -145,7 +145,6 @@ async function makeHarness() {
   const reset = () =>
     useWorkspaceStore.setState({
       chatListView: 'all',
-      chatListViewOverride: null,
       workspaces,
     } as never)
 
@@ -229,40 +228,33 @@ test('by status does not need the Working section switch, and the switch puts no
   }
 })
 
-test('the menu beside New chat regroups this window and leaves the default alone', async () => {
+test('a pick from the menu beside New chat regroups the list and is saved as the chat list setting', async () => {
   const { act, useWorkspaceStore, render, settle, tree, byStatus, trigger, option } = harness
   await render()
-  assert.ok(tree()!.querySelector('section[aria-label="All chats"]'), 'opens on the default')
-  assert.equal(trigger()!.getAttribute('aria-label'), 'Group chats', 'on the default, the glyph does not say active')
+  assert.ok(tree()!.querySelector('section[aria-label="All chats"]'), 'opens on the saved shape')
+  assert.equal(trigger()!.getAttribute('aria-label'), 'Group chats')
 
   act(() => trigger()!.click())
   await settle()
-  for (const label of ['By project', 'By status', 'All chats']) assert.ok(option(label), `${label} is offered`)
+  for (const label of ['By project', 'By status', 'By date', 'All chats'])
+    assert.ok(option(label), `${label} is offered`)
   assert.equal(option('All chats')!.getAttribute('aria-checked'), 'true', 'the shape in force is checked')
 
   act(() => option('By status')!.click())
   await settle()
   assert.ok(byStatus(), 'the list regroups at once')
-  assert.equal(useWorkspaceStore.getState().chatListView, 'all', 'the default is untouched')
-  assert.equal(useWorkspaceStore.getState().chatListViewOverride, 'status')
-  assert.match(trigger()!.getAttribute('aria-label') ?? '', /active/u, 'off the default, the glyph says so')
+  // The same setting Settings ▸ Appearance writes, which the settings
+  // envelope keeps across a closed window and a restart.
+  assert.equal(useWorkspaceStore.getState().chatListView, 'status', 'the pick is the saved setting')
+  assert.equal(trigger()!.getAttribute('aria-label'), 'Group chats', 'a saved pick is no filter, so nothing tints')
+
+  act(() => option('By date')!.click())
+  await settle()
+  assert.equal(useWorkspaceStore.getState().chatListView, 'date')
 
   act(() => option('By project')!.click())
   await settle()
   assert.equal(byStatus(), null)
   assert.ok(tree()!.querySelector('section header'), 'folders, one header per project')
-
-  act(() => option('All chats')!.click())
-  await settle()
-  assert.equal(useWorkspaceStore.getState().chatListViewOverride, null, 'picking the default follows it again')
-})
-
-test('setting the default in Settings shows it in the window too', () => {
-  const { useWorkspaceStore } = harness
-  const store = useWorkspaceStore.getState()
-  store.setChatListViewOverride('projects')
-  assert.equal(useWorkspaceStore.getState().chatListViewOverride, 'projects')
-  store.setChatListView('status')
-  assert.equal(useWorkspaceStore.getState().chatListView, 'status')
-  assert.equal(useWorkspaceStore.getState().chatListViewOverride, null)
+  assert.equal(useWorkspaceStore.getState().chatListView, 'projects')
 })

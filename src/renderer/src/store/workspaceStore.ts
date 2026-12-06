@@ -171,15 +171,12 @@ export interface WorkspaceStore
   authState: SprintEngineAuthState
   sidebarCollapsed: boolean
   setSidebarCollapsed: (collapsed: boolean) => void
-  // Which shape the chat rail lists conversations in by default:
-  // the project tree, every chat by status, or one stream of
-  // every chat newest-first. Persisted in the settings envelope beside
-  // sidebarWidth. This window's own pick from the rail's grouping menu rides
-  // over it, unpersisted (`selectChatListView`).
+  // Which shape the chat rail lists conversations in: the project tree,
+  // every chat by status or by date, or one stream of every chat
+  // newest-first. Persisted in the settings envelope beside sidebarWidth, and
+  // set both from Settings ▸ Appearance and from the rail's grouping menu.
   chatListView: ChatListView
   setChatListView: (view: ChatListView) => void
-  chatListViewOverride: ChatListView | null
-  setChatListViewOverride: (view: ChatListView | null) => void
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
   // Bumped after a skill/plugin install or uninstall so pickers re-read the

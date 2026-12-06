@@ -27,7 +27,10 @@ export type FilterMenuGroup = {
   items: ReadonlyArray<SelectItem<string>>
   value: string
   // The "no filter applied" baseline the active marker is measured against.
-  defaultValue: string
+  // Absent for a group that is a saved choice rather than a filter (how the
+  // chat rail groups its chats): no value of it is "off the baseline", so it
+  // never marks the glyph active.
+  defaultValue?: string
   onChange: (value: string) => void
 }
 
@@ -84,7 +87,7 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
     }
   }
 
-  const active = groups.some((group) => group.value !== group.defaultValue)
+  const active = groups.some((group) => group.defaultValue !== undefined && group.value !== group.defaultValue)
 
   return (
     <Popover

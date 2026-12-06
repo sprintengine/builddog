@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { STUDIO_ERROR_CODES } from '../src/envelope'
-import { STUDIO_LOCAL_SERVERS_CAPABILITY } from '../src/handshake'
+import { STUDIO_LOCAL_SERVER_SHARE_CAPABILITY, STUDIO_LOCAL_SERVERS_CAPABILITY } from '../src/handshake'
 import {
   STUDIO_LOCAL_SERVERS_MAX_IDS,
   STUDIO_LOCAL_SERVERS_METHODS,
@@ -13,9 +13,10 @@ import { STUDIO_METHODS, STUDIO_TOPICS, parseStudioMethodParams, parseStudioTopi
 const conversation = { workspaceId: 'ws-1', agentId: 'agent-1' }
 const refusal = (parsed: { ok: boolean; code?: string }) => (parsed.ok ? null : parsed.code)
 
-test('every localServers method and its topic are an owner’s, under their scopes, behind the local-servers capability', () => {
+test('every localServers method but share and its topic are an owner’s, under their scopes, behind the local-servers capability', () => {
   // They start and stop programs here, and list what agents linked on this machine.
   for (const [method, spec] of Object.entries(STUDIO_LOCAL_SERVERS_METHODS)) {
+    if (method === 'localServers.share') continue
     assert.ok(spec.owner, method)
     assert.equal(spec.capability, STUDIO_LOCAL_SERVERS_CAPABILITY, method)
     assert.equal(STUDIO_METHODS[method as keyof typeof STUDIO_METHODS], spec, method)
@@ -28,6 +29,18 @@ test('every localServers method and its topic are an owner’s, under their scop
   assert.ok(STUDIO_LOCAL_SERVERS_TOPICS['localServers.changed'].owner)
   assert.equal(Object.hasOwn(STUDIO_LOCAL_SERVERS_METHODS, 'localServers.link'), false)
   assert.equal(Object.hasOwn(STUDIO_LOCAL_SERVERS_METHODS, 'toString'), false)
+})
+
+test('share is no owner’s: it drives the chat, behind a capability of its own, and it is audited as a change', () => {
+  // A paired device that drives the chat reaches it; the server it names is
+  // one the chat linked, so no other port can be published through it.
+  const spec = STUDIO_LOCAL_SERVERS_METHODS['localServers.share']
+  assert.equal(spec.owner, undefined)
+  assert.equal(spec.window, undefined)
+  assert.equal(spec.scope, 'conversation:operate')
+  assert.equal(spec.capability, STUDIO_LOCAL_SERVER_SHARE_CAPABILITY)
+  assert.equal(spec.mutation, true)
+  assert.equal(STUDIO_METHODS['localServers.share'], spec)
 })
 
 test('a list keeps its two target lists, de-duplicates workspace ids, and drops what it does not define', () => {
@@ -55,14 +68,21 @@ test('a list keeps its two target lists, de-duplicates workspace ids, and drops 
   assert.equal(refusal(parseStudioMethodParams('localServers.list', [])), 'invalid_params')
 })
 
-test('run, stop and remove take a conversation and a server id, and nothing else', () => {
-  for (const method of ['localServers.run', 'localServers.stop', 'localServers.remove'] as const) {
+test('run, stop, remove and share take a conversation and a server id, and nothing else', () => {
+  for (const method of [
+    'localServers.run',
+    'localServers.stop',
+    'localServers.remove',
+    'localServers.share',
+  ] as const) {
     assert.deepEqual(parseStudioMethodParams(method, { conversation, id: 'srv-1', commandId: 'c1' }), {
       ok: true,
       params: { conversation, id: 'srv-1' },
     })
     assert.equal(refusal(parseStudioMethodParams(method, { id: 'srv-1' })), 'invalid_params', method)
     assert.equal(refusal(parseStudioMethodParams(method, { conversation })), 'invalid_params', method)
+    // A port is not a server: share names one the chat linked, by its id.
+    assert.equal(refusal(parseStudioMethodParams(method, { conversation, localPort: 5173 })), 'invalid_params', method)
     assert.equal(
       refusal(parseStudioMethodParams(method, { conversation, id: 'x'.repeat(201) })),
       'invalid_params',

@@ -74,7 +74,7 @@ import {
   type ChatPillAttention,
   type ChatPillHue,
 } from '../../ui'
-import { LocalServersMenu, LocalServerStateWord } from '../../workspace/LocalServersMenu'
+import { LocalServersMenu, LocalServerStateWord, type LocalServersElsewhere } from '../../workspace/LocalServersMenu'
 import {
   openPullRequestExternally,
   pullRequestMenuGroups,
@@ -148,7 +148,7 @@ export type ChatPillsInput = {
   onStopWatchingPullRequest?: (url: string) => void
   localServers: readonly StudioLocalServer[]
   /** The paired machine its servers run on, for a chat there. */
-  serversElsewhere?: { machineName: string }
+  serversElsewhere?: LocalServersElsewhere
   scheduled: ChatPillScheduled | null
   /** The workflows the chat's agent started, as the chat last heard of them; none when absent. */
   workflows?: readonly ConversationWorkflow[]

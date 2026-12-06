@@ -139,6 +139,13 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.fork': CHAT_OPERATE,
   // Stopping an agent's watch on a pull request it opened.
   'pullRequests.unwatch': CHAT_OPERATE,
+  // Publishing a server the chat linked, one that listens on this machine's
+  // loopback only, on the tailnet so that the person can open it from the
+  // paired machine they view the chat on. Named by the chat and the server's
+  // id, never by a port; a device that drives the chat could already ask its
+  // agent to publish the server. Every other port stays `tailnet.share`'s,
+  // which no device reaches.
+  'localServers.share': CHAT_OPERATE,
   // A chat's Create PR, in its own checkout there: what a paired desktop's
   // window offers on the chats it follows (the lane's tools did the same).
   // Whether the button shows is a read; drafting, pushing and opening drive

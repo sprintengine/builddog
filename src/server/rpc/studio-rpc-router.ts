@@ -89,6 +89,7 @@ import type { ExtensionInvoker } from '../../main/module-host/extension-invocati
 import { createStudioWebDevicesHandlers, type StudioWebDevicesDomain } from './studio-web-devices'
 import { createStudioWebTabHandlers, type StudioWebTabDomain } from './studio-web-tab'
 import { createStudioTailnetHandlers, type StudioTailnetDomain } from './studio-tailnet'
+import { shareLinkedLocalServer } from '../local-servers/local-server-share'
 import type { StudioModuleCallOutcome, StudioModules } from './studio-modules'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { createStudioChatStoresHandlers } from './studio-chat-stores'
@@ -677,6 +678,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       toolset?: string
       moduleId?: string
       moduleMethod?: string
+      serverId?: string
+      localPort?: number
     },
     answer: StudioRpcAnswer,
     created?: { workspaceId: string; agentId: string },
@@ -692,6 +695,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(params.toolset ? { toolset: params.toolset } : {}),
       ...(params.moduleId ? { moduleId: params.moduleId } : {}),
       ...(params.moduleMethod ? { moduleMethod: params.moduleMethod } : {}),
+      ...(params.serverId ? { serverId: params.serverId } : {}),
+      ...(params.localPort ? { localPort: params.localPort } : {}),
       ok: answer.ok,
       ...(answer.ok ? {} : { code: answer.error.code }),
       durationMs: now() - started,
@@ -2119,6 +2124,19 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       options.localServers
         ? { ok: true, result: await options.localServers.remove(server) }
         : unserved('localServers.remove'),
+    // A linked server published on this machine's tailnet, for a person who
+    // views its chat from a paired machine; the one local servers method a
+    // paired device reaches (local-server-share.ts says why).
+    'localServers.share': async (server) => {
+      if (!options.localServers || !options.tailnet) return unserved('localServers.share')
+      const answer = await shareLinkedLocalServer(
+        { localServers: options.localServers, tailnet: options.tailnet },
+        server,
+      )
+      return answer.ok
+        ? { ok: true, result: { url: answer.url, shared: answer.shared, localPort: answer.localPort } }
+        : refused(answer)
+    },
     // Read on each ask; a stop reads the machine again before it signals.
     'processes.list': async () =>
       options.processes ? { ok: true, result: await options.processes.list() } : unserved('processes.list'),
@@ -2698,7 +2716,19 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           answer.ok && method === 'conversation.create'
             ? (answer as StudioRpcAnswer<'conversation.create'> & { ok: true }).result.conversation
             : undefined
-        audit(grant, method, started, auditTargets(read), answer, created)
+        // A share publishes a port on the tailnet: the audit says which.
+        const published =
+          answer.ok && method === 'localServers.share'
+            ? (answer as StudioRpcAnswer<'localServers.share'> & { ok: true }).result.localPort
+            : undefined
+        audit(
+          grant,
+          method,
+          started,
+          { ...auditTargets(read), ...(published ? { localPort: published } : {}) },
+          answer,
+          created,
+        )
       }
       return answer
     },
@@ -2800,9 +2830,10 @@ function namesFolder(params: unknown): boolean {
   return named?.key?.workspaceRoot !== undefined || named?.workspaceRoot !== undefined
 }
 
-// What a request names, for the audit: its conversation and command id when
-// they are where the protocol puts them, and a module call's module and
-// method. Never anything else it carries.
+// What a request names, for the audit: its conversation (as `key`, or as
+// `conversation` where a chat's local server is named) and command id when
+// they are where the protocol puts them, the local server it names, and a
+// module call's module and method. Never anything else it carries.
 function auditTargets(value: unknown): {
   key?: { workspaceId: string; agentId: string }
   commandId?: string
@@ -2810,11 +2841,15 @@ function auditTargets(value: unknown): {
   toolset?: string
   moduleId?: string
   moduleMethod?: string
+  serverId?: string
 } {
   if (value === null || typeof value !== 'object') return {}
   const params = value as Record<string, unknown>
   const text = (field: unknown) => (typeof field === 'string' && field ? field.slice(0, 200) : undefined)
-  const key = params.key as Record<string, unknown> | undefined
+  const conversation = params.conversation as Record<string, unknown> | undefined
+  const key = (params.key ?? conversation) as Record<string, unknown> | undefined
+  // A local server is named by its id beside the chat that linked it.
+  const serverId = conversation ? text(params.id) : undefined
   const workspaceId = text(key?.workspaceId)
   const agentId = text(key?.agentId)
   const commandId = text(params.commandId)
@@ -2829,5 +2864,6 @@ function auditTargets(value: unknown): {
     ...(toolset ? { toolset } : {}),
     ...(moduleId ? { moduleId } : {}),
     ...(moduleMethod ? { moduleMethod } : {}),
+    ...(serverId ? { serverId } : {}),
   }
 }

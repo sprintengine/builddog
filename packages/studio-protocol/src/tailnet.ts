@@ -52,6 +52,12 @@ import {
 //   a status names devices and requests, never a token or a request's code.
 // The agents' own way to part of this, the gateway's local-socket
 // `tailnet.*` tools, is the same service, unchanged.
+//
+// `tailnet.share` takes any port, so it stays a window's. A server that one
+// of this machine's chats linked is published for a person viewing that
+// chat from a paired machine through `localServers.share` instead
+// (`local-servers.ts`): it names the server by its chat and id, so it cannot
+// publish any other port, and it is reached by the chat's operate scope.
 
 /** Why the listener's state is an owner's. */
 export const STUDIO_TAILNET_OWNER =

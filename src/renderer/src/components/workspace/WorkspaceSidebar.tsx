@@ -88,7 +88,6 @@ import {
 import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
-import { selectChatListView } from '../../store/slices/settingsSlice'
 import { ChatListGroupingMenu } from './sidebar/ChatListGroupingMenu'
 import {
   type HighlightColor,
@@ -1931,7 +1930,7 @@ function WorkspaceSidebar({
   // on 2026-09-07 for spending a permanent row on something touched once; the
   // menu folds into a glyph on New chat's own row, the way the scheduled
   // clock does, and Settings keeps the default.
-  const chatListView = useWorkspaceStore(selectChatListView)
+  const chatListView = useWorkspaceStore((s) => s.chatListView)
 
   const groupByKey = useMemo(() => {
     const map = new Map<string, FolderGroup>()

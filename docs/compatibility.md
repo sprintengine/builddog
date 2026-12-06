@@ -899,7 +899,16 @@ before answers no state, and the button stays hidden. `local-servers` adds the o
 `localServers.*` methods and stream: the local servers a BuildDog's agents
 linked, as the BuildDog checks them, and running one's command again, stopping
 that run, or forgetting the link (`run` and `stop` refused as `conflict` when
-it is already running, or when the BuildDog did not start the run). `session-files`
+it is already running, or when the BuildDog did not start the run).
+`local-server-share` (2026-12-06) adds `localServers.share`, the one local
+servers method that is not an owner's: on `conversation:operate`, a paired
+device's included, it publishes a server that a chat linked, and that listens
+on that machine's loopback only, on the tailnet through Tailscale Serve, and
+answers its https link (a port already shared answers its link and is not
+shared again). It names the server by its chat and id, never by a port, and
+`tailnet.share` stays with BuildDog's own desktop windows. A window viewing a
+chat on a machine without it says, in the menu, that the server opens only
+there until that machine's BuildDog is updated. `session-files`
 adds `files` to `session.send`, a message's files attached by path: a BuildDog
 without it reads `session.send` with a validator that keeps only the members
 it knows, so it would drop the files without a word and send the words as if

@@ -864,7 +864,14 @@ run it started, which would otherwise be left holding its port.
 no paired device or app reaches it whatever its scopes):
 `localServers.list` by workspace or by conversation (`workspaces:read`),
 `localServers.run`, `localServers.stop` and `localServers.remove`
-(`conversation:operate`), and the `localServers.changed` stream.
+(`conversation:operate`), and the `localServers.changed` stream. One method
+sits outside that rule, behind its own `local-server-share` capability:
+`localServers.share` (`conversation:operate`, a paired device's included)
+publishes a server that a chat linked, and that listens on this machine's
+loopback only, on the tailnet through Tailscale Serve, and answers its https
+link. It is how a window viewing the chat from a paired machine opens such a
+server. It names the server by its chat and id, never by a port, and a port
+that is already shared answers its link without sharing it again.
 
 **Storage.** One file, `local-servers/linked.json` in the server's data
 directory. One that cannot be read is kept aside as `.corrupt`.

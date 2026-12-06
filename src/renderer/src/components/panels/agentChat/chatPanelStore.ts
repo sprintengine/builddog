@@ -7,6 +7,7 @@ import type { StudioLocalServer } from '../../../../../../packages/studio-protoc
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { PermissionModeOption } from '../../workspace/agentComposer/agentSpawnShared'
 import type { CreatePullRequestSlot } from './createPullRequest'
+import type { LocalServersElsewhere } from '../../workspace/LocalServersMenu'
 
 // What each open chat says about itself, for the right-hand panel, which draws
 // it outside the chat. `ConversationChatBody` publishes, and that one function
@@ -68,7 +69,7 @@ export type ChatPanelFacts = {
   localServers: {
     workspaceId: string
     servers: readonly StudioLocalServer[]
-    elsewhere?: { machineName: string }
+    elsewhere?: LocalServersElsewhere
   } | null
   /** Null where this chat's preset cannot be changed. */
   permissions: ChatPanelPermissions | null

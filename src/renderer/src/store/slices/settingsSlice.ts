@@ -965,16 +965,11 @@ export interface SettingsSliceState {
   // foot, so the list leads with what is waiting on the person; `date` is that
   // stream cut into Today, Yesterday, the previous seven and thirty days and
   // Older by the person's last message (`sidebar/dateSections.ts`). The stream is
-  // what a fresh profile opens on. Persisted in the settings envelope and set
-  // in Settings ▸ Appearance: it is how this person reads their work, so every
-  // window opens in it.
+  // what a fresh profile opens on. Persisted in the settings envelope, and set
+  // both in Settings ▸ Appearance and from the rail's grouping menu beside New
+  // chat: it is how this person reads their work, so a pick from either is
+  // kept, and every window opens in it (owner request 2026-12-06).
   chatListView: ChatListView
-  // The shape this window lists chats in when the person has picked one from
-  // the rail's grouping menu, beside New chat (owner request 2026-11-02); null
-  // follows `chatListView`. Per window and transient, like
-  // `activeGlobalSurface`: the menu is for looking at the list another way
-  // for a while, and Settings holds what the list opens in.
-  chatListViewOverride: ChatListView | null
   sidebarCollapsed: boolean
   // User-resizable expanded width of the workspace sidebar, in px. Persisted so
   // the rail reopens at the width the user dragged it to. Only meaningful while
@@ -1017,17 +1012,8 @@ export function isChatListView(value: unknown): value is ChatListView {
   return value === 'projects' || value === 'status' || value === 'date' || value === 'all'
 }
 
-/** The shape this window's rail lists chats in: its own pick, else the default. */
-export function selectChatListView(state: {
-  chatListView: ChatListView
-  chatListViewOverride: ChatListView | null
-}): ChatListView {
-  return state.chatListViewOverride ?? state.chatListView
-}
-
 export interface SettingsSliceActions {
   setChatListView: (view: ChatListView) => void
-  setChatListViewOverride: (view: ChatListView | null) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setSidebarWidth: (width: number) => void
   setWorkspacePaneWidth: (width: number) => void
@@ -1295,7 +1281,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     activeModalSurface: null,
     activeModalSurfaceWorkspaceId: null,
     chatListView: 'all',
-    chatListViewOverride: null,
     sidebarCollapsed: false,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
     workspacePaneWidth: WORKSPACE_ASIDE_DEFAULT_WIDTH,
@@ -1306,18 +1291,9 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     checkCliVersions: DEFAULT_CHECK_CLI_VERSIONS,
     agentConfigAdoptionResult: null,
 
-    // Choosing a default is also choosing it here: the window that Settings
-    // is open in shows the shape just picked, not an older pick of its own.
     setChatListView: (view) =>
       set((state) => {
         state.chatListView = view
-        state.chatListViewOverride = null
-      }),
-
-    // Picking the default from the rail's menu is following it again.
-    setChatListViewOverride: (view) =>
-      set((state) => {
-        state.chatListViewOverride = view === state.chatListView ? null : view
       }),
 
     setSidebarCollapsed: (collapsed) =>
