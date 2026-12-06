@@ -24,4 +24,4 @@ export function canonicalSdkSpecifier(specifier: string): string | null {
 }
 
 /** A pattern that matches a static import of the components module under any of the SDK's names. */
-export const IMPORTS_COMPONENTS_PATTERN = String.raw`\bfrom\s*['"]@(?:sprintengine|builddog)\/extension-sdk\/components(?:\/[\w-]+)?['"]`
+export const IMPORTS_COMPONENTS_PATTERN = String.raw`\bfrom\s*['"](?:${EXTENSION_SDK_PACKAGES.map((name) => name.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&')).join('|')})\/components(?:\/[\w-]+)?['"]`
