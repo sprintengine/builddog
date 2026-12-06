@@ -280,6 +280,21 @@ async function confirmRun(
 }
 
 /**
+ * The page a linked server's address names, on the shared link's origin: the
+ * share publishes the server's root, so its path, query and fragment carry
+ * over as they are (`http://localhost:5173/admin?tab=2#top` opens as
+ * `https://mac-mini.example.ts.net:8443/admin?tab=2#top`).
+ */
+export function onSharedOrigin(linkedUrl: string, sharedUrl: string): string {
+  try {
+    const linked = new URL(linkedUrl)
+    return `${new URL(sharedUrl).origin}${linked.pathname}${linked.search}${linked.hash}`
+  } catch {
+    return sharedUrl
+  }
+}
+
+/**
  * The link to open a paired machine's server by: its own address where that
  * reaches here, else the https link that machine answers once it has shared
  * it on the tailnet. Null when it could not, after saying why.
@@ -308,7 +323,7 @@ async function reachableUrl(server: StudioLocalServer, elsewhere?: LocalServersE
       title: words.nowSharesOnYourTailnet(elsewhere.machineName, server.title),
       description: answer.url,
     })
-  return answer.url
+  return onSharedOrigin(server.url, answer.url)
 }
 
 async function runAction(

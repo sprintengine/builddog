@@ -44,7 +44,7 @@ vi.mock('./pane/browser/openInPane', () => ({
 const { GhostButton } = await import('../ui')
 const { useToastStore } = await import('../../store/toastStore')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
-const { LocalServersMenu, NO_COMMAND_REASON, localServerActions, localServerExitLine } =
+const { LocalServersMenu, NO_COMMAND_REASON, localServerActions, localServerExitLine, onSharedOrigin } =
   await import('./LocalServersMenu')
 type Elsewhere = import('./LocalServersMenu').LocalServersElsewhere
 
@@ -491,4 +491,18 @@ test('a reason an item is off is a line of text in the menu, not only a tooltip'
   expect(action('open')?.getAttribute('aria-describedby')).toBe(reason?.id)
   await openMenu([server({ state: 'stopped', command: undefined })])
   expect(document.querySelector('[data-local-server-reason="run"]')?.textContent).toBe(NO_COMMAND_REASON)
+})
+
+test('the shared link keeps the page the linked address names: only its origin changes', async () => {
+  expect(onSharedOrigin('http://localhost:5173/admin/users?tab=2#top', 'https://mac-mini.example.ts.net:8443/')).toBe(
+    'https://mac-mini.example.ts.net:8443/admin/users?tab=2#top',
+  )
+  expect(onSharedOrigin('http://localhost:5173', 'https://mac-mini.example.ts.net:8443/')).toBe(
+    'https://mac-mini.example.ts.net:8443/',
+  )
+  const share = async () => ({ ok: true as const, url: 'https://mac-mini.example.ts.net:8443/', shared: false })
+  await openMenu([server({ url: 'http://localhost:5173/docs?q=1#intro' })], { machineName: 'mac-mini', share })
+  await act(async () => action('open')!.click())
+  for (let i = 0; i < 3; i += 1) await act(async () => await Promise.resolve())
+  expect(calls.pane).toEqual([['ws-1', 'https://mac-mini.example.ts.net:8443/docs?q=1#intro']])
 })
