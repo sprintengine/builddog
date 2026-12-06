@@ -94,9 +94,13 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
 
   // The home folder.
   const legacyHome = join(home, LEGACY_STUDIO_HOME_DIR)
+  // Something outside the app can make `~/.builddog` before the app first
+  // starts (an extension's key, made with the extension template's `keygen`),
+  // so the two home folders are joined rather than the new one used alone.
   const studioHome = move('the home folder', {
     from: legacyHome,
     to: join(home, STUDIO_HOME_DIR),
+    join: true,
     inUse: () => (deps.homeInUse ?? ((dir: string) => liveInstanceInFolderSync(dir)))(legacyHome),
   })
   settleStudioHome(home, studioHome.folder)
@@ -118,7 +122,7 @@ export function dataFolderMoveLines(notes: readonly DataFolderMoveNote[]): Array
   const lines: Array<{ warning: boolean; text: string }> = []
   for (const { what, move } of notes) {
     const text = describeDataFolderMove(move, what)
-    if (text) lines.push({ warning: move.outcome !== 'moved' || !move.linked, text })
+    if (text) lines.push({ warning: (move.outcome !== 'moved' && move.outcome !== 'joined') || !move.linked, text })
   }
   return lines
 }

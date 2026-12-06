@@ -230,8 +230,14 @@ service starts (`src/main/data-folders/data-folders-at-start.ts`).
   key, which is always that of `<home>/.sprintengine/chats`, so their history
   in the database keeps its name (`workspace-store.ts`).
 - **Only the new folder, or neither:** nothing moves.
-- **Both:** the new one is used. Nothing is merged or deleted, and the
-  diagnostics log says so.
+- **Both:** the new one is used, and the diagnostics log says so. For
+  `userData` and the other folders, nothing is merged or deleted. The folder in
+  the home is different, because something outside the app can make
+  `~/.builddog` before BuildDog first starts, such as a key that an extension
+  project's `keygen` makes. Each entry of the old folder that the new one has
+  no entry of that name for is renamed into it. Nothing is overwritten. When
+  the old folder is empty after that, it is replaced by the link. Otherwise it
+  keeps the entries that both folders have, and the log names them.
 - **A running BuildDog has the old folder open** (its run lock or Electron's
   profile lock in `userData`, its entry in `~/.sprintengine/instances`), or the
   rename fails: this run uses the old folder, the log says why, and the next

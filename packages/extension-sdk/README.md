@@ -950,6 +950,10 @@ npx sprintengine-extension verify extension
 npx sprintengine-extension pack extension --out packed/my-extension
 ```
 
+A path in `~/.builddog` goes to `~/.sprintengine` while only that folder
+exists. That is BuildDog's folder in the home on a build that has not yet
+moved it to its new name.
+
 `sign` validates extension.json, records the sha256 of every file the
 extension ships (everything `pack` copies, extension.json included) in
 `extension.sig` beside it, and signs those digests. `verify` checks the

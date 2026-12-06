@@ -13,6 +13,10 @@
   first, then the old one. A new project's `keygen` script writes the key to
   `~/.builddog/keys/`, and its `check-toolchain` script looks for the
   extensions and keys folders there.
+- `keygen --out` and `sign --key` take a path in `~/.builddog` to
+  `~/.sprintengine` while only that folder exists, on a BuildDog that has not
+  moved it yet. A key made before BuildDog's first newer start no longer makes
+  a new `~/.builddog` of its own.
 
 ### The Extensions drawer is gone
 

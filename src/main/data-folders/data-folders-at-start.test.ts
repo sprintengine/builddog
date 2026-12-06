@@ -138,6 +138,20 @@ test('with both folders present the new ones are used, the old ones are kept, an
   assert.ok(lines.every((line) => line.warning))
 })
 
+test("a home folder that something else made first is joined with the old one, not used alone", () => {
+  const m = machine()
+  fill(join(m.home, '.sprintengine', 'bin'), 'current')
+  // The extension template's keygen made the new folder before the app's first start.
+  fill(join(m.home, '.builddog', 'keys'), 'extension.pem')
+  const notes = settleDataFoldersAtStart(m.app, { platform: 'darwin', home: m.home, ...quiet })
+  assert.equal(notes[1]?.move.outcome, 'joined')
+  assert.equal(studioHomeDir(m.home), join(m.home, '.builddog'))
+  assert.ok(existsSync(join(m.home, '.builddog', 'bin', 'current')))
+  assert.ok(existsSync(join(m.home, '.builddog', 'keys', 'extension.pem')))
+  assert.ok(lstatSync(join(m.home, '.sprintengine')).isSymbolicLink())
+  assert.equal(dataFolderMoveLines(notes)[0]?.warning, false)
+})
+
 test('a folder a running BuildDog has open, or one that cannot be moved, keeps this run on the old one', () => {
   const m = machine()
   fill(join(m.appData, 'sprintengine-studio'))
