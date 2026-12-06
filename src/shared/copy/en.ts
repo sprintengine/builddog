@@ -5384,6 +5384,14 @@ export const en = {
     boardLane: {
       lane: (label: unknown) => `${label} lane`,
     },
+    // src/renderer/src/components/ui/StackedProgress.tsx
+    stackedProgress: {
+      done: (count: number) => `${count} done`,
+      review: (count: number) => `${count} in review`,
+      progress: (count: number) => `${count} in progress`,
+      remaining: (count: number) => `${count} remaining`,
+      nothing: 'Nothing yet',
+    },
     // src/renderer/src/components/ui/CardScroller.tsx
     cardScroller: {
       scrollBack: 'Scroll back',

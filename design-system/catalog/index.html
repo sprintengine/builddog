@@ -829,6 +829,8 @@ code {
 #ds-view-component-spinner:checked ~ .ds-catalog #component-spinner { display: block; }
 #ds-view-component-split-button:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-split-button:checked ~ .ds-catalog #component-split-button { display: block; }
+#ds-view-component-stacked-progress:checked ~ .ds-catalog #components { display: block; }
+#ds-view-component-stacked-progress:checked ~ .ds-catalog #component-stacked-progress { display: block; }
 #ds-view-component-status-dot:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-status-dot:checked ~ .ds-catalog #component-status-dot { display: block; }
 #ds-view-component-switch:checked ~ .ds-catalog #components { display: block; }
@@ -977,6 +979,8 @@ code {
 #ds-view-component-spinner:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-spinner"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-split-button:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-split-button"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-split-button:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-split-button"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-component-stacked-progress:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-stacked-progress"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-component-stacked-progress:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-stacked-progress"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-status-dot:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-status-dot"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-status-dot:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-status-dot"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-switch:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-switch"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -9465,6 +9469,94 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 
+/* components/stacked-progress/component.css */
+/* Stacked progress — how a body of work splits across its stages, as one bar
+ * of segments in a fixed order: done, in review, in progress, remaining.
+ * Shipped as the StackedProgress primitive
+ * (src/renderer/src/components/ui/StackedProgress.tsx), which the workflow
+ * board's bar and the components catalogue's StackedProgress both draw.
+ *
+ * Each segment's share is its count, carried by the custom property
+ * --ds-stacked-progress-count on the segment as an inline style: it is
+ * per-instance data, not a design value. */
+
+.ds-stacked-progress {
+  display: flex;
+  inline-size: 100%;
+  block-size: 4px; /* ds-lint-allow: the bar's thickness, a step under the meter's 6px so a board's bar reads as a rule, not a control */
+  gap: var(--sem-space-3xs);
+}
+
+.ds-stacked-progress-segment {
+  min-inline-size: 0;
+  flex: var(--ds-stacked-progress-count, 1) 1 0;
+  border-radius: var(--sem-radius-pill);
+}
+
+/* The four stages take the lifecycle's tones, so the bar agrees with the
+ * glyphs on the lanes it summarises: done is good, in review waits on a
+ * person, in progress is live, and what remains is the bare track. */
+.ds-stacked-progress-segment--done {
+  background: var(--sem-color-status-good);
+}
+
+.ds-stacked-progress-segment--review {
+  background: var(--sem-color-status-warn);
+}
+
+.ds-stacked-progress-segment--progress {
+  background: var(--sem-color-accent-primary);
+}
+
+.ds-stacked-progress-segment--remaining {
+  background: var(--sem-color-border-default);
+}
+
+/* Cells: one segment per item instead of one per stage, for a handful of
+ * things a person counts (the agents of a workflow). Every cell is the same
+ * width, so the count is read off the bar. */
+.ds-stacked-progress--cells .ds-stacked-progress-segment {
+  flex: 1 1 0;
+  border-radius: var(--sem-radius-chip);
+}
+
+/* One ink: a surface whose identity has a colour of its own (the workflow's
+ * sand) draws every stage in that ink at falling strength instead of the
+ * lifecycle tones. The ink is the consumer's, set as
+ * --ds-stacked-progress-ink. */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--done {
+  background: var(--ds-stacked-progress-ink);
+}
+
+/* ds-lint-allow: a strength of the consumer's identity ink, which no token can name */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--review {
+  background: color-mix(in srgb, var(--ds-stacked-progress-ink) 70%, transparent);
+}
+
+/* ds-lint-allow: a strength of the consumer's identity ink, which no token can name */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--progress {
+  background: color-mix(in srgb, var(--ds-stacked-progress-ink) 45%, transparent);
+}
+
+/* Live: the in-progress share breathes while the work runs, the one motion
+ * the bar has, meaning "alive right now". */
+@keyframes ds-stacked-progress-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ds-stacked-progress--live .ds-stacked-progress-segment--progress {
+  animation: ds-stacked-progress-pulse var(--sem-motion-duration-progress-pulse) var(--sem-motion-ease-standard)
+    infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-stacked-progress--live .ds-stacked-progress-segment--progress {
+    animation: none;
+  }
+}
+
 /* components/status-dot/component.css */
 /* Status mark — what the StatusDot primitive draws
  * (src/renderer/src/components/ui/StatusDot.tsx). The product draws no status
@@ -13478,6 +13570,27 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     font-size: var(--sem-font-size-micro);
     color: var(--sem-color-text-subtle);
   }
+.ds-embed-component-stacked-progress {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+.ds-embed-component-stacked-progress .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sem-space-lg);
+    max-width: 420px;
+  }
+.ds-embed-component-stacked-progress .demo-label {
+    margin: 0;
+    font-size: var(--sem-font-size-meta);
+    color: var(--sem-color-text-subtle);
+  }
+.ds-embed-component-stacked-progress .demo-sand {
+    --ds-stacked-progress-ink: var(--sem-color-status-warn);
+  }
 .ds-embed-component-status-dot {
     margin: 0;
     font-family: var(--sem-font-family-ui);
@@ -14697,6 +14810,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-sliding-menu" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-spinner" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-split-button" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-stacked-progress" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-status-dot" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-switch" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-table" />
@@ -14791,6 +14905,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-component-sliding-menu">Sliding menu</label>
 <label class="catalog-nav-item" for="ds-view-component-spinner">Spinner</label>
 <label class="catalog-nav-item" for="ds-view-component-split-button">Split button</label>
+<label class="catalog-nav-item" for="ds-view-component-stacked-progress">Stacked progress</label>
 <label class="catalog-nav-item" for="ds-view-component-status-dot">Status mark</label>
 <label class="catalog-nav-item" for="ds-view-component-switch">Switch</label>
 <label class="catalog-nav-item" for="ds-view-component-table">Table</label>
@@ -48057,6 +48172,228 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
         &lt;/span&gt;Finder&lt;span class=&quot;demo-trail&quot;&gt;⌘O&lt;/span&gt;
       &lt;/button&gt;
     &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre></details>
+</div>
+<div id="component-stacked-progress" class="catalog-view catalog-component">
+<h3>Stacked progress</h3>
+<div class="catalog-component-grid">
+<div class="catalog-stage ds-embed-component-stacked-progress">
+<div class="demo-stage" data-mode="light">
+  <p class="demo-label">Stages: 4 done, 3 in review, 5 in progress, 7 remaining</p>
+  <div class="ds-stacked-progress" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="19" aria-valuenow="4" aria-valuetext="4 done, 3 in review, 5 in progress, 7 remaining">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done" style="--ds-stacked-progress-count: 4"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--review" style="--ds-stacked-progress-count: 3"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress" style="--ds-stacked-progress-count: 5"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining" style="--ds-stacked-progress-count: 7"></span>
+  </div>
+  <p class="demo-label">Cells in one ink, live: 3 done, 2 running, 2 waiting</p>
+  <div class="ds-stacked-progress ds-stacked-progress--cells ds-stacked-progress--ink ds-stacked-progress--live demo-sand" aria-hidden="true">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+  </div>
+</div>
+<div class="demo-stage" data-mode="dark">
+  <p class="demo-label">Stages: 4 done, 3 in review, 5 in progress, 7 remaining</p>
+  <div class="ds-stacked-progress" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="19" aria-valuenow="4" aria-valuetext="4 done, 3 in review, 5 in progress, 7 remaining">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done" style="--ds-stacked-progress-count: 4"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--review" style="--ds-stacked-progress-count: 3"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress" style="--ds-stacked-progress-count: 5"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining" style="--ds-stacked-progress-count: 7"></span>
+  </div>
+  <p class="demo-label">Cells in one ink, live: 3 done, 2 running, 2 waiting</p>
+  <div class="ds-stacked-progress ds-stacked-progress--cells ds-stacked-progress--ink ds-stacked-progress--live demo-sand" aria-hidden="true">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+  </div>
+</div>
+</div>
+<div class="catalog-doc">
+<p>How a body of work splits across its stages, as one bar: what is done, what waits in review, what is in progress, and what remains, in that order. It answers &quot;how far along is this&quot; for a board or a run of agents, where one number would hide that half the work is waiting on a person.</p>
+<p>It is a display, not a control. Use the [meter](../meter/component.md) for one share of a budget that refills, and a progress bar for one thing that is loading. Reach for this when the work has stages and the stages matter.</p>
+<h4>Anatomy</h4>
+<p>| Part | Class | Required | |---|---|---| | Bar | <code>.ds-stacked-progress</code> | yes — a 4px row of segments with a <code>space.3xs</code> gap | | Segment | <code>.ds-stacked-progress-segment</code> + a stage modifier | one per stage with a count above zero, or one per item in <code>--cells</code> |</p>
+<p>A segment's share is its count, set as <code>--ds-stacked-progress-count</code> on the segment. A stage with nothing in it draws no segment, so a bar of finished work is one green rule rather than a green rule beside three empty slivers.</p>
+<p>The bar never carries its own numbers. The consumer says the counts in words beside it (&quot;3 of 12 done, 2 in review&quot;), and the bar's accessible value says them too.</p>
+<h4>Variants</h4>
+<ul><li><strong>Stages</strong> (default) — one segment per stage, each as wide as its count. The stages take the lifecycle's tones, so the bar agrees with the lane glyphs it summarises: <code>--done</code> in <code>status.good</code>, <code>--review</code> in <code>status.warn</code>, <code>--progress</code> in <code>accent.primary</code>, <code>--remaining</code> the bare track in <code>border.default</code>.</li><li><strong><code>--cells</code></strong> — one segment per item, every cell the same width, for a handful of things a person counts: the agents of a workflow. The order still runs done, in review, in progress, remaining.</li><li><strong><code>--ink</code></strong> — one identity ink, set as <code>--ds-stacked-progress-ink</code>, at falling strength: done in the full ink, in review at 70%, in progress at 45%, remaining the track. For a surface whose identity has a colour of its own, such as the workflow board's sand. It never takes a status tone as its ink.</li></ul>
+<h4>States</h4>
+<p>| State | Treatment | |---|---| | Rest | Still | | <code>--live</code> | The in-progress share breathes (<code>motion.duration.progress-pulse</code>) while the work runs: the one motion the bar has, meaning alive right now | | Reduced motion | <code>--live</code> is still | | Empty | No items: the consumer draws nothing rather than an empty track |</p>
+<h4>Usage</h4>
+<ul><li><strong>The order is fixed.</strong> Done on the left, remaining on the right, so two bars compare at a glance. A board's own lane order does not reorder it.</li><li><strong>Four stages at most.</strong> A board with more lanes folds them into these four (a blocked lane counts as remaining, a lane of work waiting on a person as in review). A bar of seven colours is a legend nobody reads.</li><li><strong>Not an accent field.</strong> The in-progress share is the accent as ink marking a live process, inside the accent budget because the bar is a 4px rule.</li></ul>
+<h4>Accessibility</h4>
+<ul><li>The bar is <code>role=&quot;progressbar&quot;</code> with <code>aria-valuemin</code> 0, <code>aria-valuemax</code> the total, <code>aria-valuenow</code> the done count, and an <code>aria-valuetext</code> that says every stage in words (&quot;3 done, 2 in review, 4 in progress, 3 remaining&quot;). It takes its name from the consumer (<code>aria-label</code> or <code>aria-labelledby</code>).</li><li>Where the same counts already stand beside it in words, the bar is decorative (<code>aria-hidden</code>) so that they are not read twice.</li><li>Colour is never the only carrier: the counts are in the value text and in the consumer's words, and the order of the segments is fixed.</li></ul>
+</div>
+</div>
+<details class="catalog-source"><summary>components/stacked-progress/component.css</summary><pre><code>/* Stacked progress — how a body of work splits across its stages, as one bar
+ * of segments in a fixed order: done, in review, in progress, remaining.
+ * Shipped as the StackedProgress primitive
+ * (src/renderer/src/components/ui/StackedProgress.tsx), which the workflow
+ * board's bar and the components catalogue's StackedProgress both draw.
+ *
+ * Each segment's share is its count, carried by the custom property
+ * --ds-stacked-progress-count on the segment as an inline style: it is
+ * per-instance data, not a design value. */
+
+.ds-stacked-progress {
+  display: flex;
+  inline-size: 100%;
+  block-size: 4px; /* ds-lint-allow: the bar's thickness, a step under the meter's 6px so a board's bar reads as a rule, not a control */
+  gap: var(--sem-space-3xs);
+}
+
+.ds-stacked-progress-segment {
+  min-inline-size: 0;
+  flex: var(--ds-stacked-progress-count, 1) 1 0;
+  border-radius: var(--sem-radius-pill);
+}
+
+/* The four stages take the lifecycle's tones, so the bar agrees with the
+ * glyphs on the lanes it summarises: done is good, in review waits on a
+ * person, in progress is live, and what remains is the bare track. */
+.ds-stacked-progress-segment--done {
+  background: var(--sem-color-status-good);
+}
+
+.ds-stacked-progress-segment--review {
+  background: var(--sem-color-status-warn);
+}
+
+.ds-stacked-progress-segment--progress {
+  background: var(--sem-color-accent-primary);
+}
+
+.ds-stacked-progress-segment--remaining {
+  background: var(--sem-color-border-default);
+}
+
+/* Cells: one segment per item instead of one per stage, for a handful of
+ * things a person counts (the agents of a workflow). Every cell is the same
+ * width, so the count is read off the bar. */
+.ds-stacked-progress--cells .ds-stacked-progress-segment {
+  flex: 1 1 0;
+  border-radius: var(--sem-radius-chip);
+}
+
+/* One ink: a surface whose identity has a colour of its own (the workflow's
+ * sand) draws every stage in that ink at falling strength instead of the
+ * lifecycle tones. The ink is the consumer's, set as
+ * --ds-stacked-progress-ink. */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--done {
+  background: var(--ds-stacked-progress-ink);
+}
+
+/* ds-lint-allow: a strength of the consumer's identity ink, which no token can name */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--review {
+  background: color-mix(in srgb, var(--ds-stacked-progress-ink) 70%, transparent);
+}
+
+/* ds-lint-allow: a strength of the consumer's identity ink, which no token can name */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--progress {
+  background: color-mix(in srgb, var(--ds-stacked-progress-ink) 45%, transparent);
+}
+
+/* Live: the in-progress share breathes while the work runs, the one motion
+ * the bar has, meaning &quot;alive right now&quot;. */
+@keyframes ds-stacked-progress-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ds-stacked-progress--live .ds-stacked-progress-segment--progress {
+  animation: ds-stacked-progress-pulse var(--sem-motion-duration-progress-pulse) var(--sem-motion-ease-standard)
+    infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-stacked-progress--live .ds-stacked-progress-segment--progress {
+    animation: none;
+  }
+}
+</code></pre></details>
+<details class="catalog-source"><summary>components/stacked-progress/component.html (demo)</summary><pre><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot; /&gt;
+&lt;title&gt;Stacked progress&lt;/title&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../../foundations/tokens.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;component.css&quot; /&gt;
+&lt;style&gt;
+  body {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+  .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sem-space-lg);
+    max-width: 420px;
+  }
+  .demo-label {
+    margin: 0;
+    font-size: var(--sem-font-size-meta);
+    color: var(--sem-color-text-subtle);
+  }
+  .demo-sand {
+    --ds-stacked-progress-ink: var(--sem-color-status-warn);
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;demo-stage&quot; data-mode=&quot;light&quot;&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;Stages: 4 done, 3 in review, 5 in progress, 7 remaining&lt;/p&gt;
+  &lt;div class=&quot;ds-stacked-progress&quot; role=&quot;progressbar&quot; aria-label=&quot;Sprint&quot; aria-valuemin=&quot;0&quot; aria-valuemax=&quot;19&quot; aria-valuenow=&quot;4&quot; aria-valuetext=&quot;4 done, 3 in review, 5 in progress, 7 remaining&quot;&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot; style=&quot;--ds-stacked-progress-count: 4&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--review&quot; style=&quot;--ds-stacked-progress-count: 3&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--progress&quot; style=&quot;--ds-stacked-progress-count: 5&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--remaining&quot; style=&quot;--ds-stacked-progress-count: 7&quot;&gt;&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;Cells in one ink, live: 3 done, 2 running, 2 waiting&lt;/p&gt;
+  &lt;div class=&quot;ds-stacked-progress ds-stacked-progress--cells ds-stacked-progress--ink ds-stacked-progress--live demo-sand&quot; aria-hidden=&quot;true&quot;&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--progress&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--progress&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--remaining&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--remaining&quot;&gt;&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;demo-stage&quot; data-mode=&quot;dark&quot;&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;Stages: 4 done, 3 in review, 5 in progress, 7 remaining&lt;/p&gt;
+  &lt;div class=&quot;ds-stacked-progress&quot; role=&quot;progressbar&quot; aria-label=&quot;Sprint&quot; aria-valuemin=&quot;0&quot; aria-valuemax=&quot;19&quot; aria-valuenow=&quot;4&quot; aria-valuetext=&quot;4 done, 3 in review, 5 in progress, 7 remaining&quot;&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot; style=&quot;--ds-stacked-progress-count: 4&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--review&quot; style=&quot;--ds-stacked-progress-count: 3&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--progress&quot; style=&quot;--ds-stacked-progress-count: 5&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--remaining&quot; style=&quot;--ds-stacked-progress-count: 7&quot;&gt;&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;Cells in one ink, live: 3 done, 2 running, 2 waiting&lt;/p&gt;
+  &lt;div class=&quot;ds-stacked-progress ds-stacked-progress--cells ds-stacked-progress--ink ds-stacked-progress--live demo-sand&quot; aria-hidden=&quot;true&quot;&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--done&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--progress&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--progress&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--remaining&quot;&gt;&lt;/span&gt;
+    &lt;span class=&quot;ds-stacked-progress-segment ds-stacked-progress-segment--remaining&quot;&gt;&lt;/span&gt;
   &lt;/div&gt;
 &lt;/div&gt;
 &lt;/body&gt;

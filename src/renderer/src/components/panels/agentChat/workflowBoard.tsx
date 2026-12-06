@@ -52,6 +52,7 @@ import {
   OutlineButton,
   RowButton,
   Spinner,
+  StackedProgress,
   WorkflowGlyph,
   chatPillInk,
 } from '../../ui'
@@ -136,28 +137,24 @@ export function useOpenWorkflowBoard(ownerAgentId: string): ((workflow: Conversa
   }, [workspaceId, rootAgentId, ownerAgentId])
 }
 
-/** The bar under the board's header: a segment per agent, the running ones breathing. */
+/**
+ * The bar under the board's header: a cell per agent, in the workflow's sand,
+ * the running ones breathing. The shared stacked progress bar, in cells and
+ * one ink (design-system/components/stacked-progress).
+ */
 export function WorkflowBar({ workflow, className = '' }: { workflow: ConversationWorkflow; className?: string }) {
   const segments = workflowSegments(workflow)
-  if (segments.length === 0) return null
-  const ink = chatPillInk('workflow')
+  const count = (kind: (typeof segments)[number]) => segments.filter((segment) => segment === kind).length
   return (
-    <div aria-hidden="true" data-workflow-bar="" className={`flex h-1 gap-0.5 ${className}`}>
-      {segments.map((segment, index) => (
-        <i
-          key={index}
-          className={`min-w-0 flex-1 rounded-[var(--radius-xs)] ${segment === 'running' ? 'workflow-segment-running' : ''}`}
-          style={{
-            background:
-              segment === 'done'
-                ? ink
-                : segment === 'running'
-                  ? `color-mix(in srgb, ${ink} 45%, transparent)`
-                  : 'var(--border-default)',
-          }}
-        />
-      ))}
-    </div>
+    <StackedProgress
+      counts={{ done: count('done'), progress: count('running'), remaining: count('waiting') }}
+      cells
+      ink={chatPillInk('workflow')}
+      live
+      decorative
+      className={className}
+      data={{ 'data-workflow-bar': '' }}
+    />
   )
 }
 

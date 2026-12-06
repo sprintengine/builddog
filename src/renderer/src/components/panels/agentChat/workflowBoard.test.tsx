@@ -124,7 +124,7 @@ test('the board has its header and three columns: queued with the phases not rea
   expect(column('Done').textContent).toContain('Merged pull request 811 into the branch.')
   // Final has no agent yet: it waits in the first column.
   expect(column('Queued').querySelector('[data-workflow-phase-ahead]')?.textContent).toBe('Final')
-  expect(host.querySelectorAll('.workflow-segment-running')).toHaveLength(1)
+  expect(host.querySelectorAll('[data-workflow-bar] .stacked-progress-pulse')).toHaveLength(1)
 })
 
 test('a card opens a pop-out beside it whose agents open as chats; Esc closes it, and then goes back', () => {
