@@ -59,7 +59,6 @@ test('the copy a launch hands Claude Code carries no $comment key in any JSON fi
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
     tokens: TOKENS,
-    enabledSkillDirs: [],
   })
   assert.ok(result.ok, result.ok ? '' : result.message)
   // Claude Code prints `hooks.json: unknown key "$comment" ignored` for every
@@ -78,7 +77,6 @@ test('on Windows the copy runs its hooks through the launcher, and a copy writte
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
     tokens: { ...TOKENS, agentStateSocketPath: '\\\\.\\pipe\\sprintengine-agent-state-abc' },
-    enabledSkillDirs: [],
   }
   const plain = await ensureAgentIntegrationHome(options)
   assert.ok(plain.ok)
@@ -105,7 +103,6 @@ test('a copy materialised before the comment strip is rebuilt, not trusted', asy
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
     tokens: TOKENS,
-    enabledSkillDirs: [],
   })
   assert.ok(first.ok, first.ok ? '' : first.message)
   const marker = join(first.home.root, '.installed.json')
@@ -121,7 +118,6 @@ test('a copy materialised before the comment strip is rebuilt, not trusted', asy
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
     tokens: TOKENS,
-    enabledSkillDirs: [],
   })
   assert.equal(second.ok, true)
   await assert.rejects(readFile(sentinel, 'utf8'), 'an old-layout copy is replaced')
@@ -135,7 +131,6 @@ test('each bundled skill is a plugin of its own, for the one launch that invokes
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
     tokens: TOKENS,
-    enabledSkillDirs: [],
     launchSkillsSourceRoot: LAUNCH_SKILLS_SOURCE,
   })
   assert.ok(result.ok, result.ok ? '' : result.message)
@@ -163,7 +158,6 @@ test('each bundled skill is a plugin of its own, for the one launch that invokes
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
     tokens: TOKENS,
-    enabledSkillDirs: [],
     launchSkillsSourceRoot: LAUNCH_SKILLS_SOURCE,
   })
   assert.ok(again.ok)
@@ -177,7 +171,6 @@ test('a copy from before the bundle was retired is rebuilt without it', async ()
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
     tokens: TOKENS,
-    enabledSkillDirs: [] as string[],
   }
   const first = await ensureAgentIntegrationHome(options)
   assert.ok(first.ok)
@@ -207,43 +200,32 @@ test('a copy from before the bundle was retired is rebuilt without it', async ()
   assert.deepEqual(Object.keys(third.home.skillPluginDirs), ['backlog'])
 })
 
-test('the copy carries only the Studio skills chosen, and follows a new choice without being rebuilt', async () => {
+test('the copy carries no skills of the plugin, and a copy an earlier layout wrote with them is rebuilt', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
-  const ensure = (enabledSkillDirs: string[]) =>
+  const ensure = () =>
     ensureAgentIntegrationHome({
       templateRoot: TEMPLATE_ROOT,
       reporterSourcePath: REPORTER_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs,
     })
-  const skillsIn = async (root: string) =>
-    (await readdir(join(root, 'sprintengine-studio', 'skills'), { withFileTypes: true }).catch(() => []))
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort()
+  const skills = (root: string) => join(root, 'sprintengine-studio', 'skills')
 
-  const first = await ensure([])
+  const first = await ensure()
   assert.ok(first.ok, first.ok ? '' : first.message)
-  assert.deepEqual(await skillsIn(first.home.root), [], 'nothing chosen: a launch sees no Studio skill')
-  // What decides whether the copy is rewritten wholesale — which would swap it
-  // under every running agent — is the marker, and a choice is not a version.
-  const sentinel = join(first.home.root, 'sentinel.txt')
-  await writeFile(sentinel, 'still here', 'utf8')
+  assert.equal(existsSync(skills(first.home.root)), false, 'a fresh copy holds no skills folder')
 
-  const opted = await ensure(['studio-backlog', 'studio-canvas'])
-  assert.ok(opted.ok, opted.ok ? '' : opted.message)
-  assert.deepEqual(await skillsIn(opted.home.root), ['studio-backlog', 'studio-canvas'])
-  assert.equal(
-    await readFile(join(opted.home.root, 'sprintengine-studio', 'skills', 'studio-canvas', 'SKILL.md'), 'utf8'),
-    await readFile(join(TEMPLATE_ROOT, 'sprintengine-studio', 'skills', 'studio-canvas', 'SKILL.md'), 'utf8'),
-    'an added skill is the template’s bytes',
+  // What a layout-5 build left for a person who kept the default: studio-ship.
+  await mkdir(join(skills(first.home.root), 'studio-ship'), { recursive: true })
+  await writeFile(join(skills(first.home.root), 'studio-ship', 'SKILL.md'), '# ship it\n', 'utf8')
+  await writeFile(
+    join(first.home.root, '.installed.json'),
+    JSON.stringify({ plugin: 'sprintengine-studio', version: first.home.version, layout: 5 }),
+    'utf8',
   )
-
-  const narrowed = await ensure(['studio-canvas'])
-  assert.ok(narrowed.ok)
-  assert.deepEqual(await skillsIn(first.home.root), ['studio-canvas'], 'a skill switched off leaves the copy')
-  assert.equal(await readFile(sentinel, 'utf8'), 'still here', 'the rest of the copy is not rewritten')
+  const second = await ensure()
+  assert.ok(second.ok, second.ok ? '' : second.message)
+  assert.equal(existsSync(skills(second.home.root)), false, 'the retired skills are gone from the rebuilt copy')
 })
 
 test('agent-integration-home', async () => {
@@ -275,7 +257,6 @@ test('agent-integration-home', async () => {
       statusLineSourcePath: STATUS_LINE_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(result.ok, true, 'the bundled template must materialise')
     if (!result.ok) return
@@ -330,7 +311,6 @@ test('agent-integration-home', async () => {
       reporterSourcePath: REPORTER_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(first.ok, true)
     if (!first.ok) return
@@ -345,7 +325,6 @@ test('agent-integration-home', async () => {
       reporterSourcePath: REPORTER_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(second.ok, true)
     assert.equal(await readFile(sentinel, 'utf8'), 'still here', 'a settled copy is not rewritten')
@@ -358,7 +337,6 @@ test('agent-integration-home', async () => {
       reporterSourcePath: REPORTER_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(first.ok, true)
     if (!first.ok) return
@@ -375,7 +353,6 @@ test('agent-integration-home', async () => {
       reporterSourcePath: REPORTER_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(second.ok, true)
     await assert.rejects(readFile(sentinel, 'utf8'), 'a copy whose marker does not match is replaced')
@@ -390,7 +367,6 @@ test('agent-integration-home', async () => {
       reporterSourcePath: REPORTER_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(noTemplate.ok, false)
 
@@ -399,7 +375,6 @@ test('agent-integration-home', async () => {
       reporterSourcePath: join(dir, 'nothing-here.mjs'),
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(noReporter.ok, false, 'a plugin whose reporter is missing must not be handed to a launch')
 
@@ -417,7 +392,6 @@ test('agent-integration-home', async () => {
       reporterSourcePath: REPORTER_SOURCE,
       userDataDir: dir,
       tokens: TOKENS,
-      enabledSkillDirs: [],
     })
     assert.equal(result.ok, true)
     if (!result.ok) return

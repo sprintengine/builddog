@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Removed (the area skills)
+
+- `areaSkills.get`, `areaSkills.setEnabled`, `areaSkills.dismiss` and the
+  push `areaSkills.changed`, with `StudioAreaSkillId`, `StudioAreaSkillChoices`
+  and `STUDIO_AGENT_SETUP_TOPICS`, which held only that push. BuildDog no
+  longer ships the area skills they switched. The `agent-setup` capability
+  stays for the methods that remain. A Studio answers the methods
+  `unknown_method` and the push's subscription `unknown_topic`; an older
+  client that asks loses only its list of switches.
+- `environment.pluginCopy`'s `enabledSkills` is optional and read no
+  further: the copy carries no skills. A desktop still sends an empty list,
+  which an older distribution's BuildDog requires.
+
 ### Added (open a paired machine's local server from here)
 
 - Capability `local-server-share` and the method `localServers.share`

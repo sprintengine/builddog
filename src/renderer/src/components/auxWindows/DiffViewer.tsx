@@ -80,7 +80,6 @@ import { useFileHunks } from './useFileHunks'
 import { isTourItem } from './tours/tourModel'
 import { TourMenu } from './tours/TourMenu'
 import { useTourPlayer, useTourState, type TourHostState } from './tours/useTourMode'
-import { StudioSkillSuggestion } from '../studioSkills/StudioSkillSuggestion'
 import {
   DEFAULT_DIFF_EDITOR_PREFS,
   diffEditorOptions,
@@ -2053,14 +2052,6 @@ export function DiffViewer({
 
         {/* A playing tour's strip: which stop, and the way out. */}
         {tour.strip}
-
-        {/* Shown until the person answers it once. */}
-        {source ? null : (
-          <StudioSkillSuggestion
-            skillId="studio-diff-tours"
-            className="shrink-0 bg-[color:var(--bg-surface)] px-3 py-2"
-          />
-        )}
 
         {/* One band for every failure this window can report — the whole file's
             include, a single hunk's, and a hand-off back to the app that no

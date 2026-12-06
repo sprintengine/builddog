@@ -90,7 +90,6 @@ import type { BackgroundStatus } from '../shared/background-mode'
 import { isTelemetryEventName, type TelemetryProperties } from '../shared/telemetry'
 import { syncStudioMcpConfig } from './studio-mcp-sync'
 import { excludeMcpConfigFromWorktree } from './git'
-import { excludeFromWorktree } from './integrations/worktree-exclude'
 import type { TerminalLaunchPreparation } from '../server/terminals/terminal-launch-preparation'
 import { remoteShellTerminals, type ShellTerminals } from './shell-terminals'
 import type { AgentPhaseEvent } from '../shared/agent-runtime'
@@ -226,9 +225,9 @@ export function createAppServices(
   // launch built later can name it with `-d` (Windows only; a no-op elsewhere).
   primeDefaultWslDistro()
   const sprintengineAuth = new SprintEngineAuthBridge()
-  // What the agents are set up with (MCP sync, the built-in and area skills,
-  // the config import): the shell's own uses, for the launches it prepares.
-  const agentServices = createStudioAgentServices(platform)
+  // What the agents are set up with (MCP sync, the built-in skills, the config
+  // import): the shell's own uses, for the launches it prepares.
+  const agentServices = createStudioAgentServices()
   const mcpConfigService = agentServices.mcpConfig
   // Every file, entry and piece of machine state the app writes outside
   // userData is recorded here as it is written (integrations/ledger.ts), so it
@@ -386,15 +385,6 @@ export function createAppServices(
     },
   })
 
-  // Which of the built-in plugin's area skills agents get: none until the
-  // person opts in, from a surface's suggestion or from Settings, and then in
-  // every workspace (shared/studio-area-skills.ts). Read by every plugin copy
-  // (this machine's launch home, each WSL distribution's) and the workspace
-  // installer; a change re-runs them.
-  const studioAreaSkillStore = agentServices.areaSkills
-  // The server takes the choices; this copy adopts each one.
-  server.rpc.on(SERVER_EVENTS.mirrorAreaSkills, (choices) => studioAreaSkillStore.adopt(choices))
-
   // The workspace sync — the launcher, the plugin home and the pass over every
   // known workspace — runs while the loading screen is up instead (owner,
   // 2026-09-28: it "should happen when the user opens the application"). The
@@ -422,7 +412,6 @@ export function createAppServices(
       userDataDir: app.getPath('userData'),
       agentStateSocketPath: agentStateService.getSocketPath(),
     },
-    enabledSkillDirs: studioAreaSkillStore.enabledSkillDirs(),
     launchSkillsSourceRoot: getBundledResourceDir(BUILTIN_SKILLS_RESOURCE_DIR),
     // Native Windows runs the copy's hooks through the launcher, which the
     // launch waits for before materialising (`launcherWritten` below).
@@ -590,9 +579,7 @@ export function createAppServices(
     // keeps agent state working rather than losing it.
     resolveLaunchPluginsActive: () => appLaunchPluginsActive(agentIntegrationPluginDirs),
     whenLaunchPluginsSettled: () => agentIntegrationReady,
-    resolveEnabledSkillDirs: () => studioAreaSkillStore.enabledSkillDirs(),
     pruneRetiredSkillCopies: pruneRetiredBuiltinSkillCopies,
-    excludeFromGit: (workspaceRoot, entries) => excludeFromWorktree(workspaceRoot, entries),
     listAgentStateSpecs,
     logDiagnostic: (diagnostic) => {
       void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
@@ -612,7 +599,8 @@ export function createAppServices(
       bundledVersion,
       hooksAcknowledgedAt,
       installedVersion: record?.version ?? '',
-      skillDirNames: record?.skillDirNames ?? [],
+      // The plugin ships no skills; the field stays for the wire's shape.
+      skillDirNames: [],
       claudePluginKey: record?.claudePluginKey ?? '',
     }
   }
@@ -1425,27 +1413,6 @@ export function createAppServices(
     openWorkspaceSyncGate()
     return bootWorkspacePass
   }
-  // A Studio skill switched on or off reaches the next agent launched: the
-  // plugin home the launch passes is brought in line, then every known
-  // workspace (the choice is machine-wide). A session already running keeps
-  // the skills it started with.
-  studioAreaSkillStore.onChange(() => {
-    void (async () => {
-      await agentIntegrationReady
-      if (agentIntegrationPluginDirs.length > 0) await ensureAgentIntegrationHome(agentIntegrationHomeOptions())
-      await studioPluginService.ensureInstalledForRoots(
-        uniqueResolvedRoots(listKnownWorkspaceRoots(workspaceSyncService.getSnapshot())),
-      )
-    })().catch((error: unknown) => {
-      void writeDiagnosticLog({
-        level: 'warning',
-        title: 'BuildDog skills not updated',
-        message: 'The choice is saved and applies the next time a workspace is opened.',
-        details: error instanceof Error ? error.message : String(error),
-        source: 'workspace',
-      })
-    })
-  })
   // Background mode: what the tray reports with no window open. Read
   // straight from the live main-process owners — the terminal runtime's session
   // list and the gateway's own status — because a presence that reported a
@@ -1627,7 +1594,6 @@ export function createAppServices(
     builtinSkillManager,
     studioPluginService,
     studioPluginStatus,
-    studioAreaSkillStore,
     conversationOwner,
     /** The server's live terminal and chat process roots. */
     processes,

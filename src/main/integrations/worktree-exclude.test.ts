@@ -11,6 +11,7 @@ import { runGitCommand } from '../git-utils'
 import { createIntegrationLedger, installIntegrationLedger } from './ledger'
 import {
   excludeFromWorktree,
+  forgetWorktreeExcludeEntries,
   removeMarkedBlock,
   withoutLegacySharedPair,
   WORKTREE_EXCLUDE_START,
@@ -114,4 +115,33 @@ test('a second caller adds its entries beside the first, in a linked worktree an
     await writeFile(join(path, '.agents', 'skills', 'studio-ship', 'SKILL.md'), '# Ship\n')
     assert.equal(await untracked(path), '', path)
   }
+})
+
+test('forgetting entries takes them out of our block only, in a linked worktree and in the main checkout', async () => {
+  const { repo, worktrees } = await repoWithWorktrees(1)
+  const [worktree] = worktrees
+  const skill = '/.agents/skills/studio-ship/'
+  for (const path of [worktree, repo]) await excludeFromWorktree(path, [...ENTRIES, skill])
+  // A line of the person's own, outside the block, that names the same folder.
+  const shared = join(repo, '.git', 'info', 'exclude')
+  await writeFile(shared, `${skill}\n${await readFile(shared, 'utf8')}`, 'utf8')
+  const ownFile = join(repo, '.git', 'worktrees', 'wt0', 'sprintengine-exclude')
+  const ownBefore = await readFile(ownFile, 'utf8')
+
+  assert.equal(await forgetWorktreeExcludeEntries(worktree, [skill]), ownFile)
+  assert.equal(await readFile(ownFile, 'utf8'), ownBefore.replace(`${skill}\n`, ''), 'only that line went')
+
+  assert.equal(await forgetWorktreeExcludeEntries(repo, [skill]), shared)
+  const text = await readFile(shared, 'utf8')
+  assert.ok(text.startsWith(`${skill}\n`), 'the line outside the block is the person’s and stays')
+  assert.equal(text.split(skill).length - 1, 1, 'only the line inside the block went')
+  assert.ok(text.includes(`${WORKTREE_EXCLUDE_START}\n.mcp.json\n.codex/config.toml\n`), text)
+
+  assert.equal(await forgetWorktreeExcludeEntries(repo, [skill]), null, 'nothing left to take out')
+  assert.equal(await forgetWorktreeExcludeEntries(worktree, [skill]), null)
+})
+
+test('forgetting entries outside a repository does nothing', async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-exclude-none-')))
+  assert.equal(await forgetWorktreeExcludeEntries(folder, ['/.agents/skills/studio-ship/']), null)
 })

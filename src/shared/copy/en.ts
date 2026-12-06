@@ -5357,17 +5357,6 @@ export const en = {
       openLog: 'Open log',
     },
   },
-  studioSkills: {
-    // src/renderer/src/components/studioSkills/StudioSkillSuggestion.tsx
-    studioSkillSuggestion: {
-      skillForAgents: (name: unknown) => `${name} skill for agents`,
-      installThe: ' Install the ',
-      skillForEveryWorkspaceOr: ' skill for every workspace, or later in Settings.',
-      install: 'Install',
-      notNow: 'Not now',
-      didnTSaveTryAgain: "Didn't save. Try again, or use Settings › Agents.",
-    },
-  },
   terminal: {
     // src/renderer/src/components/terminal/TerminalFindBar.tsx
     terminalFindBar: {

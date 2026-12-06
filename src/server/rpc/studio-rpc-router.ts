@@ -2316,10 +2316,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!options.terminalHost) return unserved('environment.terminalProcesses')
       return { ok: true, result: await options.terminalHost.processes(params) }
     },
-    'environment.pluginCopy': async (params) => {
+    'environment.pluginCopy': async () => {
       if (!options.terminalHost) return unserved('environment.pluginCopy')
       try {
-        return { ok: true, result: await options.terminalHost.pluginCopy(params.enabledSkills) }
+        return { ok: true, result: await options.terminalHost.pluginCopy() }
       } catch (error) {
         return refuse('unavailable', error instanceof Error ? error.message : String(error))
       }

@@ -71,7 +71,6 @@ import { isExtensionEventName } from '../../../packages/extension-sdk/src/events
 import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-terminals'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
-import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../backlog/backlog-domain'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
@@ -207,8 +206,6 @@ export type StudioRpcConnectionOptions = {
   runtimes?: CliRuntimes
   /** The launch settings and the CLIs' catalogs: the `launchSettings.changed` and `cliModels.changed` streams. */
   agentSettings?: StudioAgentSettings
-  /** What the agents are set up with: the `areaSkills.changed` stream. */
-  agentSetup?: StudioAgentSetup
   /** What the Studio keeps beside its chats: the `usageLimits.changed` and `usageLimitResumes.changed` streams. */
   chatStores?: StudioChatStores
   /** The projects' backlogs: the `backlog.changed` stream. */
@@ -1719,8 +1716,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'agentSync.changed': (id) => subscribeFeed(id, 'agentSync.changed', options.agentSync?.onChanged ?? null),
     'launchSettings.changed': (id) =>
       subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),
-    'areaSkills.changed': (id) =>
-      subscribeFeed(id, 'areaSkills.changed', options.agentSetup?.onAreaSkillsChanged ?? null),
     'usageLimits.changed': (id) =>
       subscribeFeed(id, 'usageLimits.changed', options.chatStores?.onUsageLimitsChanged ?? null),
     'usageLimitResumes.changed': (id) =>

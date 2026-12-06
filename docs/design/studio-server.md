@@ -900,7 +900,7 @@ git refs in each repository, because they belong to the checkout.
 
 Server-owned: conversation stores, approval rules, attachments, plans, the
 command cache, provider secrets, module secrets and storage, launch settings,
-the workspace registry and backup, module enablement, studio-area skills,
+the workspace registry and backup, module enablement,
 scheduled agents, git changelists, pull requests (the server's in both modes
 since section 6.8), linked local servers (section 6.9), canvas board files (the
 server holds them as files; the canvas module that edits them is a

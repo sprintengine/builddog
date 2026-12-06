@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
@@ -51,22 +51,6 @@ test('a server core serves the agent CLIs and their setup, over the files in its
   try {
     assert.ok(client.supports(STUDIO_AGENT_RUNTIMES_CAPABILITY), 'agent-runtimes is advertised')
     assert.ok(client.supports(STUDIO_AGENT_SETUP_CAPABILITY), 'agent-setup is advertised')
-
-    const before = await client.request('areaSkills.get', {})
-    assert.deepEqual(before.enabled, ['studio-ship'])
-    const changed: string[][] = []
-    const off = core.agents.services.areaSkills.onChange((choices) => changed.push([...choices.enabled]))
-    const after = await client.request('areaSkills.setEnabled', {
-      commandId: 'enable-canvas',
-      skillId: 'studio-canvas',
-      enabled: true,
-    })
-    off()
-    assert.deepEqual(after.enabled, ['studio-canvas', 'studio-ship'])
-    // The core's own store took it, the one the server's mirror to the shell follows.
-    assert.deepEqual(changed, [['studio-canvas', 'studio-ship']])
-    const onDisk = JSON.parse(await readFile(join(dataDir, 'studio-area-skills.json'), 'utf8')) as { enabled: string[] }
-    assert.deepEqual(onDisk.enabled, ['studio-canvas', 'studio-ship'])
 
     const builtin = await client.request('builtinSkills.list', {})
     assert.ok(Array.isArray(builtin.skills))

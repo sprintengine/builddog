@@ -10,8 +10,8 @@
 // behind:
 //
 //   - **Best-effort.** A failure is logged and swallowed. An app that refused
-//     to open a workspace because a skill could not be copied would be worse
-//     than an app whose agent has to call `sprintengine_help` this once.
+//     to open a workspace because its hook could not be written would be worse
+//     than an app whose agent state is repaired at the next launch.
 //   - **Once per workspace per app run**, and serialised per workspace. The
 //     install rewrites `.claude/settings.json`; two concurrent
 //     read-modify-writes of that file lose one of them.
@@ -32,11 +32,11 @@ import { readFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
-import { SKILL_HARNESS_DIR } from '../shared/skill-harnesses'
 import type { SkillHarness } from '../shared/skills'
 import { AGENT_STATE_HOOK_SCRIPT_REL } from './agent-state'
 import {
   installStudioPlugin,
+  pruneStudioPluginSkillCopies,
   readStudioPluginTemplate,
   removeStudioPluginClaudeRegistration,
   STUDIO_PLUGIN_ID,
@@ -58,12 +58,12 @@ export type StudioPluginServiceOptions = {
   resolveUserDataDir: () => string
   /** The live agent-state socket; '' when the reporter socket is not up. */
   resolveAgentStateSocketPath: () => string
-  /** Which CLIs on this machine read workspace skills. */
+  /** Which CLIs on this machine read a workspace's files; none, and nothing is installed. */
   listHarnesses: () => Promise<SkillHarness[]>
   /**
    * Whether the launch hands the Claude-family CLIs this app's plugin
-   * directories itself. True ⇒ this workspace gets no `.claude/skills` copies,
-   * no hook merged into its Claude settings and no `enabledPlugins` entry: the
+   * directories itself. True ⇒ this workspace gets no plugin copy, no hook
+   * merged into its Claude settings and no `enabledPlugins` entry: the
    * session carries all three, and writing them here as well would both double
    * every agent-state frame and leave the files in the person's repository.
    *
@@ -75,38 +75,24 @@ export type StudioPluginServiceOptions = {
    * Settles once the app has finished trying to materialise its own plugin copy
    * (successfully or not). Awaited before `resolveLaunchPluginsActive` is read,
    * so a workspace opened during startup is not installed the old way — hook,
-   * settings keys and skill copies written into the repository — moments before
+   * settings keys and plugin copy written into the repository — moments before
    * the launch starts carrying all three itself. Absent ⇒ read immediately.
    */
   whenLaunchPluginsSettled?: () => Promise<unknown>
   /** Every loaded CLI's agent-state spec, so the tidy keeps a reporter another CLI still runs. */
   listAgentStateSpecs?: () => readonly PluginAgentStateSpec[]
   /**
-   * The area skills the person opted into (shared/studio-area-skills.ts), read
-   * at every install. Part of the memo, so a change reaches every workspace at
-   * its next pass. Absent ⇒ none, which is the default.
-   */
-  resolveEnabledSkillDirs?: () => readonly string[]
-  /**
    * Take out the copies of skills the app no longer ships
    * (`pruneRetiredBuiltinSkillCopies`), as part of the same pass. Returns what
    * it removed. Absent ⇒ nothing is pruned.
    */
   pruneRetiredSkillCopies?: (workspaceRoot: string) => Promise<string[]>
-  /**
-   * Keep these workspace-relative paths out of the workspace's git
-   * (`excludeFromWorktree`): the skill copies are Studio's, not the agent's
-   * work, and must neither show as a turn's changes nor keep a worktree from
-   * being removed. Best-effort; absent ⇒ nothing is excluded.
-   */
-  excludeFromGit?: (workspaceRoot: string, entries: readonly string[]) => Promise<unknown>
   logDiagnostic?: (input: { level: 'warning' | 'info'; title: string; message: string; details?: string }) => void
 }
 
 type StudioPluginInstallRecord = {
   workspaceRoot: string
   version: string
-  skillDirNames: string[]
   claudePluginKey: string
   hookSettingsPath: string
   installedAt: string
@@ -124,12 +110,6 @@ type StudioPluginInstallRecord = {
    * would fire the reporter for every event, forever.
    */
   launchPluginsActive: boolean
-  /**
-   * The opted-in skills this install wrote, joined. Compared before the memo
-   * is trusted, like `launchPluginsActive`: a skill switched on or off in
-   * Settings is a different install, not the one remembered.
-   */
-  skillChoice: string
 }
 
 export type StudioPluginService = {
@@ -153,16 +133,8 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
   let cachedVersion: string | null = null
   let cachedAcknowledgement: string | null = null
 
-  function enabledSkillDirs(): readonly string[] {
-    return options.resolveEnabledSkillDirs?.() ?? []
-  }
-
   function isCurrent(record: StudioPluginInstallRecord | undefined): boolean {
-    return (
-      record !== undefined &&
-      record.launchPluginsActive === (options.resolveLaunchPluginsActive?.() ?? false) &&
-      record.skillChoice === enabledSkillDirs().join(',')
-    )
+    return record !== undefined && record.launchPluginsActive === (options.resolveLaunchPluginsActive?.() ?? false)
   }
 
   function warn(title: string, message: string, details?: string): void {
@@ -247,10 +219,10 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       )
       return
     }
-    // The Claude-family CLIs read this app's skills from the directories the
-    // launch passes them, so the workspace copy for that harness is dropped —
-    // the other CLIs still read theirs from the repository until each gets a
-    // launch-scoped path of its own.
+    // The Claude-family CLIs get this app's plugin, which is its agent-state
+    // hook and its MCP server, from the directories that the launch passes
+    // them. So the Claude half of the install is skipped for them, and the
+    // other CLIs still get theirs from the workspace.
     //
     // Read BEFORE the memo: an install done under the other arrangement wrote
     // different files, so it has to be redone rather than remembered.
@@ -258,12 +230,11 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
     const launchPluginsActive = options.resolveLaunchPluginsActive?.() ?? false
     const key = `${version}::${workspaceRoot}`
     if (isCurrent(done.get(key))) return
-    const skillDirs = enabledSkillDirs()
 
     // The migration runs BEFORE every early return below. A workspace written
     // to by an older release holds a hook that now fires beside the one the
     // launch registers — twice per event — and that has to come out even when
-    // this build ships no template, or no harness on this machine wants skills.
+    // this build ships no template, or no agent CLI on this machine needs the plugin.
     if (launchPluginsActive) {
       const removed = await removeStudioPluginClaudeRegistration(workspaceRoot, {
         otherAgentStateSpecs: options.listAgentStateSpecs?.() ?? [],
@@ -273,21 +244,34 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
           level: 'info',
           title: 'Workspace tidied',
           message:
-            'BuildDog now passes its skills and agent-state hook to Claude at launch, so the copies in this workspace were removed.',
+            'BuildDog now passes its agent-state hook and MCP server to Claude at launch, so the older registration in this workspace was removed.',
           details: removed.join(', '),
         })
       }
     }
 
-    // Skills the app no longer ships, which an earlier build copied in. Also
-    // before the early returns: a copy is a standing instruction to every agent
-    // that reads it, whether or not this build can install anything.
-    const retired = (await options.pruneRetiredSkillCopies?.(workspaceRoot).catch(() => [])) ?? []
+    // Skills the app no longer ships, which an earlier build copied in: the
+    // built-in plugin's own (every one of them, since it ships none) and the
+    // retired bundled ones. Also before the early returns: a copy is a
+    // standing instruction to every agent that reads it, whether or not this
+    // build can install anything.
+    const plugin = await pruneStudioPluginSkillCopies(workspaceRoot).catch(() => ({
+      removed: [] as string[],
+      warnings: [] as string[],
+      excludeFile: null,
+    }))
+    for (const warning of plugin.warnings) warn('BuildDog skill copy not removed', warning)
+    const retired = [
+      ...plugin.removed,
+      ...((await options.pruneRetiredSkillCopies?.(workspaceRoot).catch(() => [])) ?? []),
+      // The exclude file, when the area skills' lines came out of it.
+      ...(plugin.excludeFile ? [plugin.excludeFile] : []),
+    ]
     if (retired.length > 0) {
       options.logDiagnostic?.({
         level: 'info',
         title: 'Workspace tidied',
-        message: 'Skills BuildDog no longer ships were removed from this workspace.',
+        message: 'Skills BuildDog no longer ships, and their git exclude lines, were removed from this workspace.',
         details: retired.join(', '),
       })
     }
@@ -302,25 +286,16 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
     if (harnesses.length === 0) return
 
     // The hook is only registered when a socket exists to report to. Without
-    // one the rest still installs: the skills and the MCP bridge are what an
-    // agent reads, and agent state is repaired by the CLI's own installer at
-    // the next launch.
+    // one the rest still installs: the MCP bridge is what an agent reads, and
+    // agent state is repaired by the CLI's own installer at the next launch.
     const acknowledged = socketPath !== '' && (await answerHooksAcknowledgement()) !== ''
-
-    // Before the copies land, so no status, checkpoint or turn diff ever sees them.
-    const copies = harnesses.flatMap((harness) =>
-      skillDirs.map((dirName) => `/${SKILL_HARNESS_DIR[harness]}/skills/${dirName}/`),
-    )
-    if (copies.length > 0) await options.excludeFromGit?.(workspaceRoot, copies).catch(() => undefined)
 
     const result: StudioPluginInstallResult = await installStudioPlugin({
       workspaceRoot,
       templateRoot,
-      harnesses,
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: acknowledged,
       registerWithClaude: !launchPluginsActive,
-      enabledSkillDirs: skillDirs,
       tokens: {
         nodeCommand: options.resolveNodeCommand(),
         bridgeScriptPath: options.resolveBridgeScriptPath(),
@@ -337,12 +312,10 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
     done.set(key, {
       workspaceRoot,
       version: result.version,
-      skillDirNames: result.skillDirNames,
       claudePluginKey: result.claudePluginKey || studioClaudePluginKey(),
       hookSettingsPath: result.hookSettingsPath,
       installedAt: new Date().toISOString(),
       launchPluginsActive,
-      skillChoice: skillDirs.join(','),
     })
   }
 

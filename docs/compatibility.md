@@ -1049,12 +1049,19 @@ phone's failed-turn row carries the presented `failure` beside its text.
 `agent-setup` (2026-11-12) adds what a BuildDog's agents are set up with beyond
 their CLIs: `knowledge.resolveRoot` (where a project's knowledge folder is,
 the one a launch points its agent at), `mcp.sync`,
-`agentConfig.detect` and `.adopt`, `builtinSkills.list` and `.status`, and
-`areaSkills.*` with `areaSkills.changed`. A workspace is named by its folder
-(`workspaceFolder`), held to the folders the BuildDog knows for any client that
-is not an owner (one it writes into to the folders such a client may change,
-never the BuildDog's own stores), and one on an SSH machine is refused in words
-for now.
+`agentConfig.detect` and `.adopt`, and `builtinSkills.list` and `.status`. A
+workspace is named by its folder (`workspaceFolder`), held to the folders the
+BuildDog knows for any client that is not an owner (one it writes into to the
+folders such a client may change, never the BuildDog's own stores), and one on
+an SSH machine is refused in words for now.
+Removed (2026-12-06): `areaSkills.get`, `areaSkills.setEnabled`,
+`areaSkills.dismiss` and the `areaSkills.changed` stream, with the area skills
+they switched. BuildDog no longer ships those skills, so there is nothing to
+choose. The capability stays, because `agent-setup` still carries the other
+methods. A BuildDog from now on answers the methods `unknown_method` and a
+subscription to the stream `unknown_topic`, and the connection carries on. An
+older window or phone that asks only loses its list of switches; the skills
+are gone from that machine whatever it was told.
 `knowledge-base` (2026-12-03) adds `knowledgeBase.get`, `.set` and
 `.repositories`: a project's knowledge base on that BuildDog's machine, read on
 `workspaces:read` and set on `workspaces:operate`, a folder picked held to the
@@ -1153,7 +1160,9 @@ leave read and ended there. `environment.pluginCopy` (`{ enabledSkills: [id] }` 
 `{ pluginDirs, skillPluginDirs, statusLineScriptPath }`, the shell's) builds the app's Claude
 plugin copy a WSL terminal's agent loads from that BuildDog's own resources, under its data
 directory, and says where it is (all empty when its build shipped no plugin). Served by a WSL
-distribution's BuildDog only. The envelope's `wsl`
+distribution's BuildDog only. Since 2026-12-06 the copy carries no skills and a BuildDog reads
+nothing from `enabledSkills`, which is optional. A desktop still sends it empty, because an
+older distribution's BuildDog refuses an ask without it. The envelope's `wsl`
 gained `profile`, and the `ready` frame's `frontDoor` gained `sessionDir` and `pidDir`
 (private to the desktop and the server it starts, one build).
 `environment-machine` (2026-11-14) adds `environment.git` (`{ cwd, args, timeoutMs, env?,

@@ -97,9 +97,13 @@ test('skillSourcesSeam', async () => {
   const SHIPPED_SKILL_COUNT = SHIPPED_PLUGIN_IDS.reduce(
     (total, pluginId) =>
       total +
-      readdirSync(join(STUDIO_MARKETPLACE_ROOT, pluginId, 'skills'), { withFileTypes: true }).filter((entry) =>
-        entry.isDirectory(),
-      ).length,
+      // A plugin that ships no skill has no skills folder in a checkout, since
+      // git keeps no empty folder: that is zero skills, not an error.
+      (existsSync(join(STUDIO_MARKETPLACE_ROOT, pluginId, 'skills'))
+        ? readdirSync(join(STUDIO_MARKETPLACE_ROOT, pluginId, 'skills'), { withFileTypes: true }).filter((entry) =>
+            entry.isDirectory(),
+          ).length
+        : 0),
     0,
   )
   const RESEARCH_ID = 'skills/engineering/research'
@@ -668,10 +672,14 @@ test('skillSourcesSeam', async () => {
     assert.equal(SHIPPED_PLUGIN_IDS.includes('studio-skills'), false, 'and the retired bundle is not listed')
     assert.equal(studio.skills.length, SHIPPED_SKILL_COUNT)
     await openSource('BuildDog')
-    assert.ok(
-      markup().includes(`Showing 1–${Math.min(SHIPPED_SKILL_COUNT, 24)} of ${SHIPPED_SKILL_COUNT}`),
-      'the bundled source lists its skills too',
-    )
+    // BuildDog's own plugin ships no skill since the area skills were removed
+    // (2026-12-06), so its source lists none and never counts "1–0 of 0".
+    if (SHIPPED_SKILL_COUNT > 0)
+      assert.ok(
+        markup().includes(`Showing 1–${Math.min(SHIPPED_SKILL_COUNT, 24)} of ${SHIPPED_SKILL_COUNT}`),
+        'the bundled source lists its skills too',
+      )
+    else assert.ok(!markup().includes('Showing 1–0'), 'a source with no skills does not count them')
 
     // ── The reader: a multi-file skill, and the links between its files ────────
 

@@ -1,7 +1,7 @@
 {
   "name": "sprintengine-studio",
-  "description": "Drive BuildDog from an agent: backlog, scheduled agents, workspaces and terminals, canvas boards, review. Ships the stdio bridge to the running app and one skill per area.",
-  "version": "1.6.0",
+  "description": "Drive BuildDog from an agent: backlog, scheduled agents, workspaces and terminals, canvas boards, review. Ships the stdio bridge to the running app and the agent-state hook.",
+  "version": "1.7.0",
   "author": {
     "name": "BuildDog"
   },

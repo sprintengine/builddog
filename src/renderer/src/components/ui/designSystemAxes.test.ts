@@ -345,7 +345,7 @@ test('designSystemAxes', async () => {
       // 14 → 13, 2026-12-04: the Extensions drawer left the sidebar, and its
       // rule under the add-extension row went with it.
       // 13 → 12, 2026-12-04: the hosted cards left the catalogue's foot.
-      'components/workspace': 12,
+      'components/workspace': 11, // 2026-12-06: the skill offer's rule left with the area skills
       'components/worktree': 1,
       utils: 5,
     },

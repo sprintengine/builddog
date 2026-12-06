@@ -10,8 +10,8 @@
 // from (`resources/studio-plugin`, `hooks`, `automation`, `builtin-skills`), so
 // it builds the copy here, as the environment it runs in, with its own paths:
 // the Node it runs on, its bridge, its data directory (where its gateway's
-// discovery file is) and its agent-state socket. The desktop says only which
-// Studio skills the person chose (`environment.pluginCopy`).
+// discovery file is) and its agent-state socket. The desktop only asks for it
+// (`environment.pluginCopy`).
 //
 // The hook commands in the template start with a bare `node`, which in Linux
 // would be whatever Node the person has, if any; they are pointed at this
@@ -37,8 +37,6 @@ type PluginSources = {
   templateRoot: string
   reporterSourcePath: string
   statusLineSourcePath: string
-  /** The Studio skills the person opted into; the copy carries only these. */
-  enabledSkillDirs: readonly string[]
   /** The bundled skills a launch can ask for, each written as a plugin of its own. */
   launchSkillsSourceRoot: string
 }
@@ -124,7 +122,6 @@ export async function buildPluginCopy(sources: PluginSources, tokens: PluginToke
         agentStateSocketPath: tokens.agentStateSocketPath,
       },
       neuterHooks: false,
-      skillDirs: sources.enabledSkillDirs,
     })
     if (!materialised.ok) return null
     const skillPluginDirs: Record<string, string> = {}
@@ -167,9 +164,9 @@ export async function buildPluginCopy(sources: PluginSources, tokens: PluginToke
 }
 
 /**
- * This server's plugin copies for the desktop's WSL terminals: `ensure` builds
- * the copy for a choice of Studio skills and writes it under the data
- * directory, unless the copy there already matches, and says where it is.
+ * This server's plugin copy for the desktop's WSL terminals: `ensure` builds
+ * the copy and writes it under the data directory, unless the copy there
+ * already matches, and says where it is.
  */
 export function createDistributionPluginCopies(options: {
   /** This server's resources directory; null (a run with none) makes no copy. */
@@ -178,12 +175,12 @@ export function createDistributionPluginCopies(options: {
   agentStateSocketPath: string
   /** Defaults to the Node this server runs on. */
   nodeCommand?: string
-}): { ensure(enabledSkills: readonly string[]): Promise<StudioTerminalPluginCopy> } {
+}): { ensure(): Promise<StudioTerminalPluginCopy> } {
   const resourcesDir = options.resourcesDir
   // One at a time: two writes of the tree would share a staging directory.
   let chain: Promise<unknown> = Promise.resolve()
   return {
-    ensure(enabledSkills) {
+    ensure() {
       const run = async (): Promise<StudioTerminalPluginCopy> => {
         if (!resourcesDir) return NO_PLUGIN_COPY
         const copy = await buildPluginCopy(
@@ -191,7 +188,6 @@ export function createDistributionPluginCopies(options: {
             templateRoot: posixJoin(resourcesDir, 'studio-plugin'),
             reporterSourcePath: posixJoin(resourcesDir, 'hooks', 'sprintengine-agent-state.mjs'),
             statusLineSourcePath: posixJoin(resourcesDir, 'hooks', 'sprintengine-status-line.mjs'),
-            enabledSkillDirs: enabledSkills,
             launchSkillsSourceRoot: posixJoin(resourcesDir, 'builtin-skills'),
           },
           {

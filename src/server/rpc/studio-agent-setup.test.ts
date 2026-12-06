@@ -6,7 +6,6 @@ import {
   STUDIO_AGENT_SETUP_METHODS,
   STUDIO_METHOD_ACCESS,
   type StudioAgentSetupMethod,
-  type StudioAreaSkillChoices,
   type StudioScope,
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
@@ -20,22 +19,20 @@ import {
 } from './studio-rpc.test-helper'
 import type { StudioChatBackend } from './studio-rpc-types'
 
-// `knowledge.resolveRoot`, `mcp.sync`, `agentConfig.*`,
-// `builtinSkills.*` and `areaSkills.*` over the owner socket, under every kind
-// of grant: an owner's, a pairing given the scopes, one that may only read
-// chats, and one revoked. The domain behind them is a stub.
+// `knowledge.resolveRoot`, `mcp.sync`, `agentConfig.*` and `builtinSkills.*`
+// over the owner socket, under every kind of grant: an owner's, a pairing
+// given the scopes, one that may only read chats, and one revoked. The domain
+// behind them is a stub.
 
 const cleanups: Array<() => unknown> = []
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
 
-const CHOICES: StudioAreaSkillChoices = { enabled: ['studio-backlog'], dismissed: [] }
 const HERE = '/Users/dev/app'
 
 function stub() {
   const asked: Array<[string, unknown]> = []
-  const areas = new Set<(choices: StudioAreaSkillChoices) => void>()
   const note =
     <T>(kind: string, answer: T) =>
     async (...args: unknown[]) => {
@@ -50,13 +47,6 @@ function stub() {
     adoptAgentConfig: note('adopt', { ok: true, adoptedMcpServers: [], adoptedSkills: [], warnings: [] }),
     builtinSkills: note('builtins', []),
     builtinSkillStatus: note('builtinStatus', { ok: false, status: 'unknown-skill', skillId: 'x', message: 'none' }),
-    areaSkills: () => CHOICES,
-    setAreaSkillEnabled: note('areaEnabled', CHOICES),
-    dismissAreaSkill: note('areaDismiss', CHOICES),
-    onAreaSkillsChanged: (listener) => {
-      areas.add(listener)
-      return () => void areas.delete(listener)
-    },
     knowledgeBases: {
       get: note('kbGet', { projectRoot: HERE, knowledgeBase: null, choices: { folders: [], mcpServers: [] } }),
       set: note('kbSet', { ok: true, view: { projectRoot: HERE, knowledgeBase: null } }),
@@ -74,11 +64,7 @@ function stub() {
       },
     },
   }
-  return {
-    setup,
-    asked,
-    emitAreas: (choices: StudioAreaSkillChoices) => areas.forEach((listener) => listener(choices)),
-  }
+  return { setup, asked }
 }
 
 async function serve(withSetup = true, chat?: StudioChatBackend) {
@@ -123,10 +109,7 @@ const CALLS: Record<StudioAgentSetupMethod, Record<string, unknown>> = {
   'agentConfig.detect': {},
   'agentConfig.adopt': { commandId: 'c4', workspaceRoot: HERE },
   'builtinSkills.list': {},
-  'builtinSkills.status': { workspaceFolder: HERE, skillId: 'studio-ship' },
-  'areaSkills.get': {},
-  'areaSkills.setEnabled': { commandId: 'c5', skillId: 'studio-backlog', enabled: true },
-  'areaSkills.dismiss': { commandId: 'c6', skillId: 'studio-backlog' },
+  'builtinSkills.status': { workspaceFolder: HERE, skillId: 'backlog' },
   'knowledgeBase.get': { folder: HERE },
   'knowledgeBase.set': { commandId: 'c7', folder: HERE, choice: { kind: 'mcp', serverId: 'docs-search' } },
   'knowledgeBase.repositories': {},
@@ -158,8 +141,8 @@ test('a Studio advertises its agents’ setup only where it holds it', async () 
   assert.equal(window.welcome.t === 'welcome' && window.welcome.capabilities.includes('agent-setup'), true)
 })
 
-test('an owner reaches every method, names any folder, and hears every stream', async () => {
-  const { started, asked, emitAreas } = await serve()
+test('an owner reaches every method and names any folder', async () => {
+  const { started, asked } = await serve()
   const owner = await client(started.path, OWNER_TOKEN)
   for (const [method, params] of Object.entries(CALLS))
     assert.deepEqual([method, codeOf(await owner.request(method, params))], [method, null])
@@ -170,10 +153,26 @@ test('an owner reaches every method, names any folder, and hears every stream', 
     relativeRoot: null,
   })
   assert.equal(codeOf(remote), 'unavailable')
-  const areas = await owner.subscribe('areaSkills.changed')
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  emitAreas(CHOICES)
-  await owner.line.next((frame) => frame.t === 'push' && frame.sub === areas)
+})
+
+test('the area skills are gone: an older client asking for them is told there is no such method or topic', async () => {
+  const { started, asked } = await serve()
+  const owner = await client(started.path, OWNER_TOKEN)
+  for (const [method, params] of [
+    ['areaSkills.get', {}],
+    ['areaSkills.setEnabled', { commandId: 'c5', skillId: 'studio-ship', enabled: false }],
+    ['areaSkills.dismiss', { commandId: 'c6', skillId: 'studio-ship' }],
+  ] as const)
+    assert.deepEqual([method, codeOf(await owner.request(method, params))], [method, 'unknown_method'])
+  const id = await owner.subscribe('areaSkills.changed')
+  const failed = await owner.line.next((frame) => frame.t === 'subFailed' && frame.sub === id)
+  assert.equal(failed.t === 'subFailed' && failed.code, 'unknown_topic')
+  // The connection is still open, and the methods that remain still answer.
+  assert.equal(codeOf(await owner.request('builtinSkills.list', {})), null)
+  assert.deepEqual(
+    asked.map(([kind]) => kind),
+    ['builtins'],
+  )
 })
 
 test('a paired app reaches what its scopes name, no folder Studio does not know, and nothing that writes what CLIs run', async () => {
@@ -191,7 +190,7 @@ test('a paired app reaches what its scopes name, no folder Studio does not know,
     assert.deepEqual([method, codeOf(await app.request(method, params))], [method, expected])
   }
   // Nothing about a folder it may not name, nor anything only an owner may do, reached the domain.
-  assert.deepEqual(asked.map(([kind]) => kind).sort(), ['areaDismiss', 'areaEnabled', 'builtins', 'detect'])
+  assert.deepEqual(asked.map(([kind]) => kind).sort(), ['builtins', 'detect'])
   // With no workspace named, the reads that take none are answered.
   assert.equal(codeOf(await app.request('knowledge.resolveRoot', { workspaceFolder: null, relativeRoot: null })), null)
 })
@@ -223,27 +222,24 @@ test('a grant that may only read chats reaches none of it', async () => {
       [method, codeOf(await reader.request(method, params))],
       [method, ownersOnly(method) ? 'owner_required' : 'scope_required'],
     )
-  for (const topic of ['areaSkills.changed']) {
-    const id = await reader.subscribe(topic)
-    const failed = await reader.line.next((frame) => frame.t === 'subFailed' && frame.sub === id)
-    assert.deepEqual([topic, failed.t === 'subFailed' && failed.code], [topic, 'scope_required'])
-  }
   assert.deepEqual(asked, [])
 })
 
-test('a revoked app is ended at its next frame, and hears nothing after', async () => {
-  const { started, emitAreas } = await serve()
+test('a revoked app is ended at its next frame, and its request is not answered', async () => {
+  const { started, asked } = await serve()
   const app = await client(started.path, pairFakeClient(started.auth, 'app', ['providers:read']))
-  assert.equal(codeOf(await app.request('areaSkills.get', {})), null)
-  await app.subscribe('areaSkills.changed')
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(codeOf(await app.request('builtinSkills.list', {})), null)
   started.auth.grants.delete('app')
-  emitAreas({ enabled: [], dismissed: ['studio-ship'] })
+  app.line.send({ t: 'req', id: 'after', method: 'builtinSkills.list', params: {} })
   const bye = await app.line.next((frame) => frame.t === 'bye')
   assert.equal(bye.t === 'bye' && bye.code, 'revoked')
   assert.equal(
-    app.line.frames.some((frame) => frame.t === 'push' && JSON.stringify(frame).includes('studio-ship')),
+    app.line.frames.some((frame) => frame.t === 'res' && frame.id === 'after'),
     false,
+  )
+  assert.deepEqual(
+    asked.map(([kind]) => kind),
+    ['builtins'],
   )
 })
 

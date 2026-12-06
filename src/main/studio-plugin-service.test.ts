@@ -7,12 +7,11 @@
 
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import type { SkillHarness } from '../shared/skills'
-import { STUDIO_AREA_SKILLS } from '../shared/studio-area-skills'
 import { createStudioPluginService, type StudioPluginServiceOptions } from './studio-plugin-service'
 import { test } from 'vitest'
 
@@ -49,9 +48,6 @@ test('studio-plugin-service', async () => {
       resolveAgentStateSocketPath: () => join(userData, 'agent-state.sock'),
       listHarnesses: async (): Promise<SkillHarness[]> => ['agents'],
       logDiagnostic: (diagnostic) => warnings.push(`${diagnostic.title}: ${diagnostic.message}`),
-      // Every Studio skill switched on, so the cases below that are about WHEN
-      // an install runs can assert on what it wrote.
-      resolveEnabledSkillDirs: () => STUDIO_AREA_SKILLS.map((skill) => skill.id),
       ...overrides,
     }
     return { workspace, userData, warnings, options }
@@ -67,17 +63,14 @@ test('studio-plugin-service', async () => {
 
     const record = service.installed(workspace)
     assert.notEqual(record, null, `the open recorded an install; warnings=${JSON.stringify(warnings)}`)
-    // The version and the skill set the bundled plugin declares, read rather than
-    // restated: a bump (1.1.0 pruned the retired studio-sprints skill, 1.2.0 added
-    // studio-canvas) must not fail here.
+    // The version the bundled plugin declares, read rather than restated, so a
+    // bump does not fail here.
     const manifest = JSON.parse(
       await readFile(join(TEMPLATE_ROOT, 'sprintengine-studio', '.claude-plugin', 'plugin.json'), 'utf8'),
     ) as { version: string }
     assert.equal(record?.version, manifest.version)
     assert.equal(record?.claudePluginKey, 'sprintengine-studio@sprintengine-studio')
-    const bundledSkills = await readdir(join(TEMPLATE_ROOT, 'sprintengine-studio', 'skills'))
-    assert.equal(record?.skillDirNames.length, bundledSkills.length)
-    assert.equal(existsSync(join(workspace, '.agents', 'skills', 'studio-backlog', 'SKILL.md')), true)
+    assert.equal(existsSync(join(workspace, '.agents', 'skills')), false, 'the plugin copies no skill')
     assert.equal(existsSync(join(workspace, '.sprintengine', 'studio-plugin')), true)
     assert.equal(
       existsSync(join(workspace, '.sprintengine', 'hooks', 'agent-state.mjs')),
@@ -211,17 +204,13 @@ test('studio-plugin-service', async () => {
     await rm(built.workspace, { recursive: true, force: true })
   }
 
-  async function noSocketMeansNoHookButStillTheSkills(): Promise<void> {
+  async function noSocketMeansNoHookButStillTheBridge(): Promise<void> {
     const built = await harness({ resolveAgentStateSocketPath: () => '' })
     const service = createStudioPluginService(built.options)
     await service.ensureInstalled(built.workspace)
     const record = service.installed(built.workspace)
-    const bundledSkills = await readdir(join(TEMPLATE_ROOT, 'sprintengine-studio', 'skills'))
-    assert.equal(
-      record?.skillDirNames.length,
-      bundledSkills.length,
-      'the skills are what an agent reads; they still land',
-    )
+    assert.ok(record, 'the bridge is what an agent reads; it still lands')
+    assert.equal(existsSync(join(built.workspace, '.sprintengine', 'studio-plugin')), true)
     assert.equal(record?.hookSettingsPath, '', 'no hook is registered with nothing to report to')
     // And the question was never answered, because it was never asked.
     assert.equal(existsSync(join(built.userData, 'studio-plugin.json')), false)
@@ -316,13 +305,11 @@ test('studio-plugin-service', async () => {
     assert.equal(existsSync(join(built.workspace, '.claude', 'skills', 'studio-backlog')), false)
     assert.equal(existsSync(join(built.workspace, '.claude', 'skills', 'their-own-skill', 'SKILL.md')), true)
 
-    // And nothing Claude-shaped was written back: the skills for the other
-    // harnesses still install, because those CLIs still read them from here.
+    // And nothing was written back, for Claude or for the other harnesses.
     const record = service.installed(built.workspace)
     assert.ok(record, 'the install still ran')
     assert.equal(record?.hookSettingsPath, '', 'no hook is registered when the launch carries it')
-    assert.ok((record?.skillDirNames.length ?? 0) > 0, 'the other harnesses still get their skills')
-    assert.equal(existsSync(join(built.workspace, '.agents', 'skills')), true)
+    assert.equal(existsSync(join(built.workspace, '.agents', 'skills')), false)
     const claudeSkills = await readdir(join(built.workspace, '.claude', 'skills'))
     assert.deepEqual(claudeSkills, ['their-own-skill'], 'no studio skill is copied back into .claude')
 
@@ -381,27 +368,43 @@ test('studio-plugin-service', async () => {
     await rm(built.workspace, { recursive: true, force: true })
   }
 
-  async function aSkillSwitchedOnOrOffReachesAnAlreadyInstalledWorkspace(): Promise<void> {
-    // The choice is machine-wide and made while workspaces are already open, so
-    // the memo cannot be keyed on version alone: a workspace installed a moment
-    // ago with nothing chosen must take the skill the person just said yes to.
-    let chosen: string[] = []
-    const { workspace, options } = await harness({ resolveEnabledSkillDirs: () => chosen })
-    const service = createStudioPluginService(options)
-    const skill = join(workspace, '.agents', 'skills', 'studio-backlog', 'SKILL.md')
+  async function everyAreaSkillCopyAnEarlierBuildWroteIsTakenOut(): Promise<void> {
+    // The plugin shipped eight area skills until 2026-12-06, studio-ship on by
+    // default. A copy carries a marker naming the plugin and the skill; only
+    // such a copy is BuildDog's to remove.
+    const { workspace, warnings, options } = await harness({
+      // Even when there is nothing else this build could install.
+      resolveAgentStateReporterPath: () => null,
+    })
+    const marked = async (harnessDir: string, dir: string, marker: Record<string, string> | null) => {
+      const path = join(workspace, harnessDir, 'skills', dir)
+      await mkdir(path, { recursive: true })
+      await writeFile(join(path, 'SKILL.md'), `# ${dir}\n`, 'utf8')
+      if (marker) await writeFile(join(path, '.sprintengine-skill.json'), JSON.stringify(marker), 'utf8')
+      return path
+    }
+    const ours = (skillId: string) => ({ sourceId: 'sprintengine-studio', skillId, commitSha: '1.6.0' })
+    const ship = await marked('.agents', 'studio-ship', ours('studio-ship'))
+    const extensions = await marked('.opencode', 'studio-extensions', ours('studio-extensions'))
+    const canvas = await marked('.codex', 'studio-canvas', { sourceId: 'sprintengine-studio', commitSha: '' })
+    // A person's own skill of the same name, one another source installed, and
+    // a copy of ours the person renamed into a skill of their own: all stay.
+    const theirs = await marked('.grok', 'studio-ship', null)
+    const elsewhere = await marked('.claude', 'studio-backlog', {
+      sourceId: 'acme-skills',
+      skillId: 'studio-backlog',
+      commitSha: 'abc',
+    })
+    const renamed = await marked('.agents', 'my-ship', ours('studio-ship'))
 
-    await service.ensureInstalled(workspace)
-    assert.deepEqual(service.installed(workspace)?.skillDirNames, [])
-    assert.equal(existsSync(skill), false, 'nothing chosen, nothing installed')
+    await createStudioPluginService(options).ensureInstalled(workspace)
 
-    chosen = ['studio-backlog']
-    await service.ensureInstalled(workspace)
-    assert.deepEqual(service.installed(workspace)?.skillDirNames, ['studio-backlog'])
-    assert.equal(existsSync(skill), true, 'a yes reaches the open workspace')
-
-    chosen = []
-    await service.ensureInstalled(workspace)
-    assert.equal(existsSync(skill), false, 'and switching it off takes it back out')
+    for (const gone of [ship, extensions, canvas]) assert.equal(existsSync(gone), false, gone)
+    for (const kept of [theirs, elsewhere, renamed]) assert.equal(existsSync(join(kept, 'SKILL.md')), true, kept)
+    assert.ok(
+      warnings.some((line) => line.startsWith('Workspace tidied:')),
+      JSON.stringify(warnings),
+    )
   }
 
   async function theSamePassTakesOutRetiredSkills(): Promise<void> {
@@ -425,7 +428,7 @@ test('studio-plugin-service', async () => {
   async function main(): Promise<void> {
     await openingAWorkspaceInstallsThePlugin()
     await theSamePassTakesOutRetiredSkills()
-    await aSkillSwitchedOnOrOffReachesAnAlreadyInstalledWorkspace()
+    await everyAreaSkillCopyAnEarlierBuildWroteIsTakenOut()
     await launchInjectionTidiesTheWorkspaceAndSkipsClaude()
     await aWorkspaceOpenedBeforeTheCopyLandedIsReinstalled()
     await aSecondOpenDoesNotReinstall()
@@ -434,7 +437,7 @@ test('studio-plugin-service', async () => {
     await aMachineWithNoAgentCliInstallsNothingAndDoesNotThrow()
     await aFailingInstallNeverEscapes()
     await aMissingOrBlankRootIsSkipped()
-    await noSocketMeansNoHookButStillTheSkills()
+    await noSocketMeansNoHookButStillTheBridge()
     console.log('studio plugin service: ok')
   }
 
@@ -443,9 +446,8 @@ test('studio-plugin-service', async () => {
   await suiteRun
 })
 
-test("Studio's skill copies stay out of the workspace's git: no change for a turn to show, nothing to keep a worktree for", async () => {
+test("a workspace pass leaves the workspace's git clean: no change for a turn to show, nothing to keep a worktree for", async () => {
   const { runGitCommand } = await import('./git-utils')
-  const { excludeFromWorktree } = await import('./integrations/worktree-exclude')
   const { mkdir, realpath } = await import('node:fs/promises')
   const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-studio-skills-git-')))
   try {
@@ -486,19 +488,70 @@ test("Studio's skill copies stay out of the workspace's git: no change for a tur
       resolveAgentStateSocketPath: () => '',
       listHarnesses: async (): Promise<SkillHarness[]> => ['agents', 'opencode'],
       resolveLaunchPluginsActive: () => true,
-      resolveEnabledSkillDirs: () => ['studio-ship'],
-      excludeFromGit: (workspaceRoot, entries) => excludeFromWorktree(workspaceRoot, entries),
     })
     for (const workspace of [worktree, repo]) {
       await service.ensureInstalledForRoots([workspace])
-      assert.equal(existsSync(join(workspace, '.agents', 'skills', 'studio-ship', 'SKILL.md')), true)
-      assert.equal(existsSync(join(workspace, '.opencode', 'skills', 'studio-ship', 'SKILL.md')), true)
+      assert.ok(service.installed(workspace), workspace)
       assert.equal(await git(workspace, 'status', '--porcelain', '--untracked-files=all'), '', workspace)
     }
-    // A person's own skill beside them is still theirs to see.
-    await mkdir(join(worktree, '.agents', 'skills', 'mine'), { recursive: true })
-    await writeFile(join(worktree, '.agents', 'skills', 'mine', 'SKILL.md'), '# Mine\n')
-    assert.match(await git(worktree, 'status', '--porcelain', '--untracked-files=all'), /\.agents\/skills\/mine/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('with the launch carrying the plugins, a committed or renamed copy under .claude/skills is kept', async () => {
+  // The Claude tidy that runs when the launch carries the plugins used to
+  // delete every marked copy under `.claude/skills` on its own terms. Only the
+  // guarded prune decides now, and it keeps both of these.
+  const { runGitCommand } = await import('./git-utils')
+  const { mkdir, realpath } = await import('node:fs/promises')
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-studio-claude-skills-')))
+  try {
+    const git = async (...args: string[]) => {
+      const result = await runGitCommand(repo, args)
+      assert.ok(result.ok, `git ${args.join(' ')}: ${result.message ?? ''}`)
+      return result.stdout
+    }
+    const repo = join(root, 'repo')
+    await mkdir(repo)
+    await git('init', '-q')
+    const copy = async (dir: string, skillId: string) => {
+      const path = join(repo, '.claude', 'skills', dir)
+      await mkdir(path, { recursive: true })
+      await writeFile(join(path, 'SKILL.md'), `# ${dir}\n`, 'utf8')
+      await writeFile(
+        join(path, '.sprintengine-skill.json'),
+        JSON.stringify({ sourceId: 'sprintengine-studio', skillId, commitSha: '1.6.0' }),
+        'utf8',
+      )
+      return path
+    }
+    const committed = await copy('studio-ship', 'studio-ship')
+    await git('add', '.claude')
+    await git('-c', 'user.email=dev@example.com', '-c', 'user.name=dev', 'commit', '-q', '-m', 'keep the skill')
+    const renamed = await copy('my-ship', 'studio-ship')
+    const loose = await copy('studio-canvas', 'studio-canvas')
+
+    const userData = join(root, 'userData')
+    await mkdir(userData)
+    const reporter = join(root, 'sprintengine-agent-state.mjs')
+    await writeFile(reporter, '// reporter\n', 'utf8')
+    const service = createStudioPluginService({
+      resolveTemplateRoot: () => resolve(process.cwd(), 'resources', 'studio-plugin'),
+      resolveAgentStateReporterPath: () => reporter,
+      resolveBridgeScriptPath: () => join(root, 'mcp-stdio-bridge.mjs'),
+      resolveNodeCommand: () => join(root, 'Electron'),
+      resolveUserDataDir: () => userData,
+      resolveAgentStateSocketPath: () => '',
+      listHarnesses: async (): Promise<SkillHarness[]> => ['agents', 'claude'],
+      resolveLaunchPluginsActive: () => true,
+    })
+    await service.ensureInstalled(repo)
+
+    assert.equal(existsSync(join(committed, 'SKILL.md')), true, 'the committed copy is the project’s')
+    assert.equal(existsSync(join(renamed, 'SKILL.md')), true, 'the renamed copy is the person’s')
+    assert.equal(existsSync(loose), false, 'an untracked copy under its own name is ours and goes')
+    assert.equal(await git('status', '--porcelain', '--', '.claude/skills/studio-ship'), '')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

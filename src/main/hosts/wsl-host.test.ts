@@ -73,7 +73,6 @@ function hostWith(
     /** What the server's plugin copy answers; 'fails' throws. */
     plugin?: StudioTerminalPluginCopy | 'fails'
     launcher?: 'written' | 'failed'
-    skills?: () => readonly string[]
     socket?: () => string | null
     terminal?: StubTerminalHostHandlers
   } = {},
@@ -93,7 +92,6 @@ function hostWith(
     listed: () => undefined,
     machine,
     distribution,
-    enabledSkills: extra.skills ?? (() => []),
     survivorDelayMs: 0,
     ensureLauncher: async (_home, server) => {
       launchers.push({ node: server.nodePath, payload: server.resourcesDir })
@@ -356,25 +354,18 @@ test("a forced detection tells the distribution's Studio to look again", async (
   assert.equal((machine.asked[0].ask as { force: boolean }).force, true)
 })
 
-test("prepare asks the distribution's server for the plugin copy with the chosen skills, and exposes the integration", async () => {
-  let skills: readonly string[] = ['studio-canvas']
-  const { host, pluginAsks, launchers } = hostWith(
-    {
-      home: () => ({
-        home: '/home/dev',
-        env: { CLAUDE_CONFIG_DIR: '/home/dev/.claude-work', BAD: 'relative' },
-        studioHomeDir: '.builddog',
-      }),
-    },
-    { skills: () => skills },
-  )
+test("prepare asks the distribution's server for the plugin copy, and exposes the integration", async () => {
+  const { host, pluginAsks, launchers } = hostWith({
+    home: () => ({
+      home: '/home/dev',
+      env: { CLAUDE_CONFIG_DIR: '/home/dev/.claude-work', BAD: 'relative' },
+      studioHomeDir: '.builddog',
+    }),
+  })
   assert.equal(host.agentIntegration(), null, 'nothing before a launch is prepared')
   await host.prepare()
-  // The server builds it from its own resources: only the skill ids cross.
-  assert.deepEqual(
-    pluginAsks().map((ask) => ask.params),
-    [['studio-canvas']],
-  )
+  // The server builds it from its own resources: nothing but the ask crosses.
+  assert.equal(pluginAsks().length, 1)
   // The launcher runs the server's Node on its tree's resources.
   assert.deepEqual(launchers, [{ node: STUB_SERVER_NODE, payload: STUB_SERVER_RESOURCES }])
   const integration = host.agentIntegration()
@@ -422,10 +413,6 @@ test("prepare asks the distribution's server for the plugin copy with the chosen
   // A second prepare against the same server does nothing again.
   await host.prepare()
   assert.equal(pluginAsks().length, 1)
-  // A skill switched on since is a different copy: the next launch asks again.
-  skills = ['studio-canvas', 'studio-backlog']
-  await host.prepare()
-  assert.deepEqual(pluginAsks()[1]?.params, ['studio-canvas', 'studio-backlog'])
 })
 
 test("the distribution's launcher is in the folder its server names, and in the old one when its server names none", async () => {

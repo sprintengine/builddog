@@ -101,12 +101,7 @@ import {
   type StudioAgentSettingsMethodMap,
   type StudioAgentSettingsTopicMap,
 } from './agent-settings.js'
-import {
-  STUDIO_AGENT_SETUP_METHODS,
-  STUDIO_AGENT_SETUP_TOPICS,
-  type StudioAgentSetupMethodMap,
-  type StudioAgentSetupTopicMap,
-} from './agent-setup.js'
+import { STUDIO_AGENT_SETUP_METHODS, type StudioAgentSetupMethodMap } from './agent-setup.js'
 import { STUDIO_READINESS_METHODS, type StudioReadinessMethodMap } from './readiness.js'
 import {
   STUDIO_ENVIRONMENT_ACCESS_METHODS,
@@ -968,7 +963,6 @@ export type StudioTopicMap = {
   StudioModulesTopicMap &
   StudioTerminalsTopicMap &
   StudioAgentSettingsTopicMap &
-  StudioAgentSetupTopicMap &
   StudioChatStoresTopicMap &
   StudioAgentSkillsTopicMap &
   StudioSchedulesTopicMap &
@@ -1023,7 +1017,6 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_MODULES_TOPICS,
   ...STUDIO_TERMINALS_TOPICS,
   ...STUDIO_AGENT_SETTINGS_TOPICS,
-  ...STUDIO_AGENT_SETUP_TOPICS,
   ...STUDIO_CHAT_STORES_TOPICS,
   ...STUDIO_BACKLOG_TOPICS,
   ...STUDIO_AGENT_SKILLS_TOPICS,
