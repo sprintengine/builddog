@@ -414,6 +414,7 @@ import {
   MODEL_PICKER_TOGGLE_COMMAND,
   registerMountedChatView,
   SIDE_QUESTION_COMMAND,
+  type ChatQuoteMemory,
 } from './agentChat/mountedChatViews'
 import { useChatFind } from './agentChat/useChatFind'
 import { FindBar } from '../find/FindBar'
@@ -3310,6 +3311,11 @@ function ConversationChatBodyAt({
   // with its comment editor where the chat's machine reads a page quote's
   // token, and elsewhere the same words as a blockquote that names the page,
   // since an older machine would hand its agent the passage without the page.
+  const quoteMemoryRef = useRef<() => ChatQuoteMemory>(() => ({ nextNumber: 1, browserQuotes: false }))
+  quoteMemoryRef.current = () => ({
+    nextNumber: chatQuotes.nextNumber(),
+    browserQuotes: transport.capabilities.browserQuotes,
+  })
   const insertPageQuoteRef = useRef<(citation: SelectionCitation, anchor: SelectionAnchor | null) => void>(
     () => undefined,
   )
@@ -3542,6 +3548,7 @@ function ConversationChatBodyAt({
           composerRef.current?.focus()
         },
         insertPageQuote: (citation, anchor) => insertPageQuoteRef.current(citation, anchor),
+        quoteMemory: () => quoteMemoryRef.current(),
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
         openSideQuestion: () => openSideQuestionRef.current(),

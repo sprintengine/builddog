@@ -30,6 +30,12 @@ export type MountedChatView = {
    * screen), or over the composer when there is none.
    */
   insertPageQuote?: (citation: SelectionCitation, anchor: SelectionAnchor | null) => void
+  /**
+   * What a page quote for this chat needs to know once the chat is no longer
+   * drawn: the number that its next quote takes, and whether its machine reads
+   * a page quote's token.
+   */
+  quoteMemory?: () => ChatQuoteMemory
   /** Open the side question drawer (`chat.sideQuestion`); absent where the chat cannot answer one. */
   openSideQuestion?: () => void
   /** The chat's session, started if it has none: what a message to one of its subagents goes through. */
@@ -40,6 +46,21 @@ export type MountedChatView = {
   exportChat?: (action: ChatExportAction) => void
 }
 const mountedChatViews: MountedChatView[] = []
+
+/** What a chat's view knew about its quotes when it was last drawn. */
+export type ChatQuoteMemory = { nextNumber: number; browserQuotes: boolean }
+const quoteMemories = new Map<string, ChatQuoteMemory>()
+const chatKey = (workspaceId: string, agentId: string) => `${workspaceId}\0${agentId}`
+
+/**
+ * What the chat's view knew about its quotes when it was last drawn in this
+ * window, or null when it has not been drawn since the app started. The sent,
+ * queued and scheduled messages are read through the view, so a chat that is
+ * not drawn has only this to number a page quote from.
+ */
+export function rememberedChatQuotes(workspaceId: string, agentId: string): ChatQuoteMemory | null {
+  return quoteMemories.get(chatKey(workspaceId, agentId)) ?? null
+}
 export const MODEL_PICKER_TOGGLE_COMMAND = 'chat.modelPicker.toggle'
 const CHAT_FIND_COMMAND = 'chat.find'
 const RESUME_IN_TERMINAL_COMMAND = 'chat.resumeInTerminal'
@@ -154,6 +175,8 @@ export function registerMountedChatView(entry: MountedChatView): () => void {
   if (mountedChatViews.length === 0) window.addEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
   mountedChatViews.push(entry)
   return () => {
+    if (entry.agentId && entry.quoteMemory)
+      quoteMemories.set(chatKey(entry.workspaceId, entry.agentId), entry.quoteMemory())
     const index = mountedChatViews.indexOf(entry)
     if (index >= 0) mountedChatViews.splice(index, 1)
     if (mountedChatViews.length === 0) window.removeEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)

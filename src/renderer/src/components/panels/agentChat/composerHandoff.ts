@@ -5,7 +5,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { MAX_DRAFT_CHARS, composerDraftStore } from './draftStore'
 import { showToast } from '../../../store/toastStore'
 import { copy } from '../../../../../shared/copy'
-import { mountedChatViewFor } from './mountedChatViews'
+import { mountedChatViewFor, rememberedChatQuotes } from './mountedChatViews'
 import { insertQuoteIntoDraft, type SelectionAnchor, type SelectionCitation } from './quoteSelection'
 import { QUOTE_TOKEN_MAX_CHARS, collectQuotes, nextQuoteNumber, quoteToken } from '../../../../../shared/chat-quotes'
 import { readSubagentViews, subagentViewOwner } from './subagentViewStack'
@@ -96,9 +96,10 @@ function loneQuoteToken(text: string): SelectionCitation | null {
  * A passage of a web page in a workspace's browser pane, quoted into that
  * workspace's chat: the chat drawn here cites it at its caret, with its
  * number and its comment editor, as a passage of its own replies is. One that
- * is not drawn has its token set into its saved draft, numbered after the
- * draft's own quotes, for when it is opened. Answers the agent that took it,
- * or null when the workspace has no chat here.
+ * is not drawn has its token set into its saved draft, for when it is opened.
+ * The token is numbered after every quote that the chat held when it was last
+ * drawn (its sent, queued and scheduled messages) and after the draft's own.
+ * Answers the agent that took it, or null when the workspace has no chat here.
  */
 export function deliverPageQuoteToWorkspaceChat(
   workspaceId: string,
@@ -117,7 +118,9 @@ export function deliverPageQuoteToWorkspaceChat(
   if (!chat) return null
   const drafts = composerDraftStore().getState()
   const draft = drafts.read(chat, agentId)
-  const token = quoteToken({ ...citation, n: nextQuoteNumber([draft.text]), comment: '' })
+  const remembered = rememberedChatQuotes(workspaceId, agentId)
+  const n = Math.max(remembered?.nextNumber ?? 1, nextQuoteNumber([draft.text]))
+  const token = quoteToken({ ...citation, n, comment: '' })
   const head = draft.text.replace(/\s+$/u, '')
   if (token.length > QUOTE_TOKEN_MAX_CHARS || head.length + token.length + 2 > MAX_DRAFT_CHARS) {
     showToast({

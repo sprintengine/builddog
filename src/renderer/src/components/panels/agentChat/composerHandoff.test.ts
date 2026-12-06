@@ -306,3 +306,18 @@ test('a page quote from a browser tab in a window of its own arrives as its toke
     unregister()
   }
 })
+
+test('a page quote for a chat no longer drawn is numbered after the quotes it had sent, not from the draft alone', () => {
+  chat({ sent: { conversation: { providerId: 'claude', modelId: 'x' } } })
+  // Quote 1 to 3 went out while the chat was drawn; its draft is empty now.
+  const unregister = registerMountedChatView({
+    workspaceId: 'ws',
+    agentId: 'sent',
+    isFocused: () => false,
+    toggleModelPicker: () => undefined,
+    quoteMemory: () => ({ nextNumber: 4, browserQuotes: true }),
+  })
+  unregister()
+  expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe('sent')
+  expect(collectQuotes(fixtures.drafts.get('env-here:ws/sent')!.text).map((each) => each.n)).toEqual([4])
+})

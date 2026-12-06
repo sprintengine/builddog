@@ -87,6 +87,8 @@ export type ChatQuotes = {
   highlights: JSX.Element
   /** The comment editor, while one is open. */
   editor: JSX.Element | null
+  /** The number that the next quote takes, from the sent, queued and scheduled messages and the draft. */
+  nextNumber: () => number
 }
 
 const shownKey = (quotes: readonly ShownQuote[]) =>
@@ -383,7 +385,10 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     />
   ) : null
 
-  return { cite, renderQuoteChip, goToSource, highlights, editor }
+  // The number that the next quote takes, from everything the chat holds now:
+  // what a page quote is numbered from once the chat is no longer drawn.
+  const nextNumber = () => numberFor(latest.current.draft)
+  return { cite, renderQuoteChip, goToSource, highlights, editor, nextNumber }
 }
 
 function stripPosition({ from: _from, to: _to, token: _token, ...quote }: ChatQuoteToken): ChatQuote {
