@@ -698,3 +698,37 @@ test("a page quote's chip names its page, and Go to source opens the page", asyn
     }
   })
 })
+
+test("a page quote's words show as the page showed them, not read as markdown", async () => {
+  await inDom(async (dom) => {
+    const { act, createElement } = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { QuotePopover } = await import('./chatQuotes')
+    const document = dom.window.document
+    document.body.innerHTML = '<div id="host"></div>'
+    const words = '# 50% *off* _today_ C:\\path'
+    const root = createRoot(document.getElementById('host')!)
+    try {
+      await act(async () =>
+        root.render(
+          createElement(QuotePopover, {
+            quote: quote({
+              turnId: BROWSER_QUOTE_TURN,
+              quote: words,
+              exact: words,
+              page: { url: 'http://x/', title: 'X' },
+            }),
+            x: 0,
+            y: 0,
+            onClose: () => {},
+          }),
+        ),
+      )
+      const popover = document.querySelector('[data-quote-popover]')!
+      expect(popover.querySelector('[data-quote-page-words]')?.textContent).toBe(words)
+      expect(popover.querySelector('em, strong, h1')).toBeNull()
+    } finally {
+      await act(async () => root.unmount())
+    }
+  })
+})

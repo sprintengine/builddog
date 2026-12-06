@@ -170,7 +170,18 @@ export function QuotePopover({
     >
       <div data-quote-popover={quote.n} className="flex w-[24rem] max-w-[calc(100vw-2rem)] flex-col gap-2 p-3">
         <blockquote className="max-h-48 overflow-y-auto border-l-2 border-[color:var(--border-default)] pl-2.5">
-          {renderMarkdown(quote.quote, { density: 'chat-compact', tone: 'muted', userText: true })}
+          {quote.page ? (
+            // A page's words as the page showed them: `*`, `_`, `#` and a
+            // backslash are its characters, not markdown.
+            <p
+              data-quote-page-words=""
+              className="whitespace-pre-wrap break-words text-body text-[color:var(--text-muted)]"
+            >
+              {quote.quote}
+            </p>
+          ) : (
+            renderMarkdown(quote.quote, { density: 'chat-compact', tone: 'muted', userText: true })
+          )}
         </blockquote>
         {quote.page ? (
           // The page it came from, by its title, as a tab names it.
