@@ -36,7 +36,6 @@ import {
   materialiseStudioPluginInto,
   readStudioPluginTemplate,
   STUDIO_PLUGIN_ID,
-  syncMaterialisedStudioSkills,
   type StudioPluginTokens,
 } from './skills/studio-plugin'
 import { buildLauncherHookCommand } from './agent-state'
@@ -78,8 +77,11 @@ const MARKER_FILE = '.installed.json'
  * 4: no `launch-skills/debug`, retired with Debug Mode.
  * 5: the hook commands may run the Studio launcher (`hookLauncher`), and the
  * marker records which form a copy was written with.
+ * 6: no `skills/` in the plugin. The template ships none since the area skills
+ * were retired (2026-12-06), and a copy an earlier layout wrote may hold the
+ * ones the person had switched on, `studio-ship` above all, so it is rebuilt.
  */
-export const AGENT_INTEGRATION_LAYOUT = 5
+export const AGENT_INTEGRATION_LAYOUT = 6
 
 /** The version-keyed root. Sibling versions coexist; see `prune`. */
 export function agentIntegrationRoot(userDataDir: string, version: string): string {
@@ -206,12 +208,6 @@ export type EnsureAgentIntegrationHomeOptions = {
   /** The three build-and-moment values the template cannot carry. */
   tokens: Omit<StudioPluginTokens, 'agentStateReporterPath'>
   /**
-   * The area skills the person opted into (shared/studio-area-skills.ts). The
-   * copy carries only these; a copy already on disk is brought in line, since
-   * it is written once per version and a choice must not wait for the next one.
-   */
-  enabledSkillDirs: readonly string[]
-  /**
    * The bundled skills a launch can ask for (`resources/builtin-skills`), each
    * written as a plugin of its own. Absent or null: none, and every launch that
    * wants one falls back to the workspace install.
@@ -261,12 +257,6 @@ export async function ensureAgentIntegrationHome(
   const hookRunner = options.hookLauncher ? `launcher:${options.hookLauncher.path}` : 'node'
   if (await isUsable(root, template.version, hookRunner)) {
     home.skillPluginDirs = await listLaunchSkillPlugins(root)
-    // Every call, not only a fresh copy's: a copy written by an earlier run
-    // carries whatever that run chose (and one from before the opt-in, every
-    // skill). Cheap on the settled path — a listing and nothing to do.
-    // Best-effort: a skill that could not be moved is worth strictly less than
-    // the bridge and the hook, which a failed home would cost every launch.
-    await syncMaterialisedStudioSkills({ template, root, skillDirs: options.enabledSkillDirs }).catch(() => undefined)
     return { ok: true, home }
   }
 
@@ -277,7 +267,6 @@ export async function ensureAgentIntegrationHome(
     // The opposite of the workspace copy: this one IS the registration, so its
     // hook declaration is what makes agent state work at all.
     neuterHooks: false,
-    skillDirs: options.enabledSkillDirs,
   })
   if (!materialised.ok) return materialised
 

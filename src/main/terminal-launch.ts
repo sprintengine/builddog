@@ -1198,7 +1198,7 @@ export function resolveHostContextDelivery(input: {
     // Out-of-band channels only. On the prompt fallback the document is pasted
     // after the person's first message, and four lines of tool advice are not
     // worth putting in their words; those CLIs learn the editor tools from the
-    // tool descriptions and the studio-workspaces skill instead.
+    // tool descriptions instead.
     ...(input.editorTools && mode !== 'prompt' ? { editorTools: true } : {}),
   })
   if (!document || mode === 'prompt') return { mode, document, filePath: null }

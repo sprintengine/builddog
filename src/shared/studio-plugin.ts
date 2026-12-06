@@ -21,8 +21,7 @@ export const STUDIO_PLUGIN_ID = 'sprintengine-studio'
 
 const STUDIO_PLUGIN_ROW_NAME = 'BuildDog'
 
-const STUDIO_PLUGIN_ROW_DESCRIPTION =
-  'The bridge to this app. Its skills — backlog, design, canvas, automations, tours, workspaces — are switched on in Settings › Agents.'
+const STUDIO_PLUGIN_ROW_DESCRIPTION = 'The bridge to this app, and the hook that tells it what each agent is doing.'
 
 export type StudioPluginRow = {
   name: string
@@ -50,14 +49,13 @@ export function deriveStudioPluginRow(status: Partial<StudioPluginStatus> | null
   const bundledVersion = typeof status?.bundledVersion === 'string' ? status.bundledVersion : ''
   if (bundledVersion === '') return null
   const installedVersion = typeof status?.installedVersion === 'string' ? status.installedVersion : ''
-  const skillCount = Array.isArray(status?.skillDirNames) ? status.skillDirNames.length : 0
   const installed = installedVersion !== ''
   const updateAvailable = installed && installedVersion !== bundledVersion
   const summary = !installed
     ? `Version ${bundledVersion}. Open a workspace and it is installed into it.`
     : updateAvailable
       ? `This workspace has ${installedVersion}; the app ships ${bundledVersion}. Reopening it applies the newer one.`
-      : `Version ${bundledVersion}. ${countedSkills(skillCount)} in this workspace.`
+      : `Version ${bundledVersion}. Installed in this workspace.`
   return {
     name: STUDIO_PLUGIN_ROW_NAME,
     description: STUDIO_PLUGIN_ROW_DESCRIPTION,
@@ -70,10 +68,6 @@ export function deriveStudioPluginRow(status: Partial<StudioPluginStatus> | null
     ],
     updateAvailable,
   }
-}
-
-function countedSkills(count: number): string {
-  return `${count} ${count === 1 ? 'skill' : 'skills'}`
 }
 
 /** Whether a search over this tab should still show the built-in row. */

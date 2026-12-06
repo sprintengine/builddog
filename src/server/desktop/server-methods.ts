@@ -227,12 +227,6 @@ export const SERVER_EVENTS = {
    */
   terminalSessions: 'terminals.sessions',
   /**
-   * Server → shell: the area skills the person opted into
-   * (`StudioAreaSkillChoices`), on every change: the shell's plugin copies
-   * and workspace installs read them.
-   */
-  mirrorAreaSkills: 'mirror.area-skills',
-  /**
    * Server → shell: the module registry a window reported
    * (`ModuleRegistrySnapshot`), on every report: the shell's canvas tools
    * hold to the person's Canvas switch in it.

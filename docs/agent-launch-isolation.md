@@ -50,10 +50,10 @@ userData directory (`src/main/agent-integration-home.ts`) and passes it at
 launch:
 
 - `--plugin-dir <userData>/agent-integration/<version>/sprintengine-studio`
-  carries the agent-state hook (`hooks/hooks.json` and the reporter beside it),
-  the MCP gateway (`.mcp.json`) and the BuildDog skills the person opted into
-  (none by default; `src/shared/studio-area-skills.ts`). A choice changed in
-  Settings is applied to this copy in place, not by rebuilding it.
+  carries the agent-state hook (`hooks/hooks.json` and the reporter beside it)
+  and the MCP gateway (`.mcp.json`). It carries no skills: the plugin's area
+  skills were removed on 2026-12-06, and a copy an earlier layout wrote with
+  them is rebuilt (`AGENT_INTEGRATION_LAYOUT`).
 - `--plugin-dir <userData>/agent-integration/<version>/launch-skills/<id>`,
   **only on the launch whose prompt invokes that skill**: `backlog`, for a
   Backlog handoff (Hand to agent, `backlog.work`). A skill a capability module
@@ -271,11 +271,6 @@ choice, not pollution.
 - **Connector launches** keep writing their worktree's MCP config: the
   connector-only server set is the isolation they promise, and the worktree's
   own exclude keeps it out of git.
-- **BuildDog area skills for the other CLIs.** A skill the person opted into
-  (none by default) is still copied into `.agents/skills`, `.codex/skills`,
-  `.opencode/skills` and `.grok/skills` when a workspace is opened. OpenCode's
-  `skills.paths`, Cursor's launch plugin and the user-level copies above could
-  carry them instead.
 - **Servers an earlier sync wrote into `.mcp.json` and `opencode.json`.** They
   carry no marker of the app's, so they cannot be told apart from the person's
   own and stay; the launch's own copy of the same server wins.

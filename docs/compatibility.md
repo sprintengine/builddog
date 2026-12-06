@@ -1151,7 +1151,9 @@ leave read and ended there. `environment.pluginCopy` (`{ enabledSkills: [id] }` 
 `{ pluginDirs, skillPluginDirs, statusLineScriptPath }`, the shell's) builds the app's Claude
 plugin copy a WSL terminal's agent loads from that BuildDog's own resources, under its data
 directory, and says where it is (all empty when its build shipped no plugin). Served by a WSL
-distribution's BuildDog only. The envelope's `wsl`
+distribution's BuildDog only. Since 2026-12-06 the copy carries no skills and a BuildDog reads
+nothing from `enabledSkills`, which is optional. A desktop still sends it empty, because an
+older distribution's BuildDog refuses an ask without it. The envelope's `wsl`
 gained `profile`, and the `ready` frame's `frontDoor` gained `sessionDir` and `pidDir`
 (private to the desktop and the server it starts, one build).
 `environment-machine` (2026-11-14) adds `environment.git` (`{ cwd, args, timeoutMs, env?,

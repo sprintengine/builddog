@@ -337,8 +337,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     readHostSettings: () => agentLaunchSettings.get().hosts,
     // Git, the home and watches in a distribution are its own Studio's.
     machine: createWslMachineAccess(() => wslServersForHosts?.manager ?? null, noWslServers),
-    // A WSL terminal agent's plugin copy carries the Studio skills chosen here.
-    enabledSkills: () => agents.services.areaSkills.enabledSkillDirs(),
     server: (distro) => {
       const servers = wslServersForHosts
       if (!servers) return undefined

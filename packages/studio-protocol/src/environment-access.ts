@@ -211,10 +211,12 @@ export type StudioEnvironmentAccessMethodMap = {
   }
   /**
    * Build the app's Claude plugin copy for the desktop's WSL terminals from
-   * this Studio's own resources, with the Studio skills the person chose
-   * (`enabledSkills`, by id), and say where it is. The desktop's shell alone asks.
+   * this Studio's own resources, and say where it is. The desktop's shell
+   * alone asks. `enabledSkills` named the area skills the copy carried until
+   * they were retired (2026-12-06): a Studio now reads nothing from it, and a
+   * desktop sends an empty list, which an older Studio still requires.
    */
-  'environment.pluginCopy': { params: { enabledSkills: string[] }; result: StudioTerminalPluginCopy }
+  'environment.pluginCopy': { params: { enabledSkills?: string[] }; result: StudioTerminalPluginCopy }
   /**
    * Run git in a folder of this distribution for the desktop that holds it
    * (`git -C <cwd> <args>`), with this Studio's login environment. The
@@ -264,7 +266,6 @@ const LAUNCHES =
   'It writes, reads and ends what the desktop that holds this BuildDog launched here in its own terminals, so only that desktop asks.'
 const LAUNCH_ENTRY = /^[A-Za-z0-9._-]{1,200}$/u
 const PID_KEY = /^[A-Za-z0-9._-]{1,200}$/u
-const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u
 const MACHINE =
   'It runs git and reads the home on this machine for the desktop that holds this BuildDog, so only that desktop asks.'
 const machine = {
@@ -472,16 +473,8 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
   },
   'environment.pluginCopy': {
     ...terminalHost,
-    params: (value) => {
-      const skills = value.enabledSkills
-      if (
-        !Array.isArray(skills) ||
-        skills.length > 64 ||
-        !skills.every((skill) => typeof skill === 'string' && SKILL_ID.test(skill))
-      )
-        return studioParamsRefused('"enabledSkills" lists at most 64 BuildDog skill ids.')
-      return studioParams({ enabledSkills: [...new Set(skills as string[])] })
-    },
+    // An older desktop's list of area skills is accepted and read no further.
+    params: () => studioParams({}),
   },
   'environment.git': {
     ...machine,

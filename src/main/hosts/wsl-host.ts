@@ -189,8 +189,8 @@ export type WslTerminalHostClient = {
   processes(
     ask: StudioTerminalProcessesAsk,
   ): Promise<{ verdicts?: Record<string, SubtreeLiveReason | null>; killed?: number[] }>
-  /** The plugin copy a terminal's agent loads, built there with these Studio skills (by id). */
-  pluginCopy(enabledSkills: readonly string[]): Promise<StudioTerminalPluginCopy>
+  /** The plugin copy a terminal's agent loads, built there. */
+  pluginCopy(): Promise<StudioTerminalPluginCopy>
 }
 
 /** What a launch needs to know of the distribution's server. */
@@ -215,8 +215,6 @@ export type WslHostDeps = {
   machine?: WslMachineAccess | null
   /** What the last `wsl --list` said about this distribution; undefined when it was not listed. */
   listed: () => WslDistro | undefined
-  /** The Studio skills the person chose, by id, which the plugin copy carries. Absent: none. */
-  enabledSkills?: () => readonly string[]
   /** How long the survivor kill waits for a killed pty's children to go on their own. */
   survivorDelayMs?: number
   /** Writes the distribution's Studio launcher and its pointer; tests pass a stand-in. */
@@ -279,28 +277,23 @@ const sameServer = (a: PreparedServer, b: PreparedServer) =>
 
 export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost {
   const id: ExecutionHostId = wslHostId(distro)
-  const enabledSkills = deps.enabledSkills ?? (() => [])
   const survivorDelayMs = deps.survivorDelayMs ?? 2_000
   const settings = () => deps.readSettings(id)
   const toNativePath = (hostPath: string) => wslToWindowsPath(hostPath, { distro })
 
   // What the last launch preparation found: the home, and the plugin copy the
-  // distribution's server built — for the Studio skills chosen when it was
-  // made (`skills`) and that server's socket, Node and resources. A skill
-  // switched on or off since, or another server, is a different copy, so the
-  // next launch prepares again.
+  // distribution's server built, for that server's socket, Node and
+  // resources. Another server is a different copy, so the next launch
+  // prepares again.
   let prepared: {
-    skills: string
     server: PreparedServer
     home: HostHome
     plugin: StudioTerminalPluginCopy | null
     launcherReady: boolean
   } | null = null
-  // The preparation in flight, and the server and skill choice it is for.
-  let preparing: { skills: string; server: PreparedServer; done: Promise<void> } | null = null
-  const skillChoice = (): string => enabledSkills().join(',')
-  const isPrepared = (server: PreparedServer): boolean =>
-    prepared !== null && prepared.skills === skillChoice() && sameServer(prepared.server, server)
+  // The preparation in flight, and the server it is for.
+  let preparing: { server: PreparedServer; done: Promise<void> } | null = null
+  const isPrepared = (server: PreparedServer): boolean => prepared !== null && sameServer(prepared.server, server)
 
   async function readHome(): Promise<HostHome> {
     if (!deps.machine) {
@@ -374,16 +367,14 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
   }
 
   // Built and written by the distribution's server from its own resources:
-  // this desktop says only which Studio skills it carries.
-  async function ensurePluginCopy(skills: readonly string[]): Promise<StudioTerminalPluginCopy | null> {
+  // this desktop only asks for it.
+  async function ensurePluginCopy(): Promise<StudioTerminalPluginCopy | null> {
     const host = await terminalHost(true)
-    return host ? host.pluginCopy(skills) : null
+    return host ? host.pluginCopy() : null
   }
 
   function prepareFor(server: PreparedServer): Promise<void> {
-    const chosen = enabledSkills()
-    const skills = chosen.join(',')
-    if (preparing?.skills === skills && sameServer(preparing.server, server)) return preparing.done
+    if (preparing && sameServer(preparing.server, server)) return preparing.done
     const done = (async () => {
       const home = await readHome()
       // The launcher and its pointer, before anything that names them is
@@ -392,10 +383,10 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
       // The copy is what lets a WSL Claude take `--plugin-dir`; without it
       // that CLI falls back to the workspace install, so a failure here is
       // not the launch's failure.
-      const plugin = await ensurePluginCopy(chosen).catch(() => null)
-      prepared = { skills, server, home, plugin, launcherReady }
+      const plugin = await ensurePluginCopy().catch(() => null)
+      prepared = { server, home, plugin, launcherReady }
     })()
-    const entry = { skills, server, done }
+    const entry = { server, done }
     preparing = entry
     void done
       .finally(() => {

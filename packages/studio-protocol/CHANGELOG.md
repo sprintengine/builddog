@@ -11,6 +11,9 @@
   stays for the methods that remain. A Studio answers the methods
   `unknown_method` and the push's subscription `unknown_topic`; an older
   client that asks loses only its list of switches.
+- `environment.pluginCopy`'s `enabledSkills` is optional and read no
+  further: the copy carries no skills. A desktop still sends an empty list,
+  which an older distribution's BuildDog requires.
 
 ### Added (agent instructions sync)
 

@@ -21,8 +21,8 @@ import {
   CLAUDE_SETTINGS_RELATIVE_PATH,
   hasUnsubstitutedTokens,
   installStudioPlugin,
-  listStudioPluginSkillDirs,
   parsePluginHookRegistration,
+  pruneStudioPluginSkillCopies,
   readStudioPluginTemplate,
   STUDIO_PLUGIN_ID,
   STUDIO_PLUGIN_NATIVE_CLAUDE_ENABLEMENT,
@@ -34,11 +34,6 @@ import {
   type StudioPluginTokens,
 } from './studio-plugin'
 import { test } from 'vitest'
-import { STUDIO_AREA_SKILLS } from '../../shared/studio-area-skills'
-
-// Every area skill switched on: what an install wrote before they were opt-in,
-// and what the tests below that are about something else still assert on.
-const ALL_STUDIO_SKILLS = STUDIO_AREA_SKILLS.map((skill) => skill.id)
 
 test('stripTemplateComments drops $comment at every depth and leaves the rest alone', () => {
   const stripped = JSON.parse(
@@ -134,11 +129,10 @@ test('studio-plugin', async () => {
         `${relative.join('/')} is missing from the bundled plugin`,
       )
     }
-    const dirs = await listStudioPluginSkillDirs(read.template)
-    // One per area, and ONLY those: each is a switch in Settings, and nothing a
-    // prompt invokes (`debug`, `backlog`) is among them — `builtin-skills.ts`
-    // owns those, and hands them only to the launch that invokes them.
-    assert.deepEqual(dirs, [...STUDIO_AREA_SKILLS.map((skill) => skill.id)].sort())
+    // No skills: the area skills were retired on 2026-12-06, and what a prompt
+    // invokes (`backlog`) is `builtin-skills.ts`'s, handed only to the launch
+    // that invokes it.
+    assert.equal(existsSync(join(read.template.pluginDir, 'skills')), false, 'the plugin ships no skills')
   }
 
   async function aMissingTemplateIsNamedNotGuessed(): Promise<void> {
@@ -185,10 +179,8 @@ test('studio-plugin', async () => {
   async function aWorkspaceOpenInstallsTheWholePlugin(): Promise<void> {
     const { workspace, reporter } = await workspaceAndReporter()
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents', 'claude'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
@@ -258,17 +250,10 @@ test('studio-plugin', async () => {
     }
     assert.deepEqual(await walk(materialised), [], 'no materialised JSON file may carry a $comment key')
 
-    // 2. The skills, in every harness, each carrying provenance.
-    assert.equal(result.skillDirNames.length >= 4, true)
-    for (const harness of ['agents', 'claude'] as const) {
-      for (const dirName of result.skillDirNames) {
-        const dir = join(workspace, SKILL_HARNESS_DIR[harness], 'skills', dirName)
-        assert.equal(existsSync(join(dir, 'SKILL.md')), true, `${harness}/${dirName} has its entry document`)
-        const provenance = await readSkillProvenance(dir)
-        assert.equal(provenance?.sourceId, STUDIO_PLUGIN_SOURCE_ID)
-        assert.equal(provenance?.commitSha, result.version, 'the version is what a later sync compares')
-      }
-    }
+    // 2. No skill, in any harness: the plugin ships none.
+    for (const harness of ['agents', 'claude'] as const)
+      assert.equal(existsSync(join(workspace, SKILL_HARNESS_DIR[harness], 'skills')), false, harness)
+    assert.equal(existsSync(join(materialised, STUDIO_PLUGIN_ID, 'skills')), false)
     // 3. The hook, registered from the plugin's own declaration, into the file
     //    the claude-code manifest names — and pointing at a reporter that exists.
     assert.equal(result.hookSettingsPath, resolve(workspace, CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH))
@@ -339,10 +324,8 @@ test('studio-plugin', async () => {
     )
 
     const first = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
@@ -350,10 +333,8 @@ test('studio-plugin', async () => {
     })
     assert.ok(first.ok, first.ok ? '' : first.message)
     const second = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
@@ -393,13 +374,11 @@ test('studio-plugin', async () => {
     await rm(workspace, { recursive: true, force: true })
   }
 
-  async function anUnacknowledgedInstallStillShipsTheSkills(): Promise<void> {
+  async function anUnacknowledgedInstallStillShipsTheBridge(): Promise<void> {
     const { workspace, reporter } = await workspaceAndReporter()
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: false,
@@ -407,7 +386,7 @@ test('studio-plugin', async () => {
     })
     assert.ok(result.ok, result.ok ? '' : result.message)
     assert.equal(result.hookSettingsPath, '', 'no hook is registered without the acknowledgement')
-    assert.equal(result.skillDirNames.length >= 4, true, 'the skills are not held hostage by the hook')
+    assert.equal(existsSync(join(result.root, STUDIO_PLUGIN_ID, '.mcp.json')), true, 'the bridge is not held hostage')
     const local = resolve(workspace, CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH)
     const parsed = JSON.parse(await readFile(local, 'utf8')) as Record<string, unknown>
     assert.equal('hooks' in parsed, false)
@@ -420,10 +399,8 @@ test('studio-plugin', async () => {
     const path = resolve(workspace, CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH)
     await writeFile(path, '{ "permissions": ', 'utf8')
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
@@ -443,10 +420,8 @@ test('studio-plugin', async () => {
   async function aMissingReporterStopsTheInstallBeforeItRegistersAnything(): Promise<void> {
     const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-noreporter-'))
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: join(workspace, 'nope.mjs'),
       hooksAcknowledged: true,
@@ -462,10 +437,8 @@ test('studio-plugin', async () => {
     const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-gone-'))
     await rm(workspace, { recursive: true, force: true })
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: __filename,
       hooksAcknowledged: true,
@@ -474,10 +447,8 @@ test('studio-plugin', async () => {
     assert.equal(result.ok, false)
     assert.match(result.ok ? '' : result.message, /no longer exists/)
     const blank = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: '   ',
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens('/tmp'),
       agentStateReporterSourcePath: __filename,
       hooksAcknowledged: true,
@@ -486,55 +457,13 @@ test('studio-plugin', async () => {
     assert.equal(blank.ok, false)
   }
 
-  async function handEditedSkillsAreRestoredOnTheNextOpen(): Promise<void> {
-    const { workspace, reporter } = await workspaceAndReporter()
-    const first = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
-      workspaceRoot: workspace,
-      templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
-      tokens: tokens(workspace),
-      agentStateReporterSourcePath: reporter,
-      hooksAcknowledged: true,
-      registerWithClaude: true,
-    })
-    assert.ok(first.ok, first.ok ? '' : first.message)
-    const victim = join(workspace, '.agents', 'skills', first.skillDirNames[0])
-    await rm(victim, { recursive: true, force: true })
-    const second = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
-      workspaceRoot: workspace,
-      templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
-      tokens: tokens(workspace),
-      agentStateReporterSourcePath: reporter,
-      hooksAcknowledged: true,
-      registerWithClaude: true,
-    })
-    assert.ok(second.ok, second.ok ? '' : second.message)
-    assert.equal(existsSync(join(victim, 'SKILL.md')), true, 'a built-in plugin cannot be removed by deleting it')
-    await rm(workspace, { recursive: true, force: true })
-  }
-
-  async function skillsThePluginNoLongerShipsArePrunedOnTheNextOpen(): Promise<void> {
-    // An earlier version shipped `studio-sprints`, which tells agents to call
-    // sprint tools that no longer exist. The next open must take that copy out —
-    // from every harness directory — while leaving alone a person's own skill and
-    // a copy another source installed, even under a name the plugin once used.
-    const { workspace, reporter } = await workspaceAndReporter()
-    const options = {
-      workspaceRoot: workspace,
-      templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'] as const,
-      tokens: tokens(workspace),
-      agentStateReporterSourcePath: reporter,
-      hooksAcknowledged: true,
-      registerWithClaude: true,
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
-    }
-    const first = await installStudioPlugin(options)
-    assert.ok(first.ok, first.ok ? '' : first.message)
-    assert.equal(first.skillDirNames.includes('studio-sprints'), false, 'this build ships no sprint skill')
+  async function everySkillCopyThePluginWroteIsPruned(): Promise<void> {
+    // Earlier versions shipped `studio-sprints` and then the eight area skills,
+    // `studio-ship` on by default. The plugin ships none now, so the prune must
+    // take every copy it wrote out, from every harness directory, while leaving
+    // alone a person's own skill and a copy another source installed, even under
+    // a name the plugin once used.
+    const { workspace } = await workspaceAndReporter()
 
     const plant = async (harnessDir: string, name: string, marker: object | null): Promise<string> => {
       const dir = join(workspace, harnessDir, 'skills', name)
@@ -544,48 +473,56 @@ test('studio-plugin', async () => {
       return dir
     }
     const ours = (skillId: string) => ({ sourceId: STUDIO_PLUGIN_SOURCE_ID, skillId, commitSha: '1.0.0' })
-    const staleAgents = await plant(SKILL_HARNESS_DIR.agents, 'studio-sprints', ours('studio-sprints'))
-    // A harness this install does not target still gets swept.
-    const staleOpencode = await plant(SKILL_HARNESS_DIR.opencode, 'studio-sprints', ours('studio-sprints'))
-    const usersOwn = await plant(SKILL_HARNESS_DIR.agents, 'my-sprints', null)
+    const stale = [
+      await plant(SKILL_HARNESS_DIR.agents, 'studio-sprints', ours('studio-sprints')),
+      await plant(SKILL_HARNESS_DIR.agents, 'studio-ship', ours('studio-ship')),
+      await plant(SKILL_HARNESS_DIR.claude, 'studio-design-system', ours('studio-design-system')),
+      await plant(SKILL_HARNESS_DIR.codex, 'studio-extensions', ours('studio-extensions')),
+      // Every harness directory is swept.
+      await plant(SKILL_HARNESS_DIR.opencode, 'studio-ship', ours('studio-ship')),
+      // The earliest markers named no skill.
+      await plant(SKILL_HARNESS_DIR.grok, 'studio-canvas', { sourceId: STUDIO_PLUGIN_SOURCE_ID, commitSha: '' }),
+    ]
+    const usersOwn = await plant(SKILL_HARNESS_DIR.agents, 'studio-backlog', null)
     const otherSource = await plant(SKILL_HARNESS_DIR.agents, 'studio-roles', {
       sourceId: 'someone-elses-repo',
       skillId: 'studio-roles',
       commitSha: 'abc',
     })
+    // A copy of ours the person renamed into a skill of their own.
+    const renamed = await plant(SKILL_HARNESS_DIR.agents, 'my-ship', ours('studio-ship'))
+    // One the repository committed is the project's now: removing it would
+    // leave the checkout modified.
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: workspace, stdio: 'ignore' })
+    git('init', '-q')
+    git('config', 'user.email', 'dev@example.com')
+    git('config', 'user.name', 'dev')
+    const committed = await plant(SKILL_HARNESS_DIR.agents, 'studio-workspaces', ours('studio-workspaces'))
+    git('add', '--', join(SKILL_HARNESS_DIR.agents, 'skills', 'studio-workspaces'))
+    git('commit', '-q', '-m', 'commit one BuildDog skill')
 
-    const second = await installStudioPlugin(options)
-    assert.ok(second.ok, second.ok ? '' : second.message)
-    assert.deepEqual(second.warnings, [])
-    assert.equal(existsSync(staleAgents), false, 'a copy this plugin installed and no longer ships is removed')
-    assert.equal(existsSync(staleOpencode), false, 'from every harness directory, not only the targeted ones')
+    const pruned = await pruneStudioPluginSkillCopies(workspace)
+    assert.deepEqual(pruned.warnings, [])
+    assert.deepEqual([...pruned.removed].sort(), [...stale].sort())
+    for (const dir of stale) assert.equal(existsSync(dir), false, `${dir} is removed`)
     assert.equal(existsSync(join(usersOwn, 'SKILL.md')), true, "a skill with no marker is the person's and stays")
     assert.equal(existsSync(join(otherSource, 'SKILL.md')), true, 'a copy another source installed stays')
-    for (const dirName of second.skillDirNames) {
-      assert.equal(
-        existsSync(join(workspace, SKILL_HARNESS_DIR.agents, 'skills', dirName, 'SKILL.md')),
-        true,
-        `${dirName} still ships and is still installed`,
-      )
-    }
+    assert.equal(existsSync(join(renamed, 'SKILL.md')), true, 'a marker naming another skill is not this folder')
+    assert.equal((await readSkillProvenance(committed))?.sourceId, STUDIO_PLUGIN_SOURCE_ID, 'a committed copy stays')
+    assert.deepEqual(await pruneStudioPluginSkillCopies(workspace), { removed: [], warnings: [] }, 'a second pass')
     await rm(workspace, { recursive: true, force: true })
   }
 
   // Once the launch hands Claude Code the plugin directories itself, this
   // workspace must come out of the install with none of this app's Claude wiring
   // in it: no hook in the person's settings, no `enabledPlugins` entry in the
-  // file their colleagues commit, and no absolute machine path anywhere. The
-  // skills for the OTHER harnesses still install — those CLIs still read them
-  // from the repository.
+  // file their colleagues commit, no absolute machine path anywhere, and no
+  // skill for any harness.
   async function aLaunchInjectedWorkspaceKeepsItsClaudeFilesClean(): Promise<void> {
     const { workspace, reporter } = await workspaceAndReporter()
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      // What the service passes once launch injection is live: the claude harness
-      // filtered out, because those copies arrive with the session instead.
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
@@ -594,12 +531,7 @@ test('studio-plugin', async () => {
     assert.ok(result.ok, result.ok ? '' : result.message)
     if (!result.ok) return
 
-    // The skills the remaining harnesses read are still installed.
-    assert.ok(result.skillDirNames.length > 0, 'the other CLIs still get their skills')
-    for (const dirName of result.skillDirNames) {
-      const dir = join(workspace, SKILL_HARNESS_DIR.agents, 'skills', dirName)
-      assert.equal(existsSync(join(dir, 'SKILL.md')), true, `${dirName} is installed for .agents`)
-    }
+    assert.equal(existsSync(join(workspace, SKILL_HARNESS_DIR.agents, 'skills')), false, 'no skill for .agents')
 
     // And nothing Claude-shaped was written.
     assert.equal(result.hookSettingsPath, '', 'no hook is registered when the launch carries it')
@@ -614,11 +546,7 @@ test('studio-plugin', async () => {
       false,
       'and neither is the one a project commits',
     )
-    assert.equal(
-      existsSync(join(workspace, SKILL_HARNESS_DIR.claude, 'skills')),
-      false,
-      'no .claude/skills copy: Claude reads them from the directory the launch passes',
-    )
+    assert.equal(existsSync(join(workspace, SKILL_HARNESS_DIR.claude, 'skills')), false, 'and no .claude/skills copy')
 
     await rm(workspace, { recursive: true, force: true })
   }
@@ -674,10 +602,8 @@ test('studio-plugin', async () => {
 
     const { workspace, reporter } = await workspaceAndReporter()
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
@@ -686,13 +612,6 @@ test('studio-plugin', async () => {
     assert.ok(result.ok, result.ok ? '' : result.message)
     assert.equal(existsSync(join(result.root, 'README.md')), false)
 
-    // A skill that mentioned a token would keep its words too: only JSON is
-    // rewritten. Prove it with a skill copy, byte-for-byte against the template.
-    const dirName = result.skillDirNames[0]
-    assert.equal(
-      await readFile(join(result.root, STUDIO_PLUGIN_ID, 'skills', dirName, 'SKILL.md'), 'utf8'),
-      await readFile(join(TEMPLATE_ROOT, STUDIO_PLUGIN_ID, 'skills', dirName, 'SKILL.md'), 'utf8'),
-    )
     await rm(workspace, { recursive: true, force: true })
   }
 
@@ -701,12 +620,10 @@ test('studio-plugin', async () => {
     const options = {
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'] as const,
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
       registerWithClaude: true,
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
     }
     const path = resolve(workspace, CLAUDE_SETTINGS_RELATIVE_PATH)
     await mkdir(join(workspace, '.claude'), { recursive: true })
@@ -727,10 +644,8 @@ test('studio-plugin', async () => {
   async function everyMaterialisedFileIsFreeOfTokens(): Promise<void> {
     const { workspace, reporter } = await workspaceAndReporter()
     const result = await installStudioPlugin({
-      enabledSkillDirs: ALL_STUDIO_SKILLS,
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
       tokens: tokens(workspace),
       agentStateReporterSourcePath: reporter,
       hooksAcknowledged: true,
@@ -770,7 +685,7 @@ test('studio-plugin', async () => {
     assert.equal(deriveStudioPluginRow({} as never), null)
     assert.equal(
       deriveStudioPluginRow({ bundledVersion: '1.0.0', installedVersion: '1.0.0' } as never)?.summary,
-      'Version 1.0.0. 0 skills in this workspace.',
+      'Version 1.0.0. Installed in this workspace.',
     )
 
     const noWorkspace = deriveStudioPluginRow({
@@ -786,18 +701,19 @@ test('studio-plugin', async () => {
     const installed = deriveStudioPluginRow({
       bundledVersion: '1.0.0',
       installedVersion: '1.0.0',
-      skillDirNames: ['a', 'b', 'c', 'd', 'e'],
+      skillDirNames: [],
       claudePluginKey: studioClaudePluginKey(),
       hooksAcknowledgedAt: '2026-09-06T00:00:00.000Z',
     })
     assert.deepEqual(installed?.chips, ['Plugin', 'Installed', 'Built in'])
     assert.equal(installed?.updateAvailable, false)
-    assert.match(installed?.summary ?? '', /5 skills/)
+    assert.match(installed?.summary ?? '', /Installed in this workspace/)
+    assert.doesNotMatch(installed?.description ?? '', /Settings/, 'nothing about it is switched in Settings')
 
     const drifted = deriveStudioPluginRow({
       bundledVersion: '1.1.0',
       installedVersion: '1.0.0',
-      skillDirNames: ['a'],
+      skillDirNames: [],
       claudePluginKey: studioClaudePluginKey(),
       hooksAcknowledgedAt: '2026-09-06T00:00:00.000Z',
     })
@@ -813,117 +729,18 @@ test('studio-plugin', async () => {
     assert.equal(studioPluginRowMatches(installed!, 'telegram'), false)
   }
 
-  async function skillDirsUnder(root: string): Promise<string[]> {
-    const entries = await readdir(root, { withFileTypes: true }).catch(() => [])
-    return entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort()
-  }
-
-  async function nothingChosenInstallsTheBridgeAndHookButNoSkill(): Promise<void> {
-    // The default on a fresh machine: an agent reaches the app, and is told
-    // nothing about how to use it until the person opts in.
-    const { workspace, reporter } = await workspaceAndReporter()
-    const result = await installStudioPlugin({
-      workspaceRoot: workspace,
-      templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents', 'claude'],
-      tokens: tokens(workspace),
-      agentStateReporterSourcePath: reporter,
-      hooksAcknowledged: true,
-      registerWithClaude: true,
-      enabledSkillDirs: [],
-    })
-    assert.ok(result.ok, result.ok ? '' : result.message)
-    assert.deepEqual(result.skillDirNames, [])
-    assert.deepEqual(await skillDirsUnder(join(workspace, SKILL_HARNESS_DIR.agents, 'skills')), [])
-    assert.deepEqual(await skillDirsUnder(join(workspace, SKILL_HARNESS_DIR.claude, 'skills')), [])
-    // The copy Claude Code loads natively carries no skill either…
-    assert.deepEqual(await skillDirsUnder(join(result.root, STUDIO_PLUGIN_ID, 'skills')), [])
-    // …but still carries the bridge, and the hook is still registered.
-    assert.equal(existsSync(join(result.root, STUDIO_PLUGIN_ID, '.mcp.json')), true)
-    assert.notEqual(result.hookSettingsPath, '')
-    await rm(workspace, { recursive: true, force: true })
-  }
-
-  async function onlyTheChosenSkillsInstall(): Promise<void> {
-    const { workspace, reporter } = await workspaceAndReporter()
-    const result = await installStudioPlugin({
-      workspaceRoot: workspace,
-      templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'],
-      tokens: tokens(workspace),
-      agentStateReporterSourcePath: reporter,
-      hooksAcknowledged: true,
-      registerWithClaude: true,
-      // A name this build does not ship is ignored rather than failing the rest.
-      enabledSkillDirs: ['studio-backlog', 'studio-sprints'],
-    })
-    assert.ok(result.ok, result.ok ? '' : result.message)
-    assert.deepEqual(result.skillDirNames, ['studio-backlog'])
-    assert.deepEqual(await skillDirsUnder(join(workspace, SKILL_HARNESS_DIR.agents, 'skills')), ['studio-backlog'])
-    assert.deepEqual(await skillDirsUnder(join(result.root, STUDIO_PLUGIN_ID, 'skills')), ['studio-backlog'])
-    await rm(workspace, { recursive: true, force: true })
-  }
-
-  async function switchingOffTakesOnlyStudiosOwnUncommittedCopiesOut(): Promise<void> {
-    // The migration: a workspace an earlier build filled with every area skill,
-    // opened by a build where the person has chosen none. Studio's copies go —
-    // except one the repository committed, which is the project's now and
-    // whose removal would leave the checkout modified.
-    const { workspace, reporter } = await workspaceAndReporter()
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: workspace, stdio: 'ignore' })
-    git('init', '-q')
-    git('config', 'user.email', 'test@example.com')
-    git('config', 'user.name', 'Test')
-    const options = {
-      workspaceRoot: workspace,
-      templateRoot: TEMPLATE_ROOT,
-      harnesses: ['agents'] as const,
-      tokens: tokens(workspace),
-      agentStateReporterSourcePath: reporter,
-      hooksAcknowledged: true,
-      registerWithClaude: true,
-    }
-    const before = await installStudioPlugin({ ...options, enabledSkillDirs: ALL_STUDIO_SKILLS })
-    assert.ok(before.ok, before.ok ? '' : before.message)
-    const skillsRoot = join(workspace, SKILL_HARNESS_DIR.agents, 'skills')
-    const committed = join(skillsRoot, 'studio-canvas')
-    git('add', '--', join(SKILL_HARNESS_DIR.agents, 'skills', 'studio-canvas'))
-    git('commit', '-q', '-m', 'commit one Studio skill')
-    const usersOwn = join(skillsRoot, 'my-skill')
-    await mkdir(usersOwn, { recursive: true })
-    await writeFile(join(usersOwn, 'SKILL.md'), '---\nname: my-skill\n---\nmine\n', 'utf8')
-
-    const after = await installStudioPlugin({ ...options, enabledSkillDirs: ['studio-backlog'] })
-    assert.ok(after.ok, after.ok ? '' : after.message)
-    assert.deepEqual(after.warnings, [])
-    assert.deepEqual(
-      await skillDirsUnder(skillsRoot),
-      ['my-skill', 'studio-backlog', 'studio-canvas'],
-      'the chosen skill, the committed copy and the person’s own skill stay; every other Studio copy goes',
-    )
-    assert.equal((await readSkillProvenance(committed))?.sourceId, STUDIO_PLUGIN_SOURCE_ID)
-    await rm(workspace, { recursive: true, force: true })
-  }
-
   async function main(): Promise<void> {
     await theTemplateShipsAndNamesItself()
-    await nothingChosenInstallsTheBridgeAndHookButNoSkill()
-    await onlyTheChosenSkillsInstall()
-    await switchingOffTakesOnlyStudiosOwnUncommittedCopiesOut()
     await aMissingTemplateIsNamedNotGuessed()
     tokensAreSplicedSafely()
     aPluginDeclaringTwoCommandsIsRefused()
     await aWorkspaceOpenInstallsTheWholePlugin()
     await installIsIdempotentAndPreservesWhatItFinds()
-    await anUnacknowledgedInstallStillShipsTheSkills()
+    await anUnacknowledgedInstallStillShipsTheBridge()
     await unreadableSettingsAreLeftAloneNotOverwritten()
     await aMissingReporterStopsTheInstallBeforeItRegistersAnything()
     await aWorkspaceThatVanishedIsRefusedByName()
-    await handEditedSkillsAreRestoredOnTheNextOpen()
-    await skillsThePluginNoLongerShipsArePrunedOnTheNextOpen()
+    await everySkillCopyThePluginWroteIsPruned()
     await aLaunchInjectedWorkspaceKeepsItsClaudeFilesClean()
     await nativeEnablementIsOffAndSaysSo()
     await proseThatNamesATokenSurvivesVerbatim()

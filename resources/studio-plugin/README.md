@@ -14,17 +14,12 @@ resources/studio-plugin/
     .claude-plugin/plugin.json        name, description, version
     .mcp.json                         the stdio bridge to the running app
     hooks/hooks.json                  the agent-state reporter
-    skills/studio-*/SKILL.md          one skill per area
-    skills/studio-design-system/
-      scripts/render-swap-report.mjs  the before/after page renderer
 ```
 
 `sprintengine-studio` is the built-in: its bridge and agent-state hook are
 installed into every workspace the app opens, because they are how an agent
-reaches the running app at all. Its area skills are **not** (owner ruling
-2026-09-28): each is opt-in, machine-wide, offered by its own surface the first
-time it is opened and switched in Settings › Agents › BuildDog skills — see
-[The skills](#the-skills).
+reaches the running app at all. It ships no skills — see
+[No skills](#no-skills).
 
 This marketplace used to list a second plugin, `studio-skills`: nine general
 workflow skills (debug, backlog, frontend-design, prototype, handoff and the
@@ -117,8 +112,7 @@ fetches for itself — the GitHub marketplace child of this epic.
 
 Until then `STUDIO_PLUGIN_NATIVE_CLAUDE_ENABLEMENT` in
 `src/main/skills/studio-plugin.ts` is `false` and the app delivers the same
-three things itself: the opted-in skills are copied into every harness's skill directory,
-the MCP server is written into each CLI's config by
+two things itself: the MCP server is written into each CLI's config by
 `syncStudioMcpConfig`, and the hook is merged into
 `.claude/settings.local.json` from the command and event set this plugin's own
 `hooks/hooks.json` declares.
@@ -128,75 +122,42 @@ would then register the plugin's hooks itself, and two registrations spawn the
 reporter twice for every event. `installStudioPlugin` already skips the merge on
 the flag; the flag is the whole change.
 
-## The skills
+## No skills
 
-### Opt-in, not installed by default
+Until 2026-12-06 this plugin carried eight "area skills": `studio-backlog`,
+`studio-design-system`, `studio-canvas`, `studio-scheduled-agents`,
+`studio-diff-tours`, `studio-workspaces`, `studio-extensions` and
+`studio-ship`. Each was a switch in Settings and a one-time offer on its own
+surface, and `studio-ship` was on by default. The owner never wanted BuildDog
+to ship them, so they were removed with the switches, the offers and the
+`areaSkills.*` wire methods. A skill is a standing instruction to every agent
+that can see it, and these were instructions nobody had asked for.
 
-An agent building an ordinary UI once picked up `studio-design-system`, because
-every area skill was installed into every workspace with the bridge. A skill is
-a standing instruction to every agent that can see it, so each is now the
-person's choice (`src/shared/studio-area-skills.ts`):
+What an agent needs to know about BuildDog is in its MCP server: each tool's
+description, and the guides the tools serve. The extensions skill's guidance
+lives in the `start` topic of `extension.guide`
+(`packages/extension-sdk/guide/start.md`), and the descriptions of
+`extension.create` and `extension.guide` tell an agent to read it before it
+builds.
 
-- **Off by default.** A fresh machine installs the bridge and the hook and no
-  area skill, in every copy: the workspace copy, the app-owned `--plugin-dir`
-  copy, each WSL distribution's copy, and the per-harness skill directories.
-  One exception (2026-10-11): `studio-ship` is on until the person switches it
-  off in Settings. It steers no ordinary work — it is read only when the person
-  says "ship it" — and every chat can watch a pull request
-  (`pull_request_watch`), so every chat gets the steps. Switched off, it is
-  remembered as an answer and stays off.
-- **Offered where it applies.** Backlog, Design, Canvas, scheduled agents and
-  the Diff viewer each show one muted line offering their skill until the
-  person answers it (Install, or Not now). `studio-workspaces` and `studio-extensions`
-  have no surface of their own and are switches in Settings only. Switching one off in Settings counts as
-  an answer, so the surface does not offer it back.
-- **Machine-wide.** The choice lives in `<userData>/studio-area-skills.json`
-  (`src/main/studio-area-skill-store.ts`) and applies to every workspace, now
-  and later; a change reaches the next agent launched.
-- **Taken back out.** A copy of an unchosen skill carrying this plugin's
-  provenance marker is removed on the next workspace pass — the migration for
-  every workspace an earlier build filled. A copy the repository committed is
-  left, as the quit removal leaves it, and so is anything without our marker.
-- **At the loading screen.** The workspace pass — this plugin's home under
-  userData, then every known workspace — runs while the app's loading plate is
-  up ("Preparing your workspaces…"). The reveal waits for it for at most
-  `BOOT_WORKSPACE_SYNC_BUDGET_MS` (4 s, `src/main/boot-discovery.ts`); past
-  that the app opens and the pass carries on in the background.
+Copies an earlier build wrote are removed:
 
-One per area: `studio-backlog`, `studio-scheduled-agents`, `studio-canvas`,
-`studio-diff-tours`, `studio-workspaces`, `studio-extensions` (build, debug
-and ship a BuildDog extension: the no-build dev loop, the person's approval and
-the guide's topics), `studio-ship` (push, open the pull request, set it to
-merge, and have BuildDog watch it) and `studio-design-system` — eight. (`studio-review` left
-with the Reviews module, which ships it itself and is no longer bundled. `sprintengine-extension-builder`,
-the module SDK's skill that the Extensions home used to offer, left on
-2026-10-30: the gateway's `extension.create` and `extension.guide` tools teach
-every agent instead, and the workspace pass removes a copy an earlier build
-installed.) The last one is the odd shape of
-the set: the other four are manuals for a tool surface, and it is the manual for
-the *repository's* design system. It sits here rather than with the workflow
-skills because it teaches the studio's own kit, spec trio and lint gates by path,
-which is knowledge about this product and not a general technique. It ships one
-executable of its own, `skills/studio-design-system/scripts/`, which the other
-four do not.
-Each is written to the Agent Skills specification — `name` equal to its
-directory, a `description` under 1024 characters that says **when** to use it, a
-body under 500 lines — and `src/main/skills/studio-plugin-skills.test.ts` checks
-them against the same frontmatter parser the app's own skill reader uses.
+- **In a workspace**, every skill directory in a harness's skill folder whose
+  provenance marker names this plugin (`.sprintengine-skill.json`, source
+  `sprintengine-studio`, and the directory's own name or none) is removed on
+  the next workspace pass, which runs over every known workspace at start
+  (`pruneStudioPluginSkillCopies` in `src/main/skills/studio-plugin.ts`). A
+  skill a person wrote, or one another source installed under the same name,
+  carries no such marker and stays. So does a copy the repository committed.
+- **In the app-owned launch copy** under userData, the layout number in its
+  marker went up (`AGENT_INTEGRATION_LAYOUT`), so the copy is rebuilt from a
+  template with no `skills/`, and the plugin's version went up, so older
+  version folders are pruned at start.
+- **In a WSL distribution**, the copy its BuildDog builds is replaced whole
+  when its contents change, which they did.
 
-The four tool-surface skills are distilled from the tool descriptions in
-`src/main/automation/automation-tools.ts`, `canvas-tools.ts` and the review
-gateway tools.
-`studio-design-system` is distilled from a different set — `design-system/`'s
-own `USAGE.md`, `AGENTS.md` and `foundations/principles.md`, the kit under
-`src/renderer/src/components/ui/`, and the lint gates under `scripts/` that
-enforce both. The tool descriptions stay authoritative — an agent that arrives
-without the plugin still has them — but the skills are the manual: they cost
-nothing until invoked and carry the workflow, not just the tool list.
-
-They deliberately do **not** restate tool schemas. `tools/list` is the listing
-surface and every parameter description is authoritative; a skill that copied
-them would be a second copy to keep in step.
+The person's old choices file, `studio-area-skills.json` in the data folder,
+is left where it is and nothing reads it.
 
 ## Why no third-party servers live here
 

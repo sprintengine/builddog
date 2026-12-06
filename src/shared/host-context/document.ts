@@ -75,8 +75,7 @@ export type HostContextInput = {
 /**
  * Four lines, because a host-context document is read on every turn: when to
  * reach for the editor tools instead of pasting paths, and the one answer an
- * agent must not retry into. The tool descriptions and the studio-workspaces
- * skill carry the rest.
+ * agent must not retry into. The tool descriptions carry the rest.
  */
 export const EDITOR_TOOLS_HOST_CONTEXT_SECTION = [
   'To point the person at code, open it rather than pasting paths: `editor_open` with the files and line ranges you mean, or `editor_open_diff` for your changes (optionally `paths` and a `focus`).',

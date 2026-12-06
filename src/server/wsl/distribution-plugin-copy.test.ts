@@ -4,7 +4,7 @@
 // whole and replaced atomically.
 
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
@@ -23,11 +23,10 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(temp, { recursive: true, force: true }))
 
-const sources = (enabledSkillDirs: string[] = []) => ({
+const sources = () => ({
   templateRoot: join(RESOURCES, 'studio-plugin'),
   reporterSourcePath: join(RESOURCES, 'hooks', 'sprintengine-agent-state.mjs'),
   statusLineSourcePath: join(RESOURCES, 'hooks', 'sprintengine-status-line.mjs'),
-  enabledSkillDirs,
   launchSkillsSourceRoot: join(RESOURCES, 'builtin-skills'),
 })
 
@@ -74,21 +73,11 @@ test("the copy names this server's paths throughout, and the same inputs give th
   assert.equal(await buildPluginCopy({ ...sources(), templateRoot: join(temp, 'none') }, tokens), null)
   assert.equal(await buildPluginCopy({ ...sources(), reporterSourcePath: join(temp, 'none.mjs') }, tokens), null)
 
-  // The Studio skills are the person's choice: the copy carries only those, and
-  // a different choice is a different digest, so the tree is written again.
-  const skillsIn = (files: { path: string }[]) =>
-    [
-      ...new Set(
-        files
-          .map((file) => /^sprintengine-studio\/skills\/([^/]+)\//u.exec(file.path)?.[1])
-          .filter((name): name is string => name !== undefined),
-      ),
-    ].sort()
-  assert.deepEqual(skillsIn(copy.files), [], 'nothing chosen, no skill')
-  const chosen = await buildPluginCopy(sources(['studio-canvas']), tokens)
-  assert.ok(chosen)
-  assert.deepEqual(skillsIn(chosen.files), ['studio-canvas'])
-  assert.notEqual(chosen.digest, copy.digest)
+  // The plugin ships no skills of its own.
+  assert.equal(
+    copy.files.some((file) => file.path.startsWith('sprintengine-studio/skills/')),
+    false,
+  )
 
   // The bundled skills a launch can ask for travel as plugins of their own,
   // named by their paths in the distribution, and none is passed to every launch.
@@ -102,7 +91,7 @@ test("the copy names this server's paths throughout, and the same inputs give th
   assert.equal(copy.pluginDirs.length, 1)
 })
 
-test('the server writes the copy under its data directory, and rewrites it only when the skills change', async () => {
+test('the server writes the copy under its data directory, and rewrites it only when its contents change', async () => {
   const dataDir = join(temp, 'data')
   mkdirSync(dataDir, { recursive: true })
   const copies = createDistributionPluginCopies({
@@ -112,24 +101,29 @@ test('the server writes the copy under its data directory, and rewrites it only 
     nodeCommand: NODE,
   })
   const root = join(dataDir, 'terminal-plugin')
-  const first = await copies.ensure([])
+  const first = await copies.ensure()
   assert.deepEqual(first.pluginDirs, [`${root}/sprintengine-studio`])
   const marker = readFileSync(join(root, '.ready'), 'utf8')
   assert.ok(statSync(join(root, 'sprintengine-studio', 'hooks', 'agent-state.mjs')).isFile())
   assert.equal(statSync(join(root, 'sprintengine-studio', '.mcp.json')).mode & 0o077, 0, 'private to this user')
   // Asked at once, twice: one after the other, never two writers.
-  const [again] = await Promise.all([copies.ensure([]), copies.ensure([])])
+  const [again] = await Promise.all([copies.ensure(), copies.ensure()])
   assert.deepEqual(again, first)
   assert.equal(readFileSync(join(root, '.ready'), 'utf8'), marker)
-  await copies.ensure(['studio-canvas'])
-  assert.notEqual(readFileSync(join(root, '.ready'), 'utf8'), marker)
-  assert.ok(statSync(join(root, 'sprintengine-studio', 'skills', 'studio-canvas')).isDirectory())
+  // What an earlier build wrote: the area skills the person had on, under
+  // another digest. The next ensure replaces the tree whole, without them.
+  mkdirSync(join(root, 'sprintengine-studio', 'skills', 'studio-ship'), { recursive: true })
+  writeFileSync(join(root, 'sprintengine-studio', 'skills', 'studio-ship', 'SKILL.md'), '# ship it\n')
+  writeFileSync(join(root, '.ready'), 'a'.repeat(64))
+  await copies.ensure()
+  assert.equal(readFileSync(join(root, '.ready'), 'utf8'), marker)
+  assert.equal(existsSync(join(root, 'sprintengine-studio', 'skills')), false)
   // Nothing is left beside it.
   assert.deepEqual(readdirSync(dataDir), ['terminal-plugin'])
 
   // A tree with no resources makes no copy: the workspace install carries agent state.
   const none = createDistributionPluginCopies({ resourcesDir: null, dataDir, agentStateSocketPath: SOCKET })
-  assert.deepEqual(await none.ensure([]), { pluginDirs: [], skillPluginDirs: {}, statusLineScriptPath: null })
+  assert.deepEqual(await none.ensure(), { pluginDirs: [], skillPluginDirs: {}, statusLineScriptPath: null })
 })
 
 test('a tree lands whole with its marker, is skipped when current, and refuses a path that leaves it', () => {

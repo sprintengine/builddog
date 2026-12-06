@@ -16,12 +16,12 @@
 //
 //   - The materialised plugin under `.sprintengine/`, which is the app-owned
 //     per-workspace directory the agent-state reporter already lives in.
-//   - The area skills the person opted into (shared/studio-area-skills.ts —
-//     none, until they choose), copied into every harness's skill directory
-//     through the ordinary skill installer, so each copy carries a provenance
-//     marker and Sync can tell an app-shipped copy from someone's own edit. A
-//     skill not chosen is left out of the materialised copy too, and a copy an
-//     earlier build wrote is taken back out.
+//   - Nothing in any harness's skill directory. The plugin ships no skills
+//     since 2026-12-06 (owner ruling): what an agent needs to know about
+//     BuildDog is in its MCP tools' descriptions and the guides they serve.
+//     Earlier builds copied the plugin's "area skills" into those directories
+//     with a provenance marker naming this plugin, and every workspace pass
+//     takes those copies back out (`pruneStudioPluginSkillCopies`).
 //   - The agent-state hook, merged into `.claude/settings.local.json` — the
 //     path the claude-code manifest names — for the event set the plugin's OWN
 //     `hooks/hooks.json` declares. The plugin is the declaration; the merge is
@@ -39,16 +39,15 @@
 // from the workspace. Where the launch hands Claude Code the app-owned copy
 // itself (`registerWithClaude: false`, see agent-integration-home.ts), the
 // materialised copy, the hook merge and both settings keys are skipped and an
-// earlier build's are removed; only the skill copies for the harnesses with no
-// launch-scoped route remain. docs/agent-launch-isolation.md has the inventory.
+// earlier build's are removed, so nothing of the plugin is written to the
+// workspace. docs/agent-launch-isolation.md has the inventory.
 //
 // There is no uninstall of THIS plugin. It is built in: the catalogue offers
 // no Remove for it, and a workspace that has had its bridge or hook deleted by
-// hand gets them back the next time it is opened. Its area skills are the
-// exception — each is a switch in Settings, and off is the default.
+// hand gets them back the next time it is opened.
 
 import { existsSync } from 'node:fs'
-import { copyFile, cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -57,14 +56,13 @@ import { buildLauncherMcpServer, usableLocalLauncherRef, type StudioLauncherRef 
 import { hostIdForPath, integrationLedger, recordIntegrationWrite } from '../integrations/ledger'
 
 import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
-import type { SkillHarness } from '../../shared/skills'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
 import type { PluginAgentStateSpec } from '../../shared/plugin-manifest'
 import { buildLauncherHookCommand, mergeAgentStateHooks, removeWorkspaceAgentStateRegistration } from '../agent-state'
 import { resolveClaudeConfigDir } from '../claude-config-dir'
 import { withConfigFileLock } from '../config-file-write'
 import { runGitCommand } from '../git-utils'
-import { installSkillDirectory, readSkillProvenance } from './install'
+import { readSkillProvenance } from './install'
 import { CLAUDE_SETTINGS_RELATIVE_PATH } from './install-plugin'
 import { isRecord } from '../../shared/records'
 
@@ -309,37 +307,24 @@ export async function readStudioPluginTemplate(
   }
 }
 
-/** The skill directory names the template ships, in listing order. */
-export async function listStudioPluginSkillDirs(template: StudioPluginTemplate): Promise<string[]> {
-  const skillsRoot = join(template.pluginDir, 'skills')
-  const entries = await readdir(skillsRoot, { withFileTypes: true }).catch(() => null)
-  if (entries === null) return []
-  return entries
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-    .map((entry) => entry.name)
-    .sort()
-}
-
 // ── Materialising ───────────────────────────────────────────────────────────
 
 /**
  * Copy the whole template into the workspace with the tokens replaced.
  *
  * Written to a sibling directory and renamed into place, so a workspace never
- * holds a half-written plugin: an agent reading `skills/` mid-install would
- * otherwise find a skill whose SKILL.md is a zero-byte file.
+ * holds a half-written plugin: a CLI reading it mid-install would otherwise
+ * find a manifest or hook file that is a zero-byte file.
  */
 async function materialiseStudioPlugin(input: {
   template: StudioPluginTemplate
   workspaceRoot: string
   tokens: StudioPluginTokens
-  skillDirs: readonly string[]
 }): Promise<{ ok: true; root: string } | { ok: false; message: string }> {
   return materialiseStudioPluginInto({
     template: input.template,
     destination: resolve(input.workspaceRoot, STUDIO_PLUGIN_WORKSPACE_DIR),
     tokens: input.tokens,
-    skillDirs: input.skillDirs,
     // A workspace copy is loaded by Claude Code natively AND registered by hand
     // in that workspace's settings, so its declaration is blanked to keep the
     // reporter from firing twice. The app-owned copy behind `--plugin-dir` is
@@ -363,12 +348,6 @@ export async function materialiseStudioPluginInto(input: {
   tokens: StudioPluginTokens
   /** Blank the copy's `hooks/hooks.json` — see `neuterMaterialisedHooks`. */
   neuterHooks: boolean
-  /**
-   * The area skills the copy carries — the ones the person opted into
-   * (shared/studio-area-skills.ts). A CLI loads every skill in a plugin it is
-   * handed, so a skill left in the copy is a skill every agent sees.
-   */
-  skillDirs: readonly string[]
 }): Promise<{ ok: true; root: string } | { ok: false; message: string }> {
   const destination = input.destination
   const staging = `${destination}.${process.pid}.tmp`
@@ -376,7 +355,6 @@ export async function materialiseStudioPluginInto(input: {
     await rm(staging, { recursive: true, force: true })
     await mkdir(dirname(destination), { recursive: true })
     await copyTree(input.template.root, staging, input.tokens)
-    await removeUnchosenSkills(staging, input.skillDirs)
     if (input.neuterHooks) await neuterMaterialisedHooks(staging)
     await rm(destination, { recursive: true, force: true })
     await rename(staging, destination)
@@ -385,53 +363,6 @@ export async function materialiseStudioPluginInto(input: {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined)
     return { ok: false, message: `The BuildDog plugin could not be written: ${describe(error)}` }
   }
-}
-
-/** Take every skill the person has not opted into out of a copy being staged. */
-async function removeUnchosenSkills(marketplaceRoot: string, keep: readonly string[]): Promise<void> {
-  const skillsRoot = join(marketplaceRoot, STUDIO_PLUGIN_ID, 'skills')
-  const entries = await readdir(skillsRoot, { withFileTypes: true }).catch(() => null)
-  const wanted = new Set(keep)
-  for (const entry of entries ?? []) {
-    if (!entry.isDirectory() || wanted.has(entry.name)) continue
-    await rm(join(skillsRoot, entry.name), { recursive: true, force: true })
-  }
-}
-
-/**
- * Bring an already-materialised copy's skills in line with the person's
- * choice, without rewriting the rest of it.
- *
- * For the app-owned copy the launch passes as `--plugin-dir`: it is written
- * once per version, and a choice made in Settings has to reach the next agent
- * launched, not the next version. Skills carry no tokens (substitution is for
- * the JSON files), so a skill added here is the template's bytes. Each lands by
- * rename, so a CLI starting mid-sync reads a skill whole or not at all.
- */
-export async function syncMaterialisedStudioSkills(input: {
-  template: StudioPluginTemplate
-  /** The marketplace root of the copy. */
-  root: string
-  skillDirs: readonly string[]
-}): Promise<void> {
-  const skillsRoot = join(input.root, STUDIO_PLUGIN_ID, 'skills')
-  const shipped = await listStudioPluginSkillDirs(input.template)
-  const wanted = new Set(input.skillDirs)
-  await mkdir(skillsRoot, { recursive: true })
-  for (const dirName of shipped) {
-    const target = join(skillsRoot, dirName)
-    if (!wanted.has(dirName)) {
-      await rm(target, { recursive: true, force: true })
-      continue
-    }
-    if (existsSync(join(target, 'SKILL.md'))) continue
-    const staging = `${target}.${process.pid}.tmp`
-    await rm(staging, { recursive: true, force: true })
-    await cp(join(input.template.pluginDir, 'skills', dirName), staging, { recursive: true })
-    await rm(target, { recursive: true, force: true })
-    await rename(staging, target)
-  }
-  await removeUnchosenSkills(input.root, input.skillDirs)
 }
 
 /**
@@ -611,7 +542,6 @@ export type StudioPluginInstallOptions = {
   workspaceRoot: string
   /** `resources/studio-plugin` in this build. */
   templateRoot: string
-  harnesses: readonly SkillHarness[]
   tokens: StudioPluginTokens
   /** The bundled reporter script, copied to `tokens.agentStateReporterPath`. */
   agentStateReporterSourcePath: string
@@ -626,19 +556,13 @@ export type StudioPluginInstallOptions = {
    * registered.
    *
    * False once the launch hands Claude Code its plugin directories directly
-   * (`--plugin-dir`, see `agent-integration-home.ts`): the hook, the skills and
-   * the MCP server all arrive with the session instead, so writing them here
+   * (`--plugin-dir`, see `agent-integration-home.ts`): the hook and the MCP
+   * server both arrive with the session instead, so writing them here
    * would register the reporter a SECOND time — every event fires twice — and
    * would leave this app's files in someone's repository for a colleague who
    * never ran it to inherit.
    */
   registerWithClaude: boolean
-  /**
-   * The area skills the person opted into (shared/studio-area-skills.ts). Only
-   * these are copied, and a copy of any other skill this app wrote is taken
-   * back out. Empty is the default: the bridge and the hook still install.
-   */
-  enabledSkillDirs: readonly string[]
   /**
    * The Studio launcher the hook and gateway written here run (see
    * `integrations/launcher.ts`). Absent: this machine's, under the home
@@ -653,9 +577,6 @@ export type StudioPluginInstallResult =
       version: string
       /** Where the materialised copy landed; '' when the launch carries the plugin and none was written. */
       root: string
-      /** Skill directory names copied, per the harnesses that took them. */
-      skillDirNames: string[]
-      harnesses: SkillHarness[]
       /** `name@marketplace` written under `enabledPlugins`. */
       claudePluginKey: string
       /** The settings file the agent-state hook was merged into, '' when it was not. */
@@ -704,29 +625,18 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
 
   // The materialised copy under `.sprintengine/studio-plugin` exists for one
   // reader: Claude Code, pointed at it by the two settings keys below. Once the
-  // launch carries the app's own copy instead, nothing reads this one — the
-  // other harnesses only take its skills, which carry no tokens and so are
-  // byte-identical in the template — so it is not written, and a copy an
-  // earlier build left behind (absolute machine paths and all) is removed.
-  const shippedSkillDirs = await listStudioPluginSkillDirs(template)
-  if (shippedSkillDirs.length === 0) {
-    return { ok: false, message: 'The BuildDog plugin ships no skills in this build.' }
-  }
-  const chosen = new Set(options.enabledSkillDirs)
-  const skillDirs = shippedSkillDirs.filter((dirName) => chosen.has(dirName))
-
+  // launch carries the app's own copy instead, nothing reads this one, so it
+  // is not written, and a copy an earlier build left behind (absolute machine
+  // paths and all) is removed.
   let materialisedRoot = ''
-  let skillsSourceRoot: string
   if (options.registerWithClaude) {
     const materialised = await materialiseStudioPlugin({
       template,
       workspaceRoot,
       tokens: options.tokens,
-      skillDirs,
     })
     if (!materialised.ok) return materialised
     materialisedRoot = materialised.root
-    skillsSourceRoot = join(materialised.root, STUDIO_PLUGIN_ID, 'skills')
     // Claude Code loads this copy's `.mcp.json` itself. Its gateway runs the
     // launcher, not this build's executable, so a workspace the app has left
     // behind starts an empty server rather than failing to start one.
@@ -743,47 +653,9 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
     await rm(resolve(workspaceRoot, STUDIO_PLUGIN_WORKSPACE_DIR), { recursive: true, force: true }).catch(
       () => undefined,
     )
-    skillsSourceRoot = join(template.pluginDir, 'skills')
   }
 
   const warnings: string[] = []
-
-  // Skills go through the ordinary installer so a bundle cannot reach outside
-  // its own directory and every copy carries provenance. Read from the
-  // MATERIALISED copy, not the template, so what an agent loads is what the
-  // plugin holds — one set of bytes, not two that could drift.
-  const copied: string[] = []
-  const harnessesThatTook = new Set<SkillHarness>()
-  for (const dirName of skillDirs) {
-    const result = await installSkillDirectory({
-      workspaceRoot,
-      sourceDir: join(skillsSourceRoot, dirName),
-      dirName,
-      harnesses: options.harnesses,
-      provenance: { sourceId: STUDIO_PLUGIN_SOURCE_ID, skillId: dirName, commitSha: template.version },
-    })
-    if (!result.ok) {
-      warnings.push(`${dirName} did not install: ${result.message}`)
-      continue
-    }
-    copied.push(result.dirName)
-    for (const harness of result.harnesses) harnessesThatTook.add(harness)
-    recordIntegrationWrite(
-      ...result.harnesses.map((harness) => ({
-        kind: 'skill-copy' as const,
-        path: resolve(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', result.dirName),
-        marker: `provenance:${STUDIO_PLUGIN_SOURCE_ID}`,
-        createdFile: true,
-        ...ledgerBase,
-      })),
-    )
-  }
-  // Only a failure when something was chosen and none of it landed: with
-  // nothing chosen, the bridge and the hook are the whole install.
-  if (skillDirs.length > 0 && copied.length === 0) {
-    return { ok: false, message: warnings[0] ?? 'No BuildDog skill could be copied into this workspace.' }
-  }
-  warnings.push(...(await pruneStudioSkillCopies(workspaceRoot, skillDirs)))
 
   // The hook, from the plugin's own declaration. Skipped when Claude Code loads
   // the plugin itself — it would then register these same hooks, and two
@@ -845,8 +717,6 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
     ok: true,
     version: template.version,
     root: materialisedRoot,
-    skillDirNames: copied,
-    harnesses: [...harnessesThatTook],
     claudePluginKey: enabled?.ok ? enabled.pluginKey : '',
     hookSettingsPath,
     warnings,
@@ -854,34 +724,42 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
 }
 
 /**
- * Remove every copy this plugin wrote that the workspace should no longer
- * hold: a skill the person has not opted into (every area skill an earlier
- * build installed unasked, and one switched off since), and one this build no
- * longer ships (`studio-sprints`, once the sprint tools were deleted). A copy
- * left behind is a standing instruction to every agent that reads it, and
- * nothing else would ever take it out.
+ * Remove every skill copy this plugin wrote into a workspace. The plugin ships
+ * no skills any more (2026-12-06), so every one of them is retired: the eight
+ * area skills (`studio-ship`, `studio-extensions`, `studio-backlog`,
+ * `studio-canvas`, `studio-design-system`, `studio-diff-tours`,
+ * `studio-scheduled-agents` and `studio-workspaces`, the first of them on by
+ * default), and `studio-sprints`, which went with the sprint tools. A copy left
+ * behind is a standing instruction to every agent that reads it, and nothing
+ * else would ever take it out.
  *
- * Only a directory whose provenance marker names this plugin is touched — a
- * person's own skill, or one another source installed under the same name,
- * carries a different marker (or none) and stays. So does one the repository
- * committed, the way the quit removal leaves it (integrations/remove-integrations.ts):
- * deleting it would leave the checkout modified, and it is the project's now.
- * Every harness directory is swept, not only the ones this install targets,
- * because the harness set can shrink between versions and the stale copy would
- * then sit where no install looks. Returns warnings for the removals that failed.
+ * Only a directory whose provenance marker names this plugin, and names the
+ * skill the directory is called (or no skill, as the earliest markers did), is
+ * touched. A person's own skill, or one another source installed under the
+ * same name, carries a different marker (or none) and stays. So does one the
+ * repository committed, the way the quit removal leaves it
+ * (integrations/remove-integrations.ts): deleting it would leave the checkout
+ * modified, and it is the project's now. Every harness directory is swept,
+ * because the harness set changed between versions and a copy could sit where
+ * no install looks now. Never throws: returns the directories removed and a
+ * warning for each removal that failed.
  */
-async function pruneStudioSkillCopies(workspaceRoot: string, keepDirs: readonly string[]): Promise<string[]> {
-  const keep = new Set(keepDirs)
+export async function pruneStudioPluginSkillCopies(
+  workspaceRoot: string,
+): Promise<{ removed: string[]; warnings: string[] }> {
+  const root = workspaceRoot.trim()
   const warnings: string[] = []
   const removed: string[] = []
+  if (root === '') return { removed, warnings }
   for (const harnessDir of new Set(Object.values(SKILL_HARNESS_DIR))) {
-    const skillsRoot = join(workspaceRoot, harnessDir, 'skills')
+    const skillsRoot = join(root, harnessDir, 'skills')
     const entries = await readdir(skillsRoot, { withFileTypes: true }).catch(() => null)
     for (const entry of entries ?? []) {
-      if (!entry.isDirectory() || keep.has(entry.name)) continue
+      if (!entry.isDirectory()) continue
       const directory = join(skillsRoot, entry.name)
-      const provenance = await readSkillProvenance(directory)
+      const provenance = await readSkillProvenance(directory).catch(() => null)
       if (provenance?.sourceId !== STUDIO_PLUGIN_SOURCE_ID) continue
+      if (provenance.skillId !== '' && provenance.skillId !== entry.name) continue
       if (await gitTracksPath(skillsRoot, entry.name)) continue
       try {
         await rm(directory, { recursive: true, force: true })
@@ -898,7 +776,7 @@ async function pruneStudioSkillCopies(workspaceRoot: string, keepDirs: readonly 
       ?.forgetWhere((entry) => entry.kind === 'skill-copy' && gone.has(entry.path))
       .catch(() => undefined)
   }
-  return warnings
+  return { removed, warnings }
 }
 
 /**

@@ -546,8 +546,8 @@ Agents' tools: `src/main/automation/extension-dev-tools.ts` (`extension.dev.*`, 
 `src/main/extension-frames/extension-shot.ts`. Wire: `extension.devFolders`, `extension.devLoad`,
 `extension.devUnload` (an owner's), a contribution's `revision`, an installed view's `development`
 (`packages/studio-protocol/src/modules.ts`). Templates `packages/extension-sdk/templates/`; guide
-`packages/extension-sdk/guide/dev-loop.md` and `packages/extension-sdk/guide/start.md`; the agents' skill
-`resources/studio-plugin/sprintengine-studio/skills/studio-extensions/SKILL.md`. Tests:
+`packages/extension-sdk/guide/dev-loop.md` and `packages/extension-sdk/guide/start.md`, which the descriptions
+of `extension.create` and `extension.guide` (`src/main/automation/extension-tools.ts`) tell an agent to read first. Tests:
 `packages/extension-sdk/test/source-modules.test.ts`, `packages/extension-sdk/test/cli-authoring.test.ts`,
 `packages/extension-sdk/test/cli-dev.test.ts`, `src/server/extensions/extension-discovery.test.ts`,
 `src/main/modules/extension-dev-folders.test.ts`, `src/server/extensions/extension-reload.test.ts`,

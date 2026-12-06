@@ -36,7 +36,7 @@ test('every mutation carries a command id', () => {
     if (spec.mutation) assert.ok(refused(parseStudioMethodParams(method as never, {})), method)
 })
 
-test('an MCP sync keeps its own members; an area skill is one Studio ships', () => {
+test('an MCP sync keeps its own members', () => {
   const settings = { syncEnabled: true, servers: {} }
   assert.deepEqual(
     ok(

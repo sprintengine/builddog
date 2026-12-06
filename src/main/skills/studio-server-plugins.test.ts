@@ -17,7 +17,7 @@
 //      under that id before the catalogue left.
 //
 // The skills themselves are read with the app's own frontmatter parser, the
-// same way `studio-plugin-skills.test.ts` reads ours: a skill whose name does
+// same way every harness reads a skill: a skill whose name does
 // not match its directory, or whose description says WHAT instead of WHEN, is
 // a skill no harness ever loads.
 
