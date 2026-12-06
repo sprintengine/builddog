@@ -116,9 +116,10 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       'TypeScript source that loads with no build step, tests against the SDK fake hosts, and the check and dev-loop ' +
       'scripts, and IDEA.md holding the brief. Use it whenever you are asked to build an extension, plugin or ' +
       'module for BuildDog, rather than writing those files yourself. It never writes over anything: ' +
-      'the folder must be new or empty, and one that already holds an extension is handed back untouched. The ' +
-      'answer says where the project is and carries the guide’s `start` topic: how to install, check, try and ' +
-      'finish it. Read the other topics with extension.guide.',
+      'the folder must be new or empty, and one that already holds an extension is handed back untouched. Before ' +
+      'you build, read the guide’s `start` topic: the answer here carries it, and extension.guide with topic ' +
+      '`start` returns it for a project that already exists. It says how to install, check, try and finish the ' +
+      'project, and that only the person approves an extension. Read the other topics with extension.guide.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -242,8 +243,9 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       'Read the guide to building BuildDog extensions with @sprintengine/extension-sdk, one topic at a ' +
       'time: how to start and the dev loop with no build step (start, dev-loop), which API adds which surface (surfaces), the ' +
       'manifest, permissions, the rules that bite, the renderer and main host APIs, chats, brokers, the UI kit, ' +
-      'troubleshooting a module BuildDog will not list, trust or run, and publishing. Read `start` before working ' +
-      'on an extension project; without a topic the answer lists them all.',
+      'troubleshooting a module BuildDog will not list, approve or run, and publishing. Before you build or change ' +
+      'any BuildDog extension, read topic `start`, even when extension.create did not make the project: it is the ' +
+      'working method, the dev loop and the approval rules. Without a topic the answer lists them all.',
     inputSchema: {
       type: 'object',
       properties: {

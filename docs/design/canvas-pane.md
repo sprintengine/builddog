@@ -469,10 +469,11 @@ The error, loading and not-yet-sized states fill the body with the kit
 
 ### 3.7 Skill
 
-`resources/studio-plugin/sprintengine-studio/skills/studio-canvas/SKILL.md`:
-when to draw, the describe → edit → lint → screenshot loop, palette and sizing,
-section-by-section construction for large boards, "redesign on a failing lint,
-do not nudge coordinates". Plugin version bump.
+A `studio-canvas` skill in the built-in plugin once taught when to draw, the
+describe → edit → lint → screenshot loop, palette and sizing,
+section-by-section construction for large boards, and "redesign on a failing
+lint, do not nudge coordinates". It was removed with the other area skills on
+2026-12-06; the canvas tools' own descriptions carry what an agent needs.
 
 ### 3.8 Storage and export
 

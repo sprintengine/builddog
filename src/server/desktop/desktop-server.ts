@@ -860,8 +860,7 @@ function serveShellTerminalRequests(
 
 /**
  * The agent CLIs are the core's: the shell times the boot's detection and the
- * hourly version comparison, which run here; and it hears the area skills its
- * plugin copies carry.
+ * hourly version comparison, which run here.
  */
 function serveShellAgentRequests(rpc: Parameters<ServerStart>[0]['rpc'], agents: StudioAgents): void {
   rpc.handle(SERVER_METHODS.cliDetect, (params) => {
@@ -870,10 +869,6 @@ function serveShellAgentRequests(rpc: Parameters<ServerStart>[0]['rpc'], agents:
   })
   rpc.handle(SERVER_METHODS.cliVersionsRefresh, () => readCliVersionAdvisories())
   rpc.handle(SERVER_METHODS.skillSourcesCheck, () => agents.skills.skills.checkSourceUpdates())
-  agents.services.areaSkills.onChange((choices) => rpc.emit(SERVER_EVENTS.mirrorAreaSkills, choices))
-  // Sent once as it serves too, so a shell whose server restarted takes any
-  // change it missed while the server was down (adopting the same is a no-op).
-  rpc.emit(SERVER_EVENTS.mirrorAreaSkills, agents.services.areaSkills.read())
 }
 
 /** How long main may take to open an SSH machine's stream: a first connect may install and start its server. */

@@ -63,7 +63,6 @@ const SERVER_BOUND: readonly string[] = [
   'src/main/cli-runtimes.ts',
   'src/main/cli-version-advisory-service.ts',
   'src/main/agent-config-import.ts',
-  'src/main/studio-area-skill-store.ts',
   // Launch.
   'src/main/conversation-launch-service.ts',
   // The conversation service the IPC and the Studio protocol both serve.

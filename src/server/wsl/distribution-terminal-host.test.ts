@@ -107,7 +107,8 @@ test("the plugin copy is built from this server's resources and written under it
     runtimeBase: join(temp, 'plugin', 'rt'),
     plugin: { resourcesDir: join(process.cwd(), 'resources'), dataDir, agentStateSocketPath: '/tmp/agent.sock' },
   })
-  const copy = await terminals.pluginCopy(['studio-canvas'])
+  const copy = await terminals.pluginCopy()
   assert.deepEqual(copy.pluginDirs, [`${dataDir}/terminal-plugin/sprintengine-studio`])
-  assert.ok(existsSync(join(dataDir, 'terminal-plugin', 'sprintengine-studio', 'skills', 'studio-canvas')))
+  assert.ok(existsSync(join(dataDir, 'terminal-plugin', 'sprintengine-studio', '.mcp.json')))
+  assert.equal(existsSync(join(dataDir, 'terminal-plugin', 'sprintengine-studio', 'skills')), false)
 })

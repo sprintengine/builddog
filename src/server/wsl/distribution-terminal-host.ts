@@ -41,8 +41,8 @@ export type DistributionTerminalHost = {
   processes(
     ask: StudioTerminalProcessesAsk,
   ): Promise<{ verdicts?: Record<string, StudioSubtreeLiveReason | null>; killed?: number[] }>
-  /** The plugin copy with the Studio skills the person chose, written if it changed. */
-  pluginCopy(enabledSkills: readonly string[]): Promise<StudioTerminalPluginCopy>
+  /** The plugin copy, written if it changed. */
+  pluginCopy(): Promise<StudioTerminalPluginCopy>
 }
 
 export type DistributionTerminalHostOptions = {
@@ -81,7 +81,7 @@ export function createDistributionTerminalHost(options: DistributionTerminalHost
   return {
     sessionDir,
     pidDir,
-    pluginCopy: (enabledSkills) => plugins.ensure(enabledSkills),
+    pluginCopy: () => plugins.ensure(),
     launchFiles({ write, remove }) {
       if (remove) removeSessionEntries(sessionDir, remove)
       return { paths: write ? writeSessionFiles(sessionDir, write) : [] }

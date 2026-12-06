@@ -14,7 +14,6 @@ type Api = AgentSetup.AgentSetupApi
 
 function blank(): Api {
   const none = { ok: false as const, message: copy.studio.agentSetupDouble.nothingSetUpHere }
-  const choices = { enabled: [], dismissed: [] }
   return {
     knowledgeResolveRoot: async ({ relativeRoot }) => ({
       ok: false,
@@ -32,10 +31,6 @@ function blank(): Api {
       skillId,
       message: copy.studio.agentSetupDouble.noSkillsHere,
     }),
-    studioAreaSkillsGet: async () => choices,
-    studioAreaSkillsSetEnabled: async () => choices,
-    studioAreaSkillsDismiss: async () => choices,
-    onStudioAreaSkillsChanged: () => () => undefined,
   }
 }
 

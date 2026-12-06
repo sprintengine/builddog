@@ -1,6 +1,7 @@
 import { hostname } from 'node:os'
 import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
@@ -102,6 +103,7 @@ import { powerActivity } from '../../main/power-activity'
 import { getSharedCredentialStore } from '../../main/secret-store'
 import { createWorkspaceRegistryService } from '../../main/workspace-registry-service'
 import { createWorkspaceRegistryStore } from '../../main/workspace-registry-store'
+import { startRetiredSkillSweep } from '../workspaces/retired-skill-sweep'
 import { readRepositoryIdentity } from '../../main/repository-identity'
 import { createStudioWorkspaceList } from '../workspaces/studio-workspace-list'
 import { createStudioWorkspaceReads } from '../workspaces/studio-workspace-reads'
@@ -292,6 +294,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Opened once the data is in this build's format, before any store is
   // built; refused, in words, when it is damaged or cannot be kept there.
   const database = openDataDirDatabase(dataDir, dataDirLock)
+  // The choices for the area skills that BuildDog no longer ships (removed on
+  // 2026-12-06). Nothing reads the file, so it goes the first time a build
+  // without them starts.
+  void rm(join(dataDir, 'studio-area-skills.json'), { force: true }).catch(() => undefined)
   // Extensions' approvals are read by the folder's path wherever they are checked.
   const stopKeepingApprovals = keepExtensionApprovalsIn(dataDir, database)
 
@@ -337,8 +343,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     readHostSettings: () => agentLaunchSettings.get().hosts,
     // Git, the home and watches in a distribution are its own Studio's.
     machine: createWslMachineAccess(() => wslServersForHosts?.manager ?? null, noWslServers),
-    // A WSL terminal agent's plugin copy carries the Studio skills chosen here.
-    enabledSkills: () => agents.services.areaSkills.enabledSkillDirs(),
     server: (distro) => {
       const servers = wslServersForHosts
       if (!servers) return undefined
@@ -1315,6 +1319,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
+  // The built-in plugin's retired skill copies in this server's own
+  // workspaces. On the desktop, the shell's workspace pass removes them from
+  // the same registry, so only a server elsewhere (a WSL distribution, an SSH
+  // machine) runs this.
+  const retiredSkillSweep =
+    options.role === 'server'
+      ? startRetiredSkillSweep({
+          roots: () => workspaceRegistry.getRecords().map((record) => record.folderPath),
+          subscribe: (listener) => workspaceRegistry.subscribe(() => listener()),
+          log: (diagnostic) => {
+            void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
+          },
+        })
+      : null
   // The composer's `/` lists, one set for the process, made on first ask: a
   // window's `conversation-commands:list` (server-chat.ts) and a paired
   // desktop's read of a chat here (`conversation-commands`) share its probes,
@@ -1757,6 +1775,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => localServers.flush(),
       () => conversationRuntime.flushTranscripts(),
       stopSettlementSweep,
+      () => retiredSkillSweep?.stop(),
       stopUsageLimitResumes,
       stopScheduledMessages,
       () => scheduledAgents.stop(),

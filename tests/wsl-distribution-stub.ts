@@ -55,7 +55,7 @@ export type StubTerminalHostHandlers = {
   ) =>
     | { verdicts?: Record<string, SubtreeLiveReason | null>; killed?: number[] }
     | Promise<{ verdicts?: Record<string, SubtreeLiveReason | null>; killed?: number[] }>
-  pluginCopy?: (enabledSkills: readonly string[]) => StudioTerminalPluginCopy | Promise<StudioTerminalPluginCopy>
+  pluginCopy?: () => StudioTerminalPluginCopy | Promise<StudioTerminalPluginCopy>
 }
 
 export type StubDistributionLink = WslDistributionLink & {
@@ -109,9 +109,9 @@ export function stubWslDistributionLink(
           link.asked.push({ method: 'processes', params: ask, started: start })
           return handlers.processes ? await handlers.processes(ask) : {}
         },
-        pluginCopy: async (enabledSkills) => {
-          link.asked.push({ method: 'pluginCopy', params: [...enabledSkills], started: start })
-          return handlers.pluginCopy ? await handlers.pluginCopy(enabledSkills) : STUB_PLUGIN_COPY
+        pluginCopy: async () => {
+          link.asked.push({ method: 'pluginCopy', params: null, started: start })
+          return handlers.pluginCopy ? await handlers.pluginCopy() : STUB_PLUGIN_COPY
         },
       }
     },

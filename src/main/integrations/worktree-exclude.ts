@@ -23,7 +23,7 @@
 // turn it back off when nothing else uses it.
 
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 
@@ -117,8 +117,8 @@ function unionEntries(held: readonly string[], adding: readonly string[]): strin
 
 /**
  * Keep `entries` out of one worktree's git, beside whatever this app already
- * keeps out of it: the generated MCP config and Studio's own skill copies are
- * excluded by different callers, and neither may drop the other's. A linked worktree gets its own
+ * keeps out of it. Different callers exclude different files, and neither may
+ * drop the other's entries. A linked worktree gets its own
  * excludes file as above. The main worktree has no private directory to give
  * it, so its entries go into the shared `info/exclude` between markers the
  * removal can find — the one case where shared and own are the same thing.
@@ -255,6 +255,55 @@ async function linkedWorktrees(worktreePath: string, runGit: RunGit): Promise<st
     .filter((line) => line.startsWith('worktree '))
     .map((line) => line.slice('worktree '.length))
   return paths.slice(1).filter((path) => existsSync(path))
+}
+
+/**
+ * `text` with each line in `entries` taken out of our marked block, and with
+ * everything outside the block, and the block's comment lines, left byte for
+ * byte. Returns null when the block holds none of them.
+ */
+export function withoutMarkedEntries(text: string, entries: readonly string[]): string | null {
+  const start = text.indexOf(WORKTREE_EXCLUDE_START)
+  if (start < 0) return null
+  const end = text.indexOf(WORKTREE_EXCLUDE_END, start)
+  if (end < 0) return null
+  const dropping = new Set(entries)
+  const inside = text.slice(start + WORKTREE_EXCLUDE_START.length, end).split('\n')
+  const kept = inside.filter((line) => !dropping.has(line.trim()))
+  if (kept.length === inside.length) return null
+  return text.slice(0, start + WORKTREE_EXCLUDE_START.length) + kept.join('\n') + text.slice(end)
+}
+
+/**
+ * Take `entries` back out of the marked block that `excludeFromWorktree` wrote
+ * for this worktree: the shared `info/exclude` for the main checkout, or the
+ * worktree's own excludes file for a linked one. Lines outside the block are
+ * the person's and are never touched, and no file is created. Returns the file
+ * that changed, or null when there was nothing to take out or the folder is
+ * not in a git repository. Throws only when the write fails.
+ */
+export async function forgetWorktreeExcludeEntries(
+  worktreePath: string,
+  entries: readonly string[],
+  runGit: RunGit = runGitCommand,
+): Promise<string | null> {
+  if (entries.length === 0) return null
+  const gitDirRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--absolute-git-dir'])
+  const commonRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--git-common-dir'])
+  if (!gitDirRaw || !commonRaw) return null
+  // Git answers the first as a real path and the second relative to the
+  // folder, so a folder reached through a link (macOS's /tmp is one) would
+  // otherwise read as a linked worktree.
+  const gitDir = await realpath(resolve(gitDirRaw)).catch(() => resolve(gitDirRaw))
+  const common = resolve(absoluteFrom(worktreePath, commonRaw))
+  const commonDir = await realpath(common).catch(() => common)
+  const file = gitDir === commonDir ? join(commonDir, 'info', 'exclude') : join(gitDir, WORKTREE_EXCLUDE_FILE)
+  const text = await readFile(file, 'utf8').catch(() => null)
+  if (text === null) return null
+  const next = withoutMarkedEntries(text, entries)
+  if (next === null) return null
+  await writeFileAtomically(file, next)
+  return file
 }
 
 /** Take the earlier build's pair back out of a shared exclude file. True when it was there. */

@@ -38,7 +38,6 @@ import {
 import { removeManagedStudioGatewayFromClaudeWorkspace } from './mcp-config-service'
 import { syncStudioMcpConfig } from './studio-mcp-sync'
 import { createStudioPluginService } from './studio-plugin-service'
-import { STUDIO_AREA_SKILLS } from '../shared/studio-area-skills'
 import { applyAgentIdentityEnv } from './terminal-launch'
 
 const RESOURCES = resolve(process.cwd(), 'resources')
@@ -490,9 +489,6 @@ async function serviceHarness(label: string) {
       resolveUserDataDir: () => userData,
       resolveAgentStateSocketPath: () => join(userData, 'agent-state.sock'),
       listHarnesses: async (): Promise<SkillHarness[]> => ['agents', 'claude'],
-      // Every Studio skill switched on: these cases are about WHERE skills go
-      // for each launch route, which needs some to go.
-      resolveEnabledSkillDirs: () => STUDIO_AREA_SKILLS.map((skill) => skill.id),
     },
   }
 }
@@ -521,7 +517,7 @@ test('a workspace opened while the launch copy is still landing is never install
   assert.equal(existsSync(join(workspace, '.claude')), false, 'no hook, settings key or skill copy for Claude')
   assert.equal(existsSync(join(workspace, '.sprintengine', 'studio-plugin')), false, 'and no workspace plugin copy')
   assert.equal(existsSync(join(workspace, '.sprintengine', 'hooks')), false)
-  assert.equal(existsSync(join(workspace, '.agents', 'skills')), true, 'CLIs without a launch route still get skills')
+  assert.equal(existsSync(join(workspace, '.agents', 'skills')), false, 'and no skill copy for any other CLI')
 })
 
 test("opening a workspace keeps the reporter a Codex hook still runs, while taking Claude's out", async () => {

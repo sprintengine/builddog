@@ -43,8 +43,6 @@ export type HostRegistryDeps = {
   distribution?: WslDistributionLink
   /** Git, the home and watches in each distribution, by its own Studio: the core's, or main's through the core. */
   machine?: WslMachineAccess
-  /** The Studio skills the person chose, by id: what a WSL terminal agent's plugin copy carries. */
-  enabledSkills?: () => readonly string[]
 }
 
 export type HostListing = HostsListResult
@@ -93,7 +91,6 @@ export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
       readSettings,
       listed: () => knownListing()?.distros?.find((entry) => entry.name === distro),
       ...(deps.distribution ? { distribution: deps.distribution } : {}),
-      ...(deps.enabledSkills ? { enabledSkills: deps.enabledSkills } : {}),
       ...(deps.machine ? { machine: deps.machine } : {}),
     })
     wslHosts.set(distro, host)
