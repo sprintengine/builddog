@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed (discovery)
+
+- `parseStudioServerDiscovery` accepts the product `builddog` as well as
+  `sprintengine-studio`, and keeps the one that it read
+  (`STUDIO_SERVER_PRODUCTS`). `studioServerDiscovery` still writes
+  `sprintengine-studio`, because a client older than this accepts only that
+  value.
+
 ### Changed (the package's name)
 
 - The package is published as `@builddog/studio-protocol`. Before BuildDog it was
