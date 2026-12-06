@@ -11,9 +11,10 @@ import { resolve } from 'node:path'
 
 import { installJsxHooks } from './source-jsx-hooks.js'
 import { installTypeScriptHooks } from './source-hooks.js'
+import { ownSdkPackages } from './own-sdk.js'
 
 const root = resolve(process.env.SPRINTENGINE_EXTENSION_TEST_ROOT || process.cwd())
-installTypeScriptHooks(root)
+installTypeScriptHooks(root, { fallbackPackages: ownSdkPackages() })
 // The components panels' module graphs, as `test` read them from extension.json (as `check` does).
 let components: string[] = []
 try {

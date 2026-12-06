@@ -15,7 +15,10 @@
   `@sprintengine/extension-sdk/components` or
   `@builddog/extension-sdk/components`, and both are the one module that
   BuildDog provides. `test` and `check` resolve the components module and
-  `/testing` to the SDK's own files under both names.
+  `/testing` to the SDK's own files under both names. Code that imports a
+  name that its project does not have installed gets the CLI's own copy of
+  the SDK, under either name, as a worker in BuildDog does. The `/source`
+  subpath is the exception, as it is in BuildDog.
 - The CLI is `builddog-extension`. The package also installs
   `sprintengine-extension`, the same file, which is deprecated and will be
   removed in the next major version. A project that was made before this
