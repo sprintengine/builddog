@@ -249,3 +249,22 @@ test('a scroll moves the Quote button with the words, which keep what they were 
   assert.equal(cited[0]!.citation.quote, 'Start your free trial')
   assert.deepEqual(cited[0]!.anchor, { left: 120, top: 150, right: 160, bottom: 170 })
 })
+
+test('the Quote button goes when the page loses the keyboard, and comes back with the next word from the page', async () => {
+  const { host } = await mountTab()
+  const selection = {
+    url: 'http://localhost:5173/pricing',
+    title: 'Pricing',
+    text: 'Start your free trial',
+    rect: { left: 40, top: 100, right: 120, bottom: 140 },
+    viewport: { width: 400, height: 800 },
+  }
+  await fromGuest(host, BROWSER_SELECTION_CHANNEL, selection)
+  assert.ok(dom.window.document.querySelector('[data-quote-toolbar]'))
+  await act(async () => {
+    host.querySelector('webview')!.dispatchEvent(new dom.window.FocusEvent('blur'))
+  })
+  assert.equal(dom.window.document.querySelector('[data-quote-toolbar]'), null)
+  await fromGuest(host, BROWSER_SELECTION_MOVED_CHANNEL, { rect: selection.rect, viewport: selection.viewport })
+  assert.ok(dom.window.document.querySelector('[data-quote-toolbar]'))
+})

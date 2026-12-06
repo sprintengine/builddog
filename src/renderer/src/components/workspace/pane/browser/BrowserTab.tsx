@@ -202,6 +202,9 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   const [pickMenu, setPickMenu] = useState<{ x: number; y: number } | null>(null)
   // Words selected on the page, as the guest last reported them.
   const [pageSelection, setPageSelection] = useState<BrowserPageSelection | null>(null)
+  // The Quote button waits while the keyboard is somewhere else in the app,
+  // and comes back with the guest's next word about the selection.
+  const [pageBlurred, setPageBlurred] = useState(false)
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 })
   const windowZoom = useSyncExternalStore(subscribeToWindowZoom, readWindowZoom)
   // The URL the guest starts on. Read once: a later change to the tab record
@@ -569,14 +572,21 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
       } else if (message.channel === BROWSER_SELECTION_CHANNEL) {
         // The page's word too: re-typed and capped before it is offered.
         setPageSelection(normalizePageSelection(message.args[0]))
+        setPageBlurred(false)
       } else if (message.channel === BROWSER_SELECTION_MOVED_CHANNEL) {
         // A scroll moved the words: the same selection, somewhere else.
         const place = normalizeSelectionPlace(message.args[0])
         if (place) setPageSelection((current) => (current ? { ...current, ...place } : current))
+        setPageBlurred(false)
       }
     }
+    const onBlur = () => setPageBlurred(true)
     element.addEventListener('ipc-message', onMessage)
-    return () => element.removeEventListener('ipc-message', onMessage)
+    element.addEventListener('blur', onBlur)
+    return () => {
+      element.removeEventListener('ipc-message', onMessage)
+      element.removeEventListener('blur', onBlur)
+    }
   }, [handlePicked, config])
 
   // A click into the page closes whatever menu is open, as a click anywhere
@@ -674,9 +684,11 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // The device frame waits while the tab floats, and comes back when it docks.
   const framed = !miniature && viewport.mode !== 'fill'
   // The Quote button beside words selected on the page, while they are in
-  // view on a page the person can see and the picker is not up.
+  // view on a page the person can see, the page has the keyboard, and the
+  // picker is not up.
   const selectionAnchor =
     pageSelection &&
+    !pageBlurred &&
     active &&
     !miniature &&
     !picking &&
