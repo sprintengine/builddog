@@ -219,10 +219,10 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       )
       return
     }
-    // The Claude-family CLIs read this app's skills from the directories the
-    // launch passes them, so the workspace copy for that harness is dropped —
-    // the other CLIs still read theirs from the repository until each gets a
-    // launch-scoped path of its own.
+    // The Claude-family CLIs get this app's plugin, which is its agent-state
+    // hook and its MCP server, from the directories that the launch passes
+    // them. So the Claude half of the install is skipped for them, and the
+    // other CLIs still get theirs from the workspace.
     //
     // Read BEFORE the memo: an install done under the other arrangement wrote
     // different files, so it has to be redone rather than remembered.
@@ -234,7 +234,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
     // The migration runs BEFORE every early return below. A workspace written
     // to by an older release holds a hook that now fires beside the one the
     // launch registers — twice per event — and that has to come out even when
-    // this build ships no template, or no harness on this machine wants skills.
+    // this build ships no template, or no agent CLI on this machine needs the plugin.
     if (launchPluginsActive) {
       const removed = await removeStudioPluginClaudeRegistration(workspaceRoot, {
         otherAgentStateSpecs: options.listAgentStateSpecs?.() ?? [],
@@ -244,7 +244,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
           level: 'info',
           title: 'Workspace tidied',
           message:
-            'BuildDog now passes its skills and agent-state hook to Claude at launch, so the copies in this workspace were removed.',
+            'BuildDog now passes its agent-state hook and MCP server to Claude at launch, so the older registration in this workspace was removed.',
           details: removed.join(', '),
         })
       }
@@ -258,17 +258,20 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
     const plugin = await pruneStudioPluginSkillCopies(workspaceRoot).catch(() => ({
       removed: [] as string[],
       warnings: [] as string[],
+      excludeFile: null,
     }))
     for (const warning of plugin.warnings) warn('BuildDog skill copy not removed', warning)
     const retired = [
       ...plugin.removed,
       ...((await options.pruneRetiredSkillCopies?.(workspaceRoot).catch(() => [])) ?? []),
+      // The exclude file, when the area skills' lines came out of it.
+      ...(plugin.excludeFile ? [plugin.excludeFile] : []),
     ]
     if (retired.length > 0) {
       options.logDiagnostic?.({
         level: 'info',
         title: 'Workspace tidied',
-        message: 'Skills BuildDog no longer ships were removed from this workspace.',
+        message: 'Skills BuildDog no longer ships, and their git exclude lines, were removed from this workspace.',
         details: retired.join(', '),
       })
     }

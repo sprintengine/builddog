@@ -8,9 +8,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
 import { deriveStudioPluginRow, studioPluginRowMatches } from '../../shared/studio-plugin'
@@ -509,7 +509,54 @@ test('studio-plugin', async () => {
     assert.equal(existsSync(join(otherSource, 'SKILL.md')), true, 'a copy another source installed stays')
     assert.equal(existsSync(join(renamed, 'SKILL.md')), true, 'a marker naming another skill is not this folder')
     assert.equal((await readSkillProvenance(committed))?.sourceId, STUDIO_PLUGIN_SOURCE_ID, 'a committed copy stays')
-    assert.deepEqual(await pruneStudioPluginSkillCopies(workspace), { removed: [], warnings: [] }, 'a second pass')
+    assert.deepEqual(
+      await pruneStudioPluginSkillCopies(workspace),
+      { removed: [], warnings: [], excludeFile: null },
+      'a second pass',
+    )
+    await rm(workspace, { recursive: true, force: true })
+  }
+
+  async function theAreaSkillsExcludeLinesLeaveBuildDogsBlock(): Promise<void> {
+    // The workspace pass kept each area skill it copied in out of git, with a
+    // line in BuildDog's marked block of the shared exclude file. The prune
+    // takes those lines out, keeps the block's other lines, and leaves the
+    // person's own lines alone, even one that names the same folder.
+    const { workspace } = await workspaceAndReporter()
+    execFileSync('git', ['init', '-q'], { cwd: workspace, stdio: 'ignore' })
+    const exclude = join(workspace, '.git', 'info', 'exclude')
+    await mkdir(dirname(exclude), { recursive: true })
+    const before = [
+      '# their own',
+      '/.agents/skills/studio-ship/',
+      '*.log',
+      '# >>> sprintengine worktree excludes',
+      '.mcp.json',
+      '/.agents/skills/studio-ship/',
+      '/.claude/skills/studio-canvas/',
+      '/.opencode/skills/studio-backlog/',
+      '/.agents/skills/their-skill/',
+      '# <<< sprintengine worktree excludes',
+      '',
+    ].join('\n')
+    await writeFile(exclude, before, 'utf8')
+
+    const pruned = await pruneStudioPluginSkillCopies(workspace)
+    assert.equal(pruned.excludeFile, await realpath(exclude))
+    assert.equal(
+      await readFile(exclude, 'utf8'),
+      [
+        '# their own',
+        '/.agents/skills/studio-ship/',
+        '*.log',
+        '# >>> sprintengine worktree excludes',
+        '.mcp.json',
+        '/.agents/skills/their-skill/',
+        '# <<< sprintengine worktree excludes',
+        '',
+      ].join('\n'),
+    )
+    assert.equal((await pruneStudioPluginSkillCopies(workspace)).excludeFile, null, 'a second pass changes nothing')
     await rm(workspace, { recursive: true, force: true })
   }
 
@@ -535,7 +582,7 @@ test('studio-plugin', async () => {
     await mkdir(join(workspace, SKILL_HARNESS_DIR.agents), { recursive: true })
     await symlink(join(outside, 'shared-skills'), join(workspace, SKILL_HARNESS_DIR.agents, 'skills'))
 
-    assert.deepEqual(await pruneStudioPluginSkillCopies(workspace), { removed: [], warnings: [] })
+    assert.deepEqual(await pruneStudioPluginSkillCopies(workspace), { removed: [], warnings: [], excludeFile: null })
     assert.equal(existsSync(join(dotfiles, 'SKILL.md')), true, 'a linked .claude is not followed')
     assert.equal(existsSync(join(shared, 'SKILL.md')), true, 'a linked skills folder is not followed')
     await rm(workspace, { recursive: true, force: true })
@@ -771,6 +818,7 @@ test('studio-plugin', async () => {
     await aWorkspaceThatVanishedIsRefusedByName()
     await everySkillCopyThePluginWroteIsPruned()
     await aSkillsFolderReachedThroughALinkIsNotPruned()
+    await theAreaSkillsExcludeLinesLeaveBuildDogsBlock()
     await aLaunchInjectedWorkspaceKeepsItsClaudeFilesClean()
     await nativeEnablementIsOffAndSaysSo()
     await proseThatNamesATokenSurvivesVerbatim()

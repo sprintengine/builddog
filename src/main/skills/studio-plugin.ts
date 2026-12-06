@@ -54,6 +54,7 @@ import { dirname, join, resolve } from 'node:path'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { buildLauncherMcpServer, usableLocalLauncherRef, type StudioLauncherRef } from '../integrations/launcher'
 import { hostIdForPath, integrationLedger, recordIntegrationWrite } from '../integrations/ledger'
+import { forgetWorktreeExcludeEntries } from '../integrations/worktree-exclude'
 
 import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
@@ -748,11 +749,11 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
  */
 export async function pruneStudioPluginSkillCopies(
   workspaceRoot: string,
-): Promise<{ removed: string[]; warnings: string[] }> {
+): Promise<{ removed: string[]; warnings: string[]; excludeFile: string | null }> {
   const root = workspaceRoot.trim()
   const warnings: string[] = []
   const removed: string[] = []
-  if (root === '') return { removed, warnings }
+  if (root === '') return { removed, warnings, excludeFile: null }
   for (const harnessDir of new Set(Object.values(SKILL_HARNESS_DIR))) {
     const skillsRoot = join(root, harnessDir, 'skills')
     // A skills folder that is reached through a link, such as a `.claude`
@@ -782,8 +783,34 @@ export async function pruneStudioPluginSkillCopies(
       ?.forgetWhere((entry) => entry.kind === 'skill-copy' && gone.has(entry.path))
       .catch(() => undefined)
   }
-  return { removed, warnings }
+  // The pass that copied an area skill in also kept it out of git, with a
+  // line in BuildDog's marked block of the exclude file. Those lines go too,
+  // and nothing outside that block is touched.
+  const excludeFile = await forgetWorktreeExcludeEntries(root, RETIRED_AREA_SKILL_EXCLUDE_ENTRIES).catch(
+    (error: unknown) => {
+      warnings.push(`The git exclude lines for the retired skills could not be removed: ${describe(error)}`)
+      return null
+    },
+  )
+  return { removed, warnings, excludeFile }
 }
+
+/** The eight area skills that the plugin shipped until 2026-12-06. */
+const RETIRED_AREA_SKILL_IDS = [
+  'studio-backlog',
+  'studio-canvas',
+  'studio-design-system',
+  'studio-diff-tours',
+  'studio-extensions',
+  'studio-scheduled-agents',
+  'studio-ship',
+  'studio-workspaces',
+] as const
+
+/** The exclude lines that the workspace pass wrote for them, one per harness folder. */
+const RETIRED_AREA_SKILL_EXCLUDE_ENTRIES: readonly string[] = [...new Set(Object.values(SKILL_HARNESS_DIR))].flatMap(
+  (harnessDir) => RETIRED_AREA_SKILL_IDS.map((skillId) => `/${harnessDir}/skills/${skillId}/`),
+)
 
 /**
  * Whether git tracks anything under `name` in `cwd`. Fails closed, like the
