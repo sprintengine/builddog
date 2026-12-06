@@ -1013,6 +1013,11 @@ export const en = {
         openInPanel: 'Open in panel',
         agentsWord: (count: number) => (count === 1 ? 'agent' : 'agents'),
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        // Said after a pill's name while its state needs the person, which its colour says too.
+        agentsWaiting: (count: number) => `${count} waiting on you`,
+        workflowAgentsFailed: (count: number) => (count === 1 ? '1 agent failed' : `${count} agents failed`),
+        scheduledNotSent: (count: number) => (count === 1 ? '1 did not send' : `${count} did not send`),
+        needsYou: (name: string, why: string) => `${name}, ${why}`,
         tasks: 'Tasks',
         tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
         ofDone: (completed: number, total: number) => `${completed} of ${total} done`,
@@ -1131,6 +1136,9 @@ export const en = {
         pillTip: (names: readonly string[]) => (names.length ? `Connected: ${names.join(', ')}` : 'None connected'),
         // Before any server's state is known (and always for an agent that never says): the servers by name.
         pillServers: (total: number) => `MCP, ${total === 1 ? '1 server' : `${total} servers`}`,
+        // Said after the button's name or tooltip while a server failed or waits on a sign-in.
+        withNeedsAction: (said: string, count: number) =>
+          `${said}, ${count === 1 ? '1 needs attention' : `${count} need attention`}`,
         serversTip: (names: readonly string[]) => names.join(', '),
         search: 'Search servers and tools',
         addServer: 'Add a server',
@@ -2923,6 +2931,8 @@ export const en = {
         rowLabel: 'What this chat has going on',
         hide: 'Hide agent activity',
         showPills: 'See agent activity',
+        mcpNeedsAttention: (count: number) =>
+          count === 1 ? '1 MCP server needs attention' : `${count} MCP servers need attention`,
         agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
         working: 'Working',
         waitingOnYou: 'Waiting on you',
