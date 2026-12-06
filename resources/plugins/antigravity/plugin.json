@@ -10,12 +10,19 @@
   "$comment": "Written from Antigravity's documentation (antigravity.google/docs: getting-started, cli/reference, cli/headless, ide/extensions/acp, hooks, rules, skills) on 2026-12-06, without an installed or signed-in `agy` to check it against. Every flag below is one the CLI reference lists; what each does end to end is not verified.",
   "permissionPresets": {
     "acceptEdits": {
-      "$comment": "`--mode accept-edits` is one of the execution modes the CLI reference lists for `--mode` (accept-edits, auto, plan). At the Auto level, as Claude Code's and Grok's Accept edits are. Its `auto` mode is not offered: the docs say it needs the terminal sandbox, and what it runs without one is not documented.",
+      "$comment": "`--mode accept-edits` is one of the execution modes the CLI reference lists for `--mode` (accept-edits, auto, plan). At the Auto level, as Claude Code's and Grok's Accept edits are.",
       "label": "Accept edits",
       "summary": "Edits go through; commands ask.",
       "description": "Antigravity’s accept-edits mode: file edits go through without asking, and commands ask first.",
       "level": "auto",
       "args": ["--mode", "accept-edits"]
+    },
+    "auto": {
+      "$comment": "`--mode auto`, from the same list. The modes page says that since 1.5.7 Antigravity starts in auto wherever auto is available, and that `--mode auto` runs in its default mode instead when there is no terminal sandbox or the account does not offer auto. The flag is still passed, so that a person's own setting for the startup mode cannot put this preset in a looser one. The docs list no `--mode default`, so Manual is not offered.",
+      "label": "Auto",
+      "summary": "Antigravity decides what needs asking.",
+      "description": "Antigravity’s own auto mode: it decides which tool calls need your approval. Without its terminal sandbox, or on an account that does not offer auto, it runs in its default mode instead.",
+      "args": ["--mode", "auto"]
     },
     "plan": {
       "$comment": "`--mode plan`, from the same list. At the Manual level, since nothing it does needs asking about.",
