@@ -25,9 +25,21 @@ function fitClone() {
   const w = clone.clientWidth
   const h = clone.clientHeight
   const narrow = innerWidth < 960
-  const wide = innerWidth >= 1500 && phone
   const s = narrow ? Math.min(1, (w - 32) / 700) : 1
   const left = narrow ? 16 : 50
+
+  // The phone stands at the card's bottom right, over the window's lower
+  // right corner, and never over the chat, where the chart plays. It shows
+  // only where the card has room for it to the right of the chat column (the
+  // rail, the chat list and the chat take 700px), and shrinks a little before
+  // it gives up its place.
+  let ph = 0
+  if (phone && !narrow && innerWidth >= 1500) {
+    const room = w - 24 - (left + 700 * s + 16)
+    ph = Math.min(h * 0.6, 560, (room * 844) / 390)
+    if (ph < Math.min(h * 0.48, 460)) ph = 0
+  }
+  const wide = ph > 0
   const top = narrow ? 20 : 56
   const dockH = dock ? 64 * s + (narrow ? 10 : 14) : 0
   const bottom = (dock ? dockH + 14 : 56) * (narrow ? 0.7 : 1)
@@ -47,12 +59,11 @@ function fitClone() {
     clone.style.setProperty('--cover', `${height - 4 - dTop}px`)
   }
 
-  // From 1500px up the phone stands at the bottom right, and the dock moves
-  // to the middle of the space to its left so that the phone doesn't cover it.
+  // The dock moves to the middle of the space left of the phone, so that the
+  // phone doesn't cover it.
   if (phone) phone.hidden = !wide
   let dockRoom = w
   if (wide) {
-    const ph = Math.min(h * 0.6, 560)
     const pw = 390 * (ph / 844)
     phone.style.transform = `translate(${w - 24 - pw}px, ${h - 24 - ph}px) scale(${ph / 844})`
     dockRoom = w - 24 - pw

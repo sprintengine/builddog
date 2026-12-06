@@ -14,8 +14,10 @@ it.
     light theme, on a small desktop. The window is drawn at the app's own
     size and runs off the card's right edge, and only on phone-sized screens
     is it drawn smaller. It plays a chat and then a terminal, with the dev
-    server's tests in a second window in front. From 1500px up, a phone in
-    the app's dark theme mirrors each scene. `app-clone.js` writes the
+    server's tests in a second window in front. The page grows with the
+    screen up to 2400px, so a bigger screen shows more of the window. Where
+    the card has room beside the chat, a phone in the app's dark theme
+    mirrors each scene. `app-clone.js` writes the
     window, the scene files write what plays in it, `app-clone-desktop.js`
     writes the dock, and `app-clone-play.js` places everything on the card
     and runs the loop. The CSS is split the same way.

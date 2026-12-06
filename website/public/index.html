@@ -15,8 +15,14 @@
 <link rel="stylesheet" href="app-clone-phone.css" />
 <link rel="stylesheet" href="app-clone-desktop.css" />
 <style>
-  .home { max-width: 1440px; margin: 0 auto; padding: var(--gap) 64px 0; }
-  .stage { display: grid; grid-template-columns: 1fr 1.2fr; gap: var(--gap); height: calc(100vh - var(--gap) - 76px); min-height: 640px; max-height: 920px; }
+  /* The page grows with the screen. The left card stops at a width that suits
+     its words, and the right card takes the rest, so a bigger screen shows
+     more of the app's window. Past 2400px there is nothing more to show. */
+  .home { max-width: 2400px; margin: 0 auto; padding: var(--gap) 64px 0; }
+  .stage { display: grid; grid-template-columns: 41vw minmax(0, 1fr); gap: var(--gap); height: calc(100vh - var(--gap) - 76px); min-height: 640px; max-height: 1180px; }
+  /* From 1500px up the left card stops growing early, so that the right card
+     has room for the phone beside the chat. */
+  @media (min-width: 1500px) { .stage { grid-template-columns: clamp(440px, 29vw, 620px) minmax(0, 1fr); } }
   .stage .card { padding: 40px; display: flex; flex-direction: column; }
   .stage .middle { flex: 1; display: flex; flex-direction: column; justify-content: center; }
   .stage .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
