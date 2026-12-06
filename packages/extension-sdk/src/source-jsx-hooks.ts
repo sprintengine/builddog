@@ -20,25 +20,24 @@ import * as nodeModule from 'node:module'
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import {
-  COMPONENTS_MODULE,
-  formatSourceProblem,
-  transpileExtensionSource,
-  type SourceProblem,
-} from './source-modules.js'
+import { EXTENSION_SDK_PACKAGES, IMPORTS_COMPONENTS_PATTERN } from './sdk-package.js'
+import { formatSourceProblem, transpileExtensionSource, type SourceProblem } from './source-modules.js'
 
 const JSX_EXTENSIONS = new Set(['.tsx', '.jsx'])
 const JSX_FOR_OUTPUT: Record<string, string[]> = { '.js': ['.tsx', '.jsx'] }
 // This SDK's own copies, beside this file in dist/.
 const HERE = dirname(fileURLToPath(import.meta.url))
-const OWN: Record<string, string> = {
-  [COMPONENTS_MODULE]: join(HERE, 'components', 'index.js'),
-  [`${COMPONENTS_MODULE}/jsx-runtime`]: join(HERE, 'components', 'index.js'),
-  [`${COMPONENTS_MODULE}/jsx-dev-runtime`]: join(HERE, 'components', 'index.js'),
-  '@sprintengine/extension-sdk/testing': join(HERE, 'testing.js'),
-}
+// Under each name the SDK is imported by (sdk-package.ts).
+const OWN: Record<string, string> = Object.fromEntries(
+  EXTENSION_SDK_PACKAGES.flatMap((name) => [
+    [`${name}/components`, join(HERE, 'components', 'index.js')],
+    [`${name}/components/jsx-runtime`, join(HERE, 'components', 'index.js')],
+    [`${name}/components/jsx-dev-runtime`, join(HERE, 'components', 'index.js')],
+    [`${name}/testing`, join(HERE, 'testing.js')],
+  ]),
+)
 // A static import of the components module, its JSX runtime included.
-const IMPORTS_COMPONENTS = /\bfrom\s*['"]@sprintengine\/extension-sdk\/components(?:\/[\w-]+)?['"]/u
+const IMPORTS_COMPONENTS = new RegExp(IMPORTS_COMPONENTS_PATTERN, 'u')
 
 function isFile(path: string): boolean {
   try {

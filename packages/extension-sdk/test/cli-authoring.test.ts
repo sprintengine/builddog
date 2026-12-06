@@ -314,6 +314,36 @@ test('test mounts a components panel from its .tsx with the SDK’s own runtime,
   assert.deepEqual(passing.answer.result?.files, ['panel.test.tsx'])
 })
 
+test('check and test load a components panel that imports the SDK under its BuildDog name or its old one', () => {
+  for (const [name, id] of [
+    ['@builddog/extension-sdk', 'cli-names-new'],
+    ['@sprintengine/extension-sdk', 'cli-names-old'],
+  ] as const) {
+    const panel = PANEL.replace(/'@[a-z]+\/extension-sdk\/components'/u, `'${name}/components'`)
+    const dir = componentsExtension(id, { 'src/panel.tsx': panel })
+    const checked = run(['check', dir])
+    assert.equal(checked.status, 0, `${name}: ${JSON.stringify(checked.answer)}`)
+    writeFileSync(
+      join(dir, 'panel.test.tsx'),
+      [
+        "import { test } from 'node:test'",
+        "import assert from 'node:assert/strict'",
+        `import { mountPanel } from '${name}/testing'`,
+        "import * as panel from './src/panel'",
+        "test('counts', async () => {",
+        `  const view = await mountPanel(panel, { manifest: { id: '${id}', permissions: [] } })`,
+        "  await view.press({ role: 'button', text: 'Add' })",
+        "  assert.ok(view.find({ text: '1 clicks' }))",
+        '  await view.unmount()',
+        '})',
+        '',
+      ].join('\n'),
+    )
+    const tested = run(['test', dir])
+    assert.equal(tested.status, 0, `${name}: ${tested.stderr}`)
+  }
+}, 60_000)
+
 test('test runs the project’s tests as written and exits with the runner’s code', () => {
   const dir = extension('cli-tests', GOOD)
   writeFileSync(

@@ -423,12 +423,19 @@ async function runHooks(hooks: readonly Hook[], label: string): Promise<void> {
   }
 }
 
+// The names a worker imports the SDK by: its own, and the one it had before
+// BuildDog, which extensions written then still import. Both reach the copy
+// the app lends. The SDK lists the same two (sdk-package.ts), but this entry
+// bundles nothing but Node's own modules and the loader, so it names them here.
+const LENT_SDK_PACKAGES = ['@builddog/extension-sdk', '@sprintengine/extension-sdk'] as const
+
 async function activate(start: WorkerInitMessage): Promise<void> {
   try {
     // Its TypeScript loads as written, types stripped in place (source-hooks.ts).
+    const sdkRoot = start.sdkRoot
     installTypeScriptHooks(
       start.root,
-      start.sdkRoot ? { fallbackPackages: { '@sprintengine/extension-sdk': start.sdkRoot } } : {},
+      sdkRoot ? { fallbackPackages: Object.fromEntries(LENT_SDK_PACKAGES.map((name) => [name, sdkRoot])) } : {},
     )
     const entry = createRequire(start.entryPath)(start.entryPath) as Record<string, unknown>
     await resolveActivate(entry)(createStudio(start))

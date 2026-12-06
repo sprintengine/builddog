@@ -34,6 +34,7 @@ import {
 } from './extension-manifest.js'
 import { surfaceHostCallIssues, workerHostCallIssues } from './host-calls.js'
 import { computeModuleFileDigestsSync, isDevelopmentSkippedPath } from './module-files.js'
+import { IMPORTS_COMPONENTS_PATTERN } from './sdk-package.js'
 import { extensionContentFingerprint } from './signing.js'
 import { COMPONENTS_MODULE, buildSurfaceModules, formatSourceProblem } from './source-modules.js'
 import { skillFolderIssues } from './skill-folders.js'
@@ -408,7 +409,7 @@ const SOURCE = /\\.(?:ts|tsx|mts|jsx)$/
 // A components panel's files compile their JSX for its module, as Studio compiles them: every
 // file of a components panel's module graph, and any other that imports the module itself.
 const COMPONENT_FILES = new Set(${JSON.stringify(named)})
-const COMPONENTS = /\\bfrom\\s*['"]@sprintengine\\/extension-sdk\\/components(?:\\/[\\w-]+)?['"]/
+const COMPONENTS = new RegExp(${JSON.stringify(IMPORTS_COMPONENTS_PATTERN)})
 // The components module and the testing kit are this SDK's own, so a panel and its test share one runtime.
 const OWN = ${JSON.stringify(aliases)}
 export default {
