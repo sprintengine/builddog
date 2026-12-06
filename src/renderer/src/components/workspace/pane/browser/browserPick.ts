@@ -9,6 +9,8 @@ import {
   BROWSER_QUOTE_TURN,
   QUOTE_ELEMENT_ATTRIBUTES_CHARS,
   QUOTE_ELEMENT_HTML_CHARS,
+  defangQuoteSyntax,
+  normaliseLineBreaks,
 } from '../../../../../../shared/chat-quotes'
 import type { SelectionAnchor, SelectionCitation } from '../../../panels/agentChat/quoteSelection'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
@@ -60,12 +62,19 @@ export function buildBrowserElementBlock(picked: BrowserPickedElement, screensho
 // still call it a tag — any case, space before the name or the slash.
 const BLOCK_TAG = /<(?=\s*\/?\s*(?:html|styles|browser_element)\b)/gi
 
+// The block can also be pasted into a chat's composer, which reads a quote's
+// address or a `[quote N]` label as one of the person's own quotes, so those
+// are taken apart in everything that the page wrote, and every kind of line
+// break is a plain one.
 function withoutBlockTags(value: string): string {
-  return value.replace(BLOCK_TAG, '&lt;')
+  return normaliseLineBreaks(defangQuoteSyntax(value)).replace(BLOCK_TAG, '&lt;')
 }
 
 function escapeAttribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, ' ')
+  return normaliseLineBreaks(defangQuoteSyntax(value))
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/\n/g, ' ')
 }
 
 // The page controls what the guest preload reports (it owns the DOM the

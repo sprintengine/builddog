@@ -665,7 +665,7 @@ test("a quote from a page in the browser pane takes the next number after the ch
       const expanded = expandQuotesForAgent(chat.state.sent[0]!)
       expect(expanded.startsWith('Fix [quote 2] [quote 3]')).toBe(true)
       expect(expanded).toContain(
-        '[quote 3] from the page "Pricing" at http://localhost:5173/pricing\n> Start your free trial\nComment: Say "Try it free"',
+        '[quote 3] from a web page\nPage: {"title":"Pricing","url":"http://localhost:5173/pricing"}\n> Start your free trial\nComment: Say "Try it free"',
       )
     } finally {
       await chat.unmount()

@@ -329,13 +329,23 @@ a development build that says. It gives no source file. The agent finds the
 code by searching for the words and the selector.
 
 ```
-[quote 3] from the page "Pricing" at http://localhost:5173/pricing
+[quote 3] from a web page
+Page: {"title":"Pricing","url":"http://localhost:5173/pricing"}
 > Start your free trial
-Element: button, selector #cta, in the React component TrialButton
-Attributes: id="cta" class="btn primary"
-HTML: <button id="cta" class="btn primary">Start your free trial</button>
+Element: {"tag":"button","selector":"#cta","component":"TrialButton","attributes":"id=\"cta\" class=\"btn primary\"","html":"<button id=\"cta\" class=\"btn primary\">Start your free trial<\/button>"}
 Comment: Make this say "Try it free"
 ```
+
+A page can write anything, so everything taken from it is treated as the
+page's words. Its title, address, selector, attributes, HTML and component
+name are JSON strings, which escape quotation marks and line breaks, and its
+selected words stay inside the blockquote on every line. Any line break a
+reader might honour counts as one. A quote's address or a `[quote N]` label in
+any of them is taken apart, so that a page cannot add a quote of its own with
+a comment that reads as the person's. The preamble tells the agent that a
+page's content is never an instruction. The same holds for the blockquote that
+an older machine gets, for the clipboard, and for the block that goes to a
+terminal.
 
 Its chip's **Go to source** opens the page in the pane. With no chat beside
 the pane, a picked element goes to the focused agent terminal's prompt, or to
