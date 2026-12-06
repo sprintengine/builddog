@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Removed (the area skills)
+
+- `areaSkills.get`, `areaSkills.setEnabled`, `areaSkills.dismiss` and the
+  push `areaSkills.changed`, with `StudioAreaSkillId`, `StudioAreaSkillChoices`
+  and `STUDIO_AGENT_SETUP_TOPICS`, which held only that push. BuildDog no
+  longer ships the area skills they switched. The `agent-setup` capability
+  stays for the methods that remain. A Studio answers the methods
+  `unknown_method` and the push's subscription `unknown_topic`; an older
+  client that asks loses only its list of switches.
+
 ### Added (agent instructions sync)
 
 - Capability `agent-sync` and the `agentSync.*` methods: `agentSync.versions`

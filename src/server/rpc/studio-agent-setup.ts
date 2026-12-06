@@ -13,7 +13,7 @@ import { copy } from '../../shared/copy'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to `knowledge.resolveRoot`, `mcp.sync`,
-// `agentConfig.*`, `builtinSkills.*` and `areaSkills.*`: each method's domain
+// `agentConfig.*` and `builtinSkills.*`: each method's domain
 // call, once the router has held the grant to the method's scope. The rule of
 // their own: a workspace folder a client that is not an owner names must be
 // one Studio knows (as a file's; the wire calls it `workspaceFolder`, never a
@@ -125,11 +125,6 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
       about('builtinSkills.status', workspaceFolder, asking, 'read', (domain) =>
         domain.builtinSkillStatus(workspaceFolder, skillId),
       ),
-    'areaSkills.get': () => (setup ? ok(setup.areaSkills()) : unserved('areaSkills.get')),
-    'areaSkills.setEnabled': async ({ skillId, enabled }) =>
-      setup ? ok(await setup.setAreaSkillEnabled(skillId, enabled)) : unserved('areaSkills.setEnabled'),
-    'areaSkills.dismiss': async ({ skillId }) =>
-      setup ? ok(await setup.dismissAreaSkill(skillId)) : unserved('areaSkills.dismiss'),
     'knowledgeBase.get': ({ folder }, asking) =>
       knowledge('knowledgeBase.get', folder, asking, (bases) => bases.get(folder)),
     'knowledgeBase.set': async ({ commandId: _commandId, folder, choice }, asking) => {

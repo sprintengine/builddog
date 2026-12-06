@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { STUDIO_AGENT_SETUP_METHODS } from '../src/agent-setup'
-import { STUDIO_METHOD_ACCESS, parseStudioMethodParams } from '../src/methods'
+import { STUDIO_METHOD_ACCESS, STUDIO_TOPICS, parseStudioMethodParams } from '../src/methods'
 
 // What a Studio's agents are set up with, as a Studio reads the params: what
 // is kept, what is dropped, and what is refused before a domain is asked.
@@ -51,21 +51,23 @@ test('an MCP sync keeps its own members; an area skill is one Studio ships', () 
     { commandId: 'c', workspaceRoot: '/a', settings, write: true },
   )
   assert.ok(refused(parseStudioMethodParams('mcp.sync', { commandId: 'c', workspaceRoot: '/a', settings: [] })))
-  assert.ok(
-    refused(parseStudioMethodParams('areaSkills.setEnabled', { commandId: 'c', skillId: 'rm-rf', enabled: true })),
-  )
   assert.deepEqual(ok(parseStudioMethodParams('agentConfig.detect', { sources: ['codex', 'other'] })), {
     sources: ['codex'],
   })
 })
 
-test('reading is files:read or providers:read; switching an area skill settings:write; writing what CLIs run, or listing the GitHub account’s repositories, an owner’s', () => {
+test('reading is files:read or providers:read; writing what CLIs run, or listing the GitHub account’s repositories, an owner’s', () => {
   assert.deepEqual(STUDIO_METHOD_ACCESS['knowledge.resolveRoot'], { permissions: ['filesystem:read'] })
   assert.deepEqual(STUDIO_METHOD_ACCESS['builtinSkills.list'], { permissions: ['providers:read'] })
-  assert.deepEqual(STUDIO_METHOD_ACCESS['areaSkills.setEnabled'], { permissions: ['settings:write'] })
   const owners = Object.keys(STUDIO_AGENT_SETUP_METHODS).filter((method) => {
     const access = STUDIO_METHOD_ACCESS[method as keyof typeof STUDIO_METHOD_ACCESS]
     return 'permissions' in access && access.owner !== undefined
   })
   assert.deepEqual(owners.sort(), ['agentConfig.adopt', 'knowledgeBase.repositories', 'mcp.sync'])
+})
+
+test('the area skills are no longer on the wire', () => {
+  for (const method of ['areaSkills.get', 'areaSkills.setEnabled', 'areaSkills.dismiss'])
+    assert.equal(method in STUDIO_METHOD_ACCESS, false, method)
+  assert.equal('areaSkills.changed' in STUDIO_TOPICS, false)
 })

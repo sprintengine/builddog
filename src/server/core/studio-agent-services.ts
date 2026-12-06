@@ -120,7 +120,6 @@ export function createStudioAgents(
       mcp: services.mcpConfig,
       agentConfig: services.agentConfigImport,
       builtinSkills: services.builtinSkills,
-      areaSkills: services.areaSkills,
     }),
     skills: createStudioAgentSkills(platform, { ...deps.skills, mcpConfig: services.mcpConfig }),
     stop() {

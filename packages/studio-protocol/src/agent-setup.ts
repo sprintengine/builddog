@@ -5,7 +5,6 @@ import {
   type StudioMethodTable,
   type StudioParamsRefusal,
   type StudioParsed,
-  type StudioTopicTable,
 } from './contract.js'
 import type { McpClientTarget, McpSettings, McpTransport } from './agents.js'
 import {
@@ -18,15 +17,16 @@ import {
 // knowledge folder, the one an agent is told about at launch
 // (`knowledge.resolveRoot`), the MCP servers written into each CLI's config
 // (`mcp.sync`), configuration adopted from a CLI already on the machine
-// (`agentConfig.*`), and the skills Studio ships (`builtinSkills.*`,
-// `areaSkills.*`). Offered as `agent-setup` where the Studio holds these
-// services (a desktop, in process).
+// (`agentConfig.*`), and the skills Studio ships (`builtinSkills.*`). Offered
+// as `agent-setup` where the Studio holds these services (a desktop, in
+// process). The area skills' `areaSkills.*` methods and their
+// `areaSkills.changed` stream were removed on 2026-12-06 with the skills
+// themselves: a Studio answers them `unknown_method` and `unknown_topic`.
 //
 // Grants. Resolving a project's knowledge folder and what a skill would
 // install is `files:read`, about a folder a client that is not an owner may
 // name only inside the ones Studio knows; a folder on an SSH machine is
-// refused in words for now. What can run is `providers:read`. Switching
-// Studio's own area skills is `settings:write`. What writes the programs and
+// refused in words for now. What can run is `providers:read`. What writes the programs and
 // hooks the agent CLIs run on this machine (an MCP sync, an adopted
 // configuration) is an owner's.
 //
@@ -331,23 +331,6 @@ export type BuiltinSkillStatus =
     }
   | { ok: false; status: 'unknown-skill' | 'missing-workspace' | 'missing-source'; skillId: string; message: string }
 
-export type StudioAreaSkillId =
-  | 'studio-backlog'
-  | 'studio-design-system'
-  | 'studio-canvas'
-  | 'studio-scheduled-agents'
-  | 'studio-diff-tours'
-  | 'studio-workspaces'
-  | 'studio-extensions'
-  | 'studio-ship'
-
-/** What the person has decided, per skill. Absent from both lists: never asked. */
-export type StudioAreaSkillChoices = {
-  enabled: StudioAreaSkillId[]
-  /** Suggestions the person turned down; a dismissed skill is still a switch in Settings. */
-  dismissed: StudioAreaSkillId[]
-}
-
 // ── Methods ─────────────────────────────────────────────────────────────────
 
 type Commanded<T> = { commandId: string } & T
@@ -373,13 +356,6 @@ export type StudioAgentSetupMethodMap = {
     result: BuiltinSkillStatus
     errors: 'not_found'
   }
-  'areaSkills.get': { params: Record<string, never>; result: StudioAreaSkillChoices }
-  'areaSkills.setEnabled': {
-    params: Commanded<{ skillId: StudioAreaSkillId; enabled: boolean }>
-    result: StudioAreaSkillChoices
-  }
-  /** A surface's suggestion turned down; the skill stays a switch in Settings. */
-  'areaSkills.dismiss': { params: Commanded<{ skillId: StudioAreaSkillId }>; result: StudioAreaSkillChoices }
   /**
    * The knowledge base of the project a folder there belongs to (a chat's
    * folder, a worktree's, or a project's own), with what it may be set to.
@@ -434,27 +410,12 @@ export type StudioAgentSetupMethodMap = {
 
 export type StudioAgentSetupMethod = keyof StudioAgentSetupMethodMap
 
-export type StudioAgentSetupTopicMap = {
-  /** The person's area-skill choices, after each change. */
-  'areaSkills.changed': { params: Record<string, never>; payload: StudioAreaSkillChoices; stream: 'push' }
-}
-
 // ── Validation ──────────────────────────────────────────────────────────────
 
 type Refusal = StudioParamsRefusal
 const refuse = (message: string): Refusal => studioParamsRefused(message)
 
 const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-const STUDIO_AREA_SKILL_IDS: readonly StudioAreaSkillId[] = [
-  'studio-backlog',
-  'studio-design-system',
-  'studio-canvas',
-  'studio-scheduled-agents',
-  'studio-diff-tours',
-  'studio-workspaces',
-  'studio-extensions',
-  'studio-ship',
-]
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -498,10 +459,6 @@ function ownersWorkspace(value: Record<string, unknown>): StudioParsed<{ workspa
   return folder(value.workspaceRoot)
     ? studioParams({ workspaceRoot: value.workspaceRoot })
     : refuse('"workspaceRoot" is the workspace\'s folder.')
-}
-
-function areaSkill(value: unknown): value is StudioAreaSkillId {
-  return (STUDIO_AREA_SKILL_IDS as readonly unknown[]).includes(value)
 }
 
 /** The settings a sync writes, read by the Studio's own normalizer: here, only their shape. */
@@ -596,23 +553,6 @@ export const STUDIO_AGENT_SETUP_METHODS: StudioMethodTable<StudioAgentSetupMetho
       return studioParams({ workspaceFolder: value.workspaceFolder as string | null, skillId: value.skillId })
     },
   },
-  'areaSkills.get': { ...held('providers:read'), params: studioNoParams },
-  'areaSkills.setEnabled': {
-    ...held('settings:write', true),
-    params: commanded((value) => {
-      if (!areaSkill(value.skillId)) return refuse('"skillId" names one of BuildDog\'s area skills.')
-      if (typeof value.enabled !== 'boolean') return refuse('"enabled" is true or false.')
-      return studioParams({ skillId: value.skillId, enabled: value.enabled })
-    }),
-  },
-  'areaSkills.dismiss': {
-    ...held('settings:write', true),
-    params: commanded((value) =>
-      areaSkill(value.skillId)
-        ? studioParams({ skillId: value.skillId })
-        : refuse('"skillId" names one of BuildDog\'s area skills.'),
-    ),
-  },
   'knowledgeBase.get': {
     ...knowledge('workspaces:read'),
     params: (value) =>
@@ -653,11 +593,4 @@ export const STUDIO_AGENT_SETUP_METHODS: StudioMethodTable<StudioAgentSetupMetho
       return studioParams({ folder: value.folder, worktree: value.worktree })
     }),
   },
-}
-
-const push = (scope: 'files:read' | 'providers:read') =>
-  ({ scope, capability: STUDIO_AGENT_SETUP_CAPABILITY, push: true, params: studioNoParams }) as const
-
-export const STUDIO_AGENT_SETUP_TOPICS: StudioTopicTable<StudioAgentSetupTopicMap> = {
-  'areaSkills.changed': push('providers:read'),
 }

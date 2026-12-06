@@ -203,9 +203,8 @@ export const STUDIO_AGENT_SETTINGS_CAPABILITY = 'agent-settings' as const
 
 /**
  * What a Studio's agents are set up with beyond their CLIs:
- * `knowledge.resolveRoot`, `mcp.sync`, `agentConfig.*`, `builtinSkills.*` and
- * `areaSkills.*`, with their streams. Offered where the Studio holds those
- * services.
+ * `knowledge.resolveRoot`, `mcp.sync`, `agentConfig.*` and `builtinSkills.*`.
+ * Offered where the Studio holds those services.
  */
 export const STUDIO_AGENT_SETUP_CAPABILITY = 'agent-setup' as const
 
