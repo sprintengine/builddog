@@ -384,6 +384,26 @@ export function startAnotherNewChatDraft(key: string): boolean {
   return kept
 }
 
+/**
+ * Whether New chat keeps the window's draft and begins another, rather than
+ * opening on it: whenever that draft has something in it, wherever New chat
+ * was pressed from (owner, 2026-12-06). A door that is not a draft (making an
+ * extension, editing a scheduled agent) and a New chat that writes into the
+ * draft (a connector's, a forced engine's) open as they always did.
+ */
+export function newChatBeginsAnotherDraft(input: {
+  open: { mode?: string; editingScheduledAgentId?: string | null; editingRemoteScheduledAgent?: unknown } | null
+  connector: unknown
+  forcedSelection: unknown
+  draftHasContent: boolean
+}): boolean {
+  const { open } = input
+  const notADraft =
+    open !== null &&
+    (open.mode === 'extension' || Boolean(open.editingScheduledAgentId) || Boolean(open.editingRemoteScheduledAgent))
+  return !notADraft && !input.connector && !input.forcedSelection && input.draftHasContent
+}
+
 /** Make a kept draft this window's, the one its New chat door opens on. False when it is gone. */
 export function resumeNewChatDraft(key: string, id: string): boolean {
   adopt(key)
