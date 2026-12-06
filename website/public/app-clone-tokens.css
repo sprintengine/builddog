@@ -4,6 +4,11 @@
    on its own and cannot load files from outside website/public. When the
    tokens change there, change them here too. */
 
+/* The clone draws the app in its light theme, and the phone beside it in
+   dark. The dark block below is the app's dark tokens, which the phone wears,
+   and the light block after it is the app's light tokens, which the window
+   wears. Both are copied from design-system/foundations/tokens.css. */
+
 /* The faces carry their own names so that the rest of the page, whose font
    stacks also list Inter and JetBrains Mono, keeps the fonts it had. */
 @font-face { font-family: 'Clone Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/inter-latin-400-normal.woff2') format('woff2'); }
@@ -12,7 +17,7 @@
 @font-face { font-family: 'Clone JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Clone JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2'); }
 
-.ac {
+.ac, .ac[data-mode='light'] .ac-phone {
   --sem-color-bg-app: #040404;
   --sem-color-bg-surface: #080808;
   --sem-color-bg-surface-raised: #0c0c0c;
@@ -97,4 +102,41 @@
   --sem-size-control-sm: 30px;
   --sem-size-control-md: 34px;
   --sem-size-chat-pill: 28px;
+}
+
+/* The app's light tokens. In the light theme the frame, the chat list, the
+   chat and the composer all sit on white, told apart by hairlines. */
+.ac[data-mode='light'] {
+  --sem-color-bg-app: #ffffff;
+  --sem-color-bg-surface: #ffffff;
+  --sem-color-bg-surface-raised: #ffffff;
+  --sem-color-bg-well: rgba(32, 36, 40, 0.05);
+  --sem-color-bg-hover: #f0f0f4;
+  --sem-color-bg-active: #e0e4e8;
+  --sem-color-bg-selected: #d8dce0;
+  --sem-color-text-primary: #1c2024;
+  --sem-color-text-default: #343c44;
+  --sem-color-text-muted: #646c78;
+  --sem-color-text-subtle: #6e7682;
+  --sem-color-text-disabled: #808894;
+  --sem-color-text-on-accent: #ffffff;
+  --sem-color-border-subtle: rgba(32, 36, 40, 0.10);
+  --sem-color-border-default: rgba(32, 36, 40, 0.20);
+  --sem-color-border-strong: rgba(32, 36, 40, 0.30);
+  --sem-color-accent-primary: #2f6a4a;
+  --sem-color-status-good: #467c58;
+  --sem-color-status-warn: #9a6000;
+  --sem-color-status-danger: #a14036;
+  --sem-color-status-good-soft: rgba(70, 124, 88, 0.20);
+  --sem-color-status-warn-soft: rgba(204, 132, 0, 0.20);
+  --sem-color-status-danger-soft: rgba(161, 64, 54, 0.16);
+  --sem-color-chart-1: #077ef0;
+  --sem-color-pill-agents: #2f8a5b;
+  --sem-color-pill-tasks: #2b6cd4;
+  --sem-color-pill-pr: #b5571f;
+  --sem-color-pill-running: #0f7c78;
+  --sem-color-pill-mcp: #4c5fd5;
+  --sem-color-pill-skills: #c23b7e;
+  --sem-shadow-popover: 0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22);
+  --sem-shadow-control-raised: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }

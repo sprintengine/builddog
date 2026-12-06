@@ -113,3 +113,8 @@
 .ac-page .ac-chart { max-width: 720px; }
 .ac-page .ac-line { stroke-dashoffset: 0; transition: none; }
 .ac-page .ac-area, .ac-page .ac-peak { opacity: 1; }
+
+/* In the light theme the chat and the pane are white like the frame, so a
+   hairline draws the workspace card's edge. */
+.ac[data-mode='light'] .ac-work { box-shadow: inset 1px 0 0 var(--sem-color-border-subtle), inset 0 1px 0 var(--sem-color-border-subtle), inset 0 -1px 0 var(--sem-color-border-subtle); }
+.ac[data-mode='light'] .ac-aside { border-top: 1px solid var(--sem-color-border-subtle); border-bottom: 1px solid var(--sem-color-border-subtle); }
