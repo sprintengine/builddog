@@ -110,7 +110,12 @@ export type SurfaceViewer = {
 export type SurfacePanelServer = {
   /** The panel's id in extension.json. */
   readonly id: string
-  /** A viewer subscribes: it is sent the surface (`createSurface`, then its layout). Rejects with a sentence. */
+  /**
+   * A viewer subscribes: it is sent the surface (`createSurface`, then its
+   * layout). Rejects with a sentence. An unsubscribe while the model loads
+   * cancels it, and a viewer counts as subscribed only once its snapshot was
+   * sent.
+   */
   subscribe(viewer: SurfaceViewer): Promise<void>
   /** `openPanel` named a panel that this viewer already shows: its view model starts again from `args`. */
   reopen(viewerId: string, args: JsonValue | undefined): Promise<void>
@@ -339,6 +344,8 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   let components: readonly SurfaceComponent[] = compileLayout(definition.layout).components
   const rooms = new Map<string, Room>()
   const viewers = new Map<string, Viewer>()
+  /** The viewers whose subscribe waits on the model's load. An unsubscribe meanwhile cancels it. */
+  const joining = new Map<string, { cancelled: boolean }>()
   const busy = new Set<Promise<unknown>>()
   const track = <T>(promise: Promise<T>): Promise<T> => {
     busy.add(promise)
@@ -723,9 +730,17 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   const server: SurfacePanelServer = {
     id: panelId,
     async subscribe(info) {
-      if (viewers.has(info.id)) throw new Error(`The viewer "${info.id}" already views panel "${panelId}".`)
+      if (viewers.has(info.id) || joining.has(info.id))
+        throw new Error(`The viewer "${info.id}" already views panel "${panelId}".`)
       const room = roomFor(info.workspaceId)
-      await track(loadRoom(room))
+      const ticket = { cancelled: false }
+      joining.set(info.id, ticket)
+      try {
+        await track(loadRoom(room))
+      } finally {
+        if (joining.get(info.id) === ticket) joining.delete(info.id)
+      }
+      if (ticket.cancelled) return
       // What changed before this viewer came goes out to the others first, so that it starts from the same model.
       if (room.viewers.size > 0) flush(room)
       else room.sent = room.current
@@ -746,9 +761,10 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         queue: Promise.resolve(),
         gone: false,
       }
+      // A viewer whose snapshot did not go out is not one: the error goes to the host, which never sees it subscribed.
+      for (const each of snapshot(room, viewer)) info.send(each)
       viewers.set(info.id, viewer)
       room.viewers.set(info.id, viewer)
-      for (const each of snapshot(room, viewer)) info.send(each)
     },
     async reopen(viewerId, args) {
       const viewer = viewers.get(viewerId)
@@ -769,6 +785,11 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       return track(next)
     },
     unsubscribe(viewerId) {
+      const ticket = joining.get(viewerId)
+      if (ticket) {
+        ticket.cancelled = true
+        joining.delete(viewerId)
+      }
       const viewer = viewers.get(viewerId)
       if (viewer) drop(viewer)
     },

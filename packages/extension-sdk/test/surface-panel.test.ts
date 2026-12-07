@@ -509,6 +509,35 @@ test('a whole write of the view first removes each key that the worker held and 
   assert.equal(last[1]![0], '/view')
 })
 
+test('a subscribe that is cancelled, doubled or cannot send its snapshot leaves no viewer behind', async () => {
+  let finish!: () => void
+  const panel = definePanel<Model>({
+    id: 'tasks',
+    layout,
+    load: () => new Promise<Model>((resolve) => (finish = () => resolve({ title: 'T', tasks: [] }))),
+  })
+  const one = viewer('v1')
+  const joining = panel.server.subscribe(one.info)
+  // A second subscribe with the same id while the first loads is refused.
+  await assert.rejects(panel.server.subscribe(viewer('v1').info), /already views panel/u)
+  // An unsubscribe during the load cancels the subscribe: nothing is sent, and no viewer is left.
+  panel.server.unsubscribe('v1')
+  finish()
+  await joining
+  assert.equal(one.got.length, 0)
+  assert.deepEqual(panel.viewers(), [])
+  // A viewer whose snapshot throws is not subscribed, and it may subscribe again.
+  const broken = viewer('v2')
+  broken.info.send = () => {
+    throw new Error('the socket closed')
+  }
+  await assert.rejects(panel.server.subscribe(broken.info), /the socket closed/u)
+  assert.deepEqual(panel.viewers(), [])
+  const again = viewer('v2')
+  await panel.server.subscribe(again.info)
+  assert.equal(again.got.length, 2)
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
