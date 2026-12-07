@@ -1,4 +1,4 @@
-/* The app clone on the homepage, and the tour's extension scene, draw with
+/* The app clone on the homepage's laptop draws with
    the app's own tokens. These values are copied from
    design-system/foundations/tokens.css (the light and dark blocks and the
    shared scale), because the site is served on its own and cannot load files

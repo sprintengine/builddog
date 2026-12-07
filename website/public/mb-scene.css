@@ -1,0 +1,156 @@
+/* The homepage's hero (mb-scene.js): a laptop on a
+   desk, and the BuildDog window on its screen. A page styles the room with
+   the custom properties at the top. */
+
+.mb-track {
+  --mb-wall: #111;
+  --mb-desk: linear-gradient(#2a2523, #171413);
+  --mb-desk-edge: rgba(255, 255, 255, 0.08);
+  --mb-alu-hi: #e9eaec; --mb-alu: #b4b6bb; --mb-alu-lo: #6f7177;
+  --mb-shadow: rgba(0, 0, 0, 0.55);
+  --mb-cap-bg: rgba(12, 10, 10, 0.86); --mb-cap-ink: #f9f1df;
+  position: relative; height: 100svh;
+}
+.mb-stage { position: relative; height: 100svh; overflow: hidden; background: var(--mb-wall); }
+.mb-view { position: absolute; inset: 0; overflow: hidden; }
+.mb-intro { position: absolute; left: 0; right: 0; top: 0; z-index: 3; will-change: opacity, transform; }
+.mb-cam { position: absolute; inset: 0; }
+.mb { position: absolute; left: 0; top: 0; width: 1460px; height: 850px; transform-origin: 0 0; }
+.mb-zoomed .mb { transition: transform 0.9s cubic-bezier(0.65, 0, 0.25, 1); }
+
+/* The desk runs far past the laptop on every side, in the laptop's own
+   units, so that it stays under the base at every zoom. */
+.mb-desk { position: absolute; left: -6000px; width: 13460px; top: 838px; height: 5000px; background: var(--mb-desk); box-shadow: inset 0 2px 0 var(--mb-desk-edge); }
+.mb-shadow { position: absolute; left: -40px; right: -40px; top: 836px; height: 70px; background: radial-gradient(50% 50% at 50% 0%, var(--mb-shadow), transparent 100%); filter: blur(6px); }
+
+.mb-lid { position: absolute; left: 76px; top: 0; width: 1308px; height: 828px; box-sizing: border-box; border-radius: 26px 26px 6px 6px; background: #09090b; box-shadow: 0 0 0 2px var(--mb-alu-lo), 0 0 0 3px rgba(255, 255, 255, 0.14), 0 -30px 80px -40px rgba(0, 0, 0, 0.35); }
+.mb-camdot { position: absolute; left: 50%; top: 4px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #1d1f26; box-shadow: inset 0 0 0 1px #2c2f38; z-index: 2; }
+.mb-screen.ac { position: absolute; inset: 14px; overflow: hidden; border-radius: 12px 12px 2px 2px; background: #2a2230 url('desktop/dawn-wallpaper.jpg') center / cover no-repeat; }
+.mb-glare { position: absolute; inset: 14px; border-radius: 12px; pointer-events: none; opacity: calc(1 - var(--p, 0)); background: linear-gradient(115deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 38%); }
+.mb-base { position: absolute; left: 0; top: 828px; width: 1460px; height: 22px; border-radius: 3px 3px 16px 16px / 3px 3px 20px 20px; background: linear-gradient(var(--mb-alu-hi), var(--mb-alu) 34%, var(--mb-alu-lo)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 3px rgba(0, 0, 0, 0.3); }
+.mb-base i { position: absolute; left: 50%; top: 0; width: 210px; height: 9px; margin-left: -105px; border-radius: 0 0 10px 10px; background: linear-gradient(var(--mb-alu-lo), var(--mb-alu)); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); }
+
+/* The desktop: a menu bar, the window and the dock. */
+.mb-menubar { position: absolute; left: 0; right: 0; top: 0; height: 26px; z-index: 5; display: flex; align-items: center; gap: 18px; padding: 0 16px; font-size: 13px; color: rgba(255, 255, 255, 0.92); background: rgba(20, 16, 26, 0.34); }
+.mb-menubar img { width: 20px; height: auto; }
+.mb-menubar b { font-weight: 600; }
+.mb-menubar-gap { flex: 1; }
+.mb-screen .ac-dock-bar { left: 50%; top: auto; bottom: 8px; transform: translateX(-50%); -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(40, 34, 48, 0.72); }
+
+.mb-win { top: 36px; height: 678px; width: calc(244px + var(--w, 440px) + var(--a, 516px)); grid-template-columns: 56px 188px var(--w, 440px) var(--a, 516px); }
+.mb-scene { opacity: 0; filter: blur(6px); pointer-events: none; }
+.mb-scene.on { opacity: 1; filter: none; pointer-events: auto; }
+.mb-scene .ac-terms .ac-term-screen { padding-bottom: 8px; white-space: pre-wrap; }
+.mb-pane { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; background: var(--sem-color-bg-app); }
+.mb-pane.on { opacity: 1; pointer-events: auto; }
+
+/* The dock under a chat: the line that counts the subagents, the pills and
+   the composer. */
+.mb-dock .ac-pills { margin: 0 0 var(--sem-space-sm); }
+.mb-scene .ac-transcript { padding-bottom: 12px; }
+.mb-subline { display: flex; align-items: center; gap: 6px; padding: 2px 2px 8px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); white-space: nowrap; }
+.mb-subline u { margin-left: auto; color: var(--sem-color-text-primary); font-weight: 500; text-underline-offset: 3px; }
+.mb-working { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--sem-color-status-good); font-size: var(--sem-font-size-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mb-chip { height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: var(--sem-radius-control); border: 1px solid var(--sem-color-border-default); font-size: var(--sem-font-size-meta); color: var(--sem-color-text-default); white-space: nowrap; min-width: 0; }
+.mb-chip i { width: 13px; height: 13px; flex: none; color: var(--sem-color-text-muted); }
+.mb-chip em { font-style: normal; color: var(--sem-color-text-subtle); }
+.mb-win[style*='--w: 3'] .mb-chip em, .mb-win[style*='--w: 3'] .ac-model .ac-caret { display: none; }
+.mb-logos i { color: var(--sem-color-text-primary); }
+.mb-add { font-style: normal; font-family: var(--sem-font-family-mono); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); }
+
+/* A pull request's checks: a ring that turns while they run, and a tick
+   once they pass. */
+.mb-ci { position: relative; width: 13px; height: 13px; flex: none; }
+.mb-ci i { position: absolute; inset: 0; border-radius: 50%; border: 1.6px solid color-mix(in oklab, var(--sem-color-status-warn) 30%, transparent); border-top-color: var(--sem-color-status-warn); animation: mb-spin 0.9s linear infinite; }
+.mb-ci svg { position: absolute; inset: 0; color: var(--sem-color-status-good); opacity: 0; transform: scale(0.4); transition: opacity 0.3s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.mb-ci.ok i { display: none; }
+.mb-ci.ok svg { opacity: 1; transform: none; }
+@keyframes mb-spin { to { transform: rotate(360deg); } }
+
+/* A subagent's card in the transcript, and the row for one that was started. */
+.mb-sub, .mb-lane-head { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.mb-sub { margin: 6px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-app); }
+.mb-sub-logo { width: 22px; height: 22px; margin-top: 1px; color: var(--sem-color-text-primary); }
+.mb-sub-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--sem-font-size-body); line-height: 1.45; color: var(--sem-color-text-default); }
+.mb-sub-text b { font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-sub-text small { font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle); }
+.mb-started { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); }
+.mb-started-logo { width: 15px; height: 15px; flex: none; color: var(--sem-color-text-primary); }
+.mb-started-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The pane that shows the subagents at work, one under the other. */
+.mb-lanes { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 10px; padding: 0 14px 14px; }
+.mb-lane { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--sem-color-border-default); }
+.mb-lane-feed { display: flex; flex-direction: column; gap: 1px; padding-top: 8px; border-top: 1px solid var(--sem-color-border-subtle); }
+.mb-lane-feed p { margin: 4px 8px; font-size: var(--sem-font-size-body); line-height: 1.5; color: var(--sem-color-text-default); }
+
+/* The browser's empty start page, and the mark of a forwarded port. */
+.mb-pane[data-p='browser'] [data-open], .mb-pane[data-p='browser'].open [data-closed] { display: none; }
+.mb-pane[data-p='browser'].open [data-open] { display: block; }
+.mb-pane[data-p='browser'].open .mb-fwd { display: inline-flex; }
+.mb-pane .ac-address code { flex: 1; min-width: 0; }
+.mb-fwd { width: auto !important; height: 20px !important; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; background: color-mix(in oklab, var(--sem-color-pill-running) 14%, transparent); color: var(--sem-color-pill-running); font-size: var(--sem-font-size-micro); white-space: nowrap; }
+.mb-fwd i { width: 11px; height: 11px; }
+.mb-start { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 32px 60px; text-align: center; font-size: var(--sem-font-size-meta); line-height: 1.5; color: var(--sem-color-text-muted); }
+.mb-start b { font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-pane .ac-page { padding: var(--sem-space-2xl); overflow: hidden; }
+.mb-page-table { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--sem-color-border-subtle); }
+
+/* The table that an agent drew as HTML. Its rows keep their places by
+   --i, so sorting slides them. */
+.mb-table { position: relative; height: 125px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-default); font-variant-numeric: tabular-nums; }
+.mb-tr { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; grid-template-columns: 52px minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; align-items: center; transform: translateY(calc(25px + var(--i, 0) * 25px)); transition: transform 0.6s cubic-bezier(0.65, 0, 0.25, 1); border-top: 1px solid var(--sem-color-border-subtle); }
+.mb-tr span { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-tr span b { position: absolute; left: 0; top: 2px; bottom: 2px; width: var(--w); border-radius: 3px; background: color-mix(in oklab, var(--sem-color-chart-1, #0c84fa) 16%, transparent); z-index: -1; }
+.mb-tr span:nth-child(2) { padding-left: 6px; z-index: 0; }
+.mb-th { transform: none; border-top: 0; font-weight: 600; color: var(--sem-color-text-muted); }
+.mb-th span[data-col] { cursor: pointer; }
+.mb-th .sorted { color: var(--sem-color-text-primary); }
+.mb-th i { display: inline-block; margin-left: 5px; border: 4px solid transparent; border-top-color: currentColor; border-bottom: 0; vertical-align: 1px; }
+.mb-th [data-col='at'] i { transform: rotate(180deg); }
+
+/* The extension's board. */
+.mb-board { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+.mb-board-head { display: flex; align-items: center; gap: 10px; }
+.mb-board-head h3 { font-size: var(--sem-font-size-title); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in oklab, var(--sem-color-accent-primary) 14%, transparent); color: var(--sem-color-accent-primary); font-size: var(--sem-font-size-micro); font-weight: 600; }
+.mb-progress { height: 4px; border-radius: 4px; background: var(--sem-color-bg-hover); overflow: hidden; }
+.mb-progress i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--sem-color-accent-primary); transition: width 0.7s cubic-bezier(0.65, 0, 0.25, 1); }
+.mb-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mb-col { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 10px; background: var(--sem-color-bg-well, #f5f5f4); }
+.mb-col-head { display: flex; justify-content: space-between; font-size: var(--sem-font-size-meta); font-weight: 600; color: var(--sem-color-text-muted); }
+.mb-col-head b { font-weight: 500; color: var(--sem-color-text-subtle); }
+.mb-col-cards { display: flex; flex-direction: column; gap: 6px; }
+.mb-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-app); font-size: var(--sem-font-size-meta); line-height: 1.35; color: var(--sem-color-text-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
+.mb-card small { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mb-card code { font-family: var(--sem-font-family-mono); font-size: 10.5px; color: var(--sem-color-text-subtle); }
+.mb-card .mb-working > svg { width: 12px; height: 12px; }
+
+/* The sentence over the screen once the view is zoomed in. Every sentence
+   lies in one cell, so the bar is as tall as the longest. */
+.mb-caption { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 14px; padding: 12px clamp(14px, 3vw, 32px); background: var(--mb-cap-bg); color: var(--mb-cap-ink); opacity: 0; }
+.mb-caption > img { width: 34px; height: auto; flex: none; }
+.mb-caps { display: grid; flex: 1; min-width: 0; }
+.mb-caps p { grid-area: 1 / 1; margin: 0; font-size: clamp(0.92rem, 0.6rem + 0.9vw, 1.2rem); line-height: 1.35; opacity: 0; transform: translateY(6px); transition: opacity 0.5s ease, transform 0.5s ease; text-wrap: balance; }
+.mb-caps p.on { opacity: 1; transform: none; }
+.mb-caption .btn { flex: none; padding: 0.6em 1em; font-size: 0.9rem; }
+@media (max-width: 420px) { .mb-caption .btn span { display: none; } .mb-caption .btn { padding: 0.7em; } }
+
+/* With reduced motion nothing zooms: the words stand over a still of the
+   zoomed-in screen. */
+@media (prefers-reduced-motion: reduce) {
+  .mb-track { height: auto; }
+  .mb-stage { position: relative; height: auto; overflow: visible; }
+  .mb-intro { position: relative; opacity: 1 !important; transform: none !important; visibility: visible !important; }
+  .mb-view { position: relative; inset: auto; height: 100svh; }
+  .mb-zoomed .mb { transition: none; }
+  .mb-caps p { transition: none; }
+}
+
+:where(.ac) :where(h1, h2, h3, p, ul) { margin: 0; padding: 0; }
+:where(.ac) *, :where(.ac) { box-sizing: border-box; }
+.mb-viz { margin-top: 0; }
+.mb-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+.mb-tiles span { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--sem-color-bg-well, #f5f5f4); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); }
+.mb-tiles b { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--sem-color-text-primary); }
+@media (prefers-reduced-motion: reduce) { .mb-ci i, .ac-working i, .ac-fold.running .live { animation: none; } .ac-enter { animation: none; } }

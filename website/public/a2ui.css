@@ -1,0 +1,80 @@
+/* The A2UI demo (a2ui.js): the stream of messages, the three clients that
+   draw them, and the catalogue. A page colours it with the custom properties
+   on .ax. */
+
+.ax {
+  --ax-code-bg: #0e0c0c; --ax-code-ink: #cfc7b8; --ax-code-dim: #7d766b; --ax-key: #e7dfcf; --ax-str: #9db3a0; --ax-edge: rgba(255, 255, 255, 0.1);
+  --ax-accent: #f84924;
+  --ax-frame: #1b1818; --ax-chip-ink: currentColor;
+  display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); min-width: 0;
+}
+.ax * { box-sizing: border-box; }
+.ax-stream { min-width: 0; border-radius: 16px; background: var(--ax-code-bg); box-shadow: inset 0 0 0 1px var(--ax-edge); overflow: hidden; display: flex; flex-direction: column; }
+.ax-stream-bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; border-bottom: 1px solid var(--ax-edge); font: 500 0.75rem/1.3 'Clone JetBrains Mono', ui-monospace, monospace; color: var(--ax-code-dim); }
+.ax-stream-bar i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--ax-edge); }
+.ax-stream-bar i:first-child { background: var(--ax-accent); animation: ax-pulse 1.4s ease-in-out infinite; }
+.ax-stream-bar span { margin-left: 6px; min-width: 0; }
+@keyframes ax-pulse { 50% { opacity: 0.35; } }
+.ax-code { height: 300px; overflow: hidden; padding: 12px 14px 14px; -webkit-mask: linear-gradient(transparent, #000 44px); mask: linear-gradient(transparent, #000 44px); }
+.ax-lines { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.ax-line { font: 400 12px/1.6 'Clone JetBrains Mono', ui-monospace, monospace; color: var(--ax-code-dim); white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 2ch; text-indent: -2ch; animation: ax-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ax-line .k { color: var(--ax-key); }
+.ax-line .s { color: var(--ax-str); }
+.ax-line .c { color: var(--ax-accent); font-weight: 500; }
+.ax-line.out { color: var(--ax-accent); border-left: 2px solid var(--ax-accent); margin: 4px 0; padding-left: calc(2ch + 8px); }
+.ax-line.out .k, .ax-line.out .s { color: inherit; }
+@keyframes ax-in { from { opacity: 0; transform: translateX(-14px) skewX(-12deg); } }
+
+/* The three clients: the window, a browser tab under it, and the phone. */
+.ax-clients { min-width: 0; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: 'win phone' 'web phone'; gap: 12px; align-items: stretch; }
+.ax-client { min-width: 0; display: flex; flex-direction: column; border-radius: 14px; background: var(--ax-frame); box-shadow: 0 0 0 1px var(--ax-edge), 0 24px 50px -28px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.ax-win { grid-area: win; }
+.ax-web { grid-area: web; }
+.ax-phone { grid-area: phone; border-radius: 26px; padding: 5px; }
+.ax-chrome { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; font: 500 11px/1 'Clone Inter', system-ui, sans-serif; color: rgba(255, 255, 255, 0.6); white-space: nowrap; overflow: hidden; }
+.ax-chrome i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); flex: none; }
+.ax-chrome span { margin-left: 5px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ax-url { flex: 1; margin: 0 !important; height: 20px; display: flex; align-items: center; padding: 0 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); font-family: 'Clone JetBrains Mono', ui-monospace, monospace; font-size: 10px; }
+.ax-phone .ax-chrome { height: 22px; justify-content: center; }
+.ax-phone .ax-chrome i { width: 34px; height: 5px; border-radius: 5px; }
+
+.ax-surface { flex: 1; min-width: 0; --u-bg: #ffffff; --u-ink: #1d1b1a; --u-soft: #6f6a66; --u-line: #e6e2dd; --u-well: #f4f2ef; --u-good: #2f6a4a; background: var(--u-bg); color: var(--u-ink); border-radius: 0 0 12px 12px; font: 400 12.5px/1.4 'Clone Inter', system-ui, sans-serif; opacity: 0.35; transition: opacity 0.4s; }
+.ax-surface.live { opacity: 1; }
+.ax-phone .ax-surface { --u-bg: #0b0b0b; --u-ink: #f1efec; --u-soft: #9c9791; --u-line: #2a2826; --u-well: #1a1918; --u-good: #72ba88; border-radius: 6px 6px 21px 21px; }
+.ax-ui { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-height: 100%; }
+.ax-part { opacity: 0; transform: translateY(8px) scale(0.98); transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.2, 0.9, 0.2, 1); }
+.ax-part.in { opacity: 1; transform: none; }
+.ax-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.ax-head b { font-size: 1.15em; font-weight: 600; letter-spacing: -0.01em; }
+.ax-badge { padding: 2px 7px; border-radius: 999px; background: color-mix(in oklab, var(--u-good) 15%, transparent); color: var(--u-good); font-size: 0.82em; font-weight: 600; white-space: nowrap; }
+.ax-progress { height: 4px; border-radius: 4px; background: var(--u-well); overflow: hidden; }
+.ax-progress i { display: block; height: 100%; width: 0; background: var(--u-good); border-radius: 4px; transition: width 0.6s cubic-bezier(0.65, 0, 0.25, 1); }
+.ax-list { display: flex; flex-direction: column; gap: 2px; }
+.ax-check { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; padding: 5px 4px; border-radius: 6px; cursor: pointer; color: inherit; font: inherit; }
+.ax-check:focus-visible { outline: 2px solid var(--ax-accent); }
+.ax-check i { width: 15px; height: 15px; flex: none; margin-top: 1px; border-radius: 4px; border: 1.5px solid var(--u-soft); display: grid; place-items: center; transition: background 0.25s, border-color 0.25s; }
+.ax-check svg { width: 11px; height: 11px; color: var(--u-bg); opacity: 0; transform: scale(0.3); transition: opacity 0.2s, transform 0.35s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.ax-check.on i { background: var(--u-good); border-color: var(--u-good); }
+.ax-check.on svg { opacity: 1; transform: none; }
+.ax-check.on span { color: var(--u-soft); }
+.ax-btn { all: unset; box-sizing: border-box; margin-top: auto; text-align: center; padding: 8px 10px; border-radius: 8px; background: var(--u-ink); color: var(--u-bg); font: 600 1em/1.2 inherit; font-family: inherit; cursor: pointer; transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.2, 0.9, 0.2, 1), background 0.3s; }
+.ax-btn.in:disabled { opacity: 0.32; cursor: default; }
+.ax-btn:not(:disabled) { background: var(--ax-accent); color: #fff; }
+
+/* The catalogue: every component by name. The ones that the surface uses
+   light up as they stream in. */
+.ax-catalog { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ax-catalog span { padding: 3px 8px; border-radius: 6px; font: 400 0.72rem/1.4 'Clone JetBrains Mono', ui-monospace, monospace; color: var(--ax-chip-ink); opacity: 0.42; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 22%, transparent); transition: opacity 0.4s, background 0.4s, color 0.4s, box-shadow 0.4s; }
+.ax-catalog span.on { opacity: 1; background: var(--ax-accent); color: #fff; box-shadow: none; }
+
+@media (min-width: 900px) {
+  .ax { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; }
+  .ax-code { height: auto; flex: 1; min-height: 420px; max-height: 520px; }
+  .ax-line { font-size: 12.5px; }
+  .ax-surface { font-size: 13.5px; }
+  .ax-ui { padding: 18px; gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ax-line, .ax-stream-bar i:first-child { animation: none; }
+  .ax-part, .ax-progress i, .ax-check svg { transition: none; }
+}

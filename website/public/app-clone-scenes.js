@@ -1,6 +1,6 @@
 // Scene 1: a conversation in which Claude Code charts a frame-time log and
 // the chart renders inline in its reply. Every part that arrives in turn
-// carries `data-beat`, and app-clone-play.js shows the beats one by one.
+// carries `data-beat`, and mb-scene.js shows the beats one by one.
 
 const ASK = 'The frame-time log from last night’s soak run is in perf/frames.csv. Chart it inline so I can see where the spikes are.'
 
@@ -12,8 +12,7 @@ function stepRow(glyph, title, path, time) {
 }
 
 // The composer under every chat: the field, the + button with the MCP and
-// Skills buttons beside it, and the model chip. The tour's extension scene
-// draws it too, with its own counts.
+// Skills buttons beside it, and the model chip.
 function composerHtml(mcp = 3, skills = 12) {
   return `
       <div class="ac-composer">
