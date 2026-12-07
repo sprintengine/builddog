@@ -563,8 +563,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
    * edits changed, as they last ran. Everywhere else the two hold the same.
    */
   let touched = new Set<string>()
-  /** The number of the last edit sent; the next is one more. */
+  /** The number of the last action sent; the next is one more. */
   let lastEdit = 0
+  /** The number of the last action that the worker has answered. */
+  let answered = 0
   let revision = 0
   /** Where the press being dispatched was drawn, so that a function's write finds its item in both layers. */
   let actingScope: Scope | null = null
@@ -775,6 +777,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       pending = []
       touched = new Set()
       lastEdit = 0
+      answered = 0
       if (surface && confirmed) surface.dataModel.set('/', confirmed.get('/'))
     }
     const last = read.at(-1)
@@ -1180,6 +1183,18 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           ok: false,
           error: `This message is for revision ${envelope.revision as number}, older than the surface's ${revision}: it arrived out of order.`,
         }
+      // The answer is to an action that this viewer sent, and never goes back. A snapshot starts the numbers again.
+      const applied = envelope.appliedEdit as number
+      const floor = creates ? 0 : answered
+      const ceiling = creates ? 0 : lastEdit
+      if (applied < floor || applied > ceiling)
+        return {
+          ok: false,
+          error:
+            applied > ceiling
+              ? `This message answers action ${applied}, and this viewer has sent ${ceiling === 0 ? 'none' : `actions up to ${ceiling}`}.`
+              : `This message answers action ${applied}, and the worker has already answered actions up to ${floor}.`,
+        }
       let written: readonly string[] = []
       if (list.length > 0) {
         noted.clear()
@@ -1197,13 +1212,16 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         written = result.written
       }
       revision = envelope.revision as number
+      // A refusal is shown once: only by the envelope that answers its action first.
+      const first = applied > answered
+      answered = applied
       const before = pending.length
-      pending = pending.filter((edit) => edit.number > (envelope.appliedEdit as number))
+      pending = pending.filter((edit) => edit.number > applied)
       // What is drawn is made again once for the whole envelope.
-      redraw(pending.length !== before ? [] : written)
+      if (written.length > 0 || pending.length !== before) redraw(written)
       changed()
       const refused = envelope.refused
-      return typeof refused === 'string' && refused.length > 0
+      return first && typeof refused === 'string' && refused.length > 0
         ? { ok: true, refused: refused.slice(0, 1000) }
         : { ok: true }
     },

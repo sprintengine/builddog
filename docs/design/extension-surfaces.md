@@ -481,6 +481,12 @@ How the reader keeps it (`reader.ts`):
   `refused` for any refused action, with or without a pending edit. A dropped
   edit that the worker applied is in the worker's data by then; one that it
   refused is gone, so the card goes back.
+- `appliedEdit` is a whole number that is not negative, not lower than the
+  last one, and not higher than the highest number that the viewer has sent.
+  An envelope that breaks this is refused with a sentence and changes
+  nothing. A snapshot starts the tracking again. `refused` is given back only
+  by the envelope that answers its action for the first time, so a sentence is
+  shown once.
 - In one envelope, a `createSurface` comes first and a `deleteSurface` last,
   there is at most one `createSurface` or `updateComponents`, and an update of
   the whole model gives it as an object. An envelope that breaks one of these

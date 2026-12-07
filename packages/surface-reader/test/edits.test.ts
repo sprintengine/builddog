@@ -603,3 +603,31 @@ test('an envelope that would make the surface’s data larger than the limit is 
   assert.equal(reader.read('/two'), undefined)
   assert.equal(reader.revision, 2)
 })
+
+test('an answer to an action that this viewer never sent, or one that goes back, is refused and changes nothing', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  const ahead = reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 1, messages: [update('/x', 1)] })
+  assert.deepEqual(ahead, { ok: false, error: 'This message answers action 1, and this viewer has sent none.' })
+  assert.equal(reader.read('/x'), undefined)
+  move(reader, 'a', 'doing', 0)
+  move(reader, 'b', 'doing', 0)
+  assert.equal(reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 2, refused: 'No.' }).ok, true)
+  const back = reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 1 })
+  assert.deepEqual(back, {
+    ok: false,
+    error: 'This message answers action 1, and the worker has already answered actions up to 2.',
+  })
+  assert.equal(reader.receive({ surface: 'sprint', revision: 2, appliedEdit: -1 }).ok, false)
+})
+
+test('a refusal is given back only by the envelope that answers its action first', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  assert.deepEqual(reader.receive({ surface: 'sprint', revision: 1, appliedEdit: 1, refused: 'No.' }), {
+    ok: true,
+    refused: 'No.',
+  })
+  assert.deepEqual(reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 1, refused: 'No.' }), { ok: true })
+})
