@@ -87,12 +87,12 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
 
-/** A distribution's home, with the pinned Node already there (this machine's own node, marked ready). */
 /** A gateway that serves `tools` as its core's own. */
 function coreOnly(tools: McpToolRegistration[]) {
   return { ownTools: () => tools, coreToolNames: () => new Set(tools.map((tool) => tool.name)) }
 }
 
+/** A distribution's home, with the pinned Node already there (this machine's own node, marked ready). */
 function fakeHome(name: string): string {
   const home = join(scratch, name)
   const runtime = join(home, WSL_DATA_REL, 'runtime', `node-${WSL_NODE_VERSION}`)

@@ -1,5 +1,4 @@
 import { rmSync } from 'node:fs'
-import { executionHostLabel, wslHostId } from '../../shared/execution-host'
 import { join } from 'node:path'
 
 import { captureLoginEnv } from '../wsl/distribution/login-env.mjs'
@@ -16,6 +15,7 @@ import { createDistributionTerminalHost, type DistributionTerminalHost } from '.
 import { createDistributionMachine } from '../wsl/distribution-machine'
 import { createAgentStateListener, type AgentStateListener } from '../terminals/agent-state-listener'
 import { resolveAgentStateSocketPath } from '../../main/agent-state-service'
+import { executionHostLabel, wslHostId } from '../../shared/execution-host'
 import type { FrontDoorPurpose } from '../wsl/front-door-proof'
 import { SERVER_EXIT, type FrontDoorReady, type ServerBootstrapEnvelope } from './envelope'
 import { runShutdownLegs, type ServerStart } from './serve'
