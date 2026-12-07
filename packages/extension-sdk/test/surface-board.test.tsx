@@ -430,3 +430,31 @@ test('a card dropped in front of another lands before it, by beforeCardId', asyn
   assert.equal(panel.model('ws-app').read('/lanes/0/cards/0/key'), 't2')
   await view.close()
 })
+
+test('the headless viewer subscribes again when the panel closes it, and starts from a fresh snapshot', async () => {
+  // Hidden, so that the window draws few of them, though the reader holds every id.
+  const texts = (prefix: string) =>
+    Array.from({ length: 3000 }, (_, index) => Text({ id: `${prefix}${index}`, text: 'x', visible: false }))
+  let pressed = 0
+  const panel = definePanel({
+    id: 'wide',
+    layout: Stack({ children: [Button({ id: 'go', text: 'Go', onPress: action('go') }), ...texts('a')] }),
+    actions: { go: () => void (pressed += 1) },
+  })
+  const view = await openSurface(panel, { viewerId: 'wide-viewer' })
+  await view.press({ role: 'button', text: 'Go' })
+  assert.equal(view.appliedEdit, 1)
+  // 6,000 ids would pass what a reader holds, so the panel closes the subscription.
+  panel.setLayout(Stack({ children: [Button({ id: 'go', text: 'Go on', onPress: action('go') }), ...texts('b')] }))
+  await view.settled()
+  assert.equal(view.resubscribed, 1)
+  assert.equal(view.viewerId, 'wide-viewer~2')
+  assert.equal(view.appliedEdit, 0)
+  assert.deepEqual(view.errors, [])
+  // The new subscription draws the new layout and answers its own presses.
+  await view.press({ role: 'button', text: 'Go on' })
+  assert.equal(pressed, 2)
+  assert.equal(view.appliedEdit, 1)
+  assert.deepEqual(view.errors, [])
+  await view.close()
+})

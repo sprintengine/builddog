@@ -792,7 +792,14 @@ Nobody uses extensions yet, so there is no transition.
 **The seam** that the host implements, `SurfacePanelServer`:
 
 ```ts
-type SurfaceViewer = { id: string; workspaceId: string | null; args?: JsonValue; invoker: SurfaceInvoker; send(down: SurfaceDown): void }
+type SurfaceViewer = {
+  id: string
+  workspaceId: string | null
+  args?: JsonValue
+  invoker: SurfaceInvoker
+  send(down: SurfaceDown): void
+  close(): void // the panel ends this subscription; the host subscribes the viewer again under a new id
+}
 type SurfacePanelServer = {
   readonly id: string
   subscribe(viewer: SurfaceViewer): Promise<void> // sends createSurface (shared model and this view), then updateComponents
@@ -811,6 +818,20 @@ owner's own window, and its handler runs as that invoker. The transport (the `su
 methods, section 9) only carries these calls: it subscribes and unsubscribes
 for each panel and workspace, carries `SurfaceDown` to one viewer, and carries
 `SurfaceUp` up.
+
+**A subscription gets one snapshot, and never a second.** If the panel sent a
+second `createSurface` to a live viewer, an action that was queued or on its
+way before it would be answered under the reader's new count. The reader
+would then refuse every envelope, and the worker would ignore the reader's
+new actions as replays. So when the panel must start a viewer again, it ends
+the subscription instead, and calls the viewer's `close()`. The host then
+subscribes the viewer again under a new id, which sends a fresh snapshot.
+The panel does this when a viewer's `send` throws (and it calls `close()`
+inside a try), and when a new layout would take the viewer's reader past the
+5,000 component ids that it holds, counting every id sent since its
+snapshot. An action of the old subscription, queued or late, is neither
+handled nor answered. The headless viewer of the testing kit subscribes again
+on `close()`, as the host does, under the ids `<id>~2`, `<id>~3` and so on.
 
 **The testing kit.** `openSurface` in `@builddog/extension-sdk/testing` is a
 headless viewer. It subscribes through the fake main host (or to a panel

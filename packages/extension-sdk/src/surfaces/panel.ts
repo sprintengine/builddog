@@ -104,6 +104,16 @@ export type SurfaceViewer = {
   invoker: SurfaceInvoker
   /** Carries one message to this viewer, in order. */
   send(down: SurfaceDown): void
+  /**
+   * The panel ends this subscription: the host subscribes the viewer again
+   * under a new id, which sends a fresh snapshot. The panel never sends a
+   * second snapshot to one subscription, since an action that was queued or
+   * on its way before it would be answered under the reader's new count. It
+   * closes a viewer whose `send` threw, and one whose reader a new layout
+   * would take past the 5,000 component ids that a reader holds. Nothing
+   * from the old subscription is handled or answered after it.
+   */
+  close(): void
 }
 
 /**
@@ -308,8 +318,6 @@ type Viewer = {
    * and the worker never held are not in it, and they stay.
    */
   heldKeys: Set<string>
-  /** Grows with each snapshot, which starts the viewer's numbers again: an answer from before it is not sent. */
-  epoch: number
   /** The viewer's actions, one after another. */
   queue: Promise<void>
   gone: boolean
@@ -633,15 +641,26 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     return [...removed.map((key) => ({ path: pointerOf(['view', key]), value: null })), patch]
   }
 
-  /** Sends envelopes to one viewer, in order. One that throws ends that viewer: it is unsubscribed, and the rest are not sent. */
+  /** Sends envelopes to one viewer, in order. One that throws ends that viewer's subscription, and the rest are not sent. */
   function deliver(viewer: Viewer, envelopes: readonly SurfaceDown[]): boolean {
     try {
       for (const each of envelopes) viewer.info.send(each)
       return true
     } catch (error) {
-      console.error(`[panel ${panelId}] the connection to viewer "${viewer.info.id}" failed, so it was let go:`, error)
-      drop(viewer)
+      console.error(`[panel ${panelId}] the connection to viewer "${viewer.info.id}" failed, so it was closed:`, error)
+      close(viewer)
       return false
+    }
+  }
+
+  /** The panel ends a subscription, and the host subscribes the viewer again under a new id. */
+  function close(viewer: Viewer): void {
+    if (viewer.gone) return
+    drop(viewer)
+    try {
+      viewer.info.close()
+    } catch (error) {
+      console.error(`[panel ${panelId}] closing viewer "${viewer.info.id}" failed:`, error)
     }
   }
 
@@ -665,16 +684,10 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   /**
    * The snapshot: an envelope with the surface, its data and this viewer's
    * view, then one with the layout. An envelope holds at most one
-   * `createSurface` or `updateComponents`.
+   * `createSurface` or `updateComponents`. A subscription gets one snapshot,
+   * when it starts, and never a second.
    */
   function snapshot(room: Room, viewer: Viewer): SurfaceDown[] {
-    // The reader starts its numbers again with a createSurface, so the worker does too.
-    viewer.epoch += 1
-    viewer.lastEdit = 0
-    viewer.sentAnswer = 0
-    viewer.outbox = []
-    viewer.componentIds = new Set(components.map((each) => each.id))
-    viewer.heldKeys = new Set(Object.keys(viewer.view))
     return [
       down(room, viewer, [
         {
@@ -741,6 +754,8 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   }
 
   async function handle(viewer: Viewer, up: SurfaceUp, invoker: SurfaceInvoker): Promise<void> {
+    // An action that waited in the queue of a subscription that has ended is neither handled nor answered.
+    if (viewer.gone) return
     const room = viewer.room
     const edit: unknown = isObject(up as unknown as JsonValue) ? up.edit : undefined
     // Every action is numbered, and the numbers grow. One that is not newer is a replay, and one without a number
@@ -750,9 +765,8 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       return
     }
     viewer.lastEdit = edit
-    const epoch = viewer.epoch
     const answer = (refused?: string) => {
-      if (viewer.gone || viewer.epoch !== epoch) return
+      if (viewer.gone) return
       viewer.outbox.push({ kind: 'answer', edit, ...(refused === undefined ? {} : { refused }) })
       schedule(room)
     }
@@ -877,12 +891,12 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         lastEdit: 0,
         sentAnswer: 0,
         outbox: [],
-        componentIds: new Set(),
+        componentIds: new Set(components.map((each) => each.id)),
         heldKeys: new Set(),
-        epoch: 0,
         queue: Promise.resolve(),
         gone: false,
       }
+      viewer.heldKeys = new Set(Object.keys(viewer.view))
       // A viewer whose snapshot did not go out is not one: the error goes to the host, which never sees it subscribed.
       for (const each of snapshot(room, viewer)) info.send(each)
       viewers.set(info.id, viewer)
@@ -931,9 +945,10 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         flush(room)
         for (const viewer of [...room.viewers.values()]) {
           // A reader holds at most 5,000 components, every one sent since its
-          // snapshot included, so a layout that would pass that starts the surface again.
+          // snapshot included. A layout that would pass that ends the
+          // subscription, and the host subscribes the viewer again for a fresh snapshot.
           const held = new Set([...viewer.componentIds, ...changed.map((each) => each.id)])
-          if (held.size > COMPONENT_LIMITS_IN_READER) deliver(viewer, snapshot(room, viewer))
+          if (held.size > COMPONENT_LIMITS_IN_READER) close(viewer)
           else if (changed.length > 0) {
             viewer.componentIds = held
             deliver(viewer, [

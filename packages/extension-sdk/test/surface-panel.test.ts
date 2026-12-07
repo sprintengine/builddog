@@ -58,7 +58,18 @@ type Model = { title: string; tasks: Array<{ id: string; title: string }> }
 
 function viewer(id: string, workspaceId: string | null = 'ws-1', invoker = OWNER) {
   const got: SurfaceDown[] = []
-  return { info: { id, workspaceId, invoker, send: (down: SurfaceDown) => got.push(down) }, got }
+  const closed = { count: 0 }
+  return {
+    info: {
+      id,
+      workspaceId,
+      invoker,
+      send: (down: SurfaceDown) => void got.push(down),
+      close: () => void (closed.count += 1),
+    },
+    got,
+    closed,
+  }
 }
 
 const up = (
@@ -394,6 +405,11 @@ test('a viewer whose connection throws is let go, and the others of the flush st
   broken.info.send = () => {
     throw new Error('the socket closed')
   }
+  // A close that throws too does not stop the flush.
+  broken.info.close = () => {
+    broken.closed.count += 1
+    throw new Error('the host is gone')
+  }
   const errors = console.error
   console.error = () => undefined
   try {
@@ -408,6 +424,7 @@ test('a viewer whose connection throws is let go, and the others of the flush st
     panel.viewers().map((each) => each.id),
     ['v2'],
   )
+  assert.equal(broken.closed.count, 1, 'the host is told to subscribe it again')
   // Later flushes reach the viewer that is left.
   panel.model('ws-1').write('/title', 'Again')
   await panel.settled()
@@ -421,38 +438,61 @@ const manyTexts = (prefix: string, count: number) =>
 const kinds = (got: SurfaceDown[]) =>
   got.map((down) => (down.messages ?? []).map((message) => Object.keys(message).find((key) => key !== 'version')))
 
-test('a snapshot sent again starts the viewer’s numbers again, as the reader does', async () => {
-  const panel = definePanel({ id: 'tasks', layout: manyTexts('a', 3000), actions: { go: () => undefined } })
+test('a layout past what a reader holds closes the subscription, and nothing queued before it is handled or answered', async () => {
+  let release!: () => void
+  const handled: number[] = []
+  const panel = definePanel({
+    id: 'tasks',
+    layout: manyTexts('a', 3000),
+    actions: {
+      go: async ({ edit }) => {
+        handled.push(edit.number)
+        if (edit.number === 1) await new Promise<void>((resolve) => (release = resolve))
+      },
+    },
+  })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)
-  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }), OWNER)
-  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 2 }), OWNER)
-  await panel.settled()
-  assert.equal(one.got.at(-1)!.appliedEdit, 2)
+  // The first action is running, and the second waits behind it.
+  const first = panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }), OWNER)
+  const second = panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 2 }), OWNER)
+  await new Promise((resolve) => setTimeout(resolve, 0))
   const before = one.got.length
-  // 6,000 ids would pass what a reader holds, so the surface starts again.
+  // 6,000 ids would pass what a reader holds: the panel closes the subscription and sends no second snapshot.
   panel.setLayout(manyTexts('b', 3000))
-  const again = one.got.slice(before)
-  assert.deepEqual(kinds(again), [['createSurface'], ['updateComponents']])
+  assert.equal(one.closed.count, 1)
+  assert.deepEqual(panel.viewers(), [])
+  // The host subscribes the viewer again under a new id, which starts its own count.
+  const again = viewer('v1~2')
+  await panel.server.subscribe(again.info)
+  assert.deepEqual(kinds(again.got), [['createSurface'], ['updateComponents']])
+  release()
+  await Promise.all([first, second])
+  await panel.settled()
+  assert.deepEqual(handled, [1], 'the queued action is not handled')
+  assert.equal(one.got.length, before, 'nothing more goes to the closed subscription')
   assert.deepEqual(
-    again.map((down) => down.appliedEdit),
+    again.got.map((down) => down.appliedEdit),
     [0, 0],
   )
-  // The viewer's first action after it is numbered one, and it is answered.
-  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }), OWNER)
+  // The new subscription's first action is numbered one, and it is handled and answered.
+  await panel.server.receive('v1~2', up('tasks@ws-1', 'go', { edit: 1 }), OWNER)
   await panel.settled()
-  assert.equal(one.got.at(-1)!.appliedEdit, 1)
+  assert.deepEqual(handled, [1, 1])
+  assert.equal(again.got.at(-1)!.appliedEdit, 1)
 })
 
-test('a new layout starts the surface again once the ids that the reader holds would pass 5,000', async () => {
+test('a new layout closes the subscription once the ids that the reader holds would pass 5,000', async () => {
   const panel = definePanel({ id: 'tasks', layout: manyTexts('a', 2000) })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)
   // The reader holds every id sent since its snapshot: 4,000, then 6,000.
   panel.setLayout(manyTexts('b', 2000))
   assert.deepEqual(kinds(one.got.slice(2)), [['updateComponents']])
+  assert.equal(one.closed.count, 0)
   panel.setLayout(manyTexts('c', 2000))
-  assert.deepEqual(kinds(one.got.slice(3)), [['createSurface'], ['updateComponents']])
+  assert.equal(one.got.length, 3, 'no second snapshot goes to one subscription')
+  assert.equal(one.closed.count, 1)
 })
 
 test('data that the reader cannot hold is refused at the write, with a sentence', async () => {
