@@ -112,7 +112,7 @@ export const GitHubModuleServiceToken = createServiceToken<ModuleGitHubRegistry>
 // `usage:read`, `conversation:read`).
 export const BacklogModuleServiceToken = createServiceToken<ModuleBacklogRegistry>('backlog.module-service')
 export const UsageModuleServiceToken = createServiceToken<ModuleUsageRegistry>('usage.module-service')
-// The usage limits of the person's plans (`providers:read`), behind the SDK's
+// The usage limits of the person's plans (`limits:read`), behind the SDK's
 // getUsageLimitsService (module-usage-limits.ts).
 export const UsageLimitsModuleServiceToken =
   createServiceToken<ModuleUsageLimitsRegistry>('usage-limits.module-service')

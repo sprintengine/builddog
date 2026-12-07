@@ -53,7 +53,7 @@ export type HostCapability =
   | 'backlog-write'
   // `getUsageService` (permission `usage:read`).
   | 'usage'
-  // `getUsageLimitsService` (permission `providers:read`), and a chat
+  // `getUsageLimitsService` (permission `limits:read`), and a chat
   // summary's `usageLimit`.
   | 'usage-limits'
   // `getActivityService` (permission `conversation:read`).

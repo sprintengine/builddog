@@ -188,7 +188,7 @@ its own data.
 | `studio.requireService(WorkspaceServiceToken)` | `workspace:operate` | `create({ name, folderPath })` a workspace |
 | `getBacklogService(studio)` | `backlog:read` / `backlog:operate` | List, locate, create and change Backlog items through the app — below |
 | `getUsageService(studio)` | `usage:read` | Token usage of every agent session on the machine — below |
-| `getUsageLimitsService(studio)` | `providers:read` | How full the person's Claude Code and Codex plans are, and until when a CLI is held back — below |
+| `getUsageLimitsService(studio)` | `limits:read` | How full the person's Claude Code and Codex plans are, and until when a CLI is held back — below |
 | `getTerminalService(studio)` | `terminals:send`, `terminals:read` | The person's terminals: `send`, `create`, `read`, `close`, `list` — the `events` topic |
 | `getActivityService(studio)` | `conversation:read` | The person's BuildDog chats and prompts, read-only — below |
 | `getPullRequestService(studio)` | `pull-requests:read` | A GitHub pull request's state, title, checks and merge time, and a watch that hears it move — below |
@@ -347,7 +347,8 @@ it is limited. A limit is learnt from the CLIs as they run, never asked of the
 provider, so a plan nobody used since BuildDog started shows the last run's
 reading. They are this machine's: the plans its CLIs are signed in to, which
 are the ones your chats spend, since your chats run here. A chat a limit
-stopped says so in its summary (`usageLimit`, the `conversations` topic).
+stopped says so in its summary (`usageLimit`, the `conversations` topic),
+when the extension holds `limits:read`.
 `supports('usage-limits')`.
 
 **Activity.** `getActivityService(studio)`: `listChats({ from?, to?,

@@ -161,7 +161,8 @@ each present where the runtime can say it:
 ## When a usage limit stops a chat
 
 A turn that a plan's usage limit refused ends with `turn_failed`, and the
-chat's summary carries `usageLimit` until the limit resets:
+chat's summary carries `usageLimit` until the limit resets, when the extension
+holds `limits:read`:
 `{ cli, limit, resetsAt, hitAt, resumeAt, failure? }`. `limit` is `session` or
 `weekly` when the CLI said which, and `resetsAt` is when it lifts. BuildDog
 sends the chat one short turn to carry on a minute or so after the reset when

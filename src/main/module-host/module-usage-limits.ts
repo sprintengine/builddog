@@ -1,5 +1,5 @@
 // The usage limits of the person's plans for extensions (SDK
-// `getUsageLimitsService`, permission `providers:read`, checked by the host's
+// `getUsageLimitsService`, permission `limits:read`, checked by the host's
 // gate): what a module needs to tell whether an agent can run now, and until
 // when it cannot.
 //

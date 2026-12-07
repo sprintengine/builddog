@@ -57,7 +57,7 @@ export type ModuleUsageRegistry = {
 
 // ── Usage limits ─────────────────────────────────────────────────────────────
 
-// The plan limits a module reads (permission `providers:read`, served by
+// The plan limits a module reads (permission `limits:read`, served by
 // main/module-host/module-usage-limits.ts from the app's one store). Each
 // snapshot names the runtime id a module uses everywhere else, not the store's
 // provider, and each model window names the family it meters where the CLI said.

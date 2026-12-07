@@ -519,7 +519,7 @@ export type FakeConversations = {
   /**
    * Say that a usage limit stopped a chat, as the host's notice does
    * (`summary.usageLimit`), or null once it lifted or the resume went out.
-   * Notifies watchers.
+   * Only an extension approved for `limits:read` reads it. Notifies watchers.
    */
   setUsageLimit(ref: ModuleConversationRef, usageLimit: ModuleConversationUsageLimit | null): void
   /**
@@ -584,10 +584,17 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
     }
   }
   const owned = (ref: ModuleConversationRef): FakeConversationRecord | undefined => records.get(refKey(ref))
+  // A chat's usage-limit notice tells when the person's plan resets, so only
+  // an extension approved for `limits:read` reads it, as in BuildDog.
+  const seen = (summary: ModuleConversationSummary): ModuleConversationSummary => {
+    if (context.permissions.has('limits:read') || !summary.usageLimit) return { ...summary }
+    const { usageLimit: _hidden, ...rest } = summary
+    return rest
+  }
   const list = (filter?: { workspaceId?: string }): ModuleConversationSummary[] =>
     [...records.values()]
       .filter((record) => !filter?.workspaceId || record.summary.workspaceId === filter.workspaceId)
-      .map((record) => ({ ...record.summary }))
+      .map((record) => seen(record.summary))
   const notifyWatchers = (): void => {
     for (const watcher of watchers) watcher.cb(list(watcher.filter))
   }
@@ -807,7 +814,7 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
         adopt(record)
         emit(record, { type: 'session_started' })
         if (input.prompt) emit(record, { type: 'user_message', payload: { text: input.prompt } })
-        return { ok: true as const, conversation: { ...record.summary } }
+        return { ok: true as const, conversation: seen(record.summary) }
       })
     },
     send: (_m: string, ref: ModuleConversationRef, input: { message: string; commandId?: string }) =>

@@ -537,12 +537,10 @@ that the windows read. The pull requests that chats own are unchanged.
 `getUsageLimitsService` reads the usage-limit store of the BuildDog that runs
 the extension, which holds the limits of that machine's own CLI sign-ins.
 Those are the plans that the extension's own chats spend, because an
-extension creates chats only on its own BuildDog. It sits behind the
-existing `providers:read`, the permission that BuildDog's own
-`usageLimits.get` already uses. This is a change to what an approved
-extension may do: an extension already approved for `providers:read` can
-read the plan names, the percentages used and the reset times without being
-asked again. Its approval wording now says so.
+extension creates chats only on its own BuildDog. It needs the new
+permission `limits:read`, and so does the `usageLimit` that a chat's summary
+carries. Whoever set the call off needs `providers:read`, as BuildDog's own
+`usageLimits.get` does.
 
 The frame method `tabs.focus` now brings the chat's or file's workspace to
 the front in the window that drew the surface. It reaches only chats that

@@ -2,7 +2,7 @@
 // session on this machine (`usage:read`), and the chats and prompts of their
 // Studio chats (`conversation:read`). Both are broad reads the person
 // consents to at install; neither lets a module change anything. Beside them
-// are the usage limits of the person's plans (`providers:read`), which say
+// are the usage limits of the person's plans (`limits:read`), which say
 // whether an agent can run now rather than what anyone did.
 
 import type { ModuleConversationStatus } from './conversation.js'
@@ -121,7 +121,7 @@ export function getUsageService(host: MainHost): ModuleUsageService {
   }
 }
 
-// ── Usage limits (permission `providers:read`) ──────────────────────────────
+// ── Usage limits (permission `limits:read`) ─────────────────────────────────
 
 /** Where a window stands, in the provider's own word: `rejected` is a limit reached. */
 export type UsageLimitStatus = 'allowed' | 'warning' | 'rejected'
@@ -182,7 +182,7 @@ export type UsageLimits = { snapshots: UsageLimitSnapshot[] }
  * report them to BuildDog while they run, obtained via
  * `getUsageLimitsService(host)`. BuildDog reads them from Claude Code and Codex
  * only, and only for a subscription: a CLI on an API key, and every other CLI,
- * has no snapshot. Declare `providers:read`.
+ * has no snapshot. Declare `limits:read`.
  */
 export type ModuleUsageLimitsService = {
   /** The limits as BuildDog last heard them. */

@@ -26,6 +26,7 @@ const thirdParty: CapabilityManifest = {
     'backlog:read',
     'usage:read',
     'providers:read',
+    'limits:read',
     'workspace:operate',
     'agents:companion',
   ],

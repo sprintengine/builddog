@@ -723,13 +723,13 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     assert.ok(total.ok && total.rows.length === 1 && total.rows[0]?.tokens.input === 111)
   })
 
-  test('usage limits say a CLI is held back until its reset, behind providers:read', async () => {
+  test('usage limits say a CLI is held back until its reset, behind limits:read', async () => {
     const now = Date.parse('2026-12-06T10:00:00Z')
     const main = createFakeMainHost({ moduleId: 'board', permissions: [], now: () => now })
     const limits = getUsageLimitsService(main.host)
-    await assert.rejects(limits.get(), /approved for "providers:read"/)
-    assert.throws(() => limits.onChanged(() => {}), /approved for "providers:read"/)
-    main.permissions.add('providers:read')
+    await assert.rejects(limits.get(), /approved for "limits:read"/)
+    assert.throws(() => limits.onChanged(() => {}), /approved for "limits:read"/)
+    main.permissions.add('limits:read')
     assert.deepEqual(await limits.get(), { snapshots: [] })
 
     const heard: UsageLimits[] = []
@@ -780,7 +780,7 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
   })
 
   test('a chat a usage limit stopped says so in its summary, as the fake host sets it', async () => {
-    const main = createFakeMainHost({ moduleId: 'board', permissions: ['conversation:own'] })
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['conversation:own', 'limits:read'] })
     const chats = getConversationService(main.host)
     const created = await chats.create({ workspaceId: 'ws-app', prompt: 'Go.' })
     assert.ok(created.ok)
@@ -793,6 +793,22 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     main.services.conversations.setUsageLimit(ref, null)
     assert.equal((await chats.list())[0]?.usageLimit, undefined)
     assert.deepEqual(lists, [0, 1, 0])
+  })
+
+  test('an extension that was not approved for limits:read reads no usageLimit on its chats', async () => {
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['conversation:own'] })
+    const chats = getConversationService(main.host)
+    const created = await chats.create({ workspaceId: 'ws-app', prompt: 'Go.' })
+    assert.ok(created.ok)
+    const ref = { workspaceId: created.conversation.workspaceId, agentId: created.conversation.agentId }
+    main.services.conversations.setUsageLimit(ref, {
+      cli: 'claude-code',
+      limit: 'session',
+      resetsAt: 5_000,
+      hitAt: 1_000,
+      resumeAt: null,
+    })
+    assert.equal((await chats.list())[0]?.usageLimit, undefined)
   })
 
   test('activity lists the chats of open workspaces and the prompts in a window, newest kept', async () => {

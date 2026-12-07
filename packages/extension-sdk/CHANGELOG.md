@@ -436,8 +436,8 @@ main })` take the parsed extension.json; the install key defaults to
   lists the plan's windows. A window that meters one model has
   `scope: 'model'`, and `model` names the family that it meters where the CLI
   says which. `onChanged(cb)` hands you the new limits when a reading changes
-  them. It needs `providers:read`, whose approval now also says that it
-  shows how close the plans are to their limits. Check
+  them. It needs the new permission `limits:read`, which the approval words
+  as "See your plans’ limits and when they reset". Check
   `supports('usage-limits')`. BuildDog reads no limits for other CLIs, or for
   a CLI that runs on an API key.
 - `usageLimitFor(limits, { cli, model })` answers whether a chat on that CLI
@@ -445,6 +445,7 @@ main })` take the parsed extension.json; the install key defaults to
 - A chat that a usage limit stopped carries `usageLimit` in its summary
   (`cli`, `limit`, `resetsAt`, `hitAt`, `resumeAt`, `failure`) until the limit
   resets or BuildDog's resume goes out, and `watch` moves when it changes.
+  Only an extension approved for `limits:read` reads it.
   `resumeAt` is set only when the person asked BuildDog to resume the chat.
 - `@builddog/extension-sdk/testing`: `services.usageLimits` sets a CLI's
   limit and its reset time (`limit`, `set`, `clear`), and

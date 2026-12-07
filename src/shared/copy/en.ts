@@ -841,6 +841,7 @@ export const en = {
     permissions: {
       seesPullRequests: 'Sees pull requests',
       seesPullRequestsWhy: 'Any pull request you can see',
+      seesLimits: 'Sees your plans’ limits',
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {

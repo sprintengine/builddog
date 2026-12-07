@@ -469,7 +469,7 @@ Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 `src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,
 `packages/extension-sdk/test/testing.test.ts`.
 
-**Usage limits for extensions** (`getUsageLimitsService`, `providers:read`, a chat summary's `usageLimit`):
+**Usage limits for extensions** (`getUsageLimitsService`, `limits:read`, a chat summary's `usageLimit`):
 `src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from
 `src/main/usage-limits/store.ts`; the summary's notice in `src/main/module-host/module-conversation-service.ts`; the
 SDK side in `packages/extension-sdk/src/activity.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Backlog,

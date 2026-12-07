@@ -162,6 +162,7 @@
           "backlog:read",
           "backlog:operate",
           "providers:read",
+          "limits:read",
           "usage:read",
           "pull-requests:read",
           "workspace-files:read",

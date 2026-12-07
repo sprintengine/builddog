@@ -475,9 +475,12 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     }
   }
 
-  // The usage-limit notice of each chat that has one, by its ref's key.
-  function usageLimitNotices(): Map<string, ModuleConversationUsageLimit> {
+  // The usage-limit notice of each chat that has one, by its ref's key. A
+  // notice tells when the person's plan resets, which is `limits:read`, so a
+  // module that was not approved for it reads none.
+  function usageLimitNotices(moduleId: string): Map<string, ModuleConversationUsageLimit> {
     const notices = new Map<string, ModuleConversationUsageLimit>()
+    if (!deps.getModulePermissions(moduleId)?.includes('limits:read')) return notices
     for (const notice of deps.usageLimitResumes?.state().notices ?? [])
       notices.set(refKey(notice), {
         cli: usageLimitCliOf(notice.provider),
@@ -493,7 +496,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
   function summarize(
     workspace: ModuleConversationWorkspace,
     agent: AgentState,
-    notices: Map<string, ModuleConversationUsageLimit> = usageLimitNotices(),
+    notices: Map<string, ModuleConversationUsageLimit>,
   ): ModuleConversationSummary {
     const workspaceId = workspace.id
     const providerId = agent.conversation?.providerId ?? ''
@@ -519,7 +522,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
 
   function listOwned(moduleId: string, filter?: { workspaceId?: string }): ModuleConversationSummary[] {
     const summaries: ModuleConversationSummary[] = []
-    const notices = usageLimitNotices()
+    const notices = usageLimitNotices(moduleId)
     for (const workspace of deps.getWorkspaceAgents()) {
       if (filter?.workspaceId && workspace.id !== filter.workspaceId) continue
       for (const agent of Object.values(workspace.agents)) {
@@ -639,7 +642,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     for (const workspace of deps.getWorkspaceAgents()) {
       for (const agent of Object.values(workspace.agents)) {
         if (agent?.ownerModuleId === moduleId && agent.launchCommandId === launchCommandId)
-          return summarize(workspace, agent)
+          return summarize(workspace, agent, usageLimitNotices(moduleId))
       }
     }
     return null

@@ -28,6 +28,8 @@ export const EXTENSION_PERMISSIONS = [
   'backlog:operate',
   // The agent runtimes a chat can run on.
   'providers:read',
+  // How full the person's plans are, and when their usage limits reset.
+  'limits:read',
   // Token usage of every agent session on this machine.
   'usage:read',
   // The state, title and checks of pull requests on GitHub, as Studio reads

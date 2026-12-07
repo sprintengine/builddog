@@ -167,7 +167,8 @@ export type ModuleConversationSummary = ModuleConversationRef & {
   /**
    * Set while a usage limit has stopped the chat's turn and the limit has not
    * reset yet, or while BuildDog's resume after it is scheduled or failed.
-   * Absent on every other chat. Check `host.supports('usage-limits')`.
+   * Absent on every other chat, and on every chat of an extension that was
+   * not approved for `limits:read`. Check `host.supports('usage-limits')`.
    */
   usageLimit?: ModuleConversationUsageLimit
 }

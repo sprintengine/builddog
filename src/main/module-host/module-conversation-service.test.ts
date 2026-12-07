@@ -471,7 +471,7 @@ test('a chat a usage limit stopped says so and until when, and watch moves as it
     for (const listener of heard) listener(state)
   }
   const { registry } = harness(
-    { reviews: OPERATE },
+    { reviews: [...OPERATE, 'limits:read'] },
     {
       usageLimitResumes: {
         state: () => state,
@@ -508,6 +508,32 @@ test('a chat a usage limit stopped says so and until when, and watch moves as it
 
   stop()
   assert.equal(heard.size, 0, 'a stopped watch stops listening to the resumes')
+})
+
+test('a module that was not approved for limits:read reads no usage-limit notice on its chats', async () => {
+  let state: UsageLimitResumeState = { autoResume: false, notices: [] }
+  const { registry } = harness(
+    { reviews: OPERATE },
+    { usageLimitResumes: { state: () => state, onChanged: () => () => {} } },
+  )
+  const service = registry.forModule('reviews')
+  const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  assert.ok(created.ok)
+  state = {
+    autoResume: false,
+    notices: [
+      {
+        workspaceId: 'ws-1',
+        agentId: created.conversation.agentId,
+        provider: 'claude',
+        limit: 'session',
+        resetsAt: 5_000,
+        hitAt: 1_000,
+        resumeAt: null,
+      },
+    ],
+  }
+  assert.equal(service.list()[0]!.usageLimit, undefined)
 })
 
 test('a module’s ceiling is auto, or bypass with conversation:bypass declared', () => {
