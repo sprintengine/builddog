@@ -326,7 +326,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
                 }
               : how === 'nowhere'
                 ? {
-                    note: 'Nothing was opened, because no BuildDog window on the machine that this agent runs on holds this workspace. A panel cannot be shown in a window on another machine.',
+                    note: 'Nothing was opened, because no BuildDog window on the machine that this agent runs on can show this workspace now. A panel cannot be shown in a window on another machine.',
                   }
                 : {}),
           })

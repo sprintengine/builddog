@@ -327,6 +327,8 @@ test('no window showing the agent’s workspace is not a failure: it was not rev
   assert.equal(structured(notShown).revealed, false)
   assert.match(String(structured(notShown).note), /cannot be shown in a window on another machine/u)
   assert.match(String(structured(notShown).note), /Nothing was opened/u)
+  // A workspace that is hidden from the rail is not shown either, so the note does not say that no window holds it.
+  assert.match(String(structured(notShown).note), /can show this workspace now/u)
 
   const waiting = tools({ open: async (request) => ({ ok: true, workspaceId: request.workspaceId!, revealed: false }) })
   const held = await waiting.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)
