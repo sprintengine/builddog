@@ -4,7 +4,7 @@
 // gives the tree that the client's own controls draw (see
 // docs/design/extension-surfaces.md).
 
-export { createSurfaceReader } from './reader.js'
+export { SURFACE_DRAW_BUDGET, createSurfaceReader } from './reader.js'
 export type { SurfaceReader, SurfaceReaderOptions, SurfaceView } from './reader.js'
 export { SURFACE_MESSAGE_LIMITS } from './messages.js'
 export type { SurfaceActionMessage, SurfaceApplied, SurfaceServerMessage } from './messages.js'

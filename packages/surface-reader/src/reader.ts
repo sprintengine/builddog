@@ -154,8 +154,9 @@ function catalogSchemas(): Catalog<never> {
 }
 
 /** A function's view of the data from where it is called. */
-function functionScope(context: DataContext): FunctionScope {
+function functionScope(context: DataContext, spend: (cost: number) => boolean): FunctionScope {
   return {
+    spend,
     resolvePath: (path) => context.resolvePath(path),
     read: (path) => context.dataModel.get(path),
     write: (path, value) => {
@@ -181,6 +182,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   let acting = false
   /** Whether the running action is a press that the window granted a gesture. */
   let activated = false
+  /** What is left of the budget of the work that is running: a build, or an action. Null between them. */
+  let budget: { left: number } | null = null
+  /** Charges work to the running budget; false once it is spent. */
+  const spend = (cost: number): boolean => {
+    if (!budget) return true
+    budget.left -= cost
+    return budget.left >= 0
+  }
   const host: FunctionHost = {
     locale: options.locale ?? 'en',
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
@@ -204,7 +213,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       // Drawing reads the surface and never changes it. A message that calls one of these outside an action
       // is refused when it is applied (messages.ts), so this only holds the line behind that check.
       if (!acting && isActingFunction(api.name)) throw new Error(`${api.name} runs only from an action`)
-      return implementations[api.name]!(args, functionScope(context))
+      // Each call is charged for itself and for the items of its arguments. The A2UI reader catches what a
+      // function throws, so a spent budget is also remembered, and whoever set it refuses the work.
+      if (!spend(callCost(args))) throw new Error('the budget for drawing is spent')
+      return implementations[api.name]!(args, functionScope(context, spend))
     },
   }))
   const catalog = schemas.withEntries([...schemas.components.values()], functions)
@@ -288,6 +300,15 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   }
 
   function build(): SurfaceView {
+    budget = { left: SURFACE_DRAW_BUDGET }
+    try {
+      return buildWithin()
+    } finally {
+      budget = null
+    }
+  }
+
+  function buildWithin(): SurfaceView {
     const current = surface
     if (!current || !current.componentsModel.has('root')) return { ok: true, tree: null, nodes: 0, warnings: [] }
     const warnings = new Set<string>()
@@ -296,13 +317,22 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     let built = 0
 
     const context = (scope: Scope) => new DataContext(current, scope.path, scope.index)
+    /** Charges work, and refuses the view once the budget is spent. */
+    const charge = (cost: number) => {
+      if (!spend(cost)) throw new Refusal(`The surface ${OVER_BUDGET}.`)
+    }
     const resolve = (ctx: DataContext, value: unknown, what: string): unknown => {
+      // An expression is charged for its size before it runs, so a long one is refused before its work is done.
+      charge(expressionCost(value))
+      let resolved: unknown
       try {
-        return ctx.resolveDynamicValue(value)
+        resolved = ctx.resolveDynamicValue(value)
       } catch (error) {
-        warnings.add(`${what}: ${(error as Error).message}`)
-        return undefined
+        warnings.add(`${what}: ${faultText(error)}`)
+        resolved = undefined
       }
+      if (budget && budget.left < 0) throw new Refusal(`The surface ${OVER_BUDGET}.`)
+      return resolved
     }
     const callback = (instance: string, prop: string, handler: Handler) => {
       const slot = `${instance}#${prop}`
@@ -315,6 +345,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     const node = (componentId: string, scope: Scope, instance: string, key: string, depth: number): unknown => {
       if (depth > COMPONENT_LIMITS.maxDepth)
         throw new Refusal(`the surface is deeper than ${COMPONENT_LIMITS.maxDepth}`)
+      charge(1)
       if (++built > COMPONENT_LIMITS.maxNodes)
         throw new Refusal(`the surface draws more than ${COMPONENT_LIMITS.maxNodes} components`)
       const model = current.componentsModel.get(componentId)
@@ -415,6 +446,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           if (items !== undefined && !Array.isArray(items)) warnings.add(`${what}: ${list.path} is not a list`)
           const seen = new Set<string>()
           ;(Array.isArray(items) ? items : []).forEach((_, index) => {
+            // Every item is charged, a skipped one too, so many references to one long list are refused.
+            charge(1)
             const itemScope = { path: `${base === '/' ? '' : base}/${index}`, index }
             // `@index` keys by position: only A2UI translated from the basic catalogue, which names no key, uses it.
             const itemKey = list.key === POSITION_KEY ? index : resolve(context(itemScope), { '@path': list.key }, what)
@@ -557,13 +590,16 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       if (extra?.edit !== undefined) edits.set(id, Math.max(edits.get(id) ?? 0, extra.edit))
       acting = true
       activated = extra?.gesture === true && isGesturePress(handler)
+      budget = { left: SURFACE_DRAW_BUDGET }
       try {
         runAction(handler, args)
+        if (budget.left < 0) note(`The action of ${handler.type} ${handler.componentId} ${OVER_BUDGET}.`)
       } catch (error) {
         note(`The action of ${handler.type} ${handler.componentId} failed: ${faultText(error)}`)
       } finally {
         acting = false
         activated = false
+        budget = null
         changed()
       }
     },
@@ -586,6 +622,44 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 }
 
 class Refusal extends Error {}
+
+/**
+ * How much work one view, or one action, may take. A component, an item of a
+ * template (a skipped one too), each value in an expression, each function
+ * call and each item of its arguments costs one, and the format and check
+ * functions charge for the text they read. A surface within the limits of
+ * components and of message size needs far less than this.
+ */
+export const SURFACE_DRAW_BUDGET = 500_000
+
+const OVER_BUDGET = `needs more work to draw than BuildDog allows (${SURFACE_DRAW_BUDGET} steps)`
+
+const expressionCosts = new WeakMap<object, number>()
+
+/** The number of values in an expression, counted once for each object that holds it. */
+function expressionCost(value: unknown): number {
+  if (value === null || typeof value !== 'object') return 1
+  const known = expressionCosts.get(value)
+  if (known !== undefined) return known
+  let cost = 0
+  const pending: unknown[] = [value]
+  for (let next = pending.pop(); next !== undefined || pending.length > 0; next = pending.pop()) {
+    cost += 1
+    if (next !== null && typeof next === 'object') for (const each of Object.values(next)) pending.push(each)
+  }
+  expressionCosts.set(value, cost)
+  return cost
+}
+
+/** What a call costs: itself, the items of its list arguments, and its text arguments by length. */
+function callCost(args: Record<string, unknown>): number {
+  let cost = 1
+  for (const value of Object.values(args)) {
+    if (Array.isArray(value)) cost += value.length
+    else if (typeof value === 'string') cost += value.length >> 6
+  }
+  return cost
+}
 
 /** How many warnings from presses and edits are kept. */
 const MAX_NOTED = 20

@@ -805,3 +805,64 @@ test('an AgentPicker writes only its choice, and leaves its other bound props al
   reader.dispatch(callback(tree(reader), 'onChange'), [{ cli: 'codex', model: 'gpt-6' }], { edit: 1 })
   assert.deepEqual(reader.read('/'), { agent: { cli: 'codex', model: 'gpt-6' }, locked: false, name: 'Agent' })
 })
+
+/** Times a view, which must be refused for its work, or drawn, quickly either way. */
+function timedView(reader: SurfaceReader): { view: ReturnType<SurfaceReader['view']>; ms: number } {
+  const start = performance.now()
+  const view = reader.view()
+  return { view, ms: performance.now() - start }
+}
+
+test('a view that needs more work than the budget is refused: many references to one long template', () => {
+  const lanes = Array.from({ length: 1000 }, (_, index) => `l${index}`)
+  const { reader } = open(
+    create({ items: new Array(10_000).fill(null) }),
+    components(
+      { id: 'root', component: 'Stack', children: lanes },
+      ...lanes.map((id) => ({
+        id,
+        component: 'Stack',
+        children: { componentId: 'row', path: '/items', key: 'id' },
+      })),
+      { id: 'row', component: 'Text', text: 'x' },
+    ),
+  )
+  const { view, ms } = timedView(reader)
+  assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error), JSON.stringify(view).slice(0, 200))
+  assert.ok(ms < 3000, `took ${Math.round(ms)} ms`)
+})
+
+test('a view that needs more work than the budget is refused: a long call in every item', () => {
+  const { reader } = open(
+    create({ items: Array.from({ length: 4900 }, (_, index) => ({ id: `i${index}` })) }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: 'id' } },
+      {
+        id: 'row',
+        component: 'Text',
+        text: 'x',
+        visible: { '@call': 'and', args: { values: new Array(2000).fill({ '@path': 'id' }) } },
+      },
+    ),
+  )
+  const { view, ms } = timedView(reader)
+  assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error))
+  assert.ok(ms < 3000, `took ${Math.round(ms)} ms`)
+})
+
+test('formatString puts in text and numbers, not whole structures, so ${/} in every item stays cheap', () => {
+  const { reader } = open(
+    create({
+      blob: 'x'.repeat(300_000),
+      items: Array.from({ length: 2400 }, (_, index) => ({ id: `i${index}` })),
+    }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: 'id' } },
+      { id: 'row', component: 'Text', text: { '@call': 'formatString', args: { value: '${/} ${id}' } } },
+    ),
+  )
+  const { view, ms } = timedView(reader)
+  assert.ok(ms < 3000, `took ${Math.round(ms)} ms`)
+  assert.ok(view.ok && view.tree !== null, JSON.stringify(view).slice(0, 300))
+  assert.deepEqual(texts((view.tree as ComponentNode).children[0] as ComponentNode), [' i0'])
+})

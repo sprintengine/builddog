@@ -16,6 +16,8 @@ export type FunctionScope = {
   remove(path: string): void
   /** Resolves a binding or a call inside a text (formatString's `${path}`). */
   resolve(value: unknown): unknown
+  /** Charges work to the budget of the view or the action that runs the function; false once it is spent. */
+  spend(cost: number): boolean
 }
 
 export type FunctionHost = {
@@ -59,15 +61,20 @@ function asNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null
 }
 
-/** `${path}` in a text, replaced by the value at the path; `\${` is a literal. A nested call is left empty. */
+/**
+ * `${path}` in a text, replaced by the value at the path; `\${` is a literal.
+ * A text, a number or a boolean is put in; anything else, a nested call or a
+ * whole object or list, is left empty, so that a `${/}` never writes out the
+ * whole data model. Each replacement is charged to the budget.
+ */
 function formatString(text: string, scope: FunctionScope): string {
   return text.replace(/\\\$\{|\$\{([^}]*)\}/gu, (_match, expression: string | undefined) => {
     if (expression === undefined) return '${'
     const path = expression.trim()
-    if (!/^[^()\s]+$/u.test(path)) return ''
+    if (!/^[^()\s]+$/u.test(path) || !scope.spend(1)) return ''
     const value = scope.resolve({ '@path': path })
-    if (value === undefined || value === null) return ''
-    return typeof value === 'object' ? JSON.stringify(value) : String(value)
+    if (typeof value === 'string') return scope.spend(value.length >> 6) ? value : ''
+    return typeof value === 'number' || typeof value === 'boolean' ? String(value) : ''
   })
 }
 
