@@ -382,13 +382,19 @@ test('a panel opened with an argument starts its view from it, and opening it ag
   const panel = definePanel({
     id: 'task',
     layout: <Text>{bind('/view/focus')}</Text>,
-    view: ({ args }) => ({ focus: typeof args === 'string' ? args : 'nothing' }),
+    view: ({ args }) => {
+      if (args === 'broken') throw new Error('No task is called broken.')
+      return { focus: typeof args === 'string' ? args : 'nothing' }
+    },
   })
   // The panel itself, with no fake host: the viewer opens it in no workspace.
   const view = await openSurface(panel, { args: 't1' })
   assert.equal(view.surfaceId, 'task')
   assert.equal(view.find({ type: 'Text' })?.text, 't1')
   await view.open('t2')
+  assert.equal(view.find({ type: 'Text' })?.text, 't2')
+  // A reopen that fails fails the open that the test awaits.
+  await assert.rejects(view.open('broken'), /No task is called broken/u)
   assert.equal(view.find({ type: 'Text' })?.text, 't2')
   await view.close()
 })

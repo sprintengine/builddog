@@ -298,9 +298,9 @@ export async function openSurface(
     redraw()
   }
 
-  async function act(run: () => void): Promise<void> {
+  async function act(run: () => void | Promise<void>): Promise<void> {
     if (closed) throw new Error('The viewer was closed.')
-    run()
+    await run()
     await settled()
   }
 
@@ -373,7 +373,7 @@ export async function openSurface(
       redraw()
       await settled()
     },
-    open: (args) => act(() => void server.reopen(viewerId, args)),
+    open: (args) => act(() => server.reopen(viewerId, args)),
     settled,
     async close() {
       if (closed) return
