@@ -17,7 +17,7 @@
 //       })) }),
 //     ] }),
 //     load: () => ({ tasks: [] }),
-//     actions: { 'task.open': ({ context, view }) => view.set('/view/open', context.id) },
+//     actions: { 'task.open': ({ context, view }) => view.write('/view/open', context.id) },
 //   })
 //
 //   export function activate(studio) {

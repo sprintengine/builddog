@@ -185,9 +185,9 @@ test('an action reaches its handler with the viewer, and writes only that viewer
     actions: {
       'task.open': ({ context, viewer: who, view, workspaceId, source, edit }) => {
         heard.push({ id: context.id, viewer: who.id, workspaceId, source, edit: edit.number })
-        view.set('/view/open', context.id as string)
+        view.write('/view/open', context.id as string)
         // What it was handed still writes once the handler is done: the worker closes the drawer later.
-        later = () => view.set('/view/open', null)
+        later = () => view.remove('/view/open')
       },
     },
   })
@@ -217,8 +217,8 @@ test('the worker writes one viewer’s view, or every view in a workspace, at an
   for (const each of [one, two, elsewhere]) await panel.server.subscribe(each.info)
   const updates = (got: SurfaceDown[]) => got.slice(2).flatMap(updatesOf)
 
-  panel.view('v2').set('/view/banner', 'Your turn')
-  panel.views('ws-1').set('/view/banner', 'Synced')
+  panel.view('v2').write('/view/banner', 'Your turn')
+  panel.views('ws-1').write('/view/banner', 'Synced')
   await panel.settled()
   assert.deepEqual(updates(one.got), [{ surfaceId: 'tasks@ws-1', path: '/view/banner', value: 'Synced' }])
   assert.deepEqual(updates(two.got), [
@@ -229,15 +229,15 @@ test('the worker writes one viewer’s view, or every view in a workspace, at an
 
   // A write past the cap of a view writes no viewer at all.
   assert.throws(
-    () => panel.views('ws-1').set('/view/banner', 'x'.repeat(SURFACE_PANEL_LIMITS.maxViewSize)),
+    () => panel.views('ws-1').write('/view/banner', 'x'.repeat(SURFACE_PANEL_LIMITS.maxViewSize)),
     /larger than a panel's data may be/u,
   )
-  assert.throws(() => panel.view('v1').set('/title', 'x'), /not under "\/view"/u)
+  assert.throws(() => panel.view('v1').write('/title', 'x'), /not under "\/view"/u)
   assert.throws(() => panel.view('nobody'), /No viewer "nobody"/u)
   // A viewer that went is not written; one that comes later starts from the panel's view.
   const writer = panel.view('v1')
   panel.server.unsubscribe('v1')
-  writer.set('/view/banner', 'Gone')
+  writer.write('/view/banner', 'Gone')
   await panel.settled()
   assert.equal(one.got.length, 3)
 })
@@ -302,7 +302,7 @@ test('a flush is one envelope a viewer: a refusal ends it, and past 256 messages
       'task.rename': ({ context, model, view, edit }) => {
         if (context.title === '') return edit.refuse('A task needs a title.')
         model.write('/title', context.title as string)
-        view.set('/view/open', context.title as string)
+        view.write('/view/open', context.title as string)
       },
     },
   })
@@ -380,12 +380,12 @@ test('a shared model is held to its limits, and the snapshot always fits one mes
     () => panel.model('ws-1').write('/blob', 'x'.repeat(SURFACE_PANEL_LIMITS.maxSharedSize)),
     /larger than a panel's data may be/u,
   )
-  assert.throws(() => panel.model('ws-1').set({ view: {} } as never), /"view" of a panel's data is each viewer's own/u)
+  assert.throws(() => panel.model('ws-1').replace({ view: {} } as never), /"view" of a panel's data is each viewer's own/u)
   assert.throws(() => panel.model('ws-1').write('/when', new Date() as never), /not a plain object/u)
   // The largest model and view that the limits allow still fit one createSurface message.
   const shared = { blob: 'x'.repeat(SURFACE_PANEL_LIMITS.maxSharedSize - 64) }
   const view = { note: 'y'.repeat(SURFACE_PANEL_LIMITS.maxViewSize - 64) }
-  panel.model('ws-1').set(shared)
+  panel.model('ws-1').replace(shared)
   const one = viewer('v1')
   const big = definePanel({ id: 'big', layout, view: () => view, load: () => shared })
   await big.server.subscribe(one.info)

@@ -134,12 +134,12 @@ function boardPanel() {
     actions: {
       // The worker opens the drawer in answer to the press.
       'task.open': ({ context, view }) => {
-        view.set('/view/selected', context.key as string)
-        view.set('/view/drawer', true)
+        view.write('/view/selected', context.key as string)
+        view.write('/view/drawer', true)
       },
       'task.askDelete': ({ context, view }) => {
-        view.set('/view/deleting', { key: context.key as string, title: context.title as string })
-        view.set('/view/confirm', true)
+        view.write('/view/deleting', { key: context.key as string, title: context.title as string })
+        view.write('/view/confirm', true)
       },
       'task.delete': ({ context, model, view, edit }) => {
         if (!findCard(model.read() as BoardModel, context.key as string)) return edit.refuse('That task is gone.')
@@ -147,7 +147,7 @@ function boardPanel() {
           const found = findCard(draft, context.key as string)!
           found.lane.cards.splice(found.index, 1)
         })
-        view.set('/view/confirm', false)
+        view.write('/view/confirm', false)
       },
       'task.add': ({ context, model, view, edit }) => {
         const title = String(context.title ?? '').trim()
@@ -156,7 +156,7 @@ function boardPanel() {
           draft.lanes[0]!.cards.push({ key: `n${(made += 1)}`, title, notes: '' })
         })
         // The one write to the draft: it empties the box for the next task.
-        view.set('/view/draft', '')
+        view.write('/view/draft', '')
       },
       'task.move': ({ context, model, edit }) => {
         // The card goes in front of the card that it was dropped before, or at the end of the lane: `index` is

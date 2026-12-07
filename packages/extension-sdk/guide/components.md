@@ -916,7 +916,7 @@ const tasks = definePanel<{ tasks: Array<{ id: string; title: string }> }>({
   load: async (workspaceId) => ({ tasks: [] }),
   view: ({ args }) => ({ open: typeof args === 'string' ? args : null }),
   actions: {
-    'task.open': ({ context, view }) => view.set('/view/open', context.id as string),
+    'task.open': ({ context, view }) => view.write('/view/open', context.id as string),
   },
 })
 
@@ -1002,7 +1002,7 @@ viewer say so in a sentence when they see it.
 - **The shared model** belongs to the panel and one workspace: what every
   viewer sees. `load` reads it when the first viewer of a workspace opens the
   panel. `panel.model(workspaceId)` reads it and changes it at any time:
-  `read(path)`, `write(path, value)` (null removes a key), `set(model)` and
+  `read(path)`, `write(path, value)`, `remove(path)`, `replace(model)` and
   `update(draft => …)`. A change goes out to every viewer as the smallest
   partial updates, and a list that changes length is sent whole. The shared
   model may not hold the key `view`.
@@ -1013,9 +1013,13 @@ viewer say so in a sentence when they see it.
 - The worker writes a viewer's view whenever it likes: with the `view` that an
   action's handler is handed (which keeps working once the handler is done),
   with `panel.view(viewerId)` for one viewer (`panel.viewers()` lists them),
-  or with `panel.views(workspaceId)` for every viewer of a workspace. So the
-  worker can open a drawer in answer to an action, or close it when its task
-  is deleted.
+  or with `panel.views(workspaceId)` for every viewer of a workspace. Each
+  takes `write(path, value)` and `remove(path)`. So the worker can open a
+  drawer in answer to an action, or close it when its task is deleted.
+- The model and the view share their verbs: `write` and `remove` a path,
+  `replace` and `update` a whole model. The layout's presses keep the
+  catalogue's names, `set`, `toggle` and `clear`, since they run in the
+  viewer.
 - **Keep drafts in paths that the worker does not write.** A write to a path
   under `/view` replaces what the viewer had there, including what the person
   typed. The viewer keeps its own value at every path that the worker does not

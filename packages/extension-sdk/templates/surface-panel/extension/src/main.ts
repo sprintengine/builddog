@@ -157,19 +157,19 @@ export function activate(studio: MainHost): void {
     view: () => ({ drawer: false, selected: '', confirm: false, deleting: { key: '', title: '' } }),
     actions: {
       'task.open': ({ context, view }) => {
-        view.set('/view/selected', String(context.key))
-        view.set('/view/drawer', true)
+        view.write('/view/selected', String(context.key))
+        view.write('/view/drawer', true)
       },
       'task.askDelete': ({ context, view }) => {
-        view.set('/view/deleting', { key: String(context.key), title: String(context.title) })
-        view.set('/view/confirm', true)
+        view.write('/view/deleting', { key: String(context.key), title: String(context.title) })
+        view.write('/view/confirm', true)
       },
       'task.delete': async ({ context, model, view, workspaceId }) => {
         model.update((draft) => {
           const found = find(draft, context.key)
           if (found) found.cards.splice(found.index, 1)
         })
-        view.set('/view/confirm', false)
+        view.write('/view/confirm', false)
         await storage.set({ key: keyOf(workspaceId), value: model.read() })
       },
       'task.add': async ({ context, model, view, workspaceId, edit }) => {
@@ -179,7 +179,7 @@ export function activate(studio: MainHost): void {
           draft.lanes[0]!.cards.push({ key: `t${Date.now().toString(36)}${(made += 1)}`, title, notes: '' })
         })
         // The one write to the draft: it empties the box for the next task.
-        view.set('/view/draft', '')
+        view.write('/view/draft', '')
         await storage.set({ key: keyOf(workspaceId), value: model.read() })
       },
       // A card was dropped: before the card with the key beforeCardId, or at the end of the lane when that is null.

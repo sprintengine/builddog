@@ -14,7 +14,7 @@
 //   })
 //   studio.registerPanels([board])
 //   board.model('ws-1').update((data) => { data.count += 1 })
-//   board.views('ws-1').set('/view/banner', 'Synced')
+//   board.views('ws-1').write('/view/banner', 'Synced')
 //
 // The panel turns what the worker does into `SurfaceDown` messages and reads
 // `SurfaceUp` messages: it does not know how they travel. The host carries
@@ -134,10 +134,12 @@ export type SurfaceModel<M extends JsonObject = JsonObject> = {
   read(): Readonly<M>
   /** The value at a JSON Pointer, frozen, or undefined. */
   read(path: string): JsonValue | undefined
-  /** Set the value at a JSON Pointer; null removes it. A list's item cannot be removed by its path. */
-  write(path: string, value: JsonValue | null): void
+  /** Write the value at a JSON Pointer. */
+  write(path: string, value: JsonValue): void
+  /** Remove the key at a JSON Pointer. A list's item is not removed by its path: write the list again. */
+  remove(path: string): void
   /** Replace the whole model. Only what differs goes out. */
-  set(value: M): void
+  replace(value: M): void
   /** Change a copy of the model and keep it: `recipe` changes its argument, or answers the model that replaces it. */
   update(recipe: (draft: M) => M | void): void
 }
@@ -149,10 +151,10 @@ export type SurfaceModel<M extends JsonObject = JsonObject> = {
  * worker does not write.
  */
 export type SurfaceViewWriter = {
-  /** Set the value at a path under `/view`. */
-  set(path: string, value: JsonValue): void
-  /** Remove the value at a path under `/view`. */
-  clear(path: string): void
+  /** Write the value at a path under `/view`. */
+  write(path: string, value: JsonValue): void
+  /** Remove the key at a path under `/view`. */
+  remove(path: string): void
 }
 
 /**
@@ -361,6 +363,15 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     schedule(room)
   }
 
+  /** A pointer into the shared model, which never names `/view`. */
+  function sharedKeys(path: string): string[] {
+    const keys = parsePointer(path)
+    if (!keys) throw new Error(`"${path}" is not a JSON Pointer: it starts with "/".`)
+    if (keys[0] === 'view')
+      throw new Error('"/view" is each viewer\'s own data: write it with the view of an action, or panel.view.')
+    return keys
+  }
+
   function modelHandle(room: Room): SurfaceModel {
     const read = ((path?: string) => {
       if (path === undefined) return room.current
@@ -375,14 +386,13 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       },
       read,
       write(path, value) {
-        const keys = parsePointer(path)
-        if (!keys) throw new Error(`"${path}" is not a JSON Pointer: it starts with "/".`)
-        if (keys[0] === 'view')
-          throw new Error('"/view" is each viewer\'s own data: write it with the view of an action.')
-        keep(room, writePointer(room.current, keys, value === null ? undefined : cloneJson(value)), `write ${path}`)
+        keep(room, writePointer(room.current, sharedKeys(path), cloneJson(value)), `write ${path}`)
       },
-      set(value) {
-        keep(room, cloneJson(value), 'set')
+      remove(path) {
+        keep(room, writePointer(room.current, sharedKeys(path), undefined), `remove ${path}`)
+      },
+      replace(value) {
+        keep(room, cloneJson(value), 'replace')
       },
       update(recipe) {
         const draft = cloneJson(room.current)
@@ -531,7 +541,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         schedule(viewer.room)
       }
     }
-    return { set: (path, value) => write(path, value), clear: (path) => write(path, undefined) }
+    return { write: (path, value) => write(path, value), remove: (path) => write(path, undefined) }
   }
 
   async function handle(viewer: Viewer, up: SurfaceUp): Promise<void> {
