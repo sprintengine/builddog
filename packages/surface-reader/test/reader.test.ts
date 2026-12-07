@@ -708,3 +708,31 @@ test('drawing never opens a link and never changes the data', () => {
   assert.deepEqual(opened, [])
   assert.deepEqual(reader.read('/'), { ...(before as object), n: 5 })
 })
+
+test('a function that needs a press runs only from a press on a pressable control that the window granted', () => {
+  const opened: string[] = []
+  const reader = createSurfaceReader({ onAction: () => {}, openUrl: (url) => opened.push(url) })
+  const open = { functionCall: { '@call': 'openUrl', args: { url: 'https://example.com' } } }
+  assert.ok(
+    reader.apply([
+      create({ draft: '' }),
+      components(
+        { id: 'root', component: 'Stack', children: ['go', 'field', 'menu'] },
+        { id: 'go', component: 'Button', text: 'Open', onPress: open },
+        { id: 'field', component: 'Input', label: 'Draft', value: { '@path': '/draft' }, onChange: open },
+        { id: 'menu', component: 'Menu', label: 'More', children: ['trigger', 'item'] },
+        { id: 'trigger', component: 'Button', text: 'More' },
+        { id: 'item', component: 'MenuItem', label: 'Open', onSelect: open },
+      ),
+    ]).ok,
+  )
+  const drawn = tree(reader)
+  reader.dispatch(callback(find(drawn, 'Button', 'go'), 'onPress'), [])
+  assert.deepEqual(opened, [], 'a press without the window’s grant opens nothing')
+  reader.dispatch(callback(find(drawn, 'Input'), 'onChange'), ['x'], { edit: 1, gesture: true })
+  assert.deepEqual(opened, [], 'an edit is not a press, whatever it claims')
+  assert.equal(reader.read('/draft'), 'x', 'the edit itself is written')
+  reader.dispatch(callback(find(tree(reader), 'Button', 'go'), 'onPress'), [], { gesture: true })
+  reader.dispatch(callback(find(tree(reader), 'MenuItem'), 'onSelect'), [], { gesture: true })
+  assert.deepEqual(opened, ['https://example.com', 'https://example.com'])
+})

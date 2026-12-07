@@ -54,6 +54,7 @@ test('a surface is drawn with the window’s controls, and its edits and presses
   document.body.appendChild(host)
   const root: Root = createRoot(host)
   let revision = 0
+  let granted = false
   const render = () => {
     const view = reader.view()
     if (!view.ok) throw new Error(view.error)
@@ -63,8 +64,13 @@ test('a surface is drawn with the window’s controls, and its edits and presses
         <ComponentsView
           tree={view.tree}
           revision={revision}
-          dispatch={(callback, args, extra) => reader.dispatch(callback, args, extra)}
-          grantGesture={() => {}}
+          dispatch={(callback, args, extra) => {
+            // The window's grant goes with the press that it was granted to, and only that one.
+            const gesture = granted
+            granted = false
+            reader.dispatch(callback, args, { ...extra, gesture })
+          }}
+          grantGesture={(stood) => (granted = stood)}
           openLink={() => {}}
           readImage={async () => null}
           inert={false}

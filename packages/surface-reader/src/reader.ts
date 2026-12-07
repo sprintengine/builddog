@@ -73,8 +73,14 @@ export type SurfaceReader = {
   apply(messages: unknown): SurfaceApplied
   /** The surface as a checked tree; a null tree while there is no surface or no root. */
   view(): SurfaceView
-  /** A press or an edit from the drawn tree: its callback id, its arguments, and a value control's edit number. */
-  dispatch(callback: string, args: readonly unknown[], options?: { edit?: number }): void
+  /**
+   * A press or an edit from the drawn tree: its callback id, its arguments, a
+   * value control's edit number, and whether the window granted this press a
+   * gesture (its stationary rule). Only a press on a Button, IconButton,
+   * ListItem, Link or MenuItem with that grant may run a function that needs a
+   * press; the reader never grants one itself.
+   */
+  dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
   /** The value at a path of the viewer's copy of the data model. */
   read(path?: string): unknown
   /** The surface the reader holds, if any. */
@@ -90,6 +96,8 @@ type Scope = { path: string; index?: number }
 type Handler = {
   componentId: string
   type: string
+  /** The prop the callback stands for. */
+  prop: string
   scope: Scope
   /** The value props that are bound, and their bindings, written when the person edits them. */
   writes?: Record<string, string>
@@ -113,6 +121,19 @@ function isBinding(value: unknown): value is DataBinding {
 /** A boolean as A2UI reads one: a check's result counts as its `valid`. */
 function isTrue(value: unknown): boolean {
   return value === true || (isPlainObject(value) && value.valid === true)
+}
+
+/** The presses that the window may grant a gesture to: a press on a control that a person aims at and clicks. */
+const GESTURE_PRESSES: Readonly<Record<string, string>> = {
+  Button: 'onPress',
+  IconButton: 'onPress',
+  ListItem: 'onPress',
+  Link: 'onPress',
+  MenuItem: 'onSelect',
+}
+
+function isGesturePress(handler: Handler): boolean {
+  return Object.hasOwn(GESTURE_PRESSES, handler.type) && GESTURE_PRESSES[handler.type] === handler.prop
 }
 
 function isTemplate(value: unknown): value is ChildTemplate {
@@ -155,10 +176,15 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   const listeners = new Set<() => void>()
   /** Whether an action is running: only then may a function change the data or ask the host for anything. */
   let acting = false
+  /** Whether the running action is a press that the window granted a gesture. */
+  let activated = false
   const host: FunctionHost = {
     locale: options.locale ?? 'en',
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
-    openUrl: (url) => options.openUrl?.(url),
+    // Asked only from an action that the window granted a gesture; the A2UI reader checks the same.
+    openUrl: (url) => {
+      if (activated) options.openUrl?.(url)
+    },
     isSafePattern: (pattern) => isSafeRegex(pattern),
   }
   const implementations = createSurfaceFunctions(host)
@@ -327,6 +353,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         props[prop] = callback(instance, prop, {
           componentId,
           type,
+          prop,
           scope,
           ...(writes ? { writes } : {}),
           ...(raw[prop] === undefined ? {} : { action: raw[prop] }),
@@ -421,12 +448,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     const action = handler.action
     if (!surface || !isPlainObject(action)) return
     const ctx = new DataContext(surface, handler.scope.path, handler.scope.index)
+    // Activation is the window's to give, never the reader's: without it, a function that needs a press is refused.
+    const userActivation = activated
     if (isPlainObject(action.functionCall)) {
-      ctx.resolveAction(action, { userActivation: true })
+      ctx.resolveAction(action, { userActivation })
       return
     }
     if (!isPlainObject(action.event)) return
-    const resolved = ctx.resolveAction(action, { userActivation: true }) as {
+    const resolved = ctx.resolveAction(action, { userActivation }) as {
       event: { name: string; context?: Record<string, unknown>; userMessage?: unknown }
     }
     const context = { ...resolved.event.context }
@@ -486,10 +515,12 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       }
       if (extra?.edit !== undefined) edits.set(id, Math.max(edits.get(id) ?? 0, extra.edit))
       acting = true
+      activated = extra?.gesture === true && isGesturePress(handler)
       try {
         runAction(handler, args)
       } finally {
         acting = false
+        activated = false
         changed()
       }
     },
