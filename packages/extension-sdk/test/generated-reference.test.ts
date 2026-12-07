@@ -1,9 +1,11 @@
-// The two files generated from extension.json's field table: the JSON Schema
-// the package ships (extension.schema.json) and the reference table in
-// guide/manifest.md. Each must match what the table produces now, so the
-// validator, the schema and the guide cannot disagree.
+// The files generated from the SDK's tables: from extension.json's field
+// table, the JSON Schema the package ships (extension.schema.json) and the
+// reference table in guide/manifest.md; the catalogue's and the hooks' and
+// events' references; and from the components catalogue, its A2UI document
+// (components.catalog.json). Each must match what its table produces now, so
+// the validator, the schema, the document and the guide cannot disagree.
 //
-// Run with UPDATE_EXTENSION_REFERENCE=1 to rewrite both.
+// Run with UPDATE_EXTENSION_REFERENCE=1 to rewrite them.
 
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -14,6 +16,7 @@ import { expect, test } from 'vitest'
 import { extensionHookReference } from '../src/hooks.js'
 import { extensionEventReference } from '../src/events.js'
 import { catalogueJsonSchema, catalogueReference } from '../src/catalogue.js'
+import { componentsCatalogDocument } from '../src/components/surface-catalog.js'
 import {
   EXTENSION_MANIFEST_SINCE,
   extensionManifestJsonSchema,
@@ -54,6 +57,13 @@ test('catalogue.schema.json is the schema the catalogue field table produces', (
   const expected = `${JSON.stringify(catalogueJsonSchema(), null, 2)}\n`
   if (UPDATE) writeFileSync(path, expected)
   assert.ok(readFileSync(path, 'utf8') === expected, `catalogue.schema.json is out of date. ${HOW}`)
+})
+
+test('components.catalog.json is the A2UI catalogue document that the components catalogue produces', () => {
+  const path = join(SDK, 'components.catalog.json')
+  const expected = `${JSON.stringify(componentsCatalogDocument(), null, 2)}\n`
+  if (UPDATE) writeFileSync(path, expected)
+  assert.ok(readFileSync(path, 'utf8') === expected, `components.catalog.json is out of date. ${HOW}`)
 })
 
 test('guide/catalogue.md carries the reference the catalogue field tables produce', () => {

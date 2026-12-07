@@ -1,0 +1,339 @@
+// The components catalogue in its data form: an A2UI 1.0 catalogue document,
+// written from the same table that checks a tree (catalog.ts), so that the
+// document and the checker cannot disagree. A surface names this catalogue by
+// its id, and every client that draws surfaces draws exactly this catalogue.
+//
+// The rules of the data form, beside each component's own props:
+// - A component that holds text takes it as `text`; one that holds components
+//   takes their ids, or one keyed template, as `children`.
+// - Every component takes `visible`, a boolean that may be bound.
+// - A callback prop of the tree form (`onPress`, `onChange`) is an A2UI
+//   `Action`: an event for the worker, or a call of a function on the client.
+// - A value control's value prop may be bound, and is then written locally as
+//   the person edits it.
+//
+// The document is generated into `components.catalog.json` by the drift test
+// in test/generated-reference.test.ts. Plain TypeScript with no dependencies.
+
+import {
+  COMPONENT_CATALOG,
+  COMPONENT_CATALOG_VERSION,
+  COMPONENT_COMMON_PROPS,
+  COMPONENT_EDIT_PROP,
+  COMPONENT_INLINE,
+  COMPONENT_MENU_TRIGGERS,
+  COMPONENT_SCHEMA_DEFS,
+  COMPONENT_SLOT_CHILDREN,
+  COMPONENT_SLOT_PARENT,
+  type ComponentChildPolicy,
+  type ComponentName,
+  type JsonSchema,
+  type PropSpec,
+} from './catalog.js'
+
+/** The one protocol version a surface is written in. */
+export const SURFACE_PROTOCOL_VERSION = '1.0'
+
+/**
+ * The catalogue's id. A2UI matches a catalogue by its id alone, so the id
+ * carries the catalogue's version: a surface written for another version
+ * names another id.
+ */
+export const COMPONENT_CATALOG_ID = `builddog/catalog/${COMPONENT_CATALOG_VERSION}`
+
+/** Where the A2UI common types live, as a catalogue document names them. */
+const COMMON = 'common_types.json#/$defs/'
+
+/** What a failing check does to a component that carries `@checks`. */
+export const SURFACE_CHECK_EFFECTS = {
+  Button: 'disabled',
+  IconButton: 'disabled',
+  MenuItem: 'disabled',
+  Input: 'invalid',
+  Textarea: 'invalid',
+  DateTimeInput: 'invalid',
+} as const satisfies Partial<Record<ComponentName, 'disabled' | 'invalid'>>
+
+export function surfaceCheckEffect(type: string): 'disabled' | 'invalid' | null {
+  return Object.hasOwn(SURFACE_CHECK_EFFECTS, type)
+    ? SURFACE_CHECK_EFFECTS[type as keyof typeof SURFACE_CHECK_EFFECTS]
+    : null
+}
+
+/** Whether a component holds text (`text`), components (`children`), both, or neither, by its child policy. */
+export function surfaceContent(policy: ComponentChildPolicy): { text: boolean; children: boolean } {
+  return {
+    text: policy === 'text' || policy === 'inline',
+    children: policy !== 'none' && policy !== 'text',
+  }
+}
+
+type FunctionEntry = {
+  description: string
+  args: Record<string, JsonSchema>
+  required: readonly string[]
+  returnType: 'string' | 'number' | 'boolean' | 'validationResult' | 'void'
+  requiresUserActivation?: true
+}
+
+const dynamicString = { $ref: `${COMMON}DynamicString` }
+const dynamicNumber = { $ref: `${COMMON}DynamicNumber` }
+const dynamicBoolean = { $ref: `${COMMON}DynamicBoolean` }
+const dynamicValue = { $ref: `${COMMON}DynamicValue` }
+const dataPath = {
+  type: 'string',
+  description: 'A JSON Pointer into the data model; without a leading `/` it is relative to the template item.',
+}
+
+/**
+ * The catalogue's functions. All of them run on the client that draws the
+ * surface (`rendererOnly`). `set`, `toggle` and `clear` change that client's
+ * own copy of the data model at once and send nothing; the worker reads the
+ * values with the next action that names them. The checks, the logic and the
+ * formats keep the argument names of the A2UI basic catalogue, so that a
+ * surface written for it keeps its calls when it is mapped onto this one.
+ */
+export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
+  set: {
+    description: "Writes a value at a path in this viewer's own copy of the data model. Sends nothing.",
+    args: { path: dataPath, value: dynamicValue },
+    required: ['path', 'value'],
+    returnType: 'void',
+  },
+  toggle: {
+    description:
+      "Flips the boolean at a path in this viewer's own copy of the data model; a missing value becomes true.",
+    args: { path: dataPath },
+    required: ['path'],
+    returnType: 'void',
+  },
+  clear: {
+    description: "Removes the value at a path in this viewer's own copy of the data model.",
+    args: { path: dataPath },
+    required: ['path'],
+    returnType: 'void',
+  },
+  required: {
+    description: 'Passes when the value is present: not null, not an empty string and not an empty list.',
+    args: { value: dynamicValue },
+    required: ['value'],
+    returnType: 'validationResult',
+  },
+  regex: {
+    description: 'Passes when the whole value matches the pattern.',
+    args: { value: dynamicString, pattern: { type: 'string', maxLength: 256 } },
+    required: ['value', 'pattern'],
+    returnType: 'validationResult',
+  },
+  length: {
+    description: "Passes when the value's length is within the bounds that are given.",
+    args: { value: dynamicString, min: { type: 'integer', minimum: 0 }, max: { type: 'integer', minimum: 0 } },
+    required: ['value'],
+    returnType: 'validationResult',
+  },
+  numeric: {
+    description: 'Passes when the value is a number within the bounds that are given.',
+    args: { value: dynamicNumber, min: { type: 'number' }, max: { type: 'number' } },
+    required: ['value'],
+    returnType: 'validationResult',
+  },
+  email: {
+    description: 'Passes when the value reads as an email address.',
+    args: { value: dynamicString },
+    required: ['value'],
+    returnType: 'validationResult',
+  },
+  and: {
+    description: 'True when every value is true.',
+    args: { values: { type: 'array', items: dynamicBoolean, minItems: 1 } },
+    required: ['values'],
+    returnType: 'boolean',
+  },
+  or: {
+    description: 'True when any value is true.',
+    args: { values: { type: 'array', items: dynamicBoolean, minItems: 1 } },
+    required: ['values'],
+    returnType: 'boolean',
+  },
+  not: {
+    description: 'The opposite of the value.',
+    args: { value: dynamicBoolean },
+    required: ['value'],
+    returnType: 'boolean',
+  },
+  formatString: {
+    description: 'The text with each `${path}` in it replaced by the value at that path.',
+    args: { value: dynamicString },
+    required: ['value'],
+    returnType: 'string',
+  },
+  formatNumber: {
+    description: "A number in the viewer's language, with the decimals and grouping that are given.",
+    args: { value: dynamicNumber, decimals: dynamicNumber, grouping: dynamicBoolean },
+    required: ['value'],
+    returnType: 'string',
+  },
+  formatCurrency: {
+    description: "An amount of a currency (an ISO 4217 code) in the viewer's language.",
+    args: { value: dynamicNumber, currency: dynamicString, decimals: dynamicNumber, grouping: dynamicBoolean },
+    required: ['value', 'currency'],
+    returnType: 'string',
+  },
+  formatDate: {
+    description:
+      "A moment (milliseconds since 1970 UTC, or an ISO 8601 text) in the viewer's time zone, by a pattern of " +
+      'the letters y, M, d, E, H, h, m, s and a, with literal text in single quotes.',
+    args: { value: dynamicValue, format: dynamicString },
+    required: ['value', 'format'],
+    returnType: 'string',
+  },
+  pluralize: {
+    description: "The text for the number's plural category in the viewer's language; `other` when none fits.",
+    args: {
+      value: dynamicNumber,
+      zero: dynamicString,
+      one: dynamicString,
+      two: dynamicString,
+      few: dynamicString,
+      many: dynamicString,
+      other: dynamicString,
+    },
+    required: ['value', 'other'],
+    returnType: 'string',
+  },
+  openUrl: {
+    description: 'Opens an https, http or mailto address in the system browser. Only a press can run it.',
+    args: { url: dynamicString },
+    required: ['url'],
+    returnType: 'void',
+    requiresUserActivation: true,
+  },
+}
+
+/** The functions that change only the viewer's own data and send nothing. */
+export const SURFACE_CLIENT_FUNCTIONS: ReadonlySet<string> = new Set(['set', 'toggle', 'clear'])
+
+/** A prop's schema in the data form: its value given as itself, bound, or computed. */
+function dynamic(schema: JsonSchema): JsonSchema {
+  const keys = Object.keys(schema)
+  if (keys.length === 1 && schema.type === 'string') return dynamicString
+  if (keys.length === 1 && schema.type === 'number') return dynamicNumber
+  if (keys.length === 1 && schema.type === 'boolean') return dynamicBoolean
+  return { oneOf: [schema, { $ref: `${COMMON}DataBinding` }, { $ref: `${COMMON}FunctionCall` }] }
+}
+
+function propSchema(spec: PropSpec): JsonSchema {
+  return spec.action ? { $ref: `${COMMON}Action` } : dynamic(spec.parse.schema)
+}
+
+function allowedChildren(name: ComponentName, policy: ComponentChildPolicy): string[] | undefined {
+  if (policy === 'inline') return [...COMPONENT_INLINE, ...(name === 'BoardCard' ? ['Menu'] : [])]
+  if (policy === 'menu') return ['MenuItem', ...COMPONENT_MENU_TRIGGERS]
+  if (Object.hasOwn(COMPONENT_SLOT_CHILDREN, policy))
+    return [...COMPONENT_SLOT_CHILDREN[policy as keyof typeof COMPONENT_SLOT_CHILDREN]]
+  return undefined
+}
+
+function componentDefinition(name: ComponentName): JsonSchema {
+  const entry = COMPONENT_CATALOG[name]
+  const content = surfaceContent(entry.children)
+  const properties: Record<string, JsonSchema> = { component: { const: name } }
+  const required = ['component']
+  for (const [prop, spec] of Object.entries({ ...COMPONENT_COMMON_PROPS, ...entry.props } as Record<
+    string,
+    PropSpec
+  >)) {
+    if (prop === COMPONENT_EDIT_PROP) continue
+    properties[prop] = propSchema(spec)
+    if (spec.required) required.push(prop)
+  }
+  if (content.text) properties.text = { ...dynamicString, description: 'The text that the component holds.' }
+  if (content.children) properties.children = { $ref: '#/$defs/ChildList' }
+  const children = allowedChildren(name, entry.children)
+  const parent = (COMPONENT_SLOT_PARENT as Record<string, string>)[name]
+  return {
+    type: 'object',
+    description: `Since catalogue ${entry.since}.`,
+    allOf: [
+      { $ref: `${COMMON}ComponentCommon` },
+      ...(surfaceCheckEffect(name) ? [{ $ref: `${COMMON}Checkable` }] : []),
+      { type: 'object', properties, required },
+    ],
+    unevaluatedProperties: false,
+    ...(children ? { allowedChildren: children } : {}),
+    ...(parent ? { allowedParents: [parent] } : {}),
+  }
+}
+
+function functionDefinition(name: string, entry: FunctionEntry): JsonSchema {
+  return {
+    type: 'object',
+    description: entry.description,
+    returnType: entry.returnType,
+    allowedCallers: 'rendererOnly',
+    ...(entry.requiresUserActivation ? { requiresUserActivation: true } : {}),
+    properties: {
+      '@call': { const: name },
+      args: {
+        type: 'object',
+        properties: entry.args,
+        ...(entry.required.length > 0 ? { required: [...entry.required] } : {}),
+        unevaluatedProperties: false,
+      },
+    },
+    required: ['@call', 'args'],
+    unevaluatedProperties: false,
+  }
+}
+
+const INSTRUCTIONS = `Write a surface for this catalogue as a flat list of components by id, with one component whose id is \`root\`.
+
+- A component that holds text takes it as \`text\`. A component that holds other components takes their ids as \`children\`, in order.
+- A list drawn from the data model is a template: \`{"componentId": "row", "path": "/tasks", "key": "id"}\`. \`key\` is a path, relative to each item, whose value identifies the item; two items never share it. Paths inside the template are relative to the item.
+- Every component takes \`visible\`, which may be bound: a component that is not visible is not drawn, and neither is what it holds.
+- Bind a value with \`{"@path": "/form/title"}\`. A value control whose value is bound writes what the person types into the viewer's own copy of the data at once; the worker receives it with the next action whose context names it.
+- \`set\`, \`toggle\` and \`clear\` change the viewer's own data and send nothing: use them for what only this viewer sees, under \`/view\`, such as which drawer is open.
+- An action that the worker must handle is an event: \`{"event": {"name": "task.move", "context": {"id": {"@path": "id"}}}}\`. Give it the values it needs in its context.
+- A check that fails disables a button and marks an input as invalid; its message explains why.`
+
+/** The catalogue as an A2UI 1.0 catalogue document. */
+export function componentsCatalogDocument(): Record<string, unknown> {
+  const names = Object.keys(COMPONENT_CATALOG) as ComponentName[]
+  const functions = Object.keys(SURFACE_FUNCTIONS)
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    catalogId: COMPONENT_CATALOG_ID,
+    protocolVersion: SURFACE_PROTOCOL_VERSION,
+    title: 'BuildDog components',
+    description:
+      "BuildDog's components catalogue in A2UI form: the components that every BuildDog client draws with its own controls.",
+    instructions: INSTRUCTIONS,
+    components: Object.fromEntries(names.map((name) => [name, componentDefinition(name)])),
+    functions: Object.fromEntries(
+      functions.map((name) => [name, functionDefinition(name, SURFACE_FUNCTIONS[name] as FunctionEntry)]),
+    ),
+    $defs: {
+      anyComponent: { oneOf: names.map((name) => ({ $ref: `#/components/${name}` })) },
+      anyFunction: { oneOf: functions.map((name) => ({ $ref: `#/functions/${name}` })) },
+      ChildList: {
+        description: "A component's children: the ids of other components in order, or one keyed template.",
+        oneOf: [
+          { type: 'array', items: { $ref: `${COMMON}ComponentId` } },
+          {
+            type: 'object',
+            description:
+              'The component `componentId` drawn once for each item of the array at `path`. `key` is a path, relative to the item, whose value identifies the item.',
+            properties: {
+              componentId: { $ref: `${COMMON}ComponentId` },
+              path: { type: 'string' },
+              key: { type: 'string', minLength: 1 },
+            },
+            required: ['componentId', 'path', 'key'],
+            additionalProperties: false,
+          },
+        ],
+      },
+      ...COMPONENT_SCHEMA_DEFS,
+    },
+  }
+}

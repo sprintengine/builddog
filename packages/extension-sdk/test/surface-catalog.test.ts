@@ -1,0 +1,128 @@
+// The components catalogue's A2UI document: one definition for each component
+// of the table, with its children as references, its callbacks as actions,
+// its value props bindable, and `visible` on every one; and the functions that
+// run on the client, among them the three that change only the viewer's data.
+
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import { COMPONENT_CATALOG, COMPONENT_EDIT_PROP } from '../src/components/catalog.js'
+import {
+  COMPONENT_CATALOG_ID,
+  SURFACE_CLIENT_FUNCTIONS,
+  SURFACE_PROTOCOL_VERSION,
+  componentsCatalogDocument,
+} from '../src/components/surface-catalog.js'
+
+type Definition = {
+  allOf: { $ref?: string; properties?: Record<string, Record<string, unknown>>; required?: string[] }[]
+  allowedChildren?: string[]
+  allowedParents?: string[]
+  unevaluatedProperties: boolean
+}
+
+const document = componentsCatalogDocument() as {
+  catalogId: string
+  protocolVersion: string
+  instructions: string
+  components: Record<string, Definition>
+  functions: Record<string, Record<string, unknown> & { properties: { args: { properties: object } } }>
+  $defs: Record<string, { oneOf?: unknown[] }>
+}
+
+function own(name: string) {
+  const part = document.components[name]!.allOf.find((each) => each.properties)!
+  return { properties: part.properties!, required: part.required! }
+}
+
+test('the document names the catalogue by an id that carries its version, in protocol 1.0', () => {
+  assert.equal(document.catalogId, 'builddog/catalog/7')
+  assert.equal(COMPONENT_CATALOG_ID, document.catalogId)
+  assert.equal(document.protocolVersion, '1.0')
+  assert.equal(SURFACE_PROTOCOL_VERSION, '1.0')
+  assert.ok(document.instructions.length > 0)
+  for (const key of ['catalogId', 'protocolVersion', 'components', 'functions', '$defs', 'instructions'])
+    assert.ok(Object.hasOwn(document, key), key)
+})
+
+test('every component of the table has a definition, with every prop but the wire-only edit count', () => {
+  assert.deepEqual(Object.keys(document.components), Object.keys(COMPONENT_CATALOG))
+  assert.equal(document.$defs.anyComponent!.oneOf!.length, Object.keys(COMPONENT_CATALOG).length)
+  for (const [name, entry] of Object.entries(COMPONENT_CATALOG)) {
+    const definition = document.components[name]!
+    assert.equal(definition.unevaluatedProperties, false, name)
+    assert.equal(definition.allOf[0]!.$ref, 'common_types.json#/$defs/ComponentCommon', name)
+    const { properties, required } = own(name)
+    assert.deepEqual(properties.component, { const: name })
+    assert.deepEqual(properties.visible, { $ref: 'common_types.json#/$defs/DynamicBoolean' }, `${name}'s visible`)
+    for (const [prop, spec] of Object.entries(entry.props)) {
+      if (prop === COMPONENT_EDIT_PROP) {
+        assert.ok(!Object.hasOwn(properties, prop), `${name} leaves out ${prop}`)
+        continue
+      }
+      assert.ok(Object.hasOwn(properties, prop), `${name}.${prop}`)
+      assert.equal(required.includes(prop), spec.required, `${name}.${prop} is required as the table says`)
+    }
+  }
+})
+
+test('children reference the keyed child list, text is a string that may be bound, and callbacks are actions', () => {
+  assert.deepEqual(own('Stack').properties.children, { $ref: '#/$defs/ChildList' })
+  assert.ok(!Object.hasOwn(own('Stack').properties, 'text'))
+  assert.deepEqual(own('Button').properties.text!.$ref, 'common_types.json#/$defs/DynamicString')
+  assert.ok(!Object.hasOwn(own('Button').properties, 'children'), 'a Button holds text only')
+  assert.ok(Object.hasOwn(own('Text').properties, 'text') && Object.hasOwn(own('Text').properties, 'children'))
+  assert.ok(!Object.hasOwn(own('Input').properties, 'children') && !Object.hasOwn(own('Input').properties, 'text'))
+  for (const [name, prop] of [
+    ['Button', 'onPress'],
+    ['Input', 'onChange'],
+    ['Board', 'onMove'],
+    ['Drawer', 'onClose'],
+    ['Dialog', 'onClose'],
+  ] as const)
+    assert.deepEqual(own(name).properties[prop], { $ref: 'common_types.json#/$defs/Action' }, `${name}.${prop}`)
+  for (const name of ['Drawer', 'Dialog'])
+    assert.ok(own(name).required.includes('onClose'), `a ${name}'s onClose is still required`)
+  // A value with constraints keeps them beside the binding and the call.
+  assert.deepEqual(own('Button').properties.tone, {
+    oneOf: [
+      { enum: ['neutral', 'accent', 'success', 'warning', 'danger'] },
+      { $ref: 'common_types.json#/$defs/DataBinding' },
+      { $ref: 'common_types.json#/$defs/FunctionCall' },
+    ],
+  })
+  assert.deepEqual((own('Input').properties.value!.oneOf as unknown[])[0], { type: 'string', maxLength: 16384 })
+  assert.deepEqual(own('Switch').properties.checked, { $ref: 'common_types.json#/$defs/DynamicBoolean' })
+})
+
+test('a template names the item key that identifies each item, and the slots name their parents and children', () => {
+  const template = (document.$defs.ChildList!.oneOf as { required?: string[] }[])[1]!
+  assert.deepEqual(template.required, ['componentId', 'path', 'key'])
+  assert.deepEqual(document.components.Board!.allowedChildren, ['Lane'])
+  assert.deepEqual(document.components.Lane!.allowedParents, ['Board'])
+  assert.deepEqual(document.components.Menu!.allowedChildren, ['MenuItem', 'Button', 'IconButton'])
+  assert.ok(document.components.BoardCard!.allowedChildren!.includes('Menu'))
+  assert.equal(document.components.Stack!.allowedChildren, undefined)
+  assert.ok(document.$defs.TreeItem, "a Tree's items are defined once and nest by reference")
+})
+
+test('the client functions run only on the client, and change nothing but its own data', () => {
+  assert.deepEqual([...SURFACE_CLIENT_FUNCTIONS], ['set', 'toggle', 'clear'])
+  for (const name of SURFACE_CLIENT_FUNCTIONS) {
+    const definition = document.functions[name]!
+    assert.equal(definition.allowedCallers, 'rendererOnly', name)
+    assert.equal(definition.returnType, 'void', name)
+    assert.ok(Object.hasOwn(definition.properties.args.properties, 'path'), name)
+  }
+  for (const [name, definition] of Object.entries(document.functions))
+    assert.equal(definition.allowedCallers, 'rendererOnly', `${name} runs on the client`)
+  assert.equal(document.functions.openUrl!.requiresUserActivation, true, 'only a press opens a link')
+  assert.equal(document.$defs.anyFunction!.oneOf!.length, Object.keys(document.functions).length)
+})
+
+test('a check disables a button and marks an input as invalid, so only those components take checks', () => {
+  const checkable = (name: string) =>
+    document.components[name]!.allOf.some((each) => each.$ref === 'common_types.json#/$defs/Checkable')
+  assert.ok(checkable('Button') && checkable('IconButton') && checkable('Input') && checkable('Textarea'))
+  assert.ok(!checkable('Stack') && !checkable('Text'))
+})
