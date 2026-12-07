@@ -88,7 +88,8 @@ so every card move must also be reachable another way. The shipped board
 moves the focused card with Alt and an arrow key: up and down reorder it in
 its lane, left and right carry it to the next lane that accepts it. The card
 keeps focus as it moves, the move is said aloud through a polite live region,
-and a burst of key presses is sent as one move once the keys rest. A
+and each press is sent as one move at once. A held key moves the card once,
+not again for each repeat. A
 context-menu "Move to…" or the detail pane is a further path, not a
 replacement. A board you cannot operate from the keyboard is a bug, not a
 style.
@@ -106,6 +107,9 @@ otherwise an empty column and a failed load render identically.
 - Each lane is a `<section>` with an `aria-label` naming the stage
   ("In review lane"); the body is an `<ol>`, so assistive technology reports
   position in set for free.
+- The lane's title (its glyph and label) is an `<h3>` on every board, so a
+  screen reader's heading navigation moves from lane to lane. A board sits
+  under its page's or panel's own title, so the lanes are the third level.
 - The lane label's glyph is `aria-hidden` — the label carries the meaning.
 - The drop indicator is `aria-hidden`; the *result* of a drop is announced
   by the move's non-drag path, not by decoration.

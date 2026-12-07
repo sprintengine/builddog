@@ -63,11 +63,14 @@
   padding: var(--sem-space-md) var(--sem-space-lg) var(--sem-space-sm);
 }
 
+/* The title is a level-3 heading, so heading navigation finds every lane. */
 .ds-board-lane-title {
   display: flex;
   align-items: center;
   gap: var(--sem-space-xs);
   min-width: 0;
+  margin: 0;
+  font: inherit;
 }
 
 .ds-board-lane-glyph {

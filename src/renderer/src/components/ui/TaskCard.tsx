@@ -90,7 +90,6 @@ export type TaskCardProps = {
    *  re-home one card (a queued card's quieter ground, a board's own edge for
    *  the chosen card). */
   style?: React.CSSProperties
-  elementRef?: React.Ref<HTMLLIElement>
 }
 
 /** The footer's words: they take the room the footer's marks leave, and truncate. */
@@ -123,7 +122,6 @@ export function TaskCard({
   ariaLabel,
   data,
   style,
-  elementRef,
 }: TaskCardProps) {
   const [dragging, setDragging] = useState(false)
   const ids = useId()
@@ -166,7 +164,6 @@ export function TaskCard({
 
   return (
     <li
-      ref={elementRef}
       {...data}
       data-task-card={variant}
       data-flip-key={flipKey}

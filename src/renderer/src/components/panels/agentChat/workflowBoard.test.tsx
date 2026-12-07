@@ -119,6 +119,12 @@ test('the board has its header and three columns: queued with the phases not rea
   expect(host.textContent).toContain('Build the items as reviewed pull requests')
   expect(host.textContent).toContain('1 of 3 done · 1 running · 1 queued')
   expect(host.querySelector('[data-phase-mark="current"]')?.textContent).toBe('Build')
+  // Each column's title is a heading, so heading navigation finds the three columns.
+  expect(Array.from(host.querySelectorAll('section h3'), (heading) => heading.textContent)).toEqual([
+    'Queued',
+    'Running',
+    'Done',
+  ])
   expect(column('Queued').textContent).toContain('item-c')
   expect(column('Running').textContent).toContain('Bash: gh pr checks 793')
   expect(column('Done').textContent).toContain('Merged pull request 811 into the branch.')

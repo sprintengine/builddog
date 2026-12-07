@@ -1843,11 +1843,14 @@ code {
   padding: var(--sem-space-md) var(--sem-space-lg) var(--sem-space-sm);
 }
 
+/* The title is a level-3 heading, so heading navigation finds every lane. */
 .ds-board-lane-title {
   display: flex;
   align-items: center;
   gap: var(--sem-space-xs);
   min-width: 0;
+  margin: 0;
+  font: inherit;
 }
 
 .ds-board-lane-glyph {
@@ -17893,12 +17896,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   <div class="demo-board">
     <section class="ds-board-lane" aria-label="In progress lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-glyph" aria-hidden="true">
             <svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M7 7V3.8A3.2 3.2 0 0 1 10.2 7z" fill="currentColor"/></svg>
           </span>
           <span class="ds-board-lane-label">In progress</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">3</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -17926,12 +17929,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 
     <section class="ds-board-lane ds-board-lane--drop-target" aria-label="In review lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-glyph" aria-hidden="true">
             <svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.6 2.2"/></svg>
           </span>
           <span class="ds-board-lane-label">In review</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">2</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -17954,12 +17957,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 
     <section class="ds-board-lane ds-board-lane--dimmed" aria-label="Done lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-glyph" aria-hidden="true">
             <svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M4.6 7.2l1.7 1.7 3.1-3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
           <span class="ds-board-lane-label">Done</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">8</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -17983,9 +17986,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   <div class="demo-board">
     <section class="ds-board-lane ds-board-lane--surface" aria-label="Todo lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-label">Todo</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">2</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -18005,9 +18008,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     </section>
     <section class="ds-board-lane ds-board-lane--surface" aria-label="Blocked lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-label">Blocked</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">0</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -18016,9 +18019,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     </section>
     <section class="ds-board-lane ds-board-lane--surface" aria-label="Triage lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-label">Triage</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">1</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -18040,9 +18043,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   <div class="demo-board">
     <section class="ds-board-lane" aria-label="In progress lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-label">In progress</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">2</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -18062,9 +18065,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     </section>
     <section class="ds-board-lane ds-board-lane--surface" aria-label="In review lane">
       <div class="ds-board-lane-header">
-        <span class="ds-board-lane-title">
+        <h3 class="ds-board-lane-title">
           <span class="ds-board-lane-label">In review</span>
-        </span>
+        </h3>
         <span class="ds-board-lane-count">2</span>
       </div>
       <ol class="ds-board-lane-body">
@@ -18104,11 +18107,11 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <p><strong>The count is the lane's canonical count.</strong> Never restate it in the lane (an empty-state line that says &quot;0 items&quot; under a header that says 0).</p>
 <p><strong>Drop position is the card midpoint.</strong> During a drag, the drop index is found by comparing the pointer's y position with each card's vertical midpoint; the consumer interleaves one drop indicator at that index. One indicator on the whole board — it marks the place, not the possibilities.</p>
 <p><strong>Reordering is the just-changed motion.</strong> When cards move, they slide to their new slots (a FLIP pass in the shipped primitive) composing <code>motion.duration.normal</code> and <code>motion.ease.standard</code> — a pattern-owned entrance, not a fourth motion. Reduced motion swaps the slide for an immediate move; the reorder itself is never withheld.</p>
-<p><strong>Drag is never the only path.</strong> A pointer drag has no keyboard equivalent, so every card move must also be reachable another way. The shipped board moves the focused card with Alt and an arrow key: up and down reorder it in its lane, left and right carry it to the next lane that accepts it. The card keeps focus as it moves, the move is said aloud through a polite live region, and a burst of key presses is sent as one move once the keys rest. A context-menu &quot;Move to…&quot; or the detail pane is a further path, not a replacement. A board you cannot operate from the keyboard is a bug, not a style.</p>
+<p><strong>Drag is never the only path.</strong> A pointer drag has no keyboard equivalent, so every card move must also be reachable another way. The shipped board moves the focused card with Alt and an arrow key: up and down reorder it in its lane, left and right carry it to the next lane that accepts it. The card keeps focus as it moves, the move is said aloud through a polite live region, and each press is sent as one move at once. A held key moves the card once, not again for each repeat. A context-menu &quot;Move to…&quot; or the detail pane is a further path, not a replacement. A board you cannot operate from the keyboard is a bug, not a style.</p>
 <p><strong>A lane may refuse drops.</strong> A lane that work cannot be put into by hand (a Done lane that only a merged pull request fills) is <code>--dimmed</code> for the whole drag, never shows the drop indicator, and is skipped by the keyboard move.</p>
 <p><strong>Empty is a state, not an absence.</strong> An empty lane keeps its header and its body height, and says what the emptiness means (&quot;Nothing in review&quot;) — otherwise an empty column and a failed load render identically.</p>
 <h4>Accessibility</h4>
-<ul><li>Each lane is a <code>&lt;section&gt;</code> with an <code>aria-label</code> naming the stage (&quot;In review lane&quot;); the body is an <code>&lt;ol&gt;</code>, so assistive technology reports position in set for free.</li><li>The lane label's glyph is <code>aria-hidden</code> — the label carries the meaning.</li><li>The drop indicator is <code>aria-hidden</code>; the *result* of a drop is announced by the move's non-drag path, not by decoration.</li><li>The dimmed state keeps its content readable — 0.4 opacity signals ineligibility during a drag that a pointer user is already mid-gesture on; it never carries information a keyboard user cannot get elsewhere.</li><li>If the lane's body scrolls and must be keyboard-scrollable on its own, give it <code>tabindex=&quot;0&quot;</code> and the inward focus ring, as <code>tabs</code> does for its panel. When every card inside is focusable, the cards themselves usually carry the scroll and the extra tab stop is noise — decide per surface.</li></ul>
+<ul><li>Each lane is a <code>&lt;section&gt;</code> with an <code>aria-label</code> naming the stage (&quot;In review lane&quot;); the body is an <code>&lt;ol&gt;</code>, so assistive technology reports position in set for free.</li><li>The lane's title (its glyph and label) is an <code>&lt;h3&gt;</code> on every board, so a screen reader's heading navigation moves from lane to lane. A board sits under its page's or panel's own title, so the lanes are the third level.</li><li>The lane label's glyph is <code>aria-hidden</code> — the label carries the meaning.</li><li>The drop indicator is <code>aria-hidden</code>; the *result* of a drop is announced by the move's non-drag path, not by decoration.</li><li>The dimmed state keeps its content readable — 0.4 opacity signals ineligibility during a drag that a pointer user is already mid-gesture on; it never carries information a keyboard user cannot get elsewhere.</li><li>If the lane's body scrolls and must be keyboard-scrollable on its own, give it <code>tabindex=&quot;0&quot;</code> and the inward focus ring, as <code>tabs</code> does for its panel. When every card inside is focusable, the cards themselves usually carry the scroll and the extra tab stop is noise — decide per surface.</li></ul>
 <h4>Shipped implementation</h4>
 <p><code>src/renderer/src/components/ui/BoardLane.tsx</code>, exporting <code>BoardLane</code> (with its <code>foot</code> slot and <code>emptyText</code>), <code>BoardLaneDropIndicator</code> (the between-cards insertion mark) and <code>computeBoardLaneDropIndex</code> (the pure drop-target maths, kept separate so the drop position is testable without a drag).</p>
 </div>
@@ -18178,11 +18181,14 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   padding: var(--sem-space-md) var(--sem-space-lg) var(--sem-space-sm);
 }
 
+/* The title is a level-3 heading, so heading navigation finds every lane. */
 .ds-board-lane-title {
   display: flex;
   align-items: center;
   gap: var(--sem-space-xs);
   min-width: 0;
+  margin: 0;
+  font: inherit;
 }
 
 .ds-board-lane-glyph {
@@ -18331,12 +18337,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   &lt;div class=&quot;demo-board&quot;&gt;
     &lt;section class=&quot;ds-board-lane&quot; aria-label=&quot;In progress lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-glyph&quot; aria-hidden=&quot;true&quot;&gt;
             &lt;svg viewBox=&quot;0 0 14 14&quot; fill=&quot;none&quot;&gt;&lt;circle cx=&quot;7&quot; cy=&quot;7&quot; r=&quot;5&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot;/&gt;&lt;path d=&quot;M7 7V3.8A3.2 3.2 0 0 1 10.2 7z&quot; fill=&quot;currentColor&quot;/&gt;&lt;/svg&gt;
           &lt;/span&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;In progress&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;3&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;
@@ -18364,12 +18370,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 
     &lt;section class=&quot;ds-board-lane ds-board-lane--drop-target&quot; aria-label=&quot;In review lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-glyph&quot; aria-hidden=&quot;true&quot;&gt;
             &lt;svg viewBox=&quot;0 0 14 14&quot; fill=&quot;none&quot;&gt;&lt;circle cx=&quot;7&quot; cy=&quot;7&quot; r=&quot;5&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot; stroke-dasharray=&quot;2.6 2.2&quot;/&gt;&lt;/svg&gt;
           &lt;/span&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;In review&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;2&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;
@@ -18392,12 +18398,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 
     &lt;section class=&quot;ds-board-lane ds-board-lane--dimmed&quot; aria-label=&quot;Done lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-glyph&quot; aria-hidden=&quot;true&quot;&gt;
             &lt;svg viewBox=&quot;0 0 14 14&quot; fill=&quot;none&quot;&gt;&lt;circle cx=&quot;7&quot; cy=&quot;7&quot; r=&quot;5&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot;/&gt;&lt;path d=&quot;M4.6 7.2l1.7 1.7 3.1-3.4&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;
           &lt;/span&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;Done&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;8&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;
@@ -18421,9 +18427,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   &lt;div class=&quot;demo-board&quot;&gt;
     &lt;section class=&quot;ds-board-lane ds-board-lane--surface&quot; aria-label=&quot;Todo lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;Todo&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;2&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;
@@ -18443,9 +18449,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     &lt;/section&gt;
     &lt;section class=&quot;ds-board-lane ds-board-lane--surface&quot; aria-label=&quot;Blocked lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;Blocked&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;0&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;
@@ -18454,9 +18460,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     &lt;/section&gt;
     &lt;section class=&quot;ds-board-lane ds-board-lane--surface&quot; aria-label=&quot;Triage lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;Triage&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;1&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;
@@ -18478,9 +18484,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   &lt;div class=&quot;demo-board&quot;&gt;
     &lt;section class=&quot;ds-board-lane&quot; aria-label=&quot;In progress lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;In progress&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;2&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;
@@ -18500,9 +18506,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     &lt;/section&gt;
     &lt;section class=&quot;ds-board-lane ds-board-lane--surface&quot; aria-label=&quot;In review lane&quot;&gt;
       &lt;div class=&quot;ds-board-lane-header&quot;&gt;
-        &lt;span class=&quot;ds-board-lane-title&quot;&gt;
+        &lt;h3 class=&quot;ds-board-lane-title&quot;&gt;
           &lt;span class=&quot;ds-board-lane-label&quot;&gt;In review&lt;/span&gt;
-        &lt;/span&gt;
+        &lt;/h3&gt;
         &lt;span class=&quot;ds-board-lane-count&quot;&gt;2&lt;/span&gt;
       &lt;/div&gt;
       &lt;ol class=&quot;ds-board-lane-body&quot;&gt;

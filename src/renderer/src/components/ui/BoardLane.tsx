@@ -10,7 +10,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 //
 // The lane primitive owns:
 //   - The flex column section (`flex-1` with a caller-set `minWidth` floor)
-//   - The header rhythm (label + optional glyph + count)
+//   - The header rhythm (label + optional glyph + count), the title an <h3>
 //   - The scrollable `<ol>` body with FLIP wired via useFlipReorder
 //   - The foot, under the body and outside its scroll (a quick-add field)
 //   - The empty line, when the caller says what an empty lane means
@@ -193,10 +193,11 @@ export function BoardLane({
       }
     >
       <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-2.5">
-        <span className="flex min-w-0 items-center gap-1.5">
+        {/* The title is a level-3 heading on every board, so heading navigation finds each lane. */}
+        <h3 className="m-0 flex min-w-0 items-center gap-1.5">
           {glyph}
           <TruncatedText as="span" text={label} className="text-meta font-semibold text-[color:var(--text-strong)]" />
-        </span>
+        </h3>
         <span className="shrink-0 tabular-nums text-micro text-[color:var(--text-subtle)]">{count}</span>
       </div>
       <ol ref={listRef} className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-2 py-2">
