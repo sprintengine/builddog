@@ -127,6 +127,8 @@ test('hooks are approved as applying to chats on the machine that it is installe
   const text = shown(module)
   expect(text).toContain('Hooks into what your agents and BuildDog do')
   expect(text).toContain('Applies only to chats on build-box')
+  // On the window's own server, the machine is this computer.
+  expect(shown(module, '')).toContain('Applies only to chats on this computer, not to chats on your other machines')
 })
 
 test('the machine is named in the body, which the extension cannot shape, and not after its name in the title', () => {
@@ -134,7 +136,7 @@ test('the machine is named in the body, which the extension cannot shape, and no
   expect(text).toContain('Approve Deck?')
   expect(text).not.toContain('Approve Deck on')
   expect(text).toContain('runs on build-box with full access')
-  // A machine that does not say its name is still the one that runs it.
+  // The window's own server is this computer, which the app never names.
   expect(shown(view('worker', []), '')).toContain('Its code runs on this machine with full access')
 })
 

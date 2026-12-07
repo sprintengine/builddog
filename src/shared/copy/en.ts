@@ -4930,7 +4930,7 @@ export const en = {
       hooksThisMachineOnly: (machine: string) =>
         machine
           ? `Applies only to chats on ${machine}`
-          : 'Applies only to chats on the machine that it is installed on',
+          : 'Applies only to chats on this computer, not to chats on your other machines',
       takesOver: 'Takes over',
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
       takesOverFallsBack: 'If it fails or is slow, BuildDog runs its own',

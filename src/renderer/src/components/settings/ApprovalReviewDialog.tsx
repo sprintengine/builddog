@@ -11,8 +11,9 @@ import { AgentContributionList } from './AgentContributionList'
 import { extensionReplacementLines } from '../../modules/extension-replacements'
 
 // Review, then approve and turn on, in one step. The dialog is the consent:
-// the machine that the extension is installed on, by its name (its worker runs
-// there, and the approval is kept there, whichever computer the window is on);
+// the machine that the extension is installed on, this computer or another
+// machine by the name that its server gives itself (its worker runs there,
+// and the approval is kept there, whichever computer the window is on);
 // what the extension is (its tier, said plainly: a worker's code runs with full
 // access to that machine, a ui extension's runs isolated unless it asks to
 // change project files, which is full access too), what needs care with a short why for each,
@@ -26,7 +27,11 @@ import { extensionReplacementLines } from '../../modules/extension-replacements'
 
 export type ApprovalReviewDialogProps = {
   module: ThirdPartyModuleView | null
-  /** The machine that it is installed on, as its server names itself (`extension.installed`). */
+  /**
+   * The machine that it is installed on: empty for the window's own server,
+   * which the dialog calls this computer, else the name that the server gives
+   * itself (`extension.installed`).
+   */
   machine: string
   /** The extension's mark, as its row draws it. */
   icon: React.ReactNode
@@ -70,11 +75,7 @@ export function ApprovalReviewDialog({
   return (
     <Modal open onClose={onCancel} labelledBy={titleId} size="standard">
       <ModalHeader
-        title={
-          growth
-            ? t.approveAgain(module.manifest.displayName)
-            : t.approve(module.manifest.displayName)
-        }
+        title={growth ? t.approveAgain(module.manifest.displayName) : t.approve(module.manifest.displayName)}
         titleId={titleId}
         subtitle={meta}
         leading={icon}
