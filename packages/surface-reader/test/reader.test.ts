@@ -789,3 +789,19 @@ test('a keystroke that arrives after a reorder, before the next draw, lands on i
   reader.dispatch(beta, ['for beta'], { edit: 1 })
   assert.deepEqual(reader.read('/tasks'), [{ id: 'b', draft: 'for beta' }, { id: 'a' }])
 })
+
+test('an AgentPicker writes only its choice, and leaves its other bound props alone', () => {
+  const { reader } = open(
+    create({ agent: { cli: 'claude-code' }, locked: false, name: 'Agent' }),
+    components({
+      id: 'root',
+      component: 'AgentPicker',
+      label: { '@path': '/name' },
+      disabled: { '@path': '/locked' },
+      cli: { '@path': '/agent/cli' },
+      model: { '@path': '/agent/model' },
+    }),
+  )
+  reader.dispatch(callback(tree(reader), 'onChange'), [{ cli: 'codex', model: 'gpt-6' }], { edit: 1 })
+  assert.deepEqual(reader.read('/'), { agent: { cli: 'codex', model: 'gpt-6' }, locked: false, name: 'Agent' })
+})

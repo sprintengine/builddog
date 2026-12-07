@@ -123,6 +123,9 @@ function isTrue(value: unknown): boolean {
   return value === true || (isPlainObject(value) && value.valid === true)
 }
 
+/** The values that an AgentPicker's choice is made of: the only props of it that a pick writes. */
+const AGENT_CHOICE: ReadonlySet<string> = new Set(['cli', 'model', 'effort'])
+
 /** The presses that the window may grant a gesture to: a press on a control that a person aims at and clicks. */
 const GESTURE_PRESSES: Readonly<Record<string, string>> = {
   Button: 'onPress',
@@ -343,7 +346,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       for (const [prop, value] of Object.entries(raw)) {
         if (STRUCTURE.has(prop) || !Object.hasOwn(specs, prop)) continue
         if (specs[prop]!.action) continue
-        if (isBinding(value) && ((control && prop === control.value) || (type === 'AgentPicker' && prop !== 'label')))
+        if (
+          isBinding(value) &&
+          ((control && prop === control.value) || (type === 'AgentPicker' && AGENT_CHOICE.has(prop)))
+        )
           bound[prop] = value['@path']
         const resolved = resolve(ctx, value, what)
         if (resolved !== undefined) props[prop] = resolved
