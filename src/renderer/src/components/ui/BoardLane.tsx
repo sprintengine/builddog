@@ -137,7 +137,7 @@ export function BoardLane({
   useFlipReorder(listRef, flipKey)
 
   const sectionClass = [
-    'flex h-full flex-1 flex-col transition-colors',
+    'flex h-full min-h-0 flex-1 flex-col transition-colors',
     surface ? 'rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]' : '',
     state === 'legal-drop-target' ? 'ring-1 ring-[color:var(--accent-primary)]' : '',
     state === 'dimmed' ? 'opacity-40' : '',

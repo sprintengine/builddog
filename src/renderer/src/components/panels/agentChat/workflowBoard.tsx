@@ -46,13 +46,14 @@ import { cliForConversationProvider } from '../../../../../shared/conversation-h
 import { copy } from '../../../../../shared/copy'
 import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
 import {
-  CardButton,
+  BoardLane,
   InlineNotice,
   LinkButton,
   OutlineButton,
   RowButton,
   Spinner,
   StackedProgress,
+  TaskCard,
   WorkflowGlyph,
   chatPillInk,
 } from '../../ui'
@@ -441,22 +442,22 @@ export function WorkflowBoardContent({
             if (!(event.target as HTMLElement).closest('[data-workflow-card],[data-workflow-popout]')) setSelected(null)
           }}
         >
-          <Column title={words.queued} count={board.queued.length}>
+          <Column title={words.queued} agents={board.queued}>
             {board.queued.map(card)}
             {board.phasesAhead.map((phase) => (
-              <div
+              <li
                 key={`phase:${phase.index}`}
                 data-workflow-phase-ahead=""
-                className="rounded-[var(--radius-md)] border border-dashed border-[color:var(--border-default)] px-2.5 py-2 text-[color:var(--text-subtle)]"
+                className="rounded-[var(--radius-md)] border border-dashed border-[color:var(--border-default)] px-3 py-2 text-[color:var(--text-subtle)]"
               >
                 {phase.title}
-              </div>
+              </li>
             ))}
           </Column>
-          <Column title={words.runningColumn} count={board.running.length}>
+          <Column title={words.runningColumn} agents={board.running}>
             {board.running.map(card)}
           </Column>
-          <Column title={words.done} count={board.ended.length}>
+          <Column title={words.done} agents={board.ended}>
             {board.ended.map(card)}
           </Column>
         </div>
@@ -501,18 +502,31 @@ function PhaseChip({ phase, mark }: { phase: ConversationWorkflowPhase; mark: 'd
   )
 }
 
-function Column({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+/**
+ * A column of the board: the shared board lane as a panel. The workflow's
+ * agents move on their own, so the lane takes no drag, and its floor is the
+ * grid's third of the board rather than a card width.
+ */
+function Column({
+  title,
+  agents,
+  children,
+}: {
+  title: string
+  agents: readonly ConversationWorkflowAgent[]
+  children: React.ReactNode
+}) {
   return (
-    <section
-      aria-label={title}
-      className="flex min-h-0 flex-col rounded-[var(--radius-lg)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]"
+    <BoardLane
+      label={title}
+      ariaLabel={title}
+      count={agents.length}
+      flipKey={agents.map((agent) => agent.index).join(',')}
+      surface
+      minWidth={0}
     >
-      <h3 className="flex items-center gap-2 px-3 pb-2 pt-2.5 font-medium text-[color:var(--text-strong)]">
-        {title}
-        <span className="font-normal tabular-nums text-[color:var(--text-subtle)]">{count}</span>
-      </h3>
-      <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto px-2 pb-2">{children}</div>
-    </section>
+      {children}
+    </BoardLane>
   )
 }
 
@@ -545,50 +559,61 @@ function WorkflowCard({
   const line = workflowAgentLine(agent, answer)
   const kids = cardAgents(lane)
   const queued = agent.state === 'queued'
+  const ground: Record<string, string> = {}
+  // A queued card sits on the lane's own ground; the chosen card's edge is
+  // the workflow's sand, as the board's own.
+  if (queued) ground['--task-card-bg'] = 'var(--bg-surface)'
+  if (selected)
+    ground['--task-card-shadow'] = `inset 0 0 0 1px color-mix(in srgb, ${chatPillInk('workflow')} 60%, transparent)`
   return (
-    <CardButton
-      variant={queued ? 'bordered' : 'raised'}
-      data-workflow-card=""
-      data-state={agent.state}
-      aria-pressed={selected}
-      aria-label={words.card(agent.label, words.state[agent.state])}
-      onClick={(event) => onSelect(agent, event.currentTarget)}
-      className="px-2.5 py-2"
-      // The chosen card's edge is the workflow's sand, as the board's own.
-      style={selected ? { borderColor: `color-mix(in srgb, ${chatPillInk('workflow')} 60%, transparent)` } : undefined}
-    >
-      <span
-        className={`truncate font-mono ${queued ? 'text-[color:var(--text-default)]' : 'text-[color:var(--text-strong)]'}`}
-      >
-        {agent.label}
-      </span>
-      {line ? (
+    <TaskCard
+      variant="card"
+      leading={null}
+      data={{ 'data-workflow-card': '', 'data-state': agent.state }}
+      selected={selected}
+      ariaLabel={words.card(agent.label, words.state[agent.state])}
+      onSelect={(element) => onSelect(agent, element)}
+      style={ground as React.CSSProperties}
+      title={
         <span
-          className={`mt-1 line-clamp-2 break-words ${
-            agent.state === 'failed' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-default)]'
-          }`}
+          className={`font-mono font-normal ${queued ? 'text-[color:var(--text-default)]' : 'text-[color:var(--text-strong)]'}`}
         >
-          {line}
+          {agent.label}
         </span>
-      ) : null}
-      {queued ? null : (
-        <span className="mt-1.5 flex items-center gap-1.5 text-micro text-[color:var(--text-subtle)]">
-          <span className="flex items-center">
-            <SubagentIcon cli={cli} className="icon-xs shrink-0" />
-            {kids.slice(0, 2).map((kid) => (
-              <span key={kid.id} className="-ml-1 flex rounded-full bg-[color:var(--bg-surface)]">
-                <SubagentIcon cli={cli} className="icon-xs shrink-0" />
-              </span>
-            ))}
+      }
+      supporting={
+        line ? (
+          <span
+            className={agent.state === 'failed' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-default)]'}
+          >
+            {line}
           </span>
-          <span className="truncate">{kids.length ? words.agents(kids.length + 1) : (agent.model ?? '')}</span>
-          {agent.state !== 'done' && agent.state !== 'running' ? <span>{words.state[agent.state]}</span> : null}
-          <span className="ml-auto tabular-nums">
-            <AgentTime agent={agent} />
-          </span>
-        </span>
-      )}
-    </CardButton>
+        ) : undefined
+      }
+      footer={
+        queued ? undefined : (
+          <>
+            <span className="flex shrink-0 items-center">
+              <SubagentIcon cli={cli} className="icon-xs shrink-0" />
+              {kids.slice(0, 2).map((kid) => (
+                <span key={kid.id} className="-ml-1 flex rounded-full bg-[color:var(--task-card-bg,var(--bg-surface))]">
+                  <SubagentIcon cli={cli} className="icon-xs shrink-0" />
+                </span>
+              ))}
+            </span>
+            <span className="min-w-0 truncate">
+              {kids.length ? words.agents(kids.length + 1) : (agent.model ?? '')}
+            </span>
+            {agent.state !== 'done' && agent.state !== 'running' ? (
+              <span className="shrink-0">{words.state[agent.state]}</span>
+            ) : null}
+            <span className="ml-auto shrink-0 tabular-nums">
+              <AgentTime agent={agent} />
+            </span>
+          </>
+        )
+      }
+    />
   )
 }
 

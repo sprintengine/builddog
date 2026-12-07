@@ -131,6 +131,9 @@ test('a card opens a pop-out beside it whose agents open as chats; Esc closes it
   const { onOpenAgent, onBack } = render()
   const running = column('Running').querySelector<HTMLButtonElement>('[data-workflow-card]')!
   act(() => running.click())
+  // The chosen card keeps the workflow's sand edge on the shared task card.
+  expect(running.getAttribute('aria-pressed')).toBe('true')
+  expect(running.style.getPropertyValue('--task-card-shadow')).toContain('color-mix')
   const popout = host.querySelector<HTMLElement>('[data-workflow-popout]')!
   expect(popout.textContent).toContain('Bash: gh pr checks 793')
   const agents = popout.querySelectorAll<HTMLButtonElement>('[data-workflow-agent]')
