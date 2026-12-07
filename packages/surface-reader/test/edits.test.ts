@@ -257,7 +257,7 @@ test('a message older than the surface’s revision is refused, and the surface 
   assert.equal((board(viewer.reader).children[0] as ComponentNode).props.title, 'Inbox')
 })
 
-test('a move that the reader cannot draw ahead (a static card) is sent without a number, and nothing waits', () => {
+test('a move that the reader cannot draw ahead (a static card) is numbered like any action, and nothing waits', () => {
   const worker = createFakeWorker({
     surface: 'sprint',
     components: [
@@ -277,7 +277,57 @@ test('a move that the reader cannot draw ahead (a static card) is sent without a
   const viewer = worker.connect()
   move(viewer.reader, 'only', 'doing', 0)
   assert.equal(viewer.up.length, 1)
-  assert.equal(viewer.up[0]!.edit, undefined)
+  assert.equal(viewer.up[0]!.edit, 1)
   assert.deepEqual(viewer.reader.pendingEdits, [])
   assert.deepEqual(drawn(viewer.reader).todo!.cards, ['only'])
+})
+
+test('a move past the cap of waiting changes is drawn where the data says, and still numbered', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  // 64 moves wait for the worker: the card goes back and forth between the two lanes.
+  for (let each = 0; each < 64; each++) move(reader, 'a', each % 2 === 0 ? 'doing' : 'todo', 0)
+  assert.equal(reader.pendingEdits.length, 64)
+  const before = drawn(reader)
+  move(reader, 'b', 'doing', 0)
+  assert.equal(viewer.up.at(-1)!.edit, 65)
+  assert.equal(reader.pendingEdits.length, 64)
+  assert.deepEqual(drawn(reader), before, 'the 65th move is not drawn ahead')
+})
+
+test('every action is numbered, and a refused one that changed nothing here gives its sentence too', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: [
+      { id: 'root', component: 'Stack', children: ['archive', 'broken'] },
+      { id: 'archive', component: 'Button', text: 'Archive', onPress: { event: { name: 'sprint.archive' } } },
+      { id: 'broken', component: 'Button', text: 'Broken', onPress: { event: { name: 'sprint.broken' } } },
+    ],
+    data: {},
+    onAction: (action) => {
+      if (action.name === 'sprint.archive') return 'This device may only look at the sprint.'
+      throw new Error('the handler fell over')
+    },
+  })
+  const viewer = worker.connect()
+  const press = (key: string) => {
+    const view = viewer.reader.view()
+    assert.ok(view.ok)
+    const button = (view.tree as ComponentNode).children.find(
+      (child) => (child as ComponentNode).key === key,
+    ) as ComponentNode
+    viewer.reader.dispatch((button.props.onPress as { $callback: string }).$callback, [], { gesture: true })
+  }
+  press('archive')
+  press('broken')
+  assert.deepEqual(
+    viewer.up.map((up) => up.edit),
+    [1, 2],
+  )
+  assert.deepEqual(viewer.reader.pendingEdits, [])
+  viewer.settle()
+  assert.deepEqual(viewer.refusals, [
+    'This device may only look at the sprint.',
+    'The panel could not do that: the handler fell over',
+  ])
 })

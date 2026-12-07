@@ -820,8 +820,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     if (noted.size > MAX_NOTED) noted.delete(noted.values().next().value as string)
   }
 
-  /** Runs a callback's action. An event goes to the worker, with `edit` when it was drawn ahead; true when it went. */
-  function runAction(handler: Handler, args: readonly unknown[], edit?: number): boolean {
+  /** Runs a callback's action. An event goes to the worker numbered `edit`; true when it went. */
+  function runAction(handler: Handler, args: readonly unknown[], edit: number): boolean {
     const action = handler.action
     if (!surface || !isPlainObject(action)) return false
     const ctx = new DataContext(surface, handler.scope.path, handler.scope.index)
@@ -853,7 +853,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         ...(typeof event.userMessage === 'string' ? { userMessage: event.userMessage } : {}),
       },
     }
-    options.send({ surface: surface.id, revision, ...(edit === undefined ? {} : { edit }), message })
+    options.send({ surface: surface.id, revision, edit, message })
     return true
   }
 
@@ -889,7 +889,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       )
         return {
           ok: false,
-          error: 'A message for a surface names its surface, its revision and the last edit that the worker answered.',
+          error:
+            'A message for a surface names its surface, its revision and the last action that the worker answered.',
         }
       const message = envelope.message
       const creates = isPlainObject(message) && isPlainObject(message.createSurface)
@@ -961,21 +962,24 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       activated = extra?.gesture === true && isGesturePress(handler)
       budget = { left: SURFACE_DRAW_BUDGET }
       try {
-        // A board's move is drawn at once, as a pending edit, and goes to the worker with its number.
+        // Every action goes to the worker with the next number, which the worker answers, applied or refused.
+        // A board's move is also drawn at once, as a pending edit under that number, unless it cannot be: a static
+        // card, or a move past the cap, is drawn where the data says.
+        const number = lastEdit + 1
         const move =
           handler.board && isPlainObject(handler.action) && isPlainObject(handler.action.event)
             ? boardMoveEdit(handler.board, args[0])
             : null
-        if (move && pending.length < MAX_PENDING_EDITS) {
-          const number = lastEdit + 1
+        const ahead = move !== null && pending.length < MAX_PENDING_EDITS
+        if (ahead) {
           pending.push({ number, run: move })
           replay()
-          if (runAction(handler, args, number)) lastEdit = number
-          else {
-            pending = pending.filter((edit) => edit.number !== number)
-            replay()
-          }
-        } else runAction(handler, args)
+        }
+        if (runAction(handler, args, number)) lastEdit = number
+        else if (ahead) {
+          pending = pending.filter((edit) => edit.number !== number)
+          replay()
+        }
         // A Dialog's confirm goes to the worker and closes the dialog here at once.
         if (handler.closes && surface)
           writeLocal(

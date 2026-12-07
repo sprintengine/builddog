@@ -45,14 +45,14 @@ A2UI 1.0 gives:
 
 It does not give, and we add:
 
-| Missing from A2UI 1.0 | What we add | State |
-| --- | --- | --- |
-| List items are keyed by position. | A template names a `key`, and the reader keys items by it. | Built |
-| No function to set a path, and no conditional visibility. | `set`, `toggle` and `clear`, and `visible` on every component. | Built |
-| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7). | Built in the reader; the worker's side is not yet built |
-| No array insert or move. | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors |
-| Nothing about several clients viewing one surface. | The shared model and the view model (section 6). | The view model is built in the reader; scoping updates to a viewer is not yet built |
-| No React Native renderer. | The phone's renderer is ours (section 11). | Not yet built |
+| Missing from A2UI 1.0                                                    | What we add                                                                                    | State                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| List items are keyed by position.                                        | A template names a `key`, and the reader keys items by it.                                     | Built                                                                               |
+| No function to set a path, and no conditional visibility.                | `set`, `toggle` and `clear`, and `visible` on every component.                                 | Built                                                                               |
+| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7).                                                      | Built in the reader; the worker's side is not yet built                             |
+| No array insert or move.                                                 | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors                                                                  |
+| Nothing about several clients viewing one surface.                       | The shared model and the view model (section 6).                                               | The view model is built in the reader; scoping updates to a viewer is not yet built |
+| No React Native renderer.                                                | The phone's renderer is ours (section 11).                                                     | Not yet built                                                                       |
 
 ## 3. The catalogue in its data form (built)
 
@@ -104,7 +104,7 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
   references `#/$defs/ChildList`: the ids of other components in order, or one
   template. Text, Heading and BoardCard take both, and the text comes first.
 - **Templates.** A template is `{"componentId": "row", "path": "/tasks",
-  "key": "id"}`. All three fields are required and there are no others. `key`
+"key": "id"}`. All three fields are required and there are no others. `key`
   is a path, relative to the item, whose value (a string or a number)
   identifies the item. Two items with the same key, or an item with no key,
   are left out with a warning.
@@ -122,26 +122,26 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
   (`allowedCallers: "rendererOnly"`). They keep the argument names of the A2UI
   basic catalogue.
 
-| Function | Arguments | Returns |
-| --- | --- | --- |
-| `set` | `path`, `value` | nothing; writes the viewer's own copy of the data |
-| `toggle` | `path` | nothing; flips a boolean, and a missing value becomes true |
-| `clear` | `path` | nothing; removes the value |
-| `required` | `value` | a check: not null, not empty text, not an empty list |
-| `regex` | `value`, `pattern` | a check: the whole value matches a pattern of the safe subset (section 10) |
-| `length` | `value`, `min?`, `max?` | a check |
-| `numeric` | `value`, `min?`, `max?` | a check |
-| `email` | `value` | a check |
-| `and`, `or` | `values`, at most 64 | a boolean |
-| `not` | `value` | a boolean |
-| `formatString` | `value` | text with each `${path}` replaced by a text, a number or a boolean; a call, an object or a list is left empty |
-| `formatNumber` | `value`, `decimals?`, `grouping?` | text in the viewer's language |
-| `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?` | text in the viewer's language |
-| `formatDate` | `value`, `format` | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts |
-| `pluralize` | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text |
-| `openUrl` | `url` | nothing; opens an https, http or mailto address, and only from a press |
-| `openChat` | `id` | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press |
-| `openFile` | `path`, `line?`, `column?` | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
+| Function         | Arguments                                                 | Returns                                                                                                                                                                                              |
+| ---------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set`            | `path`, `value`                                           | nothing; writes the viewer's own copy of the data                                                                                                                                                    |
+| `toggle`         | `path`                                                    | nothing; flips a boolean, and a missing value becomes true                                                                                                                                           |
+| `clear`          | `path`                                                    | nothing; removes the value                                                                                                                                                                           |
+| `required`       | `value`                                                   | a check: not null, not empty text, not an empty list                                                                                                                                                 |
+| `regex`          | `value`, `pattern`                                        | a check: the whole value matches a pattern of the safe subset (section 10)                                                                                                                           |
+| `length`         | `value`, `min?`, `max?`                                   | a check                                                                                                                                                                                              |
+| `numeric`        | `value`, `min?`, `max?`                                   | a check                                                                                                                                                                                              |
+| `email`          | `value`                                                   | a check                                                                                                                                                                                              |
+| `and`, `or`      | `values`, at most 64                                      | a boolean                                                                                                                                                                                            |
+| `not`            | `value`                                                   | a boolean                                                                                                                                                                                            |
+| `formatString`   | `value`                                                   | text with each `${path}` replaced by a text, a number or a boolean; a call, an object or a list is left empty                                                                                        |
+| `formatNumber`   | `value`, `decimals?`, `grouping?`                         | text in the viewer's language                                                                                                                                                                        |
+| `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?`             | text in the viewer's language                                                                                                                                                                        |
+| `formatDate`     | `value`, `format`                                         | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts                                                                                                               |
+| `pluralize`      | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text                                                                                                                                                                                                 |
+| `openUrl`        | `url`                                                     | nothing; opens an https, http or mailto address, and only from a press                                                                                                                               |
+| `openChat`       | `id`                                                      | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press                                                                                               |
+| `openFile`       | `path`, `line?`, `column?`                                | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
 
 `openChat` and `openFile` take what the window's `tabs.focus` takes, so a
 client brings a chat or a file forward as a code panel does today. The reader
@@ -177,22 +177,22 @@ plain TypeScript.
 
 ```ts
 const reader = createSurfaceReader({
-  send(up) {},            // a SurfaceUp for the worker: an action, with its edit number when it has one
-  openUrl(url) {},        // after a press only
-  openChat(id) {},        // after a press only
-  openFile({ path, line, column }) {},  // after a press only
-  locale: 'en',           // for the format functions
-  timeZone: undefined,    // the machine's own
-  now: Date.now,          // stamps each action
+  send(up) {}, // a SurfaceUp for the worker: an action, with its number
+  openUrl(url) {}, // after a press only
+  openChat(id) {}, // after a press only
+  openFile({ path, line, column }) {}, // after a press only
+  locale: 'en', // for the format functions
+  timeZone: undefined, // the machine's own
+  now: Date.now, // stamps each action
 })
-reader.receive(down)      // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence }
-reader.apply(messages)    // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
-reader.view()             // the tree for ComponentsView, already checked by parseComponentTree
-reader.dispatch(callback, args, { edit, gesture })  // ComponentsView's dispatch, and the window's grant
-reader.read('/path')      // the data as it is drawn
-reader.revision           // the revision that the last envelope carried
-reader.pendingEdits       // the numbers of the edits that wait for the worker
-reader.subscribe(listener)  // called after anything that changes the view
+reader.receive(down) // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence }
+reader.apply(messages) // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
+reader.view() // the tree for ComponentsView, already checked by parseComponentTree
+reader.dispatch(callback, args, { edit, gesture }) // ComponentsView's dispatch, and the window's grant
+reader.read('/path') // the data as it is drawn
+reader.revision // the revision that the last envelope carried
+reader.pendingEdits // the numbers of the edits that wait for the worker
+reader.subscribe(listener) // called after anything that changes the view
 reader.surfaceId
 reader.dispose()
 ```
@@ -265,9 +265,9 @@ What it does:
   render tags the control's `$edit` with the newest edit it has applied.
 - **An event becomes one action message** for the worker:
   `{"version": "1.0", "action": {"name", "surfaceId", "sourceComponentId",
-  "timestamp", "context", "userMessage"?}}`, with the context resolved against
+"timestamp", "context", "userMessage"?}}`, with the context resolved against
   the data at the item where it was pressed, sent as a `SurfaceUp` with the
-  revision that the viewer had and, for a change drawn ahead, its edit number.
+  revision that the viewer had and the action's number.
   What a control itself reports (a Board's move, a Table's sort, a Tree's
   item) is put in the context as `$event`.
 - **Drawing only reads.** Building the tree evaluates bindings, checks and
@@ -323,21 +323,21 @@ through unchanged. The host passes the translator the sentences that are drawn
 in place of what cannot be mapped (`BasicCatalogCopy`), from
 `copy.extensions.basicCatalog` in `src/shared/copy/en.ts`.
 
-| Basic | Ours |
-| --- | --- |
-| `Text` | `Text`; `caption` is muted small text; a literal text that starts with `#`, `##` or `###` is a `Heading` |
-| `Row` | `Row`; `spaceBetween` is `between` |
-| `Column` | `Stack` |
-| `List` | `Stack`, or `Row` when it is horizontal |
-| `Card` | `Card`, its `child` as its children |
-| `Tabs` | `Tabs`, with a `Tab` for each tab |
-| `Divider` | `Separator` |
-| `Button` | `Button` with its child Text's text; `IconButton` when its child is an Icon; `primary` is solid and accent, `borderless` is ghost |
-| `TextField` | `Input`, or `Textarea` for `longText`; `obscured` is a password |
-| `CheckBox` | `Checkbox` |
-| `ChoicePicker` with one choice | `RadioGroup` |
-| `Slider` | `Slider`, its `steps` as a `step` |
-| `Icon` | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark |
+| Basic                          | Ours                                                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `Text`                         | `Text`; `caption` is muted small text; a literal text that starts with `#`, `##` or `###` is a `Heading`                          |
+| `Row`                          | `Row`; `spaceBetween` is `between`                                                                                                |
+| `Column`                       | `Stack`                                                                                                                           |
+| `List`                         | `Stack`, or `Row` when it is horizontal                                                                                           |
+| `Card`                         | `Card`, its `child` as its children                                                                                               |
+| `Tabs`                         | `Tabs`, with a `Tab` for each tab                                                                                                 |
+| `Divider`                      | `Separator`                                                                                                                       |
+| `Button`                       | `Button` with its child Text's text; `IconButton` when its child is an Icon; `primary` is solid and accent, `borderless` is ghost |
+| `TextField`                    | `Input`, or `Textarea` for `longText`; `obscured` is a password                                                                   |
+| `CheckBox`                     | `Checkbox`                                                                                                                        |
+| `ChoicePicker` with one choice | `RadioGroup`                                                                                                                      |
+| `Slider`                       | `Slider`, its `steps` as a `step`                                                                                                 |
+| `Icon`                         | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark                                            |
 
 What cannot be mapped is drawn as a muted line of text that says so:
 
@@ -407,22 +407,25 @@ update to one viewer (the worker API).
 ## 7. Revisions and numbered edits (built in the reader)
 
 - Every message from the server carries the shared model's revision, and
-  the number of the last edit that it has answered from that viewer.
-- A component that changes shared data locally (a board move) records a
-  pending edit with a number, applies it to its copy at once, and sends the
-  action with that number.
+  the number of the last action that it has answered from that viewer.
+- A viewer numbers every action that it sends, from one, one more each time.
+  The worker answers every one, applied or refused with a sentence. So a press
+  from a device that may only look, an action that the worker does not know,
+  or a handler that throws is refused in words, and not dropped silently.
+- A component that changes shared data locally (a board move) also records a
+  pending edit under its action's number, and applies it to its copy at once.
 - When an update arrives, the client applies it to the server's copy and then
   replays its pending edits that the server has not answered yet. So a late
   update cannot undo a move.
-- The worker answers each edit: applied, or refused with a sentence. A refused
-  edit is dropped, the card goes back, and the sentence is shown.
+- A refused action's sentence is shown. When it had a pending edit, the edit
+  is dropped and the card goes back.
 
-**The revision and the edit number travel beside the A2UI message, not inside
-it.** The A2UI package validates each envelope strictly: an `updateDataModel`
+**The revision and the action's number travel beside the A2UI message, not
+inside it.** The A2UI package validates each envelope strictly: an `updateDataModel`
 or an `action` with a field that the protocol does not define is refused. So
 the envelope (`packages/extension-sdk/src/surfaces/envelope.ts`) carries
 `SurfaceDown { surface, revision, appliedEdit, message?, refused? }` from the
-worker, and `SurfaceUp { surface, edit?, revision, message }` from a viewer.
+worker, and `SurfaceUp { surface, edit, revision, message }` from a viewer.
 
 How the reader keeps it (`reader.ts`):
 
@@ -436,9 +439,9 @@ How the reader keeps it (`reader.ts`):
   drawn from, which is itself found by its lane's key. So it replays correctly
   over an update that reordered the lists.
 - `receive` applies the message to the first layer, then drops every edit up
-  to `appliedEdit`, and gives back `refused` when there is one. A dropped edit
-  that the worker applied is in the worker's data by then; one that it refused
-  is gone, so the card goes back.
+  to `appliedEdit`, and gives back `refused` for any refused action, with or
+  without a pending edit. A dropped edit that the worker applied is in the
+  worker's data by then; one that it refused is gone, so the card goes back.
 - An edit whose target has gone (the card was removed, the lane was removed)
   is dropped while it is replayed, without an error. One that throws is
   dropped too.
@@ -449,17 +452,20 @@ How the reader keeps it (`reader.ts`):
   cannot happen; a client that sees it should subscribe again.
 - A fresh snapshot (`createSurface`, which a viewer that subscribes again
   receives) drops every pending edit, since the edits sent on the old
-  connection will not be answered on the new one, and the edit numbers start
+  connection will not be answered on the new one, and the action numbers start
   again from one.
-- At most 64 edits wait at once. A move past that is sent without a number and
-  drawn where the data says, as a move that the reader cannot draw ahead is.
+- At most 64 edits wait at once. A move past that is drawn where the data
+  says, as a move that the reader cannot draw ahead is. It is numbered like
+  any other action.
 
-**A rule for the worker API.** An action that changes several paths reaches
-the viewer as several updates. Only the last of them may say that the edit is
-answered (`appliedEdit`); the ones before carry the answer as it was. If an
-earlier one said so, the viewer would drop its edit before the rest of the
-worker's change had arrived, and the card would jump back for a moment. The
-fake worker keeps this rule.
+**Two rules for the worker API.** First, it answers every action, with an
+envelope that carries no message when the action changed nothing. Second, an
+action that changes several paths reaches the viewer as several updates, and
+only the last of them may say that the action is answered (`appliedEdit`);
+the ones before carry the answer as it was. If an earlier one said so, the
+viewer would drop its edit before the rest of the worker's change had
+arrived, and the card would jump back for a moment. The fake worker keeps
+both rules.
 
 ## 8. Local behaviour belongs to the component (built in the reader and the window)
 
@@ -467,14 +473,14 @@ A panel is data, so it cannot script a gesture. Each interactive component has
 its behaviour defined once in the catalogue and built once in each renderer,
 and it works on the reader's data with no round trip.
 
-| Component | What the person does | What changes at once | What is sent, and when |
-| --- | --- | --- | --- |
-| Board | drags a card and drops it; Alt and an arrow key; "Move to" a lane in the card's context menu | the card in the reader's copy, as a pending edit, with the bound counts of the two lanes | one action on the drop, the key or the menu item, with the move as `$event` and the edit's number; nothing while dragging |
-| Drawer, Dialog | closes it: Escape, the scrim, its close or cancel button | its `open` path under `/view` | nothing |
-| Dialog | confirms | its `open` path, closed | the confirm's action |
-| Menu with a button | opens it, chooses an item, presses outside | its `open` path under `/view`, when it has one | the item's action, if it has one |
-| Input, Textarea, Select, RadioGroup, Checkbox, DateTimeInput, AgentPicker | types, picks, ticks | the bound path | nothing; the values go with the next action that names them in its context |
-| Button, IconButton, MenuItem, Link with `openUrl`, `openChat` or `openFile` | presses | nothing | nothing; the host opens the link, the chat or the file |
+| Component                                                                   | What the person does                                                                         | What changes at once                                                                     | What is sent, and when                                                                                                    |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Board                                                                       | drags a card and drops it; Alt and an arrow key; "Move to" a lane in the card's context menu | the card in the reader's copy, as a pending edit, with the bound counts of the two lanes | one action on the drop, the key or the menu item, with the move as `$event` and the edit's number; nothing while dragging |
+| Drawer, Dialog                                                              | closes it: Escape, the scrim, its close or cancel button                                     | its `open` path under `/view`                                                            | nothing                                                                                                                   |
+| Dialog                                                                      | confirms                                                                                     | its `open` path, closed                                                                  | the confirm's action                                                                                                      |
+| Menu with a button                                                          | opens it, chooses an item, presses outside                                                   | its `open` path under `/view`, when it has one                                           | the item's action, if it has one                                                                                          |
+| Input, Textarea, Select, RadioGroup, Checkbox, DateTimeInput, AgentPicker   | types, picks, ticks                                                                          | the bound path                                                                           | nothing; the values go with the next action that names them in its context                                                |
+| Button, IconButton, MenuItem, Link with `openUrl`, `openChat` or `openFile` | presses                                                                                      | nothing                                                                                  | nothing; the host opens the link, the chat or the file                                                                    |
 
 - **Board.** Its lanes and cards come from data through keyed templates. While
   a card is dragged, only the window's drawing changes (the card in flight,
@@ -484,8 +490,8 @@ and it works on the reader's data with no round trip.
   edit's number. A keyboard move and a "Move to" do the same, one move each.
   A lane whose list is capped states its real count by binding `count`, and
   the move adds to and takes from the two lanes' counts. A board whose cards
-  are not drawn from data (static cards) sends the move without a number, and
-  the card is drawn where the data says.
+  are not drawn from data (static cards) sends the move numbered as any action
+  is, and the card is drawn where the data says.
 - **Overlays.** A Dialog's and a Drawer's `open` is required, and bound to a
   path under `/view`; a Menu's may be. `set`, `toggle` and `clear` open them,
   and the component writes the path as the person closes them, so opening and
@@ -536,18 +542,18 @@ Authority (not yet built beyond the reader):
 
 Limits:
 
-| Limit | Where | State |
-| --- | --- | --- |
-| One message: 512 KiB measured, 50,000 objects and lists, 128 deep | `SURFACE_MESSAGE_LIMITS` in `messages.ts`, before anything else reads it; each value is charged before it is queued | Built |
-| 5,000 components in a surface, for `createSurface` and `updateComponents` | `reader.ts` | Built |
-| 500,000 steps of work for one view or one action | `SURFACE_DRAW_BUDGET` in `reader.ts` | Built |
-| `and` and `or` take at most 64 values; a date pattern is at most 64 characters and 32 parts | the catalogue's function schemas, and `functions.ts` for a bound pattern | Built |
-| A `regex` pattern: at most 256 code points, written out, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
-| 50 levels deep | the A2UI package's own limit | Built |
-| The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB) | `parseComponentTree` | Built |
-| 512 KiB for a shared model, and a rate limit on updates | the worker API | Not yet built |
-| At most 64 pending edits | `reader.ts` | Built |
-| Capped lists, with a lane stating its real count | the worker API caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is not yet built |
+| Limit                                                                                                                 | Where                                                                                                               | State                                         |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| One message: 512 KiB measured, 50,000 objects and lists, 128 deep                                                     | `SURFACE_MESSAGE_LIMITS` in `messages.ts`, before anything else reads it; each value is charged before it is queued | Built                                         |
+| 5,000 components in a surface, for `createSurface` and `updateComponents`                                             | `reader.ts`                                                                                                         | Built                                         |
+| 500,000 steps of work for one view or one action                                                                      | `SURFACE_DRAW_BUDGET` in `reader.ts`                                                                                | Built                                         |
+| `and` and `or` take at most 64 values; a date pattern is at most 64 characters and 32 parts                           | the catalogue's function schemas, and `functions.ts` for a bound pattern                                            | Built                                         |
+| A `regex` pattern: at most 256 code points, written out, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied                                                                            | Built                                         |
+| 50 levels deep                                                                                                        | the A2UI package's own limit                                                                                        | Built                                         |
+| The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB)                                                               | `parseComponentTree`                                                                                                | Built                                         |
+| 512 KiB for a shared model, and a rate limit on updates                                                               | the worker API                                                                                                      | Not yet built                                 |
+| At most 64 pending edits                                                                                              | `reader.ts`                                                                                                         | Built                                         |
+| Capped lists, with a lane stating its real count                                                                      | the worker API caps a list; a Lane binds `count`, which a move keeps right                                          | Built in the reader; the cap is not yet built |
 
 A message is measured before the A2UI package validates it because that
 validation runs on zod 3.25, which has a published advisory about exhausting

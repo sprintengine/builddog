@@ -4,12 +4,14 @@
 // the worker API will. The messages each way wait in a queue until a test
 // delivers them, in order or out of it, or until a set latency has passed, so
 // a test can make an update arrive late, an answer arrive before an update,
-// or a viewer reconnect while its edits are on their way.
+// or a viewer reconnect while its actions are on their way.
 //
-// The rule that it keeps for its answers is the one that the worker API must
-// keep: an action that changes several paths sends one update for each, and
-// only the last of them says that the viewer's edit has been applied, so the
-// viewer keeps drawing its edit until all of the worker's change has arrived.
+// It answers every action, by its number: applied, or refused with a
+// sentence, which is also what a handler that throws gets. The rule that it
+// keeps for its answers is the one that the worker API must keep: an action
+// that changes several paths sends one update for each, and only the last of
+// them says that the viewer's action has been applied, so the viewer keeps
+// drawing its local change until all of the worker's change has arrived.
 //
 // Plain TypeScript with timers only, as the reader is, so that a test of the
 // phone's renderer can use it too.
@@ -38,7 +40,8 @@ export type FakeWorkerOptions = {
   data: Record<string, unknown>
   /**
    * What the worker does with an action: changes the model through `model`, or
-   * answers a sentence to refuse it, which leaves the model as it was.
+   * answers a sentence to refuse it, which leaves the model as it was. One that
+   * throws is refused too.
    */
   onAction?(action: SurfaceActionMessage['action'], model: FakeModel): string | void
   /** How many milliseconds a message takes each way. Without one, a message waits until the test delivers it. */
@@ -53,7 +56,7 @@ export type FakeViewer = {
   readonly up: readonly SurfaceUp[]
   /** What the reader answered for each envelope it was given, in order. */
   readonly received: readonly SurfaceReceived[]
-  /** The sentences of the edits that the worker refused, as the reader gave them, in order. */
+  /** The sentences of the actions that the worker refused, as the reader gave them, in order. */
   readonly refusals: readonly string[]
   /** Gives the reader the oldest envelopes on their way: `count` of them, or all. */
   deliverDown(count?: number): void
@@ -116,7 +119,7 @@ type ViewerState = {
   viewer: FakeViewer
   down: SurfaceDown[]
   up: SurfaceUp[]
-  /** The last edit of this viewer that the worker has answered. */
+  /** The last action of this viewer that the worker has answered. */
   answered: number
   closed: boolean
 }
@@ -151,7 +154,7 @@ export function createFakeWorker(options: FakeWorkerOptions): FakeWorker {
 
   /**
    * Sends the model's changes to every viewer, one update for each path. The
-   * viewer that acted hears its edit answered on the last of them only, and on
+   * viewer that acted hears its action answered on the last of them only, and on
    * the ones before with the answer that it had before.
    */
   function sendWrites(writes: { path: string; value: unknown }[], from?: { state: ViewerState; before: number }): void {
@@ -179,23 +182,27 @@ export function createFakeWorker(options: FakeWorkerOptions): FakeWorker {
     const action = (up.message as SurfaceActionMessage).action
     const writes: { path: string; value: unknown }[] = []
     let working = clone(model)
-    const refused = options.onAction?.(action, {
-      read: (path = '/') => clone(readAt(working, path)),
-      write: (path, value) => {
-        working = writeAt(working, path, value)
-        writes.push({ path, value: value === null ? undefined : value })
-      },
-    })
+    let refused: string | void
+    try {
+      refused = options.onAction?.(action, {
+        read: (path = '/') => clone(readAt(working, path)),
+        write: (path, value) => {
+          working = writeAt(working, path, value)
+          writes.push({ path, value: value === null ? undefined : value })
+        },
+      })
+    } catch (error) {
+      refused = `The panel could not do that: ${error instanceof Error ? error.message : String(error)}`
+    }
     const before = state.answered
-    if (up.edit !== undefined) state.answered = Math.max(state.answered, up.edit)
+    state.answered = Math.max(state.answered, up.edit)
     if (typeof refused === 'string') {
-      if (up.edit !== undefined)
-        post(state, { surface: options.surface, revision, appliedEdit: state.answered, refused })
+      post(state, { surface: options.surface, revision, appliedEdit: state.answered, refused })
       return
     }
     model = working
     if (writes.length > 0) sendWrites(writes, { state, before })
-    else if (up.edit !== undefined) post(state, { surface: options.surface, revision, appliedEdit: state.answered })
+    else post(state, { surface: options.surface, revision, appliedEdit: state.answered })
   }
 
   return {
