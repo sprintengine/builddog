@@ -4750,7 +4750,6 @@ export const en = {
     // src/renderer/src/components/settings/settingsRegistry.ts
     settingsRegistry: {
       keepRunningWhenTheLast: 'Keep running when the last window closes',
-      shareAnonymousUsageData: 'Share anonymous usage data',
       pauseIdleTerminalsAfter: 'Pause idle terminals after',
       minutes: 'minutes',
       alwaysKeepRunning: 'Number of recent terminals that are never paused',

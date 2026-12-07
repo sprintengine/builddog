@@ -138,7 +138,6 @@ registerAppLifecycle({
   onAgentAttentionReady: (attention) => services.setTourAttention((key) => attention.notify(key)),
   agentNotifier: services.agentNotifier,
   onChatLinksReady: (open) => services.setChatLinkOpener(open),
-  analytics: services.analytics,
   updateService: services.updateService,
   // The skill sources are the server's: their hourly check runs there.
   checkPluginSourceUpdates: async () => {

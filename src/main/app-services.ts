@@ -83,11 +83,7 @@ import { createAgentKeepAwake, terminalAgentWorking } from './agent-keep-awake'
 import { countWorkingTerminalAgents, createQuitConfirmation, type QuitStopping } from './quit-confirmation'
 import { askToQuitWhileWorking } from './quit-confirmation-electron'
 import { workspaceLastActiveAt } from '../shared/workspace-lifecycle'
-import { createAnalyticsService } from './telemetry/analytics-service'
-import { createTelemetryConsentStore } from './telemetry/consent-store'
-import { readInstallId } from './telemetry/install-id'
 import type { BackgroundStatus } from '../shared/background-mode'
-import { isTelemetryEventName, type TelemetryProperties } from '../shared/telemetry'
 import { syncStudioMcpConfig } from './studio-mcp-sync'
 import { excludeMcpConfigFromWorktree } from './git'
 import type { TerminalLaunchPreparation } from '../server/terminals/terminal-launch-preparation'
@@ -195,10 +191,10 @@ export function createAppServices(
     enabled: diagnosticsEnabled,
   })
   // What the server's code asks of the shell that is not an agent tool: the
-  // keychain, OS notifications and where a click on one goes, the analytics
-  // sink, the integrations gate, and terminal launches for the internal
-  // service tokens. The shell serves it to the server over the control channel.
-  // Its late-bound members (the launch, the gate) resolve at call time.
+  // keychain, OS notifications and where a click on one goes, the integrations
+  // gate, and terminal launches for the internal service tokens. The shell
+  // serves it to the server over the control channel. Its late-bound members
+  // (the launch, the gate) resolve at call time.
   // The chat-link router opens a chat a clicked banner names; it is built with
   // the app's lifecycle, after these services (setChatLinkOpener).
   let chatLinkOpener: ((link: ChatLink) => void) | null = null
@@ -214,11 +210,6 @@ export function createAppServices(
       openChat: () => chatLinkOpener,
     }),
     notifier: platform.notifier,
-    // Only the events this app sends at all; the record drops any property
-    // value that is not a plain string, number or boolean.
-    analytics: (event) => {
-      if (isTelemetryEventName(event.name)) analytics.record(event.name, event.properties as TelemetryProperties)
-    },
     integrationsReady: () => agentIntegrationReady,
   })
   // Learn the default WSL distribution's name once, in the background, so a WSL
@@ -819,45 +810,6 @@ export function createAppServices(
       }
     },
   })
-
-  // Renderer-pushed "Share anonymous usage data" setting, and the one service
-  // that acts on it. Built here, beside the other userData mirrors and before
-  // anything that records, because `app.boot` is emitted below and the launch
-  // paths further down take `analytics` as a dependency.
-  //
-  // Silent unless a PostHog project key is configured — see
-  // `src/shared/telemetry.ts`, which is also where the collection boundary is
-  // written down. From-source builds ship no key, so this is inert in dev.
-  const telemetryConsentStore = createTelemetryConsentStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
-  const analytics = createAnalyticsService({
-    resolveUserDataDir: () => app.getPath('userData'),
-    isConsented: () => telemetryConsentStore.isEnabled(),
-    appVersion: app.getVersion(),
-    // A dev build reports itself as such rather than being filtered out here,
-    // so "is anyone using the shipped app" stays answerable without guessing
-    // which version strings were builds from someone's laptop.
-    packaged: app.isPackaged,
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
-  // The install/active-machine counter. `firstRun` is true only on the boot
-  // that minted the install id, which is what separates new installs from
-  // returning ones without a second event.
-  //
-  // Guarded on `isActive` rather than left to `record`'s own no-op: reading the
-  // id is what MINTS it, and an unkeyed or opted-out build has no business
-  // writing an identity file it will never use.
-  if (analytics.isActive()) {
-    analytics.record('app.boot', {
-      firstRun: readInstallId({ resolveUserDataDir: () => app.getPath('userData') }).created,
-    })
-  }
 
   // One warning per distinct message per run: the same MCP config is synced
   // on every WSL launch, and the same sentence each time is noise.
@@ -1583,8 +1535,6 @@ export function createAppServices(
     },
     keepAwakeStore,
     agentKeepAwake,
-    telemetryConsentStore,
-    analytics,
     readBackgroundStatus,
     moduleRegistryMirror,
     /** What the shell reads of the terminals and asks of them (shell-terminals.ts). */

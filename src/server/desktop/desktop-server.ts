@@ -25,7 +25,6 @@ import {
   notePullRequestRecordChanged,
 } from '../../main/terminal-runtime'
 import { setSessionPullRequestReader } from '../../main/terminal-session'
-import type { ShellAnalyticsEvent } from '../shell-bridge/shell-bridge'
 import { createTailnetTools, type TailnetToolsFrontDoor } from '../../main/automation/tailnet/tailnet-tools'
 import { createConversationAttentionListener } from '../../main/conversation-attention'
 import { setDiagnosticsLogName, writeDiagnosticLog } from '../../main/diagnostics-service'
@@ -268,12 +267,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       // through the module kernel (modules/scheduled-agents-switch.ts).
       scheduledAgentsSwitch: 'modules',
       // The terminals run here; the shell prepares each agent's launch (its
-      // plugin copy, MCP sync, skills, hook) over the bridge, and hears of
-      // each launch for its analytics.
+      // plugin copy, MCP sync, skills, hook) over the bridge.
       terminalHost: {
         launchPreparation: bridge.launches,
         isAppFocused: () => appFocused,
-        onLaunched: (request, result) => bridge.analytics(agentLaunchedEvent(request, result)),
         observers: {
           // Each agent's own changelist, holding exactly the lines it wrote.
           onAgentLaunched: (session) => agentChangelistFeed.onAgentLaunched(session),
@@ -806,23 +803,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
 const BOOT_MODEL_DISCOVERY_DELAY_MS = 10_000
 
 const TERMINALS_UNAVAILABLE = 'Terminals cannot start on this machine: its terminal module did not load.'
-
-/** What the shell's analytics hear of a launch: its CLI and shape, never its words or its folders. */
-function agentLaunchedEvent(
-  request: AgentLaunchRequest,
-  result: Extract<AgentLaunchResult, { ok: true }>,
-): ShellAnalyticsEvent {
-  return {
-    name: 'agent.launched',
-    properties: {
-      cli: result.cli,
-      worktree: request.worktreePath !== undefined,
-      connector: request.connectorId !== undefined,
-      withPrompt: Boolean(request.prompt),
-      ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
-    },
-  }
-}
 
 /**
  * What the shell asks of the terminals, which are this process's: a terminal

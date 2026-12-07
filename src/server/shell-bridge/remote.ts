@@ -90,9 +90,6 @@ export function createRemoteShellBridge(rpc: ControlRpc): ShellBridge {
     notify(notice) {
       rpc.emit(SHELL_BRIDGE_EVENTS.notify, notice)
     },
-    analytics(event) {
-      rpc.emit(SHELL_BRIDGE_EVENTS.analytics, event)
-    },
     integrationsReady() {
       integrations ??= rpc
         .call(SHELL_BRIDGE_METHODS.integrationsReady, undefined, { timeoutMs: INTEGRATIONS_TIMEOUT_MS })

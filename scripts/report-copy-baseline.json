@@ -335,8 +335,6 @@
   "src/main/studio-rpc/studio-local-app-store.ts": 7,
   "src/main/studio-rpc/studio-rpc-service.ts": 2,
   "src/main/tailnet-notifications.ts": 14,
-  "src/main/telemetry/analytics-service.ts": 2,
-  "src/main/telemetry/consent-store.ts": 2,
   "src/main/terminal-launch.ts": 1,
   "src/main/terminal-runtime.ts": 18,
   "src/main/terminal-snapshot-sidecar.ts": 1,

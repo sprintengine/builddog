@@ -124,11 +124,6 @@ test('app-lifecycle', async () => {
           order.push('agentState.shutdown')
         },
       },
-      analytics: {
-        shutdown: async () => {
-          order.push('analytics.shutdown')
-        },
-      },
       // A plain quit's, once no agent the app launched is left to run what it
       // takes out; never an update's.
       removeSessionIntegrations: async () => {
@@ -181,7 +176,7 @@ test('app-lifecycle', async () => {
       ['canvas'],
     )
     // Not the integrations' removal: the new build writes them straight back.
-    assert.deepEqual(order.slice(5), ['server.exited', 'analytics.shutdown'])
+    assert.deepEqual(order.slice(5), ['server.exited'])
 
     let prevented = 0
     beforeQuit[0]({
