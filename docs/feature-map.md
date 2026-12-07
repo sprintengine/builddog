@@ -164,7 +164,8 @@ says to install it on the desktop, in `mobile/src/features/conversations/ShownSt
 Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversations/shownSteps.regression.test.js`.
 
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
-`src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`.
+`src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
+`src/main/module-host/module-usage-limits.ts`.
 
 **Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat
 started later): `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx`, the times in
@@ -458,6 +459,30 @@ the window's choice of editor `src/renderer/src/modules/extension-editors.ts`, i
 (capability `extension-editors`). Sample: `packages/extension-sdk/examples/todo-editor/`; template
 `packages/extension-sdk/templates/editor/`. Tests: `packages/extension-sdk/test/custom-editors.test.ts`,
 `src/renderer/src/modules/extension-editor-session.test.ts`, `src/renderer/src/modules/extension-editors.test.ts`.
+
+**Pull requests for extensions** (`getPullRequestService`, `pull-requests:read`, the `pullRequest.state.changed`
+event): the registry `src/main/module-host/module-pull-requests.ts`, provided in
+`src/main/modules/host-data-services.ts` from the server's record; an extension's hold, the pull requests that no chat
+opened and the readings that move in `src/server/pull-requests/pull-request-record.ts` (`follow`, `read`,
+`onReading`); the check counts in `src/main/github/pull-request-check-counts.ts`; the event in
+`src/server/extensions/events/studio-events.ts` (`followPullRequestEvents`); the SDK side in
+`packages/extension-sdk/src/pull-requests.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Pull requests").
+Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
+`src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,
+`packages/extension-sdk/test/testing.test.ts`.
+
+**Usage limits for extensions** (`getUsageLimitsService`, `providers:read`, a chat summary's `usageLimit`):
+`src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from
+`src/main/usage-limits/store.ts`; the summary's notice in `src/main/module-host/module-conversation-service.ts`; the
+SDK side in `packages/extension-sdk/src/activity.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Backlog,
+usage, usage limits and activity"), `packages/extension-sdk/guide/conversations.md` ("When a usage limit stops a
+chat"). Tests: `src/main/module-host/module-usage-limits.test.ts`,
+`src/main/module-host/module-conversation-service.test.ts`, `packages/extension-sdk/test/testing.test.ts`.
+
+**Opening a chat from a surface** (the frame method `tabs.focus` with kind `chat`, which brings the workspace to the
+front): `src/renderer/src/modules/workspace-tabs.ts`, wired in `src/renderer/src/modules/index.ts`. Doc:
+`packages/extension-sdk/guide/conversations.md` ("Opening a chat for the person"). Tests:
+`src/renderer/src/modules/live-runtime.test.ts`.
 
 **What extensions hand agents** (an extension's skills, MCP servers and model providers, `contributes.skills`,
 `.mcpServers`, `.providers`): the points and their shared rules in `packages/extension-sdk/src/extension-manifest.ts`

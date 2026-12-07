@@ -396,6 +396,83 @@ main })` take the parsed extension.json; the install key defaults to
   `fake.services.terminals` (`setShownWorkspaces` narrows where `send` types); `createFakeFrameStudio`'s `studioEvent(event,
   payload)` reaches `studio.on` once its subscription was admitted.
 
+### Pull requests
+
+- `getPullRequestService(studio)` reads GitHub pull requests as BuildDog
+  reads them, with the permission `pull-requests:read`. `get({ url })`
+  answers a `ModulePullRequest`: its number, title, state (`open`, `merged`
+  or `closed`), whether it is a draft, its checks counted as passed, failed
+  and pending, when it merged, and when BuildDog last read it. BuildDog reads
+  it now only when it never has, or when it is open, on no watch and more
+  than a minute old. Otherwise the answer is what BuildDog's own schedule
+  last read.
+- `watch({ url }, listener)` holds the pull request on BuildDog's own
+  schedule, which reads it every two minutes while a window is in front and
+  every ten minutes otherwise, however old it is, until it merges or closes.
+  The listener hears its first reading and every reading that moves. The
+  call answers the function that stops the watch. A pull request that no
+  chat opened is held for as long as the extension holds it and is never
+  written to BuildDog's table. The watch lasts as long as the listener, so an
+  on-demand worker that stops after its idle minutes stops its watches too.
+- The new event `pullRequest.state.changed` (`{ pullRequest, previousState }`,
+  needs `pull-requests:read`) says when a pull request that a chat on this
+  machine opened, or one that an extension holds, moves from one state to
+  another. A worker that lists it is started to hear it, so it is the way to
+  hear a merge with no worker running. A first reading is not a change.
+- `host.supports('pull-requests')`. The types are `ModulePullRequestService`,
+  `ModulePullRequest`, `ModulePullRequestState`, `ModulePullRequestChecks`,
+  `ModulePullRequestResult` and `ModulePullRequestErrorCode`.
+- `createFakeMainHost` serves it as `fake.services.pullRequests`: `set(input)`
+  puts a pull request in the world or moves it, and answers the event's
+  payload when its state changed. `setUnreadable(url)` makes reads of it
+  fail as they do where `gh` cannot read it, and `watched()` lists what the
+  extension holds.
+
+### Usage limits
+
+- `getUsageLimitsService(studio)` reads the usage limits of the person's
+  Claude Code and Codex plans, as the CLIs on the machine report them to
+  BuildDog. `get()` answers one snapshot for each CLI. A snapshot names the
+  runtime id that `create` takes (`claude-code`, `codex`), says whether every
+  chat on it is held back now (`limited`) and until when (`resetsAt`), and
+  lists the plan's windows. A window that meters one model has
+  `scope: 'model'`, and `model` names the family that it meters where the CLI
+  says which. `onChanged(cb)` hands you the new limits when a reading changes
+  them. It needs `providers:read`, whose approval now also says that it
+  shows how close the plans are to their limits. Check
+  `supports('usage-limits')`. BuildDog reads no limits for other CLIs, or for
+  a CLI that runs on an API key.
+- `usageLimitFor(limits, { cli, model })` answers whether a chat on that CLI
+  and model would be held back now, and until when.
+- A chat that a usage limit stopped carries `usageLimit` in its summary
+  (`cli`, `limit`, `resetsAt`, `hitAt`, `resumeAt`, `failure`) until the limit
+  resets or BuildDog's resume goes out, and `watch` moves when it changes.
+  `resumeAt` is set only when the person asked BuildDog to resume the chat.
+- `@builddog/extension-sdk/testing`: `services.usageLimits` sets a CLI's
+  limit and its reset time (`limit`, `set`, `clear`), and
+  `services.conversations.setUsageLimit` sets a chat's `usageLimit`.
+
+### Opening a chat
+
+- Breaking: `ModuleOpenChatInput` and `ModuleOpenChatResult` are gone.
+  `RendererHost.openChat` left the SDK with the move to frames, and nothing
+  could use the two types since.
+- A surface opens a chat with
+  `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`. It
+  now brings the chat's workspace to the front before it selects the tab, so
+  a door or a modal surface no longer hides the result. It answers
+  `{ focused: false }` when the window has no such chat. It reaches any chat
+  in a workspace the window knows, not only the extension's own.
+
+### Corners and the popover shadow
+
+- A frame's theme now carries `--radius-xs` (4px, a chip or a badge),
+  `--radius-sm` (6px, a control), `--radius-md` (8px, a menu or a tooltip),
+  `--radius-lg` (12px, a card or a panel) and `--shadow-popover`, which
+  follows light and dark. An older BuildDog does not set them, so give each
+  one a fallback, such as `var(--radius-sm, 6px)`. A worker can ask
+  `supports('shape-tokens')`.
+
 ### Agent hooks
 
 - `contributes.hooks` (worker tier) lists the points the worker hooks, each

@@ -64,7 +64,7 @@ for an overlay such as a menu or a tooltip, and `--radius-lg` for a card or a
 panel. `--shadow-popover` is a whole `box-shadow` value
 (`box-shadow: var(--shadow-popover)`) for a menu or a popover that floats over
 the surface. A card or a row in the flow takes a line from the Lines family
-instead, never a shadow. A Studio older than these five properties does not
+instead, never a shadow. A BuildDog older than these five properties does not
 set them, so give each one a fallback where it is used, such as
 `var(--radius-sm, 6px)`. The extension's worker can ask the same question
 with `studio.supports('shape-tokens')`.

@@ -502,8 +502,9 @@ approval grows when an update hooks a point the approved version did not.
 
 A worker extension's `contributes.events` (at most five) lists the BuildDog
 events its worker hears with `studio.events.on`: `workspace.created`,
-`workspace.removed` and `workspace.changed` (permission `workspace:read`), and
-`agent.status.changed` (`conversation:read`). They are read on the BuildDog
+`workspace.removed` and `workspace.changed` (permission `workspace:read`),
+`agent.status.changed` (`conversation:read`) and `pullRequest.state.changed`
+(`pull-requests:read`). They are read on the BuildDog
 that holds the extensions and delivered there, so nothing about them crosses
 the wire to a worker. A surface hears them with `studio.on`: its frame's
 `events.subscribe` is admitted by that BuildDog as the extension and as the
@@ -523,6 +524,33 @@ invoker (a paired device, the phone and another app are refused, as BuildDog's
 own `terminal.*` methods are owner-only), so nothing about it crosses the
 wire either. There is no capability for any of it: a window and its BuildDog
 are one build.
+
+### Pull requests, usage limits and opening a chat (no compatibility)
+
+The new permission `pull-requests:read` gives a worker
+`getPullRequestService`, which reads the server's own pull request record.
+The record reads GitHub by a pull request's URL with that machine's `gh`, so
+the answer is the same whichever machine opened the pull request, and nothing
+new crosses the wire. An extension's hold on a pull request lives in memory
+on the BuildDog that runs the extension and is never written to the table
+that the windows read. The pull requests that chats own are unchanged.
+
+`getUsageLimitsService` reads the usage-limit store of the BuildDog that runs
+the extension, which holds the limits of that machine's own CLI sign-ins.
+Those are the plans that the extension's own chats spend, because an
+extension creates chats only on its own BuildDog. It sits behind the
+existing `providers:read`, the permission that BuildDog's own
+`usageLimits.get` already uses. This is a change to what an approved
+extension may do: an extension already approved for `providers:read` can
+read the plan names, the percentages used and the reset times without being
+asked again. Its approval wording now says so.
+
+The frame method `tabs.focus` now brings the chat's or file's workspace to
+the front in the window that drew the surface. It reaches only chats that
+this window has, so a chat on another paired machine answers
+`{ focused: false }`. None of this has a wire capability: a window and its
+BuildDog are one build. The host capabilities `pull-requests`,
+`usage-limits` and `shape-tokens` answer `studio.supports`.
 
 ### Skills, MCP servers and model providers from extensions (no compatibility)
 
