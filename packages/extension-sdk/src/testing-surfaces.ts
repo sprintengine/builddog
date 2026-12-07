@@ -17,10 +17,12 @@
 // neither joins an author's dependencies. In this repository the reader is
 // loaded from its source.
 //
-// Not built yet in the reader, and so not here: numbered edits. A viewer's
-// action goes up without an edit number, and a board's move is drawn where
-// the worker's data says, once the worker has answered.
+// The reader numbers each action and keeps a local change (a board's move)
+// drawn until the worker answers it, so a test sees what a person sees: the
+// card where it was dropped at once, and back where it came from if the worker
+// refuses the move.
 
+import { SURFACE_VIEW_STATE } from './components/surface-catalog.js'
 import type { ComponentNode } from './components/tree.js'
 import type { JsonValue } from './json-value.js'
 import type { SurfaceDown, SurfaceUp } from './surfaces/envelope.js'
@@ -37,25 +39,22 @@ import type { ModuleChatRuntimeOption } from './conversation.js'
 
 // ── The reader, as the viewer uses it ───────────────────────────────────────
 
-/** An A2UI `action` message, as the reader sends it up. */
-export type HeadlessSurfaceActionMessage = {
-  version: '1.0'
-  action: { name: string; surfaceId: string; context: unknown }
-}
-
 /** What the viewer uses of `@builddog/surface-reader`; test/surface-board.test.tsx holds it to the real one. */
 export type HeadlessSurfaceReader = {
-  apply(messages: unknown): { ok: true } | { ok: false; error: string }
+  receive(down: SurfaceDown): { ok: true; refused?: string } | { ok: false; error: string }
   view(): { ok: true; tree: unknown; warnings: string[] } | { ok: false; error: string }
-  dispatch(callback: string, args: readonly unknown[], options?: { edit?: number }): void
+  dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
   read(path?: string): unknown
+  readonly pendingEdits: readonly number[]
   dispose(): void
 }
 
 export type HeadlessSurfaceReaderModule = {
   createSurfaceReader(options: {
-    onAction(message: HeadlessSurfaceActionMessage): void
+    send(up: SurfaceUp): void
     openUrl?(url: string): void
+    openChat?(id: string): void
+    openFile?(file: { path: string; line?: number; column?: number }): void
     locale?: string
     timeZone?: string
   }): HeadlessSurfaceReader
@@ -134,6 +133,12 @@ export type OpenedSurface = PanelControls & {
   readonly warnings: readonly string[]
   /** Addresses that `openUrl` opened. */
   readonly openedUrls: readonly string[]
+  /** Chats that `openChat` brought to the front, by agent id. */
+  readonly openedChats: readonly string[]
+  /** Files that `openFile` brought to the front. */
+  readonly openedFiles: readonly { path: string; line?: number; column?: number }[]
+  /** The viewer's edits that the worker has not answered yet, oldest first. */
+  readonly pendingEdits: readonly number[]
   /** The value at a path of the viewer's copy of the surface's data: the shared model and its own `/view`. */
   read(path?: string): unknown
   /** Hold what the worker sends, as a slow connection does: the viewer draws nothing new until `release`. */
@@ -190,6 +195,8 @@ export async function openSurface(
   const errors: string[] = []
   const warnings = new Set<string>()
   const openedUrls: string[] = []
+  const openedChats: string[] = []
+  const openedFiles: { path: string; line?: number; column?: number }[] = []
   const held: SurfaceDown[] = []
   const inFlight = new Set<Promise<unknown>>()
   let holding = false
@@ -197,14 +204,16 @@ export async function openSurface(
   let surfaceId = ''
   let revision = 0
   let appliedEdit = 0
+  // The window grants a press a gesture just before it dispatches the press.
+  let gesture = false
 
   const reader = createSurfaceReader({
     locale: options.locale ?? 'en',
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
     openUrl: (url) => openedUrls.push(url),
-    onAction(message) {
-      // The reader's numbered edits are not built yet: every action goes up without one.
-      const up: SurfaceUp = { surface: surfaceId, revision, message: message as unknown as Record<string, unknown> }
+    openChat: (id) => openedChats.push(id),
+    openFile: (file) => openedFiles.push(structuredClone(file)),
+    send(up) {
       sent.push(up)
       const handled = server.receive(viewerId, up).catch((error: unknown) => {
         errors.push(`The panel failed on an action: ${error instanceof Error ? error.message : String(error)}`)
@@ -214,6 +223,36 @@ export async function openSurface(
     },
   })
 
+  /** The components that the worker sent, by id, as the last message that named each had it. */
+  const sentComponents = new Map<string, Record<string, unknown>>()
+
+  /**
+   * A closed overlay is still drawn, and one whose required prop is not valid
+   * is a placeholder even while it is closed. The reader says only that a
+   * prop is invalid, so the viewer says why it matters and what to do.
+   */
+  function closedOverlayWarnings(node: unknown, readerWarnings: readonly string[]): void {
+    if (typeof node !== 'object' || node === null) return
+    const { type, key, props, children } = node as {
+      type?: string
+      key?: string
+      props?: Record<string, unknown>
+      children?: unknown[]
+    }
+    const name = type === 'Unsupported' ? props?.name : undefined
+    if (typeof name === 'string' && Object.hasOwn(SURFACE_VIEW_STATE, name)) {
+      const open = key === undefined ? undefined : sentComponents.get(key)?.open
+      const path = typeof open === 'object' && open !== null ? (open as { '@path'?: unknown })['@path'] : undefined
+      if (typeof path === 'string' && reader.read(path) !== true) {
+        const why = readerWarnings.find((warning) => warning.startsWith(`${name}:`))
+        warnings.add(
+          `The ${name} "${key}" is closed, and it is still a placeholder${why ? ` (${why})` : ''}. A closed overlay's required props must still be valid: start the view with values that they take.`,
+        )
+      }
+    }
+    for (const child of children ?? []) closedOverlayWarnings(child, readerWarnings)
+  }
+
   function redraw(): void {
     const view = reader.view()
     if (!view.ok) {
@@ -222,6 +261,7 @@ export async function openSurface(
       return
     }
     for (const warning of view.warnings) warnings.add(warning)
+    closedOverlayWarnings(view.tree, view.warnings)
     const tree = view.tree as { type: string; props: Record<string, unknown> } | null
     if (tree?.type === 'Unsupported') warnings.add(`unknown component ${String(tree.props.name)}`)
     window.draw(tree && tree.type !== 'Unsupported' ? (tree as ComponentNode) : null)
@@ -229,13 +269,19 @@ export async function openSurface(
 
   function deliver(down: SurfaceDown): void {
     surfaceId = down.surface
+    const listed = (down.message as { updateComponents?: { components?: unknown } } | undefined)?.updateComponents
+      ?.components
+    if (Array.isArray(listed))
+      for (const each of listed as Array<Record<string, unknown>>)
+        if (typeof each?.id === 'string') sentComponents.set(each.id, each)
+    const result = reader.receive(down)
+    if (!result.ok) {
+      errors.push(result.error)
+      return
+    }
     revision = Math.max(revision, down.revision)
     appliedEdit = Math.max(appliedEdit, down.appliedEdit)
-    if (down.refused !== undefined) refusals.push({ edit: down.appliedEdit, sentence: down.refused })
-    if (down.message) {
-      const applied = reader.apply(down.message)
-      if (!applied.ok) errors.push(applied.error)
-    }
+    if (result.refused !== undefined) refusals.push({ edit: down.appliedEdit, sentence: result.refused })
   }
 
   async function settled(): Promise<void> {
@@ -257,13 +303,17 @@ export async function openSurface(
 
   const window = createPanelWindow({
     dispatch(callback, args, edit) {
-      reader.dispatch(callback, args, edit === undefined ? undefined : { edit })
+      const granted = gesture
+      gesture = false
+      reader.dispatch(callback, args, { ...(edit === undefined ? {} : { edit }), gesture: granted })
       // What the reader wrote to its own copy is drawn at once, before the worker answers.
       redraw()
     },
     act,
-    // The reader runs `openUrl` only from a press, so the gesture is the press itself.
-    grantGesture: () => undefined,
+    // A press that a test makes is one that a person aimed at and clicked, so it is granted.
+    grantGesture: () => {
+      gesture = true
+    },
     openUrl: (href) => openedUrls.push(href),
     chatRuntimes: structuredClone([...(options.chatRuntimes ?? DEFAULT_FAKE_CHAT_RUNTIMES)]),
   })
@@ -305,6 +355,11 @@ export async function openSurface(
       return [...warnings]
     },
     openedUrls,
+    openedChats,
+    openedFiles,
+    get pendingEdits() {
+      return [...reader.pendingEdits]
+    },
     read: (path) => structuredClone(reader.read(path)),
     hold() {
       holding = true
