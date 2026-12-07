@@ -67,6 +67,7 @@ import {
   refuseExtensionHostCall,
   type ExtensionHostDecision,
 } from './extension-host-gate'
+import { copy } from '../../shared/copy'
 
 /**
  * An `openPanel` request as a worker sent it, checked (`readPanelOpenRequest`),
@@ -76,7 +77,9 @@ import {
 function readPanelOpenOrder(moduleId: string, request: unknown): ExtensionPanelOpenOrder {
   const read = readPanelOpenRequest(request)
   if (!read.ok)
-    throw Object.assign(new Error(`Extension "${moduleId}" openPanel: ${read.message}.`), { code: 'invalid_params' })
+    throw Object.assign(new Error(copy.modules.mainHost.openPanelRefused(moduleId, read.message)), {
+      code: 'invalid_params',
+    })
   return { moduleId, ...read.request }
 }
 
@@ -1537,9 +1540,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         const spent = budget.take()
         if (!spent.ok)
           throw Object.assign(
-            new Error(
-              `Extension "${moduleId}" opened its panels too often; it may open one again in ${Math.ceil(spent.retryAfterMs / 1000)} s.`,
-            ),
+            new Error(copy.modules.mainHost.openedPanelsTooOften(moduleId, Math.ceil(spent.retryAfterMs / 1000))),
             { code: 'rate_limited', retryAfterMs: spent.retryAfterMs },
           )
         if (!options.openExtensionPanel) return { revealed: false }
