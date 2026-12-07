@@ -91,7 +91,6 @@ const HOOK_TIMEOUT_MS = 10_000
 
 const WORKSPACE_KINDS = ['worktree', 'folder']
 const AGENT_STATES = ['working', 'blocked', 'done']
-const PULL_REQUEST_STATES = ['open', 'merged', 'closed']
 
 /** What is wrong with a made-up workspace, or null: the shape the workspace events carry. */
 function workspaceProblem(value: unknown, at: string): string | null {
@@ -142,34 +141,6 @@ export function studioEventPayloadProblem(event: ExtensionEventName, payload: un
         if (payload[key] !== null && typeof payload[key] !== 'string')
           return `The payload’s ${key} is a string or null.`
       if (typeof payload.receivedAt !== 'number') return 'The payload’s receivedAt is a number.'
-      return null
-    }
-    case 'pullRequest.state.changed': {
-      if (!isRecord(payload)) return 'The payload is { pullRequest, previousState }.'
-      if (!PULL_REQUEST_STATES.includes(payload.previousState as string))
-        return 'The payload’s previousState is open, merged or closed.'
-      const pullRequest = payload.pullRequest
-      if (!isRecord(pullRequest)) return 'The payload’s pullRequest is an object.'
-      if (typeof pullRequest.url !== 'string') return 'The payload’s pullRequest.url is a string.'
-      if (typeof pullRequest.number !== 'number') return 'The payload’s pullRequest.number is a number.'
-      if (typeof pullRequest.title !== 'string') return 'The payload’s pullRequest.title is a string.'
-      if (!PULL_REQUEST_STATES.includes(pullRequest.state as string))
-        return 'The payload’s pullRequest.state is open, merged or closed.'
-      if (typeof pullRequest.isDraft !== 'boolean') return 'The payload’s pullRequest.isDraft is true or false.'
-      const checks = pullRequest.checks
-      if (
-        checks !== null &&
-        !(
-          isRecord(checks) &&
-          typeof checks.passed === 'number' &&
-          typeof checks.failed === 'number' &&
-          typeof checks.pending === 'number'
-        )
-      )
-        return 'The payload’s pullRequest.checks is { passed, failed, pending } or null.'
-      if (pullRequest.mergedAt !== null && typeof pullRequest.mergedAt !== 'number')
-        return 'The payload’s pullRequest.mergedAt is a number or null.'
-      if (typeof pullRequest.readAt !== 'number') return 'The payload’s pullRequest.readAt is a number.'
       return null
     }
   }

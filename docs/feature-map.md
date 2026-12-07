@@ -460,12 +460,10 @@ the window's choice of editor `src/renderer/src/modules/extension-editors.ts`, i
 `packages/extension-sdk/templates/editor/`. Tests: `packages/extension-sdk/test/custom-editors.test.ts`,
 `src/renderer/src/modules/extension-editor-session.test.ts`, `src/renderer/src/modules/extension-editors.test.ts`.
 
-**Pull requests for extensions** (`getPullRequestService`, `pull-requests:read`, the `pullRequest.state.changed`
-event): the registry `src/main/module-host/module-pull-requests.ts`, provided in
+**Pull requests for extensions** (`getPullRequestService`, `pull-requests:read`): the registry `src/main/module-host/module-pull-requests.ts`, provided in
 `src/main/modules/host-data-services.ts` from the server's record; an extension's hold, the pull requests that no chat
 opened and the readings that move in `src/server/pull-requests/pull-request-record.ts` (`follow`, `read`,
-`onReading`); the check counts in `src/main/github/pull-request-check-counts.ts`; the event in
-`src/server/extensions/events/studio-events.ts` (`followPullRequestEvents`); the SDK side in
+`onReading`); the check counts in `src/main/github/pull-request-check-counts.ts`; the SDK side in
 `packages/extension-sdk/src/pull-requests.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Pull requests").
 Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 `src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,

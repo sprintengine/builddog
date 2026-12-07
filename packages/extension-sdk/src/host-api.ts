@@ -58,8 +58,7 @@ export type HostCapability =
   | 'usage-limits'
   // `getActivityService` (permission `conversation:read`).
   | 'activity'
-  // `getPullRequestService` (permission `pull-requests:read`) and the
-  // `pullRequest.state.changed` event.
+  // `getPullRequestService` (permission `pull-requests:read`).
   | 'pull-requests'
   // `MainHost.moduleId`.
   | 'module-id'

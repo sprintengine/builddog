@@ -322,7 +322,7 @@ runs on this machine with full access, and the approval says so.
 | `workspace-files:read`, `workspace-files:write` | A surface's `files.read` / `.stat` / `.search`, and `files.write`, inside a workspace's folder |
 | `providers:read` | `listChatRuntimes`, `getUsageLimitsService` |
 | `usage:read` | `getUsageService`, a surface's `usage.query` |
-| `pull-requests:read` | `getPullRequestService`, the `pullRequest.state.changed` event |
+| `pull-requests:read` | `getPullRequestService` |
 | `conversation:read` | `getActivityService`: every chat on this machine, read only (flagged broad in the approval) |
 
 Your own methods (`registerMethods`), events and files need no permission.

@@ -70,9 +70,9 @@ export type ModulePullRequestService = {
    * `onShutdown`.
    *
    * The watch lasts as long as the listener: an on-demand worker that is
-   * stopped after its idle minutes stops it. To hear a merge with no worker
-   * running, list the `pullRequest.state.changed` event, or set
-   * `background: true`. Throws `invalid_input` for a URL that is not a pull
+   * stopped after its idle minutes stops it. An extension that must hear a
+   * merge whenever it happens sets `background: true` and watches its pull
+   * requests again each time its worker starts. Throws `invalid_input` for a URL that is not a pull
    * request's and `not_github` for one on another forge.
    */
   watch(input: { url: string }, listener: (pullRequest: ModulePullRequest) => void): () => void

@@ -442,7 +442,7 @@
     },
     {
       "name": "extension.dev.studioEvent",
-      "sha256": "17be7b30fc64045a425999437fbe6cacc18fce96e1e5069cfaf3ee855bfd2bd9"
+      "sha256": "faa4f2fa52ddbe600184563b0a4cad62373198acb8556277e0262660b471e1ec"
     },
     {
       "name": "extension.install",
@@ -940,7 +940,7 @@
     },
     {
       "name": "extension.dev.studioEvent",
-      "sha256": "17be7b30fc64045a425999437fbe6cacc18fce96e1e5069cfaf3ee855bfd2bd9"
+      "sha256": "faa4f2fa52ddbe600184563b0a4cad62373198acb8556277e0262660b471e1ec"
     },
     {
       "name": "extension.install",

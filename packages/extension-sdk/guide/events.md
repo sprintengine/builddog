@@ -3,8 +3,7 @@
 ## Events
 
 An event tells the extension that something happened in BuildDog: a workspace
-was made, removed or changed, an agent changed status, or a pull request
-merged, closed or opened again. Nothing waits for
+was made, removed or changed, or an agent changed status. Nothing waits for
 it, and nothing it answers changes what happened (a hook does that: the
 `hooks` topic).
 
@@ -84,19 +83,10 @@ BuildDog does not know the name its tab shows, and renaming a tab is no change.
 | `workspace.removed` | `workspace:read` | a worker, a surface | `{ workspaceId: string; name: string; kind: 'worktree' \| 'folder'; folderPath: string \| null; branch: string \| null }` | A workspace was removed; the payload is what it was. |
 | `agent.status.changed` | `conversation:read` | a worker, a surface | `{ workspaceId: string \| null; agentId: string; where: 'chat' \| 'terminal'; terminalId: string \| null; title: string \| null; state: 'working' \| 'blocked' \| 'done'; failed: boolean; receivedAt: number }` | A chat or a terminal agent changed status: `working`, `blocked` (it waits on the person) or `done` (its turn ended, its chat closed or its process exited; `failed` when the turn failed). Said once per change of state, not for every step it takes, and `done` once. |
 | `workspace.changed` | `workspace:read` | a worker, a surface | `{ workspace: { workspaceId: string; name: string; kind: 'worktree' \| 'folder'; folderPath: string \| null; branch: string \| null; terminals: { id: string; title: string \| null }[] } }` | A workspace changed: renamed, its branch or folder changed, or a terminal in it opened or closed. BuildDog has no one focused workspace (each window has its own), so it says which. A worker hears every workspace as it is when it starts, and a surface when it subscribes, before any change. |
-| `pullRequest.state.changed` | `pull-requests:read` | a worker, a surface | `{ pullRequest: { url: string; number: number; title: string; state: 'open' \| 'merged' \| 'closed'; isDraft: boolean; checks: { passed: number; failed: number; pending: number } \| null; mergedAt: number \| null; readAt: number }; previousState: 'open' \| 'merged' \| 'closed' }` | A pull request BuildDog reads changed state: merged, closed, or open again. BuildDog reads every GitHub pull request its chats on this machine opened, while it is open and for 30 days, and every one an extension holds with `getPullRequestService(host).watch`, every two minutes while a window is in front and less often while none is. Not said for a pull request’s first read, nor for one opened by a chat on another machine unless something here watches it. |
 | `editor.typography.changed` | — | a surface | `{ fontFamily: string \| null; cssFontFamily: string; fontSize: number; fontWeight: string; lineHeight: number; fontLigatures: boolean; wordWrap: 'on' \| 'off'; minimap: boolean }` | The code font the window’s editor draws with changed. A surface hears it from the window that drew it, the current one first; a worker cannot, since each window has its own. |
 | `settings.changed` | `settings:own` | a surface | `{}` | One of the extension’s own Settings values changed, from BuildDog’s Settings or any other writer, and once more after the window reconnects. A surface hears it from its window and reads the values again with `settings.get`, as reading them needs; a worker watches them with `watchModuleAppState`. |
 
 <!-- generated:extension-event-reference:end -->
-
-`pullRequest.state.changed` is said when BuildDog's own read of a pull request
-finds its state moved: the pull requests its chats on this machine opened, and
-the ones an extension holds with `getPullRequestService(studio).watch`. A pull
-request's first read is no change, and one that merged while BuildDog was
-closed is said at the first read after it starts. A worker that is not running
-is started to hear it, so an extension that moves a card when its pull request
-merges needs no worker of its own running.
 
 ## Terminals
 

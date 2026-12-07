@@ -502,9 +502,8 @@ approval grows when an update hooks a point the approved version did not.
 
 A worker extension's `contributes.events` (at most five) lists the BuildDog
 events its worker hears with `studio.events.on`: `workspace.created`,
-`workspace.removed` and `workspace.changed` (permission `workspace:read`),
-`agent.status.changed` (`conversation:read`) and `pullRequest.state.changed`
-(`pull-requests:read`). They are read on the BuildDog
+`workspace.removed` and `workspace.changed` (permission `workspace:read`), and
+`agent.status.changed` (`conversation:read`). They are read on the BuildDog
 that holds the extensions and delivered there, so nothing about them crosses
 the wire to a worker. A surface hears them with `studio.on`: its frame's
 `events.subscribe` is admitted by that BuildDog as the extension and as the

@@ -8,8 +8,6 @@ import type {
   PullRequestReading,
   PullRequestReadingChange,
 } from '../../server/pull-requests/pull-request-record'
-import { createExtensionEvents } from '../../server/extensions/events/extension-events'
-import { followPullRequestEvents } from '../../server/extensions/events/studio-events'
 import type { ModulePullRequest } from '../../shared/modules/pull-request-service'
 import { createModulePullRequestRegistry } from './module-pull-requests'
 
@@ -111,32 +109,4 @@ test('watch holds the pull request for the extension, hears it move once, and le
     () => registry.watch('ext.board', { url: 'https://gitlab.com/acme/app/-/merge_requests/3' }, () => {}),
     (error: { code?: string }) => error.code === 'not_github',
   )
-})
-
-test('a state that moved between two readings is the pullRequest.state.changed event', () => {
-  const fake = fakeRecord(null)
-  const events = createExtensionEvents()
-  const heard: unknown[] = []
-  const stopListening = events.listen('pullRequest.state.changed', (payload) => heard.push(payload))
-  const stop = followPullRequestEvents(events, fake.record)
-  fake.tell({ reading: readingOf('open'), previous: null })
-  fake.tell({ reading: readingOf('open', { title: 'renamed' }), previous: readingOf('open') })
-  assert.deepEqual(heard, [], 'a first read and a rename are no change of state')
-  fake.tell({ reading: readingOf('merged'), previous: readingOf('open') })
-  assert.equal(heard.length, 1)
-  assert.deepEqual(heard[0], {
-    pullRequest: {
-      url: PR,
-      number: 12,
-      title: 'feat: cards',
-      state: 'merged',
-      isDraft: false,
-      checks: { passed: 4, failed: 0, pending: 0 },
-      mergedAt: 90,
-      readAt: 100,
-    },
-    previousState: 'open',
-  })
-  stop()
-  stopListening()
 })

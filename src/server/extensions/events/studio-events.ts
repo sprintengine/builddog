@@ -15,8 +15,6 @@ import {
 import { isTurnlessSubagentStep } from '../../../shared/conversation/subagents'
 import { isInterruptedTurnEnd } from '../../../main/conversation-attention'
 import type { ExtensionEvents } from './extension-events'
-import type { PullRequestRecord } from '../../pull-requests/pull-request-record'
-import { modulePullRequestOf } from '../../../main/module-host/module-pull-requests'
 
 // Where Studio's own state becomes its extensions' events (extension-events.ts
 // carries them on). Every source is read here, once per change, and only while
@@ -286,27 +284,6 @@ export function followStudioEvents(events: ExtensionEvents, sources: StudioEvent
   return () => {
     for (const stop of stops.splice(0)) stop()
   }
-}
-
-/**
- * Say `pullRequest.state.changed` for every pull request the record reads
- * whose state moved between two of its readings: the record's own (those its
- * chats opened) and those an extension holds. A first read is no change, and
- * a pull request merged while Studio was closed is said at the first read
- * after it starts, against the reading it kept. Returns the stop.
- */
-export function followPullRequestEvents(
-  events: ExtensionEvents,
-  record: Pick<PullRequestRecord, 'onReading'>,
-): () => void {
-  return record.onReading(({ reading, previous }) => {
-    if (!previous || previous.entry.state === reading.entry.state) return
-    if (!events.wants('pullRequest.state.changed')) return
-    events.emit('pullRequest.state.changed', {
-      pullRequest: modulePullRequestOf(reading),
-      previousState: previous.entry.state,
-    })
-  })
 }
 
 function viewRecord(view: WorkspaceView): StudioEventWorkspaceRecord {

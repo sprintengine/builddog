@@ -399,13 +399,11 @@ export function activate(studio: MainHost): void {
   however old it is, until it merges or closes. It answers the function that
   stops the watch.
 - A watch lasts as long as its listener. An on-demand worker is stopped after
-  five idle minutes, and its watches stop with it. To hear a merge with no
-  worker running, list the `pullRequest.state.changed` event in extension.json
-  (the `events` topic): a stopped worker is started to hear it. It covers every
-  pull request a chat on this machine opened, and every one something here
-  holds. A pull request opened by a chat on another machine, or by hand, is
-  heard only while something holds it, so keep it held from a
-  `background: true` worker, which runs for as long as the extension is on.
+  five idle minutes, and its watches stop with it. An extension that must
+  hear a merge whenever it happens sets `background: true`, so that its worker
+  runs for as long as the extension is on. BuildDog does not keep a watch
+  across worker runs, so the worker watches its pull requests again each time
+  it starts, from the URLs it keeps in its own storage.
 - Pull requests are read by URL with this machine's `gh`, so a chat on a
   paired machine is no different: its pull request is read here like any
   other. A machine with no `gh`, or one not signed in, answers what it last

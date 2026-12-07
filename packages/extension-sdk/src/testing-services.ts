@@ -80,7 +80,6 @@ import type {
   ModuleTextGenerationInput,
   ModuleTextGenerationResult,
 } from './conversation.js'
-import type { ExtensionEventPayloads } from './events.js'
 import type {
   ModulePullRequest,
   ModulePullRequestErrorCode,
@@ -2439,10 +2438,9 @@ export type FakePullRequests = {
    * of it would find it. Unset fields keep what it was (number from the URL,
    * an empty title, `open`, no checks); `readAt` is the fake clock's now, and
    * `mergedAt` is now when it merges without one. The extension's watch
-   * listeners hear it when it moved. Answers the `pullRequest.state.changed`
-   * payload when its state changed (pass it to `host.events.fire`), else null.
+   * listeners hear it when it moved.
    */
-  set(input: FakePullRequestInput): ExtensionEventPayloads['pullRequest.state.changed'] | null
+  set(input: FakePullRequestInput): void
   /** Make reads of a pull request fail as they do where `gh` cannot read it (`unavailable`), or work again. */
   setUnreadable(url: string, unreadable?: boolean): void
   /** The pull requests the extension holds on the watch now, each once, canonical. */
@@ -2540,9 +2538,6 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
       const { readAt: _was, ...seenBefore } = before ?? ({} as Partial<ModulePullRequest>)
       const { readAt: _now, ...seenNow } = next
       if (!before || JSON.stringify(seenBefore) !== JSON.stringify(seenNow)) tell(next)
-      return before && before.state !== next.state
-        ? { pullRequest: structuredClone(next), previousState: before.state }
-        : null
     },
     setUnreadable(url, value = true) {
       const target = fakePullRequestTarget(url)

@@ -656,7 +656,6 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
       moduleId: 'board',
       permissions: [],
       now: () => at,
-      manifest: { contributes: { events: [{ on: 'pullRequest.state.changed' }] } },
     })
     const pullRequests = getPullRequestService(main.host)
     const refused = await pullRequests.get({ url })
@@ -668,7 +667,7 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     assert.equal(!unknown.ok && unknown.code, 'unavailable')
     const notGitHub = await pullRequests.get({ url: 'https://gitlab.com/acme/app/-/merge_requests/3' })
     assert.equal(!notGitHub.ok && notGitHub.code, 'not_github')
-    assert.equal(main.services.pullRequests.set({ url, title: 'feat: cards' }), null, 'a new one changed no state')
+    main.services.pullRequests.set({ url, title: 'feat: cards' })
 
     const heard: string[] = []
     const stop = pullRequests.watch({ url: `${url}/files` }, (pullRequest) => heard.push(pullRequest.state))
@@ -677,17 +676,8 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     assert.deepEqual(main.services.pullRequests.watched(), [url])
 
     main.services.pullRequests.set({ url, checks: { passed: 2, failed: 0, pending: 0 } })
-    const merged = main.services.pullRequests.set({ url, state: 'merged' })
+    main.services.pullRequests.set({ url, state: 'merged' })
     assert.deepEqual(heard, ['open', 'open', 'merged'])
-    assert.equal(merged?.previousState, 'open')
-    assert.equal(merged?.pullRequest.mergedAt, at)
-
-    const handled: string[] = []
-    main.host.events.on('pullRequest.state.changed', ({ pullRequest, previousState }) =>
-      handled.push(`${previousState}->${pullRequest.state}`),
-    )
-    await main.events.fire('pullRequest.state.changed', merged!)
-    assert.deepEqual(handled, ['open->merged'])
 
     const got = await pullRequests.get({ url })
     assert.ok(got.ok)

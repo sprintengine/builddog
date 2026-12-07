@@ -414,17 +414,13 @@ main })` take the parsed extension.json; the install key defaults to
   chat opened is held for as long as the extension holds it and is never
   written to BuildDog's table. The watch lasts as long as the listener, so an
   on-demand worker that stops after its idle minutes stops its watches too.
-- The new event `pullRequest.state.changed` (`{ pullRequest, previousState }`,
-  needs `pull-requests:read`) says when a pull request that a chat on this
-  machine opened, or one that an extension holds, moves from one state to
-  another. A worker that lists it is started to hear it, so it is the way to
-  hear a merge with no worker running. A first reading is not a change.
+  An extension that must hear merges sets `background: true` and watches its
+  pull requests again each time its worker starts.
 - `host.supports('pull-requests')`. The types are `ModulePullRequestService`,
   `ModulePullRequest`, `ModulePullRequestState`, `ModulePullRequestChecks`,
   `ModulePullRequestResult` and `ModulePullRequestErrorCode`.
 - `createFakeMainHost` serves it as `fake.services.pullRequests`: `set(input)`
-  puts a pull request in the world or moves it, and answers the event's
-  payload when its state changed. `setUnreadable(url)` makes reads of it
+  puts a pull request in the world or moves it. `setUnreadable(url)` makes reads of it
   fail as they do where `gh` cannot read it, and `watched()` lists what the
   extension holds.
 
