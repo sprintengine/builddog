@@ -461,11 +461,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           // the extensions installed here, as `extension.installed` lists them.
           getModuleRegistrySnapshot: () => modules.registry.read(),
           listInstalledThirdPartyModules: async () =>
-            (await modules.hub.lifecycle()?.installed()) ?? {
-              machine: hostname().trim(),
-              modules: [],
-              rejected: [],
-            },
+            (await modules.hub.lifecycle()?.installed()) ?? { machine: '', modules: [], rejected: [] },
           listModuleContributedTools: () =>
             modules.mcpTools().map((tool) => ({ moduleId: tool.moduleId, toolName: tool.registration.name })),
           readMarketplaceRegistry: (input) => extensions.marketplace.read(input),
