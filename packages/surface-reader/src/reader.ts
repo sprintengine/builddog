@@ -6,6 +6,10 @@
 // runs at once, and an event becomes one `action` message for the worker,
 // with its context resolved against the data.
 //
+// Every message is hostile input to the window: the reader never throws into
+// it, never runs a side effect while it draws, and never does unbounded work
+// (docs/design/extension-surfaces.md, section 4).
+//
 // This is the only module that imports `@a2ui/web_core`, and only its root
 // entry: the package's zod 3 stays behind it, and its renderers, web
 // components and styles are never loaded.

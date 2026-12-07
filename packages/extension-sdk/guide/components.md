@@ -903,10 +903,18 @@ a data model. The rules that differ from the JSX form:
   fails, and the first failing check's message is its tooltip. On an Input,
   Textarea or DateTimeInput a failing check marks it as invalid. The checks
   are `required`, `regex`, `length`, `numeric` and `email`, combined with
-  `and`, `or` and `not`.
+  `and`, `or` and `not`. `and` and `or` take at most 64 values. A `regex`
+  pattern is written out, at most 256 characters, with no quantifier or `|`
+  inside a repeated group, no back reference, no look-around, and at most two
+  long quantifiers; it is tested against at most 2,000 characters.
 - `formatString`, `formatNumber`, `formatCurrency`, `formatDate` and
   `pluralize` compute text in the viewer's language, and `openUrl` opens a
-  link, only from a press.
+  link, only from a press. `formatString` puts in text, numbers and booleans,
+  never a whole object or list, and a `formatDate` pattern is at most 64
+  characters.
+- `set`, `toggle`, `clear` and `openUrl` change something, so they may be
+  called only inside an action. A surface that calls one in a prop, a text, a
+  `visible` or a check is refused.
 
 A message that the catalogue refuses (an unknown prop, a value of the wrong
 kind) is refused whole, with a sentence, and the surface stays as it was.

@@ -85,7 +85,18 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
   constrained one is `oneOf` its own schema, `DataBinding` and `FunctionCall`.
   A callback prop of the tree form (`onPress`, `onChange`, `onClose`, `onMove`)
   is an `Action`. The wire-only `$edit` of the tree form is not in the
-  document.
+  document. A null that a prop allows is written `{"const": null}`, not
+  `{"type": "null"}`, because the A2UI package's schema loader reads a null
+  type as any value, and a binding would then match two branches of `oneOf`.
+- **Names that A2UI keeps.** No prop may be named `id`, `component`, `text`,
+  `children`, or any of A2UI's `@` names. A Lane's and a BoardCard's `id`
+  names the extension's lane or card, so in the data form they are `laneId`
+  and `cardId`, which may be bound, and the reader maps them back to `id`. The
+  document refuses to build if any other prop takes a kept name.
+- **Patterns** in the document have no flags, since a JSON Schema pattern
+  cannot carry one. The table's patterns may have only `u`, so the document
+  and the checker accept the same values. A Link's `href` spells out either
+  case.
 - **Text and children.** A component that holds text (Button, Badge, Link,
   Code, and Text, Heading and BoardCard) takes it as `text`, a
   `DynamicString`. A component that holds components takes `children`, which
@@ -116,21 +127,25 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
 | `toggle` | `path` | nothing; flips a boolean, and a missing value becomes true |
 | `clear` | `path` | nothing; removes the value |
 | `required` | `value` | a check: not null, not empty text, not an empty list |
-| `regex` | `value`, `pattern` | a check: the whole value matches a pattern that is safe to run |
+| `regex` | `value`, `pattern` | a check: the whole value matches a pattern of the safe subset (section 10) |
 | `length` | `value`, `min?`, `max?` | a check |
 | `numeric` | `value`, `min?`, `max?` | a check |
 | `email` | `value` | a check |
-| `and`, `or` | `values` | a boolean |
+| `and`, `or` | `values`, at most 64 | a boolean |
 | `not` | `value` | a boolean |
-| `formatString` | `value` | text with each `${path}` replaced; a call inside `${}` is left empty |
+| `formatString` | `value` | text with each `${path}` replaced by a text, a number or a boolean; a call, an object or a list is left empty |
 | `formatNumber` | `value`, `decimals?`, `grouping?` | text in the viewer's language |
 | `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?` | text in the viewer's language |
-| `formatDate` | `value`, `format` | text, by a pattern of y, M, d, E, H, h, m, s and a |
+| `formatDate` | `value`, `format` | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts |
 | `pluralize` | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text |
 | `openUrl` | `url` | nothing; opens an https, http or mailto address, and only from a press |
 
 The paths that `set`, `toggle` and `clear` take are relative to a template's
-item when they have no leading `/`, as a binding's are.
+item when they have no leading `/`, as a binding's are. A function that
+returns nothing (`set`, `toggle`, `clear` and `openUrl`, and any opening
+function that is added later) changes something, so it may be called only
+inside an action. A message that calls one anywhere else is refused when it
+is applied.
 
 The types of the data form are in `packages/extension-sdk/src/components/types.ts`:
 `SurfaceDataBinding`, `SurfaceFunctionCall`, `SurfaceDynamic`,
@@ -162,15 +177,27 @@ const reader = createSurfaceReader({
 })
 reader.apply(messages)    // one message or a list: { ok: true } or { ok: false, error: sentence }
 reader.view()             // the tree for ComponentsView, already checked by parseComponentTree
-reader.dispatch(callback, args, { edit })  // what ComponentsView's dispatch hands it
+reader.dispatch(callback, args, { edit, gesture })  // ComponentsView's dispatch, and the window's grant
 reader.read('/path')      // the viewer's copy of the data
 reader.subscribe(listener)  // called after anything that changes the view
 reader.surfaceId
 reader.dispose()
 ```
 
+**Every message is hostile input to the window.** A surface comes from a
+worker, which is third-party code, so the reader never throws into the
+window, never runs a side effect while it draws, and never does unbounded
+work. Each of these is a rule below, with the limit that holds it.
+
 What it does:
 
+- **It never throws.** A message that cannot be read is refused with a
+  sentence, whatever its shape: a component that is not an object with a text
+  id and a text type is refused before anything else reads it. A fault while
+  the tree is built refuses the view with a sentence. A press or an edit that
+  fails (a binding that cannot take the write, an event that resolves to
+  nothing) becomes a warning shown with the view until the next message, and
+  the edit is still answered.
 - **It reads A2UI 1.0 only.** A message whose `version` is not `"1.0"` is
   refused with a sentence. The A2UI package itself would accept 0.8 and 0.9,
   so the reader checks first.
@@ -178,7 +205,9 @@ What it does:
   `builddog/catalog/7` is refused with a sentence.
 - **One reader holds one surface.** A message for another surface is refused.
   A `createSurface` for the surface it holds starts it over, which is what a
-  viewer that subscribes again receives.
+  viewer that subscribes again receives. The replacement is built apart and
+  swapped in only when it is accepted, so a refused one leaves the surface on
+  screen and its local writes as they were.
 - **A refused message leaves the surface as it was.** The A2UI package
   validates each component against the catalogue's document; an unknown prop,
   a value of the wrong kind or a component that the catalogue lacks refuses
@@ -186,19 +215,27 @@ What it does:
   allowed, since a surface may be built in several messages, and the
   component is left out with a warning until it arrives.
 - **Templates are checked by the reader**, because the A2UI package checks a
-  child list by its own rules, which know no key.
+  child list by its own rules, which know no key. A template has exactly
+  `componentId`, `path` and `key`. Only the basic catalogue's translator may
+  key one by position (section 5).
+- **No path passes through `__proto__`, `constructor` or `prototype`.** A
+  message that names one in a template, a binding or a call's path is refused
+  when it is applied.
 - **The tree** is the one that the tree form's checker and `ComponentsView`
   already draw. A static child's key is its component id; a template item's key
   is the value at its `key`. Text is the node's first child.
 - **Callbacks are stable by instance.** Each action prop and each edit becomes
-  a `{"$callback": "s12"}` whose id is kept for that component instance, named
-  by its component ids and its items' keys, and not by position. A press on an
-  item that has moved reaches that item. A callback that is no longer drawn
-  does nothing.
+  a `{"$callback": "s12"}` whose id is kept for that component instance. An
+  instance is named by the whole path of quoted component ids and item keys
+  from the root, and not by position, so the Button in each item of a list is
+  its own. When a message has arrived since the last view, `dispatch` builds
+  the view again first, so a press or a keystroke on an item that has moved
+  reaches that item. A callback that is no longer drawn does nothing.
 - **A two-way write is local and immediate.** When a value control's value prop
   is bound (an Input's or a Select's `value`, a Switch's or a Checkbox's
   `checked`, a Collapsible's `open`, a Table's or a Tree's `selected`, and an
-  AgentPicker's `cli`, `model` and `effort`), the reader gives the control a
+  AgentPicker's `cli`, `model` and `effort`, and no other prop of it), the
+  reader gives the control a
   change callback that writes the new value into its data model at once and
   sends nothing. If the author also gave the change prop an action, it runs
   after the write, so its context sees the new value.
@@ -212,8 +249,26 @@ What it does:
   the data at the item where it was pressed. What a control itself reports (a
   Board's move, a Table's sort, a Tree's item) is put in the context as
   `$event`.
-- **A function call runs in the reader.** `set`, `toggle` and `clear` write its
-  data model; `openUrl` calls the host's `openUrl`.
+- **Drawing only reads.** Building the tree evaluates bindings, checks and
+  formats, and never calls the host or writes the data model. A function that
+  changes something runs only while an action runs, and a message that calls
+  one outside an action is refused when it is applied.
+- **A function call in an action runs in the reader.** `set`, `toggle` and
+  `clear` write its data model, and `openUrl` calls the host's `openUrl`.
+- **Activation is the window's.** `dispatch` takes the window's gesture grant,
+  the one that its stationary rule gives a press on a control that stood
+  still. Only a press on a Button, IconButton, ListItem, Link or MenuItem with
+  that grant may run a function that needs a press. An edit, a close, a move,
+  a selection or a table's load-more never may, whatever it claims. The reader
+  tells the A2UI package whether the action was activated, so the package
+  never falls back to `navigator.userActivation`.
+- **Work is budgeted.** Each view and each action runs within
+  `SURFACE_DRAW_BUDGET`, 500,000 steps. A component, an item of a template (a
+  skipped one too), each value of an expression before it runs, each function
+  call and each item of its arguments costs a step. Text is charged by its
+  length, a date pattern by its parts, and a pattern test by the ways that its
+  quantifiers can divide the text. A view that runs out is refused with a
+  sentence.
 - **`sendDataModel` is not honoured.** The worker reads what it needs from
   each action's context; the viewer's own data stays with the viewer.
 
@@ -230,7 +285,9 @@ catalogue (`https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`).
 translates such messages, one at a time, into messages for our catalogue. The
 reader itself reads only ours. The table is `BASIC_COMPONENT_RULES`, with the
 few cases that need more in `translateBasicComponent`. Data and functions pass
-through unchanged.
+through unchanged. The host passes the translator the sentences that are drawn
+in place of what cannot be mapped (`BasicCatalogCopy`), from
+`copy.extensions.basicCatalog` in `src/shared/copy/en.ts`.
 
 | Basic | Ours |
 | --- | --- |
@@ -248,7 +305,7 @@ through unchanged.
 | `Slider` | `Slider`, its `steps` as a `step` |
 | `Icon` | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark |
 
-What cannot be mapped is drawn as a muted line of text that says so (`UNMAPPED`):
+What cannot be mapped is drawn as a muted line of text that says so:
 
 - `Image`, `Video` and `AudioPlayer`: our catalogue draws only an
   extension's own image files, and no media from an address.
@@ -262,9 +319,10 @@ What cannot be mapped is drawn as a muted line of text that says so (`UNMAPPED`)
 Other gaps:
 
 - A basic template names no key. The translator gives it the reserved key
-  `@index`, which keys items by position, as the basic catalogue does. No
-  surface of our own should use it, since such an item loses its state when the
-  list is reordered.
+  `@index`, which keys items by position, as the basic catalogue does, and
+  marks the template with a symbol that JSON cannot carry. The reader refuses
+  `@index` on a template without that mark, so no surface of our own can use
+  it. An item keyed by position loses its state when the list is reordered.
 - One basic choice is a list of one value, and ours is a string, so a
   `RadioGroup` drawn from a basic `ChoicePicker` drops a list value with a
   warning, and writes a string.
@@ -275,7 +333,7 @@ Other gaps:
 - An option's label that is bound, a Tab's title that is bound, and an icon
   given as an SVG path are not carried.
 - `formatString` replaces paths only. An expression that calls a function
-  inside `${}` is left empty.
+  inside `${}` is left empty, and so is a path to an object or a list.
 
 Tests: `packages/surface-reader/test/basic-catalog.test.ts` reads every one of
 the specification's 1.0 examples, copied into
@@ -361,8 +419,9 @@ Authority (not yet built beyond the reader):
 - A surface is data and never code. Functions come only from the catalogue.
   Anything that leaves the app or changes what the person looks at needs a
   press: `openUrl` is `requiresUserActivation`, and the reader runs it only
-  from `dispatch`. The window's stationary rule for links should apply to it
-  where the host opens the link.
+  from a press on a pressable control that the window granted a gesture by
+  its stationary rule (built, in the reader). The window's side, which passes
+  its grant to `dispatch`, is built with the client that draws surfaces.
 - An action reaches the worker as the viewer's connection, through the same
   permission gate as a tool call. A paired device or a browser tab has exactly
   its grant.
@@ -373,8 +432,11 @@ Limits:
 
 | Limit | Where | State |
 | --- | --- | --- |
-| One message: 512 KiB measured, 50,000 objects and lists, 128 deep | `SURFACE_MESSAGE_LIMITS` in `messages.ts`, before validation | Built |
-| 5,000 components in a surface | `reader.ts` | Built |
+| One message: 512 KiB measured, 50,000 objects and lists, 128 deep | `SURFACE_MESSAGE_LIMITS` in `messages.ts`, before anything else reads it; each value is charged before it is queued | Built |
+| 5,000 components in a surface, for `createSurface` and `updateComponents` | `reader.ts` | Built |
+| 500,000 steps of work for one view or one action | `SURFACE_DRAW_BUDGET` in `reader.ts` | Built |
+| `and` and `or` take at most 64 values; a date pattern is at most 64 characters and 32 parts | the catalogue's function schemas, and `functions.ts` for a bound pattern | Built |
+| A `regex` pattern: at most 256 code points, written out, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
 | 50 levels deep | the A2UI package's own limit | Built |
 | The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB) | `parseComponentTree` | Built |
 | 512 KiB for a shared model, and a rate limit on updates | the worker API | Not yet built |
@@ -384,6 +446,14 @@ A message is measured before the A2UI package validates it because that
 validation runs on zod 3.25, which has a published advisory about exhausting
 memory while it validates oversized constrained collections, with no fix for
 zod 3. The size gate bounds what it is given.
+
+The safe subset of patterns has no quantifier and no alternation inside a
+repeated group, no reference back to a group, and no look-ahead or
+look-behind, since each of these lets a backtracking matcher take time that
+grows exponentially. The subset also limits how many ways the pattern's
+quantifiers may divide the text to what two unbounded quantifiers allow:
+three in a row, as in `a*a*a*b`, take seconds on 2,000 letters even within
+the other rules.
 
 ## 11. The phone (not yet built)
 

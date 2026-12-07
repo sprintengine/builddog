@@ -221,7 +221,11 @@
 - The data form adds three functions that run only on the client and send
   nothing, `set(path, value)`, `toggle(path)` and `clear(path)`, and a
   required `key` on every template: a path, relative to the item, whose
-  value identifies the item.
+  value identifies the item. A function that changes something (`set`,
+  `toggle`, `clear`, `openUrl`) may be called only inside an action. `and`
+  and `or` take at most 64 values, a `formatDate` pattern is at most 64
+  characters, and a `regex` pattern is written out and kept to a subset that
+  cannot run away.
 - The types gain `CommonProps` and the shapes of the data form
   (`SurfaceComponent`, `SurfaceTemplate`, `SurfaceAction` and the rest). The
   worker's side of the data form is not built yet.
