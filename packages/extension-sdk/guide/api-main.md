@@ -316,8 +316,8 @@ export function activate(studio: MainHost) {
   viewer's view, and a panel that is already open starts its view again.
 
 The seam that BuildDog drives is `panel.server` (`SurfacePanelServer`):
-`subscribe(viewer)`, `reopen(viewerId, args)`, `receive(viewerId, up)` and
-`unsubscribe(viewerId)`, with messages that go down to one viewer as
+`subscribe(viewer)`, `reopen(viewerId, args)`, `receive(viewerId, up,
+invoker)` and `unsubscribe(viewerId)`, with messages that go down to one viewer as
 `SurfaceDown` and come up as `SurfaceUp`. A worker never calls it; the testing
 kit's `openSurface` does, as BuildDog will.
 

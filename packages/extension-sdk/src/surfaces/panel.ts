@@ -125,8 +125,15 @@ export type SurfacePanelServer = {
   subscribe(viewer: SurfaceViewer): Promise<void>
   /** `openPanel` named a panel that this viewer already shows: its view model starts again from `args`. */
   reopen(viewerId: string, args: JsonValue | undefined): Promise<void>
-  /** One message from a viewer. Resolves once the panel has handled it; a viewer's actions are handled in order. */
-  receive(viewerId: string, up: SurfaceUp): Promise<void>
+  /**
+   * One message from a viewer, with the invoker that sent it: the client and
+   * what it holds now, which the host reads for each action rather than once
+   * at the subscribe, so that a grant taken back counts at once. The check of
+   * `extension:operate` and the handler's `viewer.invoker` use this invoker.
+   * Resolves once the panel has handled it; a viewer's actions are handled in
+   * order.
+   */
+  receive(viewerId: string, up: SurfaceUp, invoker: SurfaceInvoker): Promise<void>
   /** The viewer went: nothing more is sent to it. */
   unsubscribe(viewerId: string): void
 }
@@ -709,7 +716,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     return { write: (path, value) => write(path, value), remove: (path) => write(path, undefined) }
   }
 
-  async function handle(viewer: Viewer, up: SurfaceUp): Promise<void> {
+  async function handle(viewer: Viewer, up: SurfaceUp, invoker: SurfaceInvoker): Promise<void> {
     const room = viewer.room
     const action = (up.message as { action?: unknown }).action as
       { name?: unknown; sourceComponentId?: unknown; context?: unknown } | undefined
@@ -732,7 +739,6 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       return
     }
     const name = action.name
-    const invoker = viewer.info.invoker
     if (invoker.clientId !== 'owner' && !invoker.grants.includes('extension:operate')) {
       answer(`${invoker.deviceName ?? 'This device'} may look at this panel but not change it.`)
       return
@@ -865,10 +871,10 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       viewer.outbox.push({ kind: 'patch', patch: { path: '/view', value: viewer.view } })
       schedule(viewer.room)
     },
-    receive(viewerId, up) {
+    receive(viewerId, up, invoker) {
       const viewer = viewers.get(viewerId)
       if (!viewer) return Promise.resolve()
-      const next = viewer.queue.then(() => handle(viewer, up))
+      const next = viewer.queue.then(() => handle(viewer, up, invoker))
       viewer.queue = next.catch(() => undefined)
       return track(next)
     },

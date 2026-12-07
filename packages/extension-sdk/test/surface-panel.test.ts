@@ -207,7 +207,7 @@ test('an action reaches its handler with the viewer, and writes only that viewer
   const two = viewer('v2')
   await panel.server.subscribe(one.info)
   await panel.server.subscribe(two.info)
-  await panel.server.receive('v1', up('tasks@ws-1', 'task.open', { edit: 1 }, { id: 't1' }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.open', { edit: 1 }, { id: 't1' }), OWNER)
   await panel.settled()
   assert.deepEqual(heard, [{ id: 't1', viewer: 'v1', workspaceId: 'ws-1', source: 'root_2', edit: 1 }])
   assert.deepEqual(
@@ -275,13 +275,13 @@ test('every action is answered: applied with the change it made, or refused with
   await panel.server.subscribe(one.info)
   await panel.server.subscribe(two.info)
   const surface = 'tasks@ws-1'
-  await panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'Uno' }))
-  await panel.server.receive('v1', up(surface, 'task.rename', { edit: 2 }, { title: '' }))
-  await panel.server.receive('v1', up(surface, 'task.add', { edit: 3 }))
-  await panel.server.receive('v1', up(surface, 'task.nothing', { edit: 4 }))
+  await panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'Uno' }), OWNER)
+  await panel.server.receive('v1', up(surface, 'task.rename', { edit: 2 }, { title: '' }), OWNER)
+  await panel.server.receive('v1', up(surface, 'task.add', { edit: 3 }), OWNER)
+  await panel.server.receive('v1', up(surface, 'task.nothing', { edit: 4 }), OWNER)
   // A replay of an action already answered is not handled again, and one without a number cannot be answered.
-  await panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'Again' }))
-  await panel.server.receive('v1', up(surface, 'task.rename', {}, { title: 'Unnumbered' }))
+  await panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'Again' }), OWNER)
+  await panel.server.receive('v1', up(surface, 'task.rename', {}, { title: 'Unnumbered' }), OWNER)
   await panel.settled()
   assert.deepEqual(
     one.got.slice(2).map((down) => ({
@@ -324,9 +324,9 @@ test('a flush is one envelope a viewer: a refusal ends it, and past 256 messages
   await panel.server.subscribe(one.info)
   const surface = 'tasks@ws-1'
   // Three actions in one flush: applied, refused, applied. A number may be skipped.
-  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'A' }))
-  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 2 }, { title: '' }))
-  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 4 }, { title: 'B' }))
+  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'A' }), OWNER)
+  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 2 }, { title: '' }), OWNER)
+  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 4 }, { title: 'B' }), OWNER)
   await panel.settled()
   assert.deepEqual(
     one.got.slice(2).map((down) => ({
@@ -367,8 +367,8 @@ test("a viewer that subscribes again starts its count of actions again, as the r
   })
   const first = viewer('v1')
   await panel.server.subscribe(first.info)
-  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }))
-  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 2 }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }), OWNER)
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 2 }), OWNER)
   await panel.settled()
   assert.equal(first.got.at(-1)!.appliedEdit, 2)
   panel.server.unsubscribe('v1')
@@ -379,7 +379,7 @@ test("a viewer that subscribes again starts its count of actions again, as the r
     [0, 0],
   )
   // Its first action is numbered one again, and it is handled.
-  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }), OWNER)
   await panel.settled()
   assert.equal(again.got.at(-1)!.appliedEdit, 1)
 })
@@ -424,8 +424,8 @@ test('a snapshot sent again starts the viewer’s numbers again, as the reader d
   const panel = definePanel({ id: 'tasks', layout: manyTexts('a', 3000), actions: { go: () => undefined } })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)
-  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }))
-  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 2 }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }), OWNER)
+  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 2 }), OWNER)
   await panel.settled()
   assert.equal(one.got.at(-1)!.appliedEdit, 2)
   const before = one.got.length
@@ -438,7 +438,7 @@ test('a snapshot sent again starts the viewer’s numbers again, as the reader d
     [0, 0],
   )
   // The viewer's first action after it is numbered one, and it is answered.
-  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }), OWNER)
   await panel.settled()
   assert.equal(one.got.at(-1)!.appliedEdit, 1)
 })
@@ -586,8 +586,8 @@ test('a handler past its deadline is refused, the next action is handled, and a 
     })
     const one = viewer('v1')
     await panel.server.subscribe(one.info)
-    void panel.server.receive('v1', up('tasks@ws-1', 'slow', { edit: 1 }))
-    void panel.server.receive('v1', up('tasks@ws-1', 'quick', { edit: 2 }))
+    void panel.server.receive('v1', up('tasks@ws-1', 'slow', { edit: 1 }), OWNER)
+    void panel.server.receive('v1', up('tasks@ws-1', 'quick', { edit: 2 }), OWNER)
     const settled = panel.settled()
     await vi.advanceTimersByTimeAsync(SURFACE_PANEL_LIMITS.handlerDeadlineMs + SURFACE_PANEL_LIMITS.flushIntervalMs)
     await settled
@@ -689,21 +689,27 @@ test('forget drops the model of a workspace that nobody views, and only then', a
   assert.equal(panel.forget('ws-never'), true)
 })
 
-test('a viewer that may only look cannot act', async () => {
-  let ran = false
+test('each action is checked against the invoker that it came with, which its handler is handed', async () => {
+  const ran: SurfaceInvoker[] = []
   const panel = definePanel({
     id: 'tasks',
     layout,
     actions: {
       ...quiet,
-      'task.add': () => void (ran = true),
+      'task.add': ({ viewer: who }) => void ran.push(who.invoker),
     },
   })
-  const phone = viewer('v1', 'ws-1', { clientId: 'phone-1', deviceName: 'android-phone', grants: ['extension:read'] })
+  const operating: SurfaceInvoker = { clientId: 'phone-1', deviceName: 'android-phone', grants: ['extension:operate'] }
+  const looking: SurfaceInvoker = { ...operating, grants: ['extension:read'] }
+  const phone = viewer('v1', 'ws-1', operating)
   await panel.server.subscribe(phone.info)
-  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }), operating)
   await panel.settled()
-  assert.equal(ran, false)
+  assert.deepEqual(ran, [operating])
+  // The person took the grant back: the next action, with the invoker that the host reads now, is refused.
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 2 }), looking)
+  await panel.settled()
+  assert.equal(ran.length, 1)
   assert.equal(phone.got.at(-1)!.refused, 'android-phone may look at this panel but not change it.')
 })
 

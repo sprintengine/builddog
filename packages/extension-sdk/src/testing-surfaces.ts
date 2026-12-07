@@ -202,6 +202,8 @@ export async function openSurface(
   let holding = false
   let closed = false
   let surfaceId = ''
+  // Who the viewer is: the host hands it over at the subscribe and again with each action.
+  const invoker = options.invoker ?? { clientId: 'owner', grants: [] }
   let revision = 0
   let appliedEdit = 0
   // The window grants a press a gesture just before it dispatches the press.
@@ -215,7 +217,7 @@ export async function openSurface(
     openFile: (file) => openedFiles.push(structuredClone(file)),
     send(up) {
       sent.push(up)
-      const handled = server.receive(viewerId, up).catch((error: unknown) => {
+      const handled = server.receive(viewerId, up, invoker).catch((error: unknown) => {
         errors.push(`The panel failed on an action: ${error instanceof Error ? error.message : String(error)}`)
       })
       inFlight.add(handled)
@@ -323,7 +325,7 @@ export async function openSurface(
     id: viewerId,
     workspaceId,
     ...(options.args === undefined ? {} : { args: options.args }),
-    invoker: options.invoker ?? { clientId: 'owner', grants: [] },
+    invoker,
     send(down) {
       if (closed) return
       received.push(down)

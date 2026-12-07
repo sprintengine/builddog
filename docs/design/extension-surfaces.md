@@ -791,16 +791,17 @@ type SurfacePanelServer = {
   readonly id: string
   subscribe(viewer: SurfaceViewer): Promise<void> // sends createSurface (shared model and this view), then updateComponents
   reopen(viewerId: string, args: JsonValue | undefined): Promise<void>
-  receive(viewerId: string, up: SurfaceUp): Promise<void> // resolves once handled; a viewer's actions in order
+  receive(viewerId: string, up: SurfaceUp, invoker: SurfaceInvoker): Promise<void> // resolves once handled; a viewer's actions in order
   unsubscribe(viewerId: string): void
 }
 ```
 
 Every message down goes to one viewer, since each carries that viewer's own
 `appliedEdit`; the host may carry identical messages to several viewers
-together. The invoker is the client that subscribed and what it was granted;
-an action needs `extension:operate` unless the client is the owner's own
-window, and a handler runs as that invoker. The transport (the `surfaces.*`
+together. The host hands over the invoker, the client and what it holds now,
+with each action, so that a grant taken back counts from the next action. An
+action needs `extension:operate` from that invoker unless the client is the
+owner's own window, and its handler runs as that invoker. The transport (the `surfaces.*`
 methods, section 9) only carries these calls: it subscribes and unsubscribes
 for each panel and workspace, carries `SurfaceDown` to one viewer, and carries
 `SurfaceUp` up.
