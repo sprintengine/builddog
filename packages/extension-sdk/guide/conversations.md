@@ -29,8 +29,27 @@ presets, `setPermissionPreset`, `setModel` and approval `decision`s;
 `conversation-permissions`, `permissionMode` and `allowedTools`;
 `conversation-replies`, `reply` and `turn_completed`'s `text` and `usage`;
 `conversation-worktrees`, `create`'s `worktree`; `chat-runtimes`,
-`MainHost.listChatRuntimes()`; and `text-generation`,
-`getTextGenerationService`.
+`MainHost.listChatRuntimes()`; `usage-limits`, a summary's `usageLimit`; and
+`text-generation`, `getTextGenerationService`.
+
+## Opening a chat for the person
+
+A surface opens a chat that its window holds with
+`studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`, where
+`id` is the chat's `agentId` (the one `create` answered, or one a board kept).
+`workspaceId` is the chat as the window names it: the `workspaceId` that the
+surface was opened in, or one that `create` answered. The window brings that
+chat to the front and selects the agent's tab. It works the same way for a
+chat on another paired machine that the window holds.
+
+The call answers `{ focused: false }` and moves nothing when the window does
+not hold that chat, including a chat that another window shows, or when the
+chat has no such agent. It also answers `{ focused: false }` when the person
+cannot see the surface that asked: a panel in a tab that is not selected, a
+panel in a chat that is not in front, or a door that is not open. It is the
+person's own window moving, and the extension learns nothing about the chat
+from it, so it is not limited to the extension's own chats. There is no
+separate `chat.open`.
 
 ## Runtime ids
 
@@ -110,7 +129,7 @@ export function activate(studio: MainHost): void {
 | `follow(ref, { afterSeq?, generation?, turnLimit? }?, onFrame)` | read | No gap: a `snapshot` (or only the events after the cursor you hold), a `synchronized` fence, then live events. Keep the fence's `seq` and `generation` as your next cursor; a snapshot with `reset: true` replaces what you held. Returns the unsubscriber. Like `subscribe`, it waits for a chat the host has not loaded yet. |
 | `transcript(ref)` | read | Every recorded event, for catching up. |
 | `reply(ref, turnId?)` | read | `{ ok: true, turnId, text }`: the last finished turn's reply (or `turnId`'s), the agent's last message of the turn. `no_reply` while none has finished. |
-| `list(filter?)` / `watch(filter, cb)` | read | The extension's own chats: `{ workspaceId, agentId, sessionId, name, cli, providerId, modelId, status, permissionPreset?, scheduledAgentId?, scheduledAgentTag? }`. `watch` fires at once, then on change. |
+| `list(filter?)` / `watch(filter, cb)` | read | The extension's own chats: `{ workspaceId, agentId, sessionId, name, cli, providerId, modelId, status, permissionPreset?, scheduledAgentId?, scheduledAgentTag?, usageLimit? }`. `watch` fires at once, then on change. |
 
 `ref` is `{ workspaceId, agentId }` — keep it (in `getModuleStorage`) if you
 need the chat after a restart.
@@ -145,6 +164,23 @@ each present where the runtime can say it:
   runtime cannot report is absent, never zero (an ACP agent reports what its
   own protocol carries).
 - `costUsd`: what the turn cost, where the runtime prices it.
+
+## When a usage limit stops a chat
+
+A turn that a plan's usage limit refused ends with `turn_failed`, and the
+chat's summary carries `usageLimit` until the limit resets, when the extension
+holds `limits:read`:
+`{ cli, limit, resetsAt, hitAt, resumeAt, failure? }`. `limit` is `session` or
+`weekly` when the CLI said which, and `resetsAt` is when it lifts. BuildDog
+sends the chat one short turn to carry on a minute or so after the reset when
+the person turned on resuming every chat a limit stops, or pressed Resume at
+reset in the chat; `resumeAt` is when, and null while nothing is scheduled.
+`failure` says the resume went out and the chat refused it. `watch` moves when
+any of it changes. To carry on yourself, `send` after `resetsAt`: a message
+sent in the meantime, yours included, takes the place of BuildDog's resume, so
+the chat is never sent both. To hold back a chat before you start it, read the
+limits first (`getUsageLimitsService`, the `api-main` topic).
+`supports('usage-limits')`.
 
 Error codes: `not_permitted`, `invalid_input`, `unknown_workspace`,
 `workspace_folder_missing`, `no_cli_selected`, `cli_not_conversational`,

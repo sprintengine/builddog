@@ -96,6 +96,20 @@ export function claudeUsageWindowScope(id: string): 'model' | undefined {
   return CLAUDE_WINDOWS[id]?.scope
 }
 
+/**
+ * The model family a Claude window meters, in lower case (`opus`), or null for
+ * a window of the account or one whose model nobody named. The model-included
+ * weekly is known only by its label, which `claudeUsageWindowLabel` wrote from
+ * the model of the session that reported it.
+ */
+export function claudeUsageWindowModelFamily(window: Pick<UsageLimitWindow, 'id' | 'label'>): string | null {
+  if (window.id === 'seven_day_opus') return 'opus'
+  if (window.id === 'seven_day_sonnet') return 'sonnet'
+  if (window.id !== CLAUDE_OVERAGE_INCLUDED_WINDOW) return null
+  const family = /^Weekly · ([A-Z][a-z]{2,19})$/u.exec(window.label)?.[1]
+  return family && family !== 'Model' ? family.toLowerCase() : null
+}
+
 // "Opus" from `claude-opus-5`, `claude-opus-4-1-20250805` or the alias `opus`;
 // null for anything that does not read as one (`default`, a dated id with no
 // name in front).

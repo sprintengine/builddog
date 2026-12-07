@@ -71,6 +71,28 @@
 // request, so it outlives a restart, and ends when the pull request merges or
 // closes, or when it is stopped.
 //
+// AN EXTENSION CAN HOLD ONE TOO (`follow`, `getPullRequestService(host).watch`).
+// A chat owns a pull request because its agent opened it; an extension owns
+// none, and is not stamped on an entry as if it were a chat. It HOLDS one:
+// for as long as it holds it, the pull request is read on the same watch as
+// every other (one sweep, the same quota), however old it is, and every
+// reading that moves is told to the hold's own listener. A pull request
+// no chat opened is kept for the holds alone: in memory, never written to the
+// table and never shown on a chat or a workspace, and no longer read once
+// nothing holds it. A chat that later says it opened one claims it as it would
+// any other. Holds are for this run: the extension's listener dies with its
+// worker, and so does its hold. An extension does not keep the pace an agent
+// waiting on its pull request keeps: it is read every two minutes while a
+// window is in front and less often while none is, as the sidebar's are.
+//
+// AN EXTENSION IS LIMITED, so that it cannot crowd out the chats' reads. It
+// may hold so many pull requests (MAX_HOLDS_PER_HOLDER), its reads of GitHub
+// keep a budget and a short queue and take one read slot at most, a pull
+// request that could not be read is not asked for again for a while
+// (UNREADABLE_HOLD_MS), and the pull requests that no chat opened are not
+// counted against the chats' allowance. The host lets go of everything an
+// extension holds when its worker ends (`releaseHolder`).
+//
 // A ROW PER PULL REQUEST. The record is the `pull_requests` table of the
 // server's database (`record-table.ts`), a row per pull request with its watch
 // and the news its chat was not told yet, written as it changes: only the rows
@@ -80,6 +102,7 @@
 
 import { randomUUID } from 'node:crypto'
 
+import { copy } from '../../shared/copy'
 import { classifyPullRequestUrl } from '../../shared/git/pr-url'
 import {
   canonicalPullRequestUrlOf,
@@ -109,6 +132,7 @@ import {
   type WatchPollerFocus,
   type WatchPollerTimers,
 } from '../../main/github/pull-request-watch-poller'
+import { sameCheckCounts, type PullRequestCheckCounts } from '../../main/github/pull-request-check-counts'
 import {
   evaluatePullRequestWatch,
   notePullRequestWatchReadFailed,
@@ -172,6 +196,34 @@ export const MAX_CONCURRENT_GITHUB_READS = 3
 /** The most pull requests on the record; the longest-opened go first. */
 export const MAX_PULL_REQUESTS = 5_000
 
+/**
+ * The most pull requests the record keeps that no chat opened, for an
+ * extension's holds and reads; the oldest one nothing holds goes first.
+ */
+export const MAX_UNOWNED_PULL_REQUESTS = 200
+
+/** The most different pull requests that one extension may hold at once. */
+export const MAX_HOLDS_PER_HOLDER = 50
+
+/** The most holds that one extension may have at once, each watch of the same pull request counted. */
+export const MAX_HOLD_COUNT_PER_HOLDER = 2 * MAX_HOLDS_PER_HOLDER
+
+/** The reads of GitHub that one extension's `get` may cause in each {@link EXTENSION_READ_WINDOW_MS}. */
+export const EXTENSION_READS_PER_WINDOW = 30
+export const EXTENSION_READ_WINDOW_MS = 10 * 60_000
+
+/** How many of one extension's reads may wait for GitHub at once. */
+export const MAX_QUEUED_EXTENSION_READS = 5
+
+/**
+ * How many of the {@link MAX_CONCURRENT_GITHUB_READS} read slots extensions'
+ * reads may take at once, so that the chats' own reads keep the rest.
+ */
+export const MAX_CONCURRENT_EXTENSION_READS = 1
+
+/** How long a pull request that no chat opened, and that could not be read, is not asked for again. */
+export const UNREADABLE_HOLD_MS = 10 * 60_000
+
 /** The most conversations whose own checkout is remembered; the least recently active go first. */
 export const MAX_CONVERSATIONS = 2_000
 
@@ -221,6 +273,8 @@ export type PullRequestRecordOptions = {
    * the failed-read stop. Absent, every failure counts.
    */
   ghLacking?: (reason: PullRequestReadFailureReason) => Promise<string | null>
+  /** Smaller limits than the defaults, for a test that fills them. */
+  limits?: { pullRequests?: number; unowned?: number }
 }
 
 type PullRequestReadFailureReason = Parameters<typeof notePullRequestWatchReadFailed>[1]
@@ -252,6 +306,33 @@ export type WatchOutcome =
       code: 'not_a_pull_request' | 'opened_by_another_conversation' | 'not_github' | 'not_open'
       message: string
     }
+
+/** A pull request as the record last read it, and how its checks stood then (null until a read carried them). */
+export type PullRequestReading = { entry: BranchPullRequest; checks: PullRequestCheckCounts | null }
+
+/** Why the record cannot read or hold a pull request by its URL. */
+export type PullRequestTargetRefusal = {
+  ok: false
+  code: 'not_a_pull_request' | 'not_github'
+  message: string
+}
+
+/** Why the record would not take one more hold or read for an extension: one of its limits is reached. */
+export type PullRequestLimitRefusal = { ok: false; code: 'limit_reached'; message: string }
+
+/** What holding a pull request came to: the hold, and how to let it go. */
+export type PullRequestFollowOutcome =
+  { ok: true; url: string; release(): void } | PullRequestTargetRefusal | PullRequestLimitRefusal
+
+/** What reading a pull request by its URL came to. */
+export type PullRequestReadOutcome =
+  | { ok: true; reading: PullRequestReading }
+  | PullRequestTargetRefusal
+  | PullRequestLimitRefusal
+  | { ok: false; code: 'unreadable'; message: string }
+
+/** One hold on a pull request: who holds it, and who hears its readings. */
+type PullRequestHold = { holder: string; listener?: (reading: PullRequestReading) => void }
 
 /** What recording an opened pull request came to. */
 export type NoteOpenedOutcome =
@@ -311,6 +392,27 @@ export type PullRequestRecord = {
   /** URLs holding a live watch timer. Introspection for diagnostics and tests. */
   watchedUrls(): string[]
   /**
+   * Hold a GitHub pull request on the watch for `holder`, who is not a chat
+   * (an extension, by its id): read with every other while open, whatever its
+   * age, until every hold on it is let go. One no chat opened is kept for the
+   * holds alone, in memory. See the header.
+   */
+  follow(url: string, holder: string, listener?: (reading: PullRequestReading) => void): PullRequestFollowOutcome
+  /**
+   * A GitHub pull request's reading by URL: what the record holds, read now
+   * when it never was, or when it is open, stale and on no watch. A pull
+   * request no chat opened is read once and kept a while, unwatched. A read
+   * for a `reader` (an extension, by its id) is held to that reader's budget
+   * and queue.
+   */
+  read(url: string, reader?: string): Promise<PullRequestReadOutcome>
+  /**
+   * Let go of every hold that `holder` has, and drop its listeners. The host
+   * calls it when the holder's worker ends, whatever the reason, without
+   * asking the holder's permissions again.
+   */
+  releaseHolder(holder: string): void
+  /**
    * The news its watches found that a chat has not been told
    * (`pull-request-untold.ts`), kept on the record in the same write as the
    * watch state that saw it.
@@ -331,6 +433,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   const readFingerprints = options.reads
     ? (options.reads.readPullRequestFingerprints ?? null)
     : readPullRequestFingerprintsDefault
+  const maxPullRequests = options.limits?.pullRequests ?? MAX_PULL_REQUESTS
+  const maxUnowned = options.limits?.unowned ?? MAX_UNOWNED_PULL_REQUESTS
   const timers: WatchPollerTimers = options.timers ?? {
     setTimeout: (handler, ms) => {
       const handle = setTimeout(handler, ms)
@@ -382,6 +486,26 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   const inlineOutstanding = new Set<string>()
   /** Sweeps in flight; settled by `flush`. */
   const sweepsInFlight = new Set<Promise<void>>()
+  /** URL → how its head's checks stood at its last read that carried them. */
+  const checkCounts = new Map<string, PullRequestCheckCounts>()
+  /** URL → its holds (`follow`), each by its token, with who holds it and who hears it. */
+  const holds = new Map<string, Map<number, PullRequestHold>>()
+  /** Holder → its holds, each token with the URL that it holds, the ones still waiting for the stored rows included. */
+  const holderTokens = new Map<string, Map<number, string>>()
+  let nextHoldToken = 1
+  /** Holds admitted before the stored rows were read, each with room kept for a pull request that no chat opened. */
+  let reservedUnowned = 0
+  /** Whether the stored rows have been read. */
+  let loaded = false
+  /** URL → until when a pull request that no chat opened and that could not be read is not asked for again. */
+  const unreadableUntil = new Map<string, number>()
+  const unreadableTimers = new Set<unknown>()
+  /** Reader → when it asked GitHub for a read, in the budget's window. */
+  const readBudgets = new Map<string, number[]>()
+  /** Reader → its reads waiting for, or being answered by, GitHub. */
+  const queuedReads = new Map<string, number>()
+  /** URLs on the record that no chat opened, kept for holds and reads alone; oldest first. */
+  const unowned = new Set<string>()
   /** Review id → its line comments, read once per run for every watched pull request (`readPullRequestWatch`). */
   const inlineCache = new Map<string, string>()
   /** Host → its reset lookup in flight; settled by `flush`. */
@@ -458,8 +582,12 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
 
   function isWatchable(entry: BranchPullRequest): boolean {
     if (entry.forge || entry.state !== 'open') return false
-    // An agent is waiting on this one: its age is no reason to stop reading it.
-    if (watches.has(entry.url)) return true
+    // An agent is waiting on this one, or an extension holds it: its age is no
+    // reason to stop reading it.
+    if (unreadableNow(entry.url)) return false
+    if (watches.has(entry.url) || holds.has(entry.url)) return true
+    // One no chat opened is read only while something holds it.
+    if (unowned.has(entry.url)) return false
     // An old capture recorded no moment of opening; its first read says when.
     if (!(entry.openedAt > 0)) return true
     return now() - entry.openedAt <= WATCH_MAX_AGE_MS
@@ -485,18 +613,389 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (owner) byConversation.get(conversationId(owner))?.delete(entry.url)
   }
 
-  /** At most `MAX_PULL_REQUESTS`; the ones opened longest ago go first. */
+  /**
+   * At most `MAX_PULL_REQUESTS` that chats opened; the ones opened longest ago
+   * go first. The pull requests that no chat opened are not counted here.
+   * They have limits of their own, so an extension's holds can never push a
+   * chat's pull request out of the table. A chat's pull request that an
+   * extension holds when its turn to go comes is no longer the chat's: it
+   * leaves the table and is kept in memory for the hold alone.
+   */
   function trim(): void {
-    if (entries.size <= MAX_PULL_REQUESTS) return
-    const oldest = [...entries.values()].sort((a, b) => a.openedAt - b.openedAt)
-    for (const entry of oldest.slice(0, entries.size - MAX_PULL_REQUESTS)) {
-      unindex(entry)
-      entries.delete(entry.url)
-      untold.drop(entry.url)
-      watches.delete(entry.url)
-      endedWatches.delete(entry.url)
-      watch.disarm(entry.url)
+    const owned = [...entries.values()].filter((entry) => !unowned.has(entry.url))
+    if (owned.length <= maxPullRequests) return
+    const oldest = owned.sort((a, b) => a.openedAt - b.openedAt)
+    for (const entry of oldest.slice(0, owned.length - maxPullRequests)) {
+      if (holds.has(entry.url)) disown(entry)
+      else drop(entry)
     }
+  }
+
+  /**
+   * A chat's pull request that only an extension's hold keeps now: no chat's,
+   * and out of the table. `trim` passes only held ones here, since it drops the
+   * rest. It joins the pull requests that no chat opened under their cap, so
+   * the oldest of those that nothing holds makes room for it.
+   */
+  function disown(entry: BranchPullRequest): void {
+    untold.drop(entry.url)
+    watches.delete(entry.url)
+    endedWatches.delete(entry.url)
+    const { openedByWorkspaceId: _workspace, openedByAgentId: _agent, ...unclaimed } = entry
+    put(unclaimed)
+    unowned.add(entry.url)
+    if (!isWatchable(unclaimed)) watch.disarm(entry.url)
+    keepUnownedUnderCap()
+  }
+
+  /**
+   * Drop the oldest pull requests that no chat opened and that nothing holds
+   * while there are more than the cap. Held ones stay, since the holds keep
+   * limits of their own.
+   */
+  function keepUnownedUnderCap(): void {
+    for (const url of [...unowned]) {
+      if (unowned.size <= maxUnowned) return
+      if (holds.has(url)) continue
+      const old = entries.get(url)
+      if (old) drop(old)
+      else unowned.delete(url)
+    }
+  }
+
+  /**
+   * Whether one more pull request that no chat opened can be kept for a hold.
+   * One that nothing holds can always make room, so only the held ones, and
+   * the holds still waiting for the stored rows, count.
+   */
+  function roomForUnowned(): boolean {
+    let held = 0
+    for (const url of unowned) if (holds.has(url)) held += 1
+    return held + reservedUnowned < maxUnowned
+  }
+
+  function drop(entry: BranchPullRequest): void {
+    unindex(entry)
+    entries.delete(entry.url)
+    untold.drop(entry.url)
+    watches.delete(entry.url)
+    endedWatches.delete(entry.url)
+    checkCounts.delete(entry.url)
+    unowned.delete(entry.url)
+    refreshHolds.delete(entry.url)
+    unreadableUntil.delete(entry.url)
+    watch.disarm(entry.url)
+  }
+
+  // ── Pull requests no chat opened ──────────────────────────────────────────
+
+  /** The GitHub pull request a URL names, or why the record cannot read it. */
+  function githubTarget(
+    url: unknown,
+  ): { ok: true; url: string; number: number; repoKey: string; repoName: string } | PullRequestTargetRefusal {
+    const classified = typeof url === 'string' ? classifyPullRequestUrl(url) : null
+    const repository = classified ? pullRequestRepository(classified.url) : null
+    if (!classified || !repository)
+      return {
+        ok: false,
+        code: 'not_a_pull_request',
+        message: copy.server.pullRequests.notAPullRequest,
+      }
+    if (classified.forge !== 'github')
+      return {
+        ok: false,
+        code: 'not_github',
+        message: copy.server.pullRequests.notGitHub,
+      }
+    return { ok: true, url: classified.url, number: classified.number, ...repository }
+  }
+
+  /**
+   * The entry for a pull request no chat opened yet: unread, kept in memory
+   * for holds and reads. The oldest that nothing holds makes room for it; with
+   * every one held, there is no room, and the answer is null.
+   */
+  function addUnowned(target: {
+    url: string
+    number: number
+    repoKey: string
+    repoName: string
+  }): BranchPullRequest | null {
+    if (unowned.size >= maxUnowned) {
+      for (const url of unowned) {
+        if (holds.has(url)) continue
+        const old = entries.get(url)
+        if (old) drop(old)
+        else unowned.delete(url)
+        break
+      }
+      if (unowned.size >= maxUnowned) return null
+    }
+    const entry: BranchPullRequest = {
+      url: target.url,
+      repoKey: target.repoKey,
+      repoName: target.repoName,
+      number: target.number,
+      title: '',
+      state: 'open',
+      isDraft: false,
+      openedAt: 0,
+      stateAt: 0,
+    }
+    put(entry)
+    unowned.add(entry.url)
+    return entry
+  }
+
+  function limitReached(message: string): PullRequestLimitRefusal {
+    return { ok: false, code: 'limit_reached', message }
+  }
+
+  /** Let go of one hold. Nothing happens for a hold that was already let go. */
+  function letGo(holder: string, token: number): void {
+    const mine = holderTokens.get(holder)
+    const url = mine?.get(token)
+    if (!mine || url === undefined) return
+    mine.delete(token)
+    if (mine.size === 0) holderTokens.delete(holder)
+    const onUrl = holds.get(url)
+    if (!onUrl) return
+    onUrl.delete(token)
+    if (onUrl.size > 0) return
+    holds.delete(url)
+    const entry = entries.get(url)
+    if (entry && !isWatchable(entry)) watch.disarm(url)
+    if (unowned.has(url)) keepUnownedUnderCap()
+  }
+
+  function releaseHolder(holder: string): void {
+    for (const token of [...(holderTokens.get(holder)?.keys() ?? [])]) letGo(holder, token)
+  }
+
+  function follow(
+    url: string,
+    holder: string,
+    listener?: (reading: PullRequestReading) => void,
+  ): PullRequestFollowOutcome {
+    const target = githubTarget(url)
+    if (!target.ok) return target
+    // Everything that can refuse a hold is decided here, before the answer,
+    // so a watch never answers an unsubscriber for a hold that is not taken.
+    // The count includes holds still waiting for the stored rows, so a loop
+    // of watches is refused before it costs anything.
+    const mine = holderTokens.get(holder) ?? new Map<number, string>()
+    const held = new Set(mine.values())
+    if (mine.size >= MAX_HOLD_COUNT_PER_HOLDER || (!held.has(target.url) && held.size >= MAX_HOLDS_PER_HOLDER))
+      return limitReached(copy.server.pullRequests.tooManyHolds(MAX_HOLDS_PER_HOLDER))
+    // Before the stored rows are read, the URL may be a chat's stored pull
+    // request or no one's. Room is kept for it as if it were no one's, and its
+    // first read is paid for as if it were unread, so the answer given now
+    // holds either way. What it did not need is given back once they are read.
+    const known = loaded ? entries.get(target.url) : undefined
+    if (!known && !roomForUnowned()) return limitReached(copy.server.pullRequests.recordFull)
+    // A hold's first read is paid from the same budget as `get`: the limit on
+    // holds at once cannot bound a watch let go and taken again. A pull request
+    // that is held already has its first read under way, so another hold on it
+    // pays nothing.
+    const unread =
+      (!known || known.stateAt === 0) && !held.has(target.url) && !holds.has(target.url) && !unreadableNow(target.url)
+    const paidAt = unread ? spendRead(holder) : null
+    if (unread && paidAt === null) return limitReached(copy.server.pullRequests.readBudgetSpent)
+    const token = nextHoldToken++
+    mine.set(token, target.url)
+    holderTokens.set(holder, mine)
+    const hold = { holder, token, target, listener, paidAt }
+    if (loaded) place(hold)
+    else {
+      // The stored rows are read first: an entry made before them would hide
+      // a chat's stored one.
+      reservedUnowned += 1
+      void whenLoaded().then(() => {
+        reservedUnowned -= 1
+        place(hold)
+      })
+    }
+    return { ok: true, url: target.url, release: () => letGo(holder, token) }
+  }
+
+  /** Take a hold that `follow` admitted. */
+  function place(hold: {
+    holder: string
+    token: number
+    target: { url: string; number: number; repoKey: string; repoName: string }
+    listener: ((reading: PullRequestReading) => void) | undefined
+    paidAt: number | null
+  }): void {
+    const { holder, token, target, listener, paidAt } = hold
+    if (disposed || holderTokens.get(holder)?.get(token) !== target.url) {
+      // Let go before it was taken: nothing was read for it.
+      if (paidAt !== null) refundRead(holder, paidAt)
+      return
+    }
+    const existing = entries.get(target.url)
+    // A stored reading answered it, or another hold's first read is under way:
+    // the read paid for is given back.
+    const paid = paidAt !== null && !(existing && existing.stateAt > 0) && !holds.has(target.url)
+    if (paidAt !== null && !paid) refundRead(holder, paidAt)
+    // `follow` kept room for it, so there is room.
+    const entry = existing ?? addUnowned(target)
+    if (!entry) {
+      if (paid) refundRead(holder, paidAt!)
+      letGo(holder, token)
+      warn('a pull request hold found no room that was kept for it', new Error(target.url))
+      return
+    }
+    const onUrl = holds.get(entry.url) ?? new Map<number, PullRequestHold>()
+    onUrl.set(token, { holder, ...(listener ? { listener } : {}) })
+    holds.set(entry.url, onUrl)
+    if (listener && entry.stateAt > 0) tellHold(listener, readingOf(entry.url)!)
+    if (!isWatchable(entry)) {
+      if (paid) refundRead(holder, paidAt!)
+      return
+    }
+    watch.arm(entry.url)
+    if (!paid) return
+    // Paid for in `follow`. With the queue full, the watch reads it instead.
+    void extensionRead(holder, entry.url, { charge: false }).then((asked) => {
+      if (!asked) refundRead(holder, paidAt!)
+    })
+  }
+
+  // One extension's reads of GitHub: a budget, a bounded queue, and a lane
+  // of their own through the read slots, so that the chats' reads keep the
+  // rest of the slots and an extension cannot pause the agents' watches.
+  let extensionReadsActive = 0
+  const extensionReadsWaiting: (() => void)[] = []
+  async function withExtensionLane<T>(run: () => Promise<T>): Promise<T> {
+    if (extensionReadsActive >= MAX_CONCURRENT_EXTENSION_READS)
+      await new Promise<void>((resolve) => extensionReadsWaiting.push(resolve))
+    extensionReadsActive += 1
+    try {
+      return await run()
+    } finally {
+      extensionReadsActive -= 1
+      extensionReadsWaiting.shift()?.()
+    }
+  }
+
+  /** Spend one of `reader`'s reads of GitHub, answering when; null when its budget for the window is spent. */
+  function spendRead(reader: string): number | null {
+    const at = now()
+    const spent = (readBudgets.get(reader) ?? []).filter((time) => at - time < EXTENSION_READ_WINDOW_MS)
+    readBudgets.set(reader, spent)
+    if (spent.length >= EXTENSION_READS_PER_WINDOW) return null
+    spent.push(at)
+    return at
+  }
+
+  /** Give back a read that was paid for and not made. */
+  function refundRead(reader: string, at: number): void {
+    const spent = readBudgets.get(reader)
+    const index = spent?.indexOf(at) ?? -1
+    if (index >= 0) spent!.splice(index, 1)
+  }
+
+  /**
+   * Read a pull request for `reader` now. False when its budget is spent or
+   * its queue is full, and then nothing was asked. A read that `charge`s is
+   * paid for here; a hold's first read was paid for when the hold was taken.
+   */
+  async function extensionRead(reader: string, url: string, ask: { charge: boolean }): Promise<boolean> {
+    if (ask.charge && spendRead(reader) === null) return false
+    const queued = queuedReads.get(reader) ?? 0
+    if (queued >= MAX_QUEUED_EXTENSION_READS) return false
+    queuedReads.set(reader, queued + 1)
+    try {
+      await withExtensionLane(() => refresh(url, { checks: true }))
+    } finally {
+      const left = (queuedReads.get(reader) ?? 1) - 1
+      if (left > 0) queuedReads.set(reader, left)
+      else queuedReads.delete(reader)
+    }
+    return true
+  }
+
+  function unreadableNow(url: string): boolean {
+    const until = unreadableUntil.get(url)
+    return until !== undefined && until > now()
+  }
+
+  /**
+   * A pull request that no chat opened could not be read the first time.
+   * It is not asked for again for {@link UNREADABLE_HOLD_MS}, and a hold on it
+   * leaves the sweeps until then: a made-up URL costs one read, not one on
+   * every sweep.
+   */
+  function markUnreadable(url: string): void {
+    unreadableUntil.set(url, now() + UNREADABLE_HOLD_MS)
+    watch.disarm(url)
+    const retry = timers.setTimeout(() => {
+      unreadableTimers.delete(retry)
+      unreadableUntil.delete(url)
+      const entry = entries.get(url)
+      if (!disposed && entry && holds.has(url) && isWatchable(entry)) watch.arm(url)
+    }, UNREADABLE_HOLD_MS)
+    unreadableTimers.add(retry)
+  }
+
+  async function read(url: string, reader?: string): Promise<PullRequestReadOutcome> {
+    const target = githubTarget(url)
+    if (!target.ok) return target
+    await whenLoaded()
+    const unreadableAnswer = {
+      ok: false,
+      code: 'unreadable',
+      message: copy.server.pullRequests.unreadable,
+    } as const
+    if (disposed) return unreadableAnswer
+    const entry = entries.get(target.url) ?? addUnowned(target)
+    if (!entry) return limitReached(copy.server.pullRequests.recordFull)
+    if (entry.stateAt === 0 && unreadableNow(entry.url)) return unreadableAnswer
+    const watched = watch.watchedKeys().includes(entry.url)
+    const stale =
+      entry.stateAt === 0 || (entry.state === 'open' && !watched && now() - entry.stateAt > HOVER_REFRESH_STALE_MS)
+    if (stale) {
+      if (reader === undefined) await refresh(entry.url, { checks: true })
+      else if (!(await extensionRead(reader, entry.url, { charge: true })) && entry.stateAt === 0)
+        // Nothing read yet, and nothing may be asked now. A stale reading is
+        // answered as it stands instead.
+        return limitReached(copy.server.pullRequests.readBudgetSpent)
+    }
+    const current = entries.get(target.url)
+    if (!current || current.stateAt === 0) return unreadableAnswer
+    return { ok: true, reading: readingOf(current.url)! }
+  }
+
+  function readingOf(url: string): PullRequestReading | null {
+    const entry = entries.get(url)
+    return entry ? { entry, checks: checkCounts.get(url) ?? null } : null
+  }
+
+  function tellHold(listener: (reading: PullRequestReading) => void, reading: PullRequestReading): void {
+    try {
+      listener(reading)
+    } catch (error) {
+      warn('a pull request hold listener failed', error)
+    }
+  }
+
+  /** Tell the holds on `url` when what they read of it moved since `before`, or was read for the first time. */
+  function tellReading(url: string, before: PullRequestReading): void {
+    const onUrl = holds.get(url)
+    if (!onUrl || disposed) return
+    const after = readingOf(url)
+    if (!after || after.entry.stateAt === 0) return
+    const first = before.entry.stateAt === 0
+    const moved =
+      first ||
+      before.entry.state !== after.entry.state ||
+      before.entry.title !== after.entry.title ||
+      before.entry.isDraft !== after.entry.isDraft ||
+      before.entry.endedAt !== after.entry.endedAt ||
+      before.entry.number !== after.entry.number ||
+      !sameCheckCounts(before.checks, after.checks)
+    if (!moved) return
+    for (const hold of [...onUrl.values()]) if (hold.listener) tellHold(hold.listener, after)
   }
 
   /** The readers one entry reaches: its workspace, and its conversation or every one known in that workspace. */
@@ -550,24 +1049,28 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       }
       trim()
       for (const entry of entries.values()) if (isWatchable(entry)) watch.arm(entry.url)
+      loaded = true
     })().catch((error) => warn('could not load the pull request record', error))
     return load
   }
 
   /** The record as rows: each pull request with its watch and the news its chat was not told yet. */
   function storedRows(): RecordRow[] {
-    return [...entries.values()].map((entry) => {
-      const watched = watches.get(entry.url)
-      const news = untold.of(entry.url)
-      return {
-        id: entry.url,
-        body: JSON.stringify({
-          ...entry,
-          ...(watched ? { watch: watched } : {}),
-          ...(news.length > 0 ? { untold: news } : {}),
-        }),
-      }
-    })
+    // One no chat opened is held for this run only.
+    return [...entries.values()]
+      .filter((entry) => !unowned.has(entry.url))
+      .map((entry) => {
+        const watched = watches.get(entry.url)
+        const news = untold.of(entry.url)
+        return {
+          id: entry.url,
+          body: JSON.stringify({
+            ...entry,
+            ...(watched ? { watch: watched } : {}),
+            ...(news.length > 0 ? { untold: news } : {}),
+          }),
+        }
+      })
   }
 
   function persist(): void {
@@ -627,16 +1130,23 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return { ok: true, pullRequest: claimed, recorded: false }
     }
     const title = typeof input.title === 'string' ? input.title.trim().slice(0, 300) : ''
+    // One an extension held or read before any chat said it opened it keeps
+    // what was read of it, and is the chat's from now on.
+    const read = existing && existing.stateAt > 0 ? existing : null
+    unowned.delete(classified.url)
+    unreadableUntil.delete(classified.url)
     const entry: BranchPullRequest = {
       url: classified.url,
       repoKey: repository.repoKey,
       repoName: repository.repoName,
-      number: classified.number,
-      title,
-      state: 'open',
-      isDraft: false,
-      openedAt: now(),
-      stateAt: 0,
+      number: read?.number ?? classified.number,
+      title: title || read?.title || '',
+      state: read?.state ?? 'open',
+      isDraft: read?.isDraft ?? false,
+      openedAt: read && read.openedAt > 0 ? read.openedAt : now(),
+      stateAt: read?.stateAt ?? 0,
+      ...(read?.endedAt !== undefined ? { endedAt: read.endedAt } : {}),
+      ...(read?.headRefName ? { headRefName: read.headRefName } : {}),
       ...(classified.forge !== 'github' ? { forge: classified.forge } : {}),
       openedByWorkspaceId: key.workspaceId,
       openedByAgentId: key.agentId,
@@ -648,7 +1158,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (isWatchable(entry)) {
       watch.arm(entry.url)
       void refresh(entry.url)
-    }
+    } else watch.disarm(entry.url)
     return { ok: true, pullRequest: entry, recorded: true }
   }
 
@@ -665,10 +1175,12 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       openedAt?: number | null
       number?: number | null
       endedAt?: number
+      checkCounts?: PullRequestCheckCounts
     },
   ): void {
     const entry = entries.get(url)
     if (!entry) return
+    const before: PullRequestReading = { entry, checks: checkCounts.get(url) ?? null }
     // The host's word wins where it gave one; a read that said nothing never
     // blanks what we have. One that is open again (reopened) has no end.
     const { endedAt: _endedAt, ...unended } = entry
@@ -685,6 +1197,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     }
     const learned = !sameReading(entry, updated)
     put(updated)
+    if (next.checkCounts) checkCounts.set(url, next.checkCounts)
+    tellReading(url, before)
     // A read that learned nothing is not worth a write: only its time moved.
     if (!learned) return
     persist()
@@ -693,7 +1207,12 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     emitFor(updated)
   }
 
-  async function refresh(url: string): Promise<void> {
+  /**
+   * Read one pull request now. `checks` asks for its head's check rollup as
+   * well, which only an extension reads, so a pull request that an extension
+   * holds, or one that no chat opened, is read with them.
+   */
+  async function refresh(url: string, ask: { checks?: boolean } = {}): Promise<void> {
     if (disposed) return
     const entry = entries.get(url)
     if (!entry || entry.forge) return
@@ -708,6 +1227,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     // A watched pull request is read with everything its agent may need to
     // hear, and that one read answers its state too.
     const watched = watches.has(url)
+    const checks = ask.checks === true || holds.has(url) || unowned.has(url)
     const read = (async () => {
       const outcome = await withReadSlot(() =>
         !mayAsk(url)
@@ -718,13 +1238,17 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
                 { now },
                 { inlineSince: watches.get(url)?.startedAt ?? now(), inlineCache, requiredChecks },
               )
-            : readState(url, { now }),
+            : readState(url, { now }, { checks }),
       )
       if (disposed) return
       if (!outcome.settled) {
         if (outcome.reason === 'gh-missing') ghMissingUntil = now() + GH_MISSING_HOLD_MS
         if (outcome.reason === 'rate-limited') noteRateLimited(url)
         refreshHolds.set(url, { at: now(), settled: false })
+        // One that no chat opened and that was never read is remembered as
+        // unreadable for a while. A refusal of the quota is the quota's hold.
+        if (entries.get(url)?.stateAt === 0 && unowned.has(url) && outcome.reason !== 'rate-limited')
+          markUnreadable(url)
         if (watched) {
           const lacking = options.ghLacking ? await options.ghLacking(outcome.reason).catch(() => null) : null
           if (!disposed) noteWatchReadFailed(url, outcome.reason, lacking)
@@ -732,6 +1256,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         return
       }
       refreshHolds.delete(url)
+      unreadableUntil.delete(url)
       applyState(url, outcome)
       // `watched` chose the watch's read above, so this is its answer.
       if (watched) {
@@ -1125,6 +1650,9 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     watchedUrls() {
       return watch.watchedKeys()
     },
+    follow,
+    read,
+    releaseHolder,
     untoldWakes: {
       async chats() {
         await whenLoaded()
@@ -1177,6 +1705,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     },
     dispose() {
       disposed = true
+      holds.clear()
+      holderTokens.clear()
+      for (const handle of unreadableTimers) timers.clearTimeout(handle)
+      unreadableTimers.clear()
       watch.dispose()
       while (waitingReads.length > 0) waitingReads.shift()?.()
       refreshHolds.clear()

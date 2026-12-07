@@ -524,6 +524,33 @@ own `terminal.*` methods are owner-only), so nothing about it crosses the
 wire either. There is no capability for any of it: a window and its BuildDog
 are one build.
 
+### Pull requests, usage limits and opening a chat (no compatibility)
+
+The new permission `pull-requests:read` gives a worker
+`getPullRequestService`, which reads the server's own pull request record.
+The record reads GitHub by a pull request's URL with that machine's `gh`, so
+the answer is the same whichever machine opened the pull request, and nothing
+new crosses the wire. An extension's hold on a pull request lives in memory
+on the BuildDog that runs the extension and is never written to the table
+that the windows read. The pull requests that chats own are unchanged.
+
+`getUsageLimitsService` reads the usage-limit store of the BuildDog that runs
+the extension, which holds the limits of that machine's own CLI sign-ins.
+Those are the plans that the extension's own chats spend, because an
+extension creates chats only on its own BuildDog. It needs the new
+permission `limits:read`, and so does the `usageLimit` that a chat's summary
+carries. Whoever set the call off needs `providers:read`, as BuildDog's own
+`usageLimits.get` does.
+
+The frame method `tabs.focus` resolves a chat among the chat views that the
+window which drew the surface holds, through their own transport, so a chat
+on a paired machine that the window shows is found as a local one is. It
+brings that chat forward in that window alone, only once the chat or file
+tab is found, and only while the person can see the surface that asked.
+Anything else answers `{ focused: false }`. None of this has a wire capability: a window and its
+BuildDog are one build. The host capabilities `pull-requests`,
+`usage-limits` and `shape-tokens` answer `studio.supports`.
+
 ### Skills, MCP servers and model providers from extensions (no compatibility)
 
 An extension's `contributes.skills`, `.mcpServers` and `.providers` replace the

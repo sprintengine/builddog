@@ -226,6 +226,32 @@ export const EXTENSION_HOST_SERVICES: readonly ExtensionHostService[] = [
     returns: { onChanged: { '()': need('usage:read', null, 'throw') } },
   },
   {
+    // Read from the server's pull request record. A watch holds the pull
+    // request on the record's own schedule, so it is a read as well.
+    key: 'pull-requests.module-service',
+    via: 'getPullRequestService',
+    providedBy: 'agent-runtime',
+    methods: {
+      get: need('pull-requests:read', 'workspace:read', 'answer'),
+      watch: need('pull-requests:read', 'workspace:read', 'throw'),
+    },
+    returns: { watch: { '()': need('pull-requests:read', null, 'throw') } },
+  },
+  {
+    // The plans' limits have a permission of their own, so that an extension
+    // approved to list the agents does not also read how full the plans are.
+    // Whoever set the call off needs `providers:read`, as BuildDog's own
+    // `usageLimits.get` does.
+    key: 'usage-limits.module-service',
+    via: 'getUsageLimitsService',
+    providedBy: 'agent-runtime',
+    methods: {
+      get: need('limits:read', 'providers:read', 'reject'),
+      onChanged: need('limits:read', 'providers:read', 'throw'),
+    },
+    returns: { onChanged: { '()': need('limits:read', null, 'throw') } },
+  },
+  {
     key: 'activity.module-service',
     via: 'getActivityService',
     providedBy: 'agent-runtime',

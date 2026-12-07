@@ -25,6 +25,8 @@ const thirdParty: CapabilityManifest = {
     'conversation:own',
     'backlog:read',
     'usage:read',
+    'providers:read',
+    'limits:read',
     'workspace:operate',
     'agents:companion',
   ],
@@ -186,6 +188,7 @@ test('a third-party module switched off reaches no service through the host or t
     chats: 'list',
     backlog: 'list',
     usage: 'query',
+    limits: 'get',
     workspace: 'create',
   }
   type Registry = Record<string, (moduleId: string, what: string) => string>
@@ -203,6 +206,7 @@ test('a third-party module switched off reaches no service through the host or t
     chats: serviceTokens.ConversationModuleServiceToken,
     backlog: serviceTokens.BacklogModuleServiceToken,
     usage: serviceTokens.UsageModuleServiceToken,
+    limits: serviceTokens.UsageLimitsModuleServiceToken,
     workspace: serviceTokens.WorkspaceServiceToken,
   }
   const host = kernel.hostFor('@host')
@@ -282,13 +286,15 @@ test('every SDK-published token key is on the third-party allow-list', () => {
     serviceTokens.GitHubModuleServiceToken,
     serviceTokens.BacklogModuleServiceToken,
     serviceTokens.UsageModuleServiceToken,
+    serviceTokens.UsageLimitsModuleServiceToken,
     serviceTokens.ActivityModuleServiceToken,
+    serviceTokens.PullRequestsModuleServiceToken,
     serviceTokens.TextGenerationModuleServiceToken,
     serviceTokens.TerminalsModuleServiceToken,
   ]) {
     assert.ok(THIRD_PARTY_SERVICE_KEYS.has(token.key), token.key)
   }
-  assert.equal(THIRD_PARTY_SERVICE_KEYS.size, 13)
+  assert.equal(THIRD_PARTY_SERVICE_KEYS.size, 15)
 })
 
 test('a third-party module needs tools:contribute to register MCP tools', () => {

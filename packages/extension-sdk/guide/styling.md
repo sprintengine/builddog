@@ -40,11 +40,12 @@ export const mount: ExtensionMount = (root, studio) => {
   under `extension/` and import that by a relative path. BuildDog shares none
   with extensions.
 
-## Colours
+## The theme
 
 BuildDog puts the person's theme in the frame as CSS custom properties, and
 updates them in place when the theme changes. Style with them and the surface
-follows every theme, light and dark:
+follows every theme, light and dark, and rounds and floats the way BuildDog
+does:
 
 | Family | Properties |
 | --- | --- |
@@ -54,6 +55,19 @@ follows every theme, light and dark:
 | Accent and tones | `--accent-primary`, `--accent-primary-soft`, `--focus-ring`, `--tone-neutral`, `--tone-accent`, `--tone-warn`, `--tone-good`, `--tone-error`, `--tone-merged` |
 | Charts | `--chart-1` … `--chart-8`, `--chart-other` |
 | Motion | `--motion-normal`, `--motion-ease` |
+| Corners | `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-lg` |
+| Elevation | `--shadow-popover` |
+
+The corner radii run from small to large. `--radius-xs` is for a chip or a
+badge, `--radius-sm` for a control such as a button or a field, `--radius-md`
+for an overlay such as a menu or a tooltip, and `--radius-lg` for a card or a
+panel. `--shadow-popover` is a whole `box-shadow` value
+(`box-shadow: var(--shadow-popover)`) for a menu or a popover that floats over
+the surface. A card or a row in the flow takes a line from the Lines family
+instead, never a shadow. A BuildDog older than these five properties does not
+set them, so give each one a fallback where it is used, such as
+`var(--radius-sm, 6px)`. The extension's worker can ask the same question
+with `studio.supports('shape-tokens')`.
 
 The list is `THEME_TOKENS` in `@builddog/extension-sdk`. Only the names are
 a contract: values differ per theme and change between releases, so never

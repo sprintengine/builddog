@@ -25,9 +25,14 @@ export const HOST_CAPABILITIES: ReadonlySet<HostCapability> = new Set<HostCapabi
   // main/usage, main/module-host/module-activity.ts).
   'backlog-write',
   'usage',
+  // The usage limits (main/module-host/module-usage-limits.ts).
+  'usage-limits',
   'activity',
+  // Pull requests from the server's record (main/module-host/module-pull-requests.ts).
+  'pull-requests',
   'module-id',
   'chart-tokens',
+  'shape-tokens',
   // Main-host plumbing: settings, workspaces, storage, GitHub, skills, MCP.
   'skill-status',
   'mcp-verified-identity',

@@ -194,7 +194,7 @@
                 },
                 "permissions": {
                   "type": "array",
-                  "maxItems": 23,
+                  "maxItems": 25,
                   "items": {
                     "type": "string",
                     "maxLength": 64,
@@ -205,7 +205,9 @@
                       "backlog:read",
                       "backlog:operate",
                       "providers:read",
+                      "limits:read",
                       "usage:read",
+                      "pull-requests:read",
                       "workspace-files:read",
                       "workspace-files:write",
                       "storage:own",

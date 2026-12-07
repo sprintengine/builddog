@@ -283,9 +283,9 @@ if (studio.supports('conversations')) startChatFeatures(studio)
 
 `supports(name)` is true for a capability the host provides now — a service
 can be missing because the module that provides it is turned off. Names:
-`conversations`, `chat.open`, `companion-agents`, `scheduled-agents`,
-`secrets:own`, `github:api`, `storage:own`, `mcp-tools`, `module-assets`,
-`notifications`, `backlog-write`, `usage`, `activity`, and the finer ones
+`conversations`, `companion-agents`, `scheduled-agents`, `secrets`,
+`github`, `storage`, `mcp-tools`, `notifications`, `backlog-write`, `usage`,
+`activity`, `pull-requests`, and the finer ones
 described where their API is below. An unknown name answers `false`, so an
 extension may probe for capabilities newer than its SDK.
 
@@ -321,7 +321,9 @@ runs on this machine with full access, and the approval says so.
 | `backlog:operate` | `getBacklogService` writes; a surface's other `backlog.*` |
 | `workspace-files:read`, `workspace-files:write` | A surface's `files.read` / `.stat` / `.search`, and `files.write`, inside a workspace's folder |
 | `providers:read` | `listChatRuntimes` |
+| `limits:read` | `getUsageLimitsService`, a chat summary's `usageLimit` |
 | `usage:read` | `getUsageService`, a surface's `usage.query` |
+| `pull-requests:read` | `getPullRequestService` |
 | `conversation:read` | `getActivityService`: every chat on this machine, read only (flagged broad in the approval) |
 
 Your own methods (`registerMethods`), events and files need no permission.
@@ -937,7 +939,10 @@ BuildDog puts the person's theme in its frame as CSS custom properties
 (`THEME_TOKENS`: `--bg-surface`, `--text-default`, `--text-muted`,
 `--border-subtle`, `--accent-primary` and the rest) and updates them in place,
 plus a small kit stylesheet (`se-heading`, `se-muted`, `se-button`,
-`se-input`, `se-list`, `se-list-row`). Only the names are contract; never copy
+`se-input`, `se-list`, `se-list-row`). The same properties carry the app's
+corner radii (`--radius-xs` … `--radius-lg`) and its popover shadow
+(`--shadow-popover`); a worker can check for those with
+`studio.supports('shape-tokens')`. Only the names are contract; never copy
 a value as hex. The frame is the surface's own document, so its CSS touches
 nothing of BuildDog's. The guide's `styling` topic has the details.
 
