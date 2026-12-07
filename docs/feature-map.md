@@ -429,7 +429,10 @@ window checks and draws with its own controls, on every client but the phone): t
 `scripts/build-components-runtime.mjs` into `src/server/extensions/frames/components-runtime.generated.ts` and booted
 by `src/server/extensions/frames/frame-bootstrap.ts`; drawn by the window's
 `src/renderer/src/components/extensions/components/` (`ComponentsPanelHost.tsx`, the run in
-`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`);
+`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`,
+a board's drag and keyboard moves in `componentsBoard.tsx`, drawn with the shared
+`src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`, which the
+workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too);
 persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind the frame methods `atoms.read`,
 `atoms.write` (`src/main/module-host/extension-frame-calls.ts`). The testing kit
 `packages/extension-sdk/src/testing-components.ts` (`mountPanel`, `defineCheck`), `check`'s child
@@ -443,7 +446,8 @@ persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind t
 `packages/extension-sdk/test/components-sample.test.ts`, `src/server/extensions/frames/components-frame.test.ts`,
 `src/main/module-host/extension-panel-atoms.test.ts`,
 `src/renderer/src/components/extensions/components/componentsPanelSession.test.ts`,
-`src/renderer/src/components/extensions/components/componentGestures.test.ts`.
+`src/renderer/src/components/extensions/components/componentGestures.test.ts`,
+`src/renderer/src/components/extensions/components/componentsBoard.test.tsx`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in

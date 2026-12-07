@@ -255,3 +255,65 @@ export type BoxProps = Children & {
 
 /** A catalogue component as TypeScript sees it: a function of its props. At run time it is its name. */
 export type Component<P> = (props: P & Keyed) => ComponentElement
+
+// Catalogue 5: a board, its lanes and cards, and the marks a card carries.
+
+/**
+ * A card moved, by a drag or by the keyboard. `index` is the card's place in
+ * the destination lane once it is there, counting from 0 and leaving the card
+ * itself out, so a move within one lane names the place the card ends up.
+ */
+export type BoardMove = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
+/** Holds Lane only. A board is one region with a name, and the one place a move is reported. */
+export type BoardProps = Children & {
+  /** The board's accessible name, which the keyboard moves say aloud. */
+  label: string
+  onMove?: (move: BoardMove) => void
+}
+/** Lives only in a Board, and holds BoardCard and LaneFoot only. */
+export type LaneProps = Children & {
+  id: string
+  title: string
+  /** Shown in the header; by default, the cards the lane holds. */
+  count?: number
+  icon?: IconName
+  /** What an empty lane means ("Nothing waiting on you"). */
+  emptyText?: string
+  /** False: no card may be dropped or moved into this lane, and it dims while a card is in flight. */
+  acceptsDrop?: boolean
+}
+/** Lives only in a Lane, under its cards and outside their scroll: one control, such as a quick-add field. */
+export type LaneFootProps = Children
+/**
+ * Lives only in a Lane. Its children are its footer: one row that never wraps,
+ * text plus Text, Code, Badge, RelativeTime, Icon and AgentIcon and no control.
+ * The first Text (or the first plain text) takes the room that is left and
+ * truncates, so whatever follows it sits at the end of the row.
+ */
+export type BoardCardProps = Children & {
+  id: string
+  title: string
+  description?: string
+  selected?: boolean
+  /** The card can be dragged, and moved with Alt and an arrow key. */
+  draggable?: boolean
+  onPress?: () => void | Promise<void>
+}
+/** An agent runtime's mark, the model it drives in its tooltip and its accessible name. */
+export type AgentIconProps = {
+  /** The runtime's id, as BuildDog names it: `claude-code`, `codex`, `cursor`, `opencode`. */
+  cli: string
+  /** The model, as a person reads its name ("Opus 5.5"). */
+  model?: string
+}
+/** A glyph on its own. With a `label` it is an image with that name and tooltip; without one it is decoration. */
+export type IconProps = { name: IconName; label?: string; tone?: Tone }
+/** How a body of work splits: done, in review, in progress and remaining, in that order. */
+export type StackedProgressProps = {
+  label: string
+  labelHidden?: boolean
+  done: number
+  inReview?: number
+  inProgress?: number
+  remaining?: number
+}

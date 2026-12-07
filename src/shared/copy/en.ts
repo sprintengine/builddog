@@ -714,6 +714,19 @@ export const en = {
       componentsTree: {
         loading: 'Loading',
       },
+      // src/renderer/src/components/extensions/components/componentsBoard.tsx
+      componentsBoard: {
+        moveHint: (mac: boolean) =>
+          mac
+            ? 'Option and an arrow key move this card: up and down in its lane, left and right to the next lane.'
+            : 'Alt and an arrow key move this card: up and down in its lane, left and right to the next lane.',
+        moved: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} moved to ${lane}, ${position} of ${total}`,
+        isAt: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} is in ${lane}, ${position} of ${total}`,
+        agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
+        outsideBoard: 'A Lane is drawn outside its Board.',
+      },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {
         hitAnError: (name: unknown) => `${name} hit an error`,
@@ -5383,6 +5396,14 @@ export const en = {
     // src/renderer/src/components/ui/BoardLane.tsx
     boardLane: {
       lane: (label: unknown) => `${label} lane`,
+    },
+    // src/renderer/src/components/ui/StackedProgress.tsx
+    stackedProgress: {
+      done: (count: number) => `${count} done`,
+      review: (count: number) => `${count} in review`,
+      progress: (count: number) => `${count} in progress`,
+      remaining: (count: number) => `${count} remaining`,
+      nothing: 'Nothing yet',
     },
     // src/renderer/src/components/ui/CardScroller.tsx
     cardScroller: {

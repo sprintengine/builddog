@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stacked progress</title>
+<link rel="stylesheet" href="../../foundations/tokens.css" />
+<link rel="stylesheet" href="component.css" />
+<style>
+  body {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+  .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sem-space-lg);
+    max-width: 420px;
+  }
+  .demo-label {
+    margin: 0;
+    font-size: var(--sem-font-size-meta);
+    color: var(--sem-color-text-subtle);
+  }
+  .demo-sand {
+    --ds-stacked-progress-ink: var(--sem-color-status-warn);
+  }
+</style>
+</head>
+<body>
+<div class="demo-stage" data-mode="light">
+  <p class="demo-label">Stages: 4 done, 3 in review, 5 in progress, 7 remaining</p>
+  <div class="ds-stacked-progress" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="19" aria-valuenow="4" aria-valuetext="4 done, 3 in review, 5 in progress, 7 remaining">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done" style="--ds-stacked-progress-count: 4"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--review" style="--ds-stacked-progress-count: 3"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress" style="--ds-stacked-progress-count: 5"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining" style="--ds-stacked-progress-count: 7"></span>
+  </div>
+  <p class="demo-label">Cells in one ink, live: 3 done, 2 running, 2 waiting</p>
+  <div class="ds-stacked-progress ds-stacked-progress--cells ds-stacked-progress--ink ds-stacked-progress--live demo-sand" aria-hidden="true">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+  </div>
+</div>
+<div class="demo-stage" data-mode="dark">
+  <p class="demo-label">Stages: 4 done, 3 in review, 5 in progress, 7 remaining</p>
+  <div class="ds-stacked-progress" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="19" aria-valuenow="4" aria-valuetext="4 done, 3 in review, 5 in progress, 7 remaining">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done" style="--ds-stacked-progress-count: 4"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--review" style="--ds-stacked-progress-count: 3"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress" style="--ds-stacked-progress-count: 5"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining" style="--ds-stacked-progress-count: 7"></span>
+  </div>
+  <p class="demo-label">Cells in one ink, live: 3 done, 2 running, 2 waiting</p>
+  <div class="ds-stacked-progress ds-stacked-progress--cells ds-stacked-progress--ink ds-stacked-progress--live demo-sand" aria-hidden="true">
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--done"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--progress"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+    <span class="ds-stacked-progress-segment ds-stacked-progress-segment--remaining"></span>
+  </div>
+</div>
+</body>
+</html>

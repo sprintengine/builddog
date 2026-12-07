@@ -103,8 +103,19 @@ export type MountedPanel = {
   readonly studio: FakeFrameHost
   find(query: PanelQuery): PanelElement | null
   findAll(query: PanelQuery): PanelElement[]
-  /** Press a Button, IconButton, Link or ListItem: it grants one gesture, as a press on a still control does. */
+  /**
+   * Press a Button, IconButton, Link, ListItem or BoardCard. A press on any but
+   * a BoardCard grants one gesture, as a press on a still control does; a card
+   * moves, so a press on one grants none.
+   */
   press(target: PanelTarget): Promise<void>
+  /**
+   * Move a draggable BoardCard as a drag or the keyboard does: into the lane
+   * `toLaneId` (its own by default) at `index`, its place there once moved,
+   * counting from 0 and leaving the card out. The Board's `onMove` hears it,
+   * unless the card is already there: BuildDog sends nothing for that.
+   */
+  move(card: PanelTarget, to: { toLaneId?: string; index: number }): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
   type(target: PanelTarget, text: string, options?: { replace?: boolean; submit?: boolean }): Promise<void>
   submit(target: PanelTarget): Promise<void>
@@ -157,6 +168,12 @@ export type PanelTarget = PanelElement | PanelQuery
 
 // ── The window's side ───────────────────────────────────────────────────────
 
+/** The role BuildDog draws a node with: a BoardCard is a button only when it has an onPress. */
+function roleOf(node: ComponentNode): string | undefined {
+  if (node.type === 'BoardCard') return node.props.onPress === undefined ? undefined : 'button'
+  return Object.hasOwn(ROLES, node.type) ? ROLES[node.type] : undefined
+}
+
 const ROLES: Record<string, string> = {
   Button: 'button',
   IconButton: 'button',
@@ -181,6 +198,11 @@ const ROLES: Record<string, string> = {
   Callout: 'note',
   Toolbar: 'toolbar',
   Collapsible: 'group',
+  Board: 'group',
+  Lane: 'region',
+  StackedProgress: 'progressbar',
+  Icon: 'img',
+  AgentIcon: 'img',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -470,7 +492,7 @@ export async function mountPanel(
   function matches(item: Drawn, query: PanelQuery): boolean {
     const { node } = item
     if (query.type !== undefined && node.type !== query.type) return false
-    if (query.role !== undefined && ROLES[node.type] !== query.role) return false
+    if (query.role !== undefined && roleOf(node) !== query.role) return false
     if (query.text !== undefined && !matchesText(item.text, query.text)) return false
     if (query.label !== undefined) {
       const label = typeof node.props.label === 'string' ? node.props.label : node.props.title
@@ -532,6 +554,19 @@ export async function mountPanel(
     const found = search(target as PanelQuery)[0]
     if (!found) throw new Error(`Nothing drawn matches ${describeQuery(target as PanelQuery)}.`)
     return { node: found.node, path: found.path }
+  }
+
+  /** The Board and Lane a card at `path` is drawn in. */
+  function boardOf(path: string): { board: ComponentNode; lanes: ComponentNode[]; from: ComponentNode } | null {
+    const lanePath = path.slice(0, path.lastIndexOf('/'))
+    const boardPath = lanePath.slice(0, lanePath.lastIndexOf('/'))
+    const board = searchAll({ type: 'Board' }).find((item) => item.path === boardPath)
+    const from = searchAll({ type: 'Lane' }).find((item) => item.path === lanePath)
+    if (!board || !from) return null
+    const lanes = board.node.children.filter(
+      (child): child is ComponentNode => typeof child === 'object' && child.type === 'Lane',
+    )
+    return { board: board.node, lanes, from: from.node }
   }
 
   function need(at: Located, types: string[], act: string): void {
@@ -638,13 +673,42 @@ export async function mountPanel(
     press: (target) =>
       act(() => {
         const at = resolve(target)
-        need(at, ['Button', 'IconButton', 'Link', 'ListItem'], 'press')
-        studio.grantGesture()
+        need(at, ['Button', 'IconButton', 'Link', 'ListItem', 'BoardCard'], 'press')
+        if (at.node.type !== 'BoardCard') studio.grantGesture()
         const callback = callbackOf(at.node, 'onPress')
         const href = at.node.props.href
         if (!callback && at.node.type === 'Link' && typeof href === 'string') studio.openedUrls.push(href)
         else if (!callback) throw new Error(`This ${at.node.type} has no onPress.`)
         dispatch(callback, [])
+      }),
+    move: (target, to) =>
+      act(() => {
+        const at = resolve(target)
+        need(at, ['BoardCard'], 'move')
+        if (at.node.props.draggable !== true) throw new Error('This BoardCard is not draggable.')
+        const place = boardOf(at.path)
+        if (!place) throw new Error('This BoardCard is not in a Lane of a Board.')
+        const { board, lanes, from } = place
+        const toLaneId = to.toLaneId ?? String(from.props.id)
+        const lane = lanes.find((each) => each.props.id === toLaneId)
+        if (!lane) throw new Error(`This Board has no lane "${toLaneId}".`)
+        if (lane.props.acceptsDrop === false) throw new Error(`The lane "${toLaneId}" takes no drops (acceptsDrop).`)
+        const cardId = String(at.node.props.id)
+        const others = lane.children.filter(
+          (child) =>
+            typeof child === 'object' && child.type === 'BoardCard' && (child as ComponentNode).props.id !== cardId,
+        ).length
+        if (!Number.isInteger(to.index) || to.index < 0 || to.index > others)
+          throw new Error(`The lane "${toLaneId}" takes an index from 0 to ${others}.`)
+        const callback = callbackOf(board, 'onMove')
+        if (!callback) throw new Error('This Board has no onMove.')
+        const fromLaneId = String(from.props.id)
+        const here = from.children
+          .filter((child): child is ComponentNode => typeof child === 'object' && child.type === 'BoardCard')
+          .findIndex((child) => child.props.id === cardId)
+        // A move to where the card already is, is no move: BuildDog sends nothing.
+        if (toLaneId === fromLaneId && to.index === here) return
+        dispatch(callback, [{ cardId, fromLaneId, toLaneId, index: to.index }])
       }),
     type: (target, text, typing = {}) =>
       act(() => {
@@ -999,6 +1063,26 @@ export function summarizePanel(tree: PanelTreeNode | null): string[] {
         if (WARNING_TONES.has(String(p.border)) || WARNING_TONES.has(String(p.background)))
           lines.push(`${String(WARNING_TONES.has(String(p.border)) ? p.border : p.background)} box: ${textOf(node)}`)
         break
+      case 'Lane': {
+        const cards = node.children.filter((child) => typeof child === 'object' && child.type === 'BoardCard').length
+        const shown = typeof p.count === 'number' ? p.count : cards
+        lines.push(
+          `lane "${String(p.title ?? '')}": ${shown} card${shown === 1 ? '' : 's'}${cards === 0 && typeof p.emptyText === 'string' ? ` (${p.emptyText})` : ''}${p.acceptsDrop === false ? ', takes no drops' : ''}`,
+        )
+        break
+      }
+      case 'StackedProgress': {
+        const parts = [
+          [p.done, 'done'],
+          [p.inReview, 'in review'],
+          [p.inProgress, 'in progress'],
+          [p.remaining, 'remaining'],
+        ].filter(([amount]) => typeof amount === 'number' && amount > 0)
+        lines.push(
+          `progress "${String(p.label ?? '')}": ${parts.map(([amount, word]) => `${amount} ${word}`).join(', ') || 'nothing yet'}`,
+        )
+        break
+      }
       case 'Unsupported':
         lines.push(`placeholder: ${String(p.name ?? '')}`)
         break

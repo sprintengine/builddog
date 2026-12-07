@@ -3,7 +3,9 @@
  * inbox-row surface. Family contract: a leading status mark (never a dot),
  * mono identifier, medium title, neutral two-tier selection, background-only
  * hover.
- * Prefer components/list-row for list surfaces; this is the board card. */
+ * Prefer components/list-row for list surfaces; this is the board card.
+ * Two variants: the one-line row (the base classes) and the card
+ * (`--card`), a two-line title over a supporting line and a footer row. */
 
 .ds-task-card {
   display: flex;
@@ -76,6 +78,103 @@
   flex: none;
   font-size: var(--sem-font-size-meta);
   color: var(--sem-color-text-muted);
+}
+
+/* ── Card variant ────────────────────────────────────────────────────────
+ * The board card: a title over an optional supporting line, then a footer
+ * row. Everything aligns to the start, so a two-line title and a one-line
+ * title start on the same line in neighbouring cards. */
+.ds-task-card--card {
+  align-items: flex-start;
+  padding: var(--sem-space-sm) var(--sem-space-md);
+}
+
+.ds-task-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* The title wraps to two lines and no more. A long word breaks rather than
+ * pushing the card wider than its lane. */
+.ds-task-card--card .ds-task-card-title {
+  flex: none;
+  line-height: var(--sem-font-line-tight);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ds-task-card-supporting {
+  margin-top: var(--sem-space-2xs);
+  font-size: var(--sem-font-size-micro);
+  line-height: var(--sem-font-line-default);
+  color: var(--sem-color-text-muted);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The footer is one line that never wraps. Its marks keep their width; the
+ * footer's text takes the room that is left and truncates, so whatever
+ * follows the text sits at the end of the row. */
+.ds-task-card-footer {
+  margin-top: var(--sem-space-xs);
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--sem-font-size-micro);
+  line-height: var(--sem-font-line-default);
+  color: var(--sem-color-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-task-card-footer > * {
+  flex: none;
+}
+
+.ds-task-card-footer > .ds-task-card-footer-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A mark in the footer is display-only: an identity or state glyph at the
+ * inline size. It is never a control (see Usage in component.md). */
+.ds-task-card-footer-mark {
+  display: inline-grid;
+  place-items: center;
+  width: var(--sem-icon-size-xs);
+  height: var(--sem-icon-size-xs);
+}
+
+.ds-task-card-footer-mark svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* A card that can be dragged says so with the cursor; the card in flight
+ * dims so its place in the lane stays readable under the drop indicator. */
+.ds-task-card[draggable="true"] {
+  cursor: grab;
+}
+
+.ds-task-card--dragging {
+  cursor: grabbing;
+  opacity: 0.6;
 }
 
 @media (prefers-reduced-motion: reduce) {
