@@ -1250,6 +1250,43 @@ describe('createFakeFrameHost', () => {
     assert.deepEqual(drawn, ['root', 'closed'])
   })
 
+  test('a panel mounted with an argument reads it, and hears a later one as open', async () => {
+    const frame = createFakeFrameHost({ manifest: { id: 'notes' } })
+    const heard: unknown[] = []
+    let read: (() => unknown) | null = null
+    await frame.mount(
+      {
+        mount: (_root, studio) => {
+          read = () => studio.surface.args
+          studio.on('open', (event) => heard.push(event))
+        },
+      },
+      { point: 'panels', id: 'board', args: { card: 'c-7' } },
+      'root' as unknown as HTMLElement,
+    )
+    assert.deepEqual(read!(), { card: 'c-7' })
+    // Only the panel named, when one is.
+    frame.open({ card: 'c-8' }, 'archive')
+    assert.deepEqual(heard, [])
+    frame.open({ card: 'c-8' }, 'board')
+    frame.open({ card: 'c-9' })
+    assert.deepEqual(read!(), { card: 'c-9' })
+    assert.deepEqual(heard, [{ args: { card: 'c-8' } }, { args: { card: 'c-9' } }])
+    assert.throws(() => frame.open('x'.repeat(9000)), /8192/u)
+  })
+
+  test('the worker’s openPanel reaches the panel it names while that panel is open', async () => {
+    const main = createFakeMainHost({ manifest: { id: 'notes', contributes: { panels: [{ id: 'board' }] } } })
+    const studio = createFakeFrameHost({ main }).studio({ point: 'panels', id: 'board', workspaceId: 'ws-app' })
+    const heard: unknown[] = []
+    studio.on('open', (event) => heard.push(event))
+    await main.host.openPanel({ args: { card: 'c-7' } })
+    // Opened with nothing to hand over, it is not heard.
+    await main.host.openPanel()
+    assert.deepEqual(heard, [{ args: { card: 'c-7' } }])
+    assert.deepEqual(studio.surface.args, { card: 'c-7' })
+  })
+
   test('a call the manifest’s permissions do not cover is refused as BuildDog refuses it, and reported', async () => {
     const frame = createFakeFrameHost({ manifest: { id: 'notes', permissions: ['workspace:read'] } })
     const studio = frame.studio(surface)

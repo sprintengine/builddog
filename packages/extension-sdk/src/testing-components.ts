@@ -21,6 +21,8 @@ import type { ComponentsRuntime, PanelModule } from './components/runtime/render
 import { parseComponentTree, type ComponentChild, type ComponentNode } from './components/tree.js'
 import type { ExtensionFrameEventName } from './events.js'
 import type { ExtensionFrameMethod } from './frame.js'
+import type { JsonValue } from './json-value.js'
+import { panelOpenArgsProblem } from './panels.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
 import {
   createFakeFrameHost,
@@ -58,6 +60,12 @@ export type MountPanelOptions = Partial<FakeFrameHostOptions> & {
   panelId?: string
   /** The workspace it is open in; null for none. Default: the fake's first workspace. */
   workspaceId?: string | null
+  /**
+   * What it was opened with (`ctx.args` on its first run), as the worker's
+   * `openPanel` or an agent's `extension.open` hands it. Default: none, as
+   * when the person opens it. `open` opens it again with another.
+   */
+  args?: JsonValue
   /** Default: `light`. */
   theme?: 'light' | 'dark'
   /** Default: `en`. */
@@ -191,6 +199,8 @@ export type MountedPanel = {
   emit(event: 'theme' | ExtensionFrameEventName, payload?: unknown): Promise<void>
   /** The worker's event (`MainHost.emit`), as `worker.on(topic)` hears it. */
   post(topic: string, payload?: unknown): Promise<void>
+  /** Open it again with a new argument while it runs: `ctx.args` changes, and `on('open')` hears `{ args }`. */
+  open(args: JsonValue): Promise<void>
   setVisible(visible: boolean): Promise<void>
   rerender(): Promise<void>
   /** Resolves once the panel's renders, host calls and persisted writes are done. */
@@ -361,7 +371,12 @@ export async function mountPanel(
   seed('plugin', options.persisted?.plugin)
   seed('workspace', options.persisted?.workspace)
 
-  const surface = { point: 'panels' as const, id: panelId, ...(workspaceId ? { workspaceId } : {}) }
+  if (options.args !== undefined) {
+    const problem = panelOpenArgsProblem(options.args)
+    if (problem) throw new Error(`A panel cannot be opened with this: ${problem}.`)
+  }
+  const opening = options.args !== undefined ? { args: structuredClone(options.args) } : {}
+  const surface = { point: 'panels' as const, id: panelId, ...(workspaceId ? { workspaceId } : {}), ...opening }
   const frameStudio = studio.studio(surface)
   const errors: PanelError[] = []
   const warnings = new Set<string>()
@@ -420,7 +435,7 @@ export async function mountPanel(
     },
     has: (method) => frameStudio.host.has(method),
     listen: (event, handler) => frameStudio.on(event as never, handler as never),
-    surface: { id: panelId, ...(workspaceId ? { workspaceId } : {}) },
+    surface: { id: panelId, ...(workspaceId ? { workspaceId } : {}), ...opening },
     get colorScheme() {
       return frameStudio.theme.colorScheme
     },
@@ -1055,6 +1070,7 @@ export async function mountPanel(
         } else studio.studioEvent(event, payload as never)
       }),
     post: (topic, payload) => act(() => studio.emit(topic, payload)),
+    open: (args) => act(() => studio.open(args, panelId)),
     setVisible: (visible) => act(() => send(M.visibility, { visible })),
     rerender: () => act(() => runtime.rerender()),
     settled,

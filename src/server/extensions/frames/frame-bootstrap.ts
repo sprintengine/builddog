@@ -136,7 +136,7 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
   var host = window.top
   var nextId = 1
   var pending = new Map()
-  var listeners = { theme: new Set(), push: new Set() }
+  var listeners = { theme: new Set(), push: new Set(), open: new Set() }
   // The Studio events: the first listener for one subscribes, through the host gate.
   C.studioEvents.forEach(function (name) { listeners[name] = new Set() })
   var theme = { colorScheme: C.colorScheme }
@@ -391,7 +391,7 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     get theme() { return { colorScheme: theme.colorScheme } },
     on: function (name, listener) {
       if (!Object.prototype.hasOwnProperty.call(listeners, name) || typeof listener !== 'function')
-        throw new TypeError('studio.on takes "theme", "push" or one of the BuildDog events (' + C.studioEvents.join(', ') + '), and a function.')
+        throw new TypeError('studio.on takes "theme", "push", "open" or one of the BuildDog events (' + C.studioEvents.join(', ') + '), and a function.')
       var entry = function (payload) { listener(payload) }
       if (C.studioEvents.indexOf(name) >= 0 && listeners[name].size === 0) {
         call('events.subscribe', { event: name }).catch(function (error) { console.error(error) })
@@ -405,10 +405,25 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
       post({ kind: 'evt', event: E.surfaceReady, payload: { at: performance.timeOrigin + performance.now() } })
     }
   })
-  function start(workspaceId) {
+  // A panel's surface, with the argument it was last opened with, frozen through.
+  function panelSurface(workspaceId, args) {
+    var next = { point: C.surface.point, id: C.surface.id }
+    if (typeof workspaceId === 'string') next.workspaceId = workspaceId
+    if (args !== undefined) next.args = deepFreeze(args)
+    return Object.freeze(next)
+  }
+  function deepFreeze(value) {
+    if (value && typeof value === 'object') {
+      Object.keys(value).forEach(function (key) { deepFreeze(value[key]) })
+      Object.freeze(value)
+    }
+    return value
+  }
+  function start(workspaceId, args) {
     if (started) return
     started = true
-    if (typeof workspaceId === 'string' && (C.surface.point === 'panels' || C.surface.point === 'customEditors')) {
+    if (C.surface.point === 'panels') surface = panelSurface(workspaceId, args)
+    else if (typeof workspaceId === 'string' && C.surface.point === 'customEditors') {
       surface = Object.freeze({ point: C.surface.point, id: C.surface.id, workspaceId: workspaceId })
     }
     document.documentElement.removeAttribute('data-se-waiting')
@@ -454,7 +469,11 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     call: call,
     has: function (method) { return C.methods.indexOf(String(method)) >= 0 },
     listen: function (event, handler) { return studio.on(event, handler) },
-    get surface() { return { id: surface.id, workspaceId: surface.workspaceId } },
+    get surface() {
+      var seen = { id: surface.id, workspaceId: surface.workspaceId }
+      if (surface.args !== undefined) seen.args = surface.args
+      return seen
+    },
     get colorScheme() { return theme.colorScheme },
     get locale() { return context.locale },
     get client() { return context.client },
@@ -482,7 +501,7 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
       if (typeof hello.locale === 'string') context.locale = hello.locale.slice(0, 35)
       if (hello.client === 'web' || hello.client === 'desktop') context.client = hello.client
       applyTheme(hello.theme)
-      start(hello.workspaceId)
+      start(hello.workspaceId, hello.args)
     } else if (message.kind === 'evt' && message.event === E.theme) {
       if (applyTheme(message.payload)) emit('theme', { colorScheme: theme.colorScheme })
     } else if (message.kind === 'evt' && editor && (message.event === E.document || message.event === E.documentFlush)) {
@@ -492,6 +511,12 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     } else if (message.kind === 'evt' && message.event === E.studio) {
       var heard = message.payload
       if (heard && C.studioEvents.indexOf(heard.event) >= 0) emit(heard.event, heard.payload)
+    } else if (message.kind === 'evt' && message.event === E.open && C.surface.point === 'panels') {
+      // Opened again with a new argument: it is the surface's from now on, then heard.
+      var opened = message.payload
+      if (!opened || !('args' in opened) || opened.args === undefined) return
+      surface = panelSurface(surface.workspaceId, opened.args)
+      emit('open', { args: surface.args })
     } else if (message.kind === 'evt' && message.event === E.push) {
       var push = message.payload
       if (push && typeof push.topic === 'string') emit('push', push.payload === undefined ? { topic: push.topic } : { topic: push.topic, payload: push.payload })

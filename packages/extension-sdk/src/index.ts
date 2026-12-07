@@ -1281,6 +1281,7 @@ export type {
   ExtensionMountCleanup,
   ExtensionMountContext,
   ExtensionMountStudio,
+  ExtensionPanelOpened,
   ExtensionSurface,
   ExtensionUiEntry,
 } from './frame.js'

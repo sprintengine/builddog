@@ -11,6 +11,7 @@ import {
   host,
   jsx,
   mount,
+  on,
   read,
   set,
   settings,
@@ -301,6 +302,48 @@ test('setup runs before the first render and its cleanup on unmount; visibility 
   assert.equal(view.tree()?.children[0], 'light hidden')
   await view.unmount()
   assert.deepEqual(log, ['setup', 'cleanup'])
+})
+
+test('a panel reads what it was opened with, and draws again when it is opened with another', async () => {
+  const heard: unknown[] = []
+  let args: Atom<unknown> | null = null
+  const view = await mountPanel(
+    {
+      setup(ctx: { args: Atom<unknown> }) {
+        args = ctx.args
+        const listening = on('open', (event) => heard.push(event))
+        return () => listening.dispose()
+      },
+      default: () =>
+        jsx('Text', { children: `card ${(read(args!) as { card?: string } | undefined)?.card ?? 'none'}` }),
+    },
+    { manifest, args: { card: 'c-7' } },
+  )
+  assert.equal(view.tree()?.children[0], 'card c-7')
+  await view.open({ card: 'c-8' })
+  await view.open({ card: 'c-8' })
+  assert.equal(view.tree()?.children[0], 'card c-8')
+  assert.deepEqual(heard, [{ args: { card: 'c-8' } }, { args: { card: 'c-8' } }])
+  await view.unmount()
+})
+
+test('a panel opened by the person has no argument, and the kit refuses one that openPanel would', async () => {
+  let args: Atom<unknown> | null = null
+  const view = await mountPanel(
+    {
+      setup(ctx: { args: Atom<unknown> }) {
+        args = ctx.args
+      },
+      default: () => jsx('Text', { children: String(read(args!)) }),
+    },
+    { manifest },
+  )
+  assert.equal(view.tree()?.children[0], 'undefined')
+  await view.unmount()
+  await assert.rejects(
+    mountPanel(() => jsx('Text', { children: 'x' }), { manifest, args: 'x'.repeat(9000) }),
+    /8192/u,
+  )
 })
 
 test('a press grants one gesture: openExternal works after it, not before', async () => {
