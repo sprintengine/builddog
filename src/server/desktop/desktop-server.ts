@@ -76,6 +76,7 @@ import {
   type ServerMirrorState,
 } from './server-methods'
 import { createServerModules } from '../extensions/server-modules'
+import { defaultUserModuleRoot } from '../../main/modules/user-module-registry'
 import { serveAgentWorktrees } from './agent-worktree-rpc'
 import { createDesktopWslServers } from '../wsl/desktop-wsl-servers'
 import { relayShellToolsets, sshRelayTarget } from '../wsl/wsl-tool-relay'
@@ -387,6 +388,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     platform,
     core,
     log,
+    // The desktop's extensions are in the person's BuildDog folder, where its
+    // windows and the extension SDK's tools put them.
+    moduleRoot: defaultUserModuleRoot,
     // The shell's canvas tools hold to the person's Canvas switch, which a window reports here.
     registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot),
     extensionOpener,

@@ -27,7 +27,6 @@ import { join } from 'node:path'
 import { createExtensionApprovalReader } from '../../main/modules/extension-approvals'
 import { createExtensionFrameGrant } from '../../main/modules/extension-frame-grant'
 import { editorSaveDecision } from './hooks/extension-hooks'
-import { defaultUserModuleRoot } from '../../main/modules/user-module-registry'
 import { watchUserModuleRoot } from '../../main/modules/user-module-watch'
 import type { ScheduledAgentsService } from '../../main/scheduled-agents/service'
 import { createStudioModuleHub, type StudioModules } from '../rpc/studio-modules'
@@ -71,6 +70,12 @@ export function createServerModules(deps: {
   platform: StudioPlatform
   core: StudioCore
   log: (message: string) => void
+  /**
+   * Where this server's installed extensions live: the desktop's in the
+   * person's BuildDog folder, and any other server's in its own data directory,
+   * so that two servers on one computer never list each other's extensions.
+   */
+  moduleRoot: () => string
   /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
   registryReported?: (snapshot: ModuleRegistrySnapshot) => void
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
@@ -78,7 +83,7 @@ export function createServerModules(deps: {
   /** Each extension's budget for its own `openPanel`. */
   panelOpenBudgets?: PanelOpenBudgets
 }): ServerModules {
-  const { platform, core } = deps
+  const { platform, core, moduleRoot } = deps
   const dataDir = platform.paths.dataDir()
   const readOverrides = (): Record<string, boolean> => {
     try {
@@ -115,7 +120,7 @@ export function createServerModules(deps: {
   let gateway: StudioGateway | null = null
   const approvals = createExtensionApprovalReader(dataDir)
   // The extensions on disk, discovered once per change (extension-discovery.ts).
-  const discovery = createExtensionDiscovery({ moduleRoot: defaultUserModuleRoot, dataDir })
+  const discovery = createExtensionDiscovery({ moduleRoot, dataDir })
   // Every worker extension's code runs in a process of its own.
   const { workers, bind: bindWorkers } = createExtensionWorkers({
     entryPath: resolveWorkerEntryPath(),
@@ -183,7 +188,7 @@ export function createServerModules(deps: {
     dataDir,
     // Uninstalled or killed: the terminals it opened close (extension-terminals.ts).
     removing: (moduleId) => core.extensionTerminals.closeAll(moduleId),
-    moduleRoot: defaultUserModuleRoot,
+    moduleRoot,
     applyEnablement,
     // Every client following `extension.changed` lists and loads them again,
     // and a worker whose approval is gone or changed stops.
@@ -284,6 +289,7 @@ export function createServerModules(deps: {
           getModulePermissions: (moduleId) =>
             modulePermissionsNow(byId.get(moduleId), load ? (id) => load!.kernel.extensionGrant(id) : null),
           platform,
+          moduleRoot,
           getTextGenerationSettings: () => core.textGenerationSettings.get(),
         },
       )
@@ -312,7 +318,7 @@ export function createServerModules(deps: {
                 openExtensionPanel({ lifecycle: () => lifecycle, opener: deps.extensionOpener ?? null }, order),
             }
           : {}),
-        frameFileExclusions: () => [dataDir, defaultUserModuleRoot()],
+        frameFileExclusions: () => [dataDir, moduleRoot()],
         // A save in a custom text editor meets the save hooks as one in Studio's text editor does.
         frameEditorSaveHooks: ({ invoker, ...event }) => editorSaveDecision(core.extensionHooks, event, invoker),
         frameOwnImage: (moduleId, path) =>
@@ -384,7 +390,7 @@ export function createServerModules(deps: {
       // A worker whose extension was removed from the folder (and its approval with it) stops.
       // What extensions hand agents follows the folder too: a server whose
       // files changed under its approval is retracted, not run until the next start.
-      stopWatchingModules ??= watchUserModuleRoot(defaultUserModuleRoot(), () => {
+      stopWatchingModules ??= watchUserModuleRoot(moduleRoot(), () => {
         discovery.invalidate()
         workers.reconcile()
         void lifecycle.reproject(discovery.current().modules)
