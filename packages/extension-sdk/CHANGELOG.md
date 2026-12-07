@@ -226,7 +226,8 @@ version)` seeds an older version's value. `sprintengine-extension test`
   `toggle`, `clear`, `openUrl`) may be called only inside an action. `and`
   and `or` take at most 64 values, a `formatDate` pattern is at most 64
   characters, and a `regex` pattern is written out and kept to a subset that
-  cannot run away.
+  cannot run away: literals, escapes, character classes, anchors and
+  quantifiers on one of these, with no groups and no `|`.
 - The types gain `CommonProps` and the shapes of the data form
   (`SurfaceComponent`, `SurfaceTemplate`, `SurfaceAction` and the rest). The
   worker's side of the data form is not built yet.

@@ -964,12 +964,18 @@ test('a regex check takes only patterns whose matching cannot run away, and caps
     '(?<!a)b',
     'a*a*a*b',
     'x'.repeat(257),
+    // Alternation without any quantifier still backtracks exponentially: 42 of these in a row ran past a minute.
+    '(a|aa)'.repeat(42),
+    '((a|aa)(a|aa))'.repeat(20),
+    '(?:a|aa)b',
+    'ab|cd',
+    '(?:ab)+',
   ]) {
     const result = check(pattern)
     assert.ok(!result.ok && /A regex check of component "root" is refused/u.test(result.error), pattern)
   }
   assert.equal(check({ '@path': '/p' }).ok, false, 'a pattern is written out')
-  for (const pattern of ['[A-Z]{2}-\\d{4}', '\\S+@\\S+', '(?:ab|cd)', '(?:ab)+', '.*done.*'])
+  for (const pattern of ['[A-Z]{2}-\\d{4}', '\\S+@\\S+', '^[a-z]+$', '\\p{L}{1,32}', '.*done.*', '[(|)]+'])
     assert.ok(check(pattern).ok, pattern)
   assert.ok(check('[a-z]+').ok)
   assert.ok(reader.apply(data('/v', 'abc')).ok)
@@ -984,4 +990,99 @@ test('only the basic catalogue’s translator may key a template by position', (
     components({ id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: '@index' } }),
   )
   assert.ok(!result.ok && /keys its items by position/u.test(result.error))
+})
+
+test('every path in a message is at most 1,024 characters and 32 segments', () => {
+  const { reader } = open(
+    create({ items: new Array(10_000).fill(null) }),
+    components({ id: 'root', component: 'Text', text: 'Kept' }),
+  )
+  const long = '/a'.repeat(75_000)
+  const deep = '/a'.repeat(33)
+  for (const component of [
+    { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: long } },
+    { id: 'root', component: 'Stack', children: { componentId: 'row', path: deep, key: 'id' } },
+    { id: 'root', component: 'Text', text: { '@path': deep } },
+    {
+      id: 'root',
+      component: 'Button',
+      text: 'Go',
+      onPress: { functionCall: { '@call': 'clear', args: { path: `/${'x'.repeat(1025)}` } } },
+    },
+  ]) {
+    const result = reader.apply(components(component))
+    assert.ok(
+      !result.ok && /at most 1024 characters and 32 segments/u.test(result.error),
+      JSON.stringify(component).slice(0, 80),
+    )
+  }
+  assert.ok(!reader.apply(data(deep, 1)).ok)
+  assert.deepEqual(texts(tree(reader)), ['Kept'])
+})
+
+test('a template reads its key path once, and charges each item by the path’s segments', () => {
+  const key = Array.from({ length: 32 }, (_, index) => `k${index}`).join('/')
+  const nested = (value: unknown) =>
+    key
+      .split('/')
+      .reverse()
+      .reduce<unknown>((inner, segment) => ({ [segment]: inner }), value)
+  const lanes = Array.from({ length: 40 }, (_, index) => `l${index}`)
+  const { reader } = open(
+    // Each item has the whole path, ending in null, so it is read to the end and then left out.
+    create({ items: Array.from({ length: 1000 }, () => nested(null)) }),
+    components(
+      { id: 'root', component: 'Stack', children: lanes },
+      ...lanes.map((id) => ({ id, component: 'Stack', children: { componentId: 'row', path: '/items', key } })),
+      { id: 'row', component: 'Separator', visible: false },
+    ),
+  )
+  // 40 lists of 1,000 items whose key is 32 segments deep: 1.3 million steps, past the budget.
+  const view = reader.view()
+  assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error))
+})
+
+test('the number and plural formats reuse their formatters', () => {
+  const OriginalNumber = Intl.NumberFormat
+  const OriginalPlural = Intl.PluralRules
+  let made = 0
+  const counting = <T extends new (...args: never[]) => object>(Original: T): T => {
+    const wrapped = function (...args: ConstructorParameters<T>) {
+      made += 1
+      return new Original(...args)
+    } as unknown as T
+    Object.assign(wrapped, Original)
+    return wrapped
+  }
+  Intl.NumberFormat = counting(OriginalNumber)
+  ;(Intl as { PluralRules: typeof Intl.PluralRules }).PluralRules = counting(OriginalPlural)
+  try {
+    const reader = createSurfaceReader({ send: () => {}, locale: 'en-US' })
+    assert.ok(
+      reader.apply([
+        create({ items: Array.from({ length: 50 }, (_, index) => ({ id: `i${index}`, n: index })) }),
+        components(
+          { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: 'id' } },
+          { id: 'row', component: 'Row', children: ['number', 'money', 'plural'] },
+          { id: 'number', component: 'Text', text: { '@call': 'formatNumber', args: { value: { '@path': 'n' } } } },
+          {
+            id: 'money',
+            component: 'Text',
+            text: { '@call': 'formatCurrency', args: { value: { '@path': 'n' }, currency: 'EUR' } },
+          },
+          {
+            id: 'plural',
+            component: 'Text',
+            text: { '@call': 'pluralize', args: { value: { '@path': 'n' }, one: 'one', other: 'many' } },
+          },
+        ),
+      ]).ok,
+    )
+    const drawn = tree(reader)
+    assert.deepEqual(texts(drawn.children[1] as ComponentNode), ['1', '€1.00', 'one'])
+    assert.ok(made <= 3, `made ${made} formatters`)
+  } finally {
+    Intl.NumberFormat = OriginalNumber
+    ;(Intl as { PluralRules: typeof Intl.PluralRules }).PluralRules = OriginalPlural
+  }
 })
