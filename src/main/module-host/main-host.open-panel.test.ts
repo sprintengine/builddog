@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import { PANEL_OPEN_ARGS_MAX_BYTES, PANEL_OPEN_RATE_LIMIT } from '../../../packages/extension-sdk/src/panels'
+import {
+  createPanelOpenBudgets,
+  PANEL_OPEN_ARGS_MAX_BYTES,
+  PANEL_OPEN_RATE_LIMIT,
+  type PanelOpenBudgets,
+} from '../../../packages/extension-sdk/src/panels'
 import { studioGrantPrincipal } from '../../../packages/studio-protocol/src/permissions'
 import type { CapabilityManifest } from '../../shared/modules/manifest'
 import { ownerInvoker, runAsInvoker, type ExtensionInvoker } from './extension-invocation'
@@ -21,7 +26,14 @@ const notes: CapabilityManifest = {
   permissions: [],
 }
 
-function setup(options: { answer?: ExtensionPanelOpenAnswer; wired?: boolean; approved?: () => boolean } = {}) {
+function setup(
+  options: {
+    answer?: ExtensionPanelOpenAnswer
+    wired?: boolean
+    approved?: () => boolean
+    budgets?: (now: () => number) => PanelOpenBudgets
+  } = {},
+) {
   let clock = 0
   const orders: ExtensionPanelOpenOrder[] = []
   const kernel = createMainKernel({
@@ -29,6 +41,7 @@ function setup(options: { answer?: ExtensionPanelOpenAnswer; wired?: boolean; ap
     resolveModuleManifest: (id) => (id === notes.id ? notes : undefined),
     isModulePresent: (id) => id === notes.id,
     resolveExtensionGrant: () => (options.approved?.() === false ? null : []),
+    ...(options.budgets ? { panelOpenBudgets: options.budgets(() => clock) } : {}),
     ...(options.wired === false
       ? {}
       : {
@@ -115,6 +128,20 @@ test('only an agent’s tool call or a window’s call may bring the panel to th
     orders.map((order) => order.background ?? false),
     [false, false, true],
   )
+})
+
+test('an open is spent before its argument is looked into, from a budget the host may share', async () => {
+  let shared: PanelOpenBudgets | null = null
+  const { host, orders } = setup({ budgets: (now) => (shared = createPanelOpenBudgets(now)) })
+  // The app's extension.open spent one of this extension's opens.
+  assert.equal(shared!.take('local.notes').ok, true)
+  for (let index = 1; index < PANEL_OPEN_RATE_LIMIT.burst; index += 1)
+    await assert.rejects(
+      host.openPanel({ args: 'x'.repeat(PANEL_OPEN_ARGS_MAX_BYTES) }),
+      (error: Error & { code?: string }) => error.code === 'invalid_params',
+    )
+  await assert.rejects(host.openPanel({ args: 1 }), (error: Error & { code?: string }) => error.code === 'rate_limited')
+  assert.equal(orders.length, 0)
 })
 
 test('a refusal from the windows’ side is thrown with its code', async () => {

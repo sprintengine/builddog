@@ -8,7 +8,9 @@ import { test } from 'vitest'
 
 import {
   createPanelOpenBudget,
+  createPanelOpenBudgets,
   PANEL_OPEN_ARGS_MAX_BYTES,
+  PANEL_OPEN_ARGS_MAX_DEPTH,
   PANEL_OPEN_RATE_LIMIT,
   panelOpenArgsProblem,
   readPanelOpenRequest,
@@ -36,6 +38,25 @@ test('an argument is JSON of at most 8 KiB, counted in UTF-8 bytes', () => {
   assert.notEqual(panelOpenArgsProblem('€'.repeat(3000)), null)
   assert.match(panelOpenArgsProblem({ at: new Map() }) ?? '', /args\.at is a Map/u)
   assert.match(panelOpenArgsProblem(Number.NaN) ?? '', /NaN/u)
+})
+
+test('the size is measured first, then the depth, and only then whether it is JSON through and through', () => {
+  // Thousands of NaN read as null in JSON text: too large, before any one of them is looked at.
+  assert.match(panelOpenArgsProblem(Array.from({ length: 5000 }, () => Number.NaN)) ?? '', /bytes as JSON/u)
+  let nested: unknown = 1
+  for (let level = 0; level < PANEL_OPEN_ARGS_MAX_DEPTH; level += 1) nested = [nested]
+  assert.equal(panelOpenArgsProblem(nested), null)
+  assert.match(panelOpenArgsProblem([nested]) ?? '', /nests deeper than 32/u)
+  const loop: Record<string, unknown> = {}
+  loop.self = loop
+  assert.match(panelOpenArgsProblem(loop) ?? '', /not JSON/u)
+})
+
+test('one budget for each extension, whichever way its panels are opened', () => {
+  const budgets = createPanelOpenBudgets(() => 0)
+  for (let index = 0; index < PANEL_OPEN_RATE_LIMIT.burst; index += 1) assert.equal(budgets.take('acme.notes').ok, true)
+  assert.equal(budgets.take('acme.notes').ok, false)
+  assert.equal(budgets.take('acme.other').ok, true)
 })
 
 test('the budget is a burst, then one more each refill, and a full budget saves nothing up', () => {

@@ -41,11 +41,12 @@ import { watchReplacementCall, withReplacementCall } from '../modules/extension-
 import { extensionCommandRuns } from '../../server/extensions/events/command-runs'
 import { EXTENSION_COMMAND_ACTIONS } from '../../../packages/extension-sdk/src/extension-manifest'
 import {
-  createPanelOpenBudget,
-  readPanelOpenRequest,
+  createPanelOpenBudgets,
+  panelOpenArgsProblem,
+  readPanelOpenShape,
   type ExtensionPanelOpenRequest,
   type ExtensionPanelOpenResult,
-  type PanelOpenBudget,
+  type PanelOpenBudgets,
 } from '../../../packages/extension-sdk/src/panels'
 import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
@@ -69,18 +70,9 @@ import {
 } from './extension-host-gate'
 import { copy } from '../../shared/copy'
 
-/**
- * An `openPanel` request as a worker sent it, checked (`readPanelOpenRequest`),
- * with the module's id stamped on it: the module never names whose panel it
- * opens. Throws `invalid_params` for anything else.
- */
-function readPanelOpenOrder(moduleId: string, request: unknown): ExtensionPanelOpenOrder {
-  const read = readPanelOpenRequest(request)
-  if (!read.ok)
-    throw Object.assign(new Error(copy.modules.mainHost.openPanelRefused(moduleId, read.message)), {
-      code: 'invalid_params',
-    })
-  return { moduleId, ...read.request }
+/** An `openPanel` refused as `invalid_params`, naming the extension and why. */
+function invalidPanelOpen(moduleId: string, why: string): Error {
+  return Object.assign(new Error(copy.modules.mainHost.openPanelRefused(moduleId, why)), { code: 'invalid_params' })
 }
 
 /** One of Studio's actions an extension may name: a command's `action`, or one it `replaces` (a subset). */
@@ -619,6 +611,11 @@ export type MainKernelOptions = {
    * was revealed and `supports('open-panel')` answers false.
    */
   openExtensionPanel?: (request: ExtensionPanelOpenOrder) => Promise<ExtensionPanelOpenAnswer>
+  /**
+   * Each extension's budget of panel opens, when the host shares one with
+   * the app's `extension.open`. Absent, the kernel keeps its own.
+   */
+  panelOpenBudgets?: PanelOpenBudgets
 }
 
 /** One `openPanel`, with the module that asked stamped on it. */
@@ -721,8 +718,9 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   const floodStateByModule = new Map<string, ModuleNotificationFloodState>()
   let started = false
   let workers: KernelWorkerPort | null = null
-  // Each module's budget of `openPanel`s (PANEL_OPEN_RATE_LIMIT), kept across its reloads.
-  const panelOpenBudgets = new Map<string, PanelOpenBudget>()
+  // Each module's budget of panel opens (PANEL_OPEN_RATE_LIMIT), kept across its reloads, and shared
+  // with the app's `extension.open` when the host wires one budget for both.
+  const panelOpenBudgets = options.panelOpenBudgets ?? createPanelOpenBudgets(now)
 
   function registerMethods(moduleId: string, batch: ModuleMethodRegistrations): void {
     if (batch === null || typeof batch !== 'object' || Array.isArray(batch)) {
@@ -1536,28 +1534,33 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           )
       },
       async openPanel(request) {
-        const read = readPanelOpenOrder(moduleId, request)
+        // The module's own id is stamped on it: the request never names whose panel it opens.
+        const shape = readPanelOpenShape(request)
+        if (!shape.ok) throw invalidPanelOpen(moduleId, shape.message)
         // An agent's tool call opens the panel in the agent's own workspace, and in no other.
         const invoker = currentInvoker()
         const bound = invoker.workspaceId
-        if (bound && read.workspaceId && read.workspaceId !== bound)
+        if (bound && shape.request.workspaceId && shape.request.workspaceId !== bound)
           throw Object.assign(new Error(copy.modules.mainHost.openPanelOtherWorkspace(moduleId)), { code: 'forbidden' })
-        // Only an agent's tool call, or a call from one of the person's windows,
-        // may bring the panel to the front; the extension's own work opens it behind.
-        const foreground = invoker.fromToolCall === true || invoker.connectionId !== undefined
-        const order: ExtensionPanelOpenOrder = {
-          ...read,
-          ...(bound ? { workspaceId: bound } : {}),
-          ...(foreground ? {} : { background: true as const }),
-        }
-        const budget = panelOpenBudgets.get(moduleId) ?? createPanelOpenBudget(now)
-        panelOpenBudgets.set(moduleId, budget)
-        const spent = budget.take()
+        // Spent before the argument is looked into, so a flood of large ones costs little.
+        const spent = panelOpenBudgets.take(moduleId)
         if (!spent.ok)
           throw Object.assign(
             new Error(copy.modules.mainHost.openedPanelsTooOften(moduleId, Math.ceil(spent.retryAfterMs / 1000))),
             { code: 'rate_limited', retryAfterMs: spent.retryAfterMs },
           )
+        const problem = shape.args === undefined ? null : panelOpenArgsProblem(shape.args)
+        if (problem) throw invalidPanelOpen(moduleId, problem)
+        // Only an agent's tool call, or a call from one of the person's windows,
+        // may bring the panel to the front; the extension's own work opens it behind.
+        const foreground = invoker.fromToolCall === true || invoker.connectionId !== undefined
+        const order: ExtensionPanelOpenOrder = {
+          moduleId,
+          ...shape.request,
+          ...(bound ? { workspaceId: bound } : {}),
+          ...(shape.args !== undefined ? { args: shape.args as JsonValue } : {}),
+          ...(foreground ? {} : { background: true as const }),
+        }
         if (!options.openExtensionPanel) return { revealed: false }
         const answer = await options.openExtensionPanel(order)
         if (!answer.ok) throw Object.assign(new Error(answer.message), { code: answer.code })

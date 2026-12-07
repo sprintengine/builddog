@@ -309,9 +309,10 @@ handler: async (args, context) => {
 - One tab shows each panel. Opening a panel that is already open hands the
   open panel the new argument (`on('open')` in a frame and in a components
   panel), and does not open a second tab.
-- `args` is JSON of at most 8 KiB (`PANEL_OPEN_ARGS_MAX_BYTES`): pass an id
-  and let the panel read the rest. A larger one, or one that is not JSON, is
-  refused with `invalid_params`. Each open hands the argument over once. A
+- `args` is JSON of at most 8 KiB (`PANEL_OPEN_ARGS_MAX_BYTES`), nested at
+  most 32 levels deep (`PANEL_OPEN_ARGS_MAX_DEPTH`): pass an id and let the
+  panel read the rest. A larger one, a deeper one, or one that is not JSON,
+  is refused with `invalid_params`. Each open hands the argument over once. A
   panel that is drawn again later, for example after a save in a development
   folder, and a tab that is restored when BuildDog starts again, open with
   none. An open without an argument hands over nothing.
@@ -320,8 +321,10 @@ handler: async (args, context) => {
   from your own worker: show what it names, and never act on it, by writing,
   sending or deleting anything, without the person.
 - Each extension opens a burst of 4 panels, then one more every 10 seconds
-  (`PANEL_OPEN_RATE_LIMIT`). Past that, the call is refused with
-  `rate_limited`, and the error's `retryAfterMs` says when to try again.
+  (`PANEL_OPEN_RATE_LIMIT`). An agent's `extension.open` of one of your
+  panels spends from the same budget. Past that, the call is refused with
+  `rate_limited`, and the error's `retryAfterMs` says when to try again. A
+  refused argument still spends an open.
 - It needs no permission of its own. Your extension must be switched on and
   approved, and whoever set the call off (an agent, a person or a paired
   device) must be able to read your extension's surfaces.

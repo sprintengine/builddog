@@ -177,6 +177,8 @@ export function loadMainModules(options: {
   onKernel?: (kernel: MainKernel) => void
   /** Shows one of an extension's panels in a window: see `MainKernelOptions.openExtensionPanel`. */
   openExtensionPanel?: MainKernelOptions['openExtensionPanel']
+  /** Each extension's budget of panel opens, shared with `extension.open`: see `MainKernelOptions.panelOpenBudgets`. */
+  panelOpenBudgets?: MainKernelOptions['panelOpenBudgets']
 }): LoadMainModulesResult {
   const { overrides = {}, provideServices, ineligible, launchErrors = [] } = options
   // Changed in place by `replaceModules`.
@@ -208,6 +210,7 @@ export function loadMainModules(options: {
     ...(options.frameOwnImage ? { frameOwnImage: options.frameOwnImage } : {}),
     ...(options.resolveFrameGrant ? { resolveFrameGrant: options.resolveFrameGrant } : {}),
     ...(options.openExtensionPanel ? { openExtensionPanel: options.openExtensionPanel } : {}),
+    ...(options.panelOpenBudgets ? { panelOpenBudgets: options.panelOpenBudgets } : {}),
     resolveExtensionGrant: (moduleId) => {
       // Without the loader's record (tests), an extension holds what its manifest asks.
       if (!options.extensionApprovals) return byId.get(moduleId)?.manifest.permissions ?? []

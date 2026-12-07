@@ -2,7 +2,11 @@ import { isAbsolute } from 'node:path'
 
 import { customEditorMatchRank, fileNameOf } from '../../../packages/extension-sdk/src/custom-editors'
 import { readExtensionInstallSource } from '../../../packages/extension-sdk/src/install-source'
-import { panelOpenArgsProblem } from '../../../packages/extension-sdk/src/panels'
+import {
+  createPanelOpenBudgets,
+  panelOpenArgsProblem,
+  type PanelOpenBudgets,
+} from '../../../packages/extension-sdk/src/panels'
 import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import type { ExtensionOpener } from '../../shared/extension-open'
 import { openableExtension, panelToOpen } from '../modules/extension-panel-open'
@@ -40,6 +44,8 @@ export type ExtensionInstallToolsDeps = {
   backend: () => Pick<ExtensionDevBackend, 'lifecycle'> | null
   /** A window of this machine shows what `extension.open` names; absent, there is none. */
   openInWindow?: ExtensionOpener
+  /** Each extension's budget of panel opens, shared with its own `openPanel`. Absent, the tools keep their own. */
+  panelOpenBudgets?: PanelOpenBudgets
 }
 
 function refused(code: string, message: string, data?: Record<string, unknown>): McpToolResult {
@@ -75,6 +81,7 @@ const NOTHING_APPROVES =
   "Nothing over this connection approves an extension: the person approves it in BuildDog's window."
 
 export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): McpToolRegistration[] {
+  const panelOpenBudgets = deps.panelOpenBudgets ?? createPanelOpenBudgets()
   return [
     {
       name: 'extension.install',
@@ -250,11 +257,8 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         if (file && !isAbsolute(file))
           return toolError('invalid_arguments', '"editor" is the file, as an absolute path on this machine.')
         const panelArgs = args.args
-        if (panelArgs !== undefined) {
-          if (file) return toolError('invalid_arguments', '"args" is handed to a panel; a custom editor takes none.')
-          const problem = panelOpenArgsProblem(panelArgs)
-          if (problem) return toolError('invalid_arguments', `${problem}.`)
-        }
+        if (panelArgs !== undefined && file)
+          return toolError('invalid_arguments', '"args" is handed to a panel; a custom editor takes none.')
         // The agent's own workspace: an open lands where the agent works.
         const bound = context?.metadata.workspaceId
         const named = stringArg(args, 'workspaceId', 200)
@@ -278,6 +282,18 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         } else {
           const found = panelToOpen(moduleId, contributes.panels, panelId ?? undefined)
           if (!found.ok) return toolError(found.code, found.message)
+          // The extension's own budget of opens, spent before the argument is looked into.
+          const spent = panelOpenBudgets.take(moduleId)
+          if (!spent.ok)
+            return refused(
+              'rate_limited',
+              `${moduleId}'s panels were opened too often. Try again in ${Math.ceil(spent.retryAfterMs / 1000)} s.`,
+              { retryAfterMs: spent.retryAfterMs },
+            )
+          if (panelArgs !== undefined) {
+            const problem = panelOpenArgsProblem(panelArgs)
+            if (problem) return toolError('invalid_arguments', `${problem}.`)
+          }
           request = {
             moduleId,
             panel: found.panel.id,

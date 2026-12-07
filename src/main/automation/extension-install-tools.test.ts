@@ -1,3 +1,8 @@
+import {
+  createPanelOpenBudgets,
+  PANEL_OPEN_RATE_LIMIT,
+  type PanelOpenBudgets,
+} from '../../../packages/extension-sdk/src/panels'
 import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
@@ -48,6 +53,7 @@ function tools(
     module?: Record<string, unknown>
     enabled?: boolean
     open?: (request: ExtensionOpenRequest) => Promise<ExtensionOpenOutcome>
+    panelOpenBudgets?: PanelOpenBudgets
   } = {},
 ) {
   const seen: Seen = {
@@ -98,6 +104,7 @@ function tools(
       seen.opened.push(request)
       return open(request)
     },
+    ...(options.panelOpenBudgets ? { panelOpenBudgets: options.panelOpenBudgets } : {}),
   })
   return { seen, tool: (name: string) => registrations.find((tool) => tool.name === name)! }
 }
@@ -330,4 +337,31 @@ test('no window showing the agent’s workspace is not a failure: it was not rev
   // A window that shows the workspace but lacks the panel is still an error.
   const missing = tools({ open: async () => ({ ok: false, code: 'not_found', message: 'not loaded here' }) })
   assert.equal(codeOf(await missing.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)), 'not_found')
+})
+
+test('a panel opened by extension.open spends from the extension’s one budget of opens, before its argument is looked into', async () => {
+  let clock = 0
+  const budgets = createPanelOpenBudgets(() => clock)
+  // The extension's own openPanel spent one already.
+  assert.equal(budgets.take('acme.notes').ok, true)
+  const { tool, seen } = tools({ panelOpenBudgets: budgets })
+  const open = tool('extension.open')
+  // An argument too large is refused, and still costs an open.
+  assert.equal(
+    codeOf(await open.handler({ moduleId: 'acme.notes', args: 'x'.repeat(9000) }, agent)),
+    'invalid_arguments',
+  )
+  for (let index = 2; index < PANEL_OPEN_RATE_LIMIT.burst; index += 1)
+    assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, agent)).isError, true)
+  const limited = await open.handler({ moduleId: 'acme.notes' }, agent)
+  assert.equal(codeOf(limited), 'rate_limited')
+  // A file in its custom editor is not a panel, and spends nothing.
+  assert.notEqual(
+    (await open.handler({ moduleId: 'acme.notes', editor: '/Users/dev/plan.board' }, agent)).isError,
+    true,
+  )
+  assert.equal(budgets.take('acme.notes').ok, false)
+  clock += PANEL_OPEN_RATE_LIMIT.refillMs
+  assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, agent)).isError, true)
+  assert.equal(seen.opened.filter((request) => request.panel).length, PANEL_OPEN_RATE_LIMIT.burst - 1)
 })

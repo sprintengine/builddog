@@ -56,34 +56,60 @@ export type ExtensionPanelOpenResult = {
   revealed: boolean
 }
 
-/** The size of `value` as JSON text, in UTF-8 bytes. */
-function jsonBytes(value: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(value)).length
+/** How deeply an argument may nest its arrays and objects. */
+export const PANEL_OPEN_ARGS_MAX_DEPTH = 32
+
+/** The size of `text` in UTF-8 bytes. */
+function utf8Bytes(text: string): number {
+  return new TextEncoder().encode(text).length
+}
+
+/** Whether `value` nests arrays or objects deeper than `max`, found without walking past it. */
+function nestsDeeperThan(value: unknown, max: number): boolean {
+  const stack: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }]
+  while (stack.length > 0) {
+    const { value: next, depth } = stack.pop()!
+    if (next === null || typeof next !== 'object') continue
+    if (depth >= max) return true
+    for (const member of Object.values(next)) stack.push({ value: member, depth: depth + 1 })
+  }
+  return false
 }
 
 /**
- * Null when `args` may be handed to a panel, or why not: it is not JSON
- * through and through, or it takes up more than `PANEL_OPEN_ARGS_MAX_BYTES`.
+ * Null when `args` may be handed to a panel, or why not. The cheap checks
+ * come first: its size as JSON text (at most `PANEL_OPEN_ARGS_MAX_BYTES`),
+ * then how deeply it nests (at most `PANEL_OPEN_ARGS_MAX_DEPTH`), and only
+ * then whether it is JSON through and through.
  */
 export function panelOpenArgsProblem(args: unknown): string | null {
-  const problem = jsonValueProblem(args, 'args')
-  if (problem) return problem
-  const size = jsonBytes(args)
-  return size > PANEL_OPEN_ARGS_MAX_BYTES
-    ? `args takes ${size} bytes as JSON, and a panel is handed at most ${PANEL_OPEN_ARGS_MAX_BYTES}: pass an id and let the panel read the rest`
-    : null
+  let text: string | undefined
+  try {
+    text = JSON.stringify(args)
+  } catch {
+    return 'args is not JSON: it refers back to itself, holds a bigint, or nests too deeply'
+  }
+  if (text === undefined) return 'args is not JSON'
+  const size = utf8Bytes(text)
+  if (size > PANEL_OPEN_ARGS_MAX_BYTES)
+    return `args takes ${size} bytes as JSON, and a panel is handed at most ${PANEL_OPEN_ARGS_MAX_BYTES}: pass an id and let the panel read the rest`
+  if (nestsDeeperThan(args, PANEL_OPEN_ARGS_MAX_DEPTH))
+    return `args nests deeper than ${PANEL_OPEN_ARGS_MAX_DEPTH} levels: pass an id and let the panel read the rest`
+  return jsonValueProblem(args, 'args')
 }
 
 /**
- * `request` as `openPanel` reads it, or why it is refused: an object of at
- * most `panel` and `workspaceId` (each a non-empty string of at most 200
- * characters) and `args` (`panelOpenArgsProblem`). Left out, it is `{}`.
+ * `request` read for everything but its argument, which is handed back
+ * unchecked, so that the host can spend from the budget before it looks
+ * into the argument (`panelOpenArgsProblem`). Refused: anything but an object
+ * of at most `panel` and `workspaceId` (each a non-empty string of at most 200
+ * characters) and `args`. Left out, it is `{}`.
  */
-export function readPanelOpenRequest(
+export function readPanelOpenShape(
   request: unknown,
-): { ok: true; request: ExtensionPanelOpenRequest } | { ok: false; message: string } {
+): { ok: true; request: Omit<ExtensionPanelOpenRequest, 'args'>; args: unknown } | { ok: false; message: string } {
   const refuse = (message: string) => ({ ok: false as const, message })
-  if (request === undefined || request === null) return { ok: true, request: {} }
+  if (request === undefined || request === null) return { ok: true, request: {}, args: undefined }
   if (typeof request !== 'object' || Array.isArray(request)) return refuse('it takes { panel?, workspaceId?, args? }')
   const { panel, workspaceId, args, ...rest } = request as Record<string, unknown>
   const unknown = Object.keys(rest)[0]
@@ -95,18 +121,26 @@ export function readPanelOpenRequest(
     if (value !== undefined && (typeof value !== 'string' || value.length === 0 || value.length > 200))
       return refuse(`"${field}" is a non-empty string of at most 200 characters`)
   }
-  if (args !== undefined) {
-    const problem = panelOpenArgsProblem(args)
-    if (problem) return refuse(problem)
-  }
   return {
     ok: true,
     request: {
       ...(typeof panel === 'string' ? { panel } : {}),
       ...(typeof workspaceId === 'string' ? { workspaceId } : {}),
-      ...(args !== undefined ? { args: args as JsonValue } : {}),
     },
+    args,
   }
+}
+
+/** `request` as `openPanel` reads it, its argument included, or why it is refused. */
+export function readPanelOpenRequest(
+  request: unknown,
+): { ok: true; request: ExtensionPanelOpenRequest } | { ok: false; message: string } {
+  const shape = readPanelOpenShape(request)
+  if (!shape.ok) return shape
+  if (shape.args === undefined) return { ok: true, request: shape.request }
+  const problem = panelOpenArgsProblem(shape.args)
+  if (problem) return { ok: false, message: problem }
+  return { ok: true, request: { ...shape.request, args: shape.args as JsonValue } }
 }
 
 /** A budget of opens for one extension: a burst, then one more every `refillMs`. */
@@ -140,6 +174,23 @@ export function createPanelOpenBudget(
         return { ok: true }
       }
       return { ok: false, retryAfterMs: Math.max(1, checkedAt + limit.refillMs - at) }
+    },
+  }
+}
+
+/** One budget of opens for each extension, shared by every way of opening its panels. */
+export type PanelOpenBudgets = {
+  /** Spend one of `moduleId`'s opens; when none is left, how long until one is. */
+  take(moduleId: string): { ok: true } | { ok: false; retryAfterMs: number }
+}
+
+export function createPanelOpenBudgets(now: () => number = Date.now): PanelOpenBudgets {
+  const budgets = new Map<string, PanelOpenBudget>()
+  return {
+    take(moduleId) {
+      let budget = budgets.get(moduleId)
+      if (!budget) budgets.set(moduleId, (budget = createPanelOpenBudget(now)))
+      return budget.take()
     },
   }
 }

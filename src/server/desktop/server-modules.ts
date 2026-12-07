@@ -8,6 +8,7 @@ import { AGENT_RUNTIME_MANIFEST, createAgentRuntimeModule } from '../../main/mod
 import { modulePermissionsNow } from './module-permissions-now'
 import { createModuleLifecycle, liveModuleIds } from '../../main/modules/module-lifecycle'
 import { openExtensionPanel } from '../../main/modules/extension-panel-open'
+import type { PanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import type { ExtensionOpener } from '../../shared/extension-open'
 import { readSurfaceImage } from '../../main/modules/extension-surface-entries'
 import { bundledRegistryIds } from '../../main/plugin-registry-instance'
@@ -74,6 +75,8 @@ export function createServerModules(deps: {
   registryReported?: (snapshot: ModuleRegistrySnapshot) => void
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
   extensionOpener?: ExtensionOpener
+  /** Each extension's budget of panel opens, shared by `openPanel` and the app's `extension.open`. */
+  panelOpenBudgets?: PanelOpenBudgets
 }): ServerModules {
   const { platform, core } = deps
   const dataDir = platform.paths.dataDir()
@@ -305,6 +308,7 @@ export function createServerModules(deps: {
         }),
         onKernel: bindWorkers,
         // An extension's own `openPanel`, checked as `extension.open` is and shown by the shell's windows.
+        ...(deps.panelOpenBudgets ? { panelOpenBudgets: deps.panelOpenBudgets } : {}),
         ...(deps.extensionOpener
           ? {
               openExtensionPanel: (order) =>

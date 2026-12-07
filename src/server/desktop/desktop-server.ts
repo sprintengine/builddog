@@ -1,3 +1,4 @@
+import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import { homedir } from 'node:os'
 import { machineSchedulesOf, withDefinedMachineSchedules } from '../../shared/machine-schedules'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
@@ -380,6 +381,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // `extension.open`'s window half, and an extension's `openPanel`'s: the
   // windows are the shell's, asked over the control channel (extension-open-bridge.ts).
   const extensionOpener = shellExtensionOpenOverControl(rpc)
+  // One budget of panel opens for each extension, whichever way its panels are opened.
+  const panelOpenBudgets = createPanelOpenBudgets()
   const modules = createServerModules({
     platform,
     core,
@@ -387,6 +390,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // The shell's canvas tools hold to the person's Canvas switch, which a window reports here.
     registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot),
     extensionOpener,
+    panelOpenBudgets,
   })
   gateway = createStudioGateway(core, {
     // A chat's address is routed by the shell's environment registry, asked
@@ -472,7 +476,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       ...createExtensionDevTools({ backend: () => modules.devBackend() }),
       // Installing, updating and opening from outside the window; a panel or
       // an editor is shown by the shell's window, asked over the control channel.
-      ...createExtensionInstallTools({ backend: () => modules.devBackend(), openInWindow: extensionOpener }),
+      ...createExtensionInstallTools({
+        backend: () => modules.devBackend(),
+        openInWindow: extensionOpener,
+        panelOpenBudgets,
+      }),
       ...createPluginTools({
         listSources: () => core.agents.skills.skills.listSources(),
         getScan: (input) => core.agents.skills.skills.getScan(input),
