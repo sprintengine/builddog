@@ -6,7 +6,6 @@ type AppearanceIpcRenderer = {
   invoke(channel: 'appearance:set-color-scheme', scheme: ColorScheme): Promise<void>
   invoke(channel: 'appearance:set-window-material', material: WindowMaterial, canvasColor?: string): Promise<void>
   invoke(channel: 'app:set-background-mode', enabled: boolean): Promise<void>
-  invoke(channel: 'app:set-telemetry-enabled', enabled: boolean): Promise<void>
   invoke(channel: 'app:get-quit-confirmation'): Promise<boolean>
   invoke(channel: 'app:set-quit-confirmation', enabled: boolean): Promise<boolean>
   invoke(channel: 'app:get-agent-browser-tools'): Promise<boolean>
@@ -28,9 +27,6 @@ function createAppearanceApi(renderer: AppearanceIpcRenderer) {
     // renderer owns the preference, main keeps a copy it can read with no
     // window open.
     setBackgroundMode: (enabled: boolean): Promise<void> => renderer.invoke('app:set-background-mode', enabled),
-    // Third rider on the same contract: the renderer owns the usage-data
-    // choice, main holds the copy it consults with no window open.
-    setTelemetryEnabled: (enabled: boolean): Promise<void> => renderer.invoke('app:set-telemetry-enabled', enabled),
     // The other way round: main owns "Ask before quitting", because the quit
     // dialog's "Don't ask again" writes it, so Settings reads it back from main.
     getQuitConfirmation: (): Promise<boolean> => renderer.invoke('app:get-quit-confirmation'),
@@ -54,7 +50,6 @@ function createAppearanceApi(renderer: AppearanceIpcRenderer) {
     | 'setColorScheme'
     | 'setWindowMaterial'
     | 'setBackgroundMode'
-    | 'setTelemetryEnabled'
     | 'getQuitConfirmation'
     | 'setQuitConfirmation'
     | 'getAgentNotifications'

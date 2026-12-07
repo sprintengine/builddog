@@ -135,7 +135,6 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'app:set-background-mode': PREFERENCE('invoke'),
   'app:set-keep-awake': PREFERENCE('invoke'),
   'app:set-quit-confirmation': PREFERENCE('invoke'),
-  'app:set-telemetry-enabled': PREFERENCE('invoke'),
   'app:boot-complete': BOOT('send'),
   'app:build-stamp': BOOT('send'),
   'app:startup-mark': BOOT('send'),

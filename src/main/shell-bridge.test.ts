@@ -6,13 +6,7 @@ import { createControlRpc, type ControlRpc } from '../server/bootstrap/control-r
 import type { StudioNotice } from '../server/platform/notifier'
 import { createRemoteShellBridge } from '../server/shell-bridge/remote'
 import { serveShellBridge } from '../server/shell-bridge/serve-shell-bridge'
-import {
-  utf8Bytes,
-  utf8Text,
-  type ShellAnalyticsEvent,
-  type ShellBridge,
-  type ShellRevealTarget,
-} from '../server/shell-bridge/shell-bridge'
+import { utf8Bytes, utf8Text, type ShellBridge, type ShellRevealTarget } from '../server/shell-bridge/shell-bridge'
 import { createShellBridge } from './shell-bridge'
 
 // The bridge's contract, run against both implementations: the shell's own
@@ -23,7 +17,6 @@ type Harness = {
   bridge: ShellBridge
   notices: StudioNotice[]
   reveals: ShellRevealTarget[]
-  events: ShellAnalyticsEvent[]
   setWindows(present: boolean): void
   setLaunches(launches: TerminalLaunchPreparation | null): void
   openIntegrations(): void
@@ -51,7 +44,6 @@ function fakeSafeStorage() {
 function shellHarness(): Harness & { shellBridge: ShellBridge } {
   const notices: StudioNotice[] = []
   const reveals: ShellRevealTarget[] = []
-  const events: ShellAnalyticsEvent[] = []
   let windows = true
   let launches: TerminalLaunchPreparation | null = null
   let open: () => void = () => undefined
@@ -68,7 +60,6 @@ function shellHarness(): Harness & { shellBridge: ShellBridge } {
       return true
     },
     notifier: { notify: (notice) => notices.push(notice) },
-    analytics: (event) => events.push(event),
     integrationsReady: () => gate,
   })
   return {
@@ -76,7 +67,6 @@ function shellHarness(): Harness & { shellBridge: ShellBridge } {
     shellBridge,
     notices,
     reveals,
-    events,
     setWindows: (present) => {
       windows = present
     },
@@ -242,13 +232,6 @@ for (const [name, make] of [
       assert.deepEqual(harness.reveals, [
         { kind: 'chat', environmentId: 'env-here', chatId: 'ws-1', agentId: 'agent-1' },
       ])
-    })
-
-    test('an analytics event goes to the shell, which holds consent', async () => {
-      const harness = make()
-      harness.bridge.analytics({ name: 'conversation.started', properties: { cli: 'claude' } })
-      await settle()
-      assert.deepEqual(harness.events, [{ name: 'conversation.started', properties: { cli: 'claude' } }])
     })
 
     test('launches wait for the integrations gate', async () => {

@@ -76,12 +76,6 @@ type RegisterAppLifecycleOptions = {
   // before the server drains, so the server's goodbye is not one it answers
   // by reconnecting.
   desktopShell: { stop(): void }
-  // Product telemetry. Given a shutdown leg of its own because everything above
-  // it can emit a final event, and the buffer is in memory, so a quit that does
-  // not drain it loses the whole session's tail.
-  analytics?: {
-    shutdown(): Promise<void>
-  }
   updateService: SprintEngineUpdateService
   handleAuthCallback(argv: string[]): void
   /**
@@ -152,7 +146,6 @@ export function registerAppLifecycle({
   canvasService,
   browserRecorder,
   desktopShell,
-  analytics,
   updateService,
   handleAuthCallback,
   chatWindows,
@@ -588,7 +581,7 @@ export function registerAppLifecycle({
   //     gone, so no chat agent is left to use the entries being removed (spec
   //     7.4; a cut-short removal resumes next quit).
   //  4. What costs nothing if lost: the machines' own hold on anything they
-  //     keep, and telemetry's network send.
+  //     keep.
   let shutdownRun: Promise<void> | null = null
   let leavingForUpdate = false
   // Who hears about each leg as it finishes: "Restart to update" passes one in,
@@ -646,10 +639,6 @@ export function registerAppLifecycle({
       ['integrations', () => (leavingForUpdate ? undefined : removeSessionIntegrations?.())],
       // Each machine lets go of what it keeps for itself.
       ['machines', () => hostRegistry().dispose()],
-      // Last: every leg above has had its chance to record, and a network
-      // round trip must not sit in front of anything that still has state to
-      // persist.
-      ['telemetry', () => analytics?.shutdown()],
     ]
     const shutdown = async () => {
       for (const [index, [name, task]] of legs.entries()) {

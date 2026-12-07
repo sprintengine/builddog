@@ -602,7 +602,7 @@ async function windowsReady(options: { target?: WindowsTarget; platform?: Partia
   s.setPrepareForInstall(async (report) => {
     steps.push('shutdown')
     report?.({ name: 'terminals', done: 1, total: 2, durationMs: 12, failed: false })
-    report?.({ name: 'telemetry', done: 2, total: 2, durationMs: 3, failed: false })
+    report?.({ name: 'machines', done: 2, total: 2, durationMs: 3, failed: false })
   })
   hoisted.updater.offered = '0.7.0'
   await s.checkForUpdates(false)
@@ -647,7 +647,7 @@ test('Windows, per user: the app starts the installer into its own folder, after
   for (const title of [
     'Restart to update',
     'Shutdown: terminals',
-    'Shutdown: telemetry',
+    'Shutdown: machines',
     'Starting the installer',
     'Handing over to the installer',
   ]) {
