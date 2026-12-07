@@ -793,6 +793,8 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (!ws) return
         const pane = paneOf(ws)
         const activate = input.activate !== false
+        // What the open column showed before: a tab opened behind leaves it showing that.
+        const showedMenu = pane.open && paneShowsMenu(pane)
         const existing = SINGLETON_PANE_TAB_KINDS.has(input.kind)
           ? pane.tabs.find((tab) => tab.kind === input.kind)
           : input.kind === 'canvas'
@@ -841,8 +843,11 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           pane.activeTabId = opened
           pane.open = true
           delete pane.menu
-        } else if (pane.activeTabId === null) {
-          pane.activeTabId = opened
+        } else {
+          if (pane.activeTabId === null) pane.activeTabId = opened
+          // The menu it showed (asked for, or there being no tab) stays: a tab behind it removes
+          // nothing, and a control that may hold the keyboard stays where it was.
+          if (showedMenu) pane.menu = true
         }
         ws.paneState = normalizeWorkspacePaneState(pane)
       })
