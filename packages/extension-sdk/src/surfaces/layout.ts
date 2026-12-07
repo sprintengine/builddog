@@ -134,7 +134,7 @@ export function component<P>(name: ComponentName): SurfaceBuilder<P> {
 }
 
 /** Whether a value is a component made by a builder. */
-export function isSurfaceNode(value: unknown): value is SurfaceNode {
+function isSurfaceNode(value: unknown): value is SurfaceNode {
   return typeof value === 'object' && value !== null && nodes.has(value)
 }
 

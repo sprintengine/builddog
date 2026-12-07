@@ -279,7 +279,7 @@ export type SurfacePanel<M extends JsonObject = JsonObject> = {
 // ── The panel ───────────────────────────────────────────────────────────────
 
 /** The id a surface has: one for each panel and workspace. */
-export function surfaceIdOf(panelId: string, workspaceId: string | null): string {
+function surfaceIdOf(panelId: string, workspaceId: string | null): string {
   return workspaceId === null ? panelId : `${panelId}@${workspaceId}`
 }
 

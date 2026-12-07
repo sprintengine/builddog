@@ -22,6 +22,7 @@ import {
   type SurfaceInvoker,
   type SurfaceUp,
 } from '../src/surfaces/index.js'
+import * as authoring from '../src/surfaces/index.js'
 import { deepFreeze, diffModel } from '../src/surfaces/model.js'
 import { SURFACE_MESSAGE_LIMITS } from '../../surface-reader/src/index.js'
 import { measureSurfaceValue } from '../src/surfaces/measure.js'
@@ -769,6 +770,13 @@ test('an action whose shape cannot be read is refused with a sentence, and a dee
   for (let level = 0; level < 200_000; level += 1) deep = (deep.next = {}) as Record<string, unknown>
   deepFreeze(top)
   assert.ok(Object.isFrozen(deep))
+})
+
+test('the authoring entry leaves out what only the panel itself uses', () => {
+  for (const name of ['surfaceIdOf', 'isSurfaceNode', 'diffModel']) assert.equal(name in authoring, false, name)
+  // @ts-expect-error SurfacePatch is the worker's own.
+  type Patch = authoring.SurfacePatch
+  assert.equal(undefined as Patch | undefined, undefined)
 })
 
 test('each action is checked against the invoker that it came with, which its handler is handed', async () => {

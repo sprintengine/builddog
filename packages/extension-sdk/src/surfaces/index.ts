@@ -145,7 +145,6 @@ export {
   clear,
   compileLayout,
   each,
-  isSurfaceNode,
   set,
   SurfaceLayoutError,
   toggle,
@@ -164,7 +163,6 @@ export {
 } from './layout.js'
 export {
   definePanel,
-  surfaceIdOf,
   SURFACE_PANEL_LIMITS,
   type SurfaceActionEvent,
   type SurfaceActionHandler,
@@ -178,7 +176,7 @@ export {
   type SurfaceViewer,
   type SurfaceViewWriter,
 } from './panel.js'
-export type { JsonObject, SurfacePatch } from './model.js'
+export type { JsonObject } from './model.js'
 export { SURFACE_MESSAGE_SIZE_LIMITS } from './measure.js'
 export type { SurfaceDown, SurfaceMessage, SurfaceUp } from './envelope.js'
 export { Fragment, jsx, jsxs, jsxDEV } from './jsx-runtime.js'
