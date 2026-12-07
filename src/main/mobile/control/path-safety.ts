@@ -1,8 +1,8 @@
 // Local-path safety for anything that leaves this desktop: a snapshot or a
-// command result bound for a paired phone. An absolute path names
-// the owner's machine layout (their username, their volumes) and is of no use on
-// another device, so these helpers find and redact one wherever it sits in a
-// payload. Leaf module (no imports from snapshot or command) to stay cycle-free.
+// command result bound for a paired phone. An absolute path names the owner's
+// machine layout (their username, their volumes) and is of no use on another
+// device, so these helpers redact one wherever it sits in a payload. Leaf
+// module (no imports from snapshot or command) to stay cycle-free.
 
 const localPathPatterns = [
   /\/(?:Users|home|private|var\/folders|Volumes|Applications|Library|opt|srv|mnt|tmp)\/[^\s"'=:()]*/gu,
@@ -12,13 +12,6 @@ const localPathPatterns = [
 
 function redactLocalPaths(value: string): string {
   return localPathPatterns.reduce((acc, pattern) => acc.replace(pattern, '[redacted-path]'), value)
-}
-
-export function containsLocalPath(value: string): boolean {
-  return localPathPatterns.some((pattern) => {
-    pattern.lastIndex = 0
-    return pattern.test(value)
-  })
 }
 
 export function deepRedactLocalPaths<T>(value: T): T {
