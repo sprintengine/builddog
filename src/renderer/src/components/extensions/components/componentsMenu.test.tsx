@@ -109,10 +109,45 @@ test('a list row with a context menu takes focus so the keyboard can open it', (
   drawn = draw(
     n('List', {}, [n('ListItem', { title: 'Nightly build' }, [n('Menu', { label: 'Build actions' }, items)])]),
   )
-  const row = drawn.host.querySelector<HTMLElement>('[aria-haspopup="menu"]')!
+  const row = drawn.host.querySelector<HTMLElement>('[tabindex="0"]')!
   expect(row.tabIndex).toBe(0)
   key(row, 'ContextMenu')
   expect(document.body.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Build actions')
+})
+
+test('a row or card with a context menu names Shift+F10 and never claims that a press opens a menu', () => {
+  drawn = draw(
+    n('List', {}, [
+      n('ListItem', { title: 'Nightly build' }, [n('Menu', { label: 'Build actions' }, items)]),
+      n('ListItem', { title: 'Release build', onPress: cb('open') }, [n('Menu', { label: 'Release actions' }, items)]),
+    ]),
+  )
+  // The row with only a menu is focusable, so it is the list item, and the li around it steps aside.
+  const quiet = drawn.host.querySelector<HTMLElement>('[tabindex="0"]')!
+  expect(quiet.getAttribute('role')).toBe('listitem')
+  expect(quiet.parentElement?.getAttribute('role')).toBe('none')
+  expect(quiet.getAttribute('aria-keyshortcuts')).toBe('Shift+F10')
+  expect(quiet.hasAttribute('aria-haspopup')).toBe(false)
+  // The pressable row is a button whose press does its own thing, so it names the shortcut alone.
+  const pressable = drawn.host.querySelector<HTMLElement>('button')!
+  expect(pressable.getAttribute('aria-keyshortcuts')).toBe('Shift+F10')
+  expect(pressable.hasAttribute('aria-haspopup')).toBe(false)
+  expect(pressable.closest('li')?.hasAttribute('role')).toBe(false)
+  drawn.unmount()
+  const card = (id: string, props: Record<string, unknown>) =>
+    n('BoardCard', { id, title: `Task ${id}`, ...props }, [n('Menu', { label: `Actions for ${id}` }, items)])
+  drawn = draw(
+    n('Board', { label: 'Sprint' }, [
+      n('Lane', { id: 'todo', title: 'To do' }, [card('a', {}), card('b', { onPress: cb('press') })]),
+    ]),
+  )
+  for (const id of ['a', 'b']) {
+    const element = drawn.host.querySelector<HTMLElement>(`[data-board-card="${id}"]`)!
+    expect(element.tabIndex).toBe(0)
+    expect(element.getAttribute('aria-keyshortcuts')).toBe('Shift+F10')
+    expect(element.hasAttribute('aria-haspopup')).toBe(false)
+  }
+  expect(drawn.host.querySelector('[data-board-card="a"]')?.tagName).toBe('LI')
 })
 
 test('while the view is inert neither a button nor a card opens its menu', () => {

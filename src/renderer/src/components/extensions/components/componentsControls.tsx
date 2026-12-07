@@ -29,7 +29,14 @@ import { componentGestureId, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
 import { useHostValue } from './componentValue'
 import { callbackOf, ColumnContext, editAckOf, isMac, useComponents, usePress } from './componentsContext'
-import { mergeRefs, MenuTriggerContext, useContextMenu, withoutContextMenu, type MenuTrigger } from './componentsMenu'
+import {
+  CONTEXT_MENU_SHORTCUT,
+  mergeRefs,
+  MenuTriggerContext,
+  useContextMenu,
+  withoutContextMenu,
+  type MenuTrigger,
+} from './componentsMenu'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -169,8 +176,15 @@ export function ListItemView({ node, path }: Props): JSX.Element {
   const ref = useGestureRef(gestureIdOf(node))
   const { title, description, icon, current, disabled } = node.props
   // A context menu is reached through the row, which stays one target: a
-  // right-click, Shift+F10 or the context menu key opens it.
+  // right-click, Shift+F10 or the context menu key opens it. The row names
+  // Shift+F10 as its key shortcut. It does not claim aria-haspopup, which
+  // would say that pressing the row opens the menu.
   const context = useContextMenu(node, disabled === true)
+  const menuKey = context.menu ? { 'aria-keyshortcuts': CONTEXT_MENU_SHORTCUT } : {}
+  // A row with only a context menu takes focus so that the keyboard can open
+  // it. A focusable element needs a role of its own, so the row is the list
+  // item, and the li around it steps aside.
+  const focusableRow = !onPress && context.menu !== null
   const shown = withoutContextMenu(node)
   const body = (
     <>
@@ -187,14 +201,14 @@ export function ListItemView({ node, path }: Props): JSX.Element {
     </>
   )
   return (
-    <li className="min-w-0">
+    <li className="min-w-0" {...(focusableRow ? { role: 'none' } : {})}>
       {onPress ? (
         <RowButton
           ref={ref as never}
           selected={current === true}
           disabled={disabled === true}
           onClick={onPress}
-          {...(context.menu ? { 'aria-haspopup': 'menu' as const } : {})}
+          {...menuKey}
           onContextMenu={context.onContextMenu}
           onKeyDown={context.onKeyDown}
         >
@@ -203,8 +217,7 @@ export function ListItemView({ node, path }: Props): JSX.Element {
       ) : (
         <div
           aria-current={current === true ? 'true' : undefined}
-          // A row with a context menu takes focus, so the keyboard can open it.
-          {...(context.menu ? { tabIndex: 0, 'aria-haspopup': 'menu' as const } : {})}
+          {...(focusableRow ? { tabIndex: 0, role: 'listitem', ...menuKey } : {})}
           onContextMenu={context.onContextMenu}
           onKeyDown={context.onKeyDown}
           className={[

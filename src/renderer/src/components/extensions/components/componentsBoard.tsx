@@ -46,7 +46,7 @@ import { StackedProgress } from '../../ui/StackedProgress'
 import { TaskCard, TaskCardFooterText } from '../../ui/TaskCard'
 import { Tooltip } from '../../ui/Tooltip'
 import { ComponentIcon } from './componentIcons'
-import { useContextMenu, withoutContextMenu } from './componentsMenu'
+import { CONTEXT_MENU_SHORTCUT, useContextMenu, withoutContextMenu } from './componentsMenu'
 import {
   callbackOf,
   ColumnContext,
@@ -467,6 +467,7 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
             }
           : {})}
         focusable={draggable || context.menu !== null}
+        {...(context.menu ? { keyShortcuts: CONTEXT_MENU_SHORTCUT } : {})}
         {...(context.menu ? { onContextMenu: context.onContextMenu, onKeyDown: context.onKeyDown } : {})}
         {...(draggable
           ? {

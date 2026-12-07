@@ -161,6 +161,9 @@ export function MenuView({ node, path }: Props): JSX.Element {
   )
 }
 
+/** The key shortcut that a card or row with a context menu names (`aria-keyshortcuts`). */
+export const CONTEXT_MENU_SHORTCUT = 'Shift+F10'
+
 /** What a card does to offer its context menu, and the menu while it is open. */
 export type ContextMenuHandlers = {
   menu: ComponentNode | null

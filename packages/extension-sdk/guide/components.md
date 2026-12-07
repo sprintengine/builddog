@@ -650,7 +650,8 @@ A `Menu` with no button is a context menu. It must be a direct child of a
 with a right-click on the card, or with Shift+F10 or the context menu key while
 the card has focus, so a card or row with a context menu takes focus even when
 it has no `onPress`. The menu is reached through the card, not drawn inside it,
-so the card stays one control. A disabled `ListItem` does not open its menu.
+so the card stays one control. Screen readers hear Shift+F10 as the card's key
+shortcut. A disabled `ListItem` does not open its menu.
 
 The testing kit chooses as the person does: `await view.choose({ label: 'More'
 }, 'Delete')`, or `view.choose({ label: 'Write the tests' }, 'Delete')` for a
