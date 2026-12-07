@@ -570,3 +570,15 @@ test('a surface created again replaces the one held only once the replacement is
   assert.deepEqual(texts(tree(reader)), ['Again'])
   assert.equal(reader.read('/form'), undefined)
 })
+
+test('a surface created with more components than the limit is refused', () => {
+  const reader = createSurfaceReader({ onAction: () => {} })
+  const many = Array.from({ length: 5001 }, (_, index) => ({
+    id: index === 0 ? 'root' : `t${index}`,
+    component: 'Text',
+    text: 'x',
+  }))
+  const result = reader.apply(create({}, many))
+  assert.deepEqual(result, { ok: false, error: 'A surface holds at most 5000 components.' })
+  assert.equal(reader.surfaceId, null)
+})

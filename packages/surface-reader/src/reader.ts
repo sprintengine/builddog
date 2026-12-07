@@ -201,11 +201,13 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       }
     if (kind === 'createSurface' && surface && surface.id !== id)
       return { ok: false, error: 'This reader already holds another surface; one reader holds one surface.' }
-    if (kind === 'updateComponents' && surface && Array.isArray(body.components)) {
-      const added = body.components.filter(
-        (each) => isPlainObject(each) && typeof each.id === 'string' && !surface!.componentsModel.has(each.id),
-      ).length
-      if (surface.componentsModel.size + added > COMPONENT_LIMITS.maxNodes)
+    // A new surface counts only its own components; an update counts those it adds to the ones held.
+    if ((kind === 'createSurface' || kind === 'updateComponents') && Array.isArray(body.components)) {
+      const held = kind === 'updateComponents' && surface ? surface.componentsModel : null
+      const added = new Set<string>()
+      for (const each of body.components)
+        if (isPlainObject(each) && typeof each.id === 'string' && !held?.has(each.id)) added.add(each.id)
+      if ((held?.size ?? 0) + added.size > COMPONENT_LIMITS.maxNodes)
         return { ok: false, error: `A surface holds at most ${COMPONENT_LIMITS.maxNodes} components.` }
     }
     const refused = (error: unknown): SurfaceApplied => ({
