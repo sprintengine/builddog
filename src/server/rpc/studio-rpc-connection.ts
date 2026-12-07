@@ -71,6 +71,7 @@ import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import { extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -1311,6 +1312,52 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     )
   }
 
+  /**
+   * One surface panel of an extension, drawn while subscribed (surface-hub.ts).
+   * Who views it is read from the grant as it stands each time the panel
+   * subscribes a viewer for it, and each push is held to the grant too. What
+   * waits behind a slow reader is the hub's to judge: past its bound it drops
+   * that and has the panel send a fresh snapshot.
+   */
+  function subscribeSurfacePanel(id: string, params: StudioTopicParams<'surfaces.panel'>): void {
+    const surfaces = options.modules?.surfaces() ?? null
+    if (!surfaces) {
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve surfaces.panel.')
+      return
+    }
+    const subscription: Subscription = { id, topic: 'surfaces.panel', key: null, replay: null, handle: null }
+    subscriptions.set(id, subscription)
+    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    const opened = surfaces.open({
+      connectionId: options.connectionId,
+      params,
+      invokers: () => {
+        const grant = current() ? liveGrant() : null
+        return grant
+          ? { surface: surfaceInvokerOfGrant(grant, context), extension: extensionInvokerOfGrant(grant, context) }
+          : null
+      },
+      push: (payload) => {
+        if (current() && stillGranted('surfaces.panel')) push('surfaces.panel', id, payload)
+      },
+      backlog: () => {
+        let frames = 0
+        for (const entry of pending) if (entry.kind === 'live' && entry.sub === id) frames += 1
+        return { frames, bytes: queuedBytes(id) }
+      },
+      dropBacklog: () => {
+        for (const entry of [...pending]) if (entry.kind === 'live' && entry.sub === id) removeLive(entry)
+      },
+    })
+    if (!opened.ok) {
+      subscriptions.delete(id)
+      subscriptionFailed(id, opened.code, opened.message)
+      return
+    }
+    if (current()) subscription.handle = { dispose: opened.close }
+    else opened.close()
+  }
+
   /** Whether the grant as it stands still reaches a topic; a revoked or narrowed one ends what it no longer reaches. */
   function stillGranted(topic: StudioTopic): boolean {
     const grant = liveGrant()
@@ -1724,6 +1771,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'schedules.changed': (id) => subscribeFeed(id, 'schedules.changed', options.schedules?.onChanged ?? null),
     'canvas.board': subscribeCanvasBoard,
     'canvas.openRequests': subscribeCanvasOpenRequests,
+    'surfaces.panel': subscribeSurfacePanel,
   }
 
   // ── Reading ───────────────────────────────────────────────────────────────

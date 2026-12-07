@@ -30,6 +30,7 @@ import { editorSaveDecision } from './hooks/extension-hooks'
 import { watchUserModuleRoot } from '../../main/modules/user-module-watch'
 import type { ScheduledAgentsService } from '../../main/scheduled-agents/service'
 import { createStudioModuleHub, type StudioModules } from '../rpc/studio-modules'
+import { createSurfacePanelHub } from './surfaces/surface-hub'
 import { createModuleRegistryMirror, type ModuleRegistryMirror } from '../../main/modules/registry-mirror'
 import type { ModuleRegistrySnapshot } from '../../shared/modules/registry-snapshot'
 import type { CapabilityManifest, ModuleResolutionErrorCode } from '../../shared/modules/manifest'
@@ -144,8 +145,15 @@ export function createServerModules(deps: {
   const approvals = createExtensionApprovalReader(dataDir)
   // The extensions on disk, discovered once per change (extension-discovery.ts).
   const discovery = createExtensionDiscovery({ moduleRoot, dataDir })
+  // The clients' viewers of the extensions' surface panels, which the workers own.
+  const surfaces = createSurfacePanelHub({
+    workers: () => workers,
+    log: (message) => deps.log(`[extensions] ${message}`),
+  })
+  hub.serveSurfacesFrom(surfaces)
   // Every worker extension's code runs in a process of its own.
   const { workers, bind: bindWorkers } = createExtensionWorkers({
+    surfaces: surfaces.workers,
     entryPath: resolveWorkerEntryPath(),
     sdkRoot: resolveExtensionSdkRoot(platform.paths.resourcesDir(), platform.paths.appRoot() ?? process.cwd()),
     logDir: join(platform.paths.logsDir(), 'extensions'),

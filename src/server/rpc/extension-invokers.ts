@@ -1,0 +1,55 @@
+import { studioGrantPrincipal, type StudioGrant } from '../../../packages/studio-protocol/src/public'
+import type { ExtensionInvoker } from '../../main/module-host/extension-invocation'
+import type { AgentStarter } from '../../shared/agent-state'
+import type { WorkerSurfaceInvoker } from '../extensions/workers/worker-protocol'
+import type { StudioRequestContext } from './studio-rpc-types'
+
+// Who a Studio connection is to an extension, built from its grant as it
+// stands, each time it calls: as the extension's host calls are judged
+// (`ExtensionInvoker`), and as a surface panel judges an action
+// (`SurfaceInvoker`). Never from anything the client says about itself.
+
+/** Who a connection is, as an agent it starts keeps it: the person, or that client. */
+export function starterOfGrant(grant: StudioGrant): AgentStarter {
+  return grant.owner ? { kind: 'person' } : { kind: 'client', clientId: grant.clientId }
+}
+
+/** The connection as the extension's host calls are judged while they serve it. */
+export function extensionInvokerOfGrant(
+  grant: StudioGrant,
+  context: Pick<StudioRequestContext, 'connectionId' | 'browser'>,
+): ExtensionInvoker {
+  return {
+    principal: studioGrantPrincipal(grant),
+    permissionCeiling: grant.ceiling,
+    label: context.browser
+      ? grant.owner
+        ? 'your browser'
+        : `the browser "${grant.name}"`
+      : grant.owner
+        ? 'you'
+        : `"${grant.name}"`,
+    starter: starterOfGrant(grant),
+    ...(context.browser ? { noTerminals: true as const } : {}),
+    connectionId: context.connectionId,
+  }
+}
+
+/**
+ * The connection as a surface panel judges it: `owner` for the person's own
+ * clients on this machine, and any other client by its id and its name, with
+ * what its grant holds now. An owner's browser tab is a client of its own,
+ * named as one, holding what its grant holds.
+ */
+export function surfaceInvokerOfGrant(
+  grant: StudioGrant,
+  context: Pick<StudioRequestContext, 'browser'>,
+): WorkerSurfaceInvoker {
+  const grants = [...studioGrantPrincipal(grant).permissions]
+  if (grant.owner && !context.browser) return { clientId: 'owner', grants }
+  return {
+    clientId: grant.clientId,
+    deviceName: context.browser && grant.owner ? 'your browser' : grant.name,
+    grants,
+  }
+}

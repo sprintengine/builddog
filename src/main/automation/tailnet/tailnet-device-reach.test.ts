@@ -437,6 +437,10 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         ],
       ],
       [
+        'an extension’s surface panels, drawn by every client that may read extensions (extensions:read), with what an action may do decided by the panel from the device’s own permissions at each action',
+        ['surfaces.panel', 'surfaces.act', 'surfaces.reopen'],
+      ],
+      [
         'what could be installed and what can run: the marketplace, its update states, the hosted feeds and the CLI catalogue (providers:read), which no device holds; Studio’s plugin in a workspace (files:read)',
         [
           'marketplace.read',

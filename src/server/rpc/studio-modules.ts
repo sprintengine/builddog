@@ -7,6 +7,7 @@ import type { ExtensionInvoker } from '../../main/module-host/extension-invocati
 import type { ExtensionFrameCallRequest } from '../../main/module-host/extension-frame-calls'
 import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
 import type { ModuleLifecycle } from '../../main/modules/module-lifecycle'
+import type { SurfacePanelHub } from '../extensions/surfaces/surface-hub'
 
 // What a Studio's modules say to its clients, between the module kernel and
 // the Studio RPC: the kernel delivers each event and bell row here, and every
@@ -28,6 +29,11 @@ import type { ModuleLifecycle } from '../../main/modules/module-lifecycle'
 // What runs here (`extension.list`, and the owner's `extension.setEnabled`,
 // `.install`, `.approve`, `.uninstall`) is the lifecycle's, served once the
 // kernel exists (`serveLifecycleFrom`).
+//
+// So are the clients' viewers of the extensions' surface panels
+// (`surfaces.panel`, `surfaces.act`, `surfaces.reopen`): the connection and
+// the router hand them to the surface hub (surface-hub.ts), which the
+// server's workers serve once they exist (`serveSurfacesFrom`).
 //
 // What is installed or approved here changing (the lifecycle's install,
 // approval and uninstall, a marketplace install) is told to every connection following
@@ -67,6 +73,9 @@ export type StudioModules = {
   /** What lists and changes the modules that run here; null before a kernel is wired. */
   lifecycle(): ModuleLifecycle | null
   serveLifecycleFrom(lifecycle: ModuleLifecycle): void
+  /** The viewers of the extensions' surface panels; null before the workers are wired. */
+  surfaces(): SurfacePanelHub | null
+  serveSurfacesFrom(surfaces: SurfacePanelHub): void
   /** One event a module emitted, to every listener, in the order delivered. */
   deliverEvent(event: StudioModuleEvent): void
   /** One bell row, to every listener. The kernel has already kept it. */
@@ -108,6 +117,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
   let serve: ((request: StudioModuleCallRequest) => Promise<StudioModuleCallOutcome>) | null = null
   let serveFrameCall: ((request: ExtensionFrameCallRequest) => Promise<StudioExtensionCallAnswer>) | null = null
   let lifecycle: ModuleLifecycle | null = null
+  let surfaces: SurfacePanelHub | null = null
 
   function each<T>(listeners: Set<(value: T) => void>, value: T, what: string): void {
     // A copy, so a listener that unsubscribes (or subscribes) while hearing does not skip another.
@@ -150,6 +160,10 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
     lifecycle: () => lifecycle,
     serveLifecycleFrom(next) {
       lifecycle = next
+    },
+    surfaces: () => surfaces,
+    serveSurfacesFrom(next) {
+      surfaces = next
     },
     deliverEvent: (event) => each(eventListeners, event, 'event'),
     deliverNotification: (notification) => each(notificationListeners, notification, 'notification'),
