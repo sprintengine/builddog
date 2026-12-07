@@ -96,3 +96,32 @@ test('every npx command that is served to agents runs the project’s own CLI an
   }
   assert.ok(commands > 10, 'the guide and the tools name the CLI')
 })
+
+test("the components topic's surface panel runs: a viewer opened with no argument and with one subscribes", async () => {
+  const { transform } = await import('sucrase')
+  const surfaces = await import('../src/surfaces/index.js')
+  const text = readFileSync(join(GUIDE, 'components.md'), 'utf8')
+  const start = text.indexOf('### Defining the panel')
+  const block = /```ts\n([\s\S]*?)```/u.exec(text.slice(start))![1]!
+  // The example's own code, with its import taken from the source and its panel handed back.
+  const body = block
+    .replace(/^import \{([^}]*)\} from '@builddog\/extension-sdk\/surfaces'$/mu, 'const {$1} = surfaces')
+    .replace('export function activate', 'function activate')
+  const { code } = transform(`${body}\nreturn tasks`, { transforms: ['typescript'] })
+  const tasks = new Function('surfaces', code)(surfaces) as import('../src/surfaces/index.js').SurfacePanel
+  for (const [id, args] of [
+    ['v1', undefined],
+    ['v2', 't-1'],
+  ] as const) {
+    const got: unknown[] = []
+    await tasks.server.subscribe({
+      id,
+      workspaceId: 'ws-1',
+      ...(args === undefined ? {} : { args }),
+      invoker: { clientId: 'owner', grants: [] },
+      send: (down) => void got.push(down),
+      close: () => undefined,
+    })
+    assert.equal(got.length, 2, id)
+  }
+})

@@ -7,7 +7,7 @@
 //     id: 'board',
 //     layout,
 //     load: (workspaceId) => readBoard(workspaceId),
-//     view: ({ args }) => ({ open: args ?? null }),
+//     view: ({ args }) => (args === undefined ? {} : { open: args }),
 //     actions: {
 //       'task.move': ({ context, model, edit }) => { ... },
 //     },

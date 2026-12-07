@@ -914,7 +914,8 @@ const tasks = definePanel<{ tasks: Array<{ id: string; title: string }> }>({
     ],
   }),
   load: async (workspaceId) => ({ tasks: [] }),
-  view: ({ args }) => ({ open: typeof args === 'string' ? args : null }),
+  // A key with no value is left out: null would remove it on the way to the viewer.
+  view: ({ args }) => (typeof args === 'string' ? { open: args } : {}),
   actions: {
     'task.open': ({ context, view }) => view.write('/view/open', context.id as string),
   },
