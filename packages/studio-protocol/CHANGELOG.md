@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Added (an extension's surface panels on every client)
+
+- Capability `surface-panels`, the push `surfaces.panel` and the methods
+  `surfaces.act` and `surfaces.reopen` (`surfaces.ts`), all under
+  `extensions:read`. A client follows one panel of one extension with
+  `surfaces.panel`, naming the extension, the panel, the workspace whose pane
+  draws it (or null) and the panel's `args`. Each push is either one envelope
+  for a viewer id that the Studio made, `{ type: 'down', viewer, down }`, or
+  one sentence that says why the panel cannot be drawn now,
+  `{ type: 'unavailable', message }`. A new viewer id starts with the
+  surface's snapshot, and a viewer id is never used twice. `surfaces.act`
+  sends one action up for the viewer id of the newest envelope that the
+  client applied, and an action for a viewer that has ended is dropped
+  without an answer. `surfaces.reopen` hands the panel's view new `args`.
+  What an action may do is the panel's to decide, by the invoker that the
+  Studio builds from the connection's own grant for each action.
+- `STUDIO_SURFACE_LIMITS`: an envelope down is at most 1 MiB of JSON, an
+  action up at most 64 KiB, `args` at most 8 KiB and 32 levels deep, a
+  connection follows at most 32 panels, a panel has at most 64 viewers, and
+  a viewer that falls 32 envelopes or 2 MiB behind starts again from a fresh
+  snapshot. `parseStudioSurfaceUp` and `parseStudioSurfaceDown` read the two
+  envelopes.
+
 ### Changed (discovery)
 
 - `parseStudioServerDiscovery` accepts the product `builddog` as well as
