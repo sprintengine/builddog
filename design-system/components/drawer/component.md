@@ -21,7 +21,7 @@ rejected idea below.
 | Root | `.ds-drawer-root` | yes — fixed, full-viewport, `z.drawer`; carries `data-state` |
 | Scrim | `.ds-drawer-scrim` | yes — `overlay.scrim`, `aria-hidden`, fades with the panel; pointer-down closes |
 | Panel | `.ds-drawer` | yes — `role="dialog"`, `aria-modal="true"`, `aria-labelledby` the title, `tabindex="-1"`; right-docked, full-height |
-| Header | `.ds-drawer-header` | yes — title `.ds-drawer-title` plus the close button; no rule beneath |
+| Header | `.ds-drawer-header` | yes — title `.ds-drawer-title` plus the close button; no rule beneath. `--wrap` on both when the title is content (below) |
 | Body | `.ds-drawer-body` | yes — the scroll container, a [scroll-area](../scroll-area/component.md); the header never scrolls away |
 
 The panel sits on `bg.surface`, separated from the page by `shadow.drawer` and
@@ -39,9 +39,23 @@ not anything was there; the fade says it only when it is true.
 
 ## Variants
 
-None. Side and entrance are fixed: drawers come from the right, because that
-is where inspectors live and where the reading eye ends. A bottom sheet or a
-left drawer would be a new component argued in the principles first.
+Side and entrance are fixed: drawers come from the right, because that is
+where inspectors live and where the reading eye ends. A bottom sheet or a left
+drawer would be a new component argued in the principles first. Two variants
+change something else (2026-12-07):
+
+- **Wrapping title** (`.ds-drawer-header--wrap` and `.ds-drawer-title--wrap`).
+  The title is one line and truncates when it names the surface ("Active
+  review"), because the name is short and the eye only needs to recognise it.
+  When the title is content, such as a task's or a message's own words, a
+  truncated title hides what the drawer is about, so it wraps instead, breaking
+  inside a long word if it must. The close button stays at the top of the
+  header.
+- **Contained** (`.ds-drawer-root--contained`). A drawer bounded by the panel
+  it sits in rather than by the window, for a drawer that an extension's panel
+  opens. The root, its scrim and the panel cover that panel alone, so the rest
+  of the window stays live, and the page's scroll is not locked. The lifecycle,
+  the focus contract and the three ways out are unchanged.
 
 **Rejected: side pane as a drawer variant.** The shipped `SidePane` shares
 nothing that matters with this component — no portal, no scrim, no shadow, no
@@ -67,7 +81,8 @@ drawer appears and disappears in place, and closing skips straight to closed.
 **The body scrolls; the chrome does not.** `overflow` lives on
 `.ds-drawer-body` so the title and close affordance stay reachable at any
 scroll depth. Page scroll is locked while the drawer is mounted — one scroll
-context at a time.
+context at a time — except for a contained drawer, which covers only its
+panel.
 
 **Three ways out.** Escape, pointer-down on the scrim, the header close
 button. A drawer holding unsaved work does not suppress them — it confirms on

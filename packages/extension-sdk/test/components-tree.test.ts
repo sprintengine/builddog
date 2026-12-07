@@ -291,3 +291,16 @@ test('a Dialog holds any component, and a pressable row or card cannot hold one'
     /cannot hold a Dialog/,
   )
 })
+
+test('a Drawer needs a title and an onClose, since the person can always close it', () => {
+  const onClose = { $callback: 'close' }
+  assert.equal(
+    drawn(node('Drawer', { title: 'Details', open: true, onClose }, [node('Text', {}, ['x'])])).tree?.type,
+    'Drawer',
+  )
+  assert.equal(drawn(node('Drawer', { title: 'Details', open: true })).tree?.type, 'Unsupported')
+  refused(
+    onBoard(node('BoardCard', { id: 'a', title: 'A' }, [node('Drawer', { title: 'D', onClose })])),
+    /takes only text/,
+  )
+})

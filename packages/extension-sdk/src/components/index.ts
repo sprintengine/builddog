@@ -157,6 +157,7 @@ export const AgentPicker = tag<T.AgentPickerProps>('AgentPicker')
 export const Menu = tag<T.MenuProps>('Menu')
 export const MenuItem = tag<T.MenuItemProps>('MenuItem')
 export const Dialog = tag<T.DialogProps>('Dialog')
+export const Drawer = tag<T.DrawerProps>('Drawer')
 
 /** The JSX namespace TypeScript checks a panel's JSX with (`jsxImportSource`). */
 export declare namespace JSX {

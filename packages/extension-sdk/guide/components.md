@@ -280,7 +280,7 @@ Code and Codex, both installed). It resolves once the panel has drawn. One panel
 | `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link, ListItem or BoardCard; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
 | `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
-| `dismiss(overlay)`, `confirm(dialog)` | An open Dialog closed as the person closes it (Escape, its close or cancel button, the scrim), or its confirm button pressed (see Dialogs) |
+| `dismiss(overlay)`, `confirm(dialog)` | An open Dialog or Drawer closed as the person closes it (Escape, its close or cancel button, the scrim), or a Dialog's confirm button pressed (see Dialogs and Drawers) |
 | `choose(menu, item)` | A Menu's item, by its label: the target is the Menu, its button, or the BoardCard or ListItem whose context menu it is (see Menus) |
 | `pick(picker, { cli, model?, effort? })` | An AgentPicker, chosen as the person chooses in BuildDog's picker (see Choosing an agent) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
@@ -443,6 +443,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 | `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
 | `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose?: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
+| `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
@@ -705,6 +706,33 @@ and confirms it with `view.confirm({ role: 'dialog' })`. A closed dialog's body
 is not drawn, so `find` does not reach it, and `valueOf` answers whether it is
 open. `dismiss` refuses a dialog that is closed or has no `onClose`, and
 `confirm` refuses one that is closed or draws no confirm button.
+
+## Drawers
+
+A `Drawer` is BuildDog's own drawer, sliding in from the right of the panel and
+bounded by it, for something to read or work on beside what the person was
+doing: a task's detail, a run's log, a message.
+
+```tsx
+const shown = atom<string | null>(null)
+
+<Drawer title={task.title} open={read(shown) === task.id} onClose={() => set(shown, null)}>
+  <Markdown content={task.body} />
+</Drawer>
+```
+
+Its title wraps, because a drawer's title is usually content, such as a task's
+own words, and a truncated one would hide what the drawer is about. Its
+children are its body, which scrolls under the title. It is controlled in the
+same way as a dialog. Escape, a click on the scrim and the close button all
+close it at once and call `onClose`, numbered, and a render that has not
+handled the close leaves it closed. `onClose` is required: a drawer always has
+those three ways out. Focus goes into the drawer as it opens, and back to what
+opened it once it has slid shut. Its scrim covers the panel, and the rest of
+the window keeps working and scrolling.
+
+The testing kit closes a drawer with `await view.dismiss({ role: 'dialog' })`.
+A closed drawer's body is not drawn, and `valueOf` answers whether it is open.
 
 ## Choosing an agent
 

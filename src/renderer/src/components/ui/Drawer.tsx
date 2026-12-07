@@ -22,6 +22,9 @@ type DrawerLifecycle = 'closed' | 'entering' | 'open' | 'closing'
 
 const EXIT_FALLBACK_MS = 320
 
+const DRAWER_TITLE_TYPE =
+  'text-[length:var(--text-size-md)] font-semibold tracking-tight text-[color:var(--text-strong)]'
+
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -40,10 +43,32 @@ type DrawerProps = {
   closeLabel?: string
   /** Drawer width in pixels. Defaults to 360, the shared panel-aside width. */
   width?: number
+  /**
+   * The title is content (a task's or a message's own words) rather than the
+   * surface's name, so it wraps instead of truncating (the drawer spec's
+   * wrapping title).
+   */
+  titleWraps?: boolean
+  /**
+   * Bounded by the nearest positioned ancestor (an extension's panel) instead
+   * of the window, and the page's scroll is not locked (the drawer spec's
+   * contained variant).
+   */
+  contained?: boolean
   children: React.ReactNode
 }
 
-function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, children }: DrawerProps) {
+function DrawerRoot({
+  open,
+  onClose,
+  title,
+  ariaLabel,
+  closeLabel,
+  width = 360,
+  titleWraps = false,
+  contained = false,
+  children,
+}: DrawerProps) {
   const [lifecycle, setLifecycle] = useState<DrawerLifecycle>('closed')
   const panelRef = useRef<HTMLDivElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
@@ -133,15 +158,16 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
     return () => window.cancelAnimationFrame(handle)
   }, [lifecycle])
 
-  // Body scroll-lock while the drawer is mounted.
+  // Body scroll-lock while the drawer is mounted. A contained drawer covers
+  // only its panel, so the rest of the window keeps its scroll.
   useEffect(() => {
-    if (lifecycle === 'closed') return undefined
+    if (lifecycle === 'closed' || contained) return undefined
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = previous
     }
-  }, [lifecycle])
+  }, [lifecycle, contained])
 
   // Escape close. Two yields keep "Escape reaches only the topmost surface"
   // true: a transient child (popover, menu)
@@ -185,7 +211,7 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
   if (lifecycle === 'closed') return null
 
   return (
-    <div className="fixed inset-0 z-[var(--z-drawer)]">
+    <div className={`${contained ? 'absolute' : 'fixed'} inset-0 z-[var(--z-drawer)]`}>
       <div
         aria-hidden="true"
         className="overlay-scrim absolute inset-0 transition-opacity duration-200"
@@ -215,13 +241,16 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
           {/* No rule under the header: a drawer is an overlay, and space
               separates there. The body is a ScrollArea, so the edge is marked
               by its top fade, and only while a row is scrolled beneath. */}
-          <header className="flex shrink-0 items-center justify-between gap-3 px-3 py-2">
-            <TruncatedText
-              as="h2"
-              id={titleId}
-              text={title}
-              className="text-[length:var(--text-size-md)] font-semibold tracking-tight text-[color:var(--text-strong)]"
-            />
+          <header
+            className={`flex shrink-0 ${titleWraps ? 'items-start' : 'items-center'} justify-between gap-3 px-3 py-2`}
+          >
+            {titleWraps ? (
+              <h2 id={titleId} className={`min-w-0 [overflow-wrap:anywhere] ${DRAWER_TITLE_TYPE}`}>
+                {title}
+              </h2>
+            ) : (
+              <TruncatedText as="h2" id={titleId} text={title} className={DRAWER_TITLE_TYPE} />
+            )}
             <CloseIconButton aria-label={closeLabel ?? appCopy.ui.drawer.close(title)} onClick={onClose} />
           </header>
 

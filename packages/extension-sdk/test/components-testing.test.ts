@@ -578,3 +578,22 @@ test('a Dialog: its body is drawn while it is open, and the person dismisses or 
   await assert.rejects(stuck.confirm({ role: 'dialog' }), /no confirm button/)
   await stuck.unmount()
 })
+
+test('a Drawer: its body is drawn while it is open, and the person dismisses it', async () => {
+  const open = atom(true)
+  const Panel = () =>
+    jsx('Drawer', {
+      title: 'Fix the flaky upload test',
+      open: read(open),
+      onClose: () => set(open, false),
+      children: jsx('Text', { children: 'Opened by the nightly run.' }),
+    })
+  const view = await mountPanel({ default: Panel })
+  assert.ok(view.find({ text: 'Opened by the nightly run.' }))
+  await assert.rejects(view.confirm({ role: 'dialog' }), /takes a Dialog/)
+  await view.dismiss({ label: 'Fix the flaky upload test' })
+  assert.equal(read(open), false)
+  assert.equal(view.find({ text: 'Opened by the nightly run.' }), null)
+  await assert.rejects(view.dismiss({ role: 'dialog' }), /not open/)
+  await view.unmount()
+})

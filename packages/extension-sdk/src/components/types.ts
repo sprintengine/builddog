@@ -383,3 +383,15 @@ export type DialogProps = Children & {
   /** The cancel button, drawn when there is both a label and an `onClose`. */
   cancelLabel?: string
 }
+/**
+ * A drawer over the panel, drawn with BuildDog's own drawer and bounded by the
+ * panel. Its title wraps, because it is content (a task's or a message's own
+ * words), and its children are its body, which scrolls under the title. It is
+ * controlled: Escape, the scrim and the close button all call `onClose`, after
+ * which the panel sets `open` to false. Focus goes back to what opened it.
+ */
+export type DrawerProps = Children & {
+  title: string
+  open?: boolean
+  onClose: () => void
+}

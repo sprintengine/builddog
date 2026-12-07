@@ -136,9 +136,9 @@ export type MountedPanel = {
    */
   choose(menu: PanelTarget, item: string | RegExp): Promise<void>
   /**
-   * Close an open Dialog as the person does: Escape, the close button, the
-   * scrim and the cancel button all call its `onClose`, numbered by the edit
-   * protocol. It stays closed until a render of the panel's has handled it.
+   * Close an open Dialog or Drawer as the person does: Escape, the close
+   * button, the scrim and a Dialog's cancel button all call its `onClose`,
+   * numbered by the edit protocol. It stays closed until a render of the panel's has handled it.
    */
   dismiss(overlay: PanelTarget): Promise<void>
   /** Press an open Dialog's confirm button: its `onConfirm`, drawn when it has a `confirmLabel`. */
@@ -236,6 +236,7 @@ const ROLES: Record<string, string> = {
   Menu: 'menu',
   MenuItem: 'menuitem',
   Dialog: 'dialog',
+  Drawer: 'dialog',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -455,7 +456,8 @@ export async function mountPanel(
    */
   function shownChildren(node: ComponentNode, path: string): ComponentChild[] {
     // An overlay's body is drawn only while it is open.
-    if (node.type === 'Dialog') return controlState(node, path)?.local === true ? node.children : []
+    if (node.type === 'Dialog' || node.type === 'Drawer')
+      return controlState(node, path)?.local === true ? node.children : []
     // A menu's items are drawn only while it is open: `choose` reaches them.
     if (node.type === 'Menu')
       return node.children.filter((child) => typeof child !== 'object' || child.type !== 'MenuItem')
@@ -491,7 +493,8 @@ export async function mountPanel(
     const seen = new Set<string>()
     walk((node, path) => {
       if (node.type === 'AgentPicker') return syncControl(seen, node, path, agentChoiceOf(node), undefined)
-      if (node.type === 'Dialog') return syncControl(seen, node, path, node.props.open === true, undefined)
+      if (node.type === 'Dialog' || node.type === 'Drawer')
+        return syncControl(seen, node, path, node.props.open === true, undefined)
       const control = componentValueControl(node.type)
       if (!control) return
       syncControl(seen, node, path, node.props[control.value], node.props[DEFAULT_PROP[control.value]!])
@@ -796,7 +799,8 @@ export async function mountPanel(
     dismiss: (target) =>
       act(() => {
         const at = resolve(target)
-        if (at.node.type !== 'Dialog') throw new Error(`dismiss takes a Dialog; this is a ${at.node.type}.`)
+        if (at.node.type !== 'Dialog' && at.node.type !== 'Drawer')
+          throw new Error(`dismiss takes a Dialog or a Drawer; this is a ${at.node.type}.`)
         const state = controlState(at.node, at.path)!
         if (state.local !== true) throw new Error(`This ${at.node.type} is not open.`)
         const callback = callbackOf(at.node, 'onClose')

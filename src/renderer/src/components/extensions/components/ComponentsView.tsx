@@ -67,7 +67,7 @@ import {
 import { AgentIconView, BoardView, IconView, StackedProgressView } from './componentsBoard'
 import { AgentPickerView } from './componentsAgentPicker'
 import { MenuView } from './componentsMenu'
-import { DialogView } from './componentsOverlays'
+import { DialogView, DrawerView } from './componentsOverlays'
 import { TableView } from './componentsTable'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
@@ -122,6 +122,7 @@ const VIEWS: Record<string, NodeView> = {
   AgentPicker: AgentPickerView,
   Menu: MenuView,
   Dialog: DialogView,
+  Drawer: DrawerView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */

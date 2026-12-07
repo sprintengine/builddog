@@ -4704,6 +4704,26 @@ code {
   line-height: var(--sem-font-line-tight);
 }
 
+/* The wrapping title (2026-12-07): for a drawer whose title is content, such
+ * as a task's or a message's own words, which a person needs to read whole.
+ * It wraps instead of truncating, and the close button stays at the top. */
+.ds-drawer-header--wrap {
+  align-items: flex-start;
+}
+
+.ds-drawer-title--wrap {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The contained variant (2026-12-07): a drawer bounded by the panel it sits
+ * in, such as an extension's panel, rather than by the window. The root covers
+ * that panel alone, and the page's scroll is not locked. */
+.ds-drawer-root--contained {
+  position: absolute;
+}
+
 /* The scroll container — overflow lives here, never on the panel, so the
  * title and close affordance stay reachable at any scroll depth. */
 .ds-drawer-body {
@@ -26638,17 +26658,18 @@ line 22&lt;/code&gt;&lt;/pre&gt;
 <p>The overlay for work that needs the page still visible. A drawer slides in from the right edge, sits over the content on a scrim, and holds a task too large for a popover but not important enough to stop the page for: a runner's detail, an active review, an inspector summoned rather than docked. Extracted from the source product's <code>Drawer</code> primitive (<code>src/renderer/src/components/ui/</code>).</p>
 <p>Use a modal when the page must actually stop — a drawer that asks a blocking question is a modal wearing the wrong entrance. Use a <strong>side pane</strong> (<code>components/side-pane/</code>) when the surface should share the page instead of covering it: a side pane lives in the document flow, separates with a hairline, and never scrims. The two are different components, not variants — see the rejected idea below.</p>
 <h4>Anatomy</h4>
-<p>| Part | Class | Required | |---|---|---| | Root | <code>.ds-drawer-root</code> | yes — fixed, full-viewport, <code>z.drawer</code>; carries <code>data-state</code> | | Scrim | <code>.ds-drawer-scrim</code> | yes — <code>overlay.scrim</code>, <code>aria-hidden</code>, fades with the panel; pointer-down closes | | Panel | <code>.ds-drawer</code> | yes — <code>role=&quot;dialog&quot;</code>, <code>aria-modal=&quot;true&quot;</code>, <code>aria-labelledby</code> the title, <code>tabindex=&quot;-1&quot;</code>; right-docked, full-height | | Header | <code>.ds-drawer-header</code> | yes — title <code>.ds-drawer-title</code> plus the close button; no rule beneath | | Body | <code>.ds-drawer-body</code> | yes — the scroll container, a [scroll-area](../scroll-area/component.md); the header never scrolls away |</p>
+<p>| Part | Class | Required | |---|---|---| | Root | <code>.ds-drawer-root</code> | yes — fixed, full-viewport, <code>z.drawer</code>; carries <code>data-state</code> | | Scrim | <code>.ds-drawer-scrim</code> | yes — <code>overlay.scrim</code>, <code>aria-hidden</code>, fades with the panel; pointer-down closes | | Panel | <code>.ds-drawer</code> | yes — <code>role=&quot;dialog&quot;</code>, <code>aria-modal=&quot;true&quot;</code>, <code>aria-labelledby</code> the title, <code>tabindex=&quot;-1&quot;</code>; right-docked, full-height | | Header | <code>.ds-drawer-header</code> | yes — title <code>.ds-drawer-title</code> plus the close button; no rule beneath. <code>--wrap</code> on both when the title is content (below) | | Body | <code>.ds-drawer-body</code> | yes — the scroll container, a [scroll-area](../scroll-area/component.md); the header never scrolls away |</p>
 <p>The panel sits on <code>bg.surface</code>, separated from the page by <code>shadow.drawer</code> and a left hairline of <code>border.strong</code> — the elevation ramp's middle step, between <code>shadow.popover</code> and <code>shadow.modal</code>. Width is a content measure, not a token: <code>360px</code> default, the panel-aside width; wider is a per-consumer decision, and the panel never exceeds the viewport.</p>
 <p>The header draws no rule. A drawer is an overlay, and inside an overlay space separates (<code>principles.md</code>, *Hairlines carry the structure*). The body does scroll under the header, and that seam is real — so the body is a [scroll-area](../scroll-area/component.md), whose top edge fades only while a row is scrolled beneath the header. A permanent hairline said &quot;edge&quot; whether or not anything was there; the fade says it only when it is true.</p>
 <h4>Variants</h4>
-<p>None. Side and entrance are fixed: drawers come from the right, because that is where inspectors live and where the reading eye ends. A bottom sheet or a left drawer would be a new component argued in the principles first.</p>
+<p>Side and entrance are fixed: drawers come from the right, because that is where inspectors live and where the reading eye ends. A bottom sheet or a left drawer would be a new component argued in the principles first. Two variants change something else (2026-12-07):</p>
+<ul><li><strong>Wrapping title</strong> (<code>.ds-drawer-header--wrap</code> and <code>.ds-drawer-title--wrap</code>). The title is one line and truncates when it names the surface (&quot;Active review&quot;), because the name is short and the eye only needs to recognise it. When the title is content, such as a task's or a message's own words, a truncated title hides what the drawer is about, so it wraps instead, breaking inside a long word if it must. The close button stays at the top of the header.</li><li><strong>Contained</strong> (<code>.ds-drawer-root--contained</code>). A drawer bounded by the panel it sits in rather than by the window, for a drawer that an extension's panel opens. The root, its scrim and the panel cover that panel alone, so the rest of the window stays live, and the page's scroll is not locked. The lifecycle, the focus contract and the three ways out are unchanged.</li></ul>
 <p><strong>Rejected: side pane as a drawer variant.</strong> The shipped <code>SidePane</code> shares nothing that matters with this component — no portal, no scrim, no shadow, no focus capture, no <code>z</code> layer; it is flex chrome inside the page with a hairline. Folding it in here would put &quot;overlay&quot; and &quot;in flow&quot; — opposite answers to the one question that defines this family — behind a single class. It has its own entry.</p>
 <h4>States</h4>
 <p>| State | <code>data-state</code> | Treatment | |---|---|---| | Closed | — | Not in the document | | Entering | <code>entering</code> | Panel offscreen (<code>translate3d(100%,0,0)</code>), scrim transparent; one frame later flips to open so the transition runs | | Open | <code>open</code> | Panel at rest, scrim at full opacity — both over <code>motion.duration.deliberate</code> / <code>motion.ease.standard</code>, the drawer's sanctioned pace | | Closing | <code>closing</code> | The same transition reversed; the node leaves the document when the slide ends, with a timeout fallback so a missed event can never wedge the lifecycle. The panel keeps the content of its last open render meanwhile, so a consumer that clears its state in the update that closes the drawer does not flash the cleared state on the way out |</p>
 <p>Under <code>prefers-reduced-motion: reduce</code> the slide and fade are dropped — the drawer appears and disappears in place, and closing skips straight to closed.</p>
 <h4>Usage</h4>
-<p><strong>The body scrolls; the chrome does not.</strong> <code>overflow</code> lives on <code>.ds-drawer-body</code> so the title and close affordance stay reachable at any scroll depth. Page scroll is locked while the drawer is mounted — one scroll context at a time.</p>
+<p><strong>The body scrolls; the chrome does not.</strong> <code>overflow</code> lives on <code>.ds-drawer-body</code> so the title and close affordance stay reachable at any scroll depth. Page scroll is locked while the drawer is mounted — one scroll context at a time — except for a contained drawer, which covers only its panel.</p>
 <p><strong>Three ways out.</strong> Escape, pointer-down on the scrim, the header close button. A drawer holding unsaved work does not suppress them — it confirms on the way out instead (with a modal, which is the surface for that question).</p>
 <p><strong>Density relaxes, structure does not.</strong> Body text at <code>font.size.body</code>, inset at <code>space.lg</code>, primary actions at <code>size.control.md</code>. Inside the drawer the overlay rules hold: space separates sections, not rules; one primary action.</p>
 <p><strong>Rebuilding it in a framework:</strong> what must survive is the lifecycle state machine (enter/open/closing with the fallback timer), the focus contract below, scroll lock, and the reduced-motion path that skips the slide entirely rather than playing it fast.</p>
@@ -26759,6 +26780,26 @@ line 22&lt;/code&gt;&lt;/pre&gt;
   font-weight: var(--sem-font-weight-emphasis);
   letter-spacing: var(--sem-font-tracking-tight);
   line-height: var(--sem-font-line-tight);
+}
+
+/* The wrapping title (2026-12-07): for a drawer whose title is content, such
+ * as a task's or a message's own words, which a person needs to read whole.
+ * It wraps instead of truncating, and the close button stays at the top. */
+.ds-drawer-header--wrap {
+  align-items: flex-start;
+}
+
+.ds-drawer-title--wrap {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The contained variant (2026-12-07): a drawer bounded by the panel it sits
+ * in, such as an extension's panel, rather than by the window. The root covers
+ * that panel alone, and the page's scroll is not locked. */
+.ds-drawer-root--contained {
+  position: absolute;
 }
 
 /* The scroll container — overflow lives here, never on the panel, so the

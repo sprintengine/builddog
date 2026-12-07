@@ -775,6 +775,10 @@ export const COMPONENT_CATALOG = {
     'any',
     6,
   ),
+  // A drawer over the panel, drawn with the app's drawer. Its three ways out
+  // (Escape, the scrim, the close button) are always there, so `onClose` is
+  // required: one the person could not close would be a trap in the panel.
+  Drawer: entry({ title: req(requiredLabel), open: flag, onClose: req(callback.parse), ...editAck }, 'any', 6),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -822,6 +826,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'BoardCard',
   'AgentPicker',
   'Dialog',
+  'Drawer',
 ])
 
 /** The child types a slot holds; each of them lives only in a parent with that slot. */
@@ -890,7 +895,7 @@ export function componentEditCallback(type: string): string | null {
   // one-prop value control, but its choices are counted the same way.
   if (type === 'AgentPicker') return 'onChange'
   // A Dialog's `open` is its value and its close is the change, with no argument.
-  if (type === 'Dialog') return 'onClose'
+  if (type === 'Dialog' || type === 'Drawer') return 'onClose'
   return componentValueControl(type)?.change ?? null
 }
 

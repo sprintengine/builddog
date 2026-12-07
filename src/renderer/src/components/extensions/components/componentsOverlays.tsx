@@ -1,6 +1,7 @@
 // A components panel's overlays: a Dialog, drawn with the app's modal
-// (design-system/components/modal, its contained variant), bounded by the
-// panel rather than the window.
+// (design-system/components/modal), and a Drawer, drawn with the app's drawer
+// (design-system/components/drawer), each in its contained variant, bounded by
+// the panel rather than the window.
 //
 // An overlay is drawn in the layer that the panel's host puts over the panel's
 // frame, outside its scroll, so it covers what the person sees of the panel and
@@ -18,6 +19,7 @@ import { useEffect, useId, type JSX, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import { Drawer } from '../../ui/Drawer'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../ui/Modal'
 import { callbackOf, ColumnContext, editAckOf, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
@@ -113,4 +115,29 @@ export function DialogView({ node, path }: Props): JSX.Element {
     </Modal>
   )
   return <>{inOverlayLayer(view.overlayRoot, view.inert, dialog)}</>
+}
+
+export function DrawerView({ node, path }: Props): JSX.Element {
+  const view = useComponents()
+  const { open, close } = useOverlayOpen(node)
+  const title = String(node.props.title ?? '')
+  // The drawer keeps itself mounted while it slides shut, and gives focus back
+  // to what opened it once the slide ends.
+  const drawer = (
+    <Drawer
+      open={open}
+      onClose={() => close?.()}
+      title={title}
+      ariaLabel={title}
+      titleWraps
+      contained={view.overlayRoot !== null}
+    >
+      <Drawer.Body>
+        <ColumnContext.Provider value={true}>
+          <div className="flex min-w-0 flex-col gap-2">{view.renderChildren(node.children, path)}</div>
+        </ColumnContext.Provider>
+      </Drawer.Body>
+    </Drawer>
+  )
+  return <>{inOverlayLayer(view.overlayRoot, view.inert, drawer)}</>
 }

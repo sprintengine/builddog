@@ -4,12 +4,14 @@
 // handed back once to what opened it.
 
 import { act } from 'react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { cb, click, draw, key, n, settle, type Drawn } from './componentsTestKit'
 
 let drawn: Drawn | null = null
 afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   drawn?.unmount()
   drawn = null
   document.body.innerHTML = ''
@@ -95,4 +97,69 @@ test('with the panel’s overlay layer it is drawn there, bounded by the panel, 
   drawn.draw(dialog({ open: true, $edit: 0, confirmLabel: 'Delete', onConfirm: cb('confirm') }), { inert: true })
   expect(layer.querySelector('[inert]')).not.toBeNull()
   expect(buttonNamed('Delete').disabled).toBe(true)
+})
+
+const drawer = (props: Record<string, unknown>, body: unknown[] = [n('Text', {}, ['Opened by the nightly run.'])]) =>
+  n(
+    'Drawer',
+    {
+      title: 'Fix the flaky upload test that fails on the second retry when the cache is cold',
+      onClose: cb('close'),
+      ...props,
+    },
+    body,
+  )
+
+// jsdom has no matchMedia: under reduced motion the drawer closes without its slide.
+const reduceMotion = () =>
+  vi.stubGlobal(
+    'matchMedia',
+    (query: string) => ({ matches: query.includes('reduce'), media: query }) as unknown as MediaQueryList,
+  )
+
+test('a Drawer is the app’s drawer, its title wrapping whole, its body under it', async () => {
+  drawn = draw(drawer({ open: true, $edit: 0 }))
+  await frame()
+  const surface = shown()!
+  const title = document.getElementById(surface.getAttribute('aria-labelledby')!)!
+  expect(title.tagName).toBe('H2')
+  expect(title.textContent).toBe('Fix the flaky upload test that fails on the second retry when the cache is cold')
+  // A wrapping title is the words themselves, never a truncated one-line label.
+  expect(title.className).toContain('overflow-wrap')
+  expect(title.className).not.toContain('truncate')
+  expect(surface.textContent).toContain('Opened by the nightly run.')
+})
+
+test('Escape closes it at once, numbered, and focus goes back to the opener once the slide ends', async () => {
+  reduceMotion()
+  const opener = (open: boolean, edit: number) =>
+    n('Stack', {}, [n('Button', { onPress: cb('open') }, ['Details']), drawer({ open, $edit: edit })])
+  drawn = draw(opener(false, 0))
+  const button = drawn.host.querySelector('button')!
+  button.focus()
+  drawn.draw(opener(true, 0))
+  // Two frames to land open, and one more to take focus.
+  await frame()
+  await frame()
+  await frame()
+  expect(shown()!.contains(document.activeElement)).toBe(true)
+  key(document.body, 'Escape')
+  await settle()
+  expect(drawn.sent).toEqual([{ callback: 'close', args: [], edit: 1 }])
+  expect(shown()).toBeNull()
+  expect(document.activeElement).toBe(button)
+  // An echo that has not handled the close leaves it closed.
+  drawn.draw(opener(true, 0))
+  await settle()
+  expect(shown()).toBeNull()
+})
+
+test('in the panel’s overlay layer it covers the panel alone and leaves the window’s scroll alone', async () => {
+  const layer = document.createElement('div')
+  document.body.appendChild(layer)
+  drawn = draw(drawer({ open: true, $edit: 0 }), { overlayRoot: layer })
+  await frame()
+  const surface = layer.querySelector('[role="dialog"]')!
+  expect(surface.parentElement?.closest('.absolute.inset-0')).not.toBeNull()
+  expect(document.body.style.overflow).toBe('')
 })
