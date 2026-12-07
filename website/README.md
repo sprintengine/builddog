@@ -6,8 +6,8 @@ it.
 
 - `public/` holds the pages and images, served as static assets.
   - `index.html` is the homepage, and the site's only page. Its look puts
-    black JetBrains Mono type on the brand's orange, over a cream page with
-    a dot grid and hard black rules. `base.css` holds its reset and the type
+    black JetBrains Mono type on the brand's orange, over a plain cream page,
+    with soft washes of lighter cream and hard black rules. `base.css` holds its reset and the type
     families.
   - Under the words stands a laptop on a desk, with the app's clone running
     on its screen. When the visitor scrolls the laptop into view, the view

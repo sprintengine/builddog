@@ -66,7 +66,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-rad
 .nav nav a:hover, .foot a:hover, .link:hover, .end .others a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 @media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }
 
-main > section:not(.mb-track), .foot { background-image: radial-gradient(rgba(25, 13, 8, 0.15) 1px, transparent 1.2px); background-size: 22px 22px; }
+/* The light sections are plain cream. Each has a soft wash of a lighter or
+   a warmer tone, so the page has depth without a pattern on it. */
+.story { background: radial-gradient(90% 55% at 0% 0%, #fffbf3, transparent 70%), linear-gradient(180deg, #f7f0e2, #f2e8d5); }
+.features { background: radial-gradient(80% 60% at 100% 0%, #fffdf8, transparent 70%), linear-gradient(180deg, #f2e8d5, #f7f1e5); }
+.foot { background: linear-gradient(180deg, #f3eadb, #efe5d2); }
 h2 { font-weight: 500; font-size: clamp(1.5rem, 0.95rem + 2.6vw, 3rem); line-height: 1.08; letter-spacing: -0.055em; }
 h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-height: 1.2; letter-spacing: -0.04em; }
 .story { padding: clamp(40px, 8vw, 110px) 0 clamp(32px, 6vw, 80px); border-top: 3px solid var(--ink); }
