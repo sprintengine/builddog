@@ -15,6 +15,7 @@ import {
 } from '../../packages/client-runtime/src/public'
 import { noteTool, writeNotesExtension } from '../../tests/extension-folder'
 import { DATA_DIR_RECORD_FILE } from './core/data-dir'
+import { STUDIO_MODULES_METHODS, STUDIO_MODULES_OWNER } from '../../packages/studio-protocol/src/public'
 
 // A standalone server hosts extensions of its own, end to end: the server is
 // built into its bundle the way `npm run build:server` builds it, with the
@@ -82,9 +83,9 @@ function serve(dataDir: string, env: NodeJS.ProcessEnv, options: Record<string, 
   }
   // One question at a time, each answered by the next line.
   let asking = Promise.resolve<unknown>(undefined)
-  const ask = (op: string): Promise<Record<string, any>> => {
+  const ask = (op: string, extra: Record<string, unknown> = {}): Promise<Record<string, any>> => {
     const asked = asking.then(async () => {
-      child.stdin.write(`${JSON.stringify({ op })}\n`)
+      child.stdin.write(`${JSON.stringify({ op, ...extra })}\n`)
       return next()
     })
     asking = asked.catch(() => undefined)
@@ -176,6 +177,39 @@ async function installApproved(owner: StudioClient, source: string, enable = tru
     assert.equal(enabled.ok, true, JSON.stringify(enabled))
   }
   return moduleId
+}
+
+/**
+ * A browser tab paired with the server's web listener, as the web client
+ * pairs: a code exchanged for a session cookie, which the socket's upgrade
+ * carries. The code is minted for `route`, as Settings mints one for a
+ * browser on this machine or for one that reaches it over the tailnet.
+ */
+async function tabOf(served: ReturnType<typeof serve>, web: string, route: 'loopback' | 'tailnet') {
+  const { code } = await served.ask('webCode', { route })
+  const paired = await fetch(`${web}/pair/exchange`, {
+    method: 'POST',
+    headers: { Origin: web, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  })
+  assert.equal(paired.status, 200, await paired.clone().text())
+  const cookie = (paired.headers.getSetCookie()[0] ?? '').split(';')[0]!
+  const NodeWebSocket = (globalThis as unknown as { WebSocket: new (url: string, init: unknown) => unknown }).WebSocket
+  const TabWebSocket = class {
+    constructor(url: string) {
+      return new NodeWebSocket(url, { headers: { origin: web, cookie } }) as never
+    }
+  } as unknown as StudioWebSocketConstructor
+  return connect({
+    transport: webSocketTransport({
+      ticket: async () => ({ url: `${web.replace(/^http/u, 'ws')}/ws`, token: 'web-session-cookie' }),
+      WebSocket: TabWebSocket,
+    }),
+    client: { name: `${route} tab`, kind: 'web' },
+    reconnect: false,
+    heartbeat: false,
+    parkWhenOffline: false,
+  })
 }
 
 /** Stop the fixture's server and wait for it to exit cleanly. */
@@ -315,5 +349,57 @@ test('a server that shares the desktop app’s data directory runs none of the e
     }
   } finally {
     await stopServed(shared)
+  }
+}, 120_000)
+
+test('a browser tab, on this machine or over the tailnet, lists the extensions but never changes which run', async () => {
+  const home = join(scratch, 'tab-home')
+  const dataDir = join(scratch, 'tab-data')
+  const served = serve(dataDir, isolatedEnv(home), { web: { port: 0, publicOrigins: [], staticDir: null } })
+  try {
+    const { ready } = await served.next()
+    assert.ok(ready.web, `the web listener is up; stderr:\n${served.stderr()}`)
+    const owner = await ownerOf(served)
+    const moduleId = await installApproved(owner, writeNotesExtension(join(scratch, 'source', 'tabbed'), 'tabbed'))
+    owner.close()
+
+    // Every method that changes what runs here: the ones held to an owner for that reason.
+    const changes = Object.entries(STUDIO_MODULES_METHODS)
+      .filter(([, spec]) => (spec as { owner?: string }).owner === STUDIO_MODULES_OWNER)
+      .map(([method]) => method)
+    for (const method of ['install', 'installFrom', 'approve', 'setEnabled', 'update', 'uninstall', 'devLoad'])
+      assert.ok(changes.includes(`extension.${method}`), `extension.${method} is among them`)
+
+    for (const route of ['loopback', 'tailnet'] as const) {
+      const tab = await tabOf(served, ready.web, route)
+      try {
+        assert.equal(tab.grant.owner, true, `a ${route} tab holds an owner's grant`)
+        assert.ok(tab.supports('extension-host'), `a ${route} tab may still list the extensions`)
+        const listed = await tab.request('extension.installed', {})
+        assert.ok(listed.modules.some((module) => module.manifest.id === moduleId))
+        for (const method of changes) {
+          const refused = await tab
+            .request(method as 'extension.uninstall', { moduleId, commandId: `${route} ${method}` })
+            .then(
+              (answer) => ({ answer }),
+              (error: unknown) => ({ error: error as { code?: string; message?: string } }),
+            )
+          assert.ok('error' in refused, `${method} is refused to a ${route} tab: ${JSON.stringify(refused)}`)
+          assert.equal(refused.error.code, 'owner_required', `${method}: ${refused.error.message}`)
+          assert.match(refused.error.message ?? '', /never changes which extensions run/u)
+        }
+      } finally {
+        tab.close()
+      }
+    }
+
+    // Nothing that they asked for happened.
+    const again = await ownerOf(served)
+    const listed = await again.request('extension.installed', {})
+    const view = listed.modules.find((module) => module.manifest.id === moduleId)
+    assert.equal(view?.approval.state, 'approved', JSON.stringify(view?.approval))
+    again.close()
+  } finally {
+    await stopServed(served)
   }
 }, 120_000)
