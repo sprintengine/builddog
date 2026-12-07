@@ -26,6 +26,7 @@ import { createPortal } from 'react-dom'
 import { backdropHasNoTerminal } from '../palette/paletteBackdrop'
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
 import { CloseIconButton, DangerButton, GhostButton, PrimaryButton } from './Buttons'
+import { CONTAINED_OVERLAY_ATTR, listenForContainedEscape } from './containedOverlay'
 import { FocusTrap } from './FocusTrap'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { TruncatedText } from './TruncatedText'
@@ -107,6 +108,7 @@ export function Modal({
   backdrop = 'plain',
 }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null)
+  const scrimRef = useRef<HTMLDivElement>(null)
   const openedFrom = useRef<HTMLElement | null>(null)
   // Read once, as the dialog opens: nothing under a modal changes while it is
   // up, and the terminal repaint pause below holds it still.
@@ -173,6 +175,12 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return
+    // A contained dialog hears Escape only when it was pressed inside it
+    // (containedOverlay.ts), never from the rest of the window.
+    if (contained) {
+      const scrim = scrimRef.current
+      return scrim ? listenForContainedEscape(scrim, onClose) : undefined
+    }
     const onKey = (event: KeyboardEvent) => {
       // Escape closes the TOPMOST surface only. A popover or menu open inside
       // the dialog consumes the key first and marks it handled; without this
@@ -182,12 +190,14 @@ export function Modal({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open, onClose, contained])
 
   if (!open) return null
 
   const scrim = (
     <div
+      ref={scrimRef}
+      {...(contained ? { [CONTAINED_OVERLAY_ATTR]: '' } : {})}
       // Scrim: `.overlay-scrim`, matching the Command Palette and every other
       // full-screen overlay so modals read as one system. That claim used to be
       // true of the scrim ONLY — the two shells inside it disagreed on width,

@@ -10,6 +10,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { CloseIconButton } from './Buttons'
+import { CONTAINED_OVERLAY_ATTR, listenForContainedEscape } from './containedOverlay'
 import { FocusTrap } from './FocusTrap'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { ScrollArea } from './ScrollArea'
@@ -79,6 +80,7 @@ function DrawerRoot({
 }: DrawerProps) {
   const [lifecycle, setLifecycle] = useState<DrawerLifecycle>('closed')
   const panelRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const exitTimerRef = useRef<number | null>(null)
   const enterFrameRef = useRef<number | null>(null)
@@ -202,6 +204,12 @@ function DrawerRoot({
   // take the key.
   useEffect(() => {
     if (lifecycle === 'closed') return undefined
+    // A contained drawer hears Escape only when it was pressed inside it
+    // (containedOverlay.ts): the window's other surfaces keep the key.
+    if (contained) {
+      const root = rootRef.current
+      return root ? listenForContainedEscape(root, onClose) : undefined
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (event.defaultPrevented) return
@@ -220,12 +228,17 @@ function DrawerRoot({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lifecycle, onClose])
+  }, [lifecycle, onClose, contained])
 
   if (lifecycle === 'closed') return null
 
   return (
-    <div className={`${contained ? 'absolute' : 'fixed'} inset-0 z-[var(--z-drawer)]`}>
+    <div
+      ref={rootRef}
+      // A closing drawer is on its way out and no longer the panel's topmost overlay.
+      {...(contained && lifecycle !== 'closing' ? { [CONTAINED_OVERLAY_ATTR]: '' } : {})}
+      className={`${contained ? 'absolute' : 'fixed'} inset-0 z-[var(--z-drawer)]`}
+    >
       <div
         aria-hidden="true"
         className="overlay-scrim absolute inset-0 transition-opacity duration-200"

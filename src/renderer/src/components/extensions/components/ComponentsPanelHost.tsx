@@ -71,7 +71,7 @@ export function ComponentsPanelHost({
   const inert = state.loadError !== null || !state.drawn
   const loadErrorLines = state.loadError ? state.loadError.split('\n').filter((line) => line.trim()) : null
   return (
-    <div className="relative flex h-full min-h-0 flex-col" data-components-panel="">
+    <div className="relative flex h-full min-h-0 flex-col" data-components-panel="" data-overlay-scope="">
       {state.errors.length > 0 ? (
         // A card where the panel failed, like the load error below it: never a
         // strip across the panel (AGENTS.md, "Warnings").

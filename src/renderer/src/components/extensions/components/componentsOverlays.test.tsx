@@ -181,6 +181,7 @@ test('in the panel’s overlay layer it covers the panel alone and leaves the wi
 /** A panel's host as ComponentsPanelHost lays it out: the overlay layer inside it, and a control of the panel's. */
 function panelHost() {
   const host = document.createElement('div')
+  host.setAttribute('data-overlay-scope', '')
   const inPanel = document.createElement('button')
   inPanel.textContent = 'In the panel'
   const layer = document.createElement('div')
@@ -258,4 +259,64 @@ test('a contained drawer claims no window-wide modality and takes no focus from 
   expect(surface.hasAttribute('aria-modal')).toBe(false)
   expect(document.querySelector(MODAL_SURFACE_SELECTOR)).toBeNull()
   expect(document.activeElement).toBe(elsewhere)
+})
+
+/** An Escape pressed on an element, and whether something consumed it. */
+function escapeOn(element: Element): boolean {
+  const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  act(() => {
+    element.dispatchEvent(event)
+  })
+  return event.defaultPrevented
+}
+
+test('a contained dialog hears Escape only when it is pressed inside it, and consumes it there', async () => {
+  const { layer, elsewhere } = panelHost()
+  drawn = draw(dialog({ open: true, $edit: 0, confirmLabel: 'Delete', onConfirm: cb('confirm') }), {
+    overlayRoot: layer,
+  })
+  // Pressed anywhere else in the app, the key is not the panel's.
+  expect(escapeOn(elsewhere)).toBe(false)
+  expect(layer.querySelector('[role="dialog"]')).not.toBeNull()
+  expect(drawn.sent).toEqual([])
+  expect(escapeOn(buttonNamed('Delete'))).toBe(true)
+  expect(layer.querySelector('[role="dialog"]')).toBeNull()
+  expect(drawn.sent).toEqual([{ callback: 'close', args: [], edit: 1 }])
+})
+
+test('one Escape closes only the topmost overlay of the panel it was pressed in', async () => {
+  const first = panelHost()
+  const second = panelHost()
+  const other = draw(dialog({ open: true, $edit: 0, onClose: cb('other') }), { overlayRoot: second.layer })
+  // A drawer with a dialog over it, in one panel.
+  drawn = draw(
+    n('Stack', {}, [
+      drawer({ open: true, $edit: 0, onClose: cb('drawer') }),
+      dialog({ open: true, $edit: 0, confirmLabel: 'Delete', onConfirm: cb('confirm') }),
+    ]),
+    { overlayRoot: first.layer },
+  )
+  await frame()
+  const drawerSurface = first.layer.querySelector('[role="dialog"][aria-labelledby]')!
+  // Pressed in the drawer under the dialog, the drawer is not topmost and does not close.
+  const inDrawer = Array.from(first.layer.querySelectorAll('[role="dialog"]')).find((each) =>
+    each.textContent?.includes('Opened by the nightly run.'),
+  )!
+  expect(escapeOn(inDrawer)).toBe(false)
+  expect(drawn.sent).toEqual([])
+  // Pressed in the dialog, only the dialog closes: not the drawer, not the other panel's dialog.
+  const deleteButton = Array.from(first.layer.querySelectorAll('button')).find((each) => each.textContent === 'Delete')!
+  expect(escapeOn(deleteButton)).toBe(true)
+  expect(drawn.sent).toEqual([{ callback: 'close', args: [], edit: 1 }])
+  expect(other.sent).toEqual([])
+  expect(drawerSurface.isConnected).toBe(true)
+  other.unmount()
+})
+
+test('a contained drawer does not swallow Escape from the rest of the app', async () => {
+  const { layer, elsewhere } = panelHost()
+  drawn = draw(drawer({ open: true, $edit: 0 }), { overlayRoot: layer })
+  await frame()
+  expect(escapeOn(elsewhere)).toBe(false)
+  expect(drawn.sent).toEqual([])
 })
