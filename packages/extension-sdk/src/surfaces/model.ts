@@ -17,6 +17,43 @@ export type JsonObject = { [key: string]: JsonValue }
 /** One partial update: the value at a path, or null to remove the key. */
 export type SurfacePatch = { path: string; value: JsonValue }
 
+/**
+ * What the reader's data model takes: no key `__proto__`, `constructor` or
+ * `prototype` anywhere, and paths of at most 1,024 characters and 32
+ * segments. An update to an item of a list names its index, and the reader
+ * takes an index of at most 10,000.
+ */
+export const SURFACE_DATA_LIMITS = {
+  forbiddenKeys: new Set(['__proto__', 'constructor', 'prototype']) as ReadonlySet<string>,
+  maxPathLength: 1024,
+  maxPathSegments: 32,
+  maxIndex: 10_000,
+} as const
+
+/** The first key of `value` that a surface's data cannot hold, as a pointer below `base`, or null. Iterative. */
+export function forbiddenKeyIn(value: JsonValue | undefined, base: readonly string[] = []): string | null {
+  const pending: Array<{ at: JsonValue | undefined; keys: readonly string[] }> = [{ at: value, keys: base }]
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const { at, keys } = next
+    if (Array.isArray(at)) at.forEach((each, index) => pending.push({ at: each, keys: [...keys, String(index)] }))
+    else if (isObject(at))
+      for (const key of Object.keys(at)) {
+        if (SURFACE_DATA_LIMITS.forbiddenKeys.has(key)) return pointerOf([...keys, key])
+        pending.push({ at: at[key], keys: [...keys, key] })
+      }
+  }
+  return null
+}
+
+/** Why a pointer's keys cannot name a place in a surface's data, or null. */
+export function pointerProblem(keys: readonly string[], path: string): string | null {
+  if (keys.some((key) => SURFACE_DATA_LIMITS.forbiddenKeys.has(key)))
+    return `"${path.slice(0, 80)}" passes through __proto__, constructor or prototype, which a panel's data cannot hold.`
+  if (path.length > SURFACE_DATA_LIMITS.maxPathLength || keys.length > SURFACE_DATA_LIMITS.maxPathSegments)
+    return `"${path.slice(0, 80)}" is longer than a path to a panel's data may be: at most ${SURFACE_DATA_LIMITS.maxPathLength} characters and ${SURFACE_DATA_LIMITS.maxPathSegments} segments.`
+  return null
+}
+
 function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -118,6 +155,13 @@ export function jsonEqual(a: JsonValue | undefined, b: JsonValue | undefined): b
   return keys.every((key) => Object.hasOwn(right, key) && jsonEqual(left[key], right[key]))
 }
 
+function fitsPath(path: string): boolean {
+  if (path.length > SURFACE_DATA_LIMITS.maxPathLength) return false
+  let segments = 1
+  for (let index = path.indexOf('/', 1); index !== -1; index = path.indexOf('/', index + 1)) segments += 1
+  return segments <= SURFACE_DATA_LIMITS.maxPathSegments
+}
+
 /** The size of a patch, as the reader measures a message. */
 function patchSize(patch: SurfacePatch): number {
   return measureSurfaceValue(patch).size
@@ -139,11 +183,19 @@ function diffValue(before: JsonValue | undefined, after: JsonValue | undefined, 
     for (const key of Object.keys(before))
       if (!Object.hasOwn(after, key)) pieces.push({ path: pointerOf([...keys, key]), value: null })
     for (const key of Object.keys(after)) pieces.push(...diffValue(before[key], after[key], [...keys, key]))
-  } else if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
+  } else if (
+    Array.isArray(before) &&
+    Array.isArray(after) &&
+    before.length === after.length &&
+    // An item past the reader's highest index is sent with its list.
+    after.length <= SURFACE_DATA_LIMITS.maxIndex + 1
+  ) {
     pieces = []
     after.forEach((item, index) => pieces!.push(...diffValue(before[index], item, [...keys, String(index)])))
   }
   if (!pieces) return [whole]
+  // A piece whose path the reader would refuse goes with the value that holds it.
+  if (pieces.some((patch) => !fitsPath(patch.path))) return [whole]
   const piecesSize = pieces.reduce((total, patch) => total + patchSize(patch), 0)
   return piecesSize < patchSize(whole) ? pieces : [whole]
 }

@@ -433,6 +433,30 @@ test('a new layout starts the surface again once the ids that the reader holds w
   assert.deepEqual(kinds(one.got.slice(3)), [['createSurface'], ['updateComponents']])
 })
 
+test('data that the reader cannot hold is refused at the write, with a sentence', async () => {
+  const panel = definePanel({ id: 'tasks', layout, view: () => ({}) })
+  const model = panel.model('ws-1')
+  assert.throws(() => model.write('/a/__proto__/b', 1), /passes through __proto__, constructor or prototype/u)
+  assert.throws(() => model.replace({ constructor: 1 } as never), /__proto__, constructor and prototype are keys/u)
+  assert.throws(
+    () => model.write('/a', JSON.parse('{"x": {"__proto__": 1}}') as never),
+    /holds the key at \/a\/x\/__proto__/u,
+  )
+  assert.throws(() => model.write(`/${Array.from({ length: 33 }, () => 'a').join('/')}`, 1), /32 segments/u)
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  assert.throws(() => panel.view('v1').write('/view/prototype', 1), /passes through __proto__/u)
+  assert.throws(() => panel.view('v1').write('/view/a', { prototype: 1 }), /keys that a panel's data cannot hold/u)
+  // A list whose changed item is past the reader's highest index is sent whole.
+  const long = Array.from({ length: 10_002 }, (_, index) => index)
+  const changed = [...long]
+  changed[10_001] = -1
+  assert.deepEqual(
+    diffModel({ list: long }, { list: changed }).map((patch) => patch.path),
+    ['/list'],
+  )
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })

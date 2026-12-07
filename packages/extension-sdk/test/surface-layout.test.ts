@@ -310,6 +310,15 @@ test('an overlay with a bound open is never drawn for each item of a template', 
   )
 })
 
+test('a binding that passes through __proto__, constructor or prototype is refused', () => {
+  refused(() => Text({ text: bind('/task/constructor') }), /passes through __proto__, constructor or prototype/u)
+  refused(
+    () => List({ label: 'L', children: each('/tasks', 'id', ListItem({ title: bind('__proto__/x') })) }),
+    /passes through __proto__/u,
+  )
+  refused(() => Button({ text: 'Go', onPress: set('/view/prototype', true) }), /passes through __proto__/u)
+})
+
 test('ids are unique and the root is root', () => {
   refused(
     () => Stack({ children: [Text({ id: 'a', text: 'x' }), Text({ id: 'a', text: 'y' })] }),

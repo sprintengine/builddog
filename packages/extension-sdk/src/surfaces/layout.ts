@@ -55,6 +55,7 @@ import type {
 import { jsonValueProblem, type JsonValue } from '../json-value.js'
 import type { SurfaceFunctionArgs } from './components.js'
 import { fitsSurfaceLimits, kib, measureSurfaceValue, SURFACE_MESSAGE_SIZE_LIMITS } from './measure.js'
+import { parsePointer, pointerProblem } from './model.js'
 
 // ── What an author writes ───────────────────────────────────────────────────
 
@@ -315,7 +316,9 @@ function fail(place: Place, message: string): never {
 
 function checkPath(place: Place, path: unknown, where: string): void {
   if (typeof path !== 'string') fail(place, `${where} takes a path as a string.`)
-  if (path.length > 1024) fail(place, `${where} is a path longer than 1024 characters.`)
+  const keys = parsePointer(path.startsWith('/') ? path : `/${path}`)
+  const problem = keys ? pointerProblem(keys, path) : null
+  if (problem) fail(place, `${where}: ${problem}`)
   if (path.startsWith('/') || path === '') return
   if (!place.inTemplate)
     fail(

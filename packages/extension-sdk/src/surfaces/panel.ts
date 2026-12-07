@@ -34,6 +34,8 @@ import {
   cloneJson,
   deepFreeze,
   diffModel,
+  forbiddenKeyIn,
+  pointerProblem,
   parsePointer,
   pointerOf,
   readPointer,
@@ -300,6 +302,9 @@ function isObject(value: unknown): value is JsonObject {
 function modelProblem(value: JsonValue, what: string, maxSize: number): string | null {
   const problem = jsonValueProblem(value, what)
   if (problem) return `${problem}.`
+  const forbidden = forbiddenKeyIn(value)
+  if (forbidden)
+    return `${what} holds the key at ${forbidden.slice(0, 80)}: __proto__, constructor and prototype are keys that a panel's data cannot hold.`
   const measured = measureSurfaceValue(value, {
     maxSize,
     maxObjects: SURFACE_PANEL_LIMITS.maxObjects,
@@ -378,6 +383,8 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   function sharedKeys(path: string): string[] {
     const keys = parsePointer(path)
     if (!keys) throw new Error(`"${path}" is not a JSON Pointer: it starts with "/".`)
+    const problem = pointerProblem(keys, path)
+    if (problem) throw new Error(problem)
     if (keys[0] === 'view')
       throw new Error('"/view" is each viewer\'s own data: write it with the view of an action, or panel.view.')
     return keys
@@ -568,6 +575,8 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     const write = (path: string, value: JsonValue | undefined) => {
       const keys = parsePointer(path)
       if (!keys || keys[0] !== 'view') throw new Error(`"${path}" is not under "/view", the viewer's own data.`)
+      const problem = pointerProblem(keys, path)
+      if (problem) throw new Error(problem)
       const inside = keys.slice(1)
       if (inside.length === 0 && !isObject(value)) throw new TypeError('"/view" is an object.')
       const given = value === undefined ? undefined : cloneJson(value)
