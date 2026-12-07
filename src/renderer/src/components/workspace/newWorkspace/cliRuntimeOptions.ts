@@ -119,6 +119,7 @@ const BUNDLED_AGENT_MODEL_CATALOGS: Record<AgentCli, PluginModelSelection> = {
   // (same as zai).
   'kimi-claude': { allowCustomId: true },
   cursor: { allowCustomId: true },
+  antigravity: { allowCustomId: true },
 }
 
 export function labelForCliRuntime(cli: AgentCli): string {

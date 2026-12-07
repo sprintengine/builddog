@@ -75,7 +75,7 @@ const CLAUDE_TOOL_SHELL_SIGNATURE = '.claude/shell-snapshots/'
 const STUDIO_MCP_BRIDGE_SIGNATURE = 'mcp-stdio-bridge'
 
 // The agent CLIs Studio drives, by their program's name.
-const AGENT_CLI_NAMES = new Set(['claude', 'codex', 'cursor-agent', 'opencode', 'gemini', 'grok', 'kimi'])
+const AGENT_CLI_NAMES = new Set(['claude', 'codex', 'cursor-agent', 'opencode', 'gemini', 'grok', 'kimi', 'agy'])
 // The same CLIs run as a script by a JavaScript runtime.
 const AGENT_CLI_SCRIPTS = [
   '@anthropic-ai/claude-code/',

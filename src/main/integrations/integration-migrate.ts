@@ -20,7 +20,12 @@ import { join, resolve } from 'node:path'
 import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { isRecord } from '../../shared/records'
-import { AGENT_STATE_TOML_END, AGENT_STATE_TOML_START, isStatusLineForwarderCommand } from '../agent-state'
+import {
+  AGENT_STATE_HOOK_NAME,
+  AGENT_STATE_TOML_END,
+  AGENT_STATE_TOML_START,
+  isStatusLineForwarderCommand,
+} from '../agent-state'
 import { withConfigFileLock, writeFileAtomically } from '../config-file-write'
 import { isManagedStudioGatewayEntry, MANAGED_END, MANAGED_START } from '../mcp-config-service'
 import {
@@ -404,6 +409,10 @@ export async function migrateLedgerEntry(entry: IntegrationLedgerEntry, context:
           return await rewriteText(entry.path, (text) => migrateTomlHookBlock(text, context))
         }
         if (entry.marker === 'plugin-file') return false
+        // Antigravity's file keys its hooks by name, and only this app's name is ours.
+        if (entry.marker === 'named-hooks-json') {
+          return await rewriteJson(entry.path, (value) => migrateJsonCommands(value[AGENT_STATE_HOOK_NAME], context))
+        }
         return await rewriteJson(entry.path, (value) => migrateJsonCommands(value.hooks, context))
       case 'status-line':
         return await rewriteJson(entry.path, (value) => {

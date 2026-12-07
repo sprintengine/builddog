@@ -16,6 +16,14 @@ test('Cursor cannot be held to Manual, and the row says why', () => {
   )
 })
 
+// The new-chat picker dims the same rows: both read conversationPermissionPresetRefusals.
+test('Antigravity is not offered Manual or Auto, and each row says why', () => {
+  assert.deepEqual(chatPermissionRefusals({ cli: 'antigravity', allowed: ['none', 'bypass'], permissionModes: true }), {
+    manual: 'BuildDog cannot yet confirm that Antigravity asks before every change in a chat.',
+    auto: "BuildDog cannot yet confirm which of Antigravity's own modes matches Auto in a chat.",
+  })
+})
+
 test('a preset the provider does not list is dimmed', () => {
   assert.deepEqual(chatPermissionRefusals({ cli: 'grok', allowed: ['none', 'bypass'], permissionModes: true }), {
     manual: 'This agent cannot run with this preset.',

@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import { ConversationRuntime } from './conversation-runtime'
+import { ACP_PROFILES, createAcpConversationProvider } from './providers/acp-conversation-provider'
+import { copy } from '../shared/copy'
 import type { ConversationProviderAdapter, MockAdapterSessionInput } from './providers/conversation-provider-adapter'
 import type {
   ConversationEvent,
@@ -42,7 +44,7 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
 }
 
 type Refuses = {
-  start?: 'flag' | 'always' | 'marked' | 'transient'
+  start?: 'flag' | 'always' | 'marked' | 'final' | 'transient'
   turn?: 'flag' | 'always' | 'after-output' | 'refused-here' | 'transient'
 }
 
@@ -71,6 +73,12 @@ function refusingProvider(refuses: Refuses, hooks: { beforeTurnFails?: () => Pro
       // The provider's own refusal of the preset, in words that name no flag.
       if (refuses.start === 'marked' && preset !== 'none')
         throw Object.assign(new Error('Cursor cannot be held to Manual.'), { permissionRefused: true })
+      // The provider's refusal of a preset that it cannot honour safely, worded
+      // so that it would otherwise read as a refusal of the setting.
+      if (refuses.start === 'final' && preset !== 'none')
+        throw Object.assign(new Error('The permission mode Manual is not supported by Refusing CLI.'), {
+          permissionRefusedFinal: true,
+        })
       // A failure that is not the setting's, which only happens not to recur.
       if (refuses.start === 'transient' && starts.length === 1) throw new Error('ACP agent startup timed out.')
       return [event(input, 'session_started'), event(input, 'session_ready')]
@@ -270,6 +278,62 @@ test('a session the provider says will not take its preset starts with no flag, 
   assert.equal(chat.started.session.permissionPreset, 'none')
   assert.deepEqual(chat.provider.starts, ['manual', 'none'])
   assert.equal(notices(chat.events).length, 1)
+})
+
+test('a session whose provider marks its refusal of the preset final is never started again with no flag', async () => {
+  const chat = await start({ start: 'final' }, 'manual')
+
+  assert.equal(chat.started.ok, false)
+  assert.equal(
+    chat.started.ok ? '' : chat.started.message,
+    'The permission mode Manual is not supported by Refusing CLI.',
+  )
+  assert.deepEqual(chat.provider.starts, ['manual'])
+  assert.deepEqual(notices(chat.events), [])
+})
+
+// Through the real Antigravity provider: a chat asked for Manual or Auto, as a
+// person whose default preset is Manual asks for every new chat, fails in
+// plain words, and agy is never started under its own mode in its place.
+test('an Antigravity chat asked for Manual or Auto fails and says what to choose, rather than running on No flag', async () => {
+  for (const permissionPreset of ['manual', 'auto'] as const) {
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-permission-final-'))
+    roots.add(workspaceRoot)
+    const launches: string[][] = []
+    const adapter = createAcpConversationProvider(
+      ACP_PROFILES.find((profile) => profile.id === 'antigravity-agent')!,
+      {
+        detect: async () => process.execPath,
+        buildEnv: async () => ({}),
+        spawnChild: ((file: string, args: string[]) => {
+          launches.push([file, ...args])
+          throw new Error('agy must not be started')
+        }) as never,
+      },
+    )
+    const runtime = new ConversationRuntime({
+      database: testChatDatabase(),
+      adapters: [adapter],
+      getProviderById: () => undefined,
+      secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
+    })
+    runtimes.add(runtime)
+    const events: ConversationEvent[] = []
+    runtime.onEvent((next) => events.push(next))
+    const started = await runtime.startSession({
+      workspaceRoot,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'antigravity-agent',
+      modelId: 'default',
+      permissionPreset,
+    })
+
+    assert.equal(started.ok, false)
+    assert.equal(started.ok ? '' : started.message, copy.server.acpConversationProvider.antigravityPresetRefused)
+    assert.deepEqual(launches, [], `${permissionPreset}: agy was not started`)
+    assert.deepEqual(notices(events), [])
+  }
 })
 
 test('a chat on no flag that fails is not sent again', async () => {

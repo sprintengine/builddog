@@ -59,6 +59,8 @@ const FIRST_MESSAGE_DELIVERY: Record<string, 'argv' | 'typed' | 'none'> = {
   cursor: 'argv',
   opencode: 'argv',
   grok: 'argv',
+  // As the value of `--prompt-interactive=`, one token.
+  antigravity: 'argv',
   'kimi-code': 'typed',
   muse: 'typed',
   // A plain shell renders no prompt anywhere.
@@ -75,7 +77,8 @@ test('every bundled CLI takes its first message the way its manifest says', () =
       assert.ok(!planned.argv.includes(PROMPT), `${cli} carries no prompt on its command line`)
     } else {
       assert.deepEqual(planned.promptDelivery, { kind: 'argv' }, cli)
-      assert.equal(planned.argv.includes(PROMPT), expected === 'argv', `${cli}: ${planned.argv.join(' ')}`)
+      const carried = planned.argv.some((token) => token === PROMPT || token.endsWith(`=${PROMPT}`))
+      assert.equal(carried, expected === 'argv', `${cli}: ${planned.argv.join(' ')}`)
     }
   }
 })

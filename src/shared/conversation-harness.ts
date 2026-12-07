@@ -17,6 +17,7 @@ const CONVERSATION_PROVIDER_CLI: Readonly<Record<string, string>> = {
   'opencode-agent': 'opencode',
   'grok-agent': 'grok',
   'kimi-code-agent': 'kimi-code',
+  'antigravity-agent': 'antigravity',
 }
 
 // The permission presets a CLI's chat cannot be held to, with the reason its
@@ -38,6 +39,15 @@ const CONVERSATION_PERMISSION_PRESET_REFUSALS: Readonly<
   'kimi-code': {
     manual: 'Kimi Code edits files in a git project without asking, so it cannot ask before every change.',
   },
+  // Antigravity's own documentation lists its terminal modes, but not the ids
+  // that `agy acp` gives its session modes, nor whether its default mode asks
+  // before every change when a chat drives it. Until both are confirmed on a
+  // real agy, a chat is not started on Manual or Auto under a mode that might
+  // be looser than the preset's name.
+  antigravity: {
+    manual: 'BuildDog cannot yet confirm that Antigravity asks before every change in a chat.',
+    auto: "BuildDog cannot yet confirm which of Antigravity's own modes matches Auto in a chat.",
+  },
 }
 
 // The CLI's own permission modes a chat runs beside each preset's own, by the
@@ -58,6 +68,8 @@ const CONVERSATION_PERMISSION_MODES: Readonly<Record<string, readonly string[]>>
 const CONVERSATION_SIGN_IN: Readonly<Record<string, { name: string; args: readonly string[] }>> = {
   'claude-code': { name: 'Claude Code', args: ['auth', 'login'] },
   'kimi-code': { name: 'Kimi Code', args: ['login'] },
+  // `agy acp --login` prints a link, takes the code the browser shows, and exits.
+  antigravity: { name: 'Antigravity', args: ['acp', '--login'] },
 }
 
 /** How a chat's CLI signs back in from a terminal, or null when Studio cannot open that for it. */
