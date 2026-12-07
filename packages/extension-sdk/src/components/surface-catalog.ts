@@ -105,6 +105,23 @@ export function surfaceCheckEffect(type: string): 'disabled' | 'invalid' | null 
     : null
 }
 
+/**
+ * Overlays whose open state is the viewer's own data in the data form. Their
+ * `open` is bound to a path under `/view`; the component writes it as the
+ * person opens or closes it, and so do `set`, `toggle` and `clear`. Nothing
+ * is sent either way. A Dialog and a Drawer must bind it, so that the window
+ * can always close one, and their `onClose` is then optional. A Menu may bind
+ * it; one that does not, and a context menu, keep it in the window.
+ */
+export const SURFACE_VIEW_STATE = {
+  Dialog: { required: true, change: 'onClose' },
+  Drawer: { required: true, change: 'onClose' },
+  Menu: { required: false, change: 'onOpenChange' },
+} as const satisfies Partial<Record<ComponentName, { required: boolean; change: string }>>
+
+/** Where the viewer's own data lives: an overlay's `open` is bound below it. */
+export const SURFACE_VIEW_PATH = '/view'
+
 /** Whether a component holds text (`text`), components (`children`), both, or neither, by its child policy. */
 export function surfaceContent(policy: ComponentChildPolicy): { text: boolean; children: boolean } {
   return {
@@ -315,8 +332,19 @@ function componentDefinition(name: ComponentName): JsonSchema {
     const named = surfacePropName(name, prop)
     if (SURFACE_RESERVED_PROPS.has(named))
       throw new Error(`${name}.${prop} takes a name that A2UI keeps for itself; give it a name in SURFACE_PROP_NAMES.`)
+    const viewState = Object.hasOwn(SURFACE_VIEW_STATE, name)
+      ? SURFACE_VIEW_STATE[name as keyof typeof SURFACE_VIEW_STATE]
+      : undefined
+    if (viewState && prop === 'open') {
+      properties[named] = {
+        $ref: `${COMMON}DataBinding`,
+        description: `Whether it is open: a path under ${SURFACE_VIEW_PATH}, the viewer's own data, that the component writes as the person opens or closes it.`,
+      }
+      if (viewState.required) required.push(named)
+      continue
+    }
     properties[named] = propSchema(spec)
-    if (spec.required) required.push(named)
+    if (spec.required && !(viewState && prop === viewState.change)) required.push(named)
   }
   if (content.text) properties.text = { ...dynamicString, description: 'The text that the component holds.' }
   if (content.children) properties.children = { $ref: '#/$defs/ChildList' }
@@ -364,6 +392,7 @@ const INSTRUCTIONS = `Write a surface for this catalogue as a flat list of compo
 - Every component takes \`visible\`, which may be bound: a component that is not visible is not drawn, and neither is what it holds.
 - Bind a value with \`{"@path": "/form/title"}\`. A value control whose value is bound writes what the person types into the viewer's own copy of the data at once; the worker receives it with the next action whose context names it.
 - \`set\`, \`toggle\` and \`clear\` change the viewer's own data and send nothing: use them for what only this viewer sees, under \`/view\`, such as which drawer is open.
+- A Dialog's and a Drawer's \`open\` is bound to a path under \`/view\`, and so is a Menu's when it has one. Open one with \`set\` or \`toggle\`; the component writes the path itself as the person closes it.
 - A Board drawn from data moves a card in the viewer's copy at once and sends its \`onMove\` event once, on release, with the move as \`$event\`: the card's id, the lane it left, the lane it entered and its new index. Give the lanes and their cards from data through keyed templates, and bind a capped lane's \`count\` to its real count.
 - An action that the worker must handle is an event: \`{"event": {"name": "task.move", "context": {"id": {"@path": "id"}}}}\`. Give it the values it needs in its context.
 - A check that fails disables a button and marks an input as invalid; its message explains why.`

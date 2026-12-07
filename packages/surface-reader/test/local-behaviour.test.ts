@@ -1,0 +1,208 @@
+// What the interactive components do on the viewer's side with no round trip:
+// an overlay's open state is the viewer's own data, which the component
+// writes as the person opens or closes it; a value control writes its binding
+// at once and sends nothing. The worker sees only the actions.
+
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import type { SurfaceUp } from '../../extension-sdk/src/surfaces/envelope.js'
+import type { ComponentChild, ComponentNode } from '../../extension-sdk/src/components/tree.js'
+import { createSurfaceReader, type SurfaceReader } from '../src/index.js'
+import { createFakeWorker } from './fakeWorker.js'
+
+const CATALOG = 'builddog/catalog/7'
+
+function open(dataModel: Record<string, unknown>, components: unknown[]): { reader: SurfaceReader; sent: SurfaceUp[] } {
+  const sent: SurfaceUp[] = []
+  const reader = createSurfaceReader({ send: (up) => sent.push(up) })
+  const created = reader.receive({
+    surface: 'panel',
+    revision: 1,
+    appliedEdit: 0,
+    message: { version: '1.0', createSurface: { surfaceId: 'panel', catalogId: CATALOG, dataModel, components } },
+  })
+  assert.ok(created.ok, created.ok ? '' : created.error)
+  return { reader, sent }
+}
+
+function tree(reader: SurfaceReader): ComponentNode {
+  const view = reader.view()
+  assert.ok(view.ok, view.ok ? '' : view.error)
+  return view.tree as ComponentNode
+}
+
+function find(root: ComponentChild | null, type: string, key?: string): ComponentNode | undefined {
+  const pending: (ComponentChild | null)[] = [root]
+  for (let next = pending.shift(); next !== undefined; next = pending.shift()) {
+    if (next === null || typeof next === 'string') continue
+    if (next.type === type && (key === undefined || next.key === key)) return next as ComponentNode
+    pending.push(...next.children)
+  }
+  return undefined
+}
+
+const callback = (node: ComponentNode | undefined, prop: string): string => {
+  const value = node?.props[prop] as { $callback?: string } | undefined
+  assert.ok(value?.$callback, `${node?.type} has ${prop}`)
+  return value.$callback
+}
+
+/** A press that the window granted a gesture, as its stationary rule does for a control that stood still. */
+const press = (reader: SurfaceReader, type: string, prop: string, key?: string, args: unknown[] = []) =>
+  reader.dispatch(callback(find(tree(reader), type, key), prop), args, { gesture: true })
+
+const DRAWER = [
+  { id: 'root', component: 'Stack', children: ['details', 'drawer'] },
+  {
+    id: 'details',
+    component: 'Button',
+    text: 'Details',
+    onPress: { functionCall: { '@call': 'set', args: { path: '/view/drawer', value: true } } },
+  },
+  { id: 'drawer', component: 'Drawer', title: 'Details', open: { '@path': '/view/drawer' }, children: ['body'] },
+  { id: 'body', component: 'Text', text: 'Inside' },
+]
+
+test('a Drawer opens by set and closes as the person closes it, in the viewer’s own data, and nothing is sent', () => {
+  const { reader, sent } = open({ view: { drawer: false } }, DRAWER)
+  assert.equal(find(tree(reader), 'Drawer')!.props.open, false)
+  press(reader, 'Button', 'onPress')
+  assert.equal(find(tree(reader), 'Drawer')!.props.open, true)
+  // The window's close (Escape, the scrim, its button) comes back as onClose, numbered.
+  reader.dispatch(callback(find(tree(reader), 'Drawer'), 'onClose'), [], { edit: 1 })
+  assert.equal(reader.read('/view/drawer'), false)
+  const drawer = find(tree(reader), 'Drawer')!
+  assert.equal(drawer.props.open, false)
+  assert.equal(drawer.props.$edit, 1, 'the close is acknowledged at once')
+  assert.deepEqual(sent, [])
+})
+
+test('a Dialog’s confirm goes to the worker and closes the dialog here at once; its cancel only closes it', () => {
+  const { reader, sent } = open({ view: { confirm: true }, task: 'a' }, [
+    {
+      id: 'root',
+      component: 'Dialog',
+      title: 'Delete the task?',
+      open: { '@path': '/view/confirm' },
+      confirmLabel: 'Delete',
+      cancelLabel: 'Keep it',
+      onConfirm: { event: { name: 'task.delete', context: { id: { '@path': '/task' } } } },
+    },
+  ])
+  press(reader, 'Dialog', 'onConfirm')
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0]!.edit, undefined, 'a confirm changes no shared data here, so it carries no edit number')
+  assert.deepEqual((sent[0]!.message as { action: { context: unknown } }).action.context, { id: 'a' })
+  assert.equal(reader.read('/view/confirm'), false)
+  reader.dispatch(callback(find(tree(reader), 'Dialog'), 'onClose'), [], { edit: 1 })
+  assert.equal(sent.length, 1, 'a close sends nothing')
+})
+
+test('a Menu whose open is bound opens and closes in the viewer’s data, and sends nothing', () => {
+  const { reader, sent } = open({ view: {} }, [
+    { id: 'root', component: 'Menu', label: 'Actions', open: { '@path': '/view/actions' }, children: ['more', 'item'] },
+    { id: 'more', component: 'IconButton', icon: 'more', label: 'More' },
+    { id: 'item', component: 'MenuItem', label: 'Archive', onSelect: { event: { name: 'archive' } } },
+  ])
+  press(reader, 'Menu', 'onOpenChange', undefined, [true])
+  assert.equal(reader.read('/view/actions'), true)
+  assert.equal(find(tree(reader), 'Menu')!.props.open, true)
+  press(reader, 'Menu', 'onOpenChange', undefined, [false])
+  assert.equal(reader.read('/view/actions'), false)
+  assert.deepEqual(sent, [])
+})
+
+test('an overlay’s open is bound under /view, and a Dialog or a Drawer must bind it', () => {
+  const reader = createSurfaceReader({ send: () => {} })
+  const outside = reader.apply({
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'panel',
+      catalogId: CATALOG,
+      components: [{ id: 'root', component: 'Drawer', title: 'Details', open: { '@path': '/tasks/open' } }],
+    },
+  })
+  assert.deepEqual(outside, {
+    ok: false,
+    error:
+      'The Drawer "root" binds its open to a path under /view, the viewer\'s own data, such as {"@path": "/view/details"}.',
+  })
+  const unbound = reader.apply({
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'panel',
+      catalogId: CATALOG,
+      components: [{ id: 'root', component: 'Dialog', title: 'Sure?', open: true }],
+    },
+  })
+  assert.equal(unbound.ok, false)
+  const none = reader.apply({
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'panel',
+      catalogId: CATALOG,
+      components: [{ id: 'root', component: 'Dialog', title: 'Sure?' }],
+    },
+  })
+  assert.equal(none.ok, false)
+})
+
+const FORM = [
+  { id: 'root', component: 'Stack', children: ['title', 'when', 'agent', 'kind', 'urgent', 'add'] },
+  { id: 'title', component: 'Input', label: 'Title', value: { '@path': '/view/draft/title' } },
+  { id: 'when', component: 'DateTimeInput', label: 'Due', value: { '@path': '/view/draft/due' } },
+  {
+    id: 'agent',
+    component: 'AgentPicker',
+    label: 'Agent',
+    cli: { '@path': '/view/draft/cli' },
+    model: { '@path': '/view/draft/model' },
+  },
+  {
+    id: 'kind',
+    component: 'RadioGroup',
+    label: 'Kind',
+    options: [
+      { value: 'bug', label: 'Bug' },
+      { value: 'task', label: 'Task' },
+    ],
+    value: { '@path': '/view/draft/kind' },
+  },
+  { id: 'urgent', component: 'Checkbox', label: 'Urgent', checked: { '@path': '/view/draft/urgent' } },
+  {
+    id: 'add',
+    component: 'Button',
+    text: 'Add',
+    onPress: { event: { name: 'task.add', context: { draft: { '@path': '/view/draft' } } } },
+  },
+]
+
+test('the inputs and pickers write the viewer’s own data at once, send nothing, and the next action carries the values', () => {
+  const worker = createFakeWorker({ surface: 'panel', components: FORM, data: { view: { draft: {} }, tasks: [] } })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  const edit = (type: string, value: unknown) =>
+    reader.dispatch(callback(find(tree(reader), type), 'onChange'), [value], { edit: 1 })
+  edit('Input', 'Ship it')
+  edit('DateTimeInput', Date.UTC(2026, 11, 24, 9))
+  edit('AgentPicker', { cli: 'codex', model: 'gpt-6' })
+  edit('RadioGroup', 'bug')
+  edit('Checkbox', true)
+  assert.equal(viewer.up.length, 0, 'nothing is sent while the person fills the form')
+  // The worker's own updates to shared data meanwhile leave the draft alone.
+  worker.update('/tasks', [{ id: 'old', title: 'Older' }])
+  viewer.deliverDown()
+  const draft = {
+    title: 'Ship it',
+    due: Date.UTC(2026, 11, 24, 9),
+    cli: 'codex',
+    model: 'gpt-6',
+    kind: 'bug',
+    urgent: true,
+  }
+  assert.deepEqual(reader.read('/view/draft'), draft)
+  press(reader, 'Button', 'onPress')
+  assert.equal(viewer.up.length, 1)
+  assert.deepEqual((viewer.up[0]!.message as { action: { context: unknown } }).action.context, { draft })
+})

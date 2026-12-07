@@ -458,7 +458,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
 | `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: (at: number \| null) => void` |
-| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
+| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` · `open?: boolean` · `onOpenChange?: (open: boolean) => void \| Promise<void>` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
 More of the shapes, as BuildDog checks them:
@@ -652,7 +652,10 @@ A `Menu` is BuildDog's own menu. It opens from the one `Button` or
 ```
 
 The button opens the menu, so its own `onPress` is never called and is dropped
-with a warning. The button is drawn as it would be anywhere else. It is
+with a warning. BuildDog keeps whether the menu is open, unless you give it
+`open`: then the person's opening and closing show at once and call
+`onOpenChange(open)`, and the panel's `open` is what it draws next, as a
+controlled Collapsible's is. The button is drawn as it would be anywhere else. It is
 disabled when the menu holds no items. An item with `tone="danger"` is drawn in
 the destructive ink. A disabled item is shown and skipped by the keyboard, and
 an item with no `onSelect` is disabled too. Choosing an item closes the menu and

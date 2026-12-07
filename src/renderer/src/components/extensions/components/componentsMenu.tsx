@@ -4,6 +4,9 @@
 // A Menu opens from the one Button or IconButton it holds. That button is drawn
 // by its own view, which finds the menu's trigger props in MenuTriggerContext,
 // so it looks exactly as it would anywhere else and only its press changes.
+// Whether it is open is the window's, or the panel's when the Menu has `open`
+// (a surface binds it to the viewer's own data): the change then shows at once
+// and goes to the panel numbered, as a value control's edit does.
 //
 // A Menu with no button is the context menu of the BoardCard or ListItem that
 // holds it. The card draws it (`useContextMenu`): a right-click, Shift+F10 or
@@ -34,7 +37,8 @@ import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { Popover } from '../../ui/Popover'
 import { componentGestureId, isComponentControlSettled, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
-import { callbackOf, useComponents } from './componentsContext'
+import { callbackOf, editAckOf, useComponents } from './componentsContext'
+import { useHostValue } from './componentValue'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -117,16 +121,46 @@ const focusFirstItem = (surface: HTMLElement): void => {
   surface.querySelector<HTMLElement>('[data-menu-item="true"]:not([disabled])')?.focus()
 }
 
+/**
+ * Whether a Menu with a button is open. The window keeps it, unless the panel
+ * holds it (`open`, or `onOpenChange`): then each change shows at once and is
+ * reported numbered, by the edit protocol, as a value control's edit is.
+ */
+function useMenuOpen(node: ComponentNode): { open: boolean; setOpen: (next: boolean) => void; held: boolean } {
+  const view = useComponents()
+  const onOpenChange = callbackOf(node.props.onOpenChange)
+  const held = node.props.open !== undefined || onOpenChange !== undefined
+  const [own, setOwn] = useState(false)
+  const host = useHostValue<boolean>({
+    value: typeof node.props.open === 'boolean' ? node.props.open : undefined,
+    defaultValue: undefined,
+    fallback: false,
+    acked: editAckOf(node),
+    callback: onOpenChange,
+    send: (callback, next, edit) => view.send(callback, [next], edit),
+  })
+  if (!held) return { open: own, setOpen: setOwn, held }
+  return {
+    open: host.value,
+    setOpen: (next) => {
+      if (next !== host.value && !view.inert) host.change(next)
+    },
+    held,
+  }
+}
+
 /** A Menu with its button: the button opens the app's menu under it. */
 export function MenuView({ node, path }: Props): JSX.Element {
   const view = useComponents()
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, held } = useMenuOpen(node)
   const close = useRef<(restoreFocus?: boolean) => void>(() => setOpen(false))
   const trigger = triggerOf(node)
   const empty = itemsOf(node).length === 0
-  // A menu that is open when the view turns inert or its items run out is
-  // closed, not hidden, so it does not open again by itself later.
-  if (open && (view.inert || empty || !trigger)) setOpen(false)
+  // A menu that the window keeps, and that is open when the view turns inert
+  // or its items run out, is closed, not hidden, so it does not open again by
+  // itself later. One that the panel holds is only hidden: closing it would
+  // write the panel's data while the window draws.
+  if (!held && open && (view.inert || empty || !trigger)) setOpen(false)
   // With no button, the card that holds it draws it.
   if (!trigger) return <></>
   const label = String(node.props.label ?? '')

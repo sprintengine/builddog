@@ -229,6 +229,10 @@
 - The types gain `CommonProps` and the shapes of the data form
   (`SurfaceComponent`, `SurfaceTemplate`, `SurfaceAction` and the rest). The
   worker's side of the data form is not built yet.
+- A Dialog's and a Drawer's `open` is the viewer's own data in the data
+  form: it is required, bound to a path under `/view`, and their `onClose` is
+  optional there. A Menu takes `open` and `onOpenChange`; in the data form its
+  `open` is bound under `/view` too.
 - The types gain the envelope between a worker and a viewer, `SurfaceDown`,
   `SurfaceUp` and `SurfaceMessage`, which carries the revision of the shared
   model and the viewer's edit numbers beside each message.

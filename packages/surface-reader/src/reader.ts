@@ -45,6 +45,7 @@ import {
 } from '../../extension-sdk/src/components/catalog.js'
 import {
   componentsCatalogDocument,
+  SURFACE_VIEW_STATE,
   surfaceCheckEffect,
   surfaceContent,
   treePropName,
@@ -144,6 +145,18 @@ type PendingEdit = {
 /** At most this many edits wait for the worker; a change past it is sent without being drawn ahead. */
 const MAX_PENDING_EDITS = 64
 
+/**
+ * Overlays whose `open` is the viewer's own data (SURFACE_VIEW_STATE): the
+ * callback by which the component writes it, and what it writes. A Dialog
+ * and a Drawer are closed by the person (Escape, the scrim, a close or cancel
+ * button); a Menu opens from its button and closes as an item is chosen.
+ */
+const OPEN_STATE: Readonly<Record<string, { change: string; value(args: readonly unknown[]): boolean }>> = {
+  Dialog: { change: SURFACE_VIEW_STATE.Dialog.change, value: () => false },
+  Drawer: { change: SURFACE_VIEW_STATE.Drawer.change, value: () => false },
+  Menu: { change: SURFACE_VIEW_STATE.Menu.change, value: (args) => args[0] === true },
+}
+
 /** What a callback id in the drawn tree runs. */
 type Handler = {
   componentId: string
@@ -157,6 +170,8 @@ type Handler = {
   action?: unknown
   /** A Board's lanes and cards, for its move. */
   board?: BoardRecord
+  /** The binding of a Dialog's `open`, which its confirm closes. */
+  closes?: string
 }
 
 type DataBinding = { '@path': string }
@@ -224,7 +239,10 @@ function functionScope(
 }
 
 /** The value that an edit callback carries, as the bound value prop holds it. */
-function editedValue(type: string, arg: unknown): unknown {
+function editedValue(type: string, args: readonly unknown[]): unknown {
+  const open = Object.hasOwn(OPEN_STATE, type) ? OPEN_STATE[type] : undefined
+  if (open) return open.value(args)
+  const arg = args[0]
   if (type === 'Table') return isPlainObject(arg) ? arg.keys : undefined
   if (type === 'Tree') return isPlainObject(arg) ? arg.key : undefined
   return arg
@@ -491,6 +509,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         candidate.dispose()
         return refused(error)
       }
+      // A viewer that subscribes again keeps its own view: what it had open and what it had typed.
+      const ownView: unknown = confirmed?.get('/view')
       processor.dispose()
       processor = candidate
       surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
@@ -498,6 +518,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       confirmed = surface ? new DataModel(surface.dataModel.get('/')) : null
       pending = []
       lastEdit = 0
+      if (surface && confirmed && ownView !== undefined) {
+        confirmed.set('/view', ownView)
+        surface.dataModel.set('/view', ownView)
+      }
       return { ok: true }
     }
     try {
@@ -520,12 +544,16 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     if (kind === 'updateDataModel' && confirmed) {
       // The update is applied to the worker's layer too, then the pending edits are replayed over it.
       const path = typeof body.path === 'string' && body.path !== '' ? body.path : '/'
+      const view: unknown = path === '/' ? confirmed.get('/view') : undefined
       try {
         confirmed.set(path, body.value)
       } catch {
         // The drawn copy took it, and the two have the same shape where the worker writes.
       }
-      if (pending.length > 0) replay()
+      // The worker replaced its whole model: the viewer's own view is not the worker's to drop.
+      const keepsView = view !== undefined && !(isPlainObject(body.value) && Object.hasOwn(body.value, 'view'))
+      if (keepsView) confirmed.set('/view', view)
+      if (pending.length > 0 || keepsView) replay()
     }
     return { ok: true }
   }
@@ -611,13 +639,16 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         if (!isTrue(visible)) return null
       }
       const control = componentValueControl(type)
+      const open = Object.hasOwn(OPEN_STATE, type) ? OPEN_STATE[type] : undefined
       const bound: Record<string, string> = {}
       for (const [prop, value] of Object.entries(raw)) {
         if (STRUCTURE.has(prop) || !Object.hasOwn(specs, prop)) continue
         if (specs[prop]!.action) continue
         if (
           isBinding(value) &&
-          ((control && prop === control.value) || (type === 'AgentPicker' && AGENT_CHOICE.has(prop)))
+          ((control && prop === control.value) ||
+            (type === 'AgentPicker' && AGENT_CHOICE.has(prop)) ||
+            (open && prop === 'open'))
         )
           bound[prop] = value['@path']
         const resolved = resolve(ctx, value, what)
@@ -642,7 +673,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       } else if (type === 'BoardCard' && owner.board && owner.lane && typeof props.id === 'string')
         owner.board.cards.set(props.id, { lane: owner.lane.id, key: owner.item ?? null })
 
-      const change = control?.change ?? (type === 'AgentPicker' ? 'onChange' : null)
+      const change = control?.change ?? (type === 'AgentPicker' ? 'onChange' : (open?.change ?? null))
       for (const [prop, spec] of Object.entries(specs)) {
         const writes = prop === change && Object.keys(bound).length > 0 ? bound : undefined
         if (!spec.action || (raw[prop] === undefined && !writes)) continue
@@ -654,6 +685,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           ...(writes ? { writes } : {}),
           ...(raw[prop] === undefined ? {} : { action: raw[prop] }),
           ...(type === 'Board' && prop === 'onMove' && inner.board ? { board: inner.board } : {}),
+          ...(type === 'Dialog' && prop === 'onConfirm' && bound.open ? { closes: bound.open } : {}),
         })
       }
       const edit = componentEditCallback(type)
@@ -899,7 +931,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       if (!handler || !surface) return
       if (handler.writes) {
         const ctx = new DataContext(surface, handler.scope.path, handler.scope.index)
-        const value = editedValue(handler.type, args[0])
+        const value = editedValue(handler.type, args)
         for (const [prop, path] of Object.entries(handler.writes)) {
           // An AgentPicker's choice is three values; any other control's edit is its one value.
           const next = handler.type === 'AgentPicker' ? (isPlainObject(value) ? value[prop] : undefined) : value
@@ -934,6 +966,13 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             replay()
           }
         } else runAction(handler, args)
+        // A Dialog's confirm goes to the worker and closes the dialog here at once.
+        if (handler.closes && surface)
+          writeLocal(
+            new DataContext(surface, handler.scope.path, handler.scope.index).resolvePath(handler.closes),
+            false,
+            handler.scope,
+          )
         if (budget.left < 0) note(`The action of ${handler.type} ${handler.componentId} ${OVER_BUDGET}.`)
       } catch (error) {
         note(`The action of ${handler.type} ${handler.componentId} failed: ${faultText(error)}`)

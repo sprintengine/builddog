@@ -9,6 +9,8 @@ import {
   COMPONENT_CATALOG_ID,
   SURFACE_FUNCTIONS,
   SURFACE_PROTOCOL_VERSION,
+  SURFACE_VIEW_PATH,
+  SURFACE_VIEW_STATE,
   treePropName,
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { readPattern } from './patterns.js'
@@ -254,6 +256,25 @@ function expressionProblem(components: unknown): string | null {
   return null
 }
 
+/**
+ * What is wrong with an overlay's `open` among a message's components, or
+ * null. It is the viewer's own data, so it is bound to an absolute path under
+ * `/view`, where the worker does not write: a relative path would land in an
+ * item of the shared model.
+ */
+function viewStateProblem(components: unknown): string | null {
+  if (!Array.isArray(components)) return null
+  for (const component of components) {
+    if (!isPlainObject(component) || typeof component.component !== 'string') continue
+    if (!Object.hasOwn(SURFACE_VIEW_STATE, component.component) || component.open === undefined) continue
+    const open = component.open
+    const path = isPlainObject(open) ? open['@path'] : undefined
+    if (typeof path !== 'string' || !path.startsWith(`${SURFACE_VIEW_PATH}/`))
+      return `The ${component.component} ${JSON.stringify(String(component.id).slice(0, 64))} binds its open to a path under ${SURFACE_VIEW_PATH}, the viewer's own data, such as {"@path": "${SURFACE_VIEW_PATH}/details"}.`
+  }
+  return null
+}
+
 /** A message's kind and its body, or why it cannot be read at all. */
 export function readSurfaceMessage(
   raw: unknown,
@@ -292,7 +313,7 @@ export function readSurfaceMessage(
     }
   const shape = componentShapeProblem(body.components)
   if (shape) return { ok: false, error: shape }
-  const template = templateProblem(body.components)
+  const template = templateProblem(body.components) ?? viewStateProblem(body.components)
   if (template) return { ok: false, error: template }
   const path = pathProblem(body.components, body.path)
   if (path) return { ok: false, error: path }
