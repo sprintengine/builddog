@@ -44,6 +44,51 @@ export const COMPONENT_CATALOG_ID = `builddog/catalog/${COMPONENT_CATALOG_VERSIO
 /** Where the A2UI common types live, as a catalogue document names them. */
 const COMMON = 'common_types.json#/$defs/'
 
+/**
+ * The names that A2UI gives a component itself, or that the data form uses
+ * for a component's content. No prop of a component may take one of them.
+ */
+export const SURFACE_RESERVED_PROPS: ReadonlySet<string> = new Set([
+  'id',
+  'component',
+  'text',
+  'children',
+  '@checks',
+  '@catalogId',
+  '@accessibility',
+  '@metadata',
+])
+
+/**
+ * The props whose tree-form name is one of A2UI's own, with the name that
+ * each takes in the data form. A Lane's and a BoardCard's `id` names the
+ * extension's lane or card, not the component, so in a surface it is
+ * `laneId` or `cardId`, and it may be bound like any prop.
+ */
+export const SURFACE_PROP_NAMES = {
+  Lane: { id: 'laneId' },
+  BoardCard: { id: 'cardId' },
+} as const satisfies Partial<Record<ComponentName, Record<string, string>>>
+
+/** A prop's name in the data form. */
+export function surfacePropName(type: string, prop: string): string {
+  const names: Record<string, string> | undefined = Object.hasOwn(SURFACE_PROP_NAMES, type)
+    ? SURFACE_PROP_NAMES[type as keyof typeof SURFACE_PROP_NAMES]
+    : undefined
+  return names && Object.hasOwn(names, prop) ? names[prop]! : prop
+}
+
+/** A prop's tree-form name from its name in the data form, or null for a name that the component lacks there. */
+export function treePropName(type: string, prop: string): string | null {
+  if (SURFACE_RESERVED_PROPS.has(prop)) return null
+  const names: Record<string, string> | undefined = Object.hasOwn(SURFACE_PROP_NAMES, type)
+    ? SURFACE_PROP_NAMES[type as keyof typeof SURFACE_PROP_NAMES]
+    : undefined
+  if (!names) return prop
+  for (const [tree, surface] of Object.entries(names)) if (surface === prop) return tree
+  return Object.hasOwn(names, prop) ? null : prop
+}
+
 /** What a failing check does to a component that carries `@checks`. */
 export const SURFACE_CHECK_EFFECTS = {
   Button: 'disabled',
@@ -244,8 +289,11 @@ function componentDefinition(name: ComponentName): JsonSchema {
     PropSpec
   >)) {
     if (prop === COMPONENT_EDIT_PROP) continue
-    properties[prop] = propSchema(spec)
-    if (spec.required) required.push(prop)
+    const named = surfacePropName(name, prop)
+    if (SURFACE_RESERVED_PROPS.has(named))
+      throw new Error(`${name}.${prop} takes a name that A2UI keeps for itself; give it a name in SURFACE_PROP_NAMES.`)
+    properties[named] = propSchema(spec)
+    if (spec.required) required.push(named)
   }
   if (content.text) properties.text = { ...dynamicString, description: 'The text that the component holds.' }
   if (content.children) properties.children = { $ref: '#/$defs/ChildList' }

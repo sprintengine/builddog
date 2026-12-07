@@ -12,6 +12,8 @@ import {
   SURFACE_CLIENT_FUNCTIONS,
   SURFACE_PROTOCOL_VERSION,
   componentsCatalogDocument,
+  surfacePropName,
+  treePropName,
 } from '../src/components/surface-catalog.js'
 
 type Definition = {
@@ -60,8 +62,9 @@ test('every component of the table has a definition, with every prop but the wir
         assert.ok(!Object.hasOwn(properties, prop), `${name} leaves out ${prop}`)
         continue
       }
-      assert.ok(Object.hasOwn(properties, prop), `${name}.${prop}`)
-      assert.equal(required.includes(prop), spec.required, `${name}.${prop} is required as the table says`)
+      const named = surfacePropName(name, prop)
+      assert.ok(Object.hasOwn(properties, named), `${name}.${named}`)
+      assert.equal(required.includes(named), spec.required, `${name}.${named} is required as the table says`)
     }
   }
 })
@@ -125,4 +128,14 @@ test('a check disables a button and marks an input as invalid, so only those com
     document.components[name]!.allOf.some((each) => each.$ref === 'common_types.json#/$defs/Checkable')
   assert.ok(checkable('Button') && checkable('IconButton') && checkable('Input') && checkable('Textarea'))
   assert.ok(!checkable('Stack') && !checkable('Text'))
+})
+
+test('no prop takes a name that A2UI keeps for a component itself', () => {
+  for (const name of Object.keys(COMPONENT_CATALOG))
+    for (const prop of ['id', '@checks', '@catalogId', '@accessibility', '@metadata'])
+      assert.ok(!Object.hasOwn(own(name).properties, prop), `${name} declares ${prop}`)
+  assert.ok(own('Lane').required.includes('laneId'))
+  assert.ok(own('BoardCard').required.includes('cardId'))
+  assert.equal(treePropName('Lane', 'laneId'), 'id')
+  assert.equal(treePropName('Lane', 'id'), null)
 })

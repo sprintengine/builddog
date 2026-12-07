@@ -878,6 +878,9 @@ a data model. The rules that differ from the JSX form:
 
 - A component that holds text takes it as `text`. A component that holds
   other components takes their ids as `children`, in order.
+- A Lane's and a BoardCard's `id` names your lane or card, and A2UI keeps
+  `id` for the component itself, so in a surface they are `laneId` and
+  `cardId`. Like any prop, they may be bound to the item of a template.
 - A callback prop (`onPress`, `onChange`, `onClose`) is an action: an event
   for the worker, `{"event": {"name": "task.open", "context": {"id": {"@path":
   "id"}}}}`, whose context is resolved against the data when it is pressed; or

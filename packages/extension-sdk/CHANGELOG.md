@@ -216,6 +216,8 @@
   `builddog/catalog/7`. It is written from the same table that checks a tree.
   In it, a component's text is `text`, its children are ids or one template,
   its callbacks are A2UI actions, and any prop may be bound to the data model.
+  A Lane's and a BoardCard's `id` is `laneId` and `cardId` there, because
+  A2UI keeps `id` for the component itself.
 - The data form adds three functions that run only on the client and send
   nothing, `set(path, value)`, `toggle(path)` and `clear(path)`, and a
   required `key` on every template: a path, relative to the item, whose

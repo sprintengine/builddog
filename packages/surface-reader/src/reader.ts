@@ -40,6 +40,7 @@ import {
   componentsCatalogDocument,
   surfaceCheckEffect,
   surfaceContent,
+  treePropName,
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { parseComponentTree, type ComponentTreeResult } from '../../extension-sdk/src/components/tree.js'
 import { createSurfaceFunctions, type FunctionHost, type FunctionScope } from './functions.js'
@@ -262,7 +263,12 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       const type = model.type
       if (!isComponentName(type)) return { type, key, props: {}, children: [] }
       const entry = COMPONENT_CATALOG[type]
-      const raw = model.properties as Record<string, unknown>
+      // The props by their tree-form names: a Lane's `laneId` is its `id` (surface-catalog.ts).
+      const raw: Record<string, unknown> = {}
+      for (const [name, value] of Object.entries(model.properties as Record<string, unknown>)) {
+        const prop = STRUCTURE.has(name) ? name : treePropName(type, name)
+        if (prop !== null) raw[prop] = value
+      }
       const ctx = context(scope)
       const what = `${type} ${componentId}`
       const props: Record<string, unknown> = {}

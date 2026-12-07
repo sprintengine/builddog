@@ -3749,7 +3749,7 @@
             "visible": {
               "$ref": "common_types.json#/$defs/DynamicBoolean"
             },
-            "id": {
+            "laneId": {
               "oneOf": [
                 {
                   "type": "string",
@@ -3833,7 +3833,7 @@
           },
           "required": [
             "component",
-            "id",
+            "laneId",
             "title"
           ]
         }
@@ -3893,7 +3893,7 @@
             "visible": {
               "$ref": "common_types.json#/$defs/DynamicBoolean"
             },
-            "id": {
+            "cardId": {
               "oneOf": [
                 {
                   "type": "string",
@@ -3957,7 +3957,7 @@
           },
           "required": [
             "component",
-            "id",
+            "cardId",
             "title"
           ]
         }

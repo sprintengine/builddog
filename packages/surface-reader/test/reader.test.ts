@@ -515,3 +515,42 @@ test('the controls inside each item of a template are its own: a press and a key
   assert.equal(reader.read('/tasks/0/draft'), 'for alpha')
   assert.equal(reader.read('/tasks/1/draft'), 'for beta')
 })
+
+test('a lane and a card name what they stand for as laneId and cardId, which may be bound', () => {
+  const { reader, sent } = open(
+    create({
+      lanes: [
+        { id: 'todo', title: 'To do', cards: [{ id: 'c1', title: 'Write' }] },
+        { id: 'done', title: 'Done', cards: [] },
+      ],
+    }),
+    components(
+      {
+        id: 'root',
+        component: 'Board',
+        label: 'Tasks',
+        onMove: { event: { name: 'card.move' } },
+        children: { componentId: 'lane', path: '/lanes', key: 'id' },
+      },
+      {
+        id: 'lane',
+        component: 'Lane',
+        laneId: { '@path': 'id' },
+        title: { '@path': 'title' },
+        children: { componentId: 'card', path: 'cards', key: 'id' },
+      },
+      { id: 'card', component: 'BoardCard', cardId: { '@path': 'id' }, title: { '@path': 'title' } },
+    ),
+  )
+  const board = tree(reader)
+  assert.deepEqual(
+    board.children.map((lane) => [(lane as ComponentNode).type, (lane as ComponentNode).props.id]),
+    [
+      ['Lane', 'todo'],
+      ['Lane', 'done'],
+    ],
+  )
+  assert.equal(find(board, 'BoardCard')!.props.id, 'c1')
+  reader.dispatch(callback(board, 'onMove'), [{ card: 'c1', lane: 'done', index: 0 }], { edit: 1 })
+  assert.deepEqual(sent[0]!.action.context, { $event: { card: 'c1', lane: 'done', index: 0 } })
+})
