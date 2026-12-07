@@ -1,7 +1,7 @@
 /**
  * Main-owned mirror of the model-written chat titles setting.
  *
- * Same one-way push contract as background mode and the usage-data choice: the
+ * Same one-way push contract as background mode: the
  * renderer owns the preference (`appSettings.textGeneration`) and pushes it on
  * change and when a window mounts; main persists a copy under its data
  * directory and reads it synchronously. Main titles a chat itself

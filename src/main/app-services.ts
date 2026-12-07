@@ -83,7 +83,6 @@ import { createAgentKeepAwake, terminalAgentWorking } from './agent-keep-awake'
 import { countWorkingTerminalAgents, createQuitConfirmation, type QuitStopping } from './quit-confirmation'
 import { askToQuitWhileWorking } from './quit-confirmation-electron'
 import { workspaceLastActiveAt } from '../shared/workspace-lifecycle'
-import { createTelemetryConsentStore } from './telemetry/consent-store'
 import type { BackgroundStatus } from '../shared/background-mode'
 import { syncStudioMcpConfig } from './studio-mcp-sync'
 import { excludeMcpConfigFromWorktree } from './git'
@@ -812,14 +811,6 @@ export function createAppServices(
     },
   })
 
-  // Renderer-pushed "Share anonymous usage data" setting.
-  const telemetryConsentStore = createTelemetryConsentStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
-
   // One warning per distinct message per run: the same MCP config is synced
   // on every WSL launch, and the same sentence each time is noise.
   const mcpWslWarningsSeen = new Set<string>()
@@ -1544,7 +1535,6 @@ export function createAppServices(
     },
     keepAwakeStore,
     agentKeepAwake,
-    telemetryConsentStore,
     readBackgroundStatus,
     moduleRegistryMirror,
     /** What the shell reads of the terminals and asks of them (shell-terminals.ts). */

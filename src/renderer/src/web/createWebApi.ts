@@ -121,7 +121,6 @@ const browserEmptyStates = {
   editorRevealListPending: async () => [],
   listFolderOpenTargets: async () => [],
   setBackgroundMode: async () => undefined,
-  setTelemetryEnabled: async () => undefined,
   // A browser tab has no quit to ask about, and no app to relaunch.
   restartApp: undefined,
   // Nor a file manager on the server's disk to open a module's folder in.

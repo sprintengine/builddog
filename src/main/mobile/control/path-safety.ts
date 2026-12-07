@@ -1,5 +1,5 @@
 // Local-path safety for anything that leaves this desktop: a snapshot or a
-// command result bound for a paired phone, and telemetry. An absolute path names
+// command result bound for a paired phone. An absolute path names
 // the owner's machine layout (their username, their volumes) and is of no use on
 // another device, so these helpers find and redact one wherever it sits in a
 // payload. Leaf module (no imports from snapshot or command) to stay cycle-free.

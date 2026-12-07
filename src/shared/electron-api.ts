@@ -642,11 +642,6 @@ export type ElectronApi = {
   // Renderer → main mirror of `appSettings.keepRunningInBackground`.
   // Main reads it inside `window-all-closed`, when no renderer is left to ask.
   setBackgroundMode: (enabled: boolean) => Promise<void>
-  // Renderer → main mirror of `appSettings.telemetryEnabled`. Main reads it on
-  // every event it records, including ones emitted with no window open. This is
-  // the whole renderer-facing telemetry surface — there is no channel for the
-  // renderer to send an event, only this one to stop main sending them.
-  setTelemetryEnabled: (enabled: boolean) => Promise<void>
   // "Ask before quitting while agents are working", which main owns: the quit
   // dialog's "Don't ask again" turns it off with no renderer involved. Both
   // answer with the value main now holds; null from a client with no quit of

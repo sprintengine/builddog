@@ -763,9 +763,7 @@ export default function SettingsPanel({
   const setOpenFilesInExternalWindow = useWorkspaceStore((s) => s.setOpenFilesInExternalWindow)
   const setChatListView = useWorkspaceStore((s) => s.setChatListView)
   const keepRunningInBackground = useWorkspaceStore((s) => s.appSettings.keepRunningInBackground)
-  const telemetryEnabled = useWorkspaceStore((s) => s.appSettings.telemetryEnabled)
   const setKeepRunningInBackground = useWorkspaceStore((s) => s.setKeepRunningInBackground)
-  const setTelemetryEnabled = useWorkspaceStore((s) => s.setTelemetryEnabled)
   const activeKnowledgeConfig = resolveProjectKnowledgeConfig(activeWorkspace?.folderPath, projectKnowledgeRoots)
   const activeProjectRoot = activeKnowledgeConfig?.projectRoot ?? activeWorkspace?.folderPath ?? null
   const activeDesignSystemRoot = activeWorkspace?.folderPath ?? null
@@ -1095,7 +1093,6 @@ export default function SettingsPanel({
   const idleSuspendDescriptor = getSettingDescriptor('terminal-idle-suspend-minutes')
   const keepRecentAliveDescriptor = getSettingDescriptor('terminal-keep-recent-alive')
   const backgroundModeDescriptor = getSettingDescriptor('keep-running-in-background')
-  const telemetryDescriptor = getSettingDescriptor('telemetry-enabled')
 
   const onSettingsTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -1357,13 +1354,6 @@ export default function SettingsPanel({
             <QuitConfirmationSetting />
             <AgentNotificationsSetting />
             <KeepAwakeSetting />
-            {telemetryDescriptor ? (
-              <RegistrySwitchRow
-                descriptor={telemetryDescriptor}
-                checked={telemetryEnabled}
-                onChange={(enabled) => setTelemetryEnabled(enabled)}
-              />
-            ) : null}
           </SettingCard>
         </div>
       ) : null}

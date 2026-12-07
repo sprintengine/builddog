@@ -108,7 +108,6 @@ import { useReturnedPromptStore } from '../../store/returnedPromptStore'
 import { useFailureToasts } from './useFailureToasts'
 import { logPerfEvent } from '../../utils/perfDiagnostics'
 import { initBackgroundModeSync } from '../../utils/backgroundModeSync'
-import { initTelemetryConsentSync } from '../../utils/telemetryConsentSync'
 import { initTextGenerationSettingsSync } from '../../utils/textGenerationSettingsSync'
 import { initSettledChatsSettingsSync } from '../../utils/settledChatsSettingsSync'
 import { initModuleRunStateSync } from '../../utils/moduleRunStateSync'
@@ -580,9 +579,6 @@ export default function WorkspaceManager() {
   // Background mode is read by main at last-window-close, so it is mirrored
   // to main from here.
   useEffect(() => initBackgroundModeSync(), [])
-  // The usage-data choice is read by main on every event it records, including
-  // ones with no window open, so it is mirrored the same way.
-  useEffect(() => initTelemetryConsentSync(), [])
   // Chats are titled by the process that runs them, which may have no window
   // to ask when one starts (a phone's New chat), so the titles setting is
   // mirrored the same way.
