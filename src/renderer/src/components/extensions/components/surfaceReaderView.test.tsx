@@ -3,26 +3,29 @@
 // ComponentsView as a panel's tree does, and what the person types and
 // presses goes back into the reader. Typing writes the reader's data at once,
 // a check enables the button as the data passes it, and the press sends one
-// action with the typed value in its context.
+// action with the typed value in its context. A board drawn from data moves a
+// card in the reader's copy at once, before its fake worker answers.
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { createSurfaceReader, type SurfaceActionMessage } from '../../../../../../packages/surface-reader/src/index'
+import { createFakeWorker } from '../../../../../../packages/surface-reader/test/fakeWorker'
 import { ComponentsView } from './ComponentsView'
-import { click, typeInto } from './componentsTestKit'
+import { click, key, typeInto } from './componentsTestKit'
 
 let cleanup: (() => void) | null = null
 afterEach(() => {
   cleanup?.()
   cleanup = null
+  vi.restoreAllMocks()
 })
 
 test('a surface is drawn with the window’s controls, and its edits and presses go back into the reader', () => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const sent: SurfaceActionMessage[] = []
-  const reader = createSurfaceReader({ onAction: (message) => sent.push(message) })
+  const reader = createSurfaceReader({ send: (up) => sent.push(up.message as SurfaceActionMessage) })
   const applied = reader.apply([
     {
       version: '1.0',
@@ -117,4 +120,175 @@ test('a surface is drawn with the window’s controls, and its edits and presses
     })
   })
   expect(host.textContent).toContain('Beta')
+})
+
+test('a board drawn from data moves a card at once, before the worker answers, and sends one action', () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: [
+      {
+        id: 'root',
+        component: 'Board',
+        label: 'Sprint',
+        onMove: { event: { name: 'card.move' } },
+        children: { componentId: 'lane', path: '/lanes', key: 'id' },
+      },
+      {
+        id: 'lane',
+        component: 'Lane',
+        laneId: { '@path': 'id' },
+        title: { '@path': 'title' },
+        children: { componentId: 'card', path: 'cards', key: 'id' },
+      },
+      { id: 'card', component: 'BoardCard', cardId: { '@path': 'id' }, title: { '@path': 'title' }, draggable: true },
+    ],
+    data: {
+      lanes: [
+        { id: 'todo', title: 'To do', cards: [{ id: 'a', title: 'Alpha' }] },
+        { id: 'doing', title: 'Doing', cards: [] },
+      ],
+    },
+    onAction: (action, model) => {
+      const move = action.context.$event as { cardId: string; toLaneId: string; index: number }
+      const lanes = model.read('/lanes') as { id: string; cards: { id: string }[] }[]
+      const card = lanes.flatMap((lane) => lane.cards).find((each) => each.id === move.cardId)!
+      for (const lane of lanes) lane.cards = lane.cards.filter((each) => each.id !== move.cardId)
+      lanes.find((lane) => lane.id === move.toLaneId)!.cards.splice(move.index, 0, card)
+      model.write('/lanes', lanes)
+    },
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root: Root = createRoot(host)
+  let revision = 0
+  const render = () => {
+    const view = reader.view()
+    if (!view.ok) throw new Error(view.error)
+    revision += 1
+    act(() =>
+      root.render(
+        <ComponentsView
+          tree={view.tree}
+          revision={revision}
+          dispatch={(callback, args, extra) => reader.dispatch(callback, args, extra)}
+          grantGesture={() => {}}
+          openLink={() => {}}
+          readImage={async () => null}
+          inert={false}
+          locale="en"
+          run="sprint"
+        />,
+      ),
+    )
+  }
+  const stop = reader.subscribe(render)
+  render()
+  cleanup = () => {
+    stop()
+    act(() => root.unmount())
+    host.remove()
+  }
+  const cardsIn = (lane: string) =>
+    Array.from(host.querySelectorAll(`[data-component-lane="${lane}"] [data-board-card]`), (card) =>
+      card.getAttribute('data-board-card'),
+    )
+  expect(cardsIn('todo')).toEqual(['a'])
+
+  key(host.querySelector('[data-board-card="a"]')!, 'ArrowRight', { altKey: true })
+  // The worker has not answered: the reader's own tree already has the card in Doing.
+  expect(viewer.up).toHaveLength(1)
+  expect(viewer.up[0]!.edit).toBe(1)
+  expect(reader.pendingEdits).toEqual([1])
+  expect(reader.read('/lanes/1/cards')).toEqual([{ id: 'a', title: 'Alpha' }])
+  expect(cardsIn('doing')).toEqual(['a'])
+  expect(cardsIn('todo')).toEqual([])
+
+  act(() => viewer.settle())
+  expect(reader.pendingEdits).toEqual([])
+  expect(cardsIn('doing')).toEqual(['a'])
+})
+
+test('an item of a menu that the panel holds keeps its gesture, though closing the menu is dispatched first', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  let now = 1000
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const opened: string[] = []
+  const reader = createSurfaceReader({ send: () => {}, openUrl: (url) => opened.push(url) })
+  expect(
+    reader.apply({
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'links',
+        catalogId: 'builddog/catalog/7',
+        dataModel: { view: {} },
+        components: [
+          {
+            id: 'root',
+            component: 'Menu',
+            label: 'Links',
+            open: { '@path': '/view/menu' },
+            children: ['more', 'docs'],
+          },
+          { id: 'more', component: 'IconButton', icon: 'more', label: 'More' },
+          {
+            id: 'docs',
+            component: 'MenuItem',
+            label: 'Open the docs',
+            onSelect: { functionCall: { '@call': 'openUrl', args: { url: 'https://example.com/docs' } } },
+          },
+        ],
+      },
+    }),
+  ).toEqual({ ok: true })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root: Root = createRoot(host)
+  let revision = 0
+  let granted = false
+  const render = () => {
+    const view = reader.view()
+    if (!view.ok) throw new Error(view.error)
+    revision += 1
+    act(() =>
+      root.render(
+        <ComponentsView
+          tree={view.tree}
+          revision={revision}
+          dispatch={(callback, args, extra) => {
+            const gesture = granted
+            granted = false
+            reader.dispatch(callback, args, { ...extra, gesture })
+          }}
+          grantGesture={(stood) => (granted = stood)}
+          openLink={() => {}}
+          readImage={async () => null}
+          inert={false}
+          locale="en"
+          run="links"
+        />,
+      ),
+    )
+  }
+  const stop = reader.subscribe(render)
+  render()
+  cleanup = () => {
+    stop()
+    act(() => root.unmount())
+    host.remove()
+  }
+  click(host.querySelector('button')!)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(reader.read('/view/menu')).toBe(true)
+  now += 600
+  const item = [...document.body.querySelectorAll('[role="menuitem"]')].find((each) =>
+    each.textContent?.includes('Open the docs'),
+  )!
+  click(item)
+  expect(reader.read('/view/menu')).toBe(false)
+  expect(opened).toEqual(['https://example.com/docs'])
 })

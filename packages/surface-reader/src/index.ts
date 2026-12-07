@@ -5,7 +5,8 @@
 // docs/design/extension-surfaces.md).
 
 export { SURFACE_DRAW_BUDGET, createSurfaceReader } from './reader.js'
-export type { SurfaceReader, SurfaceReaderOptions, SurfaceView } from './reader.js'
+export type { SurfaceReader, SurfaceReaderOptions, SurfaceReceived, SurfaceView } from './reader.js'
+export type { SurfaceFileTarget } from './functions.js'
 export { SURFACE_MESSAGE_LIMITS } from './messages.js'
 export type { SurfaceActionMessage, SurfaceApplied, SurfaceServerMessage } from './messages.js'
 export { BASIC_CATALOG_ID, createBasicCatalogTranslator, translateBasicComponent } from './basic-catalog.js'

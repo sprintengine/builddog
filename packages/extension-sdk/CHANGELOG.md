@@ -230,6 +230,17 @@
 - The types gain `CommonProps` and the shapes of the data form
   (`SurfaceComponent`, `SurfaceTemplate`, `SurfaceAction` and the rest). The
   worker's side of the data form is not built yet.
+- A Dialog's and a Drawer's `open` is the viewer's own data in the data
+  form: it is required, bound to a path under `/view`, and their `onClose` is
+  optional there. A Menu takes `open` and `onOpenChange`; in the data form its
+  `open` is bound under `/view` too.
+- The data form adds `openChat(id)` and `openFile(path, line?, column?)`,
+  which bring a chat or a file of the surface's workspace to the front, and
+  which only a press can run, as `openUrl`.
+- The types gain the envelope between a worker and a viewer, `SurfaceDown`,
+  `SurfaceUp` and `SurfaceMessage`. It carries the revision of the shared
+  model and the viewer's action numbers beside the A2UI messages, and a
+  viewer applies one envelope's messages all together or not at all.
 
 ### Opening your own panel with an argument
 

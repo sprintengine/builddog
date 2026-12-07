@@ -1,8 +1,9 @@
 // What the catalogue's functions do (packages/extension-sdk/src/components/
 // surface-catalog.ts says what they take). They run in the client that draws
 // the surface. `set`, `toggle` and `clear` change only this viewer's copy of
-// the data model; nothing here sends anything, and `openUrl` only asks the
-// client to open a link, which it does only after a press.
+// the data model; nothing here sends anything. `openUrl`, `openChat` and
+// `openFile` only ask the client to open something, which it does only after
+// a press.
 //
 // The functions see the data model through `FunctionScope`, so that this
 // module does not depend on the A2UI reader.
@@ -20,6 +21,9 @@ export type FunctionScope = {
   spend(cost: number): boolean
 }
 
+/** A file to bring to the front: its path in the surface's workspace, and a line and a column from 1. */
+export type SurfaceFileTarget = { path: string; line?: number; column?: number }
+
 export type FunctionHost = {
   /** The viewer's language, for numbers, amounts, dates and plurals. */
   locale: string
@@ -27,6 +31,10 @@ export type FunctionHost = {
   timeZone?: string
   /** Asks the client to open an https, http or mailto address. */
   openUrl(url: string): void
+  /** Asks the client to bring a chat of the surface's workspace to the front, by its agent id. */
+  openChat(id: string): void
+  /** Asks the client to bring a file of the surface's workspace to the front. */
+  openFile(file: SurfaceFileTarget): void
 }
 
 import { PATTERN_LIMITS, patternCost, readPattern } from './patterns.js'
@@ -35,6 +43,9 @@ type Args = Record<string, unknown>
 export type SurfaceFunction = (args: Args, scope: FunctionScope) => unknown
 
 const pass = (valid: boolean) => ({ valid })
+
+/** A line or a column: a whole number from 1. */
+const isPosition = (value: unknown): boolean => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 
 function isPresent(value: unknown): boolean {
   if (value === undefined || value === null) return false
@@ -246,6 +257,20 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
     },
     openUrl: (args) => {
       if (typeof args.url === 'string' && /^(?:https?:\/\/|mailto:)/iu.test(args.url)) host.openUrl(args.url)
+    },
+    openChat: (args) => {
+      if (typeof args.id === 'string' && args.id.length > 0 && args.id.length <= 128) host.openChat(args.id)
+    },
+    openFile: (args) => {
+      const { path, line, column } = args
+      if (typeof path !== 'string' || path.length === 0 || path.length > 4096) return
+      if (line !== undefined && !isPosition(line)) return
+      if (column !== undefined && (!isPosition(column) || line === undefined)) return
+      host.openFile({
+        path,
+        ...(line === undefined ? {} : { line: line as number }),
+        ...(column === undefined ? {} : { column: column as number }),
+      })
     },
   }
 }

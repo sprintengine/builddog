@@ -40,7 +40,7 @@ function readExample(example: Example): Map<string, SurfaceReader> {
   const readers = new Map<string, SurfaceReader>()
   for (const message of example.messages) {
     const id = surfaceOf(message)
-    if (!readers.has(id)) readers.set(id, createSurfaceReader({ onAction: () => {}, locale: 'en-US', timeZone: 'UTC' }))
+    if (!readers.has(id)) readers.set(id, createSurfaceReader({ send: () => {}, locale: 'en-US', timeZone: 'UTC' }))
     const applied = readers.get(id)!.apply(translate(message))
     assert.ok(applied.ok, `${example.name}: ${applied.ok ? '' : applied.error}`)
   }

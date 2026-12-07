@@ -1,8 +1,9 @@
 # Extension surfaces: panels that a server owns and every client draws
 
 Status: **being built**. Each section says what is built and what is not yet
-built. The parts that are built are the catalogue's data form and the reader
-that every client runs; the rest is the plan that later changes build to.
+built. The parts that are built are the catalogue's data form, the reader
+that every client runs, its numbered edits, and the local behaviour of the
+interactive components; the rest is the plan that later changes build to.
 
 ## 1. The rule
 
@@ -48,9 +49,9 @@ It does not give, and we add:
 | --- | --- | --- |
 | List items are keyed by position. | A template names a `key`, and the reader keys items by it. | Built |
 | No function to set a path, and no conditional visibility. | `set`, `toggle` and `clear`, and `visible` on every component. | Built |
-| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7). | Not yet built |
+| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7). | Built in the reader; the worker's side is not yet built |
 | No array insert or move. | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors |
-| Nothing about several clients viewing one surface. | The shared model and the view model (section 6). | Not yet built |
+| Nothing about several clients viewing one surface. | The shared model and the view model (section 6). | The view model is built in the reader; scoping updates to a viewer is not yet built |
 | No React Native renderer. | The phone's renderer is ours (section 11). | Not yet built |
 
 ## 3. The catalogue in its data form (built)
@@ -139,6 +140,13 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
 | `formatDate` | `value`, `format` | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts |
 | `pluralize` | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text |
 | `openUrl` | `url` | nothing; opens an https, http or mailto address, and only from a press |
+| `openChat` | `id` | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press |
+| `openFile` | `path`, `line?`, `column?` | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
+
+`openChat` and `openFile` take what the window's `tabs.focus` takes, so a
+client brings a chat or a file forward as a code panel does today. The reader
+checks their arguments and hands them to its host (`openChat`, `openFile`),
+which knows the surface's workspace and refuses a path outside it.
 
 The paths that `set`, `toggle` and `clear` take are relative to a template's
 item when they have no leading `/`, as a binding's are. A function that
@@ -169,20 +177,30 @@ plain TypeScript.
 
 ```ts
 const reader = createSurfaceReader({
-  onAction(message) {},   // an event for the worker
+  send(up) {},            // a SurfaceUp for the worker: an action, with its number
   openUrl(url) {},        // after a press only
+  openChat(id) {},        // after a press only
+  openFile({ path, line, column }) {},  // after a press only
   locale: 'en',           // for the format functions
   timeZone: undefined,    // the machine's own
   now: Date.now,          // stamps each action
 })
-reader.apply(messages)    // one message or a list: { ok: true } or { ok: false, error: sentence }
+reader.receive(down)      // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence, refused? }
+reader.apply(messages)    // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
 reader.view()             // the tree for ComponentsView, already checked by parseComponentTree
 reader.dispatch(callback, args, { edit, gesture })  // ComponentsView's dispatch, and the window's grant
-reader.read('/path')      // the viewer's copy of the data
+reader.read('/path')      // the data as it is drawn
+reader.revision           // the revision that the last envelope carried
+reader.pendingEdits       // the numbers of the edits that wait for the worker
 reader.subscribe(listener)  // called after anything that changes the view
 reader.surfaceId
 reader.dispose()
 ```
+
+The envelopes are `SurfaceDown` and `SurfaceUp`, in
+`packages/extension-sdk/src/surfaces/envelope.ts`, which the SDK exports.
+`apply` takes A2UI that has no envelope, such as a surface translated from
+the basic catalogue; it changes no revision and answers no edit.
 
 **Every message is hostile input to the window.** A surface comes from a
 worker, which is third-party code, so the reader never throws into the
@@ -233,12 +251,14 @@ What it does:
   reaches that item. A callback that is no longer drawn does nothing.
 - **A two-way write is local and immediate.** When a value control's value prop
   is bound (an Input's or a Select's `value`, a Switch's or a Checkbox's
-  `checked`, a Collapsible's `open`, a Table's or a Tree's `selected`, and an
-  AgentPicker's `cli`, `model` and `effort`, and no other prop of it), the
-  reader gives the control a
-  change callback that writes the new value into its data model at once and
-  sends nothing. If the author also gave the change prop an action, it runs
-  after the write, so its context sees the new value.
+  `checked`, a Collapsible's `open`, a Table's or a Tree's `selected`, an
+  AgentPicker's `cli`, `model` and `effort`, and no other prop of it, and an
+  overlay's `open`), the reader gives the control a change callback that
+  writes the new value into its data model at once and sends nothing. If the
+  author also gave the change prop an action, it runs after the write, so its
+  context sees the new value. Such a write, and one by `set`, `toggle` or
+  `clear`, is the viewer's own: it is never an edit, and it stays until the
+  worker writes the same path.
 - **Edits are acknowledged at once.** The window's edit protocol
   (`componentValue.ts`) holds what the person typed until a render says that the
   edit was handled. The reader applies an edit when it receives it, so every
@@ -246,15 +266,17 @@ What it does:
 - **An event becomes one action message** for the worker:
   `{"version": "1.0", "action": {"name", "surfaceId", "sourceComponentId",
   "timestamp", "context", "userMessage"?}}`, with the context resolved against
-  the data at the item where it was pressed. What a control itself reports (a
-  Board's move, a Table's sort, a Tree's item) is put in the context as
-  `$event`.
+  the data at the item where it was pressed, sent as a `SurfaceUp` with the
+  revision that the viewer had and the action's number.
+  What a control itself reports (a Board's move, a Table's sort, a Tree's
+  item) is put in the context as `$event`.
 - **Drawing only reads.** Building the tree evaluates bindings, checks and
   formats, and never calls the host or writes the data model. A function that
   changes something runs only while an action runs, and a message that calls
   one outside an action is refused when it is applied.
 - **A function call in an action runs in the reader.** `set`, `toggle` and
-  `clear` write its data model, and `openUrl` calls the host's `openUrl`.
+  `clear` write its data model, and `openUrl`, `openChat` and `openFile` call
+  the host's.
 - **Activation is the window's.** `dispatch` takes the window's gesture grant,
   the one that its stationary rule gives a press on a control that stood
   still. Only a press on a Button, IconButton, ListItem, Link or MenuItem with
@@ -274,10 +296,22 @@ What it does:
 - **`sendDataModel` is not honoured.** The worker reads what it needs from
   each action's context; the viewer's own data stays with the viewer.
 
-Tests: `packages/surface-reader/test/reader.test.ts`, and
+Tests: `packages/surface-reader/test/reader.test.ts`,
+`packages/surface-reader/test/edits.test.ts` (section 7),
+`packages/surface-reader/test/local-behaviour.test.ts` (section 8), and
 `src/renderer/src/components/extensions/components/surfaceReaderView.test.tsx`,
-which draws a surface with the window's own `ComponentsView`, types into it and
-presses it.
+which draws a surface with the window's own `ComponentsView`, types into it,
+presses it, and moves a card on a board drawn from data.
+
+**The fake worker** in `packages/surface-reader/test/fakeWorker.ts` drives a
+reader with no server: `createFakeWorker({ surface, components, data,
+onAction, latency })` holds a shared model, answers each action by changing
+the model or refusing it with a sentence, and sends `SurfaceDown` envelopes.
+Each viewer from `connect()` has its own reader and two queues, which a test
+delivers by hand (`deliverDown`, `deliverDownAt` for one out of its order,
+`deliverUp`, `settle`) or which deliver themselves after a set latency, and
+`reconnect()` subscribes again from a fresh snapshot. Later tests (the worker
+API, the pane tab, the phone's renderer) use it too.
 
 ## 5. The basic catalogue mapped onto ours (built)
 
@@ -311,8 +345,10 @@ What cannot be mapped is drawn as a muted line of text that says so:
 
 - `Image`, `Video` and `AudioPlayer`: our catalogue draws only an
   extension's own image files, and no media from an address.
-- `Modal`: a dialog that opens from its trigger needs the overlays' open state
-  as the view's own data, which is not yet built.
+- `Modal`: a basic Modal opens from its trigger by itself. Ours opens from the
+  viewer's own data (section 8), so a Modal would be a Dialog with a path
+  under `/view` made up for it and a `set` on its trigger. That mapping is not
+  written yet.
 - `DateTimeInput`: the basic one is ISO 8601 text with date and time each
   optional; ours is an instant in milliseconds.
 - `ChoicePicker` with several choices: our catalogue has no control for several
@@ -342,67 +378,218 @@ the specification's 1.0 examples, copied into
 `packages/surface-reader/test/fixtures/basic-1.0/` with their licence, through
 the translator and the reader, and checks that each draws.
 
-## 6. The shared model and the view model (not yet built)
+## 6. The shared model and the view model (built in the reader)
 
 - The worker holds one **shared model** for each panel and workspace: the
   tasks, the reviews, the counts.
 - Each viewer has its own **view model** under `/view` in the surface's data:
   which drawer is open, drafts in a form, the selection. The server sets it when
-  the surface is created (this is where the argument of `openPanel` arrives)
-  and does not write it afterwards, except in answer to that viewer's own
-  action.
+  the surface is created (this is where the argument of `openPanel` arrives).
+- The worker may write a viewer's `/view` at any time, not only in answer to
+  that viewer's action. A drawer that shows one task's detail needs this: an
+  A2UI binding cannot look a path up through another value, so the worker
+  copies the task into the viewer's `/view` and writes it again when another
+  viewer changes the task.
 - A viewer subscribes and receives `createSurface` with the layout and a
   snapshot at a revision, then `updateDataModel` messages. Two windows on one
   board see each other's changes and keep their own drawers.
 
-What is built: `set`, `toggle` and `clear` write only the viewer's own copy, so
-an author can keep `/view` local today. Nothing yet stops the worker writing
-`/view`, and nothing yet scopes an update to one viewer.
+What is built, in the reader:
 
-## 7. Revisions and numbered edits (not yet built)
+- `set`, `toggle`, `clear` and the two-way bindings write only the viewer's
+  own copy, and nothing that the worker sends later undoes them, unless the
+  worker writes the same path.
+- A message from the worker that writes a path under `/view` is applied, and
+  it wins over the viewer's own value at that path only. A write of `/view`
+  as a whole, or of the whole model, is taken key by key: each key of `/view`
+  that it carries wins, and the viewer keeps its own value under every other
+  key.
+- An overlay's `open` must be bound to a path under `/view`
+  (`SURFACE_VIEW_STATE`), and a message that binds it elsewhere is refused.
+- When the worker replaces its whole model with one that has no `view`, the
+  viewer keeps its own `/view`. A viewer that subscribes again keeps its own
+  keys too, and takes the keys that the worker holds for it from the
+  snapshot. So its open drawer and its half-typed draft survive a dropped
+  connection, and a detail that changed meanwhile is fresh.
+- The window can always close a Dialog or a Drawer, whatever the worker last
+  wrote to its `open`.
 
-- Every data update from the server carries the shared model's revision, and
-  the number of the last edit that it has applied from that viewer.
-- A component that changes shared data locally (a board move) records a pending
-  edit with a number, applies it to its copy at once, and sends the action with
-  that number.
+**An author keeps drafts and open state in paths that the worker does not
+write**, at creation or later. A key that the worker writes is the worker's:
+its next write replaces what the person typed there.
+
+Not yet built: nothing scopes an update to one viewer (the worker API).
+
+## 7. Revisions and numbered edits (built in the reader)
+
+- Every message from the server carries the shared model's revision, and
+  the number of the last action that it has answered from that viewer.
+- A viewer numbers every action that it sends, from one, one more each time.
+  The worker answers every one, applied or refused with a sentence. So a press
+  from a device that may only look, an action that the worker does not know,
+  or a handler that throws is refused in words, and not dropped silently.
+- A component that changes shared data locally (a board move) also records a
+  pending edit under its action's number, and applies it to its copy at once.
 - When an update arrives, the client applies it to the server's copy and then
-  replays its pending edits that the server has not applied yet. So a late
+  replays its pending edits that the server has not answered yet. So a late
   update cannot undo a move.
-- The worker answers each edit: applied, or refused with a sentence. A refused
-  edit is dropped, the card goes back, and the sentence is shown.
+- One envelope from the server is one transaction. It carries a list of A2UI
+  messages, and the client applies all of them or none of them, and draws
+  once. A move changes two lanes' lists, and with one message at a time
+  another viewer would see the card vanish after the first, or doubled the
+  other way round.
+- A refused action's sentence is shown. When it had a pending edit, the edit
+  is dropped and the card goes back.
 
-**The revision and the edit number travel beside the A2UI message, not inside
-it.** The A2UI package validates each envelope strictly: an `updateDataModel`
+**The revision and the action's number travel beside the A2UI messages, not
+inside them.** The A2UI package validates each message strictly: an `updateDataModel`
 or an `action` with a field that the protocol does not define is refused. So
-the wire's envelope (`surfaces.*`, section 9) carries `{ revision,
-appliedEdit, message }` from the server, and `{ edit, message }` from a
-viewer. The seam in the reader is `applyOne` in `reader.ts`, where a pending
-edit would be replayed over the server's update, and `dispatch`, where an
-edit's number is known.
+the envelope (`packages/extension-sdk/src/surfaces/envelope.ts`) carries
+`SurfaceDown { surface, revision, appliedEdit, messages?, refused? }` from the
+worker, with at most 256 messages, and `SurfaceUp { surface, edit, revision,
+message }` from a viewer.
 
-Until this is built, a server update to a path overwrites a local write to the
-same path.
+How the reader keeps it (`reader.ts`):
 
-## 8. Local behaviour belongs to the component
+- It keeps two layers. The first is the data as the worker last sent it, with
+  the viewer's own writes on it (section 6). The second is the list of pending
+  edits, each a number and a function that makes the change in what is drawn.
+  What is drawn is the first layer with the pending edits replayed over it, in
+  order.
+- **The work is bounded.** What is drawn differs from the first layer only at
+  the paths that the pending edits changed: the lists of the lanes and their
+  counts. So after an envelope, only those paths and the paths that the
+  envelope wrote are copied across, and the edits are made again over them;
+  the whole model is never copied for a small update. The first layer itself
+  is held to the limits of one message: 512 KiB measured, 50,000 objects and
+  lists, and 128 deep. An envelope that would pass them is refused, and its
+  writes are taken back. So an envelope costs at most one walk of the model to
+  measure it, and copies of what it wrote and of the lists that the moves
+  change.
+- A pending edit names what it changes by keys, not by positions: a board's
+  move finds its card by the template's key in whichever lane of the board
+  holds it, and each lane's list is found by the lane's key. So it replays
+  correctly over an update that reordered the lists, over an earlier move of
+  the same card that the worker refused, and over the worker moving the card
+  elsewhere before it saw this move.
+- The worker's updates are written to the first layer, never to what is
+  drawn, and what is drawn is made again from it. Where a move waits, a path
+  of the worker's can hold another item in what is drawn, so an update written
+  there would land on the wrong card, or be refused.
+- `receive` applies the envelope's messages to the first layer as one
+  transaction, then drops every edit up to `appliedEdit`, and gives back
+  `refused` for any refused action, with or without a pending edit. A dropped
+  edit that the worker applied is in the worker's data by then; one that it
+  refused is gone, so the card goes back.
+- `appliedEdit` is a whole number that is not negative, not lower than the
+  last one, and not higher than the highest number that the viewer has sent.
+  An envelope that breaks this is refused with a sentence and changes
+  nothing. A snapshot starts the tracking again. `refused` is given back only
+  by the envelope that answers its action for the first time, so a sentence is
+  shown once.
+- An envelope whose messages are refused still answers the viewer's actions,
+  when its revision is not older: its edits up to `appliedEdit` are dropped,
+  and its `refused` is given back beside the error. Otherwise a refused move
+  would stay drawn and its sentence would be lost. Its revision is not taken,
+  since its messages were not.
+- In one envelope, a `createSurface` comes first and a `deleteSurface` last,
+  there is at most one `createSurface` or `updateComponents`, and an update of
+  the whole model gives it as an object. An envelope that breaks one of these
+  is refused with a sentence.
+- A write of the viewer's own inside a moved card (a `set` from its menu)
+  goes to the first layer too, where the card is found by its key in
+  whichever lane holds it there. So the next replay keeps it.
+- An edit whose target has gone (the card is in no lane, or the lane that it
+  entered was removed) is dropped while it is replayed, without an error. One that throws is
+  dropped too.
+- There is no timer. An edit lives until the worker answers it, the surface is
+  deleted, or a fresh snapshot arrives.
+- The reader calls `send` once the action is over, with its own state for the
+  action reset, so a host that answers at once from inside `send` (a worker in
+  the same process) finds the reader between actions. When `send` throws, the
+  change drawn ahead is let go, so that it does not wait for an answer that
+  will not come, and the warning is shown. Its number is used up, since the
+  worker may have seen it, so the worker may see a gap in the numbers.
+- A message whose revision is older than the surface's is refused with a
+  sentence, and the surface stays as it was. Over one ordered connection that
+  cannot happen; a client that sees it should subscribe again.
+- A fresh snapshot (`createSurface`, which a viewer that subscribes again
+  receives) drops every pending edit, since the edits sent on the old
+  connection will not be answered on the new one, and the action numbers start
+  again from one.
+- At most 64 edits wait at once. A move past that is drawn where the data
+  says, as a move that the reader cannot draw ahead is. It is numbered like
+  any other action.
+
+**Two rules for the worker API.** First, it answers every action, with an
+envelope that carries no message when the action changed nothing. Second, an
+action that changes several paths reaches each viewer as one envelope that
+holds all of its updates, and the acting viewer's envelope also carries the
+answer (`appliedEdit`). The fake worker keeps both rules.
+
+## 8. Local behaviour belongs to the component (built in the reader and the window)
 
 A panel is data, so it cannot script a gesture. Each interactive component has
-its behaviour defined once in the catalogue and built once in each renderer.
+its behaviour defined once in the catalogue and built once in each renderer,
+and it works on the reader's data with no round trip.
 
-- **Inputs, Select, DateTimeInput and the AgentPicker** (built): two-way bound,
-  as section 4 says. The picker lists the runtimes of the surface's server: not
-  yet built, since the window lists its own today.
-- **Board** (not yet built): the client reorders its own copy of the lanes
-  while a card is dragged, and reports one action on release with the card,
-  the lane it left, the lane it entered and its new index. Today `onMove` is
-  sent as an event whose `$event` is the move, the reader acknowledges it at
-  once, and the card is drawn where the data says.
-- **Drawer, Dialog, Menu** (not yet built): whether one is open is a path in
-  the view's own data, and opening and closing write that path locally. The
-  window can always close a dialog. Today an author binds `open` and gives
-  `onClose` a `set` call, which works but is not enforced.
-- **Links and files**: `openUrl` is built and needs a press. Opening a chat and
-  opening a file at a line are not yet built.
+| Component | What the person does | What changes at once | What is sent, and when |
+| --- | --- | --- | --- |
+| Board | drags a card and drops it; Alt and an arrow key; "Move to" a lane in the card's context menu | the card in the reader's copy, as a pending edit, with the bound counts of the two lanes | one action on the drop, the key or the menu item, with the move as `$event` and the edit's number; nothing while dragging |
+| Drawer, Dialog | closes it: Escape, the scrim, its close or cancel button | its `open` path under `/view` | nothing |
+| Dialog | confirms | its `open` path, closed | the confirm's action |
+| Menu with a button | opens it, chooses an item, presses outside | its `open` path under `/view`, when it has one | the item's action, if it has one |
+| Input, Textarea, Select, RadioGroup, Checkbox, DateTimeInput, AgentPicker | types, picks, ticks | the bound path | nothing; the values go with the next action that names them in its context |
+| Button, IconButton, MenuItem, Link with `openUrl`, `openChat` or `openFile` | presses | nothing | nothing; the host opens the link, the chat or the file |
+
+- **Board.** Its lanes and cards come from data through keyed templates. While
+  a card is dragged, only the window's drawing changes (the card in flight,
+  the drop line). On release, the window sends one `onMove` with the card,
+  the lane it left, the lane it entered and its new index, which is its place
+  among the cards drawn there. The reader adds `beforeCardId`, the card drawn
+  at that place, or null for the end of the lane, makes the move in its copy
+  as a pending edit, and sends one `SurfaceUp` with the edit's number. The
+  move records where it goes by that neighbour and not by an index in the
+  data, since the drawn list leaves out items that are hidden, unkeyed or
+  doubled: on replay the card goes before its neighbour, or at the end of the
+  lane when the neighbour has gone. A keyboard move and a "Move to" do the same, one move each.
+  A lane whose list is capped states its real count by binding `count`, and
+  the move adds to and takes from the two lanes' counts. A board whose cards
+  are not drawn from data (static cards) sends the move numbered as any action
+  is, and the card is drawn where the data says.
+- **Overlays.** A Dialog's and a Drawer's `open` is required, and bound to a
+  path under `/view`; a Menu's may be. `set`, `toggle` and `clear` open them,
+  and the component writes the path as the person closes them, so opening and
+  closing send nothing. The window keeps today's rules: an overlay is modal
+  for its panel only, the window can always close a dialog, and an overlay
+  takes focus only when the person was working in the panel. A context menu
+  opens at the pointer on one card, so it keeps its open state in the window.
+  Closing is the viewer's own act, and the layout cannot undo it: an
+  overlay's `onClose`, and a bound Menu's `onOpenChange`, is an event for the
+  worker or absent, and never a call of a function that runs in the client.
+  A message that gives one a function call is refused when it is applied,
+  since a close that sets its own `open` again would reopen the overlay at
+  once.
+- **One overlay, outside the list.** An overlay's `open` is one absolute path
+  under `/view`, so a Dialog, a Drawer or a Menu with a bound `open` in an
+  item of a template would open on every item at once. A message that puts
+  one there, by itself or with the components already held, is refused when
+  it is applied, with a sentence that says to keep one overlay outside the
+  list and the chosen item under `/view`.
+- **Inputs and pickers.** As section 4 says. The AgentPicker's list of
+  runtimes is drawn by the window, as now, and the panel's data holds only the
+  choice. The picker lists the runtimes of the surface's server: not yet
+  built, since the window lists its own today.
+- **Opening things.** `openUrl`, `openChat` and `openFile` need a press
+  (`requiresUserActivation`). The reader runs them only from a press that
+  `dispatch` was given the window's gesture grant for, so only a press that
+  the window's stationary rule accepts opens anything.
+
+The window's board (`componentsBoard.tsx`) no longer lets a sent move go after
+a moment: a move lives until a render says that the panel has handled it.
+Over a surface, the reader's tree already shows the move, so the board's own
+list of moves is let go at once. It stays for the code panels, whose module
+renders after each move, and goes with them (section 12).
 
 ## 9. The wire and the clients (not yet built)
 
@@ -442,8 +629,10 @@ Limits:
 | A `regex` pattern: at most 256 code points, written out, with no group and no `|`, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
 | 50 levels deep | the A2UI package's own limit | Built |
 | The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB) | `parseComponentTree` | Built |
+| The data that a viewer holds: 512 KiB measured, 50,000 objects and lists, 128 deep | `reader.ts`, after each envelope | Built |
 | 512 KiB for a shared model, and a rate limit on updates | the worker API | Not yet built |
-| Capped lists, with a lane stating its real count | the worker API | Not yet built |
+| At most 64 pending edits | `reader.ts` | Built |
+| Capped lists, with a lane stating its real count | the worker API caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is not yet built |
 
 A message is measured before the A2UI package validates it because that
 validation runs on zod 3.25, which has a published advisory about exhausting

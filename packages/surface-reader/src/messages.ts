@@ -9,6 +9,8 @@ import {
   COMPONENT_CATALOG_ID,
   SURFACE_FUNCTIONS,
   SURFACE_PROTOCOL_VERSION,
+  SURFACE_VIEW_PATH,
+  SURFACE_VIEW_STATE,
   treePropName,
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { readPattern } from './patterns.js'
@@ -60,7 +62,9 @@ export const POSITIONAL = Symbol('a template keyed by position')
 export type SurfaceApplied = { ok: true } | { ok: false; error: string }
 
 const KINDS = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface'] as const
-type Kind = (typeof KINDS)[number]
+/** The kind of a message from the worker. */
+export type SurfaceMessageKind = (typeof KINDS)[number]
+type Kind = SurfaceMessageKind
 
 /**
  * The most that one message may measure: its strings' lengths plus a fixed
@@ -86,7 +90,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * costs no more than the limit to refuse: the queue holds only objects and
  * lists, and never more of them than the limit allows.
  */
-function fitsSurfaceLimits(value: unknown): boolean {
+export function fitsSurfaceLimits(value: unknown): boolean {
   let size = 0
   let objects = 0
   const pending: { item: object; depth: number }[] = []
@@ -191,7 +195,13 @@ function isForbiddenPath(path: unknown): boolean {
   )
 }
 
-/** Every path that a component names: its template's path and key, its bindings, and the paths of its calls. */
+/** The functions whose `path` argument is a path in the surface's data. */
+const DATA_PATH_CALLS: ReadonlySet<string> = new Set(['set', 'toggle', 'clear'])
+
+/**
+ * Every path that a component names: its template's path and key, its
+ * bindings, and the data paths of its calls.
+ */
 function* pathsIn(component: Record<string, unknown>): Generator<unknown> {
   if (isPlainObject(component.children)) {
     yield component.children.path
@@ -204,7 +214,9 @@ function* pathsIn(component: Record<string, unknown>): Generator<unknown> {
       if (Array.isArray(next)) for (const each of next) pending.push(each)
       else if (isPlainObject(next)) {
         if (Object.hasOwn(next, '@path')) yield next['@path']
-        if (typeof next['@call'] === 'string' && isPlainObject(next.args)) yield next.args.path
+        // Only the functions that write the data name a data path in `path`; `openFile`'s is a file's path.
+        if (typeof next['@call'] === 'string' && DATA_PATH_CALLS.has(next['@call']) && isPlainObject(next.args))
+          yield next.args.path
         for (const each of Object.values(next)) pending.push(each)
       }
     }
@@ -284,6 +296,47 @@ function expressionProblem(components: unknown): string | null {
   return null
 }
 
+/**
+ * What is wrong with an overlay's `open` among a message's components, or
+ * null. It is the viewer's own data, so it is bound to an absolute path under
+ * `/view`, where the worker does not write: a relative path would land in an
+ * item of the shared model.
+ */
+function viewStateProblem(components: unknown): string | null {
+  if (!Array.isArray(components)) return null
+  for (const component of components) {
+    if (!isPlainObject(component) || typeof component.component !== 'string') continue
+    if (!Object.hasOwn(SURFACE_VIEW_STATE, component.component) || component.open === undefined) continue
+    const open = component.open
+    const path = isPlainObject(open) ? open['@path'] : undefined
+    if (typeof path !== 'string' || !path.startsWith(`${SURFACE_VIEW_PATH}/`))
+      return `The ${component.component} ${JSON.stringify(String(component.id).slice(0, 64))} binds its open to a path under ${SURFACE_VIEW_PATH}, the viewer's own data, such as {"@path": "${SURFACE_VIEW_PATH}/details"}.`
+  }
+  return null
+}
+
+/**
+ * What is wrong with an overlay's close among a message's components, or
+ * null. Closing is the viewer's own act, which the component writes to its
+ * `open`, so the layout cannot undo it: the close (`onClose`, or a Menu's
+ * `onOpenChange`) is an event for the worker, or absent, and never a call of
+ * a function that runs here, which could open it again at once.
+ */
+function closeProblem(components: unknown): string | null {
+  if (!Array.isArray(components)) return null
+  for (const component of components) {
+    if (!isPlainObject(component) || typeof component.component !== 'string') continue
+    const type = component.component
+    if (!Object.hasOwn(SURFACE_VIEW_STATE, type)) continue
+    const prop = SURFACE_VIEW_STATE[type as keyof typeof SURFACE_VIEW_STATE].change
+    const close = component[prop]
+    if (close === undefined) continue
+    if (!isPlainObject(close) || !isPlainObject(close.event) || Object.keys(close).length !== 1)
+      return `The ${type} ${JSON.stringify(String(component.id).slice(0, 64))} is closed by the person, so its ${prop} is an event for the worker, or absent, and never a function call.`
+  }
+  return null
+}
+
 /** A message's kind and its body, or why it cannot be read at all. */
 export function readSurfaceMessage(
   raw: unknown,
@@ -322,7 +375,8 @@ export function readSurfaceMessage(
     }
   const shape = componentShapeProblem(body.components)
   if (shape) return { ok: false, error: shape }
-  const template = templateProblem(body.components)
+  const template =
+    templateProblem(body.components) ?? viewStateProblem(body.components) ?? closeProblem(body.components)
   if (template) return { ok: false, error: template }
   const path = pathProblem(body.components, body.path)
   if (path) return { ok: false, error: path }

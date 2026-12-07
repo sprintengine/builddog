@@ -10,6 +10,7 @@ import { COMPONENT_CATALOG, COMPONENT_EDIT_PROP } from '../src/components/catalo
 import { parseComponentTree } from '../src/components/tree.js'
 import {
   COMPONENT_CATALOG_ID,
+  SURFACE_VIEW_STATE,
   SURFACE_PROTOCOL_VERSION,
   componentsCatalogDocument,
   surfacePropName,
@@ -64,7 +65,22 @@ test('every component of the table has a definition, with every prop but the wir
       }
       const named = surfacePropName(name, prop)
       assert.ok(Object.hasOwn(properties, named), `${name}.${named}`)
-      assert.equal(required.includes(named), spec.required, `${name}.${named} is required as the table says`)
+      // An overlay's open state is the viewer's own data in the data form: its `open` is required where the
+      // table makes its close required, and the close is then optional.
+      const viewState = Object.hasOwn(SURFACE_VIEW_STATE, name)
+        ? SURFACE_VIEW_STATE[name as keyof typeof SURFACE_VIEW_STATE]
+        : undefined
+      const expected =
+        viewState && prop === 'open'
+          ? viewState.required
+          : viewState && prop === viewState.change
+            ? false
+            : spec.required
+      assert.equal(
+        required.includes(named),
+        expected,
+        `${name}.${named} is required as the table and the view state say`,
+      )
     }
   }
 })
@@ -84,8 +100,17 @@ test('children reference the keyed child list, text is a string that may be boun
     ['Dialog', 'onClose'],
   ] as const)
     assert.deepEqual(own(name).properties[prop], { $ref: 'common_types.json#/$defs/Action' }, `${name}.${prop}`)
-  for (const name of ['Drawer', 'Dialog'])
-    assert.ok(own(name).required.includes('onClose'), `a ${name}'s onClose is still required`)
+  for (const name of ['Drawer', 'Dialog']) {
+    assert.ok(!own(name).required.includes('onClose'), `a ${name} closes by its open, so its onClose is optional`)
+    assert.ok(own(name).required.includes('open'), `a ${name}'s open is required`)
+    assert.deepEqual(
+      own(name).properties.open!.$ref,
+      'common_types.json#/$defs/DataBinding',
+      `a ${name}'s open is bound`,
+    )
+  }
+  assert.ok(!own('Menu').required.includes('open'), "a Menu's open is optional")
+  assert.deepEqual(own('Menu').properties.open!.$ref, 'common_types.json#/$defs/DataBinding', "a Menu's open is bound")
   // A value with constraints keeps them beside the binding and the call.
   assert.deepEqual(own('Button').properties.tone, {
     oneOf: [

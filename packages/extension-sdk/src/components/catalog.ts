@@ -834,7 +834,10 @@ export const COMPONENT_CATALOG = {
   ),
   // A menu of actions. It opens from its one Button or IconButton, or, with
   // none, it is the context menu of the BoardCard or ListItem that holds it.
-  Menu: entry({ label: req(requiredLabel) }, 'menu', 6),
+  // `open` may be the panel's: the window opens and closes the menu at once
+  // and reports each change through `onOpenChange`, numbered. A context menu
+  // opens at the pointer, so it keeps its open state in the window.
+  Menu: entry({ label: req(requiredLabel), open: flag, onOpenChange: callback, ...editAck }, 'menu', 6),
   MenuItem: entry(
     {
       label: req(requiredLabel),
@@ -1019,6 +1022,8 @@ export function componentEditCallback(type: string): string | null {
   if (type === 'AgentPicker') return 'onChange'
   // A Dialog's `open` is its value and its close is the change, with no argument.
   if (type === 'Dialog' || type === 'Drawer') return 'onClose'
+  // A Menu's `open`, when the panel holds it, changes through `onOpenChange`.
+  if (type === 'Menu') return 'onOpenChange'
   return componentValueControl(type)?.change ?? null
 }
 

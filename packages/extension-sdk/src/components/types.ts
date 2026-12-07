@@ -358,6 +358,10 @@ export type AgentPickerProps = {
 export type MenuProps = Children & {
   /** The menu's accessible name ("Actions for this task"). */
   label: string
+  /** Whether the menu is open, when the panel holds it; BuildDog holds it when this is left out. */
+  open?: boolean
+  /** Called as the person opens or closes the menu, with whether it is open now. */
+  onOpenChange?: (open: boolean) => void | Promise<void>
 }
 /** One action in a Menu. `tone="danger"` marks a destructive one. */
 export type MenuItemProps = {

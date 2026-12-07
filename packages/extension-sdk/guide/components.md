@@ -458,7 +458,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
 | `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: (at: number \| null) => void` |
-| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
+| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` · `open?: boolean` · `onOpenChange?: (open: boolean) => void \| Promise<void>` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
 More of the shapes, as BuildDog checks them:
@@ -595,7 +595,10 @@ with `acceptsDrop={false}` refuses cards, and it dims while a card is in
 flight. From the keyboard, Option and an arrow key (Alt off macOS) move the
 focused card one step: up and down within its lane, and left and right to the
 next lane that accepts it. A key that is held down moves the card once, not
-again for each repeat. Focus stays on the card, and the move is announced.
+again for each repeat. Focus stays on the card, and the move is announced. A
+draggable card's context menu also offers "Move to" each other lane that
+accepts it, after the panel's own items, and that moves the card to the end of
+the lane.
 
 Either way, the panel hears one `onMove({ cardId, fromLaneId, toLaneId, index
 })`, where `index` is the card's place in the lane it lands in, counted
@@ -604,8 +607,8 @@ own move at once, so a board stays far inside the message budget. Moves reach
 the panel in the order that the person made them, so a move that takes a card
 back is sent too, even before the panel has drawn the move that it undoes.
 BuildDog draws each card where it was moved until a render of the panel's has
-handled the move, or for 1.5 seconds if the panel does not render again, so the
-panel should apply the move to its state in the handler. If the panel puts the card somewhere else, the card goes there and
+handled the move, so the panel should apply the move to its state in the
+handler. If the panel puts the card somewhere else, the card goes there and
 its place is announced. A board with no `onMove` does not move its cards.
 
 Two rules keep a board's state whole. Apply each move to fresh state, with
@@ -649,7 +652,10 @@ A `Menu` is BuildDog's own menu. It opens from the one `Button` or
 ```
 
 The button opens the menu, so its own `onPress` is never called and is dropped
-with a warning. The button is drawn as it would be anywhere else. It is
+with a warning. BuildDog keeps whether the menu is open, unless you give it
+`open`: then the person's opening and closing show at once and call
+`onOpenChange(open)`, and the panel's `open` is what it draws next, as a
+controlled Collapsible's is. The button is drawn as it would be anywhere else. It is
 disabled when the menu holds no items. An item with `tone="danger"` is drawn in
 the destructive ink. A disabled item is shown and skipped by the keyboard, and
 an item with no `onSelect` is disabled too. Choosing an item closes the menu and
@@ -753,6 +759,12 @@ the window keeps working and scrolling.
 
 The testing kit closes a drawer with `await view.dismiss({ role: 'dialog' })`.
 A closed drawer's body is not drawn, and `valueOf` answers whether it is open.
+
+In a surface that a worker writes as data, a Drawer's, a Dialog's or a
+Menu's `open` is one path under `/view`, the viewer's own data. So keep one
+drawer outside a list, as above, and keep which item it shows under `/view`.
+A drawer with a bound `open` in each item of a list would open on every item
+at once, and the message that holds one is refused.
 
 ## Moments
 
