@@ -1040,7 +1040,11 @@ BuildDog refuses an action for you, with a sentence, when the viewer may only
 look (a paired device without `extension:operate`), when the panel has no
 handler for it ("This panel cannot do that."), and when the handler throws
 ("The extension could not do this."). A viewer's actions are handled one
-after another.
+after another. A handler has 30 seconds: past them, the action is refused
+("The extension took too long to do this."), the viewer's next action is
+handled, and an `apply` or `refuse` that the handler calls later does
+nothing. Hand slow work to a promise that the handler does not await, and
+write the result to the model when it is done.
 
 A board's move arrives as `context.$event`: `{ cardId, fromLaneId, toLaneId,
 index, beforeCardId }`. Place the card in front of the card whose key is

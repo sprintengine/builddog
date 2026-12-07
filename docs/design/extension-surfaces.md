@@ -559,8 +559,10 @@ with `event.edit`. The handler applies it by returning (or with
 refuses for the author a press from a device that may only look ("<device>
 may look at this panel but not change it."), an action that the panel has no
 handler for ("This panel cannot do that."), a handler that throws ("The
-extension could not do this.") and a message that it cannot read ("BuildDog
-could not read this change."). An action whose number is not above the newest
+extension could not do this."), a handler that takes longer than 30 seconds
+("The extension took too long to do this.", after which the viewer's next
+action is handled and a late answer does nothing) and a message that it
+cannot read ("BuildDog could not read this change."). An action whose number is not above the newest
 from that viewer is a replay, and is ignored; a gap in the numbers is fine.
 A viewer's actions are handled one after another, so its `appliedEdit` only
 grows. Each subscription is a viewer of its own, so the count starts again

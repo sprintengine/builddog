@@ -66,6 +66,12 @@ export const SURFACE_PANEL_LIMITS = {
   flushIntervalMs: 50,
   /** The most A2UI messages in one envelope, which the reader applies together or not at all. */
   maxMessages: 256,
+  /**
+   * How long an action's handler may take. Past it the action is refused, the
+   * viewer's next action is handled, and an answer that the handler gives
+   * later does nothing.
+   */
+  handlerDeadlineMs: 30_000,
 } as const
 
 /** The most component ids that a reader holds for one surface. */
@@ -700,8 +706,24 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         },
       },
     }
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<'late'>((resolve) => {
+      deadline = setTimeout(() => resolve('late'), SURFACE_PANEL_LIMITS.handlerDeadlineMs)
+    })
+    const running = (async () => handler(event as SurfaceActionEvent<never>))()
     try {
-      await handler(event as SurfaceActionEvent<never>)
+      if ((await Promise.race([running, late])) === 'late') {
+        console.error(
+          `[panel ${panelId}] the action "${name}" took longer than ${SURFACE_PANEL_LIMITS.handlerDeadlineMs / 1000} seconds`,
+        )
+        // What the handler does later is its own: it is not waited on, and it can no longer answer.
+        running.catch((error: unknown) => console.error(`[panel ${panelId}] the action "${name}" failed late:`, error))
+        if (!answered) {
+          answered = true
+          answer('The extension took too long to do this.')
+        }
+        return
+      }
       if (!answered) {
         answered = true
         answer()
@@ -712,6 +734,8 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         answered = true
         answer('The extension could not do this.')
       }
+    } finally {
+      clearTimeout(deadline)
     }
   }
 

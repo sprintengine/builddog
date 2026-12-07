@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict'
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import {
   action,
@@ -536,6 +536,48 @@ test('a subscribe that is cancelled, doubled or cannot send its snapshot leaves 
   const again = viewer('v2')
   await panel.server.subscribe(again.info)
   assert.equal(again.got.length, 2)
+})
+
+test('a handler past its deadline is refused, the next action is handled, and a late answer does nothing', async () => {
+  vi.useFakeTimers()
+  const errors = console.error
+  console.error = () => undefined
+  try {
+    let stuck: { apply(): void; refuse(sentence: string): void } | undefined
+    const panel = definePanel({
+      id: 'tasks',
+      layout,
+      actions: {
+        slow: ({ edit }) => {
+          stuck = edit
+          return new Promise<void>(() => undefined)
+        },
+        quick: () => undefined,
+      },
+    })
+    const one = viewer('v1')
+    await panel.server.subscribe(one.info)
+    void panel.server.receive('v1', up('tasks@ws-1', 'slow', { edit: 1 }))
+    void panel.server.receive('v1', up('tasks@ws-1', 'quick', { edit: 2 }))
+    const settled = panel.settled()
+    await vi.advanceTimersByTimeAsync(SURFACE_PANEL_LIMITS.handlerDeadlineMs + SURFACE_PANEL_LIMITS.flushIntervalMs)
+    await settled
+    assert.deepEqual(
+      one.got.slice(2).map((down) => [down.appliedEdit, down.refused]),
+      [
+        [1, 'The extension took too long to do this.'],
+        [2, undefined],
+      ],
+    )
+    const before = one.got.length
+    stuck!.apply()
+    stuck!.refuse('Too late.')
+    await vi.advanceTimersByTimeAsync(SURFACE_PANEL_LIMITS.flushIntervalMs * 2)
+    assert.equal(one.got.length, before)
+  } finally {
+    console.error = errors
+    vi.useRealTimers()
+  }
 })
 
 test('a viewer that may only look cannot act', async () => {
