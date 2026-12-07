@@ -169,9 +169,11 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   const catalog = schemas.withEntries([...schemas.components.values()], functions)
   // A surface may be built in several messages, so a reference to a component
   // that has not arrived yet is allowed; a component the catalogue lacks is not.
-  const processor = new MessageProcessor([catalog], undefined, {
-    validationConfig: { ...RELAXED_VALIDATION, allowUnknownElements: false },
-  })
+  const makeProcessor = () =>
+    new MessageProcessor([catalog], undefined, {
+      validationConfig: { ...RELAXED_VALIDATION, allowUnknownElements: false },
+    })
+  let processor = makeProcessor()
 
   let surface: SurfaceModel | null = null
   let cached: SurfaceView | null = null
@@ -206,15 +208,30 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       if (surface.componentsModel.size + added > COMPONENT_LIMITS.maxNodes)
         return { ok: false, error: `A surface holds at most ${COMPONENT_LIMITS.maxNodes} components.` }
     }
-    // A surface that is created again (a viewer that subscribes anew) starts over.
-    if (kind === 'createSurface' && surface)
-      processor.processMessages({ version: '1.0', deleteSurface: { surfaceId: id } })
+    const refused = (error: unknown): SurfaceApplied => ({
+      ok: false,
+      error: `The ${kind} message was refused: ${error instanceof Error ? error.message : String(error)}`,
+    })
+    if (kind === 'createSurface') {
+      // A surface created again (a viewer that subscribes anew) starts over, but only once the new one is
+      // accepted: it is built apart, and a refusal leaves the surface on screen and its local writes as they were.
+      const candidate = makeProcessor()
+      try {
+        candidate.processMessages(raw as never)
+      } catch (error) {
+        candidate.dispose()
+        return refused(error)
+      }
+      processor.dispose()
+      processor = candidate
+      surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
+      return { ok: true }
+    }
     try {
       // Revisions and numbered edits will be applied here: a pending local edit replayed over the server's update.
       processor.processMessages(raw as never)
     } catch (error) {
-      if (kind === 'createSurface') surface = null
-      return { ok: false, error: `The ${kind} message was refused: ${(error as Error).message}` }
+      return refused(error)
     }
     if (kind === 'deleteSurface') {
       surface = null

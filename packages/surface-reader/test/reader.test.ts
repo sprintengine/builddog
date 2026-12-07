@@ -554,3 +554,19 @@ test('a lane and a card name what they stand for as laneId and cardId, which may
   reader.dispatch(callback(board, 'onMove'), [{ card: 'c1', lane: 'done', index: 0 }], { edit: 1 })
   assert.deepEqual(sent[0]!.action.context, { $event: { card: 'c1', lane: 'done', index: 0 } })
 })
+
+test('a surface created again replaces the one held only once the replacement is accepted', () => {
+  const { reader } = open(
+    create({ form: { title: '' } }),
+    components({ id: 'root', component: 'Input', label: 'Title', value: { '@path': '/form/title' } }),
+  )
+  reader.dispatch(callback(tree(reader), 'onChange'), ['typed'], { edit: 1 })
+  const refused = reader.apply(create({}, [{ id: 'root', component: 'Carousel' }]))
+  assert.equal(refused.ok, false)
+  assert.equal(reader.surfaceId, 'board')
+  assert.equal(reader.read('/form/title'), 'typed', 'the local write is kept')
+  assert.equal(tree(reader).props.value, 'typed')
+  assert.ok(reader.apply(create({ fresh: true }, [{ id: 'root', component: 'Text', text: 'Again' }])).ok)
+  assert.deepEqual(texts(tree(reader)), ['Again'])
+  assert.equal(reader.read('/form'), undefined)
+})
