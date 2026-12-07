@@ -11,6 +11,7 @@
 // example, run-glyph providers receive a minimal input view rather than the
 // shell's internal workspace shape). Every narrowing is listed in README.md.
 
+import type { SurfacePanelServer } from './surfaces/panel.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
 import type { HostCapability } from './host-api.js'
 import type { ExtensionHookHandlers } from './hooks.js'
@@ -423,6 +424,15 @@ export type MainHost = {
    * actionable enable error instead of running.
    */
   registerMcpTools(tools: McpToolRegistration[]): void
+  /**
+   * Serve the panels that your extension.json declares with `ui: "surface"`,
+   * each defined with `definePanel` from `@builddog/extension-sdk/surfaces`.
+   * Studio subscribes every window, paired device and browser tab that shows
+   * one of them to it, and hands it their actions. A panel your manifest does
+   * not declare as a surface, or one registered twice, throws. Register them
+   * in `activate`. Check `host.supports('surface-panels')`.
+   */
+  registerPanels(panels: ReadonlyArray<{ readonly id: string; readonly server: SurfacePanelServer }>): void
   /**
    * Serve the hooks your extension.json lists (`contributes.hooks`): a
    * handler per point, handed the event and answering nothing to let the
@@ -1769,6 +1779,8 @@ export {
   type ExtensionPanelOpenResult,
 } from './panels.js'
 export type { JsonValue } from './json-value.js'
+
+export type { SurfaceInvoker, SurfacePanelServer, SurfaceViewer } from './surfaces/panel.js'
 
 // The person's terminals, for a worker (`terminals:send`, `terminals:read`).
 export {

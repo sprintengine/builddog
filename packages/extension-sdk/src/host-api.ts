@@ -99,4 +99,7 @@ export type HostCapability =
   // `studio.openPanel({ panel, workspaceId, args })`, and the argument a panel
   // reads (`studio.surface.args`, `ctx.args`) and hears again (`open`).
   | 'open-panel'
+  // `studio.registerPanels([...])`: panels that the worker owns as A2UI
+  // surfaces (`@builddog/extension-sdk/surfaces`).
+  | 'surface-panels'
   | (string & {})

@@ -1,0 +1,176 @@
+// A surface's data in the worker: JSON Pointers into it, and the smallest
+// partial updates that turn one copy of it into another.
+//
+// A2UI 1.0 changes data by a path and a value, where a missing or null value
+// removes the key, and it cannot insert into a list or move an item in one.
+// So a change to a list is sent as the whole list, and an object is sent
+// key by key, unless sending it whole is smaller.
+//
+// Plain TypeScript with no dependencies.
+
+import type { JsonValue } from '../json-value.js'
+import { measureSurfaceValue } from './measure.js'
+
+/** A JSON object: what a surface's data and each of its models are. */
+export type JsonObject = { [key: string]: JsonValue }
+
+/** One partial update: the value at a path, or null to remove the key. */
+export type SurfacePatch = { path: string; value: JsonValue }
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** A key as a JSON Pointer writes it. */
+export function escapePointer(key: string): string {
+  return key.replace(/~/gu, '~0').replace(/\//gu, '~1')
+}
+
+/** A JSON Pointer's keys, or null when it is not one. `/` and `` are the root. */
+export function parsePointer(path: string): string[] | null {
+  if (path === '' || path === '/') return []
+  if (!path.startsWith('/')) return null
+  const keys = path
+    .slice(1)
+    .split('/')
+    .map((key) => key.replace(/~1/gu, '/').replace(/~0/gu, '~'))
+  // A pointer that escapes wrongly (`~2`) is not one.
+  if (/~[^01]/u.test(path) || path.endsWith('~')) return null
+  return keys
+}
+
+/** The value at a path, or undefined. */
+export function readPointer(root: JsonValue, keys: readonly string[]): JsonValue | undefined {
+  let at: JsonValue | undefined = root
+  for (const key of keys) {
+    if (Array.isArray(at)) {
+      if (!/^(0|[1-9][0-9]*)$/u.test(key)) return undefined
+      at = at[Number(key)]
+    } else if (isObject(at)) {
+      at = Object.hasOwn(at, key) ? at[key] : undefined
+    } else return undefined
+  }
+  return at
+}
+
+/**
+ * A copy of `root` with the value at `keys` set, or removed when `value` is
+ * undefined or null. Missing objects on the way are made. An index into a
+ * list may name an item or the place just after the last; anything else
+ * throws with a sentence.
+ */
+export function writePointer(root: JsonObject, keys: readonly string[], value: JsonValue | undefined): JsonObject {
+  if (keys.length === 0) {
+    if (!isObject(value)) throw new Error('The root of a model is an object.')
+    return value
+  }
+  const write = (at: JsonValue | undefined, depth: number): JsonValue | undefined => {
+    const key = keys[depth]!
+    const last = depth === keys.length - 1
+    if (Array.isArray(at)) {
+      if (!/^(0|[1-9][0-9]*)$/u.test(key) || Number(key) > at.length)
+        throw new Error(`The list at ${pointerOf(keys.slice(0, depth))} has no item ${key}.`)
+      const copy = [...at]
+      const index = Number(key)
+      if (last) {
+        if (value === undefined || value === null)
+          throw new Error(
+            `An item of a list is not removed by its path: write the list at ${pointerOf(keys.slice(0, depth))} again without it.`,
+          )
+        copy[index] = value
+      } else copy[index] = write(copy[index], depth + 1) as JsonValue
+      return copy
+    }
+    if (at !== undefined && at !== null && !isObject(at))
+      throw new Error(`${pointerOf(keys.slice(0, depth))} holds a ${typeof at}, which has no key ${key}.`)
+    const copy: JsonObject = { ...at }
+    if (last) {
+      if (value === undefined || value === null) delete copy[key]
+      else copy[key] = value
+    } else {
+      const next = write(copy[key], depth + 1)
+      if (next === undefined) delete copy[key]
+      else copy[key] = next
+    }
+    return copy
+  }
+  return write(root, 0) as JsonObject
+}
+
+/** A JSON Pointer from keys. */
+export function pointerOf(keys: readonly string[]): string {
+  return keys.length === 0 ? '/' : `/${keys.map(escapePointer).join('/')}`
+}
+
+/** Whether two JSON values are equal, member by member. */
+export function jsonEqual(a: JsonValue | undefined, b: JsonValue | undefined): boolean {
+  if (a === b) return true
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) {
+    const other = b as JsonValue[]
+    return a.length === other.length && a.every((each, index) => jsonEqual(each, other[index]))
+  }
+  const left = a as JsonObject
+  const right = b as JsonObject
+  const keys = Object.keys(left)
+  if (keys.length !== Object.keys(right).length) return false
+  return keys.every((key) => Object.hasOwn(right, key) && jsonEqual(left[key], right[key]))
+}
+
+/** The size of a patch, as the reader measures a message. */
+function patchSize(patch: SurfacePatch): number {
+  return measureSurfaceValue(patch).size
+}
+
+/**
+ * The partial updates that turn `before` into `after`, below `base` (a
+ * pointer). An object changes key by key; a list of the same length changes
+ * item by item; a list whose length changed is sent whole, since A2UI cannot
+ * insert into one. Wherever sending the whole value is no larger than the
+ * pieces, it is sent whole. A key that is gone is sent as null.
+ */
+function diffValue(before: JsonValue | undefined, after: JsonValue | undefined, keys: string[]): SurfacePatch[] {
+  if (jsonEqual(before, after)) return []
+  const whole: SurfacePatch = { path: pointerOf(keys), value: after ?? null }
+  let pieces: SurfacePatch[] | null = null
+  if (isObject(before) && isObject(after)) {
+    pieces = []
+    for (const key of Object.keys(before))
+      if (!Object.hasOwn(after, key)) pieces.push({ path: pointerOf([...keys, key]), value: null })
+    for (const key of Object.keys(after)) pieces.push(...diffValue(before[key], after[key], [...keys, key]))
+  } else if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
+    pieces = []
+    after.forEach((item, index) => pieces!.push(...diffValue(before[index], item, [...keys, String(index)])))
+  }
+  if (!pieces) return [whole]
+  const piecesSize = pieces.reduce((total, patch) => total + patchSize(patch), 0)
+  return piecesSize < patchSize(whole) ? pieces : [whole]
+}
+
+/**
+ * The partial updates that turn one model into the other. The root is never
+ * sent whole, since the surface's data holds more than this model (each
+ * viewer's own `/view`): each top-level key is sent on its own.
+ */
+export function diffModel(before: JsonObject, after: JsonObject): SurfacePatch[] {
+  const patches: SurfacePatch[] = []
+  for (const key of Object.keys(before))
+    if (!Object.hasOwn(after, key)) patches.push({ path: pointerOf([key]), value: null })
+  for (const key of Object.keys(after)) patches.push(...diffValue(before[key], after[key], [key]))
+  return patches
+}
+
+/** A deep copy of a JSON value. */
+export function cloneJson<T extends JsonValue>(value: T): T {
+  return structuredClone(value)
+}
+
+/** A JSON value frozen through and through, so that what a reader is handed cannot change the model. */
+export function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const each of Object.values(value)) deepFreeze(each)
+  }
+  return value
+}

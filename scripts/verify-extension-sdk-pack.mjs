@@ -74,6 +74,8 @@ for (const subpath of [
   './testing',
   './components',
   './components/jsx-runtime',
+  './surfaces',
+  './surfaces/jsx-runtime',
   './catalogue',
   './release-entry',
   ...SCHEMAS,

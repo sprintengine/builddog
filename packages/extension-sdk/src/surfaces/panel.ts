@@ -1,0 +1,670 @@
+// A panel that the worker owns as an A2UI 1.0 surface: its layout, sent once
+// to each viewer; one shared model for each workspace, whose changes go to
+// every viewer as the smallest partial updates; a view model for each viewer
+// under `/view`; and the named actions that viewers send back.
+//
+//   const board = definePanel({
+//     id: 'board',
+//     layout,
+//     load: (workspaceId) => readBoard(workspaceId),
+//     view: ({ args }) => ({ open: args ?? null }),
+//     actions: {
+//       'task.move': ({ context, model, edit }) => { ... },
+//     },
+//   })
+//   studio.registerPanels([board])
+//   board.model('ws-1').update((data) => { data.count += 1 })
+//
+// The panel turns what the worker does into `SurfaceDown` messages and reads
+// `SurfaceUp` messages: it does not know how they travel. The host carries
+// them through the seam `SurfacePanelServer` (see the design contract,
+// docs/design/extension-surfaces.md).
+//
+// Plain TypeScript with no dependencies but timers: it runs in the worker.
+
+import { COMPONENT_CATALOG_ID, SURFACE_PROTOCOL_VERSION } from '../components/surface-catalog.js'
+import type { SurfaceComponent } from '../components/types.js'
+import { jsonValueProblem, type JsonValue } from '../json-value.js'
+import type { ExtensionInvokerRequirement } from '../services.js'
+import type { SurfaceDown, SurfaceMessage, SurfaceUp } from './envelope.js'
+import { compileLayout, type SurfaceNode } from './layout.js'
+import { fitsSurfaceLimits, kib, measureSurfaceValue } from './measure.js'
+import {
+  cloneJson,
+  deepFreeze,
+  diffModel,
+  parsePointer,
+  pointerOf,
+  readPointer,
+  writePointer,
+  type JsonObject,
+  type SurfacePatch,
+} from './model.js'
+
+// ── Limits ──────────────────────────────────────────────────────────────────
+
+/**
+ * What a panel's data may hold, and how often its changes go out.
+ *
+ * A viewer receives the shared model and its own view model in one
+ * `createSurface` message, which the reader refuses past 512 KiB, 50,000
+ * objects and 128 levels. So the shared model has 448 KiB and the view model
+ * 32 KiB, measured as the reader measures, which leaves room for the
+ * message around them. Changes to a shared model go out at most once every
+ * 50 milliseconds for each panel and workspace: changes in between are sent
+ * together, as the difference since the last that went out.
+ */
+export const SURFACE_PANEL_LIMITS = {
+  maxSharedSize: 448 * 1024,
+  maxViewSize: 32 * 1024,
+  maxObjects: 40_000,
+  maxDepth: 100,
+  flushIntervalMs: 50,
+} as const
+
+// ── The seam that the host implements against ───────────────────────────────
+
+/**
+ * Who a viewer is and what they may do: the Studio client that draws the
+ * panel and what it was granted, the same invoker that the host's gate
+ * checks the worker's calls against while it handles the viewer's action.
+ */
+export type SurfaceInvoker = {
+  /** `owner` for the person's own windows on this machine, else the paired client's id. */
+  clientId: string
+  /** The paired device's name, when the client is one. */
+  deviceName?: string
+  /** What the client holds, in the Studio protocol's permission names. The person holds every one. */
+  grants: readonly ExtensionInvokerRequirement[]
+}
+
+/** One viewer of a panel, as the host hands it over when the viewer subscribes. */
+export type SurfaceViewer = {
+  /** The host's id for this subscription, unique while it lasts. */
+  id: string
+  /** The workspace whose pane draws the panel; null for none. */
+  workspaceId: string | null
+  /** What `openPanel` handed the panel, when it opened it. */
+  args?: JsonValue
+  invoker: SurfaceInvoker
+  /** Carries one message to this viewer, in order. */
+  send(down: SurfaceDown): void
+}
+
+/**
+ * What a panel hands the host (`MainHost.registerPanels`): the host calls it
+ * for each viewer that subscribes, each action that comes up, and each
+ * viewer that goes. Every message down goes to one viewer, since each carries
+ * that viewer's own edit number; the host may carry identical messages to
+ * several viewers together.
+ */
+export type SurfacePanelServer = {
+  /** The panel's id in extension.json. */
+  readonly id: string
+  /** A viewer subscribes: it is sent the surface (`createSurface`, then its layout). Rejects with a sentence. */
+  subscribe(viewer: SurfaceViewer): Promise<void>
+  /** `openPanel` named a panel that this viewer already shows: its view model starts again from `args`. */
+  reopen(viewerId: string, args: JsonValue | undefined): Promise<void>
+  /** One message from a viewer. Resolves once the panel has handled it; a viewer's actions are handled in order. */
+  receive(viewerId: string, up: SurfaceUp): Promise<void>
+  /** The viewer went: nothing more is sent to it. */
+  unsubscribe(viewerId: string): void
+}
+
+// ── What an author writes ───────────────────────────────────────────────────
+
+/** What a panel is opened with, for its view model. */
+export type SurfaceOpening = {
+  workspaceId: string | null
+  /** What `openPanel` handed it, if it was opened that way. */
+  args?: JsonValue
+  invoker: SurfaceInvoker
+}
+
+/** A panel's shared model in one workspace: what every viewer of it sees. */
+export type SurfaceModel<M extends JsonObject = JsonObject> = {
+  readonly workspaceId: string | null
+  /** The revision of the model; it grows with each change that goes out. */
+  readonly revision: number
+  /** The whole model, frozen. */
+  read(): Readonly<M>
+  /** The value at a JSON Pointer, frozen, or undefined. */
+  read(path: string): JsonValue | undefined
+  /** Set the value at a JSON Pointer; null removes it. A list's item cannot be removed by its path. */
+  write(path: string, value: JsonValue | null): void
+  /** Replace the whole model. Only what differs goes out. */
+  set(value: M): void
+  /** Change a copy of the model and keep it: `recipe` changes its argument, or answers the model that replaces it. */
+  update(recipe: (draft: M) => M | void): void
+}
+
+/** The viewer's own data under `/view`, which the worker writes only in answer to that viewer's action. */
+export type SurfaceViewWriter = {
+  /** Set the value at a path under `/view` for this viewer alone. */
+  set(path: string, value: JsonValue): void
+  /** Remove the value at a path under `/view` for this viewer. */
+  clear(path: string): void
+}
+
+/** A numbered edit: the viewer has already drawn its change and waits for the worker's answer. */
+export type SurfaceEdit = {
+  /** The viewer's number for it. */
+  readonly number: number
+  /**
+   * The change is in the shared model: the viewer stops drawing it ahead of
+   * the model. Returning from the handler applies it too.
+   */
+  apply(): void
+  /** The change is refused: the viewer drops it and shows the sentence. */
+  refuse(sentence: string): void
+}
+
+/** What an action's handler is handed. */
+export type SurfaceActionEvent<M extends JsonObject = JsonObject> = {
+  /** The action's name. */
+  name: string
+  /** Its context, resolved against the viewer's data where it was pressed. What a control reports is `$event`. */
+  context: Readonly<Record<string, JsonValue>>
+  /** The component that sent it. */
+  source: string
+  /** The revision of the shared model that the viewer had drawn. */
+  revision: number
+  workspaceId: string | null
+  /** The viewer that sent it, and who they are. */
+  viewer: { id: string; invoker: SurfaceInvoker }
+  /** The shared model of the panel in the viewer's workspace. */
+  model: SurfaceModel<M>
+  /** The viewer's own data: writable until the handler settles. */
+  view: SurfaceViewWriter
+  /** Set for a numbered edit (a card moved on a board). */
+  edit?: SurfaceEdit
+}
+
+export type SurfaceActionHandler<M extends JsonObject = JsonObject> = (
+  event: SurfaceActionEvent<M>,
+) => void | Promise<void>
+
+/** A panel as the worker defines it. */
+export type SurfacePanelDefinition<M extends JsonObject = JsonObject, V extends JsonObject = JsonObject> = {
+  /** The panel's id in extension.json, whose `ui` is `surface`. */
+  id: string
+  /** What the panel draws, made with the builders or JSX. Checked against the catalogue here. */
+  layout: SurfaceNode
+  /**
+   * The shared model of a workspace, read when the first viewer of it
+   * subscribes and the worker has not written it yet. Without it, a model
+   * starts empty.
+   */
+  load?(workspaceId: string | null): M | Promise<M>
+  /** A viewer's own data, made when it subscribes: what it was opened with arrives here. Without it, `{}`. */
+  view?(opening: SurfaceOpening): V
+  /** The handlers of the actions that the layout names, by name. */
+  actions?: Readonly<Record<string, SurfaceActionHandler<M>>>
+}
+
+/** A panel that the worker owns: what it registers with `studio.registerPanels`, and how it changes the panel's data. */
+export type SurfacePanel<M extends JsonObject = JsonObject> = {
+  readonly id: string
+  /** What the host drives. */
+  readonly server: SurfacePanelServer
+  /** The shared model of the panel in a workspace (null for a panel open in none). */
+  model(workspaceId: string | null): SurfaceModel<M>
+  /** Send a new layout to every viewer. Components whose id is unchanged are replaced in place. */
+  setLayout(layout: SurfaceNode): void
+  /** The viewers subscribed now, in a workspace or in all of them. */
+  viewers(
+    workspaceId?: string | null,
+  ): ReadonlyArray<{ id: string; workspaceId: string | null; invoker: SurfaceInvoker }>
+  /** Resolves once every change made so far has gone out and every action received has been handled. */
+  settled(): Promise<void>
+}
+
+// ── The panel ───────────────────────────────────────────────────────────────
+
+/** The id a surface has: one for each panel and workspace. */
+export function surfaceIdOf(panelId: string, workspaceId: string | null): string {
+  return workspaceId === null ? panelId : `${panelId}@${workspaceId}`
+}
+
+type Outgoing = { kind: 'patch'; patch: SurfacePatch } | { kind: 'answer'; edit: number; refused?: string }
+
+type Viewer = {
+  info: SurfaceViewer
+  room: Room
+  /** The view model as the worker knows it: what it set at the start and wrote since. */
+  view: JsonObject
+  /** The newest edit number this viewer has sent. */
+  lastEdit: number
+  /** The newest edit answered in a message that went out. */
+  sentAnswer: number
+  outbox: Outgoing[]
+  /** The viewer's actions, one after another. */
+  queue: Promise<void>
+  gone: boolean
+}
+
+type Room = {
+  workspaceId: string | null
+  surfaceId: string
+  /** The model now. */
+  current: JsonObject
+  /** The model as the viewers last received it. */
+  sent: JsonObject
+  revision: number
+  /** Whether the model was loaded or written: a model that was not is loaded for its first viewer. */
+  touched: boolean
+  loading: Promise<void> | null
+  viewers: Map<string, Viewer>
+  timer: ReturnType<typeof setTimeout> | null
+  /** Settles what waits on the scheduled flush. */
+  release: (() => void) | null
+  lastFlush: number
+  handle: SurfaceModel
+}
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function modelProblem(value: JsonValue, what: string, maxSize: number): string | null {
+  const problem = jsonValueProblem(value, what)
+  if (problem) return `${problem}.`
+  const measured = measureSurfaceValue(value, {
+    maxSize,
+    maxObjects: SURFACE_PANEL_LIMITS.maxObjects,
+    maxDepth: SURFACE_PANEL_LIMITS.maxDepth,
+  })
+  if (
+    !fitsSurfaceLimits(measured, {
+      maxSize,
+      maxObjects: SURFACE_PANEL_LIMITS.maxObjects,
+      maxDepth: SURFACE_PANEL_LIMITS.maxDepth,
+    })
+  )
+    return `${what} is larger than a panel's data may be: at most ${kib(maxSize)}, ${SURFACE_PANEL_LIMITS.maxObjects} objects and lists, and ${SURFACE_PANEL_LIMITS.maxDepth} levels deep. Keep a list short and say how many it leaves out.`
+  return null
+}
+
+/** Define a panel that the worker owns. Its layout is checked here, and an error names the component. */
+export function definePanel<M extends JsonObject = JsonObject, V extends JsonObject = JsonObject>(
+  definition: SurfacePanelDefinition<M, V>,
+): SurfacePanel<M> {
+  const panelId = definition.id
+  if (typeof panelId !== 'string' || panelId.length === 0)
+    throw new TypeError('A panel needs the id that extension.json gives it.')
+  for (const [name, handler] of Object.entries(definition.actions ?? {}))
+    if (typeof handler !== 'function') throw new TypeError(`The action "${name}" of panel "${panelId}" has no handler.`)
+  let components: readonly SurfaceComponent[] = compileLayout(definition.layout).components
+  const rooms = new Map<string, Room>()
+  const viewers = new Map<string, Viewer>()
+  const busy = new Set<Promise<unknown>>()
+  const track = <T>(promise: Promise<T>): Promise<T> => {
+    busy.add(promise)
+    void promise.finally(() => busy.delete(promise)).catch(() => undefined)
+    return promise
+  }
+
+  const keyOf = (workspaceId: string | null) => (workspaceId === null ? '' : `ws:${workspaceId}`)
+
+  function roomFor(workspaceId: string | null): Room {
+    const key = keyOf(workspaceId)
+    let room = rooms.get(key)
+    if (room) return room
+    const made: Room = {
+      workspaceId,
+      surfaceId: surfaceIdOf(panelId, workspaceId),
+      current: {},
+      sent: {},
+      revision: 0,
+      touched: false,
+      loading: null,
+      viewers: new Map(),
+      timer: null,
+      release: null,
+      lastFlush: 0,
+      handle: null as unknown as SurfaceModel,
+    }
+    made.handle = modelHandle(made)
+    rooms.set(key, made)
+    room = made
+    return room
+  }
+
+  function keep(room: Room, next: JsonObject, what: string): void {
+    if (!isObject(next)) throw new TypeError(`${what}: a panel's model is an object.`)
+    if (Object.hasOwn(next, 'view'))
+      throw new Error(
+        `${what}: the key "view" of a panel's data is each viewer's own; the shared model cannot hold it.`,
+      )
+    const problem = modelProblem(next, `The model of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxSharedSize)
+    if (problem) throw new Error(problem)
+    room.current = deepFreeze(next)
+    room.touched = true
+    schedule(room)
+  }
+
+  function modelHandle(room: Room): SurfaceModel {
+    const read = ((path?: string) => {
+      if (path === undefined) return room.current
+      const keys = parsePointer(path)
+      if (!keys) throw new Error(`"${path}" is not a JSON Pointer: it starts with "/".`)
+      return readPointer(room.current, keys)
+    }) as SurfaceModel['read']
+    return {
+      workspaceId: room.workspaceId,
+      get revision() {
+        return room.revision
+      },
+      read,
+      write(path, value) {
+        const keys = parsePointer(path)
+        if (!keys) throw new Error(`"${path}" is not a JSON Pointer: it starts with "/".`)
+        if (keys[0] === 'view')
+          throw new Error('"/view" is each viewer\'s own data: write it with the view of an action.')
+        keep(room, writePointer(room.current, keys, value === null ? undefined : cloneJson(value)), `write ${path}`)
+      },
+      set(value) {
+        keep(room, cloneJson(value), 'set')
+      },
+      update(recipe) {
+        const draft = cloneJson(room.current)
+        const answered = recipe(draft)
+        keep(room, (answered ?? draft) as JsonObject, 'update')
+      },
+    }
+  }
+
+  function schedule(room: Room): void {
+    if (room.timer || room.viewers.size === 0) {
+      // A model that nobody views goes out whole to its first viewer.
+      if (room.viewers.size === 0) room.sent = room.current
+      return
+    }
+    const wait = Math.max(0, room.lastFlush + SURFACE_PANEL_LIMITS.flushIntervalMs - Date.now())
+    void track(new Promise<void>((resolve) => (room.release = resolve)))
+    room.timer = setTimeout(() => flush(room), wait)
+  }
+
+  function down(room: Room, viewer: Viewer, message?: SurfaceMessage, extra: Partial<SurfaceDown> = {}): SurfaceDown {
+    return {
+      surface: room.surfaceId,
+      revision: room.revision,
+      appliedEdit: viewer.sentAnswer,
+      ...(message ? { message } : {}),
+      ...extra,
+    }
+  }
+
+  const update = (room: Room, patch: SurfacePatch): SurfaceMessage => ({
+    version: SURFACE_PROTOCOL_VERSION,
+    updateDataModel: { surfaceId: room.surfaceId, path: patch.path, value: patch.value },
+  })
+
+  /** Send what changed since the last flush to every viewer, with each viewer's answers and view writes. */
+  function flush(room: Room): void {
+    if (room.timer) {
+      clearTimeout(room.timer)
+      room.timer = null
+    }
+    const release = room.release
+    room.release = null
+    room.lastFlush = Date.now()
+    const patches = diffModel(room.sent, room.current)
+    room.sent = room.current
+    const base = room.revision
+    room.revision += patches.length
+    for (const viewer of room.viewers.values()) {
+      const out: SurfaceDown[] = patches.map((patch, index) => ({
+        ...down(room, viewer, update(room, patch)),
+        revision: base + index + 1,
+      }))
+      for (const entry of viewer.outbox) {
+        if (entry.kind === 'patch') {
+          out.push(down(room, viewer, update(room, entry.patch)))
+          continue
+        }
+        viewer.sentAnswer = entry.edit
+        const last = out.at(-1)
+        // An applied edit rides on the last message before it; a refusal is a message of its own.
+        if (entry.refused === undefined && last && last.refused === undefined) last.appliedEdit = entry.edit
+        else out.push(down(room, viewer, undefined, entry.refused === undefined ? {} : { refused: entry.refused }))
+      }
+      viewer.outbox = []
+      for (const each of out) viewer.info.send(each)
+    }
+    release?.()
+  }
+
+  function viewOf(opening: SurfaceOpening): JsonObject {
+    const made = definition.view ? definition.view(opening) : {}
+    if (!isObject(made)) throw new TypeError(`The view of panel "${panelId}" is an object.`)
+    const problem = modelProblem(made, `The view of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxViewSize)
+    if (problem) throw new Error(problem)
+    return cloneJson(made)
+  }
+
+  function createMessages(room: Room, viewer: Viewer): SurfaceDown[] {
+    return [
+      down(room, viewer, {
+        version: SURFACE_PROTOCOL_VERSION,
+        createSurface: {
+          surfaceId: room.surfaceId,
+          catalogId: COMPONENT_CATALOG_ID,
+          dataModel: { ...room.current, view: viewer.view },
+        },
+      }),
+      down(room, viewer, {
+        version: SURFACE_PROTOCOL_VERSION,
+        updateComponents: { surfaceId: room.surfaceId, components },
+      }),
+    ]
+  }
+
+  function viewWriter(viewer: Viewer, open: () => boolean): SurfaceViewWriter {
+    const write = (path: string, value: JsonValue | undefined) => {
+      if (!open()) throw new Error("A viewer's view is written only while the handler of its action runs.")
+      const keys = parsePointer(path)
+      if (!keys || keys[0] !== 'view') throw new Error(`"${path}" is not under "/view", the viewer's own data.`)
+      const inside = keys.slice(1)
+      const next =
+        inside.length === 0
+          ? (() => {
+              if (!isObject(value)) throw new TypeError('"/view" is an object.')
+              return cloneJson(value)
+            })()
+          : writePointer(viewer.view, inside, value === undefined ? undefined : cloneJson(value))
+      const problem = modelProblem(next, `The view of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxViewSize)
+      if (problem) throw new Error(problem)
+      viewer.view = next
+      if (viewer.gone) return
+      viewer.outbox.push({ kind: 'patch', patch: { path: pointerOf(keys), value: value ?? null } })
+      schedule(viewer.room)
+    }
+    return { set: (path, value) => write(path, value), clear: (path) => write(path, undefined) }
+  }
+
+  async function handle(viewer: Viewer, up: SurfaceUp): Promise<void> {
+    const room = viewer.room
+    const action = (up.message as { action?: unknown }).action as
+      { name?: unknown; sourceComponentId?: unknown; context?: unknown } | undefined
+    const edit = up.edit
+    const answer = (refused?: string) => {
+      if (edit === undefined || viewer.gone) return
+      viewer.outbox.push({ kind: 'answer', edit, ...(refused === undefined ? {} : { refused }) })
+      schedule(room)
+    }
+    if (edit !== undefined) {
+      if (!Number.isSafeInteger(edit) || edit <= viewer.lastEdit) return
+      viewer.lastEdit = edit
+    }
+    if (up.surface !== room.surfaceId || !action || typeof action.name !== 'string') {
+      answer('BuildDog could not read this change.')
+      return
+    }
+    const name = action.name
+    const invoker = viewer.info.invoker
+    if (invoker.clientId !== 'owner' && !invoker.grants.includes('extension:operate')) {
+      answer(`${invoker.deviceName ?? 'This device'} may look at this panel but not change it.`)
+      return
+    }
+    const handler = definition.actions && Object.hasOwn(definition.actions, name) ? definition.actions[name] : undefined
+    if (!handler) {
+      console.warn(`[panel ${panelId}] no handler for the action "${name}"`)
+      answer('This panel cannot do that.')
+      return
+    }
+    const context = isObject(action.context) ? (action.context as Record<string, JsonValue>) : {}
+    let open = true
+    let answered = false
+    const event: SurfaceActionEvent = {
+      name,
+      context: deepFreeze(cloneJson(context)),
+      source: typeof action.sourceComponentId === 'string' ? action.sourceComponentId : '',
+      revision: up.revision,
+      workspaceId: room.workspaceId,
+      viewer: { id: viewer.info.id, invoker },
+      model: room.handle,
+      view: viewWriter(viewer, () => open),
+      ...(edit === undefined
+        ? {}
+        : {
+            edit: {
+              number: edit,
+              apply() {
+                if (answered) return
+                answered = true
+                answer()
+              },
+              refuse(sentence: string) {
+                if (answered) return
+                if (typeof sentence !== 'string' || sentence.trim().length === 0)
+                  throw new TypeError('An edit is refused with a sentence for the person.')
+                answered = true
+                answer(sentence.slice(0, 1024))
+              },
+            },
+          }),
+    }
+    try {
+      await handler(event as SurfaceActionEvent<never>)
+      if (!answered) {
+        answered = true
+        answer()
+      }
+    } catch (error) {
+      console.error(`[panel ${panelId}] the action "${name}" failed:`, error)
+      if (!answered) {
+        answered = true
+        answer('The extension could not do this.')
+      }
+    } finally {
+      open = false
+    }
+  }
+
+  async function loadRoom(room: Room): Promise<void> {
+    if (room.touched || !definition.load) return
+    room.loading ??= (async () => {
+      const loaded = await definition.load!(room.workspaceId)
+      // A write while it loaded wins over what was loaded.
+      if (!room.touched) keep(room, cloneJson(loaded), 'load')
+    })().finally(() => {
+      room.loading = null
+    })
+    await room.loading
+  }
+
+  const server: SurfacePanelServer = {
+    id: panelId,
+    async subscribe(info) {
+      if (viewers.has(info.id)) throw new Error(`The viewer "${info.id}" already views panel "${panelId}".`)
+      const room = roomFor(info.workspaceId)
+      await track(loadRoom(room))
+      // What changed before this viewer came goes out to the others first, so that it starts from the same model.
+      if (room.viewers.size > 0) flush(room)
+      else room.sent = room.current
+      const viewer: Viewer = {
+        info,
+        room,
+        view: viewOf({
+          workspaceId: info.workspaceId,
+          ...(info.args === undefined ? {} : { args: info.args }),
+          invoker: info.invoker,
+        }),
+        lastEdit: 0,
+        sentAnswer: 0,
+        outbox: [],
+        queue: Promise.resolve(),
+        gone: false,
+      }
+      viewers.set(info.id, viewer)
+      room.viewers.set(info.id, viewer)
+      for (const each of createMessages(room, viewer)) info.send(each)
+    },
+    async reopen(viewerId, args) {
+      const viewer = viewers.get(viewerId)
+      if (!viewer) return
+      viewer.view = viewOf({
+        workspaceId: viewer.room.workspaceId,
+        ...(args === undefined ? {} : { args }),
+        invoker: viewer.info.invoker,
+      })
+      viewer.outbox.push({ kind: 'patch', patch: { path: '/view', value: viewer.view } })
+      schedule(viewer.room)
+    },
+    receive(viewerId, up) {
+      const viewer = viewers.get(viewerId)
+      if (!viewer) return Promise.resolve()
+      const next = viewer.queue.then(() => handle(viewer, up))
+      viewer.queue = next.catch(() => undefined)
+      return track(next)
+    },
+    unsubscribe(viewerId) {
+      const viewer = viewers.get(viewerId)
+      if (!viewer) return
+      viewer.gone = true
+      viewers.delete(viewerId)
+      viewer.room.viewers.delete(viewerId)
+    },
+  }
+
+  return {
+    id: panelId,
+    server,
+    model: (workspaceId) => roomFor(workspaceId).handle as SurfaceModel<never>,
+    setLayout(layout) {
+      const next = compileLayout(layout).components
+      const before = new Map(components.map((each) => [each.id, JSON.stringify(each)]))
+      const changed = next.filter((each) => before.get(each.id) !== JSON.stringify(each))
+      const ids = new Set([...before.keys(), ...next.map((each) => each.id)])
+      components = next
+      for (const room of rooms.values()) {
+        if (room.viewers.size === 0) continue
+        flush(room)
+        for (const viewer of room.viewers.values()) {
+          // A reader holds at most 5,000 components, the ones no longer drawn
+          // included, so a layout that would pass that starts the surface again.
+          const messages =
+            ids.size > 5000
+              ? createMessages(room, viewer)
+              : changed.length === 0
+                ? []
+                : [
+                    down(room, viewer, {
+                      version: SURFACE_PROTOCOL_VERSION,
+                      updateComponents: { surfaceId: room.surfaceId, components: changed },
+                    }),
+                  ]
+          for (const each of messages) viewer.info.send(each)
+        }
+      }
+    },
+    viewers: (workspaceId) =>
+      [...viewers.values()]
+        .filter((viewer) => workspaceId === undefined || viewer.room.workspaceId === workspaceId)
+        .map((viewer) => ({ id: viewer.info.id, workspaceId: viewer.room.workspaceId, invoker: viewer.info.invoker })),
+    async settled() {
+      for (let round = 0; round < 100 && busy.size > 0; round++) await Promise.allSettled([...busy])
+    },
+  }
+}

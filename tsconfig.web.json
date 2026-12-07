@@ -58,7 +58,7 @@
     "packages/extension-sdk/src/components/messages.ts",
     "packages/extension-sdk/src/components/surface-catalog.ts",
     "packages/extension-sdk/src/components/types.ts",
-    "packages/extension-sdk/src/surfaces/envelope.ts"
+    "packages/extension-sdk/src/surfaces/*.ts"
   ],
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"],
   "compilerOptions": {
