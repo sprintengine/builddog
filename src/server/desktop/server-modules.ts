@@ -5,6 +5,7 @@ import { loadMainModules, type LoadMainModulesResult } from '../../main/module-h
 import type { McpToolContribution } from '../../main/module-host/main-host'
 import { ScheduledAgentsServiceToken } from '../../main/module-host/service-tokens'
 import { AGENT_RUNTIME_MANIFEST, createAgentRuntimeModule } from '../../main/modules/agent-runtime-module'
+import { modulePermissionsNow } from './module-permissions-now'
 import { createModuleLifecycle, liveModuleIds } from '../../main/modules/module-lifecycle'
 import { readSurfaceImage } from '../../main/modules/extension-surface-entries'
 import { bundledRegistryIds } from '../../main/plugin-registry-instance'
@@ -273,7 +274,11 @@ export function createServerModules(deps: {
           usageLimitResumes: core.usageLimitResumes,
         },
         {
-          getModulePermissions: (moduleId) => byId.get(moduleId)?.permissions,
+          // What the approval grants now, not what the manifest asked for:
+          // the ceiling of an extension's chats, its companions, and whether its
+          // chats' summaries carry a usage-limit notice follow a narrowed approval.
+          getModulePermissions: (moduleId) =>
+            modulePermissionsNow(byId.get(moduleId), load ? (id) => load!.kernel.extensionGrant(id) : null),
           platform,
           getTextGenerationSettings: () => core.textGenerationSettings.get(),
         },
