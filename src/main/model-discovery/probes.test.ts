@@ -9,6 +9,7 @@ import { test } from 'vitest'
 
 import {
   CLI_MODEL_PROBES,
+  parseAntigravityModels,
   parseCodexDebugModels,
   parseCursorListModels,
   parseGrokModels,
@@ -86,6 +87,28 @@ test('Grok: the default row and the rest, ids only, whether or not signed in', (
   assert.throws(() => parseGrokModels('You are not authenticated.\n'), CliModelProbeError)
 })
 
+// antigravity-models.txt is the listing Antigravity's headless documentation
+// shows for `agy models`, cut to a few rows, not output captured from a CLI.
+test('Antigravity: each id with its name, every reasoning level its own row', () => {
+  const models = parseAntigravityModels(fixture('antigravity-models.txt'))
+  assert.deepEqual(models.slice(0, 4), [
+    { id: 'gemini-4-neon-xhigh', displayName: 'Gemini 4 Neon (XHigh)' },
+    { id: 'gemini-4-neon-high', displayName: 'Gemini 4 Neon (High)' },
+    { id: 'gemini-4-neon-medium', displayName: 'Gemini 4 Neon (Medium)' },
+    { id: 'gemini-4-neon-low', displayName: 'Gemini 4 Neon (Low)' },
+  ])
+  assert.deepEqual(
+    models.find((model) => model.id === 'gemini-pro-orchestrator-neon'),
+    { id: 'gemini-pro-orchestrator-neon', displayName: 'Orchestrator (Neon)' },
+  )
+  assert.equal(models.length, 8)
+})
+
+test('Antigravity: a sign-in error or an empty answer is a failure, not an empty list', () => {
+  assert.throws(() => parseAntigravityModels('Error: authentication required\n'), CliModelProbeError)
+  assert.throws(() => parseAntigravityModels(''), CliModelProbeError)
+})
+
 test('OpenCode: one provider/model id per line; an empty answer is a failure', () => {
   assert.deepEqual(
     parseOpenCodeModels(fixture('opencode-models.txt')).map((model) => model.id),
@@ -124,7 +147,14 @@ test('the registry runs each CLI with its own listing arguments', async () => {
   assert.deepEqual(calls, [['debug', 'models']])
   assert.equal(CLI_MODEL_PROBES.codex.source, 'argv-probe')
   assert.equal(CLI_MODEL_PROBES['claude-code'].source, 'agent-sdk')
-  assert.deepEqual(Object.keys(CLI_MODEL_PROBES).sort(), ['claude-code', 'codex', 'cursor', 'grok', 'opencode'])
+  assert.deepEqual(Object.keys(CLI_MODEL_PROBES).sort(), [
+    'antigravity',
+    'claude-code',
+    'codex',
+    'cursor',
+    'grok',
+    'opencode',
+  ])
 })
 
 test('a timeout or a failing exit is a sentence, never an empty catalog', async () => {

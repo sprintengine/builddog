@@ -17,6 +17,10 @@ import { agentInstructionsItem } from '../../../packages/studio-protocol/src/age
 //   under `XDG_CONFIG_HOME` when that is set (as the skills scan resolves it).
 // - Gemini CLI reads `GEMINI.md` in `~/.gemini`. Its settings can rename the
 //   file; a person who did that points the runtime at it in Settings.
+// - Antigravity reads `AGENTS.md` and `GEMINI.md` in `~/.gemini` (its rules
+//   page lists both as global rules). `GEMINI.md` is already Gemini CLI's
+//   row, and one file synced as two items would conflict with itself, so
+//   Antigravity's row is `AGENTS.md`.
 //
 // The other runtimes BuildDog runs (Cursor, Grok, Kimi and the rest) are left
 // out until their global file's place is documented.
@@ -74,6 +78,7 @@ export const INSTRUCTIONS_RUNTIMES: readonly InstructionsRuntime[] = [
     path.join(setting(env, 'XDG_CONFIG_HOME') ?? path.join(home, '.config'), 'opencode'),
   ),
   runtime('gemini', 'GEMINI.md', ({ home }, path) => path.join(home, '.gemini')),
+  runtime('antigravity', 'AGENTS.md', ({ home }, path) => path.join(home, '.gemini')),
 ]
 
 /** The runtime an item is the instructions file of, or null. */

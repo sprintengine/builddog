@@ -21,6 +21,15 @@
     gap: var(--sem-space-xs);
     max-width: 380px;
   }
+  .demo-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sem-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-width: 260px;
+  }
   .demo-label {
     margin: 0 0 var(--sem-space-2xs);
     font-size: var(--sem-font-size-meta);
@@ -53,6 +62,39 @@
     <span class="ds-task-card-title">Worktree diff resolution failed</span>
     <span class="ds-task-card-trailing">1h</span>
   </button>
+  <p class="demo-label">Card variant</p>
+  <ul class="demo-cards">
+    <li>
+      <div class="ds-task-card ds-task-card--card" role="button" tabindex="0" draggable="true" aria-pressed="false" aria-describedby="light-a-sup light-a-foot">
+        <span class="ds-task-card-body">
+          <span class="ds-task-card-title">Task tools that agents call</span>
+          <span class="ds-task-card-supporting" id="light-a-sup">Wrote the take and note tools. Now testing two agents taking the same task at once, which needs a second line.</span>
+          <span class="ds-task-card-footer" id="light-a-foot">
+            <span class="ds-task-card-footer-mark" role="img" aria-label="Pull request 843"><svg viewBox="0 0 16 16" fill="none"><circle cx="4.5" cy="3.5" r="1.6" stroke="currentColor" stroke-width="1.4"/><circle cx="4.5" cy="12.5" r="1.6" stroke="currentColor" stroke-width="1.4"/><circle cx="11.5" cy="12.5" r="1.6" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 5.1v5.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M11.5 10.9V6.2a1.9 1.9 0 0 0-1.9-1.9H7.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.6 2.6 7.9 4.3l1.7 1.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="ds-task-card-footer-text">843</span>
+            <span>24m</span>
+          </span>
+        </span>
+      </div>
+    </li>
+    <li>
+      <div class="ds-task-card ds-task-card--card ds-task-card--selected" role="button" tabindex="0" aria-pressed="true" aria-describedby="light-b-foot">
+        <span class="ds-task-card-body">
+          <span class="ds-task-card-title">Remember the window size on each display, even when a display is unplugged and plugged back in</span>
+          <span class="ds-task-card-footer" id="light-b-foot">
+            <span class="ds-task-card-footer-text">App shell, with a feature name long enough to truncate in a narrow lane</span>
+          </span>
+        </span>
+      </div>
+    </li>
+    <li>
+      <div class="ds-task-card ds-task-card--card ds-task-card--dragging" role="button" tabindex="0" draggable="true" aria-pressed="false">
+        <span class="ds-task-card-body">
+          <span class="ds-task-card-title">A card in flight</span>
+        </span>
+      </div>
+    </li>
+  </ul>
 </div>
 <div class="demo-stage" data-mode="dark">
   <p class="demo-label">Dark</p>
@@ -78,6 +120,39 @@
     <span class="ds-task-card-title">Worktree diff resolution failed</span>
     <span class="ds-task-card-trailing">1h</span>
   </button>
+  <p class="demo-label">Card variant</p>
+  <ul class="demo-cards">
+    <li>
+      <div class="ds-task-card ds-task-card--card" role="button" tabindex="0" draggable="true" aria-pressed="false" aria-describedby="dark-a-sup dark-a-foot">
+        <span class="ds-task-card-body">
+          <span class="ds-task-card-title">Task tools that agents call</span>
+          <span class="ds-task-card-supporting" id="dark-a-sup">Wrote the take and note tools. Now testing two agents taking the same task at once, which needs a second line.</span>
+          <span class="ds-task-card-footer" id="dark-a-foot">
+            <span class="ds-task-card-footer-mark" role="img" aria-label="Pull request 843"><svg viewBox="0 0 16 16" fill="none"><circle cx="4.5" cy="3.5" r="1.6" stroke="currentColor" stroke-width="1.4"/><circle cx="4.5" cy="12.5" r="1.6" stroke="currentColor" stroke-width="1.4"/><circle cx="11.5" cy="12.5" r="1.6" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 5.1v5.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M11.5 10.9V6.2a1.9 1.9 0 0 0-1.9-1.9H7.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.6 2.6 7.9 4.3l1.7 1.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="ds-task-card-footer-text">843</span>
+            <span>24m</span>
+          </span>
+        </span>
+      </div>
+    </li>
+    <li>
+      <div class="ds-task-card ds-task-card--card ds-task-card--selected" role="button" tabindex="0" aria-pressed="true" aria-describedby="dark-b-foot">
+        <span class="ds-task-card-body">
+          <span class="ds-task-card-title">Remember the window size on each display, even when a display is unplugged and plugged back in</span>
+          <span class="ds-task-card-footer" id="dark-b-foot">
+            <span class="ds-task-card-footer-text">App shell, with a feature name long enough to truncate in a narrow lane</span>
+          </span>
+        </span>
+      </div>
+    </li>
+    <li>
+      <div class="ds-task-card ds-task-card--card ds-task-card--dragging" role="button" tabindex="0" draggable="true" aria-pressed="false">
+        <span class="ds-task-card-body">
+          <span class="ds-task-card-title">A card in flight</span>
+        </span>
+      </div>
+    </li>
+  </ul>
 </div>
 </body>
 </html>

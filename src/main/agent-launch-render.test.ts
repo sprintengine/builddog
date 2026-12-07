@@ -600,6 +600,9 @@ test('agent-launch-render', async () => {
       // OpenCode is told Manual and Auto through its environment.
       opencode: { manual: [], auto: [], bypass: ['--auto'] },
       'kimi-code': { bypass: ['--auto'] },
+      // Antigravity's documented `--mode` values are accept-edits, auto and
+      // plan, so it has no Manual of its own.
+      antigravity: { auto: ['--mode', 'auto'], bypass: ['--dangerously-skip-permissions'] },
       muse: {},
       'generic-shell': {},
     }
@@ -643,6 +646,8 @@ test('agent-launch-render', async () => {
       ['cursor', 'auto', 'ask', ['--auto-review']],
       ['claude-code', 'manual', 'plan', ['--permission-mode', 'plan']],
       ['grok', 'manual', 'plan', ['--permission-mode', 'plan']],
+      ['antigravity', 'auto', 'acceptEdits', ['--mode', 'accept-edits']],
+      ['antigravity', 'manual', 'plan', ['--mode', 'plan']],
     ]
     for (const [cli, preset, mode, args] of ownModes) {
       const manifest = getPluginById(cli)!.manifest
@@ -663,6 +668,7 @@ test('agent-launch-render', async () => {
     assert.deepEqual(readOnlyModes('grok'), ['plan:manual'])
     assert.deepEqual(readOnlyModes('codex'), ['manual:manual'])
     assert.deepEqual(readOnlyModes('kimi-code'), [])
+    assert.deepEqual(readOnlyModes('antigravity'), ['plan:manual'])
   }
 
   function testCodexRenderResume(): void {

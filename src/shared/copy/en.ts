@@ -714,6 +714,19 @@ export const en = {
       componentsTree: {
         loading: 'Loading',
       },
+      // src/renderer/src/components/extensions/components/componentsBoard.tsx
+      componentsBoard: {
+        moveHint: (mac: boolean) =>
+          mac
+            ? 'Option and an arrow key move this card: up and down in its lane, left and right to the next lane.'
+            : 'Alt and an arrow key move this card: up and down in its lane, left and right to the next lane.',
+        moved: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} moved to ${lane}, ${position} of ${total}`,
+        isAt: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} is in ${lane}, ${position} of ${total}`,
+        agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
+        outsideBoard: 'A Lane is drawn outside its Board.',
+      },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {
         hitAnError: (name: unknown) => `${name} hit an error`,
@@ -3946,6 +3959,7 @@ export const en = {
         codex: 'Codex',
         opencode: 'OpenCode',
         gemini: 'Gemini CLI',
+        antigravity: 'Antigravity',
       } as Record<string, string>,
       files: 'Agent instructions files',
       update: (fileName: string, machine: string) => `${fileName} from ${machine}`,
@@ -5333,6 +5347,22 @@ export const en = {
     acpConversationProvider: {
       noConversationOpen: 'No conversation is open.',
       noModelSelection: 'This ACP agent does not expose model selection. Choose the default model.',
+      // Follows the agent's own sign-in error, such as Antigravity's "Authentication required".
+      antigravitySignIn: 'Run agy acp --login in a terminal to sign in to Antigravity with your Google account.',
+      antigravityTooOld: (found: string, minimum: string) =>
+        `Antigravity ${found} is older than ${minimum}, the first version that BuildDog's chats work with. Run agy update in a terminal, then send your message again.`,
+      antigravityPresetRefused:
+        "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
+    },
+    // src/main/model-discovery/probes.ts: why a CLI's model list could not be read.
+    modelProbes: {
+      antigravityPrintedNoModels: 'Antigravity did not print a model list.',
+    },
+    // src/main/agent-state.ts: why an agent-state hook was not installed.
+    agentStateInstall: {
+      notAJsonObject: (path: string) => `${path} is not a JSON object, so the hook was not added.`,
+      nameTaken: (path: string, name: string) =>
+        `A hook named ${name} in ${path} runs commands that BuildDog did not write, so it was left as it is and BuildDog's hook was not added.`,
     },
     // src/main/filesystem-read.ts
     filesystemRead: {
@@ -5405,6 +5435,14 @@ export const en = {
     // src/renderer/src/components/ui/BoardLane.tsx
     boardLane: {
       lane: (label: unknown) => `${label} lane`,
+    },
+    // src/renderer/src/components/ui/StackedProgress.tsx
+    stackedProgress: {
+      done: (count: number) => `${count} done`,
+      review: (count: number) => `${count} in review`,
+      progress: (count: number) => `${count} in progress`,
+      remaining: (count: number) => `${count} remaining`,
+      nothing: 'Nothing yet',
     },
     // src/renderer/src/components/ui/CardScroller.tsx
     cardScroller: {
@@ -6998,8 +7036,13 @@ export const en = {
           screenshotSentToTheAgent: 'Screenshot sent to the agent',
           screenshotSavedPathCopied: 'Screenshot saved, path copied',
           anAgentIsDrivingThis: 'An agent is driving this page',
-          stopInspecting: 'Stop inspecting',
-          inspectElement: 'Inspect element',
+          stopInspecting: 'Stop picking',
+          inspectElement: 'Pick an element to quote',
+          elementPicker: 'Element picker',
+          pickAnElementToCopy: 'Pick an element to copy',
+          quoteCopied: 'Quote copied',
+          thereIsNoChatHere: 'There is no chat here to quote it into.',
+          theChatCouldNotTake: 'The chat could not take the quote, so you can paste it in.',
           screenshot: 'Screenshot',
           copyScreenshot: 'Copy screenshot',
           saveToWorkspace: 'Save to workspace',

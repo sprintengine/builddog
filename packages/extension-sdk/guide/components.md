@@ -179,7 +179,7 @@ panel.
 | `host.call(method, params, { signal?, timeoutMs? })`, `host.has(method)` | Any frame host method (the `api-renderer` topic): `workspace.list`, `files.read`, `chat.draft`, `toast`, … typed as a frame's `studio.host.call` is. A refusal rejects with its `code` |
 | `api.version` | The version of this module's shape (now 1), as a frame's `studio.api.version` |
 | `env.locale`, `env.theme`, `env.client` | BuildDog's language; `{ colorScheme }` (reading it while rendering draws again when the person switches light and dark); `'desktop'` (a local or paired desktop window) or `'web'` |
-| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 4), and whether it draws a component or takes a prop on it |
+| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 5), and whether it draws a component or takes a prop on it |
 | `storage.get(key)`, `.set(key, value)`, `.delete(key)`, `.keys({ prefix })` | The extension's storage, each taking `{ workspaceId }` for a workspace's (`storage:own`) |
 | `settings.get(key?)`, `settings.set(key, value)`, `settings.onDidChange(handler)` | Its Settings values (`settings:own`). `onDidChange` hears them change, in BuildDog's Settings or by any other writer, and is handed the values as they are now; whoever opened the panel must be able to read them |
 | `secrets.has(key)`, `secrets.set(key, value, { allowedOrigins })`, `secrets.delete(key)` | Its secrets (`secrets:own`). The value goes in and never comes back to a panel: only whether one is set does. The worker sends it, with `fetchWithSecret`, to the origins given |
@@ -276,8 +276,9 @@ stored; `stored(value, version)` stores one as an older version did, to test
 | On the view | What it does |
 | --- | --- |
 | `find(query)`, `findAll(query)` | Elements as drawn, by `{ type, role, text, label, testId }`: `text` and `label` exact or a RegExp, `label` a control's label or a card's, list item's or collapsible's title, `testId` the element's `key` |
-| `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link or ListItem; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
+| `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link, ListItem or BoardCard; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
+| `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
 | `valueOf(target)`, `rowsOf(table)`, `expandedOf(tree)`, `tree()` | What BuildDog shows: a control's value by the edit protocol, a Table's rows in the order drawn, a Tree's open items, the whole tree with handlers as `'[handler]'` |
 | `errors`, `warnings`, `refusals` | What the panel threw and the renders BuildDog would refuse; the props and components it would drop; every call it refused, even one the panel caught |
@@ -288,8 +289,8 @@ stored; `stored(value, version)` stores one as an older version did, to test
 
 A `results` entry may be a function of the params that throws
 `hostError(code)` (from the same module), to see the panel handle a refusal.
-Every press grants a gesture: the 500 ms stationary rule is BuildDog's window's,
-and the test kit does not apply it.
+Every press grants a gesture but a press on a BoardCard: the 500 ms stationary
+rule is BuildDog's window's, and the test kit does not apply it.
 
 ## Check scenarios
 
@@ -379,17 +380,21 @@ pixels from 0 to 4096 or a whole percent (`'50%'`), `RelativeTimeFormat`
 `settings`, `check`, `close`, `info`, `warning`, `error`, `open-external`,
 `copy`, `download`, `play`, `stop`, `more`, `filter`, `branch`, `file`,
 `folder`, `terminal`, `agent`, `link`, `rocket`, `database`, `extension`,
-`chat`, `schedule`, `spark`, `lock`, `notes`; `search`, `close`, `info`,
-`download`, `filter`, `link`, `rocket` and `database` have no glyph in the app
-yet and draw the neutral extension mark, as any other name does (with a
-warning).
+`chat`, `schedule`, `spark`, `lock`, `notes`, and from catalogue 5 `mockup`
+(a design preview), `pull-request`, `pull-request-merged`,
+`pull-request-closed`, and the lifecycle glyphs `lifecycle-todo`,
+`lifecycle-idea`, `lifecycle-ready`, `lifecycle-in-progress`,
+`lifecycle-needs-input`, `lifecycle-blocked`, `lifecycle-paused`,
+`lifecycle-done`, `lifecycle-failed` and `lifecycle-archived`. The pull request
+and lifecycle glyphs draw in their state's colour unless a `tone` says
+otherwise. Any other name draws the neutral extension mark, with a warning.
 
 | Component | Catalogue | Holds | Props |
 | --- | --- | --- | --- |
 | `Stack` | 1 | any component | `gap?: Gap` · `align?: Align` |
 | `Row` | 1 | any component | `gap?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` |
-| `Text` | 1 | text, Text, Link, Code, Badge, RelativeTime | `tone?: Tone` · `muted?: boolean` · `size?: Size` · `weight?: 'regular' \| 'medium' \| 'semibold'` · `truncate?: boolean` |
-| `Heading` | 1 | text, Text, Link, Code, Badge, RelativeTime | `level?: 1 \| 2 \| 3` |
+| `Text` | 1 | text, Text, Link, Code, Badge, RelativeTime, Icon, AgentIcon | `tone?: Tone` · `muted?: boolean` · `size?: Size` · `weight?: 'regular' \| 'medium' \| 'semibold'` · `truncate?: boolean` |
+| `Heading` | 1 | text, Text, Link, Code, Badge, RelativeTime, Icon, AgentIcon | `level?: 1 \| 2 \| 3` |
 | `Button` | 1 | text | `variant?: Variant` · `tone?: Tone` · `size?: Size` · `icon?: IconName` · `tooltip?: string` · `disabled?: boolean` · `onPress?: () => void \| Promise<void>` |
 | `IconButton` | 1 | nothing | `icon: IconName` · `label: string` · `tooltip?: string` · `variant?: Variant` · `tone?: Tone` · `size?: Size` · `disabled?: boolean` · `onPress?: () => void \| Promise<void>` |
 | `Badge` | 1 | text | `tone?: Tone` |
@@ -425,6 +430,13 @@ warning).
 | `Skeleton` | 2 | nothing | `shape?: 'text' \| 'block' \| 'circle'` · `lines?: number` · `label?: string` |
 | `RelativeTime` | 3 | nothing | `at: number` · `format?: RelativeTimeFormat` · `tone?: Tone` · `muted?: boolean` |
 | `Box` | 4 | any component | `direction?: 'row' \| 'column'` · `gap?: Gap` · `padding?: Gap` · `paddingX?: Gap` · `paddingY?: Gap` · `margin?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` · `grow?: boolean` · `shrink?: boolean` · `width?: BoxLength` · `height?: BoxLength` · `minWidth?: BoxLength` · `minHeight?: BoxLength` · `maxWidth?: BoxLength` · `maxHeight?: BoxLength` · `columns?: number` · `scroll?: 'x' \| 'y' \| 'both'` · `border?: boolean \| Tone` · `radius?: 'none' \| 'sm' \| 'md' \| 'lg' \| 'full'` · `background?: 'none' \| 'muted' \| 'card' \| Tone` |
+| `Board` | 5 | Lane only | `label: string` · `onMove?: (move: BoardMove) => void` |
+| `Lane` | 5 | BoardCard and LaneFoot only | `id: string` · `title: string` · `count?: number` · `icon?: IconName` · `emptyText?: string` · `acceptsDrop?: boolean` |
+| `LaneFoot` | 5 | any component | none |
+| `BoardCard` | 5 | text, Text, Code, Badge, RelativeTime, Icon, AgentIcon | `id: string` · `title: string` · `description?: string` · `selected?: boolean` · `draggable?: boolean` · `onPress?: () => void \| Promise<void>` |
+| `AgentIcon` | 5 | nothing | `cli: string` · `model?: string` |
+| `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
+| `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -448,6 +460,156 @@ More of the shapes, as BuildDog checks them:
 - A `ListItem` with `onPress` is one press target: it cannot hold another
   control.
 - `Tabs` holds only `Tab`, and `List` only `ListItem`; each lives only there.
+  So do a board's parts: `Board` holds only `Lane`, a `Lane` holds only
+  `BoardCard` and `LaneFoot`, and each lives only there.
+
+## Boards
+
+A `Board` draws its lanes side by side, as BuildDog's own boards do. When the
+lanes do not fit, the board's row scrolls rather than squeezing a lane below a
+card's width. Each `Lane` has an `id` and a `title`. Its count is the number of
+cards that it holds unless `count` says otherwise, and `emptyText` is what an
+empty lane says. A lane's `icon` sits before its title, and the lifecycle
+glyphs are there for a lane that is a stage of work. A `LaneFoot` is drawn
+under the lane's cards, outside their scroll, for one control such as a field
+that adds a card.
+
+```tsx
+import {
+  atom,
+  read,
+  set,
+  update,
+  Board,
+  Lane,
+  LaneFoot,
+  BoardCard,
+  AgentIcon,
+  Icon,
+  Text,
+  Input,
+} from '@builddog/extension-sdk/components'
+
+type Task = { id: string; title: string }
+
+// Each task has an id of its own; its title is only for show.
+const tasks = atom('tasks', { 't1': { id: 't1', title: 'Write the tests' } } as Record<string, Task>, {
+  persist: 'workspace',
+})
+// Each lane holds its tasks' ids, in order.
+const lanes = atom('lanes', { todo: ['t1'], doing: [], done: [] } as Record<string, string[]>, {
+  persist: 'workspace',
+})
+const draft = atom('draft', '')
+
+function add(title: string) {
+  const id = `t${Object.keys(read(tasks)).length + 1}`
+  update(tasks, (old) => ({ ...old, [id]: { id, title } }))
+  update(lanes, (old) => ({ ...old, todo: [...old.todo, id] }))
+  set(draft, '')
+}
+
+export default function Panel() {
+  const now = read(lanes)
+  const all = read(tasks)
+  return (
+    <Board
+      label="Tasks"
+      onMove={({ cardId, toLaneId, index }) =>
+        // Fresh state, and the card found by its id in whichever lane holds it.
+        update(lanes, (old) => {
+          const next = Object.fromEntries(
+            Object.entries(old).map(([id, cards]) => [id, cards.filter((each) => each !== cardId)]),
+          )
+          next[toLaneId] = [...next[toLaneId].slice(0, index), cardId, ...next[toLaneId].slice(index)]
+          return next
+        })
+      }
+    >
+      <Lane id="todo" title="To do" icon="lifecycle-todo" emptyText="Nothing to start">
+        {now.todo.map((id) => (
+          <BoardCard key={id} id={id} title={all[id].title} draggable>
+            <AgentIcon cli="claude-code" model="opus" />
+            <Text>opus</Text>
+            <Icon name="pull-request" label="Pull request open" />
+          </BoardCard>
+        ))}
+        <LaneFoot>
+          <Input
+            label="New task"
+            labelHidden
+            placeholder="Add a task"
+            value={read(draft)}
+            onChange={(text) => set(draft, text)}
+            onSubmit={add}
+          />
+        </LaneFoot>
+      </Lane>
+      {/* "doing" and "done" are drawn the same way. */}
+    </Board>
+  )
+}
+```
+
+A card is one press target. Its `title` clamps to two lines and its
+`description` to two more. Its children are its footer, a single line that
+never wraps: the first `Text`, or the first run of text, takes the room that
+the marks leave and truncates, so whatever follows it sits at the end of the
+line. A footer holds text, `Text`, `Code`, `Badge`, `RelativeTime`, `Icon` and
+`AgentIcon`, and never a control, because the card is the control.
+
+An `Icon` or `AgentIcon` in a card is never a control or a tab stop of its
+own. Its tooltip shows when a pointer rests on it, and its words (an `Icon`'s
+`label`, or an `AgentIcon`'s agent and model) reach a screen reader as part of
+the card's description. An `Icon` with no `label` is decoration. `AgentIcon`'s
+`cli` is the runtime's id, such as `claude-code`, `codex` or `opencode`, and
+an id that BuildDog has no mark for draws the terminal mark.
+
+A card with `draggable` moves. The person drags it to another lane, or to
+another place in its own lane, and a line shows where it will land. A lane
+with `acceptsDrop={false}` refuses cards, and it dims while a card is in
+flight. From the keyboard, Option and an arrow key (Alt off macOS) move the
+focused card one step: up and down within its lane, and left and right to the
+next lane that accepts it. A key that is held down moves the card once, not
+again for each repeat. Focus stays on the card, and the move is announced.
+
+Either way, the panel hears one `onMove({ cardId, fromLaneId, toLaneId, index
+})`, where `index` is the card's place in the lane it lands in, counted
+without the card. A drag sends it on the drop, and each key press sends its
+own move at once, so a board stays far inside the message budget. Moves reach
+the panel in the order that the person made them, so a move that takes a card
+back is sent too, even before the panel has drawn the move that it undoes.
+BuildDog draws each card where it was moved until a render of the panel's has
+handled the move, or for 1.5 seconds if the panel does not render again, so the
+panel should apply the move to its state in the handler. If the panel puts the card somewhere else, the card goes there and
+its place is announced. A board with no `onMove` does not move its cards.
+
+Two rules keep a board's state whole. Apply each move to fresh state, with
+`update(lanes, (old) => …)`, never to the lanes that the last render read:
+two moves can reach the handler before the panel renders again. And find the
+card by its id in whichever lane holds it, rather than trusting `fromLaneId`,
+which says where the person saw the card. A handler that breaks either rule
+can put one card in two lanes, and a board whose ids repeat is drawn as a
+placeholder.
+A press on a card does not grant a gesture, because a press that lands at the
+end of a drag is not one.
+
+Lane ids must be unique on the board, and card ids must be unique across all
+of its lanes, because a move names a card and two lanes by id. A board whose
+ids repeat is drawn as a placeholder, with a warning. An id is up to 128
+letters, digits or `_ . : @ / # -`, so give each card an id of its own and keep
+its title for show.
+
+The testing kit moves a card as the person would: `await view.move({ label:
+'Write the tests' }, { toLaneId: 'doing', index: 0 })`. It refuses what
+BuildDog would refuse: a card without `draggable`, a lane that refuses drops,
+an index out of range, or a board with no `onMove`. A move to where the card
+already is sends nothing, as in BuildDog. A card has the role `button` only
+when it has an `onPress`.
+
+`StackedProgress` is the board's progress: the share of work that is `done`,
+`inReview`, `inProgress` and `remaining`, in one bar. Its `label` names it, and
+a screen reader hears the counts.
 
 ## Limits
 

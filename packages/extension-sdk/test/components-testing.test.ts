@@ -5,7 +5,20 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'vitest'
 
-import { atom, env, host, jsx, mount, read, set, settings, shell, update, type Atom } from '../src/components/index.js'
+import {
+  atom,
+  env,
+  host,
+  jsx,
+  mount,
+  read,
+  set,
+  settings,
+  shell,
+  update,
+  type Atom,
+  type BoardMove,
+} from '../src/components/index.js'
 import { forgetKeyedAtoms } from '../src/components/runtime/atoms.js'
 import { hostError } from '../src/testing.js'
 import { defineCheck, mountPanel, runPanelScenario, stored } from '../src/testing-components.js'
@@ -384,4 +397,56 @@ test('host.call is typed by the frame methods, and the module says its shape ver
   // @ts-expect-error Not a host method.
   const typed: Parameters<typeof host.call>[0] = 'no.such.method'
   void typed
+})
+
+test('a board: a card is moved as a drag or the keyboard moves it, and a lane that refuses drops refuses it', async () => {
+  const lanes = atom<Record<string, string[]>>({ triage: ['1', '2'], ready: ['3'], done: [] })
+  const moves: BoardMove[] = []
+  const Panel = () =>
+    jsx('Board', {
+      label: 'Sprint',
+      onMove: (move: BoardMove) => {
+        moves.push(move)
+        update(lanes, (now) => {
+          const next = Object.fromEntries(
+            Object.entries(now).map(([id, cards]) => [id, cards.filter((card) => card !== move.cardId)]),
+          )
+          next[move.toLaneId]!.splice(move.index, 0, move.cardId)
+          return next
+        })
+      },
+      children: Object.entries(read(lanes)).map(([id, cards]) =>
+        jsx(
+          'Lane',
+          {
+            id,
+            title: id,
+            acceptsDrop: id !== 'done',
+            emptyText: id === 'done' ? 'Nothing finished yet' : undefined,
+            children: cards.map((card) =>
+              jsx('BoardCard', { id: card, title: `Task ${card}`, draggable: card !== '3' }, card),
+            ),
+          },
+          id,
+        ),
+      ),
+    })
+  const view = await mountPanel({ default: Panel })
+  await view.move({ label: 'Task 1' }, { toLaneId: 'ready', index: 1 })
+  assert.deepEqual(moves, [{ cardId: '1', fromLaneId: 'triage', toLaneId: 'ready', index: 1 }])
+  assert.deepEqual(read(lanes), { triage: ['2'], ready: ['3', '1'], done: [] })
+  await view.move({ label: 'Task 1' }, { index: 0 })
+  assert.deepEqual(read(lanes).ready, ['1', '3'])
+  await assert.rejects(view.move({ label: 'Task 2' }, { toLaneId: 'done', index: 0 }), /takes no drops/)
+  await assert.rejects(view.move({ label: 'Task 3' }, { index: 0 }), /not draggable/)
+  await assert.rejects(view.move({ label: 'Task 2' }, { toLaneId: 'ready', index: 5 }), /index from 0 to 2/)
+  assert.ok(view.find({ type: 'Lane', label: 'done' }))
+  // A move to where the card already is sends nothing, as in BuildDog.
+  await view.move({ label: 'Task 1' }, { index: 0 })
+  assert.equal(moves.length, 2)
+  // A card is a button only when it can be pressed.
+  assert.equal(view.find({ role: 'button', label: 'Task 1' }), null)
+  assert.ok(view.find({ type: 'BoardCard', label: 'Task 1' }))
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
 })

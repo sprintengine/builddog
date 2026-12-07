@@ -19,6 +19,7 @@
 //      id alone lets a window ack for another; both the sender and the id have
 //      to line up.
 
+import { QUOTE_TOKEN_MAX_CHARS, collectQuotes } from '../../shared/chat-quotes'
 import { randomUUID } from 'node:crypto'
 
 /** What the receiving renderer is sent. */
@@ -150,11 +151,22 @@ export type DiffToChatRequest = { requestId: string; workspaceId: string; text: 
  * some text, both strings, the text within the hand-off's ceiling. Anything
  * else is refused before a window is asked: the receiving window sets this
  * text into a person's draft, so it has to be text, and a bounded amount.
+ *
+ * A quote of a web page from a browser tab in a window of its own comes as
+ * its token alone, which carries the page and the element percent-encoded.
+ * It can run longer than the diff's words, so it has the ceiling that a
+ * draft gives a quote's token instead.
  */
 export function readDiffToChatInput(input: unknown, maxChars: number): Omit<DiffToChatRequest, 'requestId'> | null {
   if (!input || typeof input !== 'object') return null
   const { workspaceId, text } = input as { workspaceId?: unknown; text?: unknown }
   if (typeof workspaceId !== 'string' || !workspaceId.trim() || workspaceId.length > 200) return null
-  if (typeof text !== 'string' || !text.trim() || text.length > maxChars) return null
+  if (typeof text !== 'string' || !text.trim()) return null
+  if (text.length > maxChars && (text.length > QUOTE_TOKEN_MAX_CHARS || !isLonePageQuote(text))) return null
   return { workspaceId, text }
+}
+
+function isLonePageQuote(text: string): boolean {
+  const found = collectQuotes(text)
+  return found.length === 1 && found[0]!.token === text && Boolean(found[0]!.page)
 }

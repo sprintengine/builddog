@@ -369,6 +369,13 @@ window's button and ⌘O, and the palette's `file.open`): `src/renderer/src/util
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
+Quoting a page into the chat beside it (selected words, or an element picked with the element picker): the guest's
+preload `src/preload/browser-guest.ts`, the pane's `src/renderer/src/components/workspace/pane/browser/BrowserTab.tsx`
+and `browserPick.ts`, handed to the composer by
+`src/renderer/src/components/panels/agentChat/composerHandoff.ts` (`deliverPageQuoteToWorkspaceChat`); the quote is
+the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.md` ("Quoting a web page"). Tests:
+`src/renderer/src/components/workspace/pane/browser/BrowserTab.quote.test.tsx`, `browserPick.test.ts`,
+`src/shared/chat-quotes.test.ts`.
 
 **Canvas boards**: `src/main/canvas/canvas-service.ts`, `src/server/canvas/canvas-domain.ts`,
 `src/main/automation/canvas-tools.ts`. Doc: `docs/design/canvas-pane.md`.
@@ -430,7 +437,10 @@ window checks and draws with its own controls, on every client but the phone): t
 `scripts/build-components-runtime.mjs` into `src/server/extensions/frames/components-runtime.generated.ts` and booted
 by `src/server/extensions/frames/frame-bootstrap.ts`; drawn by the window's
 `src/renderer/src/components/extensions/components/` (`ComponentsPanelHost.tsx`, the run in
-`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`);
+`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`,
+a board's drag and keyboard moves in `componentsBoard.tsx`, drawn with the shared
+`src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`, which the
+workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too);
 persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind the frame methods `atoms.read`,
 `atoms.write` (`src/main/module-host/extension-frame-calls.ts`). The testing kit
 `packages/extension-sdk/src/testing-components.ts` (`mountPanel`, `defineCheck`), `check`'s child
@@ -444,7 +454,8 @@ persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind t
 `packages/extension-sdk/test/components-sample.test.ts`, `src/server/extensions/frames/components-frame.test.ts`,
 `src/main/module-host/extension-panel-atoms.test.ts`,
 `src/renderer/src/components/extensions/components/componentsPanelSession.test.ts`,
-`src/renderer/src/components/extensions/components/componentGestures.test.ts`.
+`src/renderer/src/components/extensions/components/componentGestures.test.ts`,
+`src/renderer/src/components/extensions/components/componentsBoard.test.tsx`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in

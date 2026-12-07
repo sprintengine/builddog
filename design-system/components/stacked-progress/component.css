@@ -1,0 +1,86 @@
+/* Stacked progress — how a body of work splits across its stages, as one bar
+ * of segments in a fixed order: done, in review, in progress, remaining.
+ * Shipped as the StackedProgress primitive
+ * (src/renderer/src/components/ui/StackedProgress.tsx), which the workflow
+ * board's bar and the components catalogue's StackedProgress both draw.
+ *
+ * Each segment's share is its count, carried by the custom property
+ * --ds-stacked-progress-count on the segment as an inline style: it is
+ * per-instance data, not a design value. */
+
+.ds-stacked-progress {
+  display: flex;
+  inline-size: 100%;
+  block-size: 4px; /* ds-lint-allow: the bar's thickness, a step under the meter's 6px so a board's bar reads as a rule, not a control */
+  gap: var(--sem-space-3xs);
+}
+
+.ds-stacked-progress-segment {
+  min-inline-size: 0;
+  flex: var(--ds-stacked-progress-count, 1) 1 0;
+  border-radius: var(--sem-radius-pill);
+}
+
+/* The four stages take the lifecycle's tones, so the bar agrees with the
+ * glyphs on the lanes it summarises: done is good, in review waits on a
+ * person, in progress is live, and what remains is the bare track. */
+.ds-stacked-progress-segment--done {
+  background: var(--sem-color-status-good);
+}
+
+.ds-stacked-progress-segment--review {
+  background: var(--sem-color-status-warn);
+}
+
+.ds-stacked-progress-segment--progress {
+  background: var(--sem-color-accent-primary);
+}
+
+.ds-stacked-progress-segment--remaining {
+  background: var(--sem-color-border-default);
+}
+
+/* Cells: one segment per item instead of one per stage, for a handful of
+ * things a person counts (the agents of a workflow). Every cell is the same
+ * width, so the count is read off the bar. */
+.ds-stacked-progress--cells .ds-stacked-progress-segment {
+  flex: 1 1 0;
+  border-radius: var(--sem-radius-chip);
+}
+
+/* One ink: a surface whose identity has a colour of its own (the workflow's
+ * sand) draws every stage in that ink at falling strength instead of the
+ * lifecycle tones. The ink is the consumer's, set as
+ * --ds-stacked-progress-ink. */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--done {
+  background: var(--ds-stacked-progress-ink);
+}
+
+/* ds-lint-allow: a strength of the consumer's identity ink, which no token can name */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--review {
+  background: color-mix(in srgb, var(--ds-stacked-progress-ink) 70%, transparent);
+}
+
+/* ds-lint-allow: a strength of the consumer's identity ink, which no token can name */
+.ds-stacked-progress--ink .ds-stacked-progress-segment--progress {
+  background: color-mix(in srgb, var(--ds-stacked-progress-ink) 45%, transparent);
+}
+
+/* Live: the in-progress share breathes while the work runs, the one motion
+ * the bar has, meaning "alive right now". */
+@keyframes ds-stacked-progress-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ds-stacked-progress--live .ds-stacked-progress-segment--progress {
+  animation: ds-stacked-progress-pulse var(--sem-motion-duration-progress-pulse) var(--sem-motion-ease-standard)
+    infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-stacked-progress--live .ds-stacked-progress-segment--progress {
+    animation: none;
+  }
+}

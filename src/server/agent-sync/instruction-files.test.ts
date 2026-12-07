@@ -25,12 +25,14 @@ function pathOf(runtime: string, context: InstructionsPathContext, custom?: stri
 test('each runtime’s file is in its own place in the home folder by default', () => {
   assert.deepEqual(
     INSTRUCTIONS_RUNTIMES.map((entry) => entry.runtime),
-    ['claude-code', 'codex', 'opencode', 'gemini'],
+    ['claude-code', 'codex', 'opencode', 'gemini', 'antigravity'],
   )
   assert.equal(pathOf('claude-code', mac), '/Users/dev/.claude/CLAUDE.md')
   assert.equal(pathOf('codex', mac), '/Users/dev/.codex/AGENTS.md')
   assert.equal(pathOf('opencode', mac), '/Users/dev/.config/opencode/AGENTS.md')
   assert.equal(pathOf('gemini', mac), '/Users/dev/.gemini/GEMINI.md')
+  // Antigravity reads both files in ~/.gemini; GEMINI.md is Gemini CLI's row.
+  assert.equal(pathOf('antigravity', mac), '/Users/dev/.gemini/AGENTS.md')
 })
 
 test('the runtimes’ own environment variables move their files', () => {

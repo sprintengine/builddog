@@ -19,6 +19,7 @@ import { isRecord } from '../../shared/records'
 import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
 import { agentWorktreeLockOwner } from '../agent-worktree-lock'
 import {
+  AGENT_STATE_HOOK_NAME,
   AGENT_STATE_TOML_START,
   isAgentStateReporterCommand,
   isStatusLineForwarderCommand,
@@ -269,6 +270,17 @@ export async function scanHomeIntegrations(
   const kimiPath = join(home.native, '.kimi-code', 'config.toml')
   if ((await readText(kimiPath))?.includes(AGENT_STATE_TOML_START)) {
     found.push({ kind: 'agent-state-hooks', path: kimiPath, marker: 'toml-array-block', cli: 'kimi-code', ...base })
+  }
+  const antigravityPath = join(home.native, '.gemini', 'config', 'hooks.json')
+  const antigravityHooks = await readJson(antigravityPath)
+  if (antigravityHooks && isRecord(antigravityHooks[AGENT_STATE_HOOK_NAME])) {
+    found.push({
+      kind: 'agent-state-hooks',
+      path: antigravityPath,
+      marker: 'named-hooks-json',
+      cli: 'antigravity',
+      ...base,
+    })
   }
   const homeReporter = join(studioHomeDir(home.native), 'hooks', 'agent-state.mjs')
   if (existsSync(homeReporter)) {

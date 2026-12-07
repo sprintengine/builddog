@@ -1,5 +1,6 @@
 import {
   CONVERSATION_AGENT_MESSAGE_CAPABILITY,
+  CONVERSATION_BROWSER_QUOTES_CAPABILITY,
   CONVERSATION_CHANGES_CAPABILITY,
   CONVERSATION_MESSAGE_FILES_CAPABILITY,
   CONVERSATION_MODELS_CAPABILITY,
@@ -42,6 +43,8 @@ export type ChatCapabilities = {
   permanentApprovals: boolean
   /** Make a quote as a token, which the server expands for the agent; otherwise a blockquote. */
   quotes: boolean
+  /** Make a quote of a page in the browser pane as a token too; otherwise a blockquote that names the page. */
+  browserQuotes: boolean
   /** Revert a turn's files from its checkpoint, in the chat's checkout. */
   checkpointRevert: boolean
   /** Pick another model of the chat's CLI. */
@@ -126,6 +129,8 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
     startSession: offers('session.start'),
     permanentApprovals: offers('session.respond') && serves(CONVERSATION_PERMANENT_APPROVALS_CAPABILITY),
     quotes: sends && serves(CONVERSATION_QUOTE_TOKENS_CAPABILITY),
+    browserQuotes:
+      sends && serves(CONVERSATION_QUOTE_TOKENS_CAPABILITY) && serves(CONVERSATION_BROWSER_QUOTES_CAPABILITY),
     checkpointRevert: offers('conversation.revert'),
     modelSwitch: offers('session.setModel') && serves(CONVERSATION_MODELS_CAPABILITY),
     // An @ is a search of the chat's folder and a name the send carries: a

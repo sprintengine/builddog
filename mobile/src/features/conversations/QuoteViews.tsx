@@ -124,7 +124,14 @@ export function QuoteSheet({
       {quote ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheet}>
           <View style={styles.passage}>
-            <MarkdownDocument body={quote.quote} variant="chat" tone="muted" onLinkBlocked={() => undefined} />
+            {quote.page ? (
+              // A page's words as the page showed them, not read as markdown.
+              <Text selectable style={styles.pageWords}>
+                {quote.quote}
+              </Text>
+            ) : (
+              <MarkdownDocument body={quote.quote} variant="chat" tone="muted" onLinkBlocked={() => undefined} />
+            )}
           </View>
           {draft ? (
             <TextInput
@@ -259,6 +266,7 @@ const createStyles = ({ colors }: Theme) =>
       backgroundColor: colors.bgSurface,
     },
     commentText: { ...typography.body, color: colors.textDefault },
+    pageWords: { ...typography.body, color: colors.textMuted },
     actions: { flexDirection: "row", justifyContent: "flex-end", gap: space.sm, flexWrap: "wrap" },
     picker: { flex: 1, backgroundColor: colors.bgApp, paddingHorizontal: space.xl, gap: space.md },
     pickerHead: { flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.xs },

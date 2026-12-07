@@ -125,6 +125,7 @@ const KNOWN_REGISTRATION_FILES: ReadonlyArray<readonly string[]> = [
   ['.cursor', 'hooks.json'],
   ['.grok', 'hooks', 'sprintengine-agent-state.json'],
   ['.kimi-code', 'config.toml'],
+  ['.gemini', 'config', 'hooks.json'],
 ]
 
 function namersFor(script: IntegrationLedgerEntry, entries: readonly IntegrationLedgerEntry[]): string[] {

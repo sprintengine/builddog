@@ -41,6 +41,9 @@ export function useComponents(): ComponentsContextValue {
 /** How a column lays out what it holds: a field fills the width, a button keeps its own. */
 export const ColumnContext = createContext(false)
 
+/** Inside a card's footer: a Text with no tone of its own takes the footer's quiet ink. */
+export const QuietTextContext = createContext(false)
+
 /** The id of a callback prop, or undefined. */
 export function callbackOf(value: unknown): string | undefined {
   const id = (value as { $callback?: unknown } | undefined)?.$callback

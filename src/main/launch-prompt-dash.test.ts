@@ -35,6 +35,12 @@ test('a dashed prompt renders after `--` for every CLI whose manifest carries on
   }
 })
 
+test("a dashed prompt rides inside Antigravity's `--prompt-interactive=` token, where no parser reads it as an option", () => {
+  const { argv } = renderAgentLaunchArgv({ cli: 'antigravity', sessionId: 'sid_dash', initialPrompt: DASHED })
+  assert.equal(argv.at(-1), `--prompt-interactive=${DASHED}`)
+  assert.equal(argv.includes(DASHED), false)
+})
+
 test('a dashed prompt with no `--` in front of it is refused by the render', () => {
   assert.throws(
     () => renderAgentLaunchArgv({ cli: 'opencode', sessionId: 'sid_dash', initialPrompt: `  ${DASHED}` }),

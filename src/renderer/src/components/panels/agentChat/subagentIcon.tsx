@@ -15,11 +15,14 @@ const CLI_NAMES: Readonly<Record<string, string>> = {
   'kimi-claude': 'Kimi Code',
   muse: 'Muse',
   zai: 'Z.AI',
+  antigravity: 'Antigravity',
 }
 
 /** A harness as a person reads its name. */
 export function harnessName(cli: string): string {
-  return CLI_NAMES[cli] ?? cli
+  // Own keys only: an extension's AgentIcon names any id, and "constructor"
+  // must not read the object's prototype.
+  return Object.hasOwn(CLI_NAMES, cli) ? CLI_NAMES[cli]! : cli
 }
 
 // A sub-agent is drawn as the harness doing the work, whichever model that

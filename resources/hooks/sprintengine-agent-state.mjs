@@ -952,8 +952,13 @@ async function main() {
     workspaceId: studioEnv('SPRINTENGINE_WORKSPACE_ID') ?? null,
     // The CLI's own session identity, under its known spellings: session_id
     // (Claude/Codex/Kimi), sessionId (Grok), conversation_id (Cursor — its
-    // chat id, which is what `--resume <chatId>` takes).
-    sessionId: str(payload?.session_id) ?? str(payload?.sessionId) ?? str(payload?.conversation_id),
+    // chat id, which is what `--resume <chatId>` takes), conversationId
+    // (Antigravity, whose `--conversation <id>` takes it).
+    sessionId:
+      str(payload?.session_id) ??
+      str(payload?.sessionId) ??
+      str(payload?.conversation_id) ??
+      str(payload?.conversationId),
     event,
     ts: Date.now(),
   }
@@ -964,6 +969,12 @@ async function main() {
   if (notificationType) frame.notificationType = notificationType
   const status = str(payload?.status)
   if (status) frame.status = status
+  // Antigravity's Stop says why its loop stopped and whether everything it
+  // started has finished (`fullyIdle: false` while background work runs).
+  const terminationReason = str(payload?.terminationReason) ?? str(payload?.termination_reason)
+  if (terminationReason) frame.terminationReason = terminationReason
+  const fullyIdle = payload?.fullyIdle ?? payload?.fully_idle
+  if (typeof fullyIdle === 'boolean') frame.fullyIdle = fullyIdle ? 'true' : 'false'
 
   // The prompt the person just sent, forwarded on `UserPromptSubmit` only. The
   // app uses it for two things: the hover preview on a terminal tab ("what was I

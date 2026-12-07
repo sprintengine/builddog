@@ -266,7 +266,7 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
   // person lands where the quote went.
   ipcMain.handle('window:diff-to-chat', async (event, input: unknown): Promise<DiffToChatResult> => {
     const payload = readDiffToChatInput(input, DIFF_TO_CHAT_MAX_CHARS)
-    if (!payload) return { accepted: false }
+    if (!payload) return { accepted: false, refused: true }
     const sender = BrowserWindow.fromWebContents(event.sender)
     if (!sender || !options.isAuxWindow(sender)) return { accepted: false }
     const windows = dockDiffCandidates(sender, options.isAuxWindow)

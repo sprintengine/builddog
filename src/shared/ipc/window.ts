@@ -111,8 +111,12 @@ export type DockDiffToWorkspaceResult = { accepted: boolean }
 // offer as the dock above, so two windows never both take it.
 export type DiffToChatInput = { workspaceId: string; text: string }
 export type DiffToChatPayload = DiffToChatInput & { requestId: string }
-/** `accepted: false`: no open window holds a chat for that workspace. */
-export type DiffToChatResult = { accepted: boolean }
+/**
+ * `accepted: false`: no open window holds a chat for that workspace. With
+ * `refused`, main turned the hand-off away before it asked any window (it was
+ * not text, or it was too long), so whether there is a chat was never asked.
+ */
+export type DiffToChatResult = { accepted: boolean; refused?: true }
 /** The longest quote the hand-off carries: the composer's own quote ceiling, a note, and the reference. */
 export const DIFF_TO_CHAT_MAX_CHARS = 12_000
 

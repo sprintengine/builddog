@@ -219,6 +219,25 @@ test('a value control carries the newest edit its panel handled', async () => {
   runtime.dispose()
 })
 
+test('a Board carries the newest move its panel handled, and renders again for a move it ignores', async () => {
+  const fake = fakeBridge()
+  const runtime = installComponentsRuntime({ bridge: fake.bridge, schedule: sync })
+  await runtime.boot({
+    // A panel that ignores every move: its render still says that the move was handled.
+    default: () => jsx('Board', { label: 'Sprint', onMove: () => undefined, children: [] }),
+  })
+  const tree = fake.renders()[0]!.payload.tree as { props: Record<string, unknown> }
+  assert.equal(tree.props.$edit, 0)
+  const callback = (tree.props.onMove as { $callback: string }).$callback
+  const before = fake.renders().length
+  const move = { cardId: 'a', fromLaneId: 'x', toLaneId: 'y', index: 0 }
+  runtime.dispatchEvent({ document: runtime.document, revision: 1, callback, args: [move], edit: 3 })
+  assert.equal(fake.renders().length, before + 1)
+  const after = fake.renders().at(-1)!.payload.tree as { props: Record<string, unknown> }
+  assert.equal(after.props.$edit, 3)
+  runtime.dispose()
+})
+
 test('props must be plain JSON, and siblings cannot share a key: the render is not sent', async () => {
   const fake = fakeBridge()
   const runtime = installComponentsRuntime({ bridge: fake.bridge, schedule: sync })
