@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test, vi } from 'vitest'
 
+import { LINK_OPEN_COOLDOWN_MS } from '../lib/visual/sealedVisualMessages'
+
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
 import { COMPONENT_FRAME_MAX_TIMERS, EXTENSION_FRAME_RATE_LIMIT } from '../../../shared/extension-frames'
 import {
@@ -174,6 +176,7 @@ test('only a surface that the person can see brings a chat or a file to the fron
   // The same surface out of sight (a hidden tab, a door that closed): it
   // answers false, and the window is never asked.
   visible = false
+  seen.tick(LINK_OPEN_COOLDOWN_MS)
   seen.send(request(2))
   await seen.settle()
   assert.equal(seen.focusedTabs.length, 1)
@@ -190,8 +193,11 @@ test('only a surface that the person can see brings a chat or a file to the fron
 test('a file is brought to the front at a line and a column, which are whole numbers from 1', async () => {
   const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
   const seen = harness(answers, undefined, () => true, { activated: () => true })
-  const focus = (id: number, params: Record<string, unknown>) =>
+  // Each one a second after the last, as presses a second apart would be.
+  const focus = (id: number, params: Record<string, unknown>) => {
+    seen.tick(LINK_OPEN_COOLDOWN_MS)
     seen.send({ se: 1, kind: 'req', id, method: 'tabs.focus', params: { workspaceId: 'ws-1', ...params } })
+  }
 
   focus(1, { kind: 'file', id: 'src/app.ts', line: 42, column: 7 })
   focus(2, { kind: 'file', id: 'src/app.ts', line: 3 })
@@ -504,6 +510,18 @@ test('tabs.focus needs a press: a components panel spends one, and a frame drawi
   await page.settle()
   assert.equal(page.focusedTabs.length, 1)
   assert.deepEqual(page.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: true } })
+  // The window cannot see the press inside the frame, only the activation,
+  // which lasts a few seconds. So one press is admitted once, and a timer in
+  // the frame that calls again within the cooldown is refused.
+  page.tick(LINK_OPEN_COOLDOWN_MS - 1)
+  page.send(focus(3))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 1)
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  page.tick(1)
+  page.send(focus(4))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 2, 'admitted again once the cooldown has passed')
 
   // A host that cannot tell takes it that there was no press.
   const unknown = harness(answers, undefined, () => true)

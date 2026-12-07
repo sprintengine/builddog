@@ -250,8 +250,11 @@
 - `tabs.focus` needs the person's press, as `shell.openExternal` does,
   because it moves them to another chat or file. A components panel spends
   the gesture that a press on a still control grants, and a frame that draws
-  itself needs the person's own activation while it holds the keyboard. A
-  call from a timer is refused with `not_permitted`. The fake frame host
+  itself needs the person's own activation while it holds the keyboard. The
+  window cannot see a press inside such a frame, so it admits one call there
+  and then none for a second. A timer that fires within a few seconds of a
+  press can still get one call a second through, and a call at any other
+  time is refused with `not_permitted`. The fake frame host
   spends a gesture for it too, so a test presses first or calls
   `grantGesture()`.
 - Breaking: `Dialog.onClose` is required, as `Drawer.onClose` is. A dialog

@@ -45,10 +45,15 @@ chat on another paired machine that the window holds.
 
 The call needs the person's press, because it moves them. In a components
 panel, make it from the handler of a press on one of BuildDog's controls (the
-gesture rule in the `components` topic). In a frame that draws itself, make it
-from the person's own click or key press inside the frame, while it holds the
-keyboard. A call from a timer, a worker event or anything else is refused
-with `not_permitted`, and nothing moves.
+gesture rule in the `components` topic), and each press is good for one call.
+In a frame that draws itself, make it from the person's own click or key press
+inside the frame, while it holds the keyboard. BuildDog cannot see that press,
+only that the person activated the window in the last few seconds and the
+frame has the keyboard. So it admits one call, and then none for a second
+after it. That is the whole guarantee for a frame: a call from a timer within
+a few seconds of the person's press can still get through, once a second. A
+call at any other time, from a timer, a worker event or anything else, is
+refused with `not_permitted`, and nothing moves.
 
 The call answers `{ focused: false }` and moves nothing when the window does
 not hold that chat, including a chat that another window shows, or when the

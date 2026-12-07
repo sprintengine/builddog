@@ -21,12 +21,16 @@
 //   their own, bigger than a call's;
 // - lets only a surface that the person can see, and has just pressed, move
 //   them to another chat or file (`tabs.focus`), so a panel cannot pull them
-//   around on a timer.
+//   around on a timer. A components panel spends the press itself. A frame
+//   that draws itself is admitted once, and then not again for a second, as a
+//   sealed visual's link is: the window cannot see a press inside the frame,
+//   only that the person activated it a moment ago.
 //
 // The frame is told apart by its window object alone, never by anything it
 // says about itself.
 
 import { copy } from '../../../shared/copy'
+import { LINK_OPEN_COOLDOWN_MS } from '../lib/visual/sealedVisualMessages'
 import type { ModuleFocusTabInput } from './workspace-tabs'
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/services'
@@ -196,6 +200,20 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   const waiting = new Set<number>()
   const cancelled = new Set<number>()
   let alive = true
+  // When a frame that draws itself last brought a tab to the front.
+  let lastFocusedAt: number | null = null
+  // One `tabs.focus` for the person's activation: in a components panel, the
+  // press that it spends; in a frame that draws itself, an activation while
+  // the frame has the keyboard, and not again within the cooldown, so one
+  // press cannot become a run of them.
+  const admitFocus = (): boolean => {
+    if (options.components) return options.components.takeGesture()
+    if (options.activated?.() !== true) return false
+    const at = now()
+    if (lastFocusedAt !== null && at - lastFocusedAt < LINK_OPEN_COOLDOWN_MS) return false
+    lastFocusedAt = at
+    return true
+  }
   // `hello` went out: a later argument is the frame's to hear as `open`.
   let greeted = false
   // Closed, and waiting a moment for the unloading document's last writes.
@@ -299,13 +317,8 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         message: copy.modules.extensionFrameHost.openingNeedsAPress,
       })
     // Moving the person to another chat or file is theirs to ask for, so it
-    // needs a press as well: one on a still control of a components panel, or
-    // a frame's own activation while it holds the keyboard, which only a
-    // gesture toward it gives. A timer has neither.
-    if (
-      method === 'tabs.focus' &&
-      !(options.components ? options.components.takeGesture() : options.activated?.() === true)
-    )
+    // needs a press as well (`admitFocus`).
+    if (method === 'tabs.focus' && !admitFocus())
       return answer(id, { code: 'not_permitted', message: copy.modules.extensionFrameHost.focusNeedsAPress })
     const answered = await options.call(method, params)
     if (!answered.ok) return answer(id, { code: answered.code, message: answered.message })
