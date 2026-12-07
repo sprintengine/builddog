@@ -261,6 +261,12 @@ type Viewer = {
   /** The newest edit answered in a message that went out. */
   sentAnswer: number
   outbox: Outgoing[]
+  /**
+   * The component ids that this viewer's reader holds: every one sent since
+   * its last snapshot, the ones no longer drawn included. A reader holds at
+   * most 5,000.
+   */
+  componentIds: Set<string>
   /** Grows with each snapshot, which starts the viewer's numbers again: an answer from before it is not sent. */
   epoch: number
   /** The viewer's actions, one after another. */
@@ -539,6 +545,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     viewer.lastEdit = 0
     viewer.sentAnswer = 0
     viewer.outbox = []
+    viewer.componentIds = new Set(components.map((each) => each.id))
     return [
       down(room, viewer, [
         {
@@ -688,6 +695,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         lastEdit: 0,
         sentAnswer: 0,
         outbox: [],
+        componentIds: new Set(),
         epoch: 0,
         queue: Promise.resolve(),
         gone: false,
@@ -728,16 +736,17 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       const next = compileLayout(layout).components
       const before = new Map(components.map((each) => [each.id, JSON.stringify(each)]))
       const changed = next.filter((each) => before.get(each.id) !== JSON.stringify(each))
-      const ids = new Set([...before.keys(), ...next.map((each) => each.id)])
       components = next
       for (const room of rooms.values()) {
         if (room.viewers.size === 0) continue
         flush(room)
         for (const viewer of [...room.viewers.values()]) {
-          // A reader holds at most 5,000 components, the ones no longer drawn
-          // included, so a layout that would pass that starts the surface again.
-          if (ids.size > COMPONENT_LIMITS_IN_READER) deliver(viewer, snapshot(room, viewer))
-          else if (changed.length > 0)
+          // A reader holds at most 5,000 components, every one sent since its
+          // snapshot included, so a layout that would pass that starts the surface again.
+          const held = new Set([...viewer.componentIds, ...changed.map((each) => each.id)])
+          if (held.size > COMPONENT_LIMITS_IN_READER) deliver(viewer, snapshot(room, viewer))
+          else if (changed.length > 0) {
+            viewer.componentIds = held
             deliver(viewer, [
               down(room, viewer, [
                 {
@@ -746,6 +755,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
                 },
               ]),
             ])
+          }
         }
       }
     },

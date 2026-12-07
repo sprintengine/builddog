@@ -422,6 +422,17 @@ test('a snapshot sent again starts the viewer’s numbers again, as the reader d
   assert.equal(one.got.at(-1)!.appliedEdit, 1)
 })
 
+test('a new layout starts the surface again once the ids that the reader holds would pass 5,000', async () => {
+  const panel = definePanel({ id: 'tasks', layout: manyTexts('a', 2000) })
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  // The reader holds every id sent since its snapshot: 4,000, then 6,000.
+  panel.setLayout(manyTexts('b', 2000))
+  assert.deepEqual(kinds(one.got.slice(2)), [['updateComponents']])
+  panel.setLayout(manyTexts('c', 2000))
+  assert.deepEqual(kinds(one.got.slice(3)), [['createSurface'], ['updateComponents']])
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
