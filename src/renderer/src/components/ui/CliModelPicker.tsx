@@ -5,6 +5,7 @@ import { NewChip } from './NewChip'
 import { Popover } from './Popover'
 import { StarGlyph } from './StarGlyph'
 import { Tooltip } from './Tooltip'
+import { TriggerButton } from './TriggerButton'
 import { FOCUS_RING_CLASS, FOCUS_RING_WITHIN_INPUT_CLASS } from './tokens'
 import {
   ReasoningSelector,
@@ -192,8 +193,8 @@ export function CliModelPopoverSurface({
   reasoningAriaLabel?: string
   /**
    * A quiet line about ONE runtime, drawn as that runtime's group heading above
-   * its rows — the shape Frame 4 of `2026-09-06-extensions-home.html` gives a
-   * card's `require.cli` ("Claude Code · the card asks for this one").
+   * its rows: the line a card's `require.cli` reads as ("Claude Code · the card
+   * asks for this one").
    *
    * A heading rather than part of the trailing row, because the sentence is
    * about the list it sits over. The rail already groups this surface by provider, so the heading is shown only
@@ -291,7 +292,8 @@ export function CliModelPopoverSurface({
   // meant the first arrow took focus off the field and every keystroke after it
   // went to the row instead of the query — you could narrow, or walk, but not
   // both. The ruling and its two clauses are in
-  // `design-system/components/combobox/component.md`.
+  // `design-system/components/cli-model-picker/component.md`, under
+  // Accessibility.
   //
   // The highlight is tracked by row KEY, not index: narrowing the list leaves it
   // on the same model when that model survives the query, and falls back to the
@@ -827,7 +829,6 @@ export function CliModelPickerButton({
   effectiveReasoningFor,
   onSelectReasoning,
   disabled,
-  quiet,
   maxWidthClassName = 'max-w-[220px]',
   onSelectCli,
   onSelectModel,
@@ -851,11 +852,6 @@ export function CliModelPickerButton({
   effectiveReasoningFor?: (cli: AgentCli) => string | undefined
   onSelectReasoning?: (cli: AgentCli, reasoning: string | null) => void
   disabled?: boolean
-  /**
-   * Opt-in low-emphasis trigger for in-place property editing: renders as
-   * plain muted text until hover or focus reveal the control chrome.
-   */
-  quiet?: boolean
   /** Trigger width clamp override for hosts where the model name must never truncate. */
   maxWidthClassName?: string
   onSelectCli: (cli: AgentCli) => void
@@ -908,33 +904,24 @@ export function CliModelPickerButton({
         surfaceClassName="overflow-hidden"
         renderTrigger={({ ref, triggerProps, togglePopover }) => (
           <Tooltip content={copy.ui.cliModelPicker.agentRuntime(runtimeLabel)} wrapperClassName="inline-flex min-w-0">
-            <button
+            {/* The kit's trigger at the 26px step (design-system/components/
+                cli-model-picker): the field chrome, a ground that does not
+                change on hover, and the open fill while the surface is up. */}
+            <TriggerButton
               ref={ref}
-              type="button"
+              size="xs"
+              open={open}
               aria-label={`${ariaLabel}: ${runtimeLabel}`}
               disabled={disabled}
               onClick={togglePopover}
-              className={[
-                'interactive group/pill inline-flex items-center gap-2 rounded-sm text-left',
-                maxWidthClassName,
-                quiet
-                  ? 'h-6 border border-transparent px-1.5 text-micro text-[color:var(--text-muted)] hover:border-[color:var(--border-default)] hover:bg-[color:var(--bg-surface)] hover:text-[color:var(--text-default)]'
-                  : 'h-control-xs border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] px-2 text-meta text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]',
-                'disabled:cursor-not-allowed disabled:opacity-45',
-                FOCUS_RING_CLASS,
-              ].join(' ')}
+              data-cli-model-trigger="true"
+              className={maxWidthClassName}
               {...triggerProps}
             >
               <CliIcon cli={selected.value} className="size-icon-sm shrink-0 text-[color:var(--text-muted)]" />
               <span className="min-w-0 flex-1 truncate">{modelLabel}</span>
-              <ChevronGlyph
-                className={`shrink-0 text-[color:var(--text-disabled)] ${
-                  quiet
-                    ? 'opacity-0 transition-opacity group-hover/pill:opacity-100 group-focus-visible/pill:opacity-100'
-                    : ''
-                }`}
-              />
-            </button>
+              <ChevronGlyph className="shrink-0 text-[color:var(--text-disabled)]" />
+            </TriggerButton>
           </Tooltip>
         )}
       >

@@ -2081,6 +2081,164 @@ test('designSystemConformance', async () => {
     })
     fieldContainer.remove()
 
+    // --- the agent and model picker (design-system/components/cli-model-picker) ---
+    // Mounted as a host embeds it: the trigger, and the surface it opens. The
+    // entry joined the system on 2026-12-07, and these hold the app's picker to
+    // its parts: the 26px trigger button, the rail, the search row, the model
+    // row with its key hint and star, and the selection fill that never dims.
+
+    const anyWindowGlobal = globalThis as unknown as Record<string, unknown>
+    anyWindowGlobal.HTMLInputElement = dom.window.HTMLInputElement
+    anyWindowGlobal.requestAnimationFrame ??= dom.window.requestAnimationFrame.bind(dom.window)
+    anyWindowGlobal.cancelAnimationFrame ??= dom.window.cancelAnimationFrame.bind(dom.window)
+    anyWindowGlobal.localStorage ??= dom.window.localStorage
+    class PickerResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    anyWindowGlobal.ResizeObserver ??= PickerResizeObserver
+    ;(dom.window as unknown as Record<string, unknown>).ResizeObserver ??= PickerResizeObserver
+
+    const { CliModelPickerButton, CliModelPopoverSurface } = await import('./CliModelPicker')
+    type PickerSurfaceProps = Parameters<typeof CliModelPopoverSurface>[0]
+    const pickerOptions = [
+      {
+        value: 'claude-code',
+        label: 'Claude Code',
+        modelSelection: {
+          options: [
+            { id: 'opus', label: 'Opus 5.5' },
+            { id: 'sonnet', label: 'Sonnet 5' },
+          ],
+          allowCustomId: true,
+        },
+        reasoningSelection: {
+          levels: [
+            { id: 'medium', label: 'Medium' },
+            { id: 'high', label: 'High' },
+          ],
+        },
+      },
+      { value: 'codex', label: 'Codex' },
+    ] as unknown as PickerSurfaceProps['options']
+    const claude = 'claude-code' as PickerSurfaceProps['currentCli']
+
+    const pickerContainer = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(pickerContainer)
+    const pickerRoot = createRoot(pickerContainer)
+    act(() => {
+      pickerRoot.render(
+        <div>
+          <CliModelPickerButton
+            ariaLabel="Agent"
+            options={pickerOptions}
+            cli={claude}
+            effectiveModelFor={() => 'opus'}
+            onSelectCli={() => {}}
+            onSelectModel={() => {}}
+          />
+          <div data-seam-picker-surface="">
+            <CliModelPopoverSurface
+              ariaLabel="Agent options"
+              options={pickerOptions}
+              currentCli={claude}
+              effectiveModelFor={() => 'opus'}
+              effectiveReasoningFor={() => 'high'}
+              onSelectReasoning={() => {}}
+              onSelectCli={() => {}}
+              onSelectModel={() => {}}
+              showReasoning
+            />
+          </div>
+        </div>,
+      )
+    })
+    const surface = pickerContainer.querySelector('[data-seam-picker-surface]') as Element
+
+    await run('the picker’s trigger is the kit trigger button at the 26px step', () => {
+      const trigger = pickerContainer.querySelector('[data-cli-model-trigger="true"]')
+      assert.ok(trigger, 'the trigger mounted')
+      const classes = classesOf(trigger)
+      assert.ok(classes.includes('h-control-xs'), 'the ramp’s 26px step')
+      assert.ok(classes.includes('text-meta'), 'and the type that drops with it')
+      assert.ok(classes.includes('bg-[color:var(--bg-surface-raised)]'), 'on the field’s own ground')
+      assert.ok(
+        !classes.some((token) => token.startsWith('hover:bg-')),
+        'the ground does not change under the pointer: a trigger lifts its edge, as every trigger does',
+      )
+      assert.equal(trigger?.textContent, 'Opus 5.5', 'its face names the model, after the runtime’s mark')
+      assert.ok(trigger?.querySelector('svg'), 'and draws the runtime’s mark')
+    })
+
+    await run('the rail is a radiogroup of 28px marks, the selected one on the neutral fill', () => {
+      const rail = surface.querySelector('[role="radiogroup"]')
+      assert.ok(rail, 'the rail mounted')
+      const buttons = Array.from(rail?.querySelectorAll('[role="radio"]') ?? [])
+      assert.equal(buttons.length, 2, 'one mark per runtime, and no starred entry while nothing is starred')
+      for (const button of buttons) {
+        const classes = classesOf(button)
+        assert.ok(classes.includes('size-7') && classes.includes('rounded-sm'), 'a 28px square on the control radius')
+      }
+      const selected = buttons.filter((button) => button.getAttribute('aria-checked') === 'true')
+      assert.equal(selected.length, 1)
+      assert.ok(classesOf(selected[0]).includes('bg-[color:var(--bg-selected)]'))
+      assert.ok(
+        !classesOf(selected[0]).some((token) => token.startsWith('hover:bg-')),
+        'the selected mark holds its fill under the pointer',
+      )
+      assert.equal(selected[0]?.getAttribute('tabindex'), '0', 'and is the rail’s one tab stop')
+    })
+
+    await run('the search row draws the ring while its field has focus', () => {
+      const input = surface.querySelector('input[role="combobox"]')
+      assert.ok(input, 'the search field is the combobox')
+      assert.ok(classesOf(input?.parentElement).includes('has-[input:focus]:focus-ring'))
+    })
+
+    await run('a model row: its mark, name, key hint and a star hidden at rest', () => {
+      const rows = Array.from(surface.querySelectorAll('[role="option"]'))
+      assert.equal(rows.length, 3, 'the runtime’s own row, then its two models')
+      for (const [index, row] of rows.entries()) {
+        assert.equal(row.tagName, 'DIV', 'a row hosts the star’s button, so it is never a button itself')
+        assert.equal(row.getAttribute('tabindex'), null, 'and never a tab stop: the field names it')
+        const hint = row.querySelector('kbd')
+        assert.ok(hint, 'the first nine rows carry their quick-select hint')
+        assert.ok(hint?.textContent?.endsWith(String(index + 1)))
+        assert.ok(classesOf(hint).includes('font-mono') && classesOf(hint).includes('text-micro'))
+        const star = row.querySelector('[data-model-star="true"]')
+        assert.ok(star, 'every row has its star')
+        assert.equal(star?.getAttribute('tabindex'), '-1', 'reached by ArrowRight from the field, not by Tab')
+      }
+      const selected = rows.filter((row) => row.getAttribute('aria-selected') === 'true')
+      assert.equal(selected.length, 1, 'the runtime in force')
+      assert.ok(classesOf(selected[0]).includes('bg-[color:var(--bg-selected)]'))
+      assert.ok(
+        !classesOf(selected[0]).some((token) => token.startsWith('hover:bg-')),
+        'the selected row never takes the hover step, which sits below selected',
+      )
+      const resting = rows.find(
+        (row) => row.getAttribute('aria-selected') === 'false' && row.getAttribute('data-active') !== 'true',
+      )
+      assert.ok(
+        classesOf(resting?.querySelector('[data-model-star="true"]')).includes('opacity-0'),
+        'a star on a row that is neither starred nor highlighted is hidden at rest',
+      )
+    })
+
+    await run('the effort control sits on the surface’s one trailing row', () => {
+      const listbox = surface.querySelector('[role="listbox"]')
+      const foot = listbox?.nextElementSibling
+      assert.ok(foot, 'a row follows the list')
+      assert.ok(classesOf(foot).includes('flex-wrap'), 'it wraps rather than truncates')
+      assert.ok(foot?.querySelector('button'), 'and holds the effort control')
+    })
+
+    act(() => {
+      pickerRoot.unmount()
+    })
+    pickerContainer.remove()
+
     if (failures > 0) {
       console.error(`designSystemConformance.test.tsx: ${failures} failing`)
       process.exit(1)

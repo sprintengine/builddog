@@ -1,0 +1,296 @@
+/* Agent and model picker — the control that chooses which agent runtime (a
+ * CLI such as Claude Code or Codex) works, on which model, at which effort.
+ * Extracted from the shipped CliModelPickerButton and CliModelPopoverSurface
+ * (src/renderer/src/components/ui/CliModelPicker.tsx).
+ *
+ * Two pieces: a trigger, which is a trigger button at the 26px step with the
+ * runtime's mark before the model's name, and the surface it opens inside a
+ * popover: a rail of runtime marks down the left, and beside it a search row,
+ * the list of models and one trailing row for the effort control. */
+
+/* ── Trigger ───────────────────────────────────────────────────────────────
+ * The chrome is .ds-trigger.ds-trigger--xs (components/trigger-button). These
+ * are only the parts inside it. */
+.ds-cli-model-trigger {
+  max-width: 220px; /* ds-lint-allow: a content measure, so a long model name truncates rather than pushing the row */
+}
+
+.ds-cli-model-trigger-mark {
+  flex: none;
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-trigger .ds-trigger-chevron {
+  color: var(--sem-color-text-disabled);
+}
+
+/* ── Surface ───────────────────────────────────────────────────────────────
+ * Inside .ds-popover, which owns the chrome; the popover takes no padding, and
+ * the surface clips its own overflow so the rail and the list meet the edge. */
+.ds-cli-model-picker {
+  display: flex;
+  width: 380px; /* ds-lint-allow: a content measure, the picker's width beside a 28px rail */
+  max-width: calc(100vw - 2rem); /* ds-lint-allow: the viewport clamp every popover keeps */
+  overflow: hidden;
+}
+
+/* The rail: one mark per runtime, the starred entry first when there is one.
+ * A one-of-N filter, so a radiogroup, not tabs. */
+.ds-cli-model-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sem-space-3xs);
+  padding: var(--sem-space-xs);
+  border-right: 1px solid var(--sem-color-border-subtle);
+}
+
+.ds-cli-model-rail-button {
+  display: grid;
+  place-items: center;
+  width: 28px; /* ds-lint-allow: the rail's square, a glyph-scale target inside the popover */
+  height: 28px; /* ds-lint-allow: the rail's square */
+  padding: 0;
+  border: 0;
+  border-radius: var(--sem-radius-control);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  cursor: pointer;
+}
+
+.ds-cli-model-rail-button:hover:not([aria-checked='true']) {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-default);
+}
+
+.ds-cli-model-rail-button[aria-checked='true'] {
+  background: var(--sem-color-bg-selected);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-cli-model-rail-button:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-rail-button svg {
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+}
+
+.ds-cli-model-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The search row: the input is the tab stop and the combobox, the row is the
+ * box a person sees, so the row draws the focus indicator. */
+.ds-cli-model-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  padding: var(--sem-space-sm) var(--sem-space-lg);
+  border-radius: var(--sem-radius-control);
+}
+
+/* Keyed to the input's own focus, as the inbox search is: the row has no
+ * other focusable part, and the field takes focus the moment the surface opens. */
+.ds-cli-model-search:has(.ds-cli-model-search-input:focus) {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-search-glyph {
+  flex: none;
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--sem-color-text-default);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+}
+
+.ds-cli-model-search-input::placeholder {
+  color: var(--sem-color-text-subtle);
+}
+
+.ds-cli-model-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* A quiet line about one runtime, over its rows, while its group is shown. */
+.ds-cli-model-note {
+  margin: 0;
+  padding: var(--sem-space-sm) var(--sem-space-lg) 0;
+  color: var(--sem-color-text-muted);
+  font-size: var(--sem-font-size-micro);
+}
+
+/* The list: a listbox in a scroll area, whose edges fade while rows pass. */
+.ds-cli-model-list {
+  flex: 1 1 auto;
+  max-height: 300px; /* ds-lint-allow: a content measure, about nine rows */
+  overflow-y: auto;
+  padding: var(--sem-space-2xs);
+}
+
+.ds-cli-model-empty {
+  margin: 0;
+  padding: var(--sem-space-lg) var(--sem-space-sm);
+  color: var(--sem-color-text-subtle);
+  font-size: var(--sem-font-size-meta);
+}
+
+/* ── Model row ─────────────────────────────────────────────────────────────
+ * One model. A div with role="option", never a button, because it hosts the
+ * star's own button. It is never focused: the search field names it with
+ * aria-activedescendant. */
+.ds-cli-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  width: 100%;
+  padding: var(--sem-space-xs) var(--sem-space-xs) var(--sem-space-xs) var(--sem-space-sm);
+  border-radius: var(--sem-radius-control);
+  color: var(--sem-color-text-default);
+  cursor: pointer;
+}
+
+.ds-cli-model-row:hover,
+.ds-cli-model-row[data-active='true'] {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+/* The runtime in force: the neutral selection fill, held under the pointer and
+ * under the highlight, since hover sits below selected on the ramp. */
+.ds-cli-model-row[aria-selected='true'],
+.ds-cli-model-row[aria-selected='true']:hover,
+.ds-cli-model-row[aria-selected='true'][data-active='true'] {
+  background: var(--sem-color-bg-selected);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-cli-model-row-mark {
+  flex: none;
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ds-cli-model-row-name {
+  display: block;
+  overflow: hidden;
+  font-size: var(--sem-font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A model nothing labelled: its id, in the mono face, one step smaller. */
+.ds-cli-model-row-name--mono {
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-meta);
+}
+
+/* The second line: the provider while the list spans providers, and the model
+ * id when the label does not already spell it. */
+.ds-cli-model-row-id {
+  display: block;
+  overflow: hidden;
+  color: var(--sem-color-text-subtle);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-micro);
+  letter-spacing: var(--sem-font-tracking-wide);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-cli-model-row-note {
+  flex: none;
+  color: var(--sem-color-text-muted);
+  font-size: var(--sem-font-size-micro);
+  white-space: nowrap;
+}
+
+/* The key hint: the quick-select chord a row answers to (⌘1 to ⌘9). A label,
+ * never a target, so it sits below the hit-target floor. */
+.ds-cli-model-key {
+  flex: none;
+  padding: 0 var(--sem-space-2xs);
+  border-radius: var(--sem-radius-chip);
+  background: var(--sem-color-bg-active);
+  color: var(--sem-color-text-subtle);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-micro);
+  letter-spacing: var(--sem-font-tracking-wide);
+}
+
+/* The star: the row's own control. Hidden at rest, shown on the row's hover,
+ * on the keyboard highlight and on its own focus; a starred row keeps it. */
+.ds-cli-model-star {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px; /* ds-lint-allow: a glyph-scale control inside a row, reached by ArrowRight from the field */
+  height: 20px; /* ds-lint-allow: as above */
+  padding: 0;
+  border: 0;
+  border-radius: var(--sem-radius-chip);
+  background: transparent;
+  color: var(--sem-color-text-disabled);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.ds-cli-model-row:hover .ds-cli-model-star,
+.ds-cli-model-row[data-active='true'] .ds-cli-model-star,
+.ds-cli-model-star:focus-visible,
+.ds-cli-model-star[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.ds-cli-model-star:hover {
+  color: var(--sem-color-text-default);
+}
+
+.ds-cli-model-star[aria-pressed='true'] {
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-star:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-star svg {
+  width: var(--sem-icon-size-xs);
+  height: var(--sem-icon-size-xs);
+}
+
+/* ── Foot ──────────────────────────────────────────────────────────────────
+ * One trailing row for the settings of the model above it: the context window,
+ * the effort, and a host's permission control, at the end, in that order. No
+ * rule: space separates it from the list. It wraps rather than truncates. */
+.ds-cli-model-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sem-space-2xs);
+  padding: var(--sem-space-2xs) var(--sem-space-xs);
+}
