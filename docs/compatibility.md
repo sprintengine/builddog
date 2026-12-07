@@ -542,10 +542,12 @@ permission `limits:read`, and so does the `usageLimit` that a chat's summary
 carries. Whoever set the call off needs `providers:read`, as BuildDog's own
 `usageLimits.get` does.
 
-The frame method `tabs.focus` now brings the chat's or file's workspace to
-the front in the window that drew the surface. It reaches only chats that
-this window has, so a chat on another paired machine answers
-`{ focused: false }`. None of this has a wire capability: a window and its
+The frame method `tabs.focus` resolves a chat among the chat views that the
+window which drew the surface holds, through their own transport, so a chat
+on a paired machine that the window shows is found as a local one is. It
+brings that chat forward in that window alone, only once the chat or file
+tab is found, and only while the person can see the surface that asked.
+Anything else answers `{ focused: false }`. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 
