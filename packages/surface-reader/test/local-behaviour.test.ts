@@ -265,3 +265,71 @@ test('openUrl, openChat and openFile ask the client from a granted press, with w
   ])
   assert.deepEqual(sent, [])
 })
+
+const DETAIL = [
+  { id: 'root', component: 'Stack', children: ['show', 'drawer', 'draft'] },
+  {
+    id: 'show',
+    component: 'Button',
+    text: 'Details',
+    onPress: { functionCall: { '@call': 'set', args: { path: '/view/open', value: true } } },
+  },
+  {
+    id: 'drawer',
+    component: 'Drawer',
+    title: { '@path': '/view/detail/title' },
+    open: { '@path': '/view/open' },
+    children: ['body'],
+  },
+  { id: 'body', component: 'Text', text: { '@path': '/view/detail/title' } },
+  { id: 'draft', component: 'Input', label: 'Comment', value: { '@path': '/view/comment' } },
+]
+
+test('the worker may write the viewer’s /view: it wins at the paths that it writes, and the viewer keeps the rest', () => {
+  const worker = createFakeWorker({
+    surface: 'panel',
+    components: DETAIL,
+    data: { tasks: [{ id: 'a', title: 'Alpha' }], view: { detail: { id: 'a', title: 'Alpha' } } },
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  // The person opens the drawer and starts a comment: both are the viewer's own.
+  press(reader, 'Button', 'onPress')
+  reader.dispatch(callback(find(tree(reader), 'Input'), 'onChange'), ['Looks good'], { edit: 1 })
+  const own = { open: true, comment: 'Looks good' }
+
+  // Another viewer renames the task, and the worker keeps this viewer's drawer fresh: a write below /view.
+  worker.update('/view/detail/title', 'Alpha, renamed')
+  viewer.deliverDown()
+  assert.deepEqual(reader.read('/view'), { detail: { id: 'a', title: 'Alpha, renamed' }, ...own })
+  assert.equal(find(tree(reader), 'Text')!.children[0], 'Alpha, renamed')
+
+  // A write of /view as a whole is taken key by key.
+  worker.update('/view', { detail: { id: 'a', title: 'Alpha, again' } })
+  viewer.deliverDown()
+  assert.deepEqual(reader.read('/view'), { detail: { id: 'a', title: 'Alpha, again' }, ...own })
+
+  // So is a replacement of the whole model, and one with no view leaves the view as it was.
+  worker.update('/', { tasks: [], view: { detail: { id: 'a', title: 'Alpha, last' } } })
+  viewer.deliverDown()
+  assert.deepEqual(reader.read('/view'), { detail: { id: 'a', title: 'Alpha, last' }, ...own })
+  worker.update('/', { tasks: [] })
+  viewer.deliverDown()
+  assert.deepEqual(reader.read('/view'), { detail: { id: 'a', title: 'Alpha, last' }, ...own })
+
+  // A resubscribe: the keys that the worker holds for the viewer win, and its own keys stay.
+  worker.update('/view/detail', { id: 'a', title: 'Alpha, while away' })
+  viewer.reconnect()
+  assert.deepEqual(reader.read('/view'), { detail: { id: 'a', title: 'Alpha, while away' }, ...own })
+
+  // The worker's write wins over the viewer's own value at that path, and the window can still close the drawer.
+  reader.dispatch(callback(find(tree(reader), 'Drawer'), 'onClose'), [], { edit: 1 })
+  assert.equal(reader.read('/view/open'), false)
+  worker.update('/view/open', true)
+  viewer.deliverDown()
+  assert.equal(reader.read('/view/open'), true)
+  reader.dispatch(callback(find(tree(reader), 'Drawer'), 'onClose'), [], { edit: 2 })
+  assert.equal(reader.read('/view/open'), false)
+  assert.equal(reader.read('/view/comment'), 'Looks good')
+  assert.deepEqual(viewer.up, [])
+})

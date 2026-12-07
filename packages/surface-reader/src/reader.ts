@@ -252,6 +252,19 @@ function editedValue(type: string, args: readonly unknown[]): unknown {
   return arg
 }
 
+/**
+ * The viewer's `/view` after the worker wrote `written` over it as a whole (a
+ * snapshot, a write at `/view`, or a replacement of the whole model). Each key
+ * that the worker wrote wins, and the viewer keeps its own values under every
+ * other key: what it has open and what it has typed. With nothing written, the
+ * viewer's own view stays as it is.
+ */
+function mergedView(own: unknown, written: unknown): unknown {
+  if (written === undefined) return own
+  if (isPlainObject(own) && isPlainObject(written)) return { ...own, ...written }
+  return written
+}
+
 /** The text of a key, or null for a value that cannot be one. */
 const asKey = (value: unknown): string | null =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : null
@@ -519,7 +532,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         candidate.dispose()
         return refused(error)
       }
-      // A viewer that subscribes again keeps its own view: what it had open and what it had typed.
+      // A viewer that subscribes again keeps its own view, but for the keys that the worker holds for it.
       const ownView: unknown = confirmed?.get('/view')
       processor.dispose()
       processor = candidate
@@ -529,8 +542,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       pending = []
       lastEdit = 0
       if (surface && confirmed && ownView !== undefined) {
-        confirmed.set('/view', ownView)
-        surface.dataModel.set('/view', ownView)
+        const view = mergedView(ownView, confirmed.get('/view'))
+        confirmed.set('/view', view)
+        surface.dataModel.set('/view', view)
       }
       return { ok: true }
     }
@@ -554,15 +568,24 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     if (kind === 'updateDataModel' && confirmed) {
       // The update is applied to the worker's layer too, then the pending edits are replayed over it.
       const path = typeof body.path === 'string' && body.path !== '' ? body.path : '/'
-      const view: unknown = path === '/' ? confirmed.get('/view') : undefined
+      // The worker may write the viewer's own view, and wins at the paths that it writes. A write below `/view`
+      // touches that path only; a write of `/view` as a whole, or of the whole model, is taken key by key.
+      const ownView: unknown = path === '/' || path === '/view' ? confirmed.get('/view') : undefined
       try {
         confirmed.set(path, body.value)
       } catch {
         // The drawn copy took it, and the two have the same shape where the worker writes.
       }
-      // The worker replaced its whole model: the viewer's own view is not the worker's to drop.
-      const keepsView = view !== undefined && !(isPlainObject(body.value) && Object.hasOwn(body.value, 'view'))
-      if (keepsView) confirmed.set('/view', view)
+      let keepsView = false
+      if (ownView !== undefined && (path === '/' || body.value !== undefined)) {
+        const written: unknown = path === '/' ? (isPlainObject(body.value) ? body.value.view : undefined) : body.value
+        try {
+          confirmed.set('/view', mergedView(ownView, written))
+          keepsView = true
+        } catch {
+          // A model that is not an object holds no view.
+        }
+      }
       if (pending.length > 0 || keepsView) replay()
     }
     return { ok: true }

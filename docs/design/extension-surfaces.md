@@ -382,9 +382,12 @@ the translator and the reader, and checks that each draws.
   tasks, the reviews, the counts.
 - Each viewer has its own **view model** under `/view` in the surface's data:
   which drawer is open, drafts in a form, the selection. The server sets it when
-  the surface is created (this is where the argument of `openPanel` arrives)
-  and does not write it afterwards, except in answer to that viewer's own
-  action.
+  the surface is created (this is where the argument of `openPanel` arrives).
+- The worker may write a viewer's `/view` at any time, not only in answer to
+  that viewer's action. A drawer that shows one task's detail needs this: an
+  A2UI binding cannot look a path up through another value, so the worker
+  copies the task into the viewer's `/view` and writes it again when another
+  viewer changes the task.
 - A viewer subscribes and receives `createSurface` with the layout and a
   snapshot at a revision, then `updateDataModel` messages. Two windows on one
   board see each other's changes and keep their own drawers.
@@ -394,15 +397,26 @@ What is built, in the reader:
 - `set`, `toggle`, `clear` and the two-way bindings write only the viewer's
   own copy, and nothing that the worker sends later undoes them, unless the
   worker writes the same path.
+- A message from the worker that writes a path under `/view` is applied, and
+  it wins over the viewer's own value at that path only. A write of `/view`
+  as a whole, or of the whole model, is taken key by key: each key of `/view`
+  that it carries wins, and the viewer keeps its own value under every other
+  key.
 - An overlay's `open` must be bound to a path under `/view`
   (`SURFACE_VIEW_STATE`), and a message that binds it elsewhere is refused.
-- When the worker replaces its whole model (an update at `/` whose value has
-  no `view`), the viewer keeps its own `/view`. So does a viewer that
-  subscribes again: its open drawer and its half-typed draft survive a
-  dropped connection.
+- When the worker replaces its whole model with one that has no `view`, the
+  viewer keeps its own `/view`. A viewer that subscribes again keeps its own
+  keys too, and takes the keys that the worker holds for it from the
+  snapshot. So its open drawer and its half-typed draft survive a dropped
+  connection, and a detail that changed meanwhile is fresh.
+- The window can always close a Dialog or a Drawer, whatever the worker last
+  wrote to its `open`.
 
-Not yet built: nothing stops the worker writing `/view`, and nothing scopes an
-update to one viewer (the worker API).
+**An author keeps drafts and open state in paths that the worker does not
+write**, at creation or later. A key that the worker writes is the worker's:
+its next write replaces what the person typed there.
+
+Not yet built: nothing scopes an update to one viewer (the worker API).
 
 ## 7. Revisions and numbered edits (built in the reader)
 
