@@ -83,6 +83,38 @@ test('a failed save shows its file:line:column inline, over the last tree', asyn
   host.remove()
 })
 
+test('the element that holds the overlay layer clips it and isolates it, so an overlay stays inside the panel', async () => {
+  const drawn = session()
+  drawn.receive(M.ready, { document: 'one' })
+  drawn.receive(M.render, {
+    document: 'one',
+    revision: 1,
+    tree: { type: 'Text', key: '#0', props: {}, children: ['kept'] },
+  })
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(
+      <ComponentsPanelHost
+        session={drawn}
+        extensionName="Todos"
+        openLink={() => undefined}
+        readImage={async () => null}
+        locale="en"
+      />,
+    )
+  })
+  const layer = host.querySelector('[data-components-overlay]')
+  const holder = layer?.parentElement
+  assert.ok(holder?.hasAttribute('data-overlay-scope'))
+  assert.ok(holder?.classList.contains('relative'))
+  assert.ok(holder?.classList.contains('isolate'))
+  assert.ok(holder?.classList.contains('overflow-hidden'))
+  await act(async () => root.unmount())
+  host.remove()
+})
+
 test('an error before the first tree is shown at once, not a wait', async () => {
   const drawn = session(false)
   drawn.receive(M.ready, { document: 'one' })
