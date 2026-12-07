@@ -819,6 +819,18 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     assert.deepEqual(titles, ['pull 2', 'renamed'])
     stopHeld()
 
+    // BuildDog polls only an open pull request. One held as merged keeps that
+    // reading: a watch hears it, and nothing that changes on GitHub after.
+    main.services.pullRequests.set({ url: pr(11), state: 'merged' })
+    assert.ok((await pullRequests.get({ url: pr(11) })).ok)
+    main.services.pullRequests.set({ url: pr(11), title: 'renamed after the merge' })
+    const ended: string[] = []
+    const stopEnded = pullRequests.watch({ url: pr(11) }, (pullRequest) => ended.push(pullRequest.title))
+    await Promise.resolve()
+    main.services.pullRequests.set({ url: pr(11), title: 'renamed again' })
+    assert.deepEqual(ended, ['pull 11'])
+    stopEnded()
+
     // With five reads waiting, a watch's first read does not jump the queue:
     // it is given back, and the watch's own poll reads the pull request.
     const waiting = [4, 5, 6, 7, 8].map((n) => pullRequests.get({ url: pr(n) }))
@@ -831,11 +843,11 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     stopQueued()
 
     // A watch stopped before its first read is made gives the read back. So
-    // far the extension spent 7 of its 30 reads, so 23 more get through.
+    // far the extension spent 8 of its 30 reads, so 22 more get through.
     pullRequests.watch({ url: pr(9) }, () => {})()
     await Promise.resolve()
-    for (let n = 10; n <= 32; n++) assert.ok((await pullRequests.get({ url: pr(n) })).ok, `read ${n}`)
-    const spent = await pullRequests.get({ url: pr(33) })
+    for (let n = 12; n <= 33; n++) assert.ok((await pullRequests.get({ url: pr(n) })).ok, `read ${n}`)
+    const spent = await pullRequests.get({ url: pr(34) })
     assert.equal(!spent.ok && spent.code, 'limit_reached')
   })
 

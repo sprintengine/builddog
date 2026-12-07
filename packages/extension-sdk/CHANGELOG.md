@@ -278,8 +278,9 @@
   given back when every watch on it stops first, or when five reads already
   wait and the watch's own poll reads it instead. A watch of a pull request
   that BuildDog read earlier starts from that reading, and then hears the one
-  that its poll makes if the pull request moved. A pull request whose first
-  read failed is not asked for again for ten minutes. A test that changed an
+  that its poll makes if the pull request moved. As in BuildDog, only an open
+  pull request is polled, so one held as closed or merged keeps that reading.
+  A pull request whose first read failed is not asked for again for ten minutes. A test that changed an
   unwatched pull request with `set` and read it back at once now moves the
   fake clock on a minute first. `pullRequests.asked` lists the reads, and
   `FAKE_PULL_REQUEST_LIMITS` holds the numbers.

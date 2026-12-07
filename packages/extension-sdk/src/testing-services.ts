@@ -2584,12 +2584,15 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
   }
   /**
    * Read a watched pull request with BuildDog's own poll, which costs the
-   * extension nothing, and tell its watches when the reading moved.
+   * extension nothing, and tell its watches when the reading moved. As in
+   * BuildDog, only an open pull request is polled: one held as closed or
+   * merged keeps that reading.
    */
   const poll = (url: string): void => {
     const found = world.get(url)
     if (!found || unreadable.has(url)) return
     const was = held.get(url)?.reading
+    if (was && was.state !== 'open') return
     const reading = { ...structuredClone(found), readAt: readAtGiven.has(url) ? found.readAt : context.now() }
     held.set(url, { reading, askedAt: context.now() })
     if (!was || moved(was, reading)) tell(url, reading)
