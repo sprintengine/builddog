@@ -29,7 +29,7 @@ import {
   toggle,
   type SurfaceNode,
 } from '../src/surfaces/index.js'
-import { SURFACE_MESSAGE_LIMITS } from '../../surface-reader/src/index.js'
+import { createSurfaceReader, SURFACE_MESSAGE_LIMITS } from '../../surface-reader/src/index.js'
 import { SURFACE_MESSAGE_SIZE_LIMITS } from '../src/surfaces/measure.js'
 
 function refused(layout: () => SurfaceNode, message: RegExp, componentId?: string): void {
@@ -53,10 +53,10 @@ test('a layout becomes a flat list, root first, with ids derived from where each
     ],
   })
   assert.deepEqual(compileLayout(layout).components, [
-    { id: 'root', component: 'Stack', gap: 'md', children: ['root.0', 'actions'] },
-    { id: 'root.0', component: 'Heading', text: { '@path': '/title' } },
-    { id: 'actions', component: 'Row', children: ['actions.0'] },
-    { id: 'actions.0', component: 'Button', onPress: { event: { name: 'task.add' } }, text: 'Add' },
+    { id: 'root', component: 'Stack', gap: 'md', children: ['root_0', 'actions'] },
+    { id: 'root_0', component: 'Heading', text: { '@path': '/title' } },
+    { id: 'actions', component: 'Row', children: ['actions_0'] },
+    { id: 'actions_0', component: 'Button', onPress: { event: { name: 'task.add' } }, text: 'Add' },
   ])
 })
 
@@ -70,8 +70,8 @@ test('the same layout gives the same ids, and an id given stays put when sibling
     })
   const ids = (layout: SurfaceNode) => compileLayout(layout).components.map((each) => each.id)
   assert.deepEqual(ids(make(false)), ids(make(false)))
-  assert.deepEqual(ids(make(true)).slice(-2), ['summary', 'summary.0'])
-  assert.deepEqual(ids(make(false)).slice(-2), ['summary', 'summary.0'])
+  assert.deepEqual(ids(make(true)).slice(-2), ['summary', 'summary_0'])
+  assert.deepEqual(ids(make(false)).slice(-2), ['summary', 'summary_0'])
 })
 
 test('a template names its key, and paths inside it are relative to the item', () => {
@@ -97,7 +97,7 @@ test('a template names its key, and paths inside it are relative to the item', (
     id: 'root',
     component: 'List',
     label: 'Tasks',
-    children: { componentId: 'root.item', path: '/tasks', key: 'id' },
+    children: { componentId: 'root_item', path: '/tasks', key: 'id' },
   })
   assert.deepEqual(components[1]!.onPress, {
     event: { name: 'task.open', context: { id: { '@path': 'id' } } },
@@ -117,8 +117,8 @@ test('the catalogue refuses, naming the component', () => {
   // A prop the component does not take.
   refused(
     () => Stack({ children: [Button({ text: 'Go', colour: 'red' } as never)] }),
-    /Button "root.0": a Button takes no prop "colour"/u,
-    'root.0',
+    /Button "root_0": a Button takes no prop "colour"/u,
+    'root_0',
   )
   // A value it refuses.
   refused(
@@ -192,6 +192,35 @@ test('functions, paths and templates are checked as they are written', () => {
   refused(() => Button({ text: 'Go', onPress: action('9 lives') }), /action is named "9 lives"/u)
 })
 
+test('the reader takes what a layout becomes, ids included', () => {
+  const layout = Stack({
+    children: [
+      Heading({ text: bind('/title') }),
+      Card({ id: 'summary', children: [Text({ text: bind('/count') })] }),
+      List({
+        label: 'Tasks',
+        children: each('/tasks', 'id', ListItem({ title: bind('title'), onPress: action('task.open') })),
+      }),
+    ],
+  })
+  const reader = createSurfaceReader({ onAction: () => undefined })
+  const applied = reader.apply([
+    {
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'tasks',
+        catalogId: 'builddog/catalog/7',
+        dataModel: { title: 'Tasks', count: 1, tasks: [{ id: 't1', title: 'One' }] },
+      },
+    },
+    { version: '1.0', updateComponents: { surfaceId: 'tasks', ...compileLayout(layout) } },
+  ])
+  assert.deepEqual(applied, { ok: true })
+  const view = reader.view()
+  assert.ok(view.ok && view.tree, JSON.stringify(view))
+  assert.match(JSON.stringify(view.tree), /"One"/u)
+})
+
 test('ids are unique and the root is root', () => {
   refused(
     () => Stack({ children: [Text({ id: 'a', text: 'x' }), Text({ id: 'a', text: 'y' })] }),
@@ -199,6 +228,8 @@ test('ids are unique and the root is root', () => {
   )
   refused(() => Stack({ id: 'main' }), /outermost component of a layout is always "root"/u)
   refused(() => Stack({ children: [Text({ id: 'root', text: 'x' })] }), /is not one a component may have/u)
+  // The reader takes only an identifier as an id.
+  refused(() => Stack({ children: [Text({ id: 'task.title', text: 'x' })] }), /is not one a component may have/u)
 })
 
 test('the limits are the reader’s: 5,000 components and the size of one message', () => {

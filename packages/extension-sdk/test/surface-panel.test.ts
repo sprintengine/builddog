@@ -60,7 +60,7 @@ const up = (
   revision: 0,
   message: {
     version: '1.0',
-    action: { name, surfaceId: surface, sourceComponentId: 'root.2', timestamp: '2026-12-07T00:00:00.000Z', context },
+    action: { name, surfaceId: surface, sourceComponentId: 'root_2', timestamp: '2026-12-07T00:00:00.000Z', context },
   },
   ...extra,
 })
@@ -183,7 +183,7 @@ test('an action reaches its handler with the viewer, and may write only that vie
   await panel.server.subscribe(two.info)
   await panel.server.receive('v1', up('tasks@ws-1', 'task.open', {}, { id: 't1' }))
   await panel.settled()
-  assert.deepEqual(heard, [{ id: 't1', viewer: 'v1', workspaceId: 'ws-1', source: 'root.2' }])
+  assert.deepEqual(heard, [{ id: 't1', viewer: 'v1', workspaceId: 'ws-1', source: 'root_2' }])
   assert.deepEqual(
     one.got.slice(2).map((down) => down.message),
     [{ version: '1.0', updateDataModel: { surfaceId: 'tasks@ws-1', path: '/view/open', value: 't1' } }],
@@ -302,7 +302,7 @@ test('reopening a viewer starts its view again from the new argument, and a new 
     .updateComponents.components
   assert.deepEqual(
     changed.map((each) => each.id),
-    ['root.0'],
+    ['root_0'],
   )
   panel.server.unsubscribe('v1')
   panel.model('ws-1').write('/title', 'Gone')

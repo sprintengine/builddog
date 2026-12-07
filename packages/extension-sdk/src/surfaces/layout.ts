@@ -18,7 +18,7 @@
 // extension runs in a client.
 //
 // Every component gets an id derived from where it stands (`root`,
-// `root.0`, `root.0.item`), or the `id` the author gives it, so that the
+// `root_0`, `root_0_item`), or the `id` the author gives it, so that the
 // same layout sent again replaces the same components. The whole layout is
 // checked against the catalogue as it is turned into components, and an
 // error names the component: a prop that the component does not take, a
@@ -263,8 +263,11 @@ export type SurfaceLayout = {
   readonly components: readonly SurfaceComponent[]
 }
 
-/** What an explicit component id may be. */
-const COMPONENT_ID = /^[A-Za-z0-9_.:-]{1,128}$/u
+/**
+ * What an explicit component id may be: an identifier, since the A2UI reader
+ * takes only a UAX #31 identifier as an id. This is its ASCII part.
+ */
+const COMPONENT_ID = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/u
 /** What an action's name may be. */
 const ACTION_NAME = /^[A-Za-z][A-Za-z0-9_.:-]{0,127}$/u
 /** The longest pattern that `regex` takes, in code points. */
@@ -578,7 +581,7 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
       const item = nodes.get(list.item)!
       if (!allowed(item.component))
         fail(place, `a ${name} holds ${form.allowedChildren!.join(', ')}, not ${item.component}.`)
-      const itemId = explicitId(list.item, `${id}.item`)
+      const itemId = explicitId(list.item, `${id}_item`)
       out.children = { componentId: itemId, path: list.path, key: list.key } satisfies SurfaceTemplate
       components.push(out)
       visit(list.item, itemId, { component: name, id }, true, depth + 1)
@@ -589,7 +592,7 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
       flat.children.forEach((child, index) => {
         const childName = nodes.get(child as SurfaceNode)!.component
         if (!allowed(childName)) fail(place, `a ${name} holds ${form.allowedChildren!.join(', ')}, not ${childName}.`)
-        childIds.push(explicitId(child as SurfaceNode, `${id}.${index}`))
+        childIds.push(explicitId(child as SurfaceNode, `${id}_${index}`))
       })
       out.children = childIds
       components.push(out)
@@ -606,7 +609,7 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
     if (given === undefined) return derived
     if (typeof given !== 'string' || !COMPONENT_ID.test(given) || given === 'root')
       throw new SurfaceLayoutError(
-        `${node.component} "${derived}": its id ${JSON.stringify(given)} is not one a component may have: letters, digits, dots, colons, dashes and underscores, at most 128, and not "root".`,
+        `${node.component} "${derived}": its id ${JSON.stringify(given)} is not one a component may have: a letter or an underscore, then letters, digits and underscores, at most 128 in all, and not "root".`,
         derived,
       )
     return given
