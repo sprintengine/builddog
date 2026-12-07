@@ -546,11 +546,21 @@ export type PanelsCheck = {
  * Studio): what each drew, what it threw, the renders Studio would refuse,
  * the props it would drop and the calls it would refuse. A throw or a refused
  * render fails the check; dropped props and refused calls are warnings.
+ * Open every surface panel in the headless viewer the same way, once per
+ * scenario (`<panel id>.check.ts` beside the worker), on a worker activated
+ * afresh: a layout that the catalogue refuses, a model over its limits and a
+ * message that the reader refuses fail the check.
  */
 export function checkPanels(validated: ValidatedExtension, surfaces: SurfaceCheck[]): Promise<PanelsCheck | null> {
-  const panels = surfaces
-    .filter((surface) => surface.ui === 'components' && surface.ok)
-    .map((surface) => ({ id: surface.id, entry: surface.entry, files: surface.files ?? [surface.entry] }))
+  const panels = [
+    ...surfaces
+      .filter((surface) => surface.ui === 'components' && surface.ok)
+      .map((surface) => ({ id: surface.id, entry: surface.entry, files: surface.files ?? [surface.entry] })),
+    // A surface panel is opened in the headless viewer, on the worker that defines it.
+    ...validated.manifest.contributes.panels
+      .filter((panel) => panel.ui === 'surface')
+      .map((panel) => ({ id: panel.id, entry: validated.manifest.main ?? '', files: [], ui: 'surface' as const })),
+  ]
   if (panels.length === 0) return Promise.resolve(null)
   return new Promise((settle) => {
     const child = spawn(

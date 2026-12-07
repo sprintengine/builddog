@@ -25,7 +25,13 @@ import type { ComponentNode } from './components/tree.js'
 import type { JsonValue } from './json-value.js'
 import type { SurfaceDown, SurfaceUp } from './surfaces/envelope.js'
 import { SURFACE_PANEL_LIMITS, type SurfaceInvoker, type SurfacePanelServer } from './surfaces/panel.js'
-import { DEFAULT_FAKE_CHAT_RUNTIMES, type FakeMainHost } from './testing.js'
+import {
+  createFakeMainHost,
+  DEFAULT_FAKE_CHAT_RUNTIMES,
+  type FakeMainHost,
+  type FakeMainHostOptions,
+} from './testing.js'
+import { summarizePanel, type PanelScenarioResult } from './testing-components.js'
 import { createPanelWindow, type PanelControls } from './testing-window.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
 
@@ -319,4 +325,58 @@ export async function openSurface(
       reader.dispose()
     },
   }
+}
+
+// ── check's scenarios ───────────────────────────────────────────────────────
+
+/** One state `check` opens a surface panel in: the worker's fake host, and the viewer. `{}` is an empty Studio. */
+export type SurfaceCheckScenario = Pick<FakeMainHostOptions, 'workspaces' | 'storage' | 'appState' | 'chatRuntimes'> &
+  Pick<OpenSurfaceOptions, 'workspaceId' | 'args' | 'invoker' | 'locale' | 'timeZone'>
+
+/** A surface panel's check scenarios, by name: the default export of `<panel id>.check.ts` beside the worker. */
+export function defineSurfaceCheck<S extends Record<string, SurfaceCheckScenario>>(scenarios: S): S {
+  return scenarios
+}
+
+/**
+ * Activate the worker against a fake host made for `scenario`, open `panelId`
+ * in a headless viewer as `check` does, and say what it drew and what went
+ * wrong. `activate` is the worker's own.
+ */
+export async function runSurfaceScenario(
+  activate: (host: FakeMainHost['host']) => unknown,
+  panelId: string,
+  scenario: SurfaceCheckScenario,
+  base: Pick<FakeMainHostOptions, 'manifest' | 'moduleId' | 'moduleRoot'>,
+): Promise<PanelScenarioResult> {
+  const fake = createFakeMainHost({
+    ...base,
+    ...(scenario.workspaces ? { workspaces: scenario.workspaces } : {}),
+    ...(scenario.storage ? { storage: scenario.storage } : {}),
+    ...(scenario.appState ? { appState: scenario.appState } : {}),
+    ...(scenario.chatRuntimes ? { chatRuntimes: scenario.chatRuntimes } : {}),
+  } as FakeMainHostOptions)
+  await activate(fake.host)
+  if (!fake.panels.registered().includes(panelId))
+    throw new Error(
+      `The worker registered no surface panel "${panelId}": define it with definePanel and hand it to host.registerPanels.`,
+    )
+  const view = await openSurface(fake, {
+    panelId,
+    ...(scenario.workspaceId === undefined ? {} : { workspaceId: scenario.workspaceId }),
+    ...(scenario.args === undefined ? {} : { args: scenario.args }),
+    ...(scenario.invoker ? { invoker: scenario.invoker } : {}),
+    ...(scenario.locale ? { locale: scenario.locale } : {}),
+    ...(scenario.timeZone ? { timeZone: scenario.timeZone } : {}),
+  })
+  const tree = view.tree()
+  const result: PanelScenarioResult = {
+    errors: view.errors.map((message) => ({ message })),
+    warnings: [...view.warnings],
+    refusals: [],
+    summary: summarizePanel(tree),
+    tree,
+  }
+  await view.close()
+  return result
 }

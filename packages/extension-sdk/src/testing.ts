@@ -159,13 +159,14 @@ export type {
 } from './testing-components.js'
 export type { PanelControls } from './testing-window.js'
 // A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
-export { openSurface } from './testing-surfaces.js'
+export { defineSurfaceCheck, openSurface } from './testing-surfaces.js'
 export type {
   HeadlessSurfaceActionMessage,
   HeadlessSurfaceReader,
   HeadlessSurfaceReaderModule,
   OpenSurfaceOptions,
   OpenedSurface,
+  SurfaceCheckScenario,
   SurfacePanelUnderTest,
   SurfaceRefusal,
 } from './testing-surfaces.js'
