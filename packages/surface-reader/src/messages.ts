@@ -307,6 +307,28 @@ function viewStateProblem(components: unknown): string | null {
   return null
 }
 
+/**
+ * What is wrong with an overlay's close among a message's components, or
+ * null. Closing is the viewer's own act, which the component writes to its
+ * `open`, so the layout cannot undo it: the close (`onClose`, or a Menu's
+ * `onOpenChange`) is an event for the worker, or absent, and never a call of
+ * a function that runs here, which could open it again at once.
+ */
+function closeProblem(components: unknown): string | null {
+  if (!Array.isArray(components)) return null
+  for (const component of components) {
+    if (!isPlainObject(component) || typeof component.component !== 'string') continue
+    const type = component.component
+    if (!Object.hasOwn(SURFACE_VIEW_STATE, type)) continue
+    const prop = SURFACE_VIEW_STATE[type as keyof typeof SURFACE_VIEW_STATE].change
+    const close = component[prop]
+    if (close === undefined) continue
+    if (!isPlainObject(close) || !isPlainObject(close.event) || Object.keys(close).length !== 1)
+      return `The ${type} ${JSON.stringify(String(component.id).slice(0, 64))} is closed by the person, so its ${prop} is an event for the worker, or absent, and never a function call.`
+  }
+  return null
+}
+
 /** A message's kind and its body, or why it cannot be read at all. */
 export function readSurfaceMessage(
   raw: unknown,
@@ -345,7 +367,8 @@ export function readSurfaceMessage(
     }
   const shape = componentShapeProblem(body.components)
   if (shape) return { ok: false, error: shape }
-  const template = templateProblem(body.components) ?? viewStateProblem(body.components)
+  const template =
+    templateProblem(body.components) ?? viewStateProblem(body.components) ?? closeProblem(body.components)
   if (template) return { ok: false, error: template }
   const path = pathProblem(body.components, body.path)
   if (path) return { ok: false, error: path }

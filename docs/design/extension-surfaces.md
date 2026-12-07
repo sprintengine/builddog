@@ -564,6 +564,12 @@ and it works on the reader's data with no round trip.
   for its panel only, the window can always close a dialog, and an overlay
   takes focus only when the person was working in the panel. A context menu
   opens at the pointer on one card, so it keeps its open state in the window.
+  Closing is the viewer's own act, and the layout cannot undo it: an
+  overlay's `onClose`, and a bound Menu's `onOpenChange`, is an event for the
+  worker or absent, and never a call of a function that runs in the client.
+  A message that gives one a function call is refused when it is applied,
+  since a close that sets its own `open` again would reopen the overlay at
+  once.
 - **Inputs and pickers.** As section 4 says. The AgentPicker's list of
   runtimes is drawn by the window, as now, and the panel's data holds only the
   choice. The picker lists the runtimes of the surface's server: not yet

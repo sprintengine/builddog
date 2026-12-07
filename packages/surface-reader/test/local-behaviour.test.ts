@@ -333,3 +333,64 @@ test('the worker may write the viewer’s /view: it wins at the paths that it wr
   assert.equal(reader.read('/view/comment'), 'Looks good')
   assert.deepEqual(viewer.up, [])
 })
+
+test('an overlay’s close is the viewer’s own act: a close that calls a function is refused, so it cannot reopen itself', () => {
+  const reader = createSurfaceReader({ send: () => {} })
+  const reopens = reader.apply({
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'panel',
+      catalogId: CATALOG,
+      components: [
+        {
+          id: 'root',
+          component: 'Drawer',
+          title: 'Details',
+          open: { '@path': '/view/drawer' },
+          onClose: { functionCall: { '@call': 'set', args: { path: '/view/drawer', value: true } } },
+        },
+      ],
+    },
+  })
+  assert.deepEqual(reopens, {
+    ok: false,
+    error:
+      'The Drawer "root" is closed by the person, so its onClose is an event for the worker, or absent, and never a function call.',
+  })
+  const menu = reader.apply({
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'panel',
+      catalogId: CATALOG,
+      components: [
+        {
+          id: 'root',
+          component: 'Menu',
+          label: 'Actions',
+          open: { '@path': '/view/menu' },
+          onOpenChange: { functionCall: { '@call': 'openUrl', args: { url: 'https://example.com' } } },
+          children: [],
+        },
+      ],
+    },
+  })
+  assert.equal(menu.ok, false)
+  const told = reader.apply({
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'panel',
+      catalogId: CATALOG,
+      dataModel: { view: { drawer: true } },
+      components: [
+        {
+          id: 'root',
+          component: 'Drawer',
+          title: 'Details',
+          open: { '@path': '/view/drawer' },
+          onClose: { event: { name: 'details.closed' } },
+        },
+      ],
+    },
+  })
+  assert.deepEqual(told, { ok: true })
+})
