@@ -10,7 +10,6 @@ import { COMPONENT_CATALOG, COMPONENT_EDIT_PROP } from '../src/components/catalo
 import { parseComponentTree } from '../src/components/tree.js'
 import {
   COMPONENT_CATALOG_ID,
-  SURFACE_CLIENT_FUNCTIONS,
   SURFACE_PROTOCOL_VERSION,
   componentsCatalogDocument,
   surfacePropName,
@@ -111,8 +110,7 @@ test('a template names the item key that identifies each item, and the slots nam
 })
 
 test('the client functions run only on the client, and change nothing but its own data', () => {
-  assert.deepEqual([...SURFACE_CLIENT_FUNCTIONS], ['set', 'toggle', 'clear'])
-  for (const name of SURFACE_CLIENT_FUNCTIONS) {
+  for (const name of ['set', 'toggle', 'clear']) {
     const definition = document.functions[name]!
     assert.equal(definition.allowedCallers, 'rendererOnly', name)
     assert.equal(definition.returnType, 'void', name)

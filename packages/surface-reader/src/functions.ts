@@ -87,7 +87,7 @@ function numberFormat(locale: string, args: Args, extra: Intl.NumberFormatOption
 const DATE_TOKEN = /'(?:[^']|'')*'|y+|M+|d+|E+|H+|h+|m+|s+|a+|[\s\S]/gu
 
 /** The longest date pattern, in code units, and the most tokens in one, given or bound. */
-export const DATE_PATTERN_LIMITS = { maxLength: 64, maxTokens: 32 } as const
+const DATE_PATTERN_LIMITS = { maxLength: 64, maxTokens: 32 } as const
 
 /** One formatter for each set of options: a pattern's tokens share them, and so does every item. */
 type DateFormatters = (options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat

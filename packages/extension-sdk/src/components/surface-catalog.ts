@@ -48,7 +48,7 @@ const COMMON = 'common_types.json#/$defs/'
  * The names that A2UI gives a component itself, or that the data form uses
  * for a component's content. No prop of a component may take one of them.
  */
-export const SURFACE_RESERVED_PROPS: ReadonlySet<string> = new Set([
+const SURFACE_RESERVED_PROPS: ReadonlySet<string> = new Set([
   'id',
   'component',
   'text',
@@ -65,7 +65,7 @@ export const SURFACE_RESERVED_PROPS: ReadonlySet<string> = new Set([
  * extension's lane or card, not the component, so in a surface it is
  * `laneId` or `cardId`, and it may be bound like any prop.
  */
-export const SURFACE_PROP_NAMES = {
+const SURFACE_PROP_NAMES = {
   Lane: { id: 'laneId' },
   BoardCard: { id: 'cardId' },
 } as const satisfies Partial<Record<ComponentName, Record<string, string>>>
@@ -90,7 +90,7 @@ export function treePropName(type: string, prop: string): string | null {
 }
 
 /** What a failing check does to a component that carries `@checks`. */
-export const SURFACE_CHECK_EFFECTS = {
+const SURFACE_CHECK_EFFECTS = {
   Button: 'disabled',
   IconButton: 'disabled',
   MenuItem: 'disabled',
@@ -261,9 +261,6 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
     requiresUserActivation: true,
   },
 }
-
-/** The functions that change only the viewer's own data and send nothing. */
-export const SURFACE_CLIENT_FUNCTIONS: ReadonlySet<string> = new Set(['set', 'toggle', 'clear'])
 
 /**
  * A schema with each `{"type": "null"}` written as `{"const": null}`. The two

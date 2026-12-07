@@ -43,7 +43,7 @@ const JUSTIFY = {
 } as const
 
 /** How each basic component is drawn with ours, where a rename and a table of values say it all. */
-export const BASIC_COMPONENT_RULES: Readonly<Record<string, Rule>> = {
+const BASIC_COMPONENT_RULES: Readonly<Record<string, Rule>> = {
   Text: { to: 'Text', props: { text: 'text' }, values: { variant: { caption: { muted: true, size: 'xs' } } } },
   Icon: { to: 'Icon', props: { name: 'name' } },
   Row: { to: 'Row', props: { children: 'children', ...ALIGN }, values: JUSTIFY },
@@ -92,7 +92,7 @@ const UNMAPPED: Readonly<Record<string, Exclude<keyof BasicCatalogCopy, 'unknown
 }
 
 /** Basic icon names that have one of ours; any other name is kept, and draws our neutral mark. */
-export const BASIC_ICONS: Readonly<Record<string, ComponentIconName>> = {
+const BASIC_ICONS: Readonly<Record<string, ComponentIconName>> = {
   add: 'add',
   delete: 'delete',
   edit: 'edit',
