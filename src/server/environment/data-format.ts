@@ -413,7 +413,6 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'tailnet-remote-devices.json',
   'tailnet-remote-settings.json',
   'telemetry-consent.json',
-  'telemetry-install-id.json',
   'text-generation.json',
   'trusted-modules.json',
   'usage-limit-resumes.json',
