@@ -410,3 +410,16 @@ test('the reader takes a change of the whole model, and the viewer keeps its own
   assert.equal(view.read('/view/draft'), 'Half typed')
   await view.close()
 })
+
+test('a card dropped in front of another lands before it, by beforeCardId', async () => {
+  const { fake, panel } = await setUp()
+  const view = await openSurface(fake)
+  await view.move({ type: 'BoardCard', label: 'Blocked on review' }, { index: 0 })
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(lanes(view)['To do'], ['Blocked on review', 'Write the guide'])
+  const move = (view.sent.at(-1)!.message as { action: { context: { $event: Record<string, unknown> } } }).action
+    .context.$event
+  assert.equal(move.beforeCardId, 't1')
+  assert.equal(panel.model('ws-app').read('/lanes/0/cards/0/key'), 't2')
+  await view.close()
+})
