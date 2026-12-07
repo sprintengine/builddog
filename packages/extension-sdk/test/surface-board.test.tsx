@@ -130,7 +130,7 @@ function boardPanel() {
         { key: 'done', title: 'Done', cards: [] },
       ],
     }),
-    view: () => ({ drawer: false, selected: '', confirm: false, draft: '', deleting: { key: '', title: '' } }),
+    view: () => ({ drawer: false, selected: '', confirm: false, deleting: { key: '', title: '' } }),
     actions: {
       // The worker opens the drawer in answer to the press.
       'task.open': ({ context, view }) => {
@@ -155,6 +155,7 @@ function boardPanel() {
         model.update((draft) => {
           draft.lanes[0]!.cards.push({ key: `n${(made += 1)}`, title, notes: '' })
         })
+        // The one write to the draft: it empties the box for the next task.
         view.set('/view/draft', '')
       },
       'task.move': ({ context, model, edit }) => {
@@ -288,7 +289,7 @@ test('the form adds a card, which every viewer sees, and each keeps its own draw
   assert.equal(one.find({ type: 'Input' })?.props.invalid, true)
   await one.type({ type: 'Input', label: 'New task' }, 'Ship it')
   assert.equal(one.read('/view/draft'), 'Ship it')
-  assert.equal(two.read('/view/draft'), '', "the other viewer's draft is its own")
+  assert.equal(two.read('/view/draft'), undefined, "the other viewer's draft is its own")
   await one.press({ role: 'button', text: 'Add' })
   await two.settled()
   assert.deepEqual(lanes(one)['To do'], ['Write the guide', 'Blocked on review', 'Ship it'])

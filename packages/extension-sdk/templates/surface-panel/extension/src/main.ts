@@ -153,8 +153,8 @@ export function activate(studio: MainHost): void {
       const stored = await storage.get({ key: keyOf(workspaceId) })
       return stored.ok && stored.found ? (stored.value as TasksModel) : emptyTasks()
     },
-    // The worker writes drawer, selected, confirm and deleting; the draft is the person's until a task is added.
-    view: () => ({ drawer: false, selected: '', confirm: false, deleting: { key: '', title: '' }, draft: '' }),
+    // What the worker writes. The draft is the person's, so it is not here: the worker only empties it after an add.
+    view: () => ({ drawer: false, selected: '', confirm: false, deleting: { key: '', title: '' } }),
     actions: {
       'task.open': ({ context, view }) => {
         view.set('/view/selected', String(context.key))
@@ -178,6 +178,7 @@ export function activate(studio: MainHost): void {
         model.update((draft) => {
           draft.lanes[0]!.cards.push({ key: `t${Date.now().toString(36)}${(made += 1)}`, title, notes: '' })
         })
+        // The one write to the draft: it empties the box for the next task.
         view.set('/view/draft', '')
         await storage.set({ key: keyOf(workspaceId), value: model.read() })
       },

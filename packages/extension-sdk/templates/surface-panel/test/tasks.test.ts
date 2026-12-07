@@ -49,7 +49,7 @@ test('a task typed and added is on the board, for every viewer', async () => {
     assert.deepEqual(view.errors, [])
   }
   // The other viewer's draft was its own.
-  assert.equal(two.read('/view/draft'), '')
+  assert.equal(two.read('/view/draft'), undefined)
   await one.close()
   await two.close()
 })
