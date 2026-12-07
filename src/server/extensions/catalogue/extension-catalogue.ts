@@ -297,7 +297,11 @@ export type ExtensionCatalogue = {
   /** One pass of automatic updates. */
   runUpdates(): Promise<void>
   readonly killList: KillListService
-  /** Refresh the kill list and check for updates periodically; returns the stopper. */
+  /**
+   * Refresh the kill list and check for updates periodically, from the first
+   * moment that an extension installed from a catalogue or a git URL is here;
+   * returns the stopper. A server with none fetches nothing.
+   */
   start(): () => void
   /** Let go of what is kept in temporary folders (an added catalogue's repository). */
   dispose(): Promise<void>
@@ -423,6 +427,28 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
 
   // Set once Studio lets go of its checkouts: a read that lands after is not kept.
   let disposed = false
+  // The kill list and automatic updates concern only what came from a
+  // catalogue or a git URL, which an install record marks. They start once
+  // `start` was called and such an extension is here, at the first install
+  // of one if there was none before.
+  let periodicWanted = false
+  let stopPeriodic: (() => void) | null = null
+  const startPeriodicIfNeeded = (): void => {
+    if (!periodicWanted || stopPeriodic) return
+    if (Object.keys(readInstallRecordsSync(deps.dataDir)).length === 0) return
+    const stopKillList = killList.startPeriodic()
+    const run = () =>
+      void runUpdates().catch((error: unknown) => deps.warn?.(`Automatic updates failed: ${String(error)}`))
+    const first = setTimeout(run, 60_000)
+    first.unref?.()
+    const timer = setInterval(run, AUTO_UPDATE_INTERVAL_MS)
+    timer.unref?.()
+    stopPeriodic = () => {
+      stopKillList()
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }
 
   async function keepRepository(id: CatalogueId, fetched: FetchedCommit | undefined): Promise<void> {
     if (disposed) {
@@ -786,6 +812,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
             ...(askPerson ? { askPerson: true as const } : {}),
           })
           recorded = true
+          startPeriodicIfNeeded()
           return null
         },
       })
@@ -1708,17 +1735,12 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     runUpdates,
 
     start() {
-      const stopKillList = killList.startPeriodic()
-      const run = () =>
-        void runUpdates().catch((error: unknown) => deps.warn?.(`Automatic updates failed: ${String(error)}`))
-      const first = setTimeout(run, 60_000)
-      first.unref?.()
-      const timer = setInterval(run, AUTO_UPDATE_INTERVAL_MS)
-      timer.unref?.()
+      periodicWanted = true
+      startPeriodicIfNeeded()
       return () => {
-        stopKillList()
-        clearTimeout(first)
-        clearInterval(timer)
+        periodicWanted = false
+        stopPeriodic?.()
+        stopPeriodic = null
       }
     },
 
