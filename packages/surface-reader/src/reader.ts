@@ -347,6 +347,42 @@ function mergedView(own: unknown, written: unknown): unknown {
   return written
 }
 
+/**
+ * What is wrong with the overlays of a surface's components, or null: a
+ * Dialog, a Drawer or a Menu with a bound `open` that is drawn in an item of
+ * a template. Its `open` is one absolute path under `/view`, so one flag
+ * would open it on every item at once. The components are the ones held,
+ * with a message's over them.
+ */
+function overlayInTemplateProblem(
+  incoming: readonly unknown[],
+  held: SurfaceModel['componentsModel'] | null,
+): string | null {
+  const defs = new Map<string, { type: string; props: Record<string, unknown> }>()
+  if (held)
+    for (const [id, model] of held.entries)
+      defs.set(id, { type: model.type, props: model.properties as Record<string, unknown> })
+  for (const each of incoming)
+    if (isPlainObject(each) && typeof each.id === 'string' && typeof each.component === 'string')
+      defs.set(each.id, { type: each.component, props: each })
+  const queue: string[] = []
+  for (const { props } of defs.values()) if (isTemplate(props.children)) queue.push(props.children.componentId)
+  const seen = new Set<string>()
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    if (seen.has(id)) continue
+    seen.add(id)
+    const def = defs.get(id)
+    if (!def) continue
+    if (Object.hasOwn(SURFACE_VIEW_STATE, def.type) && def.props.open !== undefined)
+      return `The ${def.type} ${JSON.stringify(id.slice(0, 64))} is drawn in each item of a list, and its open is one path under /view, so it would open on every item at once. Keep one ${def.type} outside the list, and keep the chosen item under /view.`
+    const children = def.props.children
+    if (Array.isArray(children)) {
+      for (const child of children) if (typeof child === 'string') queue.push(child)
+    } else if (isTemplate(children)) queue.push(children.componentId)
+  }
+  return null
+}
+
 /** The text of a key, or null for a value that cannot be one. */
 const asKey = (value: unknown): string | null =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : null
@@ -675,6 +711,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           if (isPlainObject(each) && typeof each.id === 'string' && !held?.has(each.id)) added.add(each.id)
         if ((held?.size ?? 0) + added.size > COMPONENT_LIMITS.maxNodes)
           return `A surface holds at most ${COMPONENT_LIMITS.maxNodes} components.`
+        const overlay = overlayInTemplateProblem(body.components, held)
+        if (overlay) return overlay
       }
     }
     if (components > 1)

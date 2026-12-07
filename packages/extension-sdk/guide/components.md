@@ -760,6 +760,12 @@ the window keeps working and scrolling.
 The testing kit closes a drawer with `await view.dismiss({ role: 'dialog' })`.
 A closed drawer's body is not drawn, and `valueOf` answers whether it is open.
 
+In a surface that a worker writes as data, a Drawer's, a Dialog's or a
+Menu's `open` is one path under `/view`, the viewer's own data. So keep one
+drawer outside a list, as above, and keep which item it shows under `/view`.
+A drawer with a bound `open` in each item of a list would open on every item
+at once, and the message that holds one is refused.
+
 ## Moments
 
 `DateTimeInput` takes a moment with the day and time fields of BuildDog's own

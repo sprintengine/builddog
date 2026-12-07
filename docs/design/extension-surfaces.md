@@ -570,6 +570,12 @@ and it works on the reader's data with no round trip.
   A message that gives one a function call is refused when it is applied,
   since a close that sets its own `open` again would reopen the overlay at
   once.
+- **One overlay, outside the list.** An overlay's `open` is one absolute path
+  under `/view`, so a Dialog, a Drawer or a Menu with a bound `open` in an
+  item of a template would open on every item at once. A message that puts
+  one there, by itself or with the components already held, is refused when
+  it is applied, with a sentence that says to keep one overlay outside the
+  list and the chosen item under `/view`.
 - **Inputs and pickers.** As section 4 says. The AgentPicker's list of
   runtimes is drawn by the window, as now, and the panel's data holds only the
   choice. The picker lists the runtimes of the surface's server: not yet

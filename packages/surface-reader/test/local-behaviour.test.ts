@@ -394,3 +394,49 @@ test('an overlay’s close is the viewer’s own act: a close that calls a funct
   })
   assert.deepEqual(told, { ok: true })
 })
+
+test('an overlay with a bound open in an item of a list is refused, since one flag would open it on every item', () => {
+  const reader = createSurfaceReader({ send: () => {} })
+  const sentence =
+    'The Drawer "details" is drawn in each item of a list, and its open is one path under /view, so it would open on every item at once. Keep one Drawer outside the list, and keep the chosen item under /view.'
+  const inList = reader.apply({
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'panel',
+      catalogId: CATALOG,
+      components: [
+        { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: 'id' } },
+        { id: 'row', component: 'Stack', children: ['title', 'details'] },
+        { id: 'title', component: 'Text', text: { '@path': 'title' } },
+        { id: 'details', component: 'Drawer', title: 'Details', open: { '@path': '/view/details' } },
+      ],
+    },
+  })
+  assert.deepEqual(inList, { ok: false, error: sentence })
+  // One that a later message puts into an item is refused too, and the surface stays as it was.
+  assert.ok(
+    reader.apply({
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'panel',
+        catalogId: CATALOG,
+        components: [
+          { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: 'id' } },
+          { id: 'row', component: 'Stack', children: ['title'] },
+          { id: 'title', component: 'Text', text: { '@path': 'title' } },
+        ],
+      },
+    }).ok,
+  )
+  const added = reader.apply({
+    version: '1.0',
+    updateComponents: {
+      surfaceId: 'panel',
+      components: [
+        { id: 'row', component: 'Stack', children: ['title', 'details'] },
+        { id: 'details', component: 'Drawer', title: 'Details', open: { '@path': '/view/details' } },
+      ],
+    },
+  })
+  assert.deepEqual(added, { ok: false, error: sentence })
+})
