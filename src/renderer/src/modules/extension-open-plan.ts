@@ -56,17 +56,19 @@ export type ExtensionOpenPlan =
  * address, is no workspace here: a panel cannot open in it, since this window
  * draws only this machine's extensions. A workspace hidden from the rail (the
  * one that hosts scheduled runs) is held only while the window shows it, so a
- * panel never waits where the person cannot go.
+ * panel never waits where the person cannot go. A workspace that Settings, a
+ * door or New chat covers is not shown, only held: an open waits in its pane.
  */
 export function extensionOpenScope(window: {
   activeId: string | null
   recordIds: ReadonlySet<string>
   railIds: ReadonlySet<string>
+  covered?: boolean
 }): { activeWorkspaceId: string | null; heldWorkspaceIds: ReadonlySet<string> } {
-  const activeWorkspaceId = window.activeId !== null && window.recordIds.has(window.activeId) ? window.activeId : null
+  const active = window.activeId !== null && window.recordIds.has(window.activeId) ? window.activeId : null
   const held = new Set([...window.railIds].filter((id) => window.recordIds.has(id)))
-  if (activeWorkspaceId !== null) held.add(activeWorkspaceId)
-  return { activeWorkspaceId, heldWorkspaceIds: held }
+  if (active !== null) held.add(active)
+  return { activeWorkspaceId: window.covered ? null : active, heldWorkspaceIds: held }
 }
 
 export function planExtensionOpen(

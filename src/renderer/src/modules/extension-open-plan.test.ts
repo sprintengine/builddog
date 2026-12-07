@@ -163,3 +163,18 @@ test('a workspace hidden from the rail is held only while the window shows it', 
   const shown = extensionOpenScope({ activeId: 'automations', recordIds, railIds })
   assert.equal(shown.heldWorkspaceIds.has('automations'), true)
 })
+
+test('a workspace that Settings, a door or New chat covers is held, not shown, so an open waits there unrevealed', () => {
+  const recordIds = new Set(['ws-1'])
+  const covered = extensionOpenScope({ activeId: 'ws-1', recordIds, railIds: recordIds, covered: true })
+  assert.equal(covered.activeWorkspaceId, null)
+  assert.equal(covered.heldWorkspaceIds.has('ws-1'), true)
+  const where = context({
+    activeWorkspaceId: covered.activeWorkspaceId,
+    holds: (id) => covered.heldWorkspaceIds.has(id),
+  })
+  const shown = planExtensionOpen({ moduleId: KEY, workspaceId: 'ws-1', place: 'shown' }, where)
+  assert.equal(shown.kind === 'refuse' && shown.outcome.code, 'not_shown')
+  const held = planExtensionOpen({ moduleId: KEY, workspaceId: 'ws-1', place: 'held' }, where)
+  assert.equal(held.kind === 'panel' && held.revealed, false)
+})
