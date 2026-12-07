@@ -76,6 +76,12 @@ export function createServerModules(deps: {
    * so that two servers on one computer never list each other's extensions.
    */
   moduleRoot: () => string
+  /**
+   * The name of the machine that this server runs on: what the installed list
+   * names, so that a question asking the person to approve an extension names
+   * the machine that its worker would run on.
+   */
+  machine: () => string
   /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
   registryReported?: (snapshot: ModuleRegistrySnapshot) => void
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
@@ -189,6 +195,7 @@ export function createServerModules(deps: {
     // Uninstalled or killed: the terminals it opened close (extension-terminals.ts).
     removing: (moduleId) => core.extensionTerminals.closeAll(moduleId),
     moduleRoot,
+    machine: deps.machine,
     applyEnablement,
     // Every client following `extension.changed` lists and loads them again,
     // and a worker whose approval is gone or changed stops.

@@ -10,9 +10,11 @@ import { agentContributionLines } from './extensionContributions'
 import { AgentContributionList } from './AgentContributionList'
 import { extensionReplacementLines } from '../../modules/extension-replacements'
 
-// Review → approve and turn on, in one step. The dialog is the consent: what
-// the extension is (its tier, said plainly: a worker's code runs with full
-// access to this machine, a ui extension's runs isolated unless it asks to
+// Review, then approve and turn on, in one step. The dialog is the consent:
+// the machine that the extension is installed on, by its name (its worker runs
+// there, and the approval is kept there, whichever computer the window is on);
+// what the extension is (its tier, said plainly: a worker's code runs with full
+// access to that machine, a ui extension's runs isolated unless it asks to
 // change project files, which is full access too), what needs care with a short why for each,
 // the rest as quiet pills, and for an update, what it asks beyond what was
 // approved before, what it hands agents and chats: a local MCP server's
@@ -24,6 +26,8 @@ import { extensionReplacementLines } from '../../modules/extension-replacements'
 
 export type ApprovalReviewDialogProps = {
   module: ThirdPartyModuleView | null
+  /** The machine that it is installed on, as its server names itself (`extension.installed`). */
+  machine: string
   /** The extension's mark, as its row draws it. */
   icon: React.ReactNode
   /** "acme · GitHub · v1". */
@@ -37,6 +41,7 @@ export type ApprovalReviewDialogProps = {
 
 export function ApprovalReviewDialog({
   module,
+  machine,
   icon,
   meta,
   care,
@@ -65,7 +70,11 @@ export function ApprovalReviewDialog({
   return (
     <Modal open onClose={onCancel} labelledBy={titleId} size="standard">
       <ModalHeader
-        title={growth ? t.approveAgain(module.manifest.displayName) : t.approve(module.manifest.displayName)}
+        title={
+          growth
+            ? t.approveAgain(module.manifest.displayName, machine)
+            : t.approve(module.manifest.displayName, machine)
+        }
         titleId={titleId}
         subtitle={meta}
         leading={icon}
@@ -75,11 +84,11 @@ export function ApprovalReviewDialog({
         reach.localServers ||
         (module.extension.tier === 'ui' && grantsFullAccess(module.extension.permissions)) ? (
           <InlineNotice tone="warn">
-            {extensionApprovalCopy(module.extension.tier, module.extension.permissions, reach)}
+            {extensionApprovalCopy(module.extension.tier, module.extension.permissions, reach, machine)}
           </InlineNotice>
         ) : (
           <p className="text-body text-[color:var(--text-default)]">
-            {extensionApprovalCopy(module.extension.tier, module.extension.permissions, reach)}
+            {extensionApprovalCopy(module.extension.tier, module.extension.permissions, reach, machine)}
           </p>
         )}
         {module.development ? (
@@ -128,9 +137,9 @@ export function ApprovalReviewDialog({
                 <li key={line}>{line}</li>
               ))}
               {failsClosed ? <li>{t.hooksFailClosed}</li> : null}
-              {/* Extensions run on this computer's Studio alone: a chat a WSL
-                  distribution or an SSH machine runs meets none of its hooks. */}
-              <li>{t.hooksThisComputerOnly}</li>
+              {/* An extension runs on the server that it is installed on, and
+                  a chat on another machine meets none of its hooks. */}
+              <li>{t.hooksThisMachineOnly(machine)}</li>
             </ul>
           </section>
         ) : null}

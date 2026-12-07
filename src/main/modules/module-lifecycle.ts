@@ -130,6 +130,12 @@ export type ModuleLifecycleDeps = {
   removing?: (moduleId: string, why: 'uninstalled' | 'killed') => void
   /** Where installed extensions live. */
   moduleRoot: () => string
+  /**
+   * The name of the machine that this server runs on, which the installed list
+   * names (`machine`). Every server gives it (server-modules.ts); without it
+   * the list names none, and a question says "this machine".
+   */
+  machine?: () => string
   view: () => ModuleLifecycleView | null
   /** Apply these overrides to the running kernel; written first. */
   applyEnablement: (overrides: Record<string, boolean>) => Promise<{ ok: true } | { ok: false; message: string }>
@@ -448,6 +454,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       const run = deps.run()
       const overrides = readModuleOverridesSync(deps.dataDir)
       return {
+        machine: deps.machine?.() ?? '',
         // A folder waiting to stand in for an installed one is listed beside
         // it, for the person to review; the installed one is what runs.
         modules: catalogue

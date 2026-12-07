@@ -1,5 +1,5 @@
 import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { machineSchedulesOf, withDefinedMachineSchedules } from '../../shared/machine-schedules'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
 import { EXTENSION_PROMPT_INPUT_KINDS } from '../../../packages/extension-sdk/src/hooks'
@@ -391,6 +391,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // The desktop's extensions are in the person's BuildDog folder, where its
     // windows and the extension SDK's tools put them.
     moduleRoot: defaultUserModuleRoot,
+    machine: () => hostname().trim(),
     // The shell's canvas tools hold to the person's Canvas switch, which a window reports here.
     registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot),
     extensionOpener,
@@ -460,7 +461,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           // the extensions installed here, as `extension.installed` lists them.
           getModuleRegistrySnapshot: () => modules.registry.read(),
           listInstalledThirdPartyModules: async () =>
-            (await modules.hub.lifecycle()?.installed()) ?? { modules: [], rejected: [] },
+            (await modules.hub.lifecycle()?.installed()) ?? {
+              machine: hostname().trim(),
+              modules: [],
+              rejected: [],
+            },
           listModuleContributedTools: () =>
             modules.mcpTools().map((tool) => ({ moduleId: tool.moduleId, toolName: tool.registration.name })),
           readMarketplaceRegistry: (input) => extensions.marketplace.read(input),

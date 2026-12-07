@@ -109,13 +109,18 @@ export function extensionApprovalCopy(
   tier: ExtensionTier,
   permissions: readonly string[] = [],
   agents: ExtensionAgentReach = {},
+  /** The machine that it is installed on, by its name; empty when the machine does not say. */
+  machine = '',
 ): string {
+  // The machine that the extension is installed on is named: a window may be
+  // on another computer than the server that runs its code.
+  const where = machine.trim() || 'this machine'
   // Whatever its tier, what it hands agents is said too: a local MCP server
   // runs with the agent's own access, which is the person's.
   const reach = [
     ...(agents.localServers
       ? [
-          'Your agents will run its local MCP servers on this machine, with full access to your account: read each command, its arguments and its environment below. An update that changes them, or the files they run, asks again.',
+          `Your agents will run its local MCP servers on ${where}, with full access to your account: read each command, its arguments and its environment below. An update that changes them, or the files they run, asks again.`,
         ]
       : []),
     ...(agents.providers
@@ -123,13 +128,13 @@ export function extensionApprovalCopy(
       : []),
   ]
   if (tier === 'declarative' && reach.length > 0) return reach.join(' ')
-  const base = tierApprovalCopy(tier, permissions)
+  const base = tierApprovalCopy(tier, permissions, where)
   return reach.length > 0 ? `${base} ${reach.join(' ')}` : base
 }
 
-function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[]): string {
+function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[], where: string): string {
   if (tier === 'ui' && grantsFullAccess(permissions))
-    return 'Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on this machine.'
+    return `Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on ${where}.`
   switch (tier) {
     case 'content':
       return 'It only carries content, and runs nothing.'
@@ -138,7 +143,7 @@ function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[]): 
     case 'ui':
       return 'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through BuildDog, which checks every call.'
     case 'worker':
-      return 'Its code runs on this machine with full access: your files, your programs, your network and your accounts. BuildDog checks the calls it makes into BuildDog against what you allow below; its own code is not limited.'
+      return `Its code runs on ${where} with full access: your files, your programs, your network and your accounts. BuildDog checks the calls it makes into BuildDog against what you allow below; its own code is not limited.`
   }
 }
 

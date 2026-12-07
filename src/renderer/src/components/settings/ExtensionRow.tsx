@@ -176,9 +176,9 @@ export function ExtensionDetails({
               {hookLines.map((line) => (
                 <li key={line}>{line}</li>
               ))}
-              {/* Extensions run on this computer's Studio alone: a chat a WSL
-                  distribution or an SSH machine runs meets none of its hooks. */}
-              <li>{copy.settings.extensionRow.hooksThisComputerOnly}</li>
+              {/* An extension runs on the server that it is installed on, and
+                  a chat on another machine meets none of its hooks. */}
+              <li>{copy.settings.extensionRow.hooksInstalledMachineOnly}</li>
             </ul>
           </section>
         ) : null}

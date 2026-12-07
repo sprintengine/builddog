@@ -65,7 +65,8 @@ import type {
 //
 // - `extension.installed`: every extension installed here, with its approval,
 //   its signature, where it came from and whether it runs; what Settings and the
-//   Extensions door list. `extension.contributions`: what the approved
+//   Extensions door list. It names this machine (`machine`), which a question
+//   that asks the person to approve an extension names. `extension.contributions`: what the approved
 //   extensions add to a client (commands, menus, top bar items, panels, doors,
 //   settings sections), as their extension.json declares it; no code.
 //   `extension.changed`: what is installed or approved here changed, so a

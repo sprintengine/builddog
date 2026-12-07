@@ -62,6 +62,7 @@ function DevFolderApprovalQuestion(): JSX.Element | null {
   return (
     <ApprovalReviewDialog
       module={asking}
+      machine={extensions.machine}
       icon={<ExtensionMark module={asking} doorIcon={null} size={40} />}
       meta={[publisherName(asking.manifest), sourceLabel(asking), `v${asking.manifest.version}`]
         .filter(Boolean)

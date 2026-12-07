@@ -90,7 +90,7 @@ test('extensionsInstalled', async () => {
     modules: ThirdPartyModuleView[],
     rejected: ThirdPartyModuleListResult['rejected'] = [],
   ): ThirdPartyModuleListResult {
-    return { modules, rejected }
+    return { machine: 'mac-mini', modules, rejected }
   }
 
   function skill(overrides: Partial<WorkspaceSkill> = {}): WorkspaceSkill {

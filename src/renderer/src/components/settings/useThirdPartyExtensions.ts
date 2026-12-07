@@ -27,6 +27,8 @@ export type InstallOutcome = { ok: true } | { ok: false; message: string; folder
 
 export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled: boolean) => void) {
   const [modules, setModules] = useState<ThirdPartyModuleView[]>([])
+  // The machine that they are installed on, which a question that asks to approve one names.
+  const [machine, setMachine] = useState('')
   const [rejected, setRejected] = useState<Array<{ path: string; issues: ModuleManifestIssue[] }>>([])
   const [loaded, setLoaded] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -56,6 +58,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
     }
     try {
       const result = await extensionsApi.listThirdPartyModules()
+      setMachine(result.machine)
       setModules(result.modules)
       setRejected(result.rejected)
     } catch (error) {
@@ -310,6 +313,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
   }, [])
 
   return {
+    machine,
     modules,
     rejected,
     loaded,

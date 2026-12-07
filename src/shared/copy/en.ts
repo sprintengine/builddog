@@ -4286,7 +4286,7 @@ export const en = {
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
       letItTakeOver: 'Let it take over BuildDog’s actions',
       hooks: 'Hooks',
-      hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
+      hooksInstalledMachineOnly: 'Applies only to chats on the machine that it is installed on',
       forAgents: 'For your agents and chats',
       access: 'Access',
       needsCare: 'Needs care',
@@ -4920,14 +4920,19 @@ export const en = {
     },
     // src/renderer/src/components/settings/ApprovalReviewDialog.tsx
     approvalReviewDialog: {
-      approve: (displayName: unknown) => `Approve ${displayName}?`,
-      approveAgain: (displayName: unknown) => `Approve ${displayName} again?`,
+      approve: (displayName: unknown, machine: string) =>
+        machine ? `Approve ${displayName} on ${machine}?` : `Approve ${displayName}?`,
+      approveAgain: (displayName: unknown, machine: string) =>
+        machine ? `Approve ${displayName} on ${machine} again?` : `Approve ${displayName} again?`,
       newInThisVersion: 'New in this version',
       opensFiles: 'Opens your files in its own editor',
       editorOpens: (editor: unknown, files: unknown) => `${editor}: ${files}`,
       hooks: 'Hooks into what your agents and BuildDog do',
       hooksFailClosed: 'If it fails or is slow, it refuses rather than lets the action through',
-      hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
+      hooksThisMachineOnly: (machine: string) =>
+        machine
+          ? `Applies only to chats on ${machine}`
+          : 'Applies only to chats on the machine that it is installed on',
       takesOver: 'Takes over',
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
       takesOverFallsBack: 'If it fails or is slow, BuildDog runs its own',

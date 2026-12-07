@@ -43,6 +43,8 @@ test('every permission in the vocabulary is described, and only reading every ch
 test('the approval says what each tier’s code can do, as this build enforces it', () => {
   // A worker's code runs as the person: said plainly.
   assert.match(extensionApprovalCopy('worker'), /on this machine with full access/)
+  // On the machine that it is installed on, named when its server says the name.
+  assert.match(extensionApprovalCopy('worker', [], {}, 'build-box'), /runs on build-box with full access/)
   assert.match(extensionApprovalCopy('worker'), /its own code is not limited/)
   // A ui extension's code runs in sandboxed frames: what it is allowed is all it can do.
   assert.match(extensionApprovalCopy('ui'), /runs isolated and can do only what you allow/)
