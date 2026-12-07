@@ -139,3 +139,14 @@ test('no prop takes a name that A2UI keeps for a component itself', () => {
   assert.equal(treePropName('Lane', 'laneId'), 'id')
   assert.equal(treePropName('Lane', 'id'), null)
 })
+
+test('null is written as a const, which the A2UI reader reads as null alone', () => {
+  const nulls: string[] = []
+  const walk = (value: unknown, path: string): void => {
+    if (value === null || typeof value !== 'object') return
+    if ((value as Record<string, unknown>).type === 'null') nulls.push(path)
+    for (const [key, each] of Object.entries(value)) walk(each, `${path}/${key}`)
+  }
+  walk(componentsCatalogDocument(), '')
+  assert.deepEqual(nulls, [])
+})

@@ -2374,7 +2374,7 @@
                               "type": "boolean"
                             },
                             {
-                              "type": "null"
+                              "const": null
                             },
                             {
                               "type": "object",
@@ -3004,7 +3004,7 @@
                             "type": "boolean"
                           },
                           {
-                            "type": "null"
+                            "const": null
                           }
                         ]
                       },
@@ -4628,7 +4628,7 @@
                       "maximum": 8640000000000000
                     },
                     {
-                      "type": "null"
+                      "const": null
                     }
                   ]
                 },
@@ -4650,7 +4650,7 @@
                       "maximum": 8640000000000000
                     },
                     {
-                      "type": "null"
+                      "const": null
                     }
                   ]
                 },

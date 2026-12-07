@@ -258,8 +258,27 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
 /** The functions that change only the viewer's own data and send nothing. */
 export const SURFACE_CLIENT_FUNCTIONS: ReadonlySet<string> = new Set(['set', 'toggle', 'clear'])
 
+/**
+ * A schema with each `{"type": "null"}` written as `{"const": null}`. The two
+ * say the same, but the A2UI reader's schema loader reads a `null` type as
+ * any value, so a nullable prop's own branch would also match a binding, and
+ * `oneOf` would refuse the binding as matching twice.
+ */
+function nullAsConst(schema: JsonSchema): JsonSchema {
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (value === null || typeof value !== 'object') return value
+    const entries = Object.entries(value)
+    if (entries.some(([key, each]) => key === 'type' && each === 'null'))
+      return Object.fromEntries([...entries.filter(([key]) => key !== 'type'), ['const', null]])
+    return Object.fromEntries(entries.map(([key, each]) => [key, walk(each)]))
+  }
+  return walk(schema) as JsonSchema
+}
+
 /** A prop's schema in the data form: its value given as itself, bound, or computed. */
-function dynamic(schema: JsonSchema): JsonSchema {
+function dynamic(given: JsonSchema): JsonSchema {
+  const schema = nullAsConst(given)
   const keys = Object.keys(schema)
   if (keys.length === 1 && schema.type === 'string') return dynamicString
   if (keys.length === 1 && schema.type === 'number') return dynamicNumber
@@ -381,7 +400,7 @@ export function componentsCatalogDocument(): Record<string, unknown> {
           },
         ],
       },
-      ...COMPONENT_SCHEMA_DEFS,
+      ...(nullAsConst(COMPONENT_SCHEMA_DEFS) as Record<string, JsonSchema>),
     },
   }
 }

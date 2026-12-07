@@ -582,3 +582,26 @@ test('a surface created with more components than the limit is refused', () => {
   assert.deepEqual(result, { ok: false, error: 'A surface holds at most 5000 components.' })
   assert.equal(reader.surfaceId, null)
 })
+
+test('a prop that may be null can be bound, given as null, or given as itself', () => {
+  const at = Date.UTC(2026, 11, 7, 9)
+  const { reader } = open(
+    create({ view: { draft: { due: at } } }),
+    components(
+      { id: 'root', component: 'Stack', children: ['due', 'start', 'none'] },
+      { id: 'due', component: 'DateTimeInput', label: 'Due', value: { '@path': '/view/draft/due' } },
+      {
+        id: 'start',
+        component: 'DateTimeInput',
+        label: 'Start',
+        value: { '@call': 'formatString', args: { value: '2026-12-07T09:00:00Z' } },
+      },
+      { id: 'none', component: 'DateTimeInput', label: 'None', value: null },
+    ),
+  )
+  const drawn = tree(reader)
+  assert.equal(find(drawn, 'DateTimeInput', 'due')!.props.value, at)
+  assert.equal(find(drawn, 'DateTimeInput', 'none')!.props.value, null)
+  const refused = reader.apply(components({ id: 'none', component: 'DateTimeInput', label: 'None', value: true }))
+  assert.equal(refused.ok, false, 'a value that is neither a moment nor null is still refused')
+})
