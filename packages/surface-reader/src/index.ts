@@ -8,3 +8,11 @@ export { createSurfaceReader } from './reader.js'
 export type { SurfaceReader, SurfaceReaderOptions, SurfaceView } from './reader.js'
 export { SURFACE_MESSAGE_LIMITS } from './messages.js'
 export type { SurfaceActionMessage, SurfaceApplied, SurfaceServerMessage } from './messages.js'
+export {
+  BASIC_CATALOG_ID,
+  BASIC_COMPONENT_RULES,
+  BASIC_ICONS,
+  UNMAPPED,
+  createBasicCatalogTranslator,
+  translateBasicComponent,
+} from './basic-catalog.js'
