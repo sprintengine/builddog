@@ -410,7 +410,8 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `src/server/extensions/server-modules.ts`, composed by `src/server/desktop/desktop-server.ts` and
 `src/server/studio-server.ts` (a standalone, WSL or SSH server, which keeps them in its data directory's
 `installed-extensions`). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
-`extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`.
+`extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`, and
+`src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
 `packages/extension-sdk/src/extension-manifest.ts` (the field table, tiers in `manifest-schema.ts`), the

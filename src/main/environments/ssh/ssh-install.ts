@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { createReadStream, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
@@ -99,8 +100,11 @@ export async function ensureNodeBinary(
   const archive = await ensureWslNodeArchive(pkg, deps)
   const binary = await extractTarEntry(archive, `${pkg.dirName}/bin/node`)
   await mkdir(deps.cacheDir, { recursive: true })
-  await writeFile(`${cut}.part`, binary, { mode: 0o600 })
-  await rename(`${cut}.part`, cut)
+  // A name of its own, as the archive's: two sessions that cut the binary at
+  // once each write their own file, and the rename lands one whole file.
+  const part = `${cut}.${randomBytes(4).toString('hex')}.part`
+  await writeFile(part, binary, { mode: 0o600 })
+  await rename(part, cut)
   await writeFile(marker, `${pkg.sha256}\n`)
   return { binary, digest: pkg.sha256, target }
 }

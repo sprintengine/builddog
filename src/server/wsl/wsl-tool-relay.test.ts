@@ -108,8 +108,16 @@ test("a WSL agent's call runs through the Windows side's registry as that agent'
   assert.deepEqual(withdrawn, ['browser'], 'a toolset the shell withdraws is withdrawn there too')
 })
 
-/** A relay to one WSL server, with the shell offering `shell` in the Windows registry and the gateway serving `own`. */
-async function relayed(shell: ReturnType<typeof definition>[], own: McpToolRegistration[]) {
+/**
+ * A relay to one WSL server, with the shell offering `shell` in the Windows
+ * registry, and the gateway serving `own` as its core's and `extensions` as
+ * the tools that its extensions add.
+ */
+async function relayed(
+  shell: ReturnType<typeof definition>[],
+  own: McpToolRegistration[],
+  extensions: McpToolRegistration[] = [],
+) {
   const offers: ToolsetInput[] = []
   const calls: Array<Record<string, any>> = []
   const registry = {
@@ -139,7 +147,10 @@ async function relayed(shell: ReturnType<typeof definition>[], own: McpToolRegis
   relayShellToolsets({
     onConnected: (listener) => (connected = listener),
     registry,
-    gatewayTools: () => own,
+    gateway: {
+      ownTools: () => [...own, ...extensions],
+      coreToolNames: () => new Set(own.map((tool) => tool.name)),
+    },
     connectClient: fakeConnect,
   })
   connected({
@@ -195,7 +206,7 @@ test('in process, a WSL server is offered all six of the shell’s toolsets, tho
     assert.ok(wire.includes(name), name)
 })
 
-test('the Windows side’s own families go too, but for those the WSL server serves of its own machine and remote control', async () => {
+test('the Windows side’s own families go too, but not its extensions, nor what the WSL server serves of its own machine', async () => {
   const parts = desktopToolParts()
   const review: McpToolRegistration = {
     name: 'review_list_pending',
@@ -205,34 +216,45 @@ test('the Windows side’s own families go too, but for those the WSL server ser
   }
   const { offers } = await relayed(
     [],
-    [...parts.core, ...parts.automation, ...parts.extension, ...parts.tailnet, review],
+    [...parts.core, ...parts.automation, ...parts.extension, ...parts.tailnet],
+    [review],
   )
   // Not `workspace` or `cli`: the WSL server answers those about its own
-  // machine, its workspaces and the CLIs it runs.
+  // machine, its workspaces and the CLIs it runs. Not `extension`, nor the
+  // tools that this desktop's extensions add: an extension belongs to the
+  // server that it is installed on, and the WSL server runs its own.
   assert.deepEqual(offers.map((offer) => offer.name).sort(), [
     'agent',
     'backlog',
-    'extension',
     'marketplace',
-    'review',
     'schedule',
     'terminal',
   ])
-  const extension = offers.find((offer) => offer.name === 'extension')!
-  assert.deepEqual(
-    extension.tools.map((tool) => tool.name).sort(),
-    ['list', 'status'],
-    'what runs on Windows is read from WSL; making an extension project on its disk is not offered there',
-  )
-  const reviews = offers.find((offer) => offer.name === 'review')!
-  assert.deepEqual(
-    reviews.tools.map((tool) => tool.name),
-    ['list_pending'],
-  )
-  assert.equal(reviews.reach, 'all', 'a module’s toolset reaches every agent on the server, as on Windows')
+  for (const offer of offers) assert.equal(offer.reach, 'all', `${offer.name} reaches every agent on the server`)
   const backlog = offers.find((offer) => offer.name === 'backlog')!
   assert.equal(backlog.tools.find((tool) => tool.name === 'work')?.mutates, true)
   assert.equal(backlog.tools.find((tool) => tool.name === 'list')?.mutates, false)
+})
+
+test('an extension tool named in a family that the relay offers is not offered with the core’s', async () => {
+  // Named as the core's are, so that relayedToolName would carry them: only
+  // the gateway's list of its core tools keeps them on Windows.
+  const extension = (name: string): McpToolRegistration => ({
+    name,
+    description: name,
+    inputSchema: { type: 'object' },
+    handler: async () => ({ content: [{ type: 'text', text: 'from Windows' }] }),
+  })
+  const parts = desktopToolParts()
+  const { offers } = await relayed(
+    [],
+    [...parts.core, ...parts.automation],
+    [extension('backlog.extra'), extension('marketplace.peek')],
+  )
+  const wire = offers.flatMap((offer) => offer.tools.map((tool) => `${offer.name}.${tool.name}`))
+  assert.ok(wire.includes('backlog.list'), `the core's backlog is offered; offered: ${wire.join(', ')}`)
+  assert.ok(!wire.includes('backlog.extra'), 'an extension tool in the backlog family stays on Windows')
+  assert.ok(!wire.includes('marketplace.peek'), 'an extension tool in the marketplace family stays on Windows')
 })
 
 test("a call to one of the Windows side's own tools runs its handler as the WSL agent, its paths respelled", async () => {
@@ -304,15 +326,25 @@ test('a toolset is offered with each tool name once, and offered again when its 
     inputSchema: { type: 'object' },
     handler: async () => ({ content: [{ type: 'text', text: name }] }),
   })
-  // `backlog.list` and a module's `backlog_list` cross under one name; a
-  // toolset naming a tool twice would be refused whole.
-  const { offers } = await relayed([], [own('backlog.list'), own('backlog_list'), own('backlog.read')])
+  // `backlog.read_all` and `backlog.read.all` cross under one name; a
+  // toolset naming a tool twice would be refused whole. An extension's
+  // `backlog_list` does not cross at all.
+  const { offers } = await relayed(
+    [],
+    [own('backlog.read_all'), own('backlog.read.all'), own('backlog.list')],
+    [own('backlog_list')],
+  )
   const backlog = offers.find((offer) => offer.name === 'backlog')
-  assert.deepEqual(backlog?.tools.map((tool) => tool.name).sort(), ['list', 'read'])
+  assert.deepEqual(backlog?.tools.map((tool) => tool.name).sort(), ['list', 'read_all'])
   assert.deepEqual(
-    await backlog?.tools[0].handler({}, agentCall('backlog', 'list')),
-    { content: [{ type: 'text', text: 'backlog.list' }] },
+    await backlog?.tools[0].handler({}, agentCall('backlog', 'read_all')),
+    { content: [{ type: 'text', text: 'backlog.read_all' }] },
     'the first registered wins',
+  )
+  assert.deepEqual(
+    await backlog?.tools.find((tool) => tool.name === 'list')?.handler({}, agentCall('backlog', 'list')),
+    { content: [{ type: 'text', text: 'backlog.list' }] },
+    'the core’s own tool, not the extension’s',
   )
 
   const offered: ToolsetInput[] = []
