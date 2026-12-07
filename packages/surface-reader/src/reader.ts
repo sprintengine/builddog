@@ -378,12 +378,35 @@ function addToCount(model: DataModel, count: readonly Step[] | null, delta: numb
 }
 
 /**
+ * Where a card of a board is in this data: the list that holds it, its index
+ * there, and the lane whose list that is. A card is found by its key in any
+ * lane, since a pending move, or the worker, may have put it in another.
+ */
+function findCard(
+  board: BoardRecord,
+  key: string,
+  model: DataModel,
+): { pointer: string; list: unknown[]; index: number; lane: string; record: LaneRecord } | null {
+  for (const [lane, record] of board.lanes) {
+    if (!record.list || !record.keyPath) continue
+    const pointer = locate(record.list, model)
+    const list: unknown = pointer === null ? undefined : model.get(pointer)
+    if (pointer === null || !Array.isArray(list)) continue
+    const keyPath = record.keyPath
+    const index = list.findIndex((item) => asKey(readAt(item, keyPath)) === key)
+    if (index >= 0) return { pointer, list, index, lane, record }
+  }
+  return null
+}
+
+/**
  * A Board's move (`$event` of its `onMove`) as a pending edit: the card is
- * found by its key in the list that its lane is drawn from, taken out, and put
- * at its new index in the list of the lane that it entered, and each lane's
- * count, when it is bound, follows. Null when the board's lanes or the card
- * are not drawn from data through keyed templates: such a move goes to the
- * worker and the card is drawn where the data says.
+ * found by its key in whichever lane holds it, taken out, and put at its new
+ * index in the list of the lane that it entered, and each lane's count, when
+ * it is bound, follows. It is dropped only when the card is in no lane, or the
+ * lane that it entered is gone. Null when the board's lanes or the card are
+ * not drawn from data through keyed templates: such a move goes to the worker
+ * and the card is drawn where the data says.
  */
 function boardMoveEdit(board: BoardRecord, move: unknown): PendingEdit['run'] | null {
   if (!isPlainObject(move)) return null
@@ -391,30 +414,24 @@ function boardMoveEdit(board: BoardRecord, move: unknown): PendingEdit['run'] | 
   if (typeof cardId !== 'string' || typeof toLaneId !== 'string') return null
   if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0) return null
   const card = board.cards.get(cardId)
-  const from = card ? board.lanes.get(card.lane) : undefined
   const to = board.lanes.get(toLaneId)
-  if (!card || card.key === null || !from?.list || !from.keyPath || !to?.list) return null
-  const { key, lane } = card
-  const keyPath = from.keyPath
-  const source = from.list
+  if (!card || card.key === null || !to?.list || !to.keyPath) return null
+  const key = card.key
   const target = to.list
   return (model) => {
-    const left = locate(source, model)
+    const found = findCard(board, key, model)
     const entered = locate(target, model)
-    if (left === null || entered === null) return false
-    const leftList: unknown = model.get(left)
+    if (!found || entered === null) return false
     const enteredList: unknown = model.get(entered)
-    if (!Array.isArray(leftList) || !Array.isArray(enteredList)) return false
-    const at = leftList.findIndex((item) => asKey(readAt(item, keyPath)) === key)
-    if (at < 0) return false
-    const rest = [...leftList]
-    const [item] = rest.splice(at, 1)
-    const into = left === entered ? rest : [...enteredList]
+    if (!Array.isArray(enteredList)) return false
+    const rest = [...found.list]
+    const [item] = rest.splice(found.index, 1)
+    const into = found.pointer === entered ? rest : [...enteredList]
     into.splice(Math.min(index, into.length), 0, item)
-    model.set(left, rest)
-    if (left !== entered) model.set(entered, into)
-    if (lane !== toLaneId) {
-      addToCount(model, from.count, -1)
+    model.set(found.pointer, rest)
+    if (found.pointer !== entered) model.set(entered, into)
+    if (found.lane !== toLaneId) {
+      addToCount(model, found.record.count, -1)
       addToCount(model, to.count, 1)
     }
     return true

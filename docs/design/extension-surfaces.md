@@ -457,9 +457,11 @@ How the reader keeps it (`reader.ts`):
   data. What is drawn is the first layer with the pending edits replayed over
   it, in order.
 - A pending edit names what it changes by keys, not by positions: a board's
-  move finds its card by the template's key, in the list that its lane is
-  drawn from, which is itself found by its lane's key. So it replays correctly
-  over an update that reordered the lists.
+  move finds its card by the template's key in whichever lane of the board
+  holds it, and each lane's list is found by the lane's key. So it replays
+  correctly over an update that reordered the lists, over an earlier move of
+  the same card that the worker refused, and over the worker moving the card
+  elsewhere before it saw this move.
 - The worker's updates are written to the first layer, never to what is
   drawn, and what is drawn is made again from it. Where a move waits, a path
   of the worker's can hold another item in what is drawn, so an update written
@@ -473,8 +475,8 @@ How the reader keeps it (`reader.ts`):
   there is at most one `createSurface` or `updateComponents`, and an update of
   the whole model gives it as an object. An envelope that breaks one of these
   is refused with a sentence.
-- An edit whose target has gone (the card was removed, the lane was removed)
-  is dropped while it is replayed, without an error. One that throws is
+- An edit whose target has gone (the card is in no lane, or the lane that it
+  entered was removed) is dropped while it is replayed, without an error. One that throws is
   dropped too.
 - There is no timer. An edit lives until the worker answers it, the surface is
   deleted, or a fresh snapshot arrives.

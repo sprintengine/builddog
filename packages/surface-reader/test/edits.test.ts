@@ -436,3 +436,67 @@ test('the worker’s update goes to its own copy first, so a path that holds ano
   viewer.settle()
   assert.deepEqual(reader.read('/lanes/0/cards'), worker.read('/lanes/0/cards'))
 })
+
+/** A worker's move that finds the card in whichever lane holds it, and refuses a move into the lane `closed`. */
+function moveAnywhere(closed: string) {
+  return (action: SurfaceActionMessage['action'], model: FakeModel): string | void => {
+    const move = action.context.$event as { cardId: string; toLaneId: string; index: number }
+    if (move.toLaneId === closed) return `The lane ${closed} takes no cards now.`
+    const all = model.read('/lanes') as ReturnType<typeof lanes>
+    const from = all.findIndex((lane) => lane.cards.some((each) => each.id === move.cardId))
+    const to = all.findIndex((lane) => lane.id === move.toLaneId)
+    if (from < 0 || to < 0) return 'That card is gone.'
+    const card = all[from]!.cards.find((each) => each.id === move.cardId)!
+    all[from]!.cards = all[from]!.cards.filter((each) => each.id !== move.cardId)
+    all[to]!.cards.splice(move.index, 0, card)
+    model.write('/lanes', all)
+  }
+}
+
+const threeLanes = () => [
+  ...lanes(),
+  { id: 'done', title: 'Done', total: 0, cards: [] as { id: string; title: string }[] },
+]
+
+test('a card moved twice, with the first move refused, stays where the second move put it', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: BOARD,
+    data: { lanes: threeLanes() },
+    onAction: moveAnywhere('doing'),
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  move(reader, 'a', 'done', 0)
+  viewer.deliverUp(1)
+  viewer.deliverDown()
+  assert.deepEqual(viewer.refusals, ['The lane doing takes no cards now.'])
+  assert.deepEqual(reader.pendingEdits, [2])
+  assert.deepEqual(drawn(reader).done!.cards, ['a'], 'the second move is found from the lane that the card is in')
+  viewer.settle()
+  assert.deepEqual(drawn(reader).done!.cards, ['a'])
+  assert.deepEqual(drawn(reader).todo!.cards, ['b'])
+})
+
+test('a card that the worker moves elsewhere while this viewer’s move waits is still moved by it', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: BOARD,
+    data: { lanes: threeLanes() },
+    onAction: moveAnywhere('none'),
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  // Another viewer moved the card to Done before the worker saw this move.
+  const all = worker.read('/lanes') as ReturnType<typeof threeLanes>
+  all[2]!.cards = [all[0]!.cards.shift()!]
+  worker.update('/lanes', all)
+  viewer.deliverDown()
+  assert.deepEqual(reader.pendingEdits, [1])
+  assert.deepEqual(drawn(reader).doing!.cards, ['a', 'c'])
+  assert.deepEqual(drawn(reader).done!.cards, [])
+  viewer.settle()
+  assert.deepEqual(drawn(reader).doing!.cards, ['a', 'c'])
+})
