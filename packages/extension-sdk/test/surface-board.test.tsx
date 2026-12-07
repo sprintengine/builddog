@@ -1,13 +1,8 @@
 /** @jsxImportSource ../src/surfaces */
 // The proof of the worker's API: a board with two lanes of cards, a drawer
-// bound to the viewer's own data, a menu on each card, a dialog whose confirm
-// is an action, and a form, written in the API alone and driven through the
-// headless viewer, which runs BuildDog's own surface reader.
-//
-// Until Lane and BoardCard have the names of their identities (the catalogue's
-// `id` is also the A2UI component id, so a Lane draws as a placeholder), the
-// same tasks are listed beside the board, with the same menu, and the tests
-// read and press them there. The board's own lanes wait for those names.
+// that shows the chosen card live, a menu on each card, a dialog whose
+// confirm is an action, and a form, written in the API alone and driven
+// through the headless viewer, which runs BuildDog's own surface reader.
 
 import assert from 'node:assert/strict'
 
@@ -24,47 +19,23 @@ import {
   Dialog,
   Drawer,
   each,
+  Heading,
   Input,
   Lane,
-  List,
-  ListItem,
   Menu,
   MenuItem,
   Row,
-  set,
   Stack,
   Text,
-  type SurfaceUp,
 } from '../src/surfaces/index.js'
-import { createFakeMainHost, openSurface, type OpenedSurface } from '../src/testing.js'
+import { createFakeMainHost, openSurface, type OpenedSurface, type PanelTreeNode } from '../src/testing.js'
 import type { HeadlessSurfaceReaderModule } from '../src/testing-surfaces.js'
 
 type Card = { key: string; title: string; notes: string }
-type BoardModel = {
-  lanes: Array<{ key: string; title: string; cards: Card[] }>
-  /** Every task, with its lane's title: the list beside the board. */
-  all: Array<{ key: string; title: string; lane: string }>
-}
+type BoardModel = { lanes: Array<{ key: string; title: string; cards: Card[] }> }
 
-/** The model with its list worked out again from its lanes. */
-function withAll(model: Omit<BoardModel, 'all'>): BoardModel {
-  return {
-    ...model,
-    all: model.lanes.flatMap((lane) =>
-      lane.cards.map((card) => ({ key: card.key, title: card.title, lane: lane.title })),
-    ),
-  }
-}
-
-const cardMenu = (
-  <Menu label="Actions for this task">
-    <MenuItem
-      label="Delete"
-      tone="danger"
-      onSelect={action('task.askDelete', { context: { key: bind('key'), title: bind('title') } })}
-    />
-  </Menu>
-)
+/** Whether this card is the one that the viewer chose: the drawer shows only it. */
+const chosen = call('equals', { a: bind('key'), b: bind('/view/selected') })
 
 const layout = (
   <Stack gap="md">
@@ -72,37 +43,49 @@ const layout = (
       {each(
         '/lanes',
         'key',
-        <Lane title={bind('title')} emptyText="Nothing here">
+        <Lane laneId={bind('key')} title={bind('title')} emptyText="Nothing here">
           {each(
             'cards',
             'key',
-            <BoardCard title={bind('title')} draggable onPress={action('task.open', { context: { key: bind('key') } })}>
-              {cardMenu}
+            <BoardCard
+              cardId={bind('key')}
+              title={bind('title')}
+              selected={chosen}
+              draggable
+              onPress={action('task.open', { context: { key: bind('key') } })}
+            >
+              <Menu label="Actions for this task">
+                <MenuItem
+                  label="Delete"
+                  tone="danger"
+                  onSelect={action('task.askDelete', { context: { key: bind('key'), title: bind('title') } })}
+                />
+              </Menu>
             </BoardCard>,
           )}
         </Lane>,
       )}
     </Board>
-    <List label="All tasks">
+    {/* The drawer reads the shared model, so another viewer's change shows in it at once. */}
+    <Drawer title="Task" open={bind('/view/drawer')}>
       {each(
-        '/all',
+        '/lanes',
         'key',
-        <ListItem
-          title={bind('title')}
-          description={bind('lane')}
-          onPress={action('task.open', { context: { key: bind('key') } })}
-        >
-          {cardMenu}
-        </ListItem>,
+        <Stack>
+          {each(
+            'cards',
+            'key',
+            <Stack visible={chosen}>
+              <Heading>{bind('title')}</Heading>
+              <Text>{bind('notes')}</Text>
+            </Stack>,
+          )}
+        </Stack>,
       )}
-    </List>
-    <Drawer title={bind('/view/task/title')} open={bind('/view/drawer')} onClose={set('/view/drawer', false)}>
-      <Text>{bind('/view/task/notes')}</Text>
     </Drawer>
     <Dialog
       title="Delete this task?"
       open={bind('/view/confirm')}
-      onClose={set('/view/confirm', false)}
       confirmLabel="Delete"
       confirmTone="danger"
       onConfirm={action('task.delete', { context: { key: bind('/view/deleting/key') } })}
@@ -128,76 +111,67 @@ function findCard(model: BoardModel, key: string): { lane: BoardModel['lanes'][n
   return null
 }
 
-/** The board panel as a worker defines it, and the worker's activate. */
+/** The board panel as a worker defines it. */
 function boardPanel() {
   let made = 0
   return definePanel<BoardModel>({
     id: 'board',
     layout,
-    load: () =>
-      withAll({
-        lanes: [
-          {
-            key: 'todo',
-            title: 'To do',
-            cards: [
-              { key: 't1', title: 'Write the guide', notes: 'Start with the template.' },
-              { key: 't2', title: 'Blocked on review', notes: 'Waiting for a reviewer.' },
-            ],
-          },
-          { key: 'done', title: 'Done', cards: [] },
-        ],
-      }),
-    // Every path that a required prop is bound to starts with a value that it takes, even while its overlay is closed: a Drawer without a title is not drawn.
-    view: () => ({
-      drawer: false,
-      confirm: false,
-      draft: '',
-      task: { title: 'Task', notes: '' },
-      deleting: { key: '', title: '' },
+    load: () => ({
+      lanes: [
+        {
+          key: 'todo',
+          title: 'To do',
+          cards: [
+            { key: 't1', title: 'Write the guide', notes: 'Start with the template.' },
+            { key: 't2', title: 'Blocked on review', notes: 'Waiting for a reviewer.' },
+          ],
+        },
+        { key: 'done', title: 'Done', cards: [] },
+      ],
     }),
+    view: () => ({ drawer: false, selected: '', confirm: false, draft: '', deleting: { key: '', title: '' } }),
     actions: {
-      'task.open': ({ context, model, view }) => {
-        const found = findCard(model.read() as BoardModel, context.key as string)
-        if (!found) return
-        const card = found.lane.cards[found.index]!
-        view.set('/view/task', { title: card.title, notes: card.notes })
+      // The worker opens the drawer in answer to the press.
+      'task.open': ({ context, view }) => {
+        view.set('/view/selected', context.key as string)
         view.set('/view/drawer', true)
       },
       'task.askDelete': ({ context, view }) => {
         view.set('/view/deleting', { key: context.key as string, title: context.title as string })
         view.set('/view/confirm', true)
       },
-      'task.delete': ({ context, model, view }) => {
+      'task.delete': ({ context, model, view, edit }) => {
+        if (!findCard(model.read() as BoardModel, context.key as string)) return edit.refuse('That task is gone.')
         model.update((draft) => {
-          const found = findCard(draft, context.key as string)
-          if (found) found.lane.cards.splice(found.index, 1)
-          return withAll(draft)
+          const found = findCard(draft, context.key as string)!
+          found.lane.cards.splice(found.index, 1)
         })
         view.set('/view/confirm', false)
-        view.set('/view/deleting', { key: '', title: '' })
       },
-      'task.add': ({ context, model, view }) => {
+      'task.add': ({ context, model, view, edit }) => {
         const title = String(context.title ?? '').trim()
-        if (!title) return
+        if (!title) return edit.refuse('A task needs a title.')
         model.update((draft) => {
           draft.lanes[0]!.cards.push({ key: `n${(made += 1)}`, title, notes: '' })
-          return withAll(draft)
         })
         view.set('/view/draft', '')
       },
       'task.move': ({ context, model, edit }) => {
-        const move = context.$event as { cardId: string; toLaneId: string; index: number }
-        const board = model.read() as BoardModel
-        const found = findCard(board, move.cardId)
-        if (!found) return edit?.refuse('That task is gone.')
+        // The card goes in front of the card that it was dropped before, or at the end of the lane: `index` is
+        // where it was drawn, which differs from its place in the data when cards are hidden.
+        const move = context.$event as { cardId: string; toLaneId: string; beforeCardId: string | null }
+        const found = findCard(model.read() as BoardModel, move.cardId)
+        if (!found || !model.read().lanes.some((lane) => lane.key === move.toLaneId))
+          return edit.refuse('That task or its lane is gone.')
         if (move.toLaneId === 'done' && found.lane.cards[found.index]!.title.startsWith('Blocked'))
-          return edit?.refuse('A blocked task cannot be done yet.')
+          return edit.refuse('A blocked task cannot be done yet.')
         model.update((draft) => {
           const from = findCard(draft, move.cardId)!
           const [card] = from.lane.cards.splice(from.index, 1)
-          draft.lanes.find((lane) => lane.key === move.toLaneId)!.cards.splice(move.index, 0, card!)
-          return withAll(draft)
+          const cards = draft.lanes.find((lane) => lane.key === move.toLaneId)!.cards
+          const before = cards.findIndex((each) => each.key === move.beforeCardId)
+          cards.splice(before < 0 ? cards.length : before, 0, card!)
         })
       },
     },
@@ -217,12 +191,38 @@ async function setUp() {
   return { fake, panel }
 }
 
-/** The tasks that each lane holds, as the list beside the board draws them, in order. */
-function laneTitles(view: OpenedSurface): Record<string, string[]> {
-  const out: Record<string, string[]> = { 'To do': [], Done: [] }
-  for (const item of view.findAll({ type: 'ListItem' }))
-    (out[String(item.props.description)] ??= []).push(String(item.props.title))
+/** The first node of a type in the drawn tree. */
+function first(node: PanelTreeNode | string | null, type: string): PanelTreeNode | null {
+  if (node === null || typeof node === 'string') return null
+  if (node.type === type) return node
+  for (const child of node.children) {
+    const found = first(child, type)
+    if (found) return found
+  }
+  return null
+}
+
+/** The cards that each lane draws, by the lane's title, in order. */
+function lanes(view: OpenedSurface): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const lane of first(view.tree(), 'Board')?.children ?? [])
+    if (typeof lane === 'object' && lane.type === 'Lane')
+      out[String(lane.props.title)] = lane.children
+        .filter((card): card is PanelTreeNode => typeof card === 'object' && card.type === 'BoardCard')
+        .map((card) => String(card.props.title))
   return out
+}
+
+/** The texts that the drawer shows. */
+function drawerTexts(view: OpenedSurface): string[] {
+  const texts: string[] = []
+  const walk = (node: PanelTreeNode | string) => {
+    if (typeof node === 'string') texts.push(node)
+    else node.children.forEach(walk)
+  }
+  const drawer = first(view.tree(), 'Drawer')
+  if (drawer) walk(drawer)
+  return texts
 }
 
 test('the kit takes the reader that BuildDog ships', async () => {
@@ -231,45 +231,50 @@ test('the kit takes the reader that BuildDog ships', async () => {
   assert.equal(typeof real.createSurfaceReader, 'function')
 })
 
-test('a viewer draws the panel and its tasks', async () => {
+test('the board draws its two lanes and their cards', async () => {
   const { fake } = await setUp()
   const view = await openSurface(fake)
   assert.deepEqual(view.errors, [])
-  // Only the lanes wait, for the identity names of Lane and BoardCard.
-  assert.deepEqual(view.warnings, ['Lane: missing required id; showing a placeholder'])
-  assert.deepEqual(laneTitles(view), { 'To do': ['Write the guide', 'Blocked on review'], Done: [] })
+  assert.deepEqual(view.warnings, [])
+  assert.deepEqual(lanes(view), { 'To do': ['Write the guide', 'Blocked on review'], Done: [] })
+  assert.deepEqual(
+    view.findAll({ type: 'Lane' }).map((lane) => lane.props.id),
+    ['todo', 'done'],
+  )
   assert.equal(view.find({ type: 'Board' })?.props.label, 'Tasks')
   assert.equal(view.read('/view/drawer'), false)
   await view.close()
 })
 
-test('a card opens the drawer for this viewer, and the drawer closes locally', async () => {
-  const { fake } = await setUp()
+test('a card opens the drawer, which shows that card live, and the drawer closes locally', async () => {
+  const { fake, panel } = await setUp()
   const view = await openSurface(fake)
-  await view.press({ type: 'ListItem', label: 'Write the guide' })
+  await view.press({ type: 'BoardCard', label: 'Write the guide' })
   assert.deepEqual(view.errors, [])
-  const drawer = view.find({ type: 'Drawer' })!
-  assert.equal(drawer.props.open, true)
-  assert.equal(drawer.props.title, 'Write the guide')
-  assert.equal(view.find({ type: 'Text', text: 'Start with the template.' })?.text, 'Start with the template.')
+  assert.equal(view.find({ type: 'Drawer' })?.props.open, true)
+  assert.deepEqual(drawerTexts(view), ['Write the guide', 'Start with the template.'])
+  assert.equal(view.find({ type: 'BoardCard', label: 'Write the guide' })?.props.selected, true)
+  // Someone else changes the task: the open drawer shows it, with nothing written to this viewer's view.
+  panel.model('ws-app').write('/lanes/0/cards/0/notes', 'Start with the board.')
+  await view.settled()
+  assert.deepEqual(drawerTexts(view), ['Write the guide', 'Start with the board.'])
   const before = view.sent.length
   await view.dismiss({ type: 'Drawer' })
-  // Closing runs `set` in the viewer: nothing goes to the worker.
+  // Closing writes the viewer's own data: nothing goes to the worker.
   assert.equal(view.sent.length, before)
   assert.equal(view.read('/view/drawer'), false)
-  assert.equal(view.find({ type: 'Text', text: 'Start with the template.' }), null)
   await view.close()
 })
 
 test("a card's menu asks in a dialog, and the dialog's confirm is the worker's action", async () => {
   const { fake, panel } = await setUp()
   const view = await openSurface(fake)
-  await view.choose({ type: 'ListItem', label: 'Write the guide' }, 'Delete')
+  await view.choose({ type: 'BoardCard', label: 'Write the guide' }, 'Delete')
   assert.equal(view.find({ type: 'Dialog' })?.props.open, true)
   assert.equal(view.find({ type: 'Text', text: 'Write the guide' })?.text, 'Write the guide')
   await view.confirm({ type: 'Dialog' })
   assert.deepEqual(view.errors, [])
-  assert.deepEqual(laneTitles(view)['To do'], ['Blocked on review'])
+  assert.deepEqual(lanes(view)['To do'], ['Blocked on review'])
   assert.equal(view.find({ type: 'Dialog' })?.props.open, false)
   assert.equal(panel.model('ws-app').read('/lanes/0/cards/0/title'), 'Blocked on review')
   await view.close()
@@ -286,15 +291,15 @@ test('the form adds a card, which every viewer sees, and each keeps its own draw
   assert.equal(two.read('/view/draft'), '', "the other viewer's draft is its own")
   await one.press({ role: 'button', text: 'Add' })
   await two.settled()
-  assert.deepEqual(laneTitles(one)['To do'], ['Write the guide', 'Blocked on review', 'Ship it'])
-  assert.deepEqual(laneTitles(two)['To do'], ['Write the guide', 'Blocked on review', 'Ship it'])
+  assert.deepEqual(lanes(one)['To do'], ['Write the guide', 'Blocked on review', 'Ship it'])
+  assert.deepEqual(lanes(two)['To do'], ['Write the guide', 'Blocked on review', 'Ship it'])
   assert.equal(one.valueOf({ type: 'Input' }), '')
 
-  await one.press({ type: 'ListItem', label: 'Write the guide' })
-  await two.press({ type: 'ListItem', label: 'Ship it' })
+  await one.press({ type: 'BoardCard', label: 'Write the guide' })
+  await two.press({ type: 'BoardCard', label: 'Ship it' })
   await one.settled()
-  assert.equal(one.find({ type: 'Drawer' })?.props.title, 'Write the guide')
-  assert.equal(two.find({ type: 'Drawer' })?.props.title, 'Ship it')
+  assert.deepEqual(drawerTexts(one)[0], 'Write the guide')
+  assert.deepEqual(drawerTexts(two)[0], 'Ship it')
   await two.dismiss({ type: 'Drawer' })
   await one.settled()
   assert.equal(one.find({ type: 'Drawer' })?.props.open, true)
@@ -303,44 +308,59 @@ test('the form adds a card, which every viewer sees, and each keeps its own draw
   await two.close()
 })
 
-/** A move as the reader will send it, numbered, straight through the seam. */
-function moveUp(view: OpenedSurface, edit: number, cardId: string, toLaneId: string, index: number): SurfaceUp {
-  return {
-    surface: view.surfaceId,
-    edit,
-    revision: view.revision,
-    message: {
-      version: '1.0',
-      action: {
-        name: 'task.move',
-        surfaceId: view.surfaceId,
-        sourceComponentId: 'root_0',
-        timestamp: '2026-12-07T00:00:00.000Z',
-        context: { $event: { cardId, fromLaneId: 'todo', toLaneId, index } },
-      },
-    },
-  }
-}
+test('a refused action shows its sentence, even one that changed nothing locally', async () => {
+  const { fake } = await setUp()
+  const view = await openSurface(fake)
+  await view.press({ role: 'button', text: 'Add' })
+  assert.deepEqual(
+    view.refusals.map((each) => each.sentence),
+    ['A task needs a title.'],
+  )
+  await view.close()
+})
 
-test('a numbered move is applied for every viewer, and a refused one is answered with its sentence', async () => {
+test('move() drags a card between lanes, and every viewer sees it', async () => {
   const { fake, panel } = await setUp()
   const one = await openSurface(fake, { viewerId: 'one' })
   const two = await openSurface(fake, { viewerId: 'two' })
-  await panel.server.receive('one', moveUp(one, 1, 't1', 'done', 0))
-  await one.settled()
+  await one.move({ type: 'BoardCard', label: 'Write the guide' }, { toLaneId: 'done', index: 0 })
   await two.settled()
-  assert.equal(one.appliedEdit, 1)
-  assert.deepEqual(one.refusals, [])
-  assert.deepEqual(laneTitles(one), { 'To do': ['Blocked on review'], Done: ['Write the guide'] })
-  assert.deepEqual(laneTitles(two), { 'To do': ['Blocked on review'], Done: ['Write the guide'] })
-  assert.equal(two.appliedEdit, 0, "the other viewer's edits are its own")
-
-  await panel.server.receive('one', moveUp(one, 2, 't2', 'done', 1))
-  await one.settled()
-  assert.deepEqual(one.refusals, [{ edit: 2, sentence: 'A blocked task cannot be done yet.' }])
-  assert.deepEqual(laneTitles(one), { 'To do': ['Blocked on review'], Done: ['Write the guide'] })
+  assert.deepEqual(one.errors, [])
+  assert.deepEqual(lanes(one), { 'To do': ['Blocked on review'], Done: ['Write the guide'] })
+  assert.deepEqual(lanes(two), { 'To do': ['Blocked on review'], Done: ['Write the guide'] })
+  assert.deepEqual(one.pendingEdits, [])
+  assert.equal(panel.model('ws-app').read('/lanes/1/cards/0/key'), 't1')
   await one.close()
   await two.close()
+})
+
+test('a move is drawn before the worker answers it', async () => {
+  const { fake } = await setUp()
+  const view = await openSurface(fake)
+  // A slow connection: what the worker sends waits.
+  view.hold()
+  await view.move({ type: 'BoardCard', label: 'Write the guide' }, { toLaneId: 'done', index: 0 })
+  assert.deepEqual(lanes(view), { 'To do': ['Blocked on review'], Done: ['Write the guide'] })
+  assert.equal(view.pendingEdits.length, 1)
+  await view.release()
+  assert.deepEqual(lanes(view), { 'To do': ['Blocked on review'], Done: ['Write the guide'] })
+  assert.deepEqual(view.pendingEdits, [])
+  await view.close()
+})
+
+test('a refused move goes back where it was, and the viewer has the sentence', async () => {
+  const { fake } = await setUp()
+  const view = await openSurface(fake)
+  view.hold()
+  await view.move({ type: 'BoardCard', label: 'Blocked on review' }, { toLaneId: 'done', index: 0 })
+  assert.deepEqual(lanes(view), { 'To do': ['Write the guide'], Done: ['Blocked on review'] })
+  await view.release()
+  assert.deepEqual(lanes(view), { 'To do': ['Write the guide', 'Blocked on review'], Done: [] })
+  assert.deepEqual(
+    view.refusals.map((each) => each.sentence),
+    ['A blocked task cannot be done yet.'],
+  )
+  await view.close()
 })
 
 test('a viewer that is behind is drawn from what it has, and catches up in order', async () => {
@@ -349,12 +369,11 @@ test('a viewer that is behind is drawn from what it has, and catches up in order
   one.hold()
   panel.model('ws-app').update((draft) => {
     draft.lanes[1]!.cards.push({ key: 'x', title: 'Late', notes: '' })
-    return withAll(draft)
   })
   await panel.settled()
-  assert.deepEqual(laneTitles(one).Done, [], 'nothing new is drawn while the connection holds it')
+  assert.deepEqual(lanes(one).Done, [], 'nothing new is drawn while the connection holds it')
   await one.release()
-  assert.deepEqual(laneTitles(one).Done, ['Late'])
+  assert.deepEqual(lanes(one).Done, ['Late'])
   await one.close()
 })
 
@@ -372,10 +391,3 @@ test('a panel opened with an argument starts its view from it, and opening it ag
   assert.equal(view.find({ type: 'Text' })?.text, 't2')
   await view.close()
 })
-
-// The reader's numbered edits and the board's local move are another piece of
-// work (the design contract, sections 7 and 8). These wait for them.
-test.todo('a move is drawn before the worker answers it (the reader applies a numbered edit at once)')
-test.todo('a refused move goes back where it was, and the viewer shows the sentence')
-test.todo('the board draws its two lanes and their cards (needs the identity names of Lane and BoardCard)')
-test.todo('move() drags a card between lanes in the headless viewer (needs the identity names of Lane and BoardCard)')
