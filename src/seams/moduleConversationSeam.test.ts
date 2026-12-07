@@ -164,6 +164,7 @@ test('moduleConversationSeam', async () => {
       paths: createNodeStudioPaths({ dataDir: join(root, 'user-data'), packaged: false }),
       secrets: createSecretCipherStandIn({ value: false }),
     },
+    moduleRoot: () => join(root, 'extensions'),
   })
   const load = loadMainModules({
     // What acme's extension.json declares: the only tool its worker may serve.

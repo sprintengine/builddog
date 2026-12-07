@@ -372,7 +372,7 @@ test('review says the code runs with full access, and approves the fingerprint i
   await click(button('Review Insights'))
   const dialog = modal()!
   expect(dialog.textContent).toContain('Approve Insights?')
-  expect(dialog.textContent).toContain('on this machine with full access')
+  expect(dialog.textContent).toContain('on this computer with full access')
   expect(dialog.textContent).toContain('its own code is not limited')
   expect(dialog.textContent).toContain('Needs care')
   expect(dialog.textContent).toContain('Runs chats with your agents')

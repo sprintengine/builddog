@@ -74,7 +74,7 @@ function sqlite(): typeof import('node:sqlite') {
     process.emitWarning = emitWarning
   }
   if (!driver)
-    throw new Error(`This Node (${process.versions.node}) has no node:sqlite; BuildDog needs Node 22.13 or later.`)
+    throw new Error(`This Node (${process.versions.node}) has no node:sqlite; BuildDog needs Node 22.15 or later.`)
   return driver
 }
 

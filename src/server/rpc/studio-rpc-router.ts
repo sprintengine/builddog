@@ -49,7 +49,7 @@ import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
 import { ceilingAllowsUnaskedTools, clampPresetToCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
 import { createStudioUploads, type StudioUploads } from './studio-uploads'
-import { BROWSER_NO_TERMINALS, refusedOutsideWindow, refusedToBrowser, WINDOW_ONLY } from './studio-browser-reach'
+import { browserRefusal, refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import { boundConversationPage } from '../conversation-stream-shaping'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFiles } from './studio-files'
@@ -2667,8 +2667,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // as the connection refuses it before it ever reaches this router.
       if (!decision.ok && decision.reason === 'unknown_method')
         return refuse('unknown_method', `No method "${method}".`)
-      if (decision.ok && refusedToBrowser(spec, context.browser))
-        answer = refuse('owner_required', BROWSER_NO_TERMINALS)
+      const refusedBrowser = decision.ok ? browserRefusal(spec, context.browser) : null
+      if (refusedBrowser) answer = refuse('owner_required', refusedBrowser)
       // The shell's own: an owner's other clients are refused too.
       else if (decision.ok && spec.shell && context.shell !== true) answer = refuse('owner_required', SHELL_ONLY)
       // Studio's own desktop windows': an owner's web tab and app are refused too.

@@ -434,6 +434,13 @@ export type ModuleManifestIssue = { path: string; message: string }
  * name the folder rather than its place.
  */
 export type ThirdPartyModuleListResult = {
+  /**
+   * The machine that these extensions are installed on, by its name: where
+   * their workers run, where their approvals are kept, and what a question
+   * that asks the person to approve one names. Empty when the machine does not
+   * say its name.
+   */
+  machine: string
   modules: ThirdPartyModuleView[]
   rejected: Array<{ path: string; issues: ModuleManifestIssue[] }>
 }

@@ -4306,7 +4306,7 @@ export const en = {
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
       letItTakeOver: 'Let it take over BuildDog’s actions',
       hooks: 'Hooks',
-      hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
+      hooksInstalledMachineOnly: 'Applies only to chats on the machine that it is installed on',
       forAgents: 'For your agents and chats',
       access: 'Access',
       needsCare: 'Needs care',
@@ -4947,7 +4947,10 @@ export const en = {
       editorOpens: (editor: unknown, files: unknown) => `${editor}: ${files}`,
       hooks: 'Hooks into what your agents and BuildDog do',
       hooksFailClosed: 'If it fails or is slow, it refuses rather than lets the action through',
-      hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
+      hooksThisMachineOnly: (machine: string) =>
+        machine
+          ? `Applies only to chats on ${machine}`
+          : 'Applies only to chats on this computer, not to chats on your other machines',
       takesOver: 'Takes over',
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
       takesOverFallsBack: 'If it fails or is slow, BuildDog runs its own',
@@ -5445,6 +5448,17 @@ export const en = {
     conversationChatTools: {
       agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
         `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
+    },
+    // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.
+    // src/server/studio-server.ts: why a server that shares the desktop's data directory runs no extensions.
+    extensions: {
+      // src/server/extensions/workers/worker-manager.ts: why a worker is refused on a Node without the module hooks.
+      nodeTooOld: (version: string) =>
+        `Extensions need Node 22.15 or later, and this BuildDog server runs on Node ${version}. Start the server with a newer Node.`,
+      sharedDataDir:
+        'This server shares the desktop app’s data directory, so it runs no extensions: the ones kept there are the desktop’s, and they run in the desktop app.',
+      noWindowToReport:
+        'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed in Settings, Extensions.',
     },
   },
   studioServer: {

@@ -12,6 +12,7 @@ import type { StudioExtensionInstallSource } from '../../../../../packages/studi
 import { addThirdPartyModuleFromFolder } from './addThirdPartyModuleFromFolder'
 import { forgetExtensionReplacementSwitch } from '../../modules/extension-replacements'
 import { extensionsApi, windowHasStudio } from '../../studio/extensions'
+import { windowStudioIsAnotherMachine } from '../../studio/windowStudioClient'
 import { copy } from '../../../../shared/copy'
 
 // Settings → Extensions, the third-party half. It lists what is installed,
@@ -27,6 +28,12 @@ export type InstallOutcome = { ok: true } | { ok: false; message: string; folder
 
 export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled: boolean) => void) {
   const [modules, setModules] = useState<ThirdPartyModuleView[]>([])
+  // The machine that they are installed on, which a question that asks to
+  // approve one names. Empty for the window's own server, which the question
+  // calls this computer, as the app never names the machine that it runs on
+  // (machine-identity.ts). A tab on another machine's server takes the name
+  // that the server gives itself.
+  const [machine, setMachine] = useState('')
   const [rejected, setRejected] = useState<Array<{ path: string; issues: ModuleManifestIssue[] }>>([])
   const [loaded, setLoaded] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -56,6 +63,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
     }
     try {
       const result = await extensionsApi.listThirdPartyModules()
+      setMachine(windowStudioIsAnotherMachine() ? result.machine : '')
       setModules(result.modules)
       setRejected(result.rejected)
     } catch (error) {
@@ -310,6 +318,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
   }, [])
 
   return {
+    machine,
     modules,
     rejected,
     loaded,

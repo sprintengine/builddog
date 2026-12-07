@@ -13,10 +13,11 @@
 // watcher) went on writing after its suite finished. Each such file is named,
 // and the run fails, because only this run's own folder is counted and a
 // parallel run on the same machine cannot trip it.
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { RUN_TEMP_ENV, TEMP_FOLDER_LOG, TEMP_REMOVAL } from './temp-folders'
 
 // A POSIX socket's path holds about a hundred bytes, and suites listen on
@@ -31,7 +32,21 @@ function tempBase(): string {
   return process.platform !== 'win32' && base.length > LONGEST_TEMP_BASE ? '/tmp' : base
 }
 
+// The extension SDK that a server lends its workers, built once before any
+// worker starts. Suites build the server bundle in parallel, and that build
+// builds the SDK when this checkout has not: two such builds at once wrote
+// one dist folder together, and one of them could start from a half-written
+// folder. Building it here first leaves the bundle builds nothing to do.
+function buildExtensionSdk(): void {
+  const root = resolve(__dirname, '..')
+  const sdk = join(root, 'packages', 'extension-sdk')
+  if (existsSync(join(sdk, 'dist', 'index.js'))) return
+  const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
+  execFileSync(process.execPath, [tsc, '-p', join(sdk, 'tsconfig.json')], { cwd: root, stdio: 'inherit' })
+}
+
 export default function setup(): () => Promise<void> {
+  buildExtensionSdk()
   const root = mkdtempSync(join(tempBase(), 'se-'))
   process.env[RUN_TEMP_ENV] = root
   // What a worker writes outside every test file (before its first one) lands

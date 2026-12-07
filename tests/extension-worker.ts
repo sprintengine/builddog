@@ -20,7 +20,7 @@ export function workerEntryForTests(): string {
     bundle: true,
     platform: 'node',
     format: 'cjs',
-    target: 'node22.12',
+    target: 'node22.15',
     logLevel: 'error',
   })
   built = outfile

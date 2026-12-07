@@ -192,7 +192,10 @@ test('a bundle copied away from its node_modules says so at start, not at the fi
   const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)))
   const { fatal } = JSON.parse((await lines.next()).value as string) as { fatal?: { code: number; message: string } }
   assert.equal(fatal?.code, 70)
-  assert.match(fatal!.message, /@anthropic-ai\/claude-agent-sdk and @agentclientprotocol\/sdk cannot be found/)
+  assert.match(
+    fatal!.message,
+    /@anthropic-ai\/claude-agent-sdk, @agentclientprotocol\/sdk, es-module-lexer and sucrase cannot be found/,
+  )
   assert.equal(await exited, 70)
   assert.equal(existsSync(join(away, 'data', 'run', 'studio.lock')), false, 'nothing is taken before the check')
 })
@@ -340,7 +343,7 @@ test('a server started with a bootstrap envelope on stdin says ready, answers pi
     legs.push(frame.leg)
     if (frame.done === frame.total) break
   }
-  assert.deepEqual(legs, ['studio-rpc', 'gateway', 'core'])
+  assert.deepEqual(legs, ['modules (begin)', 'studio-rpc', 'gateway', 'modules', 'core'])
   assert.equal(await exited, 0, stderr)
   assert.equal(existsSync(join(dataDir, 'run', 'studio.lock')), false, 'the run lock is let go')
 })

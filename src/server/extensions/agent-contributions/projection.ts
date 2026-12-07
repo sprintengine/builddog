@@ -58,6 +58,7 @@ import {
 } from '../../../main/modules/module-signature'
 import { extensionSkillName, projectedSkillText } from './skill-frontmatter'
 import { writeFileAtomic } from '../../platform/atomic-file'
+import { installedStudioPlatform } from '../../platform/platform'
 
 /** Under the data folder: every extension's projection, and the state naming the current ones. */
 export const AGENT_CONTRIBUTIONS_DIR = 'extension-agent-contributions'
@@ -435,6 +436,10 @@ export function readAgentContributions(dataDir: string): AgentContributionState 
 
 /** Every projected extension, in install-key order. */
 export function projectedExtensions(dataDir: string): ProjectedExtension[] {
+  // A process that hosts no extensions hands its chats and launches none of
+  // what a projection in its data folder holds: that projection is another
+  // Studio's (a server that shares the desktop app's data directory).
+  if (installedStudioPlatform()?.hostsExtensions === false) return []
   const { extensions } = readAgentContributions(dataDir)
   return Object.keys(extensions)
     .sort()
