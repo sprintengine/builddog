@@ -288,7 +288,7 @@ test('branch-pull-request', async () => {
         'view',
         'https://github.com/acme/app/pull/12',
         '--json',
-        'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName,statusCheckRollup',
+        'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName',
       ])
       assert.equal(calls[0].cwd, undefined, 'a URL read needs no checkout')
       assert.deepEqual(
@@ -305,6 +305,33 @@ test('branch-pull-request', async () => {
         },
         'the head branch comes back too: it is how a captured pull request learns which branch it is on',
       )
+    }
+    {
+      // A read an extension needs asks for the checks too, and counts them.
+      const { gh, calls } = ghStub(() =>
+        ok(
+          JSON.stringify({
+            state: 'OPEN',
+            isDraft: false,
+            statusCheckRollup: [
+              { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' },
+              { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: null },
+            ],
+          }),
+        ),
+      )
+      const read = await readPullRequestState(
+        'https://github.com/acme/app/pull/12',
+        { gh, now: () => NOW },
+        {
+          checks: true,
+        },
+      )
+      assert.equal(
+        calls[0].args.at(-1),
+        'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName,statusCheckRollup',
+      )
+      assert.deepEqual(read.settled && read.checkCounts, { passed: 1, failed: 0, pending: 1 })
     }
     {
       const { gh } = ghStub(() =>

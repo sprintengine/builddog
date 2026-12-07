@@ -670,7 +670,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       const watched = watch.watchedKeys().includes(entry.url)
       const stale =
         entry.stateAt === 0 || (entry.state === 'open' && !watched && now() - entry.stateAt > HOVER_REFRESH_STALE_MS)
-      if (stale) await refresh(entry.url)
+      if (stale) await refresh(entry.url, { checks: true })
     }
     const current = entries.get(target.url)
     if (!current || current.stateAt === 0)
@@ -919,7 +919,12 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     emitFor(updated)
   }
 
-  async function refresh(url: string): Promise<void> {
+  /**
+   * Read one pull request now. `checks` asks for its head's check rollup as
+   * well, which only an extension reads, so a pull request that an extension
+   * holds, or one that no chat opened, is read with them.
+   */
+  async function refresh(url: string, ask: { checks?: boolean } = {}): Promise<void> {
     if (disposed) return
     const entry = entries.get(url)
     if (!entry || entry.forge) return
@@ -934,6 +939,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     // A watched pull request is read with everything its agent may need to
     // hear, and that one read answers its state too.
     const watched = watches.has(url)
+    const checks = ask.checks === true || holds.has(url) || unowned.has(url)
     const read = (async () => {
       const outcome = await withReadSlot(() =>
         !mayAsk(url)
@@ -944,7 +950,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
                 { now },
                 { inlineSince: watches.get(url)?.startedAt ?? now(), inlineCache, requiredChecks },
               )
-            : readState(url, { now }),
+            : readState(url, { now }, { checks }),
       )
       if (disposed) return
       if (!outcome.settled) {

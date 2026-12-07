@@ -31,6 +31,8 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
   const timers = new Map<number, () => void>()
   let seq = 1
   const reads: string[] = []
+  /** Whether each read asked for the checks, in order. */
+  const askedChecks: boolean[] = []
   let answer: StateRead | PullRequestStateRead = {
     settled: true,
     state: 'open',
@@ -46,8 +48,9 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
   const options: PullRequestRecordOptions = {
     database,
     reads: {
-      readPullRequestState: async (url) => {
+      readPullRequestState: async (url, _deps, ask) => {
         reads.push(url)
+        askedChecks.push(ask?.checks === true)
         return answer.settled ? { ...answer, stateAt: nowMs } : answer
       },
       readPullRequestWatch: async () => ({ settled: false, reason: 'gh-failed' }),
@@ -72,6 +75,7 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
   return {
     record,
     reads,
+    askedChecks,
     changes,
     database,
     dataDir,
@@ -205,4 +209,19 @@ test('a hold made before the stored record is read waits for it, so a chat’s s
   hold.release()
   assert.deepEqual(record.watchedUrls(), [PR], 'the chat’s own pull request stays on the watch')
   record.dispose()
+})
+
+test('a chat’s own pull request is read without its checks, and one an extension reads or holds with them', async () => {
+  const { record, askedChecks, answer } = await setUp()
+  answer({ openedAt: NOW - 60_000 })
+  await record.noteOpened(CHAT, { url: PR })
+  await record.flush()
+  assert.deepEqual(askedChecks, [false], 'the sidebar’s read does not list the runs')
+  const other = 'https://github.com/acme/app/pull/78'
+  await record.read(other)
+  const hold = record.follow('https://github.com/acme/app/pull/79', 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  assert.deepEqual(askedChecks, [false, true, true])
+  hold.release()
 })

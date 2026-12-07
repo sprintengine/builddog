@@ -110,9 +110,12 @@ const LIST_FIELDS = 'number,url,title,state,isDraft,createdAt,mergedAt,closedAt,
 // `title` and `createdAt` are here for a pull request the record knows by its
 // URL alone (an agent's call printed it): every menu row, the peek's bold
 // title line and the spoken label would read empty without them.
-// `statusCheckRollup` is the checks summary an extension reads beside the state
-// (`getPullRequestService`): it rides the read the record makes anyway.
-const VIEW_FIELDS = 'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName,statusCheckRollup'
+const VIEW_FIELDS = 'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName'
+// `statusCheckRollup` is the checks summary an extension reads beside the
+// state (`getPullRequestService`). It lists every run on the head commit, so
+// it is asked for only on a read an extension needs, never on the plain
+// reads that the sidebar and a hover make.
+const VIEW_FIELDS_WITH_CHECKS = `${VIEW_FIELDS},statusCheckRollup`
 
 /**
  * Every pull request whose head is `branch`, as GitHub knows them — open, merged
@@ -161,13 +164,15 @@ export async function listBranchPullRequests(
 export async function readPullRequestState(
   url: string,
   deps: BranchPullRequestDeps = {},
+  options: { checks?: boolean } = {},
 ): Promise<PullRequestStateRead> {
   const parsed = parsePullRequestUrl(url?.trim() ?? '')
   // Not a pull request URL we can name — including a Bitbucket one, which `gh`
   // could not answer for either. Unsettled, so nothing recorded is overwritten.
   if (!parsed || 'unsupported' in parsed) return { settled: false, reason: 'bad-request' }
 
-  const result = await runGh(['pr', 'view', canonicalPullRequestUrl(parsed), '--json', VIEW_FIELDS], {}, deps)
+  const fields = options.checks ? VIEW_FIELDS_WITH_CHECKS : VIEW_FIELDS
+  const result = await runGh(['pr', 'view', canonicalPullRequestUrl(parsed), '--json', fields], {}, deps)
   if (!result.ok) return { settled: false, reason: result.reason }
 
   const json = parseJsonDocument(result.stdout)
