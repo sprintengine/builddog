@@ -16,7 +16,9 @@
 //   dropped on `clear`): its frame is not drawn, and the browser runs an
 //   undrawn frame's own timers about once a second;
 // - gives a components panel's persisted writes (`atoms.write`) a lane of
-//   their own, bigger than a call's.
+//   their own, bigger than a call's;
+// - lets only a surface that the person can see move them to another chat
+//   or file (`tabs.focus`), so a hidden panel cannot pull them around.
 //
 // The frame is told apart by its window object alone, never by anything it
 // says about itself.
@@ -104,6 +106,12 @@ export type ExtensionFrameHostOptions = {
   clientKind?: 'desktop' | 'web'
   /** The frame's bootstrap is listening and was sent `hello`: a custom editor is handed its document now. */
   onFrameReady?: () => void
+  /**
+   * Whether the person can see the surface now (`frameShownToPerson`). Only a
+   * surface in sight may bring another chat or file to the front
+   * (`tabs.focus`). Without it, the surface is taken to be out of sight.
+   */
+  shown?: () => boolean
   call: (method: string, params: unknown) => Promise<StudioExtensionCallAnswer>
   client: ExtensionFrameClient
   theme: () => ExtensionFrameTheme
@@ -233,6 +241,11 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       const { workspaceId, kind, id } = given
       if (typeof workspaceId !== 'string' || (kind !== 'chat' && kind !== 'file') || typeof id !== 'string')
         throw new Error('"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.')
+      // Bringing a chat forward closes an open door or Settings, so only a
+      // surface the person is looking at may do it. A panel in a hidden tab,
+      // a door that is not open, or a minimized window answers false
+      // and moves nothing.
+      if (options.shown?.() !== true) return { focused: false }
       return { focused: options.client.focusTab({ workspaceId, kind, id }) }
     }
     throw new Error(`"${method}" is not carried out in a window.`)
@@ -440,6 +453,30 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       })
     },
   }
+}
+
+/** The part of an element that `frameShownToPerson` reads. */
+export type ShownElement = Pick<Element, 'isConnected' | 'closest' | 'getBoundingClientRect'> & {
+  ownerDocument: Pick<Document, 'visibilityState'>
+  checkVisibility?: (options?: Record<string, boolean>) => boolean
+}
+
+/**
+ * Whether the person can see a surface's element now: its window is on
+ * screen, and the element is in the page, has a size, and is not in a hidden
+ * or inert layer. A workspace that is not in front is `invisible`, a pane tab
+ * that is not selected is `invisible` or not mounted, a closed pane is zero
+ * wide, and the workspaces under an open door are `inert`.
+ */
+export function frameShownToPerson(element: ShownElement | null | undefined): boolean {
+  if (!element?.isConnected) return false
+  if (element.ownerDocument.visibilityState !== 'visible') return false
+  if (element.closest('[inert], [aria-hidden="true"]')) return false
+  const box = element.getBoundingClientRect()
+  if (box.width <= 0 || box.height <= 0) return false
+  // `display: none`, `visibility: hidden` and `content-visibility: hidden`
+  // on the element or above it. Chromium has had this since 105.
+  return element.checkVisibility?.({ visibilityProperty: true, checkVisibilityCSS: true }) ?? true
 }
 
 /** The window's theme as a frame is drawn in it: light or dark, and each token's value now. */

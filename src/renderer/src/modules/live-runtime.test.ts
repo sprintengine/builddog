@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { createWorkspaceFileWatcher } from './workspace-file-watch'
-import { createModuleTabFocuser, toModuleChatRuntimeOptions } from './workspace-tabs'
+import { createModuleTabFocuser, toModuleChatRuntimeOptions, type HeldChat } from './workspace-tabs'
 import { createRendererHost } from './renderer-host'
 import { workspaceWorkingRoot } from '../utils/workspaceWorktree'
 import type { Workspace } from '../../../shared/workspace'
@@ -80,22 +80,24 @@ test('live-runtime', async () => {
   }
 
   async function testTabFocus(): Promise<void> {
-    const reveals: Array<{ workspaceId: string; agentId: string; name: string }> = []
+    // Which chats a window holds, and what moves, is workspace-tabs.test.ts's;
+    // this is the input's own contract over the ports.
+    const reveals: Array<{ layerId: string; agentId: string; name: string }> = []
+    const held = (layerId: string, workingRoot: string | null): HeldChat => ({
+      layerId,
+      viewKey: `env-own:${layerId}`,
+      workingRoot,
+      agents: [{ id: 'agent-poet', name: 'Poet' }],
+    })
     const focus = createModuleTabFocuser({
-      getWorkspace: (workspaceId) =>
+      heldChat: (workspaceId) =>
         workspaceId === 'ws-1'
-          ? {
-              workingRoot: '/repo',
-              agents: [
-                { id: 'agent-poet', name: 'Poet', isChat: true },
-                { id: 'agent-shell', name: 'Shell', isChat: false },
-              ],
-            }
+          ? held('ws-1', '/repo')
           : workspaceId === 'ws-folderless'
-            ? { workingRoot: null, agents: [] }
+            ? held(workspaceId, null)
             : null,
-      revealAgentTab: (workspaceId, agentId, name) => reveals.push({ workspaceId, agentId, name }) > 0,
-      focusFileTab: (workspaceId, absolutePath) => workspaceId === 'ws-1' && absolutePath === '/repo/notes/plan.md',
+      revealAgentTab: (chat, agentId, name) => reveals.push({ layerId: chat.layerId, agentId, name }) > 0,
+      focusFileTab: (chat, absolutePath) => chat.layerId === 'ws-1' && absolutePath === '/repo/notes/plan.md',
     })
 
     // Files: workspace-relative paths only; escapes refuse.
@@ -106,11 +108,11 @@ test('live-runtime', async () => {
     assert.equal(focus({ workspaceId: 'ws-folderless', kind: 'file', id: 'notes/plan.md' }), false)
     assert.equal(focus({ workspaceId: 'ws-x', kind: 'file', id: 'notes/plan.md' }), false)
 
-    // Chats: an EXISTING chat, revealed under its real display name. A terminal
-    // agent is not a chat, and an unknown id mints no phantom tab.
+    // Chats: an EXISTING chat, revealed under its real display name. An
+    // unknown id mints no phantom tab, and a chat this window does not hold
+    // is not reached.
     assert.equal(focus({ workspaceId: 'ws-1', kind: 'chat', id: 'agent-poet' }), true)
-    assert.deepEqual(reveals, [{ workspaceId: 'ws-1', agentId: 'agent-poet', name: 'Poet' }])
-    assert.equal(focus({ workspaceId: 'ws-1', kind: 'chat', id: 'agent-shell' }), false)
+    assert.deepEqual(reveals, [{ layerId: 'ws-1', agentId: 'agent-poet', name: 'Poet' }])
     assert.equal(focus({ workspaceId: 'ws-1', kind: 'chat', id: 'agent-ghost' }), false)
     assert.equal(focus({ workspaceId: 'ws-x', kind: 'chat', id: 'agent-poet' }), false)
     assert.equal(reveals.length, 1)

@@ -1,4 +1,3 @@
-import { isSubagentRecord } from '../../../shared/agent-state'
 import type { CapabilityManifest, ModuleEnablementOverrides } from '../../../shared/modules/manifest'
 import { activeForChannel } from '../../../shared/modules/dev-only'
 import { resolveModuleEnablement } from '../../../shared/modules/resolve'
@@ -134,6 +133,7 @@ if (typeof window !== 'undefined') {
     import('./color-scheme-watch'),
     import('../hooks/useAppTheme'),
     import('./workspace-opener'),
+    import('../components/workspace/otherMachines/listedChatAgents'),
   ])
     .then(
       ([
@@ -143,12 +143,13 @@ if (typeof window !== 'undefined') {
         cliRuntimeOptions,
         workspaceWorktree,
         { createWorkspaceFileWatcher },
-        { createModuleTabFocuser, toModuleChatRuntimeOptions },
+        { createWindowTabFocuser, toModuleChatRuntimeOptions },
         { buildModuleRegistrySnapshot, collectModuleSurfaces, startModuleRegistrySnapshotMirror },
         { createWorkspaceListSource },
         { createColorSchemeWatcher },
         appTheme,
         { createWorkspaceOpener },
+        { listedAgentsOfChat },
       ]) => {
         rendererHost.setModuleEnablementResolver((moduleId) =>
           selectModuleEnabled(useWorkspaceStore.getState().appSettings.modules, moduleId),
@@ -381,49 +382,30 @@ if (typeof window !== 'undefined') {
             readFile: (path) => filesApi.readfile(path),
           }),
         )
-        // Tab focus over the layout tab helpers: a chat is an agent tab whose
-        // record runs on the conversation runtime, and a file tab resolves
-        // against the working root like every other live-runtime path. Its
-        // workspace comes to the front first, as every other reveal does
-        // (utils/agentTabReveal.ts): an extension's surface asking is itself a
-        // door or a modal over the workspaces, and a tab selected under it
-        // would show the person nothing.
+        // Tab focus reaches only the chats that this window holds, through
+        // their views (workspace-tabs.ts): a chat on this machine by its
+        // record, and a chat on a paired machine by the agents that its
+        // machine lists. A chat comes to the front only in this window, and
+        // only once its agent or its file tab is known to be there. Bringing
+        // a chat forward closes an open door or modal surface
+        // (utils/agentTabReveal.ts), which must not happen for a call that
+        // then answers false. Its agent's tab comes forward as the sidebar
+        // brings one forward for a chat opened by its address: a paired
+        // machine's chat has no record here for `revealAgentTerminalTab` to
+        // read, so every chat takes that one path.
         rendererHost.setTabFocuser(
-          createModuleTabFocuser({
-            getWorkspace: (workspaceId) => {
-              const workspace = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
-              if (!workspace) return null
-              return {
-                workingRoot: workspaceWorktree.workspaceWorkingRoot(workspace),
-                agents: Object.entries(workspace.agents)
-                  .filter(([, agent]) => !isSubagentRecord(agent))
-                  .map(([id, agent]) => ({
-                    id,
-                    name: agent.name,
-                    isChat: agent.runtimeKind === 'conversation',
-                  })),
-              }
+          createWindowTabFocuser({
+            windowId: currentWindowId,
+            state: () => useWorkspaceStore.getState(),
+            sources: {
+              listedAgents: listedAgentsOfChat,
+              workingRoot: (record) => workspaceWorktree.workspaceWorkingRoot(record),
             },
-            revealAgentTab: (workspaceId, agentId, name) =>
-              modelRegistry.revealAgentTab(
-                { workspaceId, agentId, name },
-                {
-                  getWorkspace: (id) => {
-                    const state = useWorkspaceStore.getState()
-                    const workspace = state.workspaces.find((candidate) => candidate.id === id)
-                    const view = chatViewOfWorkspace(state, id)
-                    return workspace && view
-                      ? { id: workspace.id, agents: workspace.agents, layoutModel: view.layoutModel }
-                      : null
-                  },
-                  setActiveWorkspace: (id) => useWorkspaceStore.getState().setActiveWorkspace(id),
-                  updateLayout: (id, layoutModel) => useWorkspaceStore.getState().updateLayout(id, layoutModel),
-                },
-              ),
-            focusFileTab: (workspaceId, absolutePath) => {
-              useWorkspaceStore.getState().setActiveWorkspace(workspaceId)
-              return modelRegistry.focusFileTab(workspaceId, absolutePath)
-            },
+            bringForward: (layerId) =>
+              useWorkspaceStore.getState().setActiveWorkspaceForWindow(currentWindowId, layerId),
+            revealAgentTab: (layerId, agentId, name, viewKey) =>
+              modelRegistry.revealAgentTabOnMount(layerId, agentId, name, viewKey),
+            selectFileTab: (layerId, absolutePath) => modelRegistry.focusFileTab(layerId, absolutePath),
           }),
         )
         // A module opens its own surfaces through the store actions its door

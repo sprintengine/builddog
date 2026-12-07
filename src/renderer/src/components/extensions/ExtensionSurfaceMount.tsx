@@ -8,6 +8,7 @@ import type { ExtensionSurfacePoint } from '../../../../shared/modules/third-par
 import { sanitizeEntryMessage } from '../../../../shared/modules/entry-messages'
 import {
   createExtensionFrameHost,
+  frameShownToPerson,
   readWindowFrameTheme,
   type ExtensionFrameDocumentChannel,
 } from '../../modules/extension-frame-host'
@@ -259,6 +260,9 @@ export function ExtensionSurfaceMount({
       ...(link ? { document: link.document, onFrameReady: () => link.frameReady() } : {}),
       ...(componentsSession ? { components: componentsSession } : {}),
       clientKind: window.api?.stageExtensionFrame ? 'desktop' : 'web',
+      // The surface as the person sees it: its own box, which a components
+      // panel draws into while its frame runs hidden.
+      shown: () => frameShownToPerson(containerRef.current),
       call,
       client: {
         toast: (params) => {

@@ -34,15 +34,22 @@ presets, `setPermissionPreset`, `setModel` and approval `decision`s;
 
 ## Opening a chat for the person
 
-A surface opens any chat in a workspace the window knows with
+A surface opens a chat that its window holds with
 `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`, where
 `id` is the chat's `agentId` (the one `create` answered, or one a board kept).
-The window brings that workspace to the front and selects the chat's tab, and
-the call answers `{ focused: false }` when the window has no such chat. It is
-the person's own window moving, and the extension learns nothing about the
-chat from it, so it is not limited to the extension's own chats. A chat on
-another paired machine is not in this window, so the call answers
-`{ focused: false }` for it. There is no separate `chat.open`.
+`workspaceId` is the chat as the window names it: the `workspaceId` that the
+surface was opened in, or one that `create` answered. The window brings that
+chat to the front and selects the agent's tab. It works the same way for a
+chat on another paired machine that the window holds.
+
+The call answers `{ focused: false }` and moves nothing when the window does
+not hold that chat, including a chat that another window shows, or when the
+chat has no such agent. It also answers `{ focused: false }` when the person
+cannot see the surface that asked: a panel in a tab that is not selected, a
+panel in a chat that is not in front, or a door that is not open. It is the
+person's own window moving, and the extension learns nothing about the chat
+from it, so it is not limited to the extension's own chats. There is no
+separate `chat.open`.
 
 ## Runtime ids
 

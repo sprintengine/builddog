@@ -46,7 +46,7 @@ door. A cluster of controls belongs in a door.
 | Reading the person's own chats (standups, prompt coaching) | worker: `getActivityService(studio)` | `conversation:read` (broad) |
 | An agent doing work in a chat | worker: `getConversationService(studio)` | `conversation:own` (or `:read`) |
 | Hand the person a prepared chat | surface: `studio.host.call('chat.draft', { workspaceId, prompt, name })` | `chat:draft` |
-| Open a chat (a task's agent, a chat the person started) | surface: `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id: agentId })`, which brings its workspace to the front | — |
+| Open a chat (a task's agent, a chat the person started) | surface: `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id: agentId })`, which brings a chat that the window holds to the front, on any machine, and answers `focused: false` from a surface the person cannot see | — |
 | Ask a model one question (summary, digest, JSON), no chat | worker: `getTextGenerationService(studio).generate` | `agents:generate` |
 | A background agent returning validated JSON | worker: `getCompanionAgentsService(studio)`, `runStructured({ tools: 'none' })` | `agents:companion` |
 | An agent that runs on a schedule | worker: `getScheduledAgentsService(studio)` (`tag`, `onRun` to trace runs) | `schedules:own` |

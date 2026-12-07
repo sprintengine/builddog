@@ -463,10 +463,17 @@ main })` take the parsed extension.json; the install key defaults to
   could use the two types since.
 - A surface opens a chat with
   `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`. It
-  now brings the chat's workspace to the front before it selects the tab, so
-  a door or a modal surface no longer hides the result. It answers
-  `{ focused: false }` when the window has no such chat. It reaches any chat
-  in a workspace the window knows, not only the extension's own.
+  now brings the chat to the front before it selects the tab, so a door or a
+  modal surface no longer hides the result. It reaches any chat that the
+  window holds, not only the extension's own, and that includes a chat on
+  another paired machine.
+- `tabs.focus` answers `{ focused: false }` and moves nothing when the window
+  does not hold the chat (another window's chat among them), when the chat
+  has no such agent, or when a file has no tab. The window comes forward only
+  once the chat or the tab is known to be there.
+- `tabs.focus` answers `{ focused: false }` from a surface that the person
+  cannot see: a panel in a tab that is not selected, a panel in a chat that
+  is not in front, a door that is not open, or a minimized window.
 
 ### Corners and the popover shadow
 
