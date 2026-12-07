@@ -5438,7 +5438,7 @@ export const en = {
       sharedDataDir:
         'This server shares the desktop app’s data directory, so it runs no extensions: the ones kept there are the desktop’s, and they run in the desktop app.',
       noWindowToReport:
-        'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed by extension.installed.',
+        'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed in Settings, Extensions.',
     },
   },
   studioServer: {
