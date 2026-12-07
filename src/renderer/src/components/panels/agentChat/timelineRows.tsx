@@ -156,6 +156,7 @@ const CLI_SIGN_IN_COMMAND: Readonly<Record<string, string>> = {
   opencode: 'opencode auth login',
   grok: 'grok login',
   'kimi-code': 'kimi login',
+  antigravity: 'agy acp --login',
 }
 
 // A message's actions (copy, clock, revert) rest hidden so a read-through is

@@ -315,6 +315,10 @@ test('workspace-skills-service', async () => {
             ok: true,
             skills: [{ id: 'debug', name: 'Debug', description: '', source: 'builtin' }],
           },
+          [join(workspaceRoot, '.agents', 'skills')]: {
+            ok: true,
+            skills: [{ id: 'debug', name: 'Debug', description: '', source: 'builtin' }],
+          },
         }),
         listPlugins: () => plugins,
         lookupManifest,
@@ -325,6 +329,7 @@ test('workspace-skills-service', async () => {
       invocations[plugin.id] = result.skills[0].invocation
     }
     assert.deepEqual(invocations, {
+      antigravity: 'Use the debug skill.',
       'claude-code': '/debug',
       codex: 'Use $debug.',
       grok: '/debug',

@@ -240,7 +240,7 @@ export type CliSkillIntegration = {
 type CliAgentStatePhase = 'starting' | 'thinking' | 'tool_use' | 'awaiting_input' | 'idle' | 'exited'
 
 /** Payload fields the reporter forwards for discriminators to consult. */
-type CliAgentStateDiscriminatorField = 'notificationType' | 'status'
+type CliAgentStateDiscriminatorField = 'notificationType' | 'status' | 'terminationReason' | 'fullyIdle'
 
 type CliAgentStateEventSpec = {
   /** Native event name exactly as the CLI's hook payload names it. */
@@ -282,6 +282,7 @@ type CliAgentStateRegistrationSpec = (
   | { kind: 'toml-block'; path: string }
   | { kind: 'toml-array-block'; path: string }
   | { kind: 'owned-json'; path: string }
+  | { kind: 'named-hooks-json'; path: string }
   | { kind: 'plugin-file'; path: string; template: string }
 ) & { scope?: CliAgentStateRegistrationScope }
 
@@ -801,10 +802,11 @@ const AGENT_STATE_REGISTRATION_KINDS = [
   'toml-block',
   'toml-array-block',
   'owned-json',
+  'named-hooks-json',
   'plugin-file',
 ] as const
 const AGENT_STATE_REGISTRATION_SCOPES = ['workspace', 'user'] as const
-const AGENT_STATE_DISCRIMINATOR_FIELDS = ['notificationType', 'status'] as const
+const AGENT_STATE_DISCRIMINATOR_FIELDS = ['notificationType', 'status', 'terminationReason', 'fullyIdle'] as const
 
 // Registration paths are written inside their scope root (the workspace, or
 // the user's home for scope: user) at install time, so they must stay strictly

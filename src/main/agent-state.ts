@@ -7,6 +7,7 @@ import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import { isAbsoluteObservedPath, MAX_OBSERVED_CWD_LENGTH } from '../shared/observed-checkout'
 import { STUDIO_HOME_DIR_PATTERN } from '../shared/data-folder-names'
 import { isRecord } from '../shared/records'
+import { copy } from '../shared/copy'
 import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prompt-cache'
 import { isClaudeUsageWindowId } from '../shared/usage-limits'
 import type { StatusLineRateLimit } from './usage-limits/sources'
@@ -103,16 +104,24 @@ export function canonicalEventName(event: string): string {
 
 // Read the frame field a discriminator NAMES, never a hardcoded one, so a
 // widened field enum can't silently misread.
-function discriminatorValue(
-  field: 'notificationType' | 'status',
-  frame: Pick<AgentStateFrame, 'notificationType' | 'status'>,
-): string | undefined {
-  return field === 'notificationType' ? frame.notificationType : frame.status
+type DiscriminatorFrame = Pick<AgentStateFrame, 'notificationType' | 'status' | 'terminationReason' | 'fullyIdle'>
+
+function discriminatorValue(field: keyof DiscriminatorFrame, frame: DiscriminatorFrame): string | undefined {
+  switch (field) {
+    case 'notificationType':
+      return frame.notificationType
+    case 'status':
+      return frame.status
+    case 'terminationReason':
+      return frame.terminationReason
+    case 'fullyIdle':
+      return frame.fullyIdle
+  }
 }
 
 export function resolveAgentStateEvent(
   spec: PluginAgentStateSpec | null | undefined,
-  frame: Pick<AgentStateFrame, 'event' | 'phase' | 'notificationType' | 'status'>,
+  frame: Pick<AgentStateFrame, 'event' | 'phase'> & DiscriminatorFrame,
 ): AgentStateEventResolution {
   if (spec && frame.event) {
     // Canonical, not exact: the frame carries the CLI's PAYLOAD spelling, which
@@ -497,6 +506,10 @@ export type AgentStateFrame = {
   // spelling each. Untrusted, capped.
   notificationType?: string
   status?: string
+  // Antigravity's Stop outcome: why its loop stopped (`ERROR`, `NO_TOOL_CALL`,
+  // …), and whether everything it started has finished, as 'true' or 'false'.
+  terminationReason?: string
+  fullyIdle?: 'true' | 'false'
   ts: number
   wakeup?: AgentStateFrameWakeup
   // The CLI's session transcript, forwarded by the reporter on a turn end only.
@@ -669,6 +682,12 @@ export function parseAgentStateFrame(raw: unknown, now: number): AgentStateFrame
   if (status && status.length <= MAX_NOTIFICATION_TYPE_LENGTH) {
     frame.status = status
   }
+  const terminationReason = optionalString(raw.terminationReason)
+  if (terminationReason && terminationReason.length <= MAX_NOTIFICATION_TYPE_LENGTH) {
+    frame.terminationReason = terminationReason
+  }
+  if (raw.fullyIdle === true || raw.fullyIdle === 'true') frame.fullyIdle = 'true'
+  else if (raw.fullyIdle === false || raw.fullyIdle === 'false') frame.fullyIdle = 'false'
   const wakeup = parseFrameWakeup(raw.wakeup)
   if (wakeup) frame.wakeup = wakeup
   const transcriptPath = optionalString(raw.transcriptPath)
@@ -2001,6 +2020,85 @@ export function renderOwnedJsonAgentStateHooksConfig(
 }
 
 // =============================================================================
+// Named hooks JSON (registration kind 'named-hooks-json')
+//
+// Antigravity's hooks.json: each top-level key is a hook's name, mapping event
+// names to Claude-shaped matcher groups ({ matcher?, hooks: [{ type: 'command',
+// command }] }). Its global file (~/.gemini/config/hooks.json) is shared with
+// the person's own hooks, so this owns one name and leaves every other key as
+// it was. The name is the identity: install replaces whatever is under it, and
+// removal takes it out only while every command under it is the reporter.
+// =============================================================================
+
+export const AGENT_STATE_HOOK_NAME = 'sprintengine-agent-state'
+
+/**
+ * The file with this app's named hook set to the reporter for each event, every
+ * other key kept; or null when a hook under that name runs a command of the
+ * person's own, which is never replaced. The hook's `enabled` is kept, so a
+ * person who turned ours off finds it off.
+ */
+export function mergeNamedAgentStateHooks(
+  existing: Record<string, unknown>,
+  command: string,
+  events: ReadonlyArray<{ event: string; matcher?: string }>,
+): Record<string, unknown> | null {
+  const previous = existing[AGENT_STATE_HOOK_NAME]
+  if (previous !== undefined && !namedAgentStateHookIsReplaceable(previous)) return null
+  const hook: Record<string, unknown> = {}
+  if (isRecord(previous) && typeof previous.enabled === 'boolean') hook.enabled = previous.enabled
+  for (const { event, matcher } of events) {
+    const group: Record<string, unknown> = matcher === undefined ? {} : { matcher }
+    group.hooks = [{ type: 'command', command }]
+    const groups = (hook[event] ??= []) as Array<Record<string, unknown>>
+    groups.push(group)
+  }
+  return { ...existing, [AGENT_STATE_HOOK_NAME]: hook }
+}
+
+// Every command a named hook runs, or null when any part of it is a shape
+// this app does not recognise. Antigravity's hooks file lets an event list its
+// handlers in groups (`{ matcher, hooks: [handler] }`) or directly
+// (`[handler]`), and both forms are read. A handler is `{ type: 'command',
+// command }`. `enabled` is the one documented key beside the events. Any other
+// key that is not an event, a handler of another type, or a group whose
+// `hooks` is not a list makes the whole hook unrecognised, so it is treated as
+// the person's and left alone.
+function namedHookCommands(value: unknown): string[] | null {
+  if (!isRecord(value)) return null
+  const commands: string[] = []
+  const handler = (entry: unknown): boolean => {
+    if (!isRecord(entry) || entry.type !== 'command' || typeof entry.command !== 'string') return false
+    commands.push(entry.command)
+    return true
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    if (key === 'enabled' && typeof entry === 'boolean') continue
+    if (!Array.isArray(entry)) return null
+    for (const item of entry) {
+      if (isRecord(item) && 'hooks' in item) {
+        if (!Array.isArray(item.hooks) || 'command' in item || !item.hooks.every(handler)) return null
+      } else if (!handler(item)) return null
+    }
+  }
+  return commands
+}
+
+// Whether every command the hook under this app's name runs is the reporter.
+// A hook that runs nothing at all holds nobody's work, so it may be replaced,
+// but it is not removed: it is not recognisably ours.
+function namedAgentStateHookIsReplaceable(value: unknown): boolean {
+  const commands = namedHookCommands(value)
+  return commands !== null && commands.every((command) => isAgentStateReporterCommand(command))
+}
+
+/** Whether the value under this app's hook name runs the reporter and nothing else. */
+function namedAgentStateHookIsOurs(value: unknown): boolean {
+  const commands = namedHookCommands(value)
+  return commands !== null && commands.length > 0 && commands.every((command) => isAgentStateReporterCommand(command))
+}
+
+// =============================================================================
 // Plugin-file reporter (registration kind 'plugin-file')
 //
 // For CLIs with no command-hook mechanism (OpenCode auto-loads in-process JS
@@ -2227,6 +2325,16 @@ export async function installAgentStateReporter(
         case 'toml-array-block': {
           const previous = (await readTextIfExists(targetPath)) ?? ''
           await writeFileAtomically(targetPath, mergeTomlArrayAgentStateHooks(previous, command, events))
+          break
+        }
+        case 'named-hooks-json': {
+          // A file that is there but not a JSON object is the person's to fix:
+          // writing over it would lose their hooks.
+          const existing = (await readJsonIfExists<unknown>(targetPath)) ?? {}
+          if (!isRecord(existing)) throw new Error(copy.server.agentStateInstall.notAJsonObject(targetPath))
+          const merged = mergeNamedAgentStateHooks(existing, command, events)
+          if (!merged) throw new Error(copy.server.agentStateInstall.nameTaken(targetPath, AGENT_STATE_HOOK_NAME))
+          await writeFileAtomically(targetPath, JSON.stringify(merged, null, 2) + '\n')
           break
         }
         case 'owned-json':
@@ -2468,6 +2576,7 @@ export type AgentStateRemoval = 'removed' | 'absent' | 'skipped'
  *     is put back), every other key untouched;
  *   - `flat-hooks-json`: our entries;
  *   - `toml-block` / `toml-array-block`: the marked block;
+ *   - `named-hooks-json`: the hook under this app's name, when it is still ours;
  *   - `owned-json` / `plugin-file`: the file, when it is still recognisably ours,
  *     and the file under the app's former name beside it, when that is ours.
  *
@@ -2520,7 +2629,9 @@ export async function removeAgentStateRegistrationAt(
     }
     if (!isRecord(parsed)) return 'skipped'
     const before = JSON.stringify(parsed)
-    if (kind === 'settings-json') {
+    if (kind === 'named-hooks-json') {
+      if (namedAgentStateHookIsOurs(parsed[AGENT_STATE_HOOK_NAME])) delete parsed[AGENT_STATE_HOOK_NAME]
+    } else if (kind === 'settings-json') {
       const settings = parsed as ClaudeSettings
       if (isRecord(settings.hooks)) {
         stripAgentStateEntries(settings.hooks)
@@ -2546,19 +2657,24 @@ export async function removeAgentStateRegistrationAt(
 function ownedJsonIsOurs(raw: string): boolean {
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed) || !isRecord(parsed.hooks)) return false
-    const commands: unknown[] = []
-    for (const blocks of Object.values(parsed.hooks)) {
-      if (!Array.isArray(blocks)) return false
-      for (const block of blocks) {
-        const hooks = isRecord(block) && Array.isArray(block.hooks) ? block.hooks : []
-        for (const hook of hooks) commands.push(isRecord(hook) ? hook.command : undefined)
-      }
-    }
-    return commands.length > 0 && commands.every((command) => isAgentStateReporterCommand(command))
+    return isRecord(parsed) && isRecord(parsed.hooks) && hookCommandsAreReporter(parsed.hooks)
   } catch {
     return false
   }
+}
+
+// Whether a Claude-shaped event table ({ <Event>: [{ hooks: [{ command }] }] })
+// runs at least one command and every one of them is the reporter.
+function hookCommandsAreReporter(events: Record<string, unknown>): boolean {
+  const commands: unknown[] = []
+  for (const blocks of Object.values(events)) {
+    if (!Array.isArray(blocks)) return false
+    for (const block of blocks) {
+      const hooks = isRecord(block) && Array.isArray(block.hooks) ? block.hooks : []
+      for (const hook of hooks) commands.push(isRecord(hook) ? hook.command : undefined)
+    }
+  }
+  return commands.length > 0 && commands.every((command) => isAgentStateReporterCommand(command))
 }
 
 async function writeOrDelete(path: string, content: string, remove: boolean): Promise<void> {

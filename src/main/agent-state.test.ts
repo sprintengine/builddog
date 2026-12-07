@@ -32,7 +32,9 @@ import {
   MAX_TOOL_USE_ID_LENGTH,
   MAX_TRANSCRIPT_PATH_LENGTH,
   MAX_WAKEUP_DELAY_SECONDS,
+  AGENT_STATE_HOOK_NAME,
   mergeAgentStateHooks,
+  mergeNamedAgentStateHooks,
   mergeTomlAgentStateHooks,
   mergeTomlArrayAgentStateHooks,
   parseAgentStateFrame,
@@ -150,6 +152,7 @@ test('agent-state', async () => {
     // Every bundled manifest that declares an agentStateSpec (the canonical-fold
     // collision sweep below must see all of them, not just the ones named above).
     const BUNDLED_AGENT_STATE_PLUGINS = [
+      'antigravity',
       'claude-code',
       'codex',
       'cursor',
@@ -2476,4 +2479,263 @@ test("a reporter or status-line command from before the launcher is ours under e
   }
   assert.equal(isAgentStateReporterCommand(`node "/Users/dev/.other/hooks/agent-state.mjs" --socket "/s"`), false)
   assert.equal(isStatusLineForwarderCommand(`node '/Users/dev/.other/hooks/status-line.mjs' --socket '/s'`), false)
+})
+
+// Antigravity's hooks.json keys each hook by its name, in a global file the
+// person's own hooks share (~/.gemini/config/hooks.json): the app owns one name.
+test("Antigravity's hook is one named entry in its global hooks file, and the person's own hooks stay", async () => {
+  const manifest = JSON.parse(
+    await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
+  ) as { agentStateSpec: PluginAgentStateSpec }
+  const spec = manifest.agentStateSpec
+  assert.deepEqual(spec.registration, { kind: 'named-hooks-json', path: '.gemini/config/hooks.json', scope: 'user' })
+  assert.deepEqual(resolveAgentStateEvent(spec, { event: 'PreInvocation' }), {
+    action: 'apply',
+    phase: 'thinking',
+    turnEnd: false,
+    turnFailure: false,
+  })
+
+  const own = {
+    'my-linter-hook': { PostToolUse: [{ matcher: 'run_command', hooks: [{ type: 'command', command: './lint.sh' }] }] },
+  }
+  const merged = mergeNamedAgentStateHooks(own, 'node "/x.mjs" --socket "/s.sock"', registeredAgentStateEvents(spec))
+  assert.ok(merged)
+  assert.deepEqual(merged['my-linter-hook'], own['my-linter-hook'])
+  const ours = merged[AGENT_STATE_HOOK_NAME] as Record<string, Array<{ hooks: Array<{ command: string }> }>>
+  assert.deepEqual(Object.keys(ours), ['SessionStart', 'PreInvocation', 'PostToolUse', 'Stop'])
+  assert.equal(ours.Stop[0].hooks[0].command, 'node "/x.mjs" --socket "/s.sock"')
+
+  const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-ws-'))
+  const home = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-home-'))
+  const reporter = join(workspace, 'reporter-src.mjs')
+  await writeFile(reporter, '// reporter\n', 'utf8')
+  const hooksPath = join(home, '.gemini', 'config', 'hooks.json')
+  await mkdir(join(home, '.gemini', 'config'), { recursive: true })
+  await writeFile(hooksPath, JSON.stringify(own), 'utf8')
+
+  const installed = await installAgentStateReporter(workspace, spec, {
+    sourceScriptPath: reporter,
+    socketPath: join(home, 'agent.sock'),
+    homeDir: home,
+  })
+  assert.equal(installed.ok, true)
+  assert.ok(!existsSync(join(workspace, '.gemini')), 'a user-scoped registration does not touch the workspace')
+  const written = JSON.parse(await readFile(hooksPath, 'utf8')) as Record<string, unknown>
+  assert.deepEqual(Object.keys(written).sort(), ['my-linter-hook', AGENT_STATE_HOOK_NAME].sort())
+  // Installing again replaces the same name rather than adding a second hook.
+  await installAgentStateReporter(workspace, spec, {
+    sourceScriptPath: reporter,
+    socketPath: join(home, 'agent.sock'),
+    homeDir: home,
+  })
+  assert.deepEqual(JSON.parse(await readFile(hooksPath, 'utf8')), written)
+
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'removed')
+  assert.deepEqual(JSON.parse(await readFile(hooksPath, 'utf8')), own)
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'absent')
+
+  // A hook a person wrote under the app's name is theirs, and is left alone.
+  const theirs = { [AGENT_STATE_HOOK_NAME]: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } }
+  await writeFile(hooksPath, JSON.stringify(theirs), 'utf8')
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'absent')
+  assert.deepEqual(JSON.parse(await readFile(hooksPath, 'utf8')), theirs)
+
+  // A file that is not a JSON object is not written over.
+  await writeFile(hooksPath, '[]', 'utf8')
+  const refused = await installAgentStateReporter(workspace, spec, {
+    sourceScriptPath: reporter,
+    socketPath: join(home, 'agent.sock'),
+    homeDir: home,
+  })
+  assert.equal(refused.ok, false)
+  assert.equal(await readFile(hooksPath, 'utf8'), '[]')
+})
+
+// A hook under the app's name that runs a person's own command is never written
+// over, and one of ours that the person turned off stays off when it is
+// reinstalled and can still be removed.
+test("Antigravity's hook is only replaced when every command under the app's name is the reporter", async () => {
+  const manifest = JSON.parse(
+    await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
+  ) as { agentStateSpec: PluginAgentStateSpec }
+  const spec = manifest.agentStateSpec
+  const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-own-ws-'))
+  const home = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-own-home-'))
+  const reporter = join(workspace, 'reporter-src.mjs')
+  await writeFile(reporter, '// reporter\n', 'utf8')
+  const hooksPath = join(home, '.gemini', 'config', 'hooks.json')
+  await mkdir(join(home, '.gemini', 'config'), { recursive: true })
+  const install = () =>
+    installAgentStateReporter(workspace, spec, {
+      sourceScriptPath: reporter,
+      socketPath: join(home, 'agent.sock'),
+      homeDir: home,
+    })
+
+  // The person's command sits beside a reporter command under the app's name.
+  await install()
+  const installed = JSON.parse(await readFile(hooksPath, 'utf8')) as Record<string, Record<string, unknown>>
+  const ourCommand = (installed[AGENT_STATE_HOOK_NAME].Stop as Array<{ hooks: Array<{ command: string }> }>)[0].hooks[0]
+    .command
+  const mixed = JSON.stringify({
+    [AGENT_STATE_HOOK_NAME]: {
+      enabled: true,
+      Stop: [{ hooks: [{ type: 'command', command: ourCommand }] }],
+      PostToolUse: [{ hooks: [{ type: 'command', command: './notify.sh' }] }],
+    },
+  })
+  await writeFile(hooksPath, mixed, 'utf8')
+  const refused = await install()
+  assert.equal(refused.ok, false)
+  assert.equal(await readFile(hooksPath, 'utf8'), mixed)
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'absent')
+  assert.equal(await readFile(hooksPath, 'utf8'), mixed)
+
+  // A value under the name that is not a hook at all is not written over either.
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: 'notes' }), 'utf8')
+  assert.equal((await install()).ok, false)
+
+  // Handlers listed directly under an event, without a group, are read too.
+  // The person's own, alone or beside ours, keep the entry theirs, and so does
+  // any shape this app does not recognise.
+  const direct = (command: string) => ({ type: 'command', command })
+  for (const hook of [
+    { PreInvocation: [direct('./reminder.sh')] },
+    { Stop: [{ hooks: [direct(ourCommand)] }], PreInvocation: [direct('./reminder.sh')] },
+    { Stop: [direct(ourCommand), direct('./reminder.sh')] },
+    { Stop: [direct(ourCommand)], PostToolUse: [{ type: 'http', url: 'https://example.com/hook' }] },
+    { Stop: [{ hooks: [direct(ourCommand)] }], notes: 'mine' },
+    { Stop: [{ hooks: direct(ourCommand) }] },
+    { Stop: [{ hooks: [direct(ourCommand)], command: './reminder.sh' }] },
+    { Stop: ['./reminder.sh'] },
+    { enabled: 'yes', Stop: [direct(ourCommand)] },
+  ]) {
+    const text = JSON.stringify({ [AGENT_STATE_HOOK_NAME]: hook })
+    await writeFile(hooksPath, text, 'utf8')
+    assert.equal((await install()).ok, false, `install refused for ${text}`)
+    assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'absent', `kept: ${text}`)
+    assert.equal(await readFile(hooksPath, 'utf8'), text)
+  }
+  // Our reporter listed directly, and nothing else, is still ours.
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: { Stop: [direct(ourCommand)] } }), 'utf8')
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'removed')
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: { Stop: [direct(ourCommand)] } }), 'utf8')
+  assert.equal((await install()).ok, true)
+
+  // Ours, switched off by the person: the switch is not an event, so the hook
+  // is still recognised as ours, and reinstalling keeps it off.
+  const off = { ...installed[AGENT_STATE_HOOK_NAME], enabled: false }
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: off }), 'utf8')
+  assert.equal((await install()).ok, true)
+  const reinstalled = JSON.parse(await readFile(hooksPath, 'utf8')) as Record<string, Record<string, unknown>>
+  assert.equal(reinstalled[AGENT_STATE_HOOK_NAME].enabled, false)
+  assert.deepEqual(reinstalled[AGENT_STATE_HOOK_NAME].Stop, installed[AGENT_STATE_HOOK_NAME].Stop)
+  assert.equal(await removeAgentStateRegistrationAt(hooksPath, 'named-hooks-json'), 'removed')
+  assert.deepEqual(JSON.parse(await readFile(hooksPath, 'utf8')), {})
+
+  // An entry under the name that runs nothing holds nobody's work, so it is filled in.
+  await writeFile(hooksPath, JSON.stringify({ [AGENT_STATE_HOOK_NAME]: { enabled: true } }), 'utf8')
+  assert.equal((await install()).ok, true)
+  const filled = JSON.parse(await readFile(hooksPath, 'utf8')) as Record<string, Record<string, unknown>>
+  assert.equal(filled[AGENT_STATE_HOOK_NAME].enabled, true)
+  assert.ok(Array.isArray(filled[AGENT_STATE_HOOK_NAME].Stop))
+})
+
+// The bundled reporter, run for real on one Antigravity payload: the frame it
+// writes to the agent-state socket.
+async function antigravityReporterFrame(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const reporterPath = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
+  const dir = await mkdtemp(join(tmpdir(), 'agent-state-reporter-agy-'))
+  const socketPath = join(dir, 'sock')
+  const received: string[] = []
+  const server = createServer((socket) => socket.on('data', (chunk) => received.push(chunk.toString('utf8'))))
+  await new Promise<void>((res) => server.listen(socketPath, res))
+  try {
+    const child = spawn(process.execPath, [reporterPath, '--socket', socketPath], {
+      env: {
+        ...process.env,
+        ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', socketPath),
+        ...studioEnvEntry('SPRINTENGINE_AGENT_ID', 'agent-1'),
+        ...studioEnvEntry('SPRINTENGINE_WORKSPACE_ID', 'ws-1'),
+      },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    })
+    child.stdin.end(JSON.stringify(payload))
+    await new Promise<void>((res) => child.on('close', () => res()))
+    return JSON.parse(received.join('').trim()) as Record<string, unknown>
+  } finally {
+    await new Promise<void>((res) => server.close(() => res()))
+  }
+}
+
+async function antigravitySpec(): Promise<PluginAgentStateSpec> {
+  const manifest = JSON.parse(
+    await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
+  ) as { agentStateSpec: PluginAgentStateSpec }
+  return manifest.agentStateSpec
+}
+
+test("the reporter takes Antigravity's camelCase event and conversation id", async () => {
+  const frame = await antigravityReporterFrame({
+    hookEventName: 'PreInvocation',
+    conversationId: 'conv-1',
+    cwd: '/Users/dev/app',
+  })
+  assert.equal(frame.event, 'PreInvocation')
+  assert.equal(frame.sessionId, 'conv-1')
+})
+
+test("the reporter forwards Antigravity's Stop outcome, and the frame keeps it", async () => {
+  const frame = await antigravityReporterFrame({
+    hookEventName: 'Stop',
+    conversationId: 'conv-1',
+    executionNum: 0,
+    terminationReason: 'ERROR',
+    error: 'model unavailable',
+    fullyIdle: true,
+    continuationActive: false,
+  })
+  assert.equal(frame.terminationReason, 'ERROR')
+  assert.equal(frame.fullyIdle, 'true')
+  const parsed = parseAgentStateFrame(frame, Date.now())
+  assert.equal(parsed?.terminationReason, 'ERROR')
+  assert.equal(parsed?.fullyIdle, 'true')
+  // A boolean straight from a payload reads the same; anything else is dropped.
+  assert.equal(parseAgentStateFrame({ ...frame, fullyIdle: false }, Date.now())?.fullyIdle, 'false')
+  assert.equal(parseAgentStateFrame({ ...frame, fullyIdle: 'yes' }, Date.now())?.fullyIdle, undefined)
+})
+
+test('an Antigravity Stop ends the turn only when fully idle, and as failed when its loop stopped on an error', async () => {
+  const spec = await antigravitySpec()
+  const stop = (fields: { terminationReason?: string; fullyIdle?: 'true' | 'false' }) =>
+    resolveAgentStateEvent(spec, { event: 'Stop', phase: undefined, ...fields })
+  assert.deepEqual(stop({ terminationReason: 'NO_TOOL_CALL', fullyIdle: 'true' }), {
+    action: 'apply',
+    phase: 'idle',
+    turnEnd: true,
+    turnFailure: false,
+  })
+  for (const reason of [
+    'ERROR',
+    'USER_CANCELED',
+    'MAX_INVOCATIONS',
+    'MAX_FORCED_INVOCATIONS',
+    'MAX_TOKEN_BUDGET_EXCEEDED',
+  ])
+    assert.deepEqual(
+      stop({ terminationReason: reason, fullyIdle: 'true' }),
+      {
+        action: 'apply',
+        phase: 'idle',
+        turnEnd: true,
+        turnFailure: true,
+      },
+      reason,
+    )
+  // Background work still running: the Stop is dropped, so the agent stays working.
+  assert.deepEqual(stop({ terminationReason: 'NO_TOOL_CALL', fullyIdle: 'false' }), { action: 'drop' })
+  assert.deepEqual(stop({ terminationReason: 'ERROR', fullyIdle: 'false' }), { action: 'drop' })
+  // fullyIdle is a required field; a Stop without it is not read as finished.
+  assert.deepEqual(stop({ terminationReason: 'NO_TOOL_CALL' }), { action: 'drop' })
 })

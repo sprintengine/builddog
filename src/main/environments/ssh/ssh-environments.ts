@@ -169,6 +169,7 @@ const LOGIN_COMMANDS: Readonly<Record<string, string>> = {
   'kimi-code': 'kimi login',
   grok: 'grok login --device-auth',
   muse: 'muse login',
+  antigravity: 'agy acp --login',
   github: 'gh auth login --web',
 }
 

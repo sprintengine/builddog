@@ -241,3 +241,42 @@ test("a command's set variables reach it on top of its environment, which is lef
   assert.match(outcome.stdout, /1$/u)
   assert.equal(env.GROK_DISABLE_AUTOUPDATER, '0')
 })
+
+// Antigravity's binary is `agy`, not its plugin id. Probed for real through the
+// same login-shell lookup every CLI gets, with a stand-in `agy` on PATH.
+test.skipIf(process.platform === 'win32')(
+  'Antigravity is found as `agy` on PATH with its version, and reads as missing when it is not there',
+  async () => {
+    const { mkdtemp, writeFile, chmod, readFile, rm } = await import('node:fs/promises')
+    const { spawnSync } = await import('node:child_process')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const manifest = JSON.parse(
+      await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
+    ) as { binary: string; detect: { versionArgs: string[] } }
+    assert.equal(manifest.binary, 'agy')
+    const bin = await mkdtemp(join(tmpdir(), 'agy-bin-'))
+    const home = await mkdtemp(join(tmpdir(), 'agy-home-'))
+    try {
+      await writeFile(join(bin, 'agy'), '#!/bin/sh\necho "agy 1.4.0"\n', 'utf8')
+      await chmod(join(bin, 'agy'), 0o755)
+      const probe = buildProbeDescriptor({
+        binary: manifest.binary,
+        versionArgs: manifest.detect.versionArgs,
+        target: process.platform === 'darwin' ? 'darwin' : 'linux',
+      })
+      const run = (path: string) => {
+        const outcome = spawnSync(probe.file, probe.args, { env: { PATH: path, HOME: home }, encoding: 'utf8' })
+        return parseProbeOutput(outcome.status ?? 1, outcome.stdout)
+      }
+      const found = run(`${bin}:/usr/bin:/bin`)
+      assert.equal(found.installed, true)
+      assert.equal(found.version, 'agy 1.4.0')
+      assert.ok(found.resolvedPath?.endsWith('/agy'), String(found.resolvedPath))
+      assert.equal(run('/usr/bin:/bin').installed, false)
+    } finally {
+      await rm(bin, { recursive: true, force: true })
+      await rm(home, { recursive: true, force: true })
+    }
+  },
+)

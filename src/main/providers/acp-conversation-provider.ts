@@ -26,6 +26,7 @@ import { leadingCommandFor } from '../conversation-commands/leading-command'
 import type { ConversationCommand } from '../../shared/conversation/commands'
 import { conversationPermissionPresetRefusals } from '../../shared/conversation-harness'
 import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { compareSemver } from '../../shared/semver'
 import type {
   CancelNotification,
   ForkSessionRequest,
@@ -102,6 +103,12 @@ export type AcpProfile = {
   // run only at that preset.
   ownModes?: Record<string, AcpPresetLaunch & { level: EnforcedPreset }>
   unsupported?: Partial<Record<EnforcedPreset, string>>
+  // Set when running an `unsupported` preset as anything else would be unsafe:
+  // a chat asked for one fails with these words and is marked so that the
+  // runtime never starts it again under No flag (`permissionRefusedFinal`).
+  // Without it, a refusal is marked `permissionRefused`, and the runtime may
+  // start the chat again with no flag and say so.
+  unsupportedIsFinal?: string
   // Commands the CLI accepts in the prompt that switch its own permission mode,
   // with the least permissive preset that already allows what they switch to.
   // Typed under a stricter preset, they would undo the person's choice from
@@ -115,6 +122,21 @@ export type AcpProfile = {
   // `AskUserQuestion`, one option per answer (acpQuestionRequest): asked as a
   // question, not as a tool to allow.
   questions?: boolean
+  // Environment every launch of the child adds, whatever the preset.
+  env?: Record<string, string>
+  // False for an agent that should edit files itself: told that the client
+  // writes files, it sends whole files for the client to write instead of
+  // the edits it makes, which show as changes.
+  clientWrites?: boolean
+  // The oldest version of the agent its chats work with, read off the
+  // `agentInfo.version` its handshake reports. An older one is refused with
+  // the words `tooOld` gives; one that reports no version it can read runs.
+  minimumVersion?: { read: (reported: string) => string | null; minimum: string; tooOld: (found: string) => string }
+  // Asking for the models opens a bare session that nobody chats in. An agent
+  // that may keep every session it opens, in a history the person sees, is
+  // only asked that way when its handshake says it can delete a session. Its
+  // models otherwise come from the first real chat's own session.
+  bareSessionNeedsDelete?: boolean
 }
 
 // OpenCode's permission rule set for a preset. `opencode acp` takes no
@@ -252,6 +274,55 @@ export const ACP_PROFILES: AcpProfile[] = [
     images: true,
     planMode: true,
     questions: true,
+  },
+  {
+    id: 'antigravity-agent',
+    displayName: 'Antigravity',
+    cli: 'antigravity',
+    // `agy acp` is Antigravity's own ACP server (protocol version 1 over
+    // stdio). --process-per-session gives each session a process of its own,
+    // which its documentation says HTTP MCP servers the client configures
+    // need; a chat's child holds one session, so it costs nothing else.
+    argv: ['acp', '--process-per-session'],
+    // Bypass is the documented flag. Manual and Auto would be Antigravity's
+    // own session modes, but which ids `agy acp` offers for them, and how its
+    // default mode behaves under a chat, are not confirmed yet, so a chat
+    // refuses both rather than run looser than the preset's name.
+    presets: {
+      bypass: { argv: ['acp', '--process-per-session', '--dangerously-skip-permissions'] },
+    },
+    unsupported: conversationPermissionPresetRefusals('antigravity'),
+    // No flag is agy's own startup mode, which the modes page says is auto
+    // wherever auto is available, so falling back to it from Manual would
+    // run looser than the person asked for.
+    unsupportedIsFinal: copy.server.acpConversationProvider.antigravityPresetRefused,
+    // Not signed in, every request fails with "Authentication required"
+    // (-32000), shown with this hint. Signing in through the protocol's
+    // `authenticate` would open Google's sign-in from a child nobody sees, so
+    // the person runs Antigravity's own sign-in in a terminal instead.
+    authHint: copy.server.acpConversationProvider.antigravitySignIn,
+    images: false,
+    planMode: false,
+    // Asks Antigravity not to update itself as it starts. An update under a
+    // chat's running child would replace the program it is running, and the
+    // chat has nowhere to show it.
+    env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
+    clientWrites: false,
+    // Whether `agy acp` keeps a session it opened in the person's history is
+    // not documented, so a bare session is opened to read its models only
+    // when it says that it can delete one.
+    bareSessionNeedsDelete: true,
+    // Its handshake has been seen to name itself `agy_acp_server_<version>`,
+    // and releases before 1.5.1 to behave differently towards ACP clients.
+    // Neither the format nor the floor is in Antigravity's documentation, so
+    // a version reported in any other form is not read, and the chat starts.
+    // The floor promises no particular model: the documentation still says
+    // that some models are offered only to editors that Google allows.
+    minimumVersion: {
+      read: (reported) => /^agy_acp_server_(\d+\.\d+\.\d+)/u.exec(reported)?.[1] ?? null,
+      minimum: '1.5.1',
+      tooOld: (found) => copy.server.acpConversationProvider.antigravityTooOld(found, '1.5.1'),
+    },
   },
 ]
 
@@ -983,6 +1054,8 @@ export async function probeAcpModels(
     )
     if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
       await answer(connection.authenticate({ methodId: profile.authenticate }))
+    const deletes = Boolean(hello.agentCapabilities?.sessionCapabilities?.delete)
+    if (profile.bareSessionNeedsDelete && !deletes) return null
     const session = await answer(connection.newSession({ cwd, mcpServers: [] }))
     let models = acpAgentModels(session, hello._meta?.modelState)
     if (!models) {
@@ -994,8 +1067,7 @@ export async function probeAcpModels(
       ])
       models = updated
     } else if (updated) models = updated
-    if (hello.agentCapabilities?.sessionCapabilities?.delete)
-      await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
+    if (deletes) await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
     return models ? models.options : null
   } finally {
     if (timer) clearTimeout(timer)
@@ -1392,7 +1464,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.starting) return state.starting
     state.starting = (async () => {
       const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
-      const env = await environment(state.input)
+      const env = { ...(await environment(state.input)), ...profile.env }
       // A JSON document the preset sets (OpenCode's config content) joins the
       // person's own rather than replacing it.
       for (const [key, value] of Object.entries(
@@ -1569,9 +1641,14 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         const hello = await connection.initialize({
           protocolVersion: sdk.PROTOCOL_VERSION,
           clientInfo: { name: 'sprintengine-studio', version: '1' },
-          clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: false },
+          clientCapabilities: {
+            fs: { readTextFile: true, writeTextFile: profile.clientWrites !== false },
+            terminal: false,
+          },
         })
         if (hello.protocolVersion !== sdk.PROTOCOL_VERSION) throw new Error('ACP protocol version is incompatible.')
+        const tooOld = acpAgentTooOld(profile, hello.agentInfo?.version)
+        if (tooOld) throw new AcpAgentVersionError(tooOld)
         // Grok lists its commands in the handshake, before any session.
         const advertised = hello._meta?.availableCommands
         if (Array.isArray(advertised)) publishCommands(state, advertised)
@@ -1689,7 +1766,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           )
         }
         // Not a sign-in problem, so without the sign-in hint.
-        if (error instanceof AcpMcpServerUnsupportedError || error instanceof AcpModelSelectionError) throw error
+        if (
+          error instanceof AcpMcpServerUnsupportedError ||
+          error instanceof AcpModelSelectionError ||
+          error instanceof AcpAgentVersionError
+        )
+          throw error
         // What it printed as it went is all read once it has closed.
         await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
         const message = withStderrTail(error instanceof Error ? error.message : String(error), stderrTail)
@@ -1723,7 +1805,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     async startSession(input) {
       const refused = input.permissionPreset ? presetRefusal(profile, input.permissionPreset) : null
       // Marked, so the runtime knows this is the preset's refusal (Cursor's
-      // Manual) and may start the chat again with no flag.
+      // Manual) and may start the chat again with no flag; or, for a CLI
+      // where that would be unsafe (Antigravity's Manual), that it must not.
+      if (refused && profile.unsupportedIsFinal)
+        throw Object.assign(new Error(profile.unsupportedIsFinal), { permissionRefusedFinal: true })
       if (refused) throw Object.assign(new Error(refused), { permissionRefused: true })
       const state: State = {
         input,
@@ -2005,7 +2090,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const state = sessions.get(input.sessionId)
       if (!state) return { ok: false, message: 'ACP session is unavailable.' }
       const refused = presetRefusal(profile, input.permissionPreset)
-      if (refused) return { ok: false, message: refused }
+      if (refused) return { ok: false, message: profile.unsupportedIsFinal ?? refused }
       const before = { preset: state.input.permissionPreset, mode: state.input.permissionMode }
       state.input.permissionPreset = input.permissionPreset
       if (input.permissionMode) state.input.permissionMode = input.permissionMode
@@ -2104,6 +2189,16 @@ class AcpMcpServerUnsupportedError extends Error {}
 
 /** An agent refused the model the chat asked it for. */
 class AcpModelSelectionError extends Error {}
+class AcpAgentVersionError extends Error {}
+
+/** Why the agent's reported version is too old for its chats, or null when it is new enough or says nothing readable. */
+function acpAgentTooOld(profile: AcpProfile, reported: unknown): string | null {
+  const floor = profile.minimumVersion
+  if (!floor || typeof reported !== 'string') return null
+  const found = floor.read(reported)
+  const order = found ? compareSemver(found, floor.minimum) : null
+  return found && order !== null && order < 0 ? floor.tooOld(found) : null
+}
 
 /** How an agent switches its model: its model config option, or `session/set_model`. */
 type AcpModelSwitch = { configId: string } | 'set_model'

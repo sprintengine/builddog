@@ -17,7 +17,8 @@ import { copy as appCopy } from '../../../../../shared/copy'
 //   set into it. A click shows the quote; in the composer a pencil after it
 //   edits the comment;
 // - the popover a click on the chip opens: the passage, muted, the comment,
-//   and "Go to source", which takes the transcript to the reply;
+//   and "Go to source", which takes the transcript to the reply (or, for a
+//   quote of a web page, names the page and opens it in the browser pane);
 // - the comment editor, opened under the cited words as a quote is made and
 //   again from the pencil: one borderless field and a check.
 
@@ -169,8 +170,25 @@ export function QuotePopover({
     >
       <div data-quote-popover={quote.n} className="flex w-[24rem] max-w-[calc(100vw-2rem)] flex-col gap-2 p-3">
         <blockquote className="max-h-48 overflow-y-auto border-l-2 border-[color:var(--border-default)] pl-2.5">
-          {renderMarkdown(quote.quote, { density: 'chat-compact', tone: 'muted', userText: true })}
+          {quote.page ? (
+            // A page's words as the page showed them: `*`, `_`, `#` and a
+            // backslash are its characters, not markdown.
+            <p
+              data-quote-page-words=""
+              className="whitespace-pre-wrap break-words text-body text-[color:var(--text-muted)]"
+            >
+              {quote.quote}
+            </p>
+          ) : (
+            renderMarkdown(quote.quote, { density: 'chat-compact', tone: 'muted', userText: true })
+          )}
         </blockquote>
+        {quote.page ? (
+          // The page it came from, by its title, as a tab names it.
+          <p data-quote-page="" className="truncate text-meta text-[color:var(--text-subtle)]">
+            {quote.page.title || quote.page.url}
+          </p>
+        ) : null}
         {comment ? (
           <p className="whitespace-pre-wrap break-words text-body text-[color:var(--text-default)]">{comment}</p>
         ) : null}
@@ -201,7 +219,8 @@ export function QuoteCommentEditor({
 }: {
   n: number
   initial: string
-  anchor: { left: number; bottom: number }
+  /** Opens under `bottom`, or over `above` when it is given and there is room there. */
+  anchor: { left: number; bottom: number; above?: number }
   onSave: (comment: string, send: boolean) => void
   onCancel: () => void
 }): JSX.Element {
@@ -240,6 +259,7 @@ export function QuoteCommentEditor({
     <PointerPopover
       x={anchor.left}
       y={anchor.bottom + OVERLAY_GAP}
+      {...(anchor.above !== undefined ? { above: anchor.above - OVERLAY_GAP } : {})}
       ariaLabel={appCopy.panels.agentChat.chatQuotes.commentOnQuote(n)}
       popupRole="dialog"
       onClose={() => finish(() => onSave(valueRef.current, false))}

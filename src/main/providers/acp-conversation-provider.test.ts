@@ -1,4 +1,5 @@
 import { spawn, type SpawnOptions } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, writeFile, readFile, rm, symlink, mkdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -49,10 +50,17 @@ const request=(method,params)=>new Promise(resolve=>{const id=++serial;pending.s
 createInterface({input:process.stdin}).on('line',async line=>{
  const m=JSON.parse(line),p=m.params||{};
  if(!m.method){pending.get(m.id)?.(m.result||{error:m.error});pending.delete(m.id);return}
+ if(m.method==='initialize'){require('node:fs').writeFileSync('client-capabilities.json',JSON.stringify(p.clientCapabilities))}
+ // AGY_VERSION: the version Antigravity's handshake names itself with; AGY_VERSION_RAW: the whole string, in any form.
+ if(m.method==='initialize'&&(process.env.AGY_VERSION||process.env.AGY_VERSION_RAW))return result(m.id,{protocolVersion:1,agentInfo:{name:'Antigravity ACP Server',version:process.env.AGY_VERSION_RAW??'agy_acp_server_'+process.env.AGY_VERSION},agentCapabilities:{loadSession:true},authMethods:[]});
  if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
+ // AUTH_REQUIRED: as Antigravity answers every request before it is signed in.
+ if(process.env.AUTH_REQUIRED&&m.method.startsWith('session/'))return send({id:m.id,error:{code:-32000,message:'Authentication required'}});
+ // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
+ if(process.env.AGY_MODELS&&m.method==='session/new'){opened=m.method;return result(m.id,{sessionId:'native',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'agy-model-one',options:[{value:'agy-model-one',name:'Model One'},{value:'agy-model-two',name:'Model Two'}]},{id:'thinking',name:'Thinking level',category:'thought_level',type:'select',currentValue:'medium',options:[{value:'low',name:'Low'},{value:'medium',name:'Medium'},{value:'high',name:'High'}]}]})}
  if(m.method==='session/new'||m.method==='session/load'){
    opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
    if(p.mcpServers?.length)require('node:fs').writeFileSync('mcp-servers.json',JSON.stringify(p.mcpServers));
@@ -82,7 +90,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  prompt=m.id;const text=p.prompt[0].text;
  if(text.startsWith('/')){if(text==='/refresh')update({sessionUpdate:'available_commands_update',availableCommands:[{name:'fresh',description:'Replaced list'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ran '+text}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  if(text.includes('inspect history')){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text}});result(m.id,{stopReason:'end_turn'});return}
- if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // As Kimi Code asks its AskUserQuestion with no form support: a permission request, one option per answer.
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // A turn that waits on a permission request, and then says which mode the agent is in.
@@ -248,6 +256,7 @@ async function launched(f: { provider: ReturnType<typeof createAcpConversationPr
     pid: number
     permission: string | null
     configContent: string | null
+    autoUpdateOff: string | null
   }
 }
 async function turn(f: Awaited<ReturnType<typeof fixture>>, message: string) {
@@ -1272,6 +1281,87 @@ test('ACP launches Grok bypass with --always-approve after the agent subcommand,
     await f.cleanup()
   }
 })
+test('ACP launches Antigravity as `agy acp`, one process per session, with its own updates off, and bypass with its skip-permissions flag', async () => {
+  const f = await presetFixture('antigravity-agent', 'none')
+  try {
+    const none = await launched(f)
+    expect(none.argv).toEqual(['acp', '--process-per-session'])
+    expect(none.autoUpdateOff).toBe('true')
+    // It edits files itself, so its edits show as changes, and reads through the chat.
+    expect(JSON.parse(await readFile(join(f.root, 'client-capabilities.json'), 'utf8'))).toEqual({
+      fs: { readTextFile: true, writeTextFile: false },
+      terminal: false,
+    })
+    expect(await f.provider.setPermissionPreset?.({ ...f.input, permissionPreset: 'bypass' })).toEqual({ ok: true })
+    expect((await launched(f)).argv).toEqual(['acp', '--process-per-session', '--dangerously-skip-permissions'])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('Antigravity refuses Manual and Auto with the reason until its session modes are confirmed, and still runs Bypass', async () => {
+  const antigravity = ACP_PROFILES.find((entry) => entry.id === 'antigravity-agent')!
+  const provider = createAcpConversationProvider(antigravity, {
+    detect: async () => process.execPath,
+    buildEnv: async () => ({}),
+  })
+  expect(provider.capabilities?.permissionPresets).toEqual(['none', 'bypass'])
+  for (const preset of ['manual', 'auto'] as const) {
+    expect(acpPresetSessionMode(antigravity, preset)).toBeUndefined()
+    const refused = provider.startSession({
+      sessionId: preset,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'antigravity-agent',
+      modelId: 'default',
+      workspaceRoot: tmpdir(),
+      permissionPreset: preset,
+    })
+    await expect(refused).rejects.toThrow(
+      "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
+    )
+    // Final: the runtime must not start it again with no flag in its place.
+    await expect(refused).rejects.toMatchObject({ permissionRefusedFinal: true })
+    await expect(refused).rejects.not.toHaveProperty('permissionRefused')
+  }
+})
+
+test('an Antigravity older than 1.5.1 is refused at the handshake in words, and a newer one starts', async () => {
+  const old = presetFixture('antigravity-agent', 'none', { AGY_VERSION: '1.4.9' })
+  await expect(old).rejects.toThrow(
+    "Antigravity 1.4.9 is older than 1.5.1, the first version that BuildDog's chats work with. Run agy update in a terminal, then send your message again.",
+  )
+  await expect(old).rejects.not.toThrow('--login')
+  const current = await presetFixture('antigravity-agent', 'none', { AGY_VERSION: '1.5.22' })
+  await current.cleanup()
+})
+
+test('an Antigravity whose handshake reports its version in another form starts, since the form is not documented', async () => {
+  for (const reported of ['1.4.9', 'agy 1.4.9', 'agy_acp_server_v1.4.9', 'agy_acp_server_1.4', ''])
+    await (await presetFixture('antigravity-agent', 'none', { AGY_VERSION_RAW: reported })).cleanup()
+})
+
+test("an Antigravity chat lists the models its session's model option names, not its thinking levels, and switches through that option", async () => {
+  const f = await presetFixture('antigravity-agent', 'none', { AGY_MODELS: '1' })
+  try {
+    const started = f.started.find((event) => event.type === 'session_started')
+    expect((started?.payload?.capabilities as { models?: unknown }).models).toEqual([
+      { id: 'agy-model-one', label: 'Model One' },
+      { id: 'agy-model-two', label: 'Model Two' },
+    ])
+    expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'agy-model-two' })).toEqual({ ok: true })
+    expect((await launched(f)).model).toBe('agy-model-two')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("an Antigravity chat that is not signed in fails at once with the agent's own words and how to sign in", async () => {
+  const pending = presetFixture('antigravity-agent', 'none', { AUTH_REQUIRED: '1' })
+  await expect(pending).rejects.toThrow('Authentication required')
+  await expect(pending).rejects.toThrow('agy acp --login')
+})
+
 test('ACP gives OpenCode bypass as an allow-everything permission rule, and none leaves its config alone', async () => {
   const f = await presetFixture('opencode-agent', 'bypass')
   try {
@@ -1456,6 +1546,44 @@ test('asking an agent for its models opens a bare session of its own, applies no
   } finally {
     provider.disposeAll?.()
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('an agent that may keep every session is asked for its models on a bare session only when it can delete one', async () => {
+  expect(ACP_PROFILES.find((entry) => entry.id === 'antigravity-agent')?.bareSessionNeedsDelete).toBe(true)
+  for (const deletes of [false, true]) {
+    const root = await mkdtemp(join(tmpdir(), 'acp-discovery-'))
+    const provider = createAcpConversationProvider(
+      {
+        id: 'test-acp',
+        displayName: 'Test agent',
+        cli: 'test',
+        argv: ['-e', agent],
+        authHint: 'Configure test agent.',
+        images: true,
+        planMode: true,
+        bareSessionNeedsDelete: true,
+      },
+      {
+        detect: async () => process.execPath,
+        buildEnv: async () => ({ PATH: process.env.PATH, ...(deletes ? { DELETES: '1' } : {}) }),
+        startupTimeoutMs: 5000,
+      },
+    )
+    try {
+      const models = await provider.listAgentModels?.({ cwd: root, probe: true })
+      if (deletes) {
+        expect(models?.map((model) => model.id)).toEqual(['model-one', 'model-two'])
+        const log = (await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')
+        expect(log).toEqual(['session/new', 'session/delete'])
+      } else {
+        expect(models).toBeNull()
+        expect(existsSync(join(root, 'sessions.log')), 'no session was opened').toBe(false)
+      }
+    } finally {
+      provider.disposeAll?.()
+      await rm(root, { recursive: true, force: true })
+    }
   }
 })
 

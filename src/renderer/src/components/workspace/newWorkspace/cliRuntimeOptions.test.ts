@@ -754,6 +754,7 @@ test("a chat in a WSL workspace is handed that machine's commands, and no machin
     opencode: { command: '' },
     grok: { command: '' },
     'kimi-code': { command: '' },
+    antigravity: { command: '' },
     // A CLI with no chat runtime is a terminal's business, and left alone.
     'acme-cli': { command: 'acme' },
   })

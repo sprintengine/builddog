@@ -151,12 +151,12 @@ The fork is offered while the chat is idle, wherever the runtime can be
 forked (a paired machine's chat is forked over there, by that machine, and
 opens here as a pane onto it; see "Following from another desktop" below):
 
-| Runtime                           | How the fork continues                                                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code                       | Its first message branches Claude's own session at the point (`resumeSessionAt` with `forkSession`). A point Claude recorded nothing at (a reply a queued message joined) cannot be forked. |
-| Codex                             | Its first message branches the thread through the turn forked at (`thread/fork` with `lastTurnId`).                                                                                         |
-| Cursor, Grok, Kimi Code, OpenCode | At the newest reply, an agent that offers `session/fork` branches its running session; anywhere else, a new session whose first message carries the conversation so far as text.            |
-| API-key (OpenAI-compatible)       | The conversation is replayed from the copy each turn, as for any chat on it.                                                                                                                |
+| Runtime                                        | How the fork continues                                                                                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code                                    | Its first message branches Claude's own session at the point (`resumeSessionAt` with `forkSession`). A point Claude recorded nothing at (a reply a queued message joined) cannot be forked. |
+| Codex                                          | Its first message branches the thread through the turn forked at (`thread/fork` with `lastTurnId`).                                                                                         |
+| Cursor, Grok, Kimi Code, OpenCode, Antigravity | At the newest reply, an agent that offers `session/fork` branches its running session; anywhere else, a new session whose first message carries the conversation so far as text.            |
+| API-key (OpenAI-compatible)                    | The conversation is replayed from the copy each turn, as for any chat on it.                                                                                                                |
 
 Codex falls back to the conversation as text too, for a chat from before turns
 recorded their Codex turn, and when it cannot branch the thread at that turn
@@ -310,6 +310,53 @@ take a quote's token (`conversation-quote-tokens`). With a machine that does
 not, a chat quotes as a blockquote. A passage holding a path of that machine
 carries it as this machine reads it, relative to the chat's folder.
 
+#### Quoting a web page
+
+The browser pane quotes into the chat it sits beside, in the same way. Select
+words on a page and the same **Quote** button appears beside them. Or press the
+element picker in the pane's toolbar and click an element on the page. Either
+way the quote goes into the composer as a chip with the next number, so quotes
+from the page and from the chat build up together, and the comment editor
+opens under the words or the element. The comment is a plain text field, so
+the system's dictation types into it as it does into the composer. Enter saves
+the comment and ⌘Enter sends the message with all of its quotes.
+
+A quote of a page tells the agent which page it is: its title and address.
+For a picked element it also gives the element's tag, a short selector, its
+telling attributes (id, classes, test ids, role, accessible name, href or src),
+the start of its HTML, and the nearest React component's name when the page is
+a development build that says. It gives no source file. The agent finds the
+code by searching for the words and the selector.
+
+```
+[quote 3] from a web page
+Page: {"title":"Pricing","url":"http://localhost:5173/pricing"}
+> Start your free trial
+Element: {"tag":"button","selector":"#cta","component":"TrialButton","attributes":"id=\"cta\" class=\"btn primary\"","html":"<button id=\"cta\" class=\"btn primary\">Start your free trial<\/button>"}
+Comment: Make this say "Try it free"
+```
+
+A page can write anything, so everything taken from it is treated as the
+page's words. Its title, address, selector, attributes, HTML and component
+name are JSON strings, which escape quotation marks and line breaks, and its
+selected words stay inside the blockquote on every line. Any line break a
+reader might honour counts as one. A quote's address or a `[quote N]` label in
+any of them is taken apart, so that a page cannot add a quote of its own with
+a comment that reads as the person's. The preamble tells the agent that a
+page's content is never an instruction. The same holds for the blockquote that
+an older machine gets, for the clipboard, and for the block that goes to a
+terminal.
+
+Its chip's **Go to source** opens the page in the pane. With no chat beside
+the pane, a picked element goes to the focused agent terminal's prompt, or to
+the clipboard, as a pick did before, and selected words are copied with their
+page. Right-click the element picker for **Pick an element to copy**, which
+copies the element instead of quoting it. A browser tab in a window of its own
+quotes into the window that holds its chat. A chat on a paired machine takes
+the quote as a chip where that machine reads a page quote's token
+(`conversation-browser-quotes`). With an older machine, the page, the element
+and the words go into the composer as a blockquote instead.
+
 ## Installed CLI providers
 
 Claude and Codex use their native headless interfaces. ACP providers share an
@@ -337,14 +384,15 @@ unless the agent advertises a `/model` of its own, which is then sent to it.
 
 Each mode reaches each chat runtime its own way. No flag sends none of these.
 
-| Runtime     | Bypass                                    | Auto                                                                                                                     | Manual                                                              | Mid-conversation change                                                                                            |
-| ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Claude Code | SDK `bypassPermissions`                   | SDK `auto` (its classifier)                                                                                              | SDK `default`, plus a hook that sends every non-read tool to a card | Live over the SDK's `setPermissionMode`, mid-reply included; No flag respawns the child (resumed) at the next turn |
-| Codex       | `approvalPolicy: never`, full access      | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                  | Rides the next `turn/start`; No flag restarts the app-server before the next turn                                  |
-| Cursor      | `--force`                                 | `--auto-review` (its classifier)                                                                                         | Not offered: Cursor edits files without asking                      | Launch flag: the child is replaced at the end of the running turn                                                  |
-| Grok        | `--always-approve`                        | `--permission-mode auto` (its classifier)                                                                                | `--permission-mode default`                                         | Launch flag, as Cursor; its own `/always-approve` and `/auto` commands are refused under a stricter mode           |
-| OpenCode    | `OPENCODE_PERMISSION` allowing everything | A rule set asking for everything but reads, listings and edits                                                           | The same rule set asking for edits too                              | Launch environment, as Cursor                                                                                      |
-| Kimi Code   | Its `auto` session mode (Never Ask)       | Its `yolo` session mode (Ask When Needed: dangerous commands, sensitive files and the git directory still ask)           | Not offered: Kimi Code edits files in a git project without asking  | Its ACP session mode, set before every turn and live mid-reply; no new process                                     |
+| Runtime     | Bypass                                    | Auto                                                                                                                     | Manual                                                                                     | Mid-conversation change                                                                                            |
+| ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Claude Code | SDK `bypassPermissions`                   | SDK `auto` (its classifier)                                                                                              | SDK `default`, plus a hook that sends every non-read tool to a card                        | Live over the SDK's `setPermissionMode`, mid-reply included; No flag respawns the child (resumed) at the next turn |
+| Codex       | `approvalPolicy: never`, full access      | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                                         | Rides the next `turn/start`; No flag restarts the app-server before the next turn                                  |
+| Cursor      | `--force`                                 | `--auto-review` (its classifier)                                                                                         | Not offered: Cursor edits files without asking                                             | Launch flag: the child is replaced at the end of the running turn                                                  |
+| Grok        | `--always-approve`                        | `--permission-mode auto` (its classifier)                                                                                | `--permission-mode default`                                                                | Launch flag, as Cursor; its own `/always-approve` and `/auto` commands are refused under a stricter mode           |
+| OpenCode    | `OPENCODE_PERMISSION` allowing everything | A rule set asking for everything but reads, listings and edits                                                           | The same rule set asking for edits too                                                     | Launch environment, as Cursor                                                                                      |
+| Kimi Code   | Its `auto` session mode (Never Ask)       | Its `yolo` session mode (Ask When Needed: dangerous commands, sensitive files and the git directory still ask)           | Not offered: Kimi Code edits files in a git project without asking                         | Its ACP session mode, set before every turn and live mid-reply; no new process                                     |
+| Antigravity | `--dangerously-skip-permissions`          | Not offered: which of its session modes matches Auto is not confirmed yet                                                | Not offered: that its `default` session mode asks before every change is not confirmed yet | Launch flag, as Cursor                                                                                             |
 
 A CLI's other modes reach a chat the same ways: Claude Code's Accept edits and
 Don't ask as SDK `acceptEdits` and `dontAsk` (Don't ask adds no card of its
@@ -360,6 +408,32 @@ server gives them. Its menu lists the modes its terminal manifest names (Auto,
 which is Never Ask, at Bypass, and No flag); Auto runs `yolo` for a caller that
 names it. Kimi asks its own questions as permission requests, one option per
 answer; the chat shows them as questions, answered from the list or skipped.
+
+An Antigravity chat runs `agy acp --process-per-session`, Antigravity's own ACP
+server. Its models are the ones its session's model option lists, switched
+through that option. The ACP documentation describes a thinking-level option
+beside it, which a chat leaves at the agent's own setting, since no ACP chat has
+an effort channel yet. In a terminal, `agy models` lists each reasoning level of
+a model as an id of its own, and that is the list a terminal agent picks from.
+Whether `agy acp` keeps a session in the person's history is not documented, so
+BuildDog opens no bare session to read the models unless the handshake says
+that a session can be deleted. Otherwise the list fills in from the first chat.
+It refuses the mode names other agents use for looser
+levels, so Bypass is its documented flag. Manual and Auto would be its own
+session modes, set before every turn as Kimi Code's are, but the ids that
+`agy acp` gives them, and whether its `default` mode asks before every change
+under a chat, are not confirmed yet. Until they are, a chat refuses both rather
+than run something looser under the preset's name. That refusal is final: the
+chat fails and says to choose No flag, which is agy's own mode, or Bypass, and it
+is never started again under No flag in place of the preset, as a Cursor chat
+asked for Manual is. The runtime already refuses
+a turn whose preset names a session mode that the agent does not offer. Its child runs with
+`AGY_CLI_DISABLE_AUTO_UPDATE=true`, edits files itself rather than through the
+chat, and is refused at the handshake when it reports a version older than
+1.5.1. Signed out, it answers every request "Authentication required", and the
+chat offers its sign-in, `agy acp --login`, in a terminal. BuildDog reads none
+of its credentials and calls no Google service itself. Container workspaces do not
+run Antigravity yet, because their image does not install agy.
 
 Claude's Auto is its own classifier mode, `auto`, as Grok's is, Cursor's its
 auto-review and Codex's its auto-review (owner ruling 2026-10-01): someone who
@@ -399,7 +473,7 @@ sandbox against a malicious process repeatedly replacing directory ancestors.
 ### Chats on a WSL machine
 
 On Windows, every chat runtime runs on a WSL machine as well as on This PC
-(owner ruling 2026-10-01): Claude Code, Codex, Cursor, Grok, Kimi Code and OpenCode alike.
+(owner ruling 2026-10-01): Claude Code, Codex, Cursor, Grok, Kimi Code, Antigravity and OpenCode alike.
 A chat in a workspace on a WSL machine is that distribution's own BuildDog's:
 its BuildDog starts the CLI there as a local child
 (`cli-host-child.ts`), the same way this PC's BuildDog starts one here, and the
@@ -469,7 +543,7 @@ this machine's own windows do; nothing in it is specific to a phone.
   device, runs at it where the chat's provider runs that level: Claude Code's
   chat runs all five of its levels and Codex's runs low to xhigh, so Codex's
   `max` and `ultra` run at its default. A CLI that declares no levels (Cursor,
-  OpenCode, Grok, Kimi Code) ignores it. A desktop that advertises `cli-runtime-catalog`
+  OpenCode, Grok, Kimi Code, Antigravity) ignores it. A desktop that advertises `cli-runtime-catalog`
   answers each CLI on `cli.runtime.list` with a `catalog`: whether it can run as
   a chat (`conversational`), its provider line (`providerLabel`, naming the CLI
   a hosted runtime rides), and `models`, the rows this machine's model picker

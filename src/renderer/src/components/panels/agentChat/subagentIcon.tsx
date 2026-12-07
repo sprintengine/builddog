@@ -15,6 +15,7 @@ const CLI_NAMES: Readonly<Record<string, string>> = {
   'kimi-claude': 'Kimi Code',
   muse: 'Muse',
   zai: 'Z.AI',
+  antigravity: 'Antigravity',
 }
 
 /** A harness as a person reads its name. */
