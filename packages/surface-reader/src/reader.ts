@@ -324,7 +324,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         if (Array.isArray(list)) {
           for (const child of list)
             if (typeof child === 'string') {
-              const built = node(child, scope, child, child, depth + 1)
+              // An instance is the path of ids and item keys from the root, each one quoted, so that the
+              // same component drawn in two items, or under two parents, is two instances.
+              const built = node(child, scope, `${instance}/${JSON.stringify(child)}`, child, depth + 1)
               if (built) children.push(built)
             }
         } else if (isTemplate(list)) {
@@ -349,7 +351,13 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             }
             seen.add(keyText)
             // The item is named by its key, so its callbacks and its edits follow it when the list is reordered.
-            const built = node(list.componentId, itemScope, `${instance}[${keyText}]`, keyText, depth + 1)
+            const built = node(
+              list.componentId,
+              itemScope,
+              `${instance}[${JSON.stringify(keyText)}]`,
+              keyText,
+              depth + 1,
+            )
             if (built) children.push(built)
           })
         }
@@ -359,7 +367,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 
     let raw: unknown
     try {
-      raw = node('root', { path: '/' }, 'root', 'root', 1)
+      raw = node('root', { path: '/' }, JSON.stringify('root'), 'root', 1)
     } catch (error) {
       if (error instanceof Refusal) return { ok: false, error: error.message }
       throw error

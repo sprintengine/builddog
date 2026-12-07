@@ -480,3 +480,38 @@ test('the format functions write numbers, amounts, dates and plurals in the view
   assert.ok(applied.ok)
   assert.deepEqual(texts(tree(reader)), ['1,234.5', '€1,234.50', 'Monday, Dec 7 at 3:04 PM', 'one task'])
 })
+
+test('the controls inside each item of a template are its own: a press and a keystroke land on their item', () => {
+  const { reader, sent } = open(
+    create({
+      tasks: [
+        { id: 'a', title: 'Alpha' },
+        { id: 'b', title: 'Beta' },
+      ],
+    }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: 'id' } },
+      { id: 'row', component: 'Row', children: ['remove', 'draft'] },
+      {
+        id: 'remove',
+        component: 'Button',
+        text: 'Delete',
+        onPress: { event: { name: 'task.delete', context: { id: { '@path': 'id' } } } },
+      },
+      { id: 'draft', component: 'Input', label: 'Draft', value: { '@path': 'draft' } },
+    ),
+  )
+  const rows = tree(reader).children as ComponentNode[]
+  const [first, second] = rows
+  assert.notEqual(callback(find(first!, 'Button'), 'onPress'), callback(find(second!, 'Button'), 'onPress'))
+  reader.dispatch(callback(find(first!, 'Button'), 'onPress'), [])
+  reader.dispatch(callback(find(second!, 'Button'), 'onPress'), [])
+  assert.deepEqual(
+    sent.map((message) => message.action.context),
+    [{ id: 'a' }, { id: 'b' }],
+  )
+  reader.dispatch(callback(find(first!, 'Input'), 'onChange'), ['for alpha'], { edit: 1 })
+  reader.dispatch(callback(find(second!, 'Input'), 'onChange'), ['for beta'], { edit: 1 })
+  assert.equal(reader.read('/tasks/0/draft'), 'for alpha')
+  assert.equal(reader.read('/tasks/1/draft'), 'for beta')
+})
