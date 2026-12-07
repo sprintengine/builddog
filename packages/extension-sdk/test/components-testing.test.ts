@@ -441,6 +441,12 @@ test('a board: a card is moved as a drag or the keyboard moves it, and a lane th
   await assert.rejects(view.move({ label: 'Task 3' }, { index: 0 }), /not draggable/)
   await assert.rejects(view.move({ label: 'Task 2' }, { toLaneId: 'ready', index: 5 }), /index from 0 to 2/)
   assert.ok(view.find({ type: 'Lane', label: 'done' }))
+  // A move to where the card already is sends nothing, as in BuildDog.
+  await view.move({ label: 'Task 1' }, { index: 0 })
+  assert.equal(moves.length, 2)
+  // A card is a button only when it can be pressed.
+  assert.equal(view.find({ role: 'button', label: 'Task 1' }), null)
+  assert.ok(view.find({ type: 'BoardCard', label: 'Task 1' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })

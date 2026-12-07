@@ -203,3 +203,34 @@ test('a Board holds Lanes, a Lane holds BoardCards and a LaneFoot, and each live
   const icon = drawn(node('Icon', { name: 'not-a-glyph' }))
   assert.ok(icon.warnings.some((warning) => /unknown icon "not-a-glyph"/.test(warning)))
 })
+
+test('a Board whose lane ids repeat, or whose card ids repeat across its lanes, is drawn as a placeholder', () => {
+  const card = (id: string) => node('BoardCard', { id, title: `Task ${id}` }, [], id)
+  const lanes = drawn(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [], 'one'),
+      node('Lane', { id: 'a', title: 'A' }, [], 'two'),
+    ]),
+  )
+  assert.equal(lanes.tree?.type, 'Unsupported')
+  assert.ok(lanes.warnings.some((warning) => /lane id "a" is used twice; lane ids must be unique/.test(warning)))
+  const cards = drawn(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [card('1')], 'a'),
+      node('Lane', { id: 'b', title: 'B' }, [card('1')], 'b'),
+    ]),
+  )
+  assert.equal(cards.tree?.type, 'Unsupported')
+  assert.ok(
+    cards.warnings.some((warning) => /card id "1" is used twice; card ids must be unique on the board/.test(warning)),
+  )
+  // Unique ids draw the board.
+  const fine = drawn(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [card('1')], 'a'),
+      node('Lane', { id: 'b', title: 'B' }, [card('2')], 'b'),
+    ]),
+  )
+  assert.equal(fine.tree?.type, 'Board')
+  assert.deepEqual(fine.warnings, [])
+})

@@ -112,7 +112,8 @@ export type MountedPanel = {
   /**
    * Move a draggable BoardCard as a drag or the keyboard does: into the lane
    * `toLaneId` (its own by default) at `index`, its place there once moved,
-   * counting from 0 and leaving the card out. The Board's `onMove` hears it.
+   * counting from 0 and leaving the card out. The Board's `onMove` hears it,
+   * unless the card is already there: BuildDog sends nothing for that.
    */
   move(card: PanelTarget, to: { toLaneId?: string; index: number }): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
@@ -167,6 +168,12 @@ export type PanelTarget = PanelElement | PanelQuery
 
 // ── The window's side ───────────────────────────────────────────────────────
 
+/** The role BuildDog draws a node with: a BoardCard is a button only when it has an onPress. */
+function roleOf(node: ComponentNode): string | undefined {
+  if (node.type === 'BoardCard') return node.props.onPress === undefined ? undefined : 'button'
+  return Object.hasOwn(ROLES, node.type) ? ROLES[node.type] : undefined
+}
+
 const ROLES: Record<string, string> = {
   Button: 'button',
   IconButton: 'button',
@@ -193,7 +200,6 @@ const ROLES: Record<string, string> = {
   Collapsible: 'group',
   Board: 'group',
   Lane: 'region',
-  BoardCard: 'button',
   StackedProgress: 'progressbar',
   Icon: 'img',
   AgentIcon: 'img',
@@ -486,7 +492,7 @@ export async function mountPanel(
   function matches(item: Drawn, query: PanelQuery): boolean {
     const { node } = item
     if (query.type !== undefined && node.type !== query.type) return false
-    if (query.role !== undefined && ROLES[node.type] !== query.role) return false
+    if (query.role !== undefined && roleOf(node) !== query.role) return false
     if (query.text !== undefined && !matchesText(item.text, query.text)) return false
     if (query.label !== undefined) {
       const label = typeof node.props.label === 'string' ? node.props.label : node.props.title
@@ -696,7 +702,13 @@ export async function mountPanel(
           throw new Error(`The lane "${toLaneId}" takes an index from 0 to ${others}.`)
         const callback = callbackOf(board, 'onMove')
         if (!callback) throw new Error('This Board has no onMove.')
-        dispatch(callback, [{ cardId, fromLaneId: String(from.props.id), toLaneId, index: to.index }])
+        const fromLaneId = String(from.props.id)
+        const here = from.children
+          .filter((child): child is ComponentNode => typeof child === 'object' && child.type === 'BoardCard')
+          .findIndex((child) => child.props.id === cardId)
+        // A move to where the card already is, is no move: BuildDog sends nothing.
+        if (toLaneId === fromLaneId && to.index === here) return
+        dispatch(callback, [{ cardId, fromLaneId, toLaneId, index: to.index }])
       }),
     type: (target, text, typing = {}) =>
       act(() => {

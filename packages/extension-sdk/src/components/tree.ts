@@ -126,6 +126,36 @@ type Pending = {
   path: string
 }
 
+/**
+ * A board's lane ids, and its card ids across all its lanes, must be unique:
+ * a move names a card and two lanes by id. What repeats, read from the raw
+ * children before they are checked, or null.
+ */
+function repeatedBoardId(rawChildren: unknown[]): string | null {
+  const lanes = new Set<string>()
+  const cards = new Set<string>()
+  const idOf = (node: unknown, type: string): string | undefined => {
+    if (!isPlainObject(node) || node.type !== type || !isPlainObject(node.props)) return undefined
+    return typeof node.props.id === 'string' ? node.props.id : undefined
+  }
+  for (const lane of rawChildren) {
+    const id = idOf(lane, 'Lane')
+    if (id === undefined) continue
+    if (lanes.has(id)) return `lane id ${JSON.stringify(id.slice(0, 64))} is used twice; lane ids must be unique`
+    lanes.add(id)
+    const children = (lane as { children?: unknown }).children
+    if (!Array.isArray(children)) continue
+    for (const card of children) {
+      const cardId = idOf(card, 'BoardCard')
+      if (cardId === undefined) continue
+      if (cards.has(cardId))
+        return `card id ${JSON.stringify(cardId.slice(0, 64))} is used twice; card ids must be unique on the board`
+      cards.add(cardId)
+    }
+  }
+  return null
+}
+
 /** Check an untrusted tree: a fresh, known-only copy, or why it is refused. */
 export function parseComponentTree(raw: unknown): ComponentTreeResult {
   if (raw === null) return { ok: true, tree: null, nodes: 0, warnings: [] }
@@ -220,7 +250,9 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       if (!Array.isArray(rawChildren)) refuse(path, 'children must be an array')
       if (rawChildren.length > LIMITS.maxNodes) refuse(path, `more than ${LIMITS.maxNodes} children`)
       const props = readProps(type, rawProps, warn)
-      if (!props) {
+      const repeated = type === 'Board' && props ? repeatedBoardId(rawChildren) : null
+      if (repeated) warn(`Board: ${repeated}; showing a placeholder`)
+      if (!props || repeated) {
         out.push({ type: 'Unsupported', ...keyField, props: { name: type }, children: [] })
         bytes += NODE_OVERHEAD_BYTES + type.length
         continue
