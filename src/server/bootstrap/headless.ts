@@ -1,4 +1,5 @@
 import { rmSync } from 'node:fs'
+import { executionHostLabel, wslHostId } from '../../shared/execution-host'
 import { join } from 'node:path'
 
 import { captureLoginEnv } from '../wsl/distribution/login-env.mjs'
@@ -49,6 +50,8 @@ export function headlessServerOptions(
     listen: envelope.listeners.gateway,
     // A detached server is an SSH machine's: one the desktop reaches over SSH.
     hostKind: envelope.wsl ? 'wsl' : envelope.detached ? 'ssh' : 'local',
+    // A distribution's host name is the Windows computer's; the app calls it "WSL: Ubuntu".
+    ...(envelope.wsl ? { machineName: executionHostLabel(wslHostId(envelope.wsl.distro), 'linux') } : {}),
     updates: headlessUpdates(envelope),
     // Where the desktop holds this server, its people have no terminal here.
     ...(envelope.wsl || envelope.detached ? { signIns: signInsLoaded } : {}),

@@ -597,7 +597,9 @@ the tools that it hands agents run on that machine. A hook guards the chats
 of the server that it is installed on, and no other. The approval review names
 the machine (`extension.installed` says its name as `machine`), and an
 extension's row says that a hook applies to chats on the machine that it is
-installed on only.
+installed on only. A server in a WSL distribution names its machine by the
+distribution ("WSL: Ubuntu"), since the host name that it sees is usually the
+Windows computer's. Any other server names its machine by its host name.
 
 The desktop app keeps its extensions in the person's BuildDog folder. Any
 other server keeps them in its data directory (`installed-extensions`), so a

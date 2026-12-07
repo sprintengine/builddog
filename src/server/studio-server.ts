@@ -91,6 +91,13 @@ export type StudioServerOptions = {
    */
   hostKind?: 'local' | 'wsl' | 'ssh'
   /**
+   * The name of the machine that this server runs on, as an extension's
+   * approval names it: the WSL distribution, for a server in one. The host
+   * name when not said. A WSL distribution's host name is usually the Windows
+   * computer's, which would name the wrong machine.
+   */
+  machineName?: string
+  /**
    * Bind the tailnet listener (when its settings turn it on) here rather than
    * on this machine's Tailscale interface: loopback, for a test that drives
    * the real listener with a paired desktop and the phone's own client
@@ -321,7 +328,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
           core,
           log: (message) => options.log?.(message),
           moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
-          machine: () => hostname().trim(),
+          machine: () => options.machineName?.trim() || hostname().trim(),
         })
       : null
     modules = hosted
