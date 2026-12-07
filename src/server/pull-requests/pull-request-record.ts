@@ -243,6 +243,8 @@ export type PullRequestRecordOptions = {
    * the failed-read stop. Absent, every failure counts.
    */
   ghLacking?: (reason: PullRequestReadFailureReason) => Promise<string | null>
+  /** Smaller limits than the defaults, for a test that fills them. */
+  limits?: { pullRequests?: number; unowned?: number }
 }
 
 type PullRequestReadFailureReason = Parameters<typeof notePullRequestWatchReadFailed>[1]
@@ -390,6 +392,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   const readFingerprints = options.reads
     ? (options.reads.readPullRequestFingerprints ?? null)
     : readPullRequestFingerprintsDefault
+  const maxPullRequests = options.limits?.pullRequests ?? MAX_PULL_REQUESTS
+  const maxUnowned = options.limits?.unowned ?? MAX_UNOWNED_PULL_REQUESTS
   const timers: WatchPollerTimers = options.timers ?? {
     setTimeout: (handler, ms) => {
       const handle = setTimeout(handler, ms)
@@ -554,13 +558,33 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (owner) byConversation.get(conversationId(owner))?.delete(entry.url)
   }
 
-  /** At most `MAX_PULL_REQUESTS`; the ones opened longest ago go first, never one an extension holds. */
+  /**
+   * At most `MAX_PULL_REQUESTS` that chats opened; the ones opened longest ago
+   * go first. The pull requests that no chat opened are not counted here.
+   * They have limits of their own, so an extension's holds can never push a
+   * chat's pull request out of the table. A chat's pull request that an
+   * extension holds when its turn to go comes is no longer the chat's: it
+   * leaves the table and is kept in memory for the hold alone.
+   */
   function trim(): void {
-    if (entries.size <= MAX_PULL_REQUESTS) return
-    const oldest = [...entries.values()]
-      .filter((entry) => !holds.has(entry.url))
-      .sort((a, b) => a.openedAt - b.openedAt)
-    for (const entry of oldest.slice(0, entries.size - MAX_PULL_REQUESTS)) drop(entry)
+    const owned = [...entries.values()].filter((entry) => !unowned.has(entry.url))
+    if (owned.length <= maxPullRequests) return
+    const oldest = owned.sort((a, b) => a.openedAt - b.openedAt)
+    for (const entry of oldest.slice(0, owned.length - maxPullRequests)) {
+      if (holds.has(entry.url)) disown(entry)
+      else drop(entry)
+    }
+  }
+
+  /** A chat's pull request that only an extension's hold keeps now: no chat's, and out of the table. */
+  function disown(entry: BranchPullRequest): void {
+    untold.drop(entry.url)
+    watches.delete(entry.url)
+    endedWatches.delete(entry.url)
+    const { openedByWorkspaceId: _workspace, openedByAgentId: _agent, ...unclaimed } = entry
+    put(unclaimed)
+    unowned.add(entry.url)
+    if (!isWatchable(unclaimed)) watch.disarm(entry.url)
   }
 
   function drop(entry: BranchPullRequest): void {
@@ -613,7 +637,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     put(entry)
     unowned.add(entry.url)
     for (const url of unowned) {
-      if (unowned.size <= MAX_UNOWNED_PULL_REQUESTS) break
+      if (unowned.size <= maxUnowned) break
       const old = entries.get(url)
       if (url !== entry.url && !holds.has(url) && old) drop(old)
     }

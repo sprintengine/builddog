@@ -225,3 +225,45 @@ test('a chat’s own pull request is read without its checks, and one an extensi
   assert.deepEqual(askedChecks, [false, true, true])
   hold.release()
 })
+
+test('the pull requests that no chat opened never push a chat’s pull request out of the table', async () => {
+  const { record, answer, advance } = await setUp({ limits: { pullRequests: 2, unowned: 3 } })
+  answer({ openedAt: NOW - 60_000 })
+  await record.noteOpened(CHAT, { url: 'https://github.com/acme/app/pull/1' })
+  advance(1_000)
+  await record.noteOpened(CHAT, { url: 'https://github.com/acme/app/pull/2' })
+  const holds = [10, 11, 12].map((n) => record.follow(`https://github.com/acme/app/pull/${n}`, 'ext.board'))
+  await record.flush()
+  assert.deepEqual(
+    record
+      .forConversation(CHAT)
+      .map((entry) => entry.url)
+      .sort(),
+    ['https://github.com/acme/app/pull/1', 'https://github.com/acme/app/pull/2'],
+    'held pull requests are not counted against the chats’ allowance',
+  )
+  for (const hold of holds) if (hold.ok) hold.release()
+})
+
+test('a chat’s pull request that an extension holds when its turn to go comes stays held, as no chat’s', async () => {
+  const { record, answer, advance } = await setUp({ limits: { pullRequests: 1 } })
+  answer({ openedAt: NOW - 60_000 })
+  const first = 'https://github.com/acme/app/pull/1'
+  await record.noteOpened(CHAT, { url: first })
+  await record.flush()
+  const hold = record.follow(first, 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  advance(1_000)
+  await record.noteOpened(CHAT, { url: 'https://github.com/acme/app/pull/2' })
+  await record.flush()
+  assert.deepEqual(
+    record.forConversation(CHAT).map((entry) => entry.url),
+    ['https://github.com/acme/app/pull/2'],
+  )
+  assert.ok(record.watchedUrls().includes(first), 'the hold still reads it')
+  const read = await record.read(first)
+  assert.ok(read.ok)
+  assert.equal(read.reading.entry.openedByAgentId, undefined)
+  hold.release()
+})
