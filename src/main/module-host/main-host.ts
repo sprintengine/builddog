@@ -40,6 +40,14 @@ import { resolveContainedPath } from '../modules/entry-containment'
 import { watchReplacementCall, withReplacementCall } from '../modules/extension-replacement-log'
 import { extensionCommandRuns } from '../../server/extensions/events/command-runs'
 import { EXTENSION_COMMAND_ACTIONS } from '../../../packages/extension-sdk/src/extension-manifest'
+import {
+  createPanelOpenBudget,
+  readPanelOpenRequest,
+  type ExtensionPanelOpenRequest,
+  type ExtensionPanelOpenResult,
+  type PanelOpenBudget,
+} from '../../../packages/extension-sdk/src/panels'
+import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
 import {
   createExtensionFrameCalls,
@@ -59,6 +67,18 @@ import {
   refuseExtensionHostCall,
   type ExtensionHostDecision,
 } from './extension-host-gate'
+
+/**
+ * An `openPanel` request as a worker sent it, checked (`readPanelOpenRequest`),
+ * with the module's id stamped on it: the module never names whose panel it
+ * opens. Throws `invalid_params` for anything else.
+ */
+function readPanelOpenOrder(moduleId: string, request: unknown): ExtensionPanelOpenOrder {
+  const read = readPanelOpenRequest(request)
+  if (!read.ok)
+    throw Object.assign(new Error(`Extension "${moduleId}" openPanel: ${read.message}.`), { code: 'invalid_params' })
+  return { moduleId, ...read.request }
+}
 
 /** One of Studio's actions an extension may name: a command's `action`, or one it `replaces` (a subset). */
 function isStudioAction(action: unknown): action is string {
@@ -370,6 +390,13 @@ export type MainHost = {
    */
   runCommand(action: string): Promise<void>
   /**
+   * Show one of this module's own panels as a tab of a workspace's pane, with
+   * an argument it reads (`openExtensionPanel` in the kernel's options). The
+   * module's id is stamped here, so a module opens only its own panels; it is
+   * rate limited per module (`PANEL_OPEN_RATE_LIMIT`).
+   */
+  openPanel(request?: ExtensionPanelOpenRequest): Promise<ExtensionPanelOpenResult>
+  /**
    * Push an event to this module's renderer half — the subscribe verb the
    * request/response bridge does not have. The source module id is stamped
    * from this host's scope, so only this module's `RendererHost.subscribe`
@@ -582,7 +609,26 @@ export type MainKernelOptions = {
    * extension. Absent (tests), the extensions the kernel was started with.
    */
   resolveFrameGrant?: (moduleId: string, frame: string) => { grant: readonly string[]; outdated: boolean } | null
+  /**
+   * Show one of a module's panels in a window (`MainHost.openPanel`): the
+   * module and its request, already checked for shape, size and rate here.
+   * Absent (a host with no windows, tests), `openPanel` answers that nothing
+   * was revealed and `supports('open-panel')` answers false.
+   */
+  openExtensionPanel?: (request: ExtensionPanelOpenOrder) => Promise<ExtensionPanelOpenAnswer>
 }
+
+/** One `openPanel`, with the module that asked stamped on it. */
+export type ExtensionPanelOpenOrder = {
+  moduleId: string
+  panel?: string
+  workspaceId?: string
+  args?: JsonValue
+}
+
+/** What showing a panel came to: whether it is on screen, or why it was refused. */
+export type ExtensionPanelOpenAnswer =
+  { ok: true; revealed: boolean; panel: string } | { ok: false; code: string; message: string }
 
 // Flood bounds: a module may emit at most this many notifications per window;
 // an emission identical to the module's previous one inside the window is
@@ -670,6 +716,8 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   const floodStateByModule = new Map<string, ModuleNotificationFloodState>()
   let started = false
   let workers: KernelWorkerPort | null = null
+  // Each module's budget of `openPanel`s (PANEL_OPEN_RATE_LIMIT), kept across its reloads.
+  const panelOpenBudgets = new Map<string, PanelOpenBudget>()
 
   function registerMethods(moduleId: string, batch: ModuleMethodRegistrations): void {
     if (batch === null || typeof batch !== 'object' || Array.isArray(batch)) {
@@ -1261,6 +1309,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         live.notify(input)
       },
       runCommand: async (action) => (refuseRetired(), enforce('runCommand'), live.runCommand(action)),
+      openPanel: async (request) => (refuseRetired(), enforce('openPanel'), live.openPanel(request)),
       emit: (topic, payload) => {
         if (retired()) return
         enforce('emit')
@@ -1276,6 +1325,8 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       supports: (capability) => {
         // A log row needs a client to reach: true only where delivery is wired.
         if (capability === 'notifications') return options.deliverModuleNotification !== undefined
+        // A panel needs a window to open in: true only where one is wired.
+        if (capability === 'open-panel') return options.openExtensionPanel !== undefined
         return hostSupports(capability)
       },
       async listChatRuntimes() {
@@ -1478,6 +1529,23 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
             ),
             { code: 'no_window' },
           )
+      },
+      async openPanel(request) {
+        const order = readPanelOpenOrder(moduleId, request)
+        const budget = panelOpenBudgets.get(moduleId) ?? createPanelOpenBudget(now)
+        panelOpenBudgets.set(moduleId, budget)
+        const spent = budget.take()
+        if (!spent.ok)
+          throw Object.assign(
+            new Error(
+              `Extension "${moduleId}" opened its panels too often; it may open one again in ${Math.ceil(spent.retryAfterMs / 1000)} s.`,
+            ),
+            { code: 'rate_limited', retryAfterMs: spent.retryAfterMs },
+          )
+        if (!options.openExtensionPanel) return { revealed: false }
+        const answer = await options.openExtensionPanel(order)
+        if (!answer.ok) throw Object.assign(new Error(answer.message), { code: answer.code })
+        return { revealed: answer.revealed }
       },
     }
   }

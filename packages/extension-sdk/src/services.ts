@@ -317,6 +317,10 @@ export const EXTENSION_MAIN_HOST_METHODS: Readonly<Record<string, ExtensionHostR
   // the person's window could do anyway, so it asks what operating a
   // workspace asks of both.
   runCommand: need('workspace:operate', 'workspace:operate', 'reject'),
+  // One of its own panels, as a tab of a workspace's pane: what anyone who may
+  // open the extension's surfaces could do, so it asks that of whoever set it
+  // off, and no permission of the extension (it is rate limited instead).
+  openPanel: need(null, 'extension:read', 'reject'),
 }
 
 /** What a frame's host call needs, and where it is carried out once admitted. */

@@ -39,6 +39,7 @@ test('a named panel opens in the active workspace, under the asked title or its 
     moduleId: KEY,
     panel: 'radar',
     title: 'Radar',
+    revealed: true,
   })
   const titled = planExtensionOpen({ moduleId: KEY, panel: 'radar', title: 'Rain radar' }, context())
   assert.equal(titled.kind === 'panel' && titled.title, 'Rain radar')
@@ -66,6 +67,7 @@ test('a file opens in the named custom editor of this extension, never anotherâ€
       file: '/Users/dev/notes/week.deck',
       name: 'week.deck',
       viewId: `${KEY}/deck-raw`,
+      revealed: true,
     },
   )
   // No editor named: this extension's best match, not the other extension's
@@ -82,4 +84,43 @@ test('a file no loaded editor of this extension opens is not_found', () => {
   assert.equal(wrongFile.kind === 'refuse' && wrongFile.outcome.code, 'not_found')
   const otherExtension = planExtensionOpen({ moduleId: 'local.third', file: '/Users/dev/a.deck' }, context())
   assert.equal(otherExtension.kind === 'refuse' && otherExtension.outcome.code, 'not_found')
+})
+
+test('an ask naming the workspace this window shows opens there, with its argument', () => {
+  const plan = planExtensionOpen(
+    { moduleId: KEY, panel: 'radar', workspaceId: 'ws-1', place: 'shown', args: { station: 'north' } },
+    context({ holds: () => true }),
+  )
+  assert.equal(plan.kind, 'panel')
+  assert.equal(plan.kind === 'panel' && plan.workspaceId, 'ws-1')
+  assert.equal(plan.kind === 'panel' && plan.revealed, true)
+  assert.deepEqual(plan.kind === 'panel' && plan.args, { station: 'north' })
+})
+
+test('an ask naming a workspace this window holds but does not show says not_shown, never opens in the shown one', () => {
+  const plan = planExtensionOpen(
+    { moduleId: KEY, workspaceId: 'ws-2', place: 'shown' },
+    context({ holds: (id) => id === 'ws-1' || id === 'ws-2' }),
+  )
+  assert.equal(plan.kind === 'refuse' && plan.outcome.code, 'not_shown')
+})
+
+test('asked again with held, the window opens it in that workspaceâ€™s pane, not revealed', () => {
+  const plan = planExtensionOpen(
+    { moduleId: KEY, workspaceId: 'ws-2', place: 'held', args: 7 },
+    context({ holds: (id) => id === 'ws-1' || id === 'ws-2' }),
+  )
+  assert.equal(plan.kind === 'panel' && plan.workspaceId, 'ws-2')
+  assert.equal(plan.kind === 'panel' && plan.revealed, false)
+  assert.equal(plan.kind === 'panel' && plan.args, 7)
+})
+
+test('an ask naming a workspace this window does not hold is no_workspace', () => {
+  for (const place of ['shown', 'held'] as const) {
+    const plan = planExtensionOpen(
+      { moduleId: KEY, workspaceId: 'ws-9', place },
+      context({ holds: (id) => id === 'ws-1' }),
+    )
+    assert.equal(plan.kind === 'refuse' && plan.outcome.code, 'no_workspace')
+  }
 })

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 
 import { copy } from '../../../shared/copy'
-import type { ExtensionOpenOutcome } from '../../../shared/extension-open'
-import type { ExtensionOpenWindowRequest } from '../../../shared/extension-open-ipc'
+import type { ExtensionOpenWindowOutcome, ExtensionOpenWindowRequest } from '../../../shared/extension-open-ipc'
 import { chooseEditorView, extensionEditorViewId, extensionEditorsFor } from '../modules/extension-editors'
 import { planExtensionOpen } from '../modules/extension-open-plan'
+import { setPanelOpenArgs } from '../modules/extension-panel-args'
 import { getExtensionSurfacesOf } from '../modules/extension-surfaces'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { isOwnerTyping } from '../utils/agentEditorReveal'
@@ -13,19 +13,22 @@ import { openRevealedFile } from './useAgentEditorReveal'
 // The window's half of `extension.open` (src/main/extension-open-broker.ts).
 //
 // Main asks the workspace windows one at a time; this window opens the
-// extension's panel, or the file in its custom editor, in the workspace it
-// shows, and says so, or says why not, so main can ask the next window. Like
-// an agent's editor reveal, it never raises the window or takes the keyboard:
-// a panel comes to the front of the pane, and a file opens behind the
-// person's tab while they are typing in the editor.
+// extension's panel, or the file in its custom editor, in the workspace the
+// ask names (or else the one it shows), and says so, or says why not, so main
+// can ask the next window. Like an agent's editor reveal, it never raises the
+// window or takes the keyboard: a panel comes to the front of the pane, and a
+// file opens behind the person's tab while they are typing in the editor. A
+// panel's argument is kept for the tab it opened (extension-panel-args.ts).
 
 /** Carry out one ask in this window, and say what came of it. */
 function performExtensionOpen(
   request: ExtensionOpenWindowRequest,
   activeWorkspaceId: string | null,
-): ExtensionOpenOutcome {
+  holds: (workspaceId: string) => boolean,
+): ExtensionOpenWindowOutcome {
   const plan = planExtensionOpen(request, {
     activeWorkspaceId,
+    holds,
     panelsOf: (moduleId) =>
       getExtensionSurfacesOf('panels')
         .filter((surface) => surface.key === moduleId)
@@ -47,7 +50,10 @@ function performExtensionOpen(
         message: copy.hooks.useExtensionOpenRequests.noRoomForAnotherTab,
       }
     }
-    return { ok: true, workspaceId: plan.workspaceId }
+    // Before the panel's frame starts: it reads the argument when it does, and
+    // a panel already open hears it now.
+    if (plan.args !== undefined) setPanelOpenArgs(opened, plan.args)
+    return { ok: true, workspaceId: plan.workspaceId, revealed: plan.revealed }
   }
 
   // The choice first, so the editor pane draws the file in the extension's
@@ -58,20 +64,25 @@ function performExtensionOpen(
     { path: plan.file, displayPath: plan.file, name: plan.name, range: null },
     { background: isOwnerTyping(plan.workspaceId) },
   ).catch(() => undefined)
-  return { ok: true, workspaceId: plan.workspaceId }
+  return { ok: true, workspaceId: plan.workspaceId, revealed: plan.revealed }
 }
 
-/** Mounted once per workspace window, with the workspace it shows. */
-export function useExtensionOpenRequests(activeWorkspaceId: string | null): void {
+/** Mounted once per workspace window, with the workspace it shows and the ones it holds. */
+export function useExtensionOpenRequests(
+  activeWorkspaceId: string | null,
+  heldWorkspaceIds: ReadonlySet<string>,
+): void {
   const activeRef = useRef(activeWorkspaceId)
   activeRef.current = activeWorkspaceId
+  const heldRef = useRef(heldWorkspaceIds)
+  heldRef.current = heldWorkspaceIds
 
   useEffect(() => {
     if (typeof window.api?.onExtensionOpenRequest !== 'function') return
     return window.api.onExtensionOpenRequest((request) => {
-      let outcome: ExtensionOpenOutcome
+      let outcome: ExtensionOpenWindowOutcome
       try {
-        outcome = performExtensionOpen(request, activeRef.current)
+        outcome = performExtensionOpen(request, activeRef.current, (id) => heldRef.current.has(id))
       } catch (error) {
         // Answered either way: main waits on this window before asking the next.
         outcome = {

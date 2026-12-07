@@ -40,6 +40,8 @@ export type WorkerError = {
   code?: string
   /** A method's params validator refused the params. */
   invalidParams?: true
+  /** A refusal for rate: how long until the call may be made again. */
+  retryAfterMs?: number
 }
 
 /**
@@ -159,5 +161,6 @@ export const WORKER_HOST_METHODS = [
   'notify',
   'emit',
   'runCommand',
+  'openPanel',
 ] as const
 export type WorkerHostMethod = (typeof WORKER_HOST_METHODS)[number]

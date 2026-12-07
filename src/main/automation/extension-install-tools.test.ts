@@ -89,7 +89,7 @@ function tools(
     options.open ??
     (async (request: ExtensionOpenRequest): Promise<ExtensionOpenOutcome> => {
       seen.opened.push(request)
-      return { ok: true, workspaceId: 'ws-1' }
+      return { ok: true, workspaceId: 'ws-1', revealed: true }
     })
   const registrations = createExtensionInstallTools({
     backend: () => ({ lifecycle: () => lifecycle }),

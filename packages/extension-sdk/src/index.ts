@@ -16,6 +16,7 @@ import type { HostCapability } from './host-api.js'
 import type { ExtensionHookHandlers } from './hooks.js'
 import type { ExtensionWorkerEvents } from './events.js'
 import type { ExtensionCommandAction, ExtensionReplaceableAction } from './extension-manifest.js'
+import type { ExtensionPanelOpenRequest, ExtensionPanelOpenResult } from './panels.js'
 
 // ── Manifest ─────────────────────────────────────────────────────────────────
 
@@ -546,6 +547,21 @@ export type MainHost = {
    * `no_window` for work no window set off (a background worker's, an event's).
    */
   runCommand(action: ExtensionCommandAction | ExtensionReplaceableAction): Promise<void>
+  /**
+   * Show one of your own panels (your first when `panel` is left out) as a
+   * tab of a workspace's pane, handing it `args`: what an MCP tool calls to
+   * show the person what its agent made. Pass the agent's workspace
+   * (`McpConnectionMetadata.workspaceId`) and it opens in that workspace's
+   * pane, in the window showing it. It never brings the window forward or
+   * takes the keyboard; a panel already open comes to the front of its pane
+   * and hears the new `args` as an `open` event. Answers whether the panel
+   * is on screen now (`revealed`). Rejects with `invalid_params` for a panel
+   * your extension.json does not list or `args` past
+   * `PANEL_OPEN_ARGS_MAX_BYTES`, and `rate_limited` past
+   * `PANEL_OPEN_RATE_LIMIT` (the error's `retryAfterMs` says when). Needs no
+   * permission. Check `host.supports('open-panel')`.
+   */
+  openPanel(request?: ExtensionPanelOpenRequest): Promise<ExtensionPanelOpenResult>
   /**
    * Push an event to your extension's surfaces — the subscribe verb your
    * declared methods do not have. The receiving end is
@@ -1737,6 +1753,17 @@ export {
   type ExtensionFrameEventName,
   type ExtensionWorkerEvents,
 } from './events.js'
+
+// Opening one of your own panels from the worker, with an argument (`openPanel`).
+export {
+  PANEL_OPEN_ARGS_MAX_BYTES,
+  PANEL_OPEN_RATE_LIMIT,
+  panelOpenArgsProblem,
+  readPanelOpenRequest,
+  type ExtensionPanelOpenRequest,
+  type ExtensionPanelOpenResult,
+} from './panels.js'
+export { jsonValueProblem, type JsonValue } from './json-value.js'
 
 // The person's terminals, for a worker (`terminals:send`, `terminals:read`).
 export {

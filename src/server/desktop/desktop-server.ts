@@ -377,16 +377,17 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   if (!extensions) throw new Error('A desktop’s BuildDog holds its extensions.')
   const artifacts = core.artifacts
   if (!artifacts) throw new Error('A desktop’s BuildDog publishes its artifacts.')
+  // `extension.open`'s window half, and an extension's `openPanel`'s: the
+  // windows are the shell's, asked over the control channel (extension-open-bridge.ts).
+  const extensionOpener = shellExtensionOpenOverControl(rpc)
   const modules = createServerModules({
     platform,
     core,
     log,
     // The shell's canvas tools hold to the person's Canvas switch, which a window reports here.
     registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot),
+    extensionOpener,
   })
-  // `extension.open`'s window half: the windows are the shell's, asked over
-  // the control channel (extension-open-bridge.ts).
-  const extensionOpener = shellExtensionOpenOverControl(rpc)
   gateway = createStudioGateway(core, {
     // A chat's address is routed by the shell's environment registry, asked
     // each time: one registry, read where it is kept (environment-registry.ts).

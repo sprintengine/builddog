@@ -91,6 +91,7 @@ function fromWorkerError(error: WorkerError): Error {
   const made = new Error(error.message)
   if (error.name) made.name = error.name
   if (error.code) (made as Error & { code?: string }).code = error.code
+  if (error.retryAfterMs !== undefined) (made as Error & { retryAfterMs?: number }).retryAfterMs = error.retryAfterMs
   return made
 }
 
@@ -399,6 +400,7 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
     },
     notify: (input: unknown) => fireAndForget('notify', [input]),
     runCommand: (action: unknown) => hostCall({ host: 'runCommand' }, [action]),
+    openPanel: (request?: unknown) => hostCall({ host: 'openPanel' }, request === undefined ? [] : [request]),
     emit: (topic: unknown, payload?: unknown) =>
       fireAndForget('emit', payload === undefined ? [topic] : [topic, payload]),
   })

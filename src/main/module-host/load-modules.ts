@@ -175,6 +175,8 @@ export function loadMainModules(options: {
   resolveFrameGrant?: (moduleId: string, frame: string) => { grant: readonly string[]; outdated: boolean } | null
   /** Handed the kernel as soon as it exists, before any module registers (the workers bind to it). */
   onKernel?: (kernel: MainKernel) => void
+  /** Shows one of an extension's panels in a window: see `MainKernelOptions.openExtensionPanel`. */
+  openExtensionPanel?: MainKernelOptions['openExtensionPanel']
 }): LoadMainModulesResult {
   const { overrides = {}, provideServices, ineligible, launchErrors = [] } = options
   // Changed in place by `replaceModules`.
@@ -205,6 +207,7 @@ export function loadMainModules(options: {
     ...(options.frameEditorSaveHooks ? { frameEditorSaveHooks: options.frameEditorSaveHooks } : {}),
     ...(options.frameOwnImage ? { frameOwnImage: options.frameOwnImage } : {}),
     ...(options.resolveFrameGrant ? { resolveFrameGrant: options.resolveFrameGrant } : {}),
+    ...(options.openExtensionPanel ? { openExtensionPanel: options.openExtensionPanel } : {}),
     resolveExtensionGrant: (moduleId) => {
       // Without the loader's record (tests), an extension holds what its manifest asks.
       if (!options.extensionApprovals) return byId.get(moduleId)?.manifest.permissions ?? []

@@ -770,8 +770,9 @@ export default function WorkspaceManager() {
   // An agent's editor.open / open_diff: this window opens it when the
   // workspace is the one it shows, and claims what waited for it otherwise.
   useAgentEditorReveal(windowActiveWorkspaceId)
-  // `extension.open`: an extension's panel or custom editor, shown in this window's workspace.
-  useExtensionOpenRequests(windowActiveWorkspaceId)
+  // `extension.open` and an extension's `openPanel`: a panel or custom editor,
+  // in the workspace the ask names when this window holds it, else in the one it shows.
+  useExtensionOpenRequests(windowActiveWorkspaceId, visibleWorkspaceIdSet)
   // Whether the workspace pane column stands at the window's right edge. On
   // win/linux the floating caption buttons sit over whichever top strip owns
   // that corner, and that strip leaves them room (WindowCaptionReserve): the

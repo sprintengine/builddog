@@ -186,7 +186,7 @@ test('a capped agent is refused extension.open, whose panel or editor answers as
     backend: () => ({ lifecycle: () => lifecycle }),
     openInWindow: async () => {
       opened += 1
-      return { ok: true, workspaceId: 'ws-1' }
+      return { ok: true, workspaceId: 'ws-1', revealed: true }
     },
   }).find((tool) => tool.name === 'extension.open')!
   for (const preset of ['manual', 'auto'] as const) {

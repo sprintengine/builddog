@@ -98,8 +98,14 @@ const refusal = (code: string, message: string): WorkerError => ({ name: 'Extens
 
 function toWorkerError(error: unknown): WorkerError {
   if (error instanceof Error) {
-    const code = (error as { code?: unknown }).code
-    return { message: error.message, name: error.name, ...(typeof code === 'string' ? { code } : {}) }
+    const { code, retryAfterMs } = error as { code?: unknown; retryAfterMs?: unknown }
+    return {
+      message: error.message,
+      name: error.name,
+      ...(typeof code === 'string' ? { code } : {}),
+      // A refusal for rate says when to try again (`openPanel`'s `rate_limited`).
+      ...(typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) ? { retryAfterMs } : {}),
+    }
   }
   return { message: String(error) }
 }

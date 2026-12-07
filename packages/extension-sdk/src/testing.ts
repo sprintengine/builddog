@@ -32,7 +32,8 @@ import { existsSync, rmSync } from 'node:fs'
 import { EXTENSION_COMMAND_ACTIONS } from './extension-manifest.js'
 import { dirname, resolve as resolvePath } from 'node:path'
 
-import { jsonValueProblem } from './json-value.js'
+import { jsonValueProblem, type JsonValue } from './json-value.js'
+import { createPanelOpenBudget, readPanelOpenRequest } from './panels.js'
 import { isModuleMethodName, MODULE_METHOD_MAX_CHARS } from './methods.js'
 import type { HostCapability } from './host-api.js'
 import type {
@@ -169,6 +170,7 @@ export const DEFAULT_FAKE_WORKSPACES: readonly ModuleWorkspaceView[] = [
 const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'terminals',
   'events',
+  'open-panel',
   'conversations',
   'conversation-controls',
   'conversation-streams',
@@ -218,6 +220,7 @@ export type FakeExtensionManifest = {
   permissions?: readonly string[]
   contributes?: {
     doors?: ReadonlyArray<{ id: string }>
+    panels?: ReadonlyArray<{ id: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
     hooks?: ReadonlyArray<{ point: string; onError?: 'pass' | 'deny' }>
     events?: ReadonlyArray<{ on: string }>
@@ -444,6 +447,18 @@ export type FakeMainHost = {
   notifications: ModuleNotifyInput[]
   /** Every `runCommand`, by the Studio action it asked the window to run. */
   commandRuns: string[]
+  /**
+   * Every `openPanel` Studio carried out, in order: the panel it resolved to
+   * (the manifest's first when none was named), and what it was asked. Hand
+   * `args` to a fake frame host's `mount` or `open` to test the panel's side.
+   */
+  panelOpens: Array<{ panel: string; workspaceId?: string; args?: JsonValue }>
+  /**
+   * What `openPanel` answers for `revealed`: true, as if a window shows the
+   * workspace. Set it to false to test the answer for no window showing it.
+   * Live.
+   */
+  revealPanels: boolean
   skills: {
     ensured: Array<{ workspaceRoot: string; skillId: string }>
     /**
@@ -689,6 +704,8 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     emitted: [],
     notifications: [],
     commandRuns: [],
+    panelOpens: [],
+    revealPanels: true,
     skills: {
       ensured: [],
       setStatus(workspaceRoot, skillId, status) {
@@ -734,6 +751,8 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     return false
   }
   // A host method, through the gate; throws as the host does.
+  // `openPanel`'s budget, as the host keeps it (PANEL_OPEN_RATE_LIMIT), on the fake's clock.
+  const panelOpenBudget = createPanelOpenBudget(now)
   function use(method: keyof typeof EXTENSION_MAIN_HOST_METHODS): void {
     const requirement = EXTENSION_MAIN_HOST_METHODS[method]
     // Every caller of `use` throws its refusal (an async method's becomes its rejection).
@@ -1013,6 +1032,34 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       if (!(EXTENSION_COMMAND_ACTIONS as readonly string[]).includes(action))
         throw new Error(`"${String(action)}" is not one of BuildDog's actions an extension may run.`)
       fake.commandRuns.push(action)
+    },
+    async openPanel(request) {
+      use('openPanel')
+      const refuse = (code: string, message: string): never => {
+        throw Object.assign(new Error(`Extension "${moduleId}" openPanel: ${message}.`), { code })
+      }
+      const read = readPanelOpenRequest(request)
+      if (!read.ok) return refuse('invalid_params', read.message)
+      // As the host checks it: one of the panels extension.json lists, its first when none is named.
+      const listed = options.manifest ? (options.manifest.contributes?.panels ?? []).map((panel) => panel.id) : null
+      const panel = read.request.panel ?? listed?.[0]
+      if (listed && (!panel || !listed.includes(panel)))
+        return refuse(
+          'invalid_params',
+          panel ? `there is no panel "${panel}" in extension.json` : 'extension.json lists no panel',
+        )
+      const spent = panelOpenBudget.take()
+      if (!spent.ok)
+        throw Object.assign(new Error(`Extension "${moduleId}" opened its panels too often.`), {
+          code: 'rate_limited',
+          retryAfterMs: spent.retryAfterMs,
+        })
+      fake.panelOpens.push({
+        panel: panel ?? '',
+        ...(read.request.workspaceId ? { workspaceId: read.request.workspaceId } : {}),
+        ...(read.request.args !== undefined ? { args: structuredClone(read.request.args) } : {}),
+      })
+      return { revealed: fake.revealPanels }
     },
     emit(topic, payload) {
       const valid = validateTopic(moduleId, topic)
