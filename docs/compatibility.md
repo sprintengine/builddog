@@ -602,7 +602,10 @@ installed on only.
 The desktop app keeps its extensions in the person's BuildDog folder. Any
 other server keeps them in its data directory (`installed-extensions`), so a
 server started on the same computer as the desktop does not list the
-desktop's. A server with no window of its own refuses
+desktop's. A server started with `--share-desktop-data-dir` hosts no
+extensions at all, and says so when it starts: every approval, switch,
+setting and storage folder that an extension keeps there is the desktop's.
+A server with no window of its own refuses
 `extension.reportRegistry`. The desktop still relays the tools of its own
 extensions to the agents in its WSL distributions, until a distribution's
 server serves its own. A desktop window paired with the desktop draws that

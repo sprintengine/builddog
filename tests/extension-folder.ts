@@ -69,3 +69,58 @@ export function signExtensionFolder(dir: string, signer: ModuleSigningKeyPair): 
 export function newExtensionSigner(): ModuleSigningKeyPair {
   return generateModuleSigningKeyPair()
 }
+
+/** The tool that a notes extension (`writeNotesExtension`) under `id` hands agents: `<id>_write`. */
+export function noteTool(id: string) {
+  return {
+    name: `${id}_write`,
+    description: 'Keep a note in the extension’s own storage.',
+    access: 'operate' as const,
+    inputSchema: {
+      type: 'object',
+      properties: { text: { type: 'string', description: 'The note.' } },
+      required: ['text'],
+      additionalProperties: false,
+    },
+  }
+}
+
+// The worker counts its starts in its own storage, so that a suite can tell
+// whether it ever ran. Its tool writes the note into that storage and answers
+// with where the note is, the machine that it ran on and its process, so that
+// a suite can see that all three are the server's.
+const notesWorker = (id: string) => `const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs')
+const { hostname } = require('node:os')
+const { join } = require('node:path')
+exports.activate = (studio) => {
+  const dir = studio.getModuleDataDir()
+  mkdirSync(dir, { recursive: true })
+  appendFileSync(join(dir, 'starts.txt'), process.pid + '\\n')
+  studio.registerMcpTools([{
+    name: '${noteTool(id).name}',
+    description: 'from code',
+    inputSchema: ${JSON.stringify(noteTool(id).inputSchema)},
+    handler: async (args) => {
+      const file = join(dir, 'note.txt')
+      writeFileSync(file, String(args.text))
+      return { content: [{ type: 'text', text: JSON.stringify({ file, machine: hostname(), pid: process.pid }) }] }
+    },
+  }])
+}
+`
+
+/**
+ * An extension whose one tool (`noteTool(id)`) writes a note into the
+ * extension's own storage. Installed from a folder, its id is `local.<id>`.
+ */
+export function writeNotesExtension(dir: string, id = 'notes'): string {
+  return writeExtensionFolder(dir, {
+    manifest: extensionManifest({
+      id,
+      name: 'Notes',
+      permissions: ['tools:contribute', 'storage:own'],
+      contributes: { mcpTools: [noteTool(id)] },
+    }),
+    files: { 'dist/main.cjs': notesWorker(id) },
+  })
+}

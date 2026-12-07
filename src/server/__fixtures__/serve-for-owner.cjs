@@ -10,14 +10,16 @@
 // scheduled agents' scheduler runs>}`, and `{"op":"stop"}` stops the server
 // and exits.
 //
-// Usage: node serve-for-owner.cjs <bundle> <dataDir> <appRoot>
+// Usage: node serve-for-owner.cjs <bundle> <dataDir> <appRoot> [<options>]
+// where <options> is JSON merged into the server's options
+// (`{"shareDesktopDataDir":true}`).
 
 'use strict'
 
 const { join } = require('node:path')
 const { createInterface } = require('node:readline')
 
-const [bundle, dataDir, appRoot] = process.argv.slice(2)
+const [bundle, dataDir, appRoot, extra] = process.argv.slice(2)
 const { startStudioServer } = require(bundle)
 
 function say(line) {
@@ -32,6 +34,7 @@ async function main() {
     packaged: false,
     appRoot,
     log: (message) => process.stderr.write(`[server] ${message}\n`),
+    ...(extra ? JSON.parse(extra) : {}),
   })
   say({ ready: server.ready })
   createInterface({ input: process.stdin }).on('line', (line) => {

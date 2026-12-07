@@ -5432,7 +5432,10 @@ export const en = {
         `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
     },
     // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.
+    // src/server/studio-server.ts: why a server that shares the desktop's data directory runs no extensions.
     extensions: {
+      sharedDataDir:
+        'This server shares the desktop app’s data directory, so it runs no extensions: the ones kept there are the desktop’s, and they run in the desktop app.',
       noWindowToReport:
         'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed by extension.installed.',
     },

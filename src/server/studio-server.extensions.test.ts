@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { connect as connectSocket } from 'node:net'
 import { hostname, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { afterAll, beforeAll, test } from 'vitest'
 
@@ -13,7 +13,8 @@ import {
   type StudioClient,
   type StudioWebSocketConstructor,
 } from '../../packages/client-runtime/src/public'
-import { extensionManifest, writeExtensionFolder } from '../../tests/extension-folder'
+import { noteTool, writeNotesExtension } from '../../tests/extension-folder'
+import { DATA_DIR_RECORD_FILE } from './core/data-dir'
 
 // A standalone server hosts extensions of its own, end to end: the server is
 // built into its bundle the way `npm run build:server` builds it, with the
@@ -62,11 +63,12 @@ function isolatedEnv(home: string): NodeJS.ProcessEnv {
 }
 
 /** The fixture's process: its ready line, then a ticket for each one asked. */
-function serve(dataDir: string, env: NodeJS.ProcessEnv) {
-  const child: ChildProcessWithoutNullStreams = spawn(process.execPath, [FIXTURE, bundle, dataDir, ROOT], {
-    env,
-    cwd: tmpdir(),
-  })
+function serve(dataDir: string, env: NodeJS.ProcessEnv, options: Record<string, unknown> = {}) {
+  const child: ChildProcessWithoutNullStreams = spawn(
+    process.execPath,
+    [FIXTURE, bundle, dataDir, ROOT, JSON.stringify(options)],
+    { env, cwd: tmpdir() },
+  )
   let stderr = ''
   child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')))
   const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)))
@@ -141,36 +143,46 @@ async function eventually(check: () => Promise<boolean>, what: string, timeoutMs
   }
 }
 
-const NOTE_TOOL = {
-  name: 'notes_write',
-  description: 'Keep a note in the extension’s own storage.',
-  access: 'operate' as const,
-  inputSchema: {
-    type: 'object',
-    properties: { text: { type: 'string', description: 'The note.' } },
-    required: ['text'],
-    additionalProperties: false,
-  },
+const NOTE_TOOL = noteTool('notes')
+
+/** The owner's connection, as a desktop window makes it: a ticket, then the window listener. */
+function ownerOf(served: ReturnType<typeof serve>): Promise<StudioClient> {
+  return connect({
+    transport: webSocketTransport({ ticket: served.ticket, WebSocket: windowWebSocket() }),
+    client: { name: 'owner window', kind: 'desktop' },
+    reconnect: false,
+    heartbeat: false,
+    parkWhenOffline: false,
+  })
 }
 
-// The worker writes the note into its own storage and says where it is and
-// which machine it ran on, so the test sees that both are the server's.
-const NOTES_WORKER = `const { mkdirSync, writeFileSync } = require('node:fs')
-const { hostname } = require('node:os')
-const { join } = require('node:path')
-exports.activate = (studio) => studio.registerMcpTools([{
-  name: 'notes_write',
-  description: 'from code',
-  inputSchema: ${JSON.stringify(NOTE_TOOL.inputSchema)},
-  handler: async (args) => {
-    const dir = studio.getModuleDataDir()
-    mkdirSync(dir, { recursive: true })
-    const file = join(dir, 'note.txt')
-    writeFileSync(file, String(args.text))
-    return { content: [{ type: 'text', text: JSON.stringify({ file, machine: hostname(), pid: process.pid }) }] }
-  },
-}])
-`
+/** Install the extension in `source`, approve it as it is shown, and switch it on unless told not to. */
+async function installApproved(owner: StudioClient, source: string, enable = true): Promise<string> {
+  const installed = await owner.request('extension.install', { path: source, commandId: `install ${source}` })
+  assert.equal(installed.ok, true, JSON.stringify(installed))
+  const moduleId = installed.ok ? installed.moduleId : ''
+  const listed = await owner.request('extension.installed', {})
+  const view = listed.modules.find((module) => module.manifest.id === moduleId)
+  assert.equal(view?.approval.state, 'pending', JSON.stringify(view?.approval))
+  const fingerprint = view?.approval.state === 'pending' ? view.approval.fingerprint : ''
+  const approved = await owner.request('extension.approve', { moduleId, fingerprint, commandId: `approve ${moduleId}` })
+  assert.equal(approved.ok, true, JSON.stringify(approved))
+  if (enable) {
+    const enabled = await owner.request('extension.setEnabled', {
+      moduleId,
+      enabled: true,
+      commandId: `on ${moduleId}`,
+    })
+    assert.equal(enabled.ok, true, JSON.stringify(enabled))
+  }
+  return moduleId
+}
+
+/** Stop the fixture's server and wait for it to exit cleanly. */
+async function stopServed(served: ReturnType<typeof serve>): Promise<void> {
+  served.child.stdin.write('{"op":"stop"}\n')
+  assert.equal(await served.exited, 0, served.stderr())
+}
 
 test('a standalone server installs, approves and runs an extension of its own, whose tool its agents call', async () => {
   const home = join(scratch, 'home')
@@ -197,15 +209,7 @@ test('a standalone server installs, approves and runs an extension of its own, w
     const studio = owner
 
     // An extension in a folder on the server's machine, as its author left it.
-    const source = writeExtensionFolder(join(scratch, 'source', 'notes'), {
-      manifest: extensionManifest({
-        id: 'notes',
-        name: 'Notes',
-        permissions: ['tools:contribute', 'storage:own'],
-        contributes: { mcpTools: [NOTE_TOOL] },
-      }),
-      files: { 'dist/main.cjs': NOTES_WORKER },
-    })
+    const source = writeNotesExtension(join(scratch, 'source', 'notes'))
     const installed = await studio.request('extension.install', { path: source, commandId: 'install-notes' })
     assert.equal(installed.ok, true, JSON.stringify(installed))
     const moduleId = installed.ok ? installed.moduleId : ''
@@ -261,5 +265,55 @@ test('a standalone server installs, approves and runs an extension of its own, w
     owner?.close()
     served.child.stdin.write('{"op":"stop"}\n')
     assert.equal(await served.exited, 0, served.stderr())
+  }
+}, 120_000)
+
+test('a server that shares the desktop app’s data directory runs none of the extensions kept there', async () => {
+  const home = join(scratch, 'shared-home')
+  const dataDir = join(scratch, 'shared-data')
+  const env = isolatedEnv(home)
+  // An extension that is approved and switched on in the directory, and has run.
+  const first = serve(dataDir, env)
+  let starts = ''
+  try {
+    const { ready } = await first.next()
+    const owner = await ownerOf(first)
+    const mcp = await mcpSession(ready.gatewaySocket)
+    try {
+      await installApproved(owner, writeNotesExtension(join(scratch, 'source', 'shared-notes')))
+      await mcp.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
+      await eventually(async () => (await mcp.toolNames()).includes(NOTE_TOOL.name), 'the tool is listed')
+      const called = await mcp.call('tools/call', { name: NOTE_TOOL.name, arguments: { text: 'before' } })
+      starts = join(dirname((JSON.parse(called.result.content[0].text) as { file: string }).file), 'starts.txt')
+    } finally {
+      mcp.close()
+      owner.close()
+    }
+  } finally {
+    await stopServed(first)
+  }
+  const startsBefore = readFileSync(starts, 'utf8')
+
+  // The directory is the desktop app's now, sealed by its keychain, and the server shares it.
+  writeFileSync(join(dataDir, DATA_DIR_RECORD_FILE), JSON.stringify({ secrets: 'desktop-keychain' }))
+  const shared = serve(dataDir, env, { shareDesktopDataDir: true })
+  try {
+    const { ready } = await shared.next()
+    assert.match(shared.stderr(), /runs no extensions/, 'the server says why')
+    const owner = await ownerOf(shared)
+    const mcp = await mcpSession(ready.gatewaySocket)
+    try {
+      assert.equal(owner.supports('extension-host'), false, 'it offers no extension host')
+      await mcp.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
+      // Long enough for an extension's worker to have started and handed out its tool.
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+      assert.equal((await mcp.toolNames()).includes(NOTE_TOOL.name), false, 'no tool of it is listed')
+      assert.equal(readFileSync(starts, 'utf8'), startsBefore, 'its worker never started')
+    } finally {
+      mcp.close()
+      owner.close()
+    }
+  } finally {
+    await stopServed(shared)
   }
 }, 120_000)

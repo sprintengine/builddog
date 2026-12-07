@@ -25,6 +25,7 @@ import { createUnavailableSecretCipher } from './platform/secret-cipher'
 import { SERVER_EXIT } from './bootstrap/envelope'
 import { runShutdownLegs, type ShutdownLegProgress } from './bootstrap/serve'
 import { readStudioEnvironmentId } from './environment/environment-id'
+import { copy } from '../shared/copy'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
 import type { SignIns } from './machine/machine-sign-in'
@@ -62,7 +63,9 @@ export type StudioServerOptions = {
    * Run against a data directory the desktop's keychain sealed, with the
    * server's own secrets off: provider keys and tokens saved there read as not
    * set, and a key set here lasts until the server stops. Without it such a
-   * directory is refused.
+   * directory is refused. Such a server hosts no extensions: everything an
+   * extension keeps there (its approval, its switch, its settings and its
+   * storage) is the desktop's.
    */
   shareDesktopDataDir?: boolean
   /**
@@ -240,6 +243,12 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     )
   }
 
+  // A server that shares the desktop's data directory would share every
+  // extension's approval, switch, settings and storage with the desktop, and
+  // run the desktop's approved extensions as its own. It hosts none.
+  const hostsExtensions = !desktopSealed
+  if (!hostsExtensions) options.log?.(copy.server.extensions.sharedDataDir)
+
   const platform = createNodeStudioPlatform({
     dataDir: options.dataDir,
     logsDir: options.logsDir,
@@ -263,7 +272,8 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       role: 'server',
       // The person's Scheduled agents switch is held by the module kernel, as
       // in the desktop: one switch, which an extension's schedules depend on.
-      scheduledAgentsSwitch: 'modules',
+      // A server that hosts no extensions runs its schedules from the start.
+      scheduledAgentsSwitch: hostsExtensions ? 'modules' : 'core',
       // A chat's agent (Claude Code, Codex, an ACP agent) is handed this
       // server's gateway: the stdio bridge, run by the Node this server runs
       // on, the machine its CLI runs on.
@@ -304,22 +314,28 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   let rpc: StudioRpcService
   let status: Awaited<ReturnType<StudioGateway['initialize']>>
   try {
-    const hosted = createServerModules({
-      platform,
-      core,
-      log: (message) => options.log?.(message),
-      moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
-      machine: () => hostname().trim(),
-    })
+    const hosted = hostsExtensions
+      ? createServerModules({
+          platform,
+          core,
+          log: (message) => options.log?.(message),
+          moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
+          machine: () => hostname().trim(),
+        })
+      : null
     modules = hosted
     started = createStudioGateway(core, {
       ...(options.tailnetBindAddress === undefined ? {} : { tailnetBindAddress: options.tailnetBindAddress }),
-      resolveModuleTools: () => hosted.mcpTools(),
-      isModuleEnabled: (moduleId) => hosted.isEnabled(moduleId),
+      ...(hosted
+        ? {
+            resolveModuleTools: () => hosted.mcpTools(),
+            isModuleEnabled: (moduleId: string) => hosted.isEnabled(moduleId),
+          }
+        : {}),
     })
     gateway = started
     rpc = createStudioRpc(core, started, {
-      modules: hosted.hub,
+      ...(hosted ? { modules: hosted.hub } : {}),
       ...(options.hostKind ? { hostKind: options.hostKind } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
       ...(options.signIns ? { signIns: options.signIns } : {}),
@@ -346,7 +362,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     )
     // Every installed extension's server half, its tools among the gateway's
     // before an agent's first list.
-    hosted.load(started)
+    hosted?.load(started)
     if (options.listen === false) {
       status = started.getStatus()
     } else {
@@ -393,18 +409,18 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 
   // The extensions' startup hooks, and a watch on the folder they are
   // installed in, so that one copied in by hand is listed at once.
-  modules.startup()
+  modules?.startup()
 
   let stopping: Promise<void> | null = null
   const stop = (onLeg?: (progress: ShutdownLegProgress) => void): Promise<void> => {
     clearInterval(lockWatch)
     stopping ??= runShutdownLegs(
       [
-        ['modules (begin)', () => modules.shutdownBegin()],
+        ['modules (begin)', () => modules?.shutdownBegin()],
         ...(web ? ([['web', () => web?.stop()]] as const) : []),
         ['studio-rpc', () => rpc.stop()],
         ['gateway', () => started.shutdown()],
-        ['modules', () => modules.shutdown()],
+        ['modules', () => modules?.shutdown()],
         ['core', () => core.shutdown()],
       ],
       onLeg,

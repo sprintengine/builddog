@@ -1613,7 +1613,8 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
     directory (65), or with `--share-desktop-data-dir` runs with a cipher that
     is unavailable by design: every store treats a secret as session-only,
     never opens what is on disk, never seals over it and never deletes it
-    on a clear. The core also
+    on a clear. Such a server hosts no extensions either, since what an
+    extension keeps there is the desktop's (`docs/compatibility.md`). The core also
     refuses to start a server whose cipher could seal into a desktop's
     directory, so the guard holds for an embedder that skips the entry.
   - _Startup and shutdown order._ Platform, then the core (lock, record,
