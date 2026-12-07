@@ -89,6 +89,7 @@ test('the fake host records each open, resolves the first panel, and keeps to th
     { panel: 'board', workspaceId: 'ws-app', args: { note: 'n-1' } },
     { panel: 'archive' },
   ])
+  // As the host does, a refused panel or argument still spends an open.
   await assert.rejects(
     fake.host.openPanel({ panel: 'settings' }),
     (error: Error & { code?: string }) => error.code === 'invalid_params',
@@ -97,8 +98,6 @@ test('the fake host records each open, resolves the first panel, and keeps to th
     fake.host.openPanel({ args: 'x'.repeat(PANEL_OPEN_ARGS_MAX_BYTES) }),
     (error: Error & { code?: string }) => error.code === 'invalid_params',
   )
-  await fake.host.openPanel()
-  await fake.host.openPanel()
   await assert.rejects(
     fake.host.openPanel(),
     (error: Error & { code?: string; retryAfterMs?: number }) =>

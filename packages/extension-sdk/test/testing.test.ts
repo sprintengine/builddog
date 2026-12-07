@@ -1266,9 +1266,9 @@ describe('createFakeFrameHost', () => {
     )
     assert.deepEqual(read!(), { card: 'c-7' })
     // Only the panel named, when one is.
-    frame.open({ card: 'c-8' }, 'archive')
+    frame.open({ card: 'c-8' }, { panel: 'archive' })
     assert.deepEqual(heard, [])
-    frame.open({ card: 'c-8' }, 'board')
+    frame.open({ card: 'c-8' }, { panel: 'board' })
     frame.open({ card: 'c-9' })
     assert.deepEqual(read!(), { card: 'c-9' })
     assert.deepEqual(heard, [{ args: { card: 'c-8' } }, { args: { card: 'c-9' } }])
@@ -1280,11 +1280,18 @@ describe('createFakeFrameHost', () => {
     const studio = createFakeFrameHost({ main }).studio({ point: 'panels', id: 'board', workspaceId: 'ws-app' })
     const heard: unknown[] = []
     studio.on('open', (event) => heard.push(event))
-    await main.host.openPanel({ args: { card: 'c-7' } })
+    // The same panel in another workspace is another tab, which hears nothing.
+    const elsewhere = createFakeFrameHost({ main }).studio({ point: 'panels', id: 'board', workspaceId: 'ws-other' })
+    const heardElsewhere: unknown[] = []
+    elsewhere.on('open', (event) => heardElsewhere.push(event))
+    await main.host.openPanel({ args: { card: 'c-7' }, workspaceId: 'ws-app' })
     // Opened with nothing to hand over, it is not heard.
     await main.host.openPanel()
-    assert.deepEqual(heard, [{ args: { card: 'c-7' } }])
-    assert.deepEqual(studio.surface.args, { card: 'c-7' })
+    // Naming no workspace reaches the fake's first, which stands for the person's window's.
+    await main.host.openPanel({ args: { card: 'c-8' } })
+    assert.deepEqual(heard, [{ args: { card: 'c-7' } }, { args: { card: 'c-8' } }])
+    assert.deepEqual(heardElsewhere, [])
+    assert.deepEqual(studio.surface.args, { card: 'c-8' })
   })
 
   test('a call the manifest’s permissions do not cover is refused as BuildDog refuses it, and reported', async () => {

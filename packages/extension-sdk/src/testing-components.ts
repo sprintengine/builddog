@@ -1070,7 +1070,7 @@ export async function mountPanel(
         } else studio.studioEvent(event, payload as never)
       }),
     post: (topic, payload) => act(() => studio.emit(topic, payload)),
-    open: (args) => act(() => studio.open(args, panelId)),
+    open: (args) => act(() => studio.open(args, { panel: panelId, ...(workspaceId ? { workspaceId } : {}) })),
     setVisible: (visible) => act(() => send(M.visibility, { visible })),
     rerender: () => act(() => runtime.rerender()),
     settled,

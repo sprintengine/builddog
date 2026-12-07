@@ -225,7 +225,7 @@
 - BuildDog's `extension.open` tool takes `args` and `workspaceId` too, and
   opens in the calling agent's own workspace when it names none.
 - The testing kit gains `panelOpens`, `revealPanels` and `onPanelOpen` on the
-  fake main host, `open(args, panel?)` on the fake frame host, an `args`
+  fake main host, `open(args, { panel?, workspaceId? })` on the fake frame host, an `args`
   option for `mountPanel`, and `open(args)` on the mounted panel.
 
 ### The extension catalogue
