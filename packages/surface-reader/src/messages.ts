@@ -4,8 +4,13 @@
 // version, the catalogue, which surface a message is for, and its size.
 
 import type { SurfaceComponent } from '../../extension-sdk/src/components/types.js'
-import { COMPONENT_LIMITS } from '../../extension-sdk/src/components/catalog.js'
-import { COMPONENT_CATALOG_ID, SURFACE_PROTOCOL_VERSION } from '../../extension-sdk/src/components/surface-catalog.js'
+import { COMPONENT_CATALOG, COMPONENT_LIMITS, isComponentName } from '../../extension-sdk/src/components/catalog.js'
+import {
+  COMPONENT_CATALOG_ID,
+  SURFACE_FUNCTIONS,
+  SURFACE_PROTOCOL_VERSION,
+  treePropName,
+} from '../../extension-sdk/src/components/surface-catalog.js'
 
 /** A message from the worker to every viewer of a surface. */
 export type SurfaceServerMessage =
@@ -141,6 +146,53 @@ function templateProblem(components: unknown): string | null {
   return null
 }
 
+/** Whether a function changes something (the data model, or the world) and returns nothing. */
+export function isActingFunction(name: string): boolean {
+  return Object.hasOwn(SURFACE_FUNCTIONS, name) && SURFACE_FUNCTIONS[name]!.returnType === 'void'
+}
+
+/** Whether a prop of a component is an action, given its name in the data form. */
+function isActionProp(type: string, prop: string): boolean {
+  if (!isComponentName(type)) return false
+  const name = treePropName(type, prop)
+  const props = COMPONENT_CATALOG[type].props as Record<string, { action?: true }>
+  return name !== null && Object.hasOwn(props, name) && props[name]!.action === true
+}
+
+/** Every function call in a value, walked iteratively: the message has passed the size gate. */
+function* callsIn(value: unknown): Generator<Record<string, unknown>> {
+  const pending: unknown[] = [value]
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (Array.isArray(next)) for (const each of next) pending.push(each)
+    else if (isPlainObject(next)) {
+      if (typeof next['@call'] === 'string') yield next
+      for (const each of Object.values(next)) pending.push(each)
+    }
+  }
+}
+
+/**
+ * What is wrong with the expressions of a message's components, or null. A
+ * function that changes something (`set`, `toggle`, `clear`, `openUrl`) runs
+ * only from an action: drawing a surface reads it and never changes it, so a
+ * call of one anywhere else is refused here, before anything is drawn.
+ */
+function expressionProblem(components: unknown): string | null {
+  if (!Array.isArray(components)) return null
+  for (const component of components as Record<string, unknown>[]) {
+    const type = component.component as string
+    for (const [prop, value] of Object.entries(component)) {
+      if (prop === 'children' || isActionProp(type, prop)) continue
+      for (const call of callsIn(value)) {
+        const name = call['@call'] as string
+        if (isActingFunction(name))
+          return `The ${prop.slice(0, 64)} of component ${JSON.stringify((component.id as string).slice(0, 64))} calls ${name}, which changes something, so it may run only from an action such as a press.`
+      }
+    }
+  }
+  return null
+}
+
 /** A message's kind and its body, or why it cannot be read at all. */
 export function readSurfaceMessage(
   raw: unknown,
@@ -181,5 +233,7 @@ export function readSurfaceMessage(
   if (shape) return { ok: false, error: shape }
   const template = templateProblem(body.components)
   if (template) return { ok: false, error: template }
+  const expression = expressionProblem(body.components)
+  if (expression) return { ok: false, error: expression }
   return { ok: true, kind, body }
 }

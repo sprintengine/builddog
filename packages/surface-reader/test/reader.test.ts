@@ -635,3 +635,76 @@ test('the size gate stops at the first excess, without reading the rest of a lon
   assert.ok(!result.ok && /larger than BuildDog reads/u.test(result.error))
   assert.ok(reads < 100_000, `read ${reads} items of the list`)
 })
+
+test('a function that changes something is refused anywhere but an action', () => {
+  const { reader } = open(create({ view: { on: false } }), components({ id: 'root', component: 'Text', text: 'Kept' }))
+  const opening = reader.apply(
+    components({ id: 'root', component: 'Text', text: { '@call': 'openUrl', args: { url: 'https://example.com' } } }),
+  )
+  assert.deepEqual(opening, {
+    ok: false,
+    error:
+      'The text of component "root" calls openUrl, which changes something, so it may run only from an action such as a press.',
+  })
+  const toggling = reader.apply(
+    components({
+      id: 'root',
+      component: 'Button',
+      text: 'Go',
+      visible: { '@call': 'not', args: { value: { '@call': 'toggle', args: { path: '/view/on' } } } },
+    }),
+  )
+  assert.ok(!toggling.ok && /calls toggle/u.test(toggling.error))
+  const checking = reader.apply(
+    components({
+      id: 'root',
+      component: 'Button',
+      text: 'Go',
+      '@checks': [{ condition: { '@call': 'set', args: { path: '/view/on', value: true } }, message: 'no' }],
+    }),
+  )
+  assert.ok(!checking.ok && /calls set/u.test(checking.error))
+  assert.deepEqual(texts(tree(reader)), ['Kept'])
+})
+
+test('drawing never opens a link and never changes the data', () => {
+  const opened: string[] = []
+  const reader = createSurfaceReader({ onAction: () => {}, openUrl: (url) => opened.push(url), locale: 'en-US' })
+  const applied = reader.apply([
+    create({ name: 'Ada', n: 3, flag: true, items: [{ id: 'a' }] }),
+    components(
+      { id: 'root', component: 'Stack', children: ['a', 'b', 'list'] },
+      {
+        id: 'a',
+        component: 'Text',
+        visible: {
+          '@call': 'and',
+          args: { values: [{ '@path': '/flag' }, { '@call': 'not', args: { value: false } }] },
+        },
+        text: { '@call': 'formatString', args: { value: 'Hello ${/name}' } },
+      },
+      {
+        id: 'b',
+        component: 'Button',
+        text: { '@call': 'pluralize', args: { value: { '@path': '/n' }, one: 'one', other: 'many' } },
+        '@checks': [{ condition: { '@call': 'required', args: { value: { '@path': '/name' } } }, message: 'Name' }],
+        onPress: { functionCall: { '@call': 'openUrl', args: { url: 'https://example.com' } } },
+      },
+      { id: 'list', component: 'List', children: { componentId: 'item', path: '/items', key: 'id' } },
+      {
+        id: 'item',
+        component: 'ListItem',
+        title: { '@call': 'formatNumber', args: { value: { '@path': '/n' } } },
+        onPress: { functionCall: { '@call': 'toggle', args: { path: '/flag' } } },
+      },
+    ),
+  ])
+  assert.ok(applied.ok, applied.ok ? '' : applied.error)
+  const before = structuredClone(reader.read('/'))
+  for (let round = 0; round < 3; round += 1) {
+    reader.apply(data('/n', 3 + round))
+    assert.ok(reader.view().ok)
+  }
+  assert.deepEqual(opened, [])
+  assert.deepEqual(reader.read('/'), { ...(before as object), n: 5 })
+})

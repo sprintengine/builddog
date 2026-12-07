@@ -44,7 +44,13 @@ import {
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { parseComponentTree, type ComponentTreeResult } from '../../extension-sdk/src/components/tree.js'
 import { createSurfaceFunctions, type FunctionHost, type FunctionScope } from './functions.js'
-import { POSITION_KEY, readSurfaceMessage, type SurfaceActionMessage, type SurfaceApplied } from './messages.js'
+import {
+  POSITION_KEY,
+  isActingFunction,
+  readSurfaceMessage,
+  type SurfaceActionMessage,
+  type SurfaceApplied,
+} from './messages.js'
 
 export type SurfaceReaderOptions = {
   /** Where an event goes: to the extension's worker. */
@@ -147,6 +153,8 @@ function editedValue(type: string, arg: unknown): unknown {
 
 export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReader {
   const listeners = new Set<() => void>()
+  /** Whether an action is running: only then may a function change the data or ask the host for anything. */
+  let acting = false
   const host: FunctionHost = {
     locale: options.locale ?? 'en',
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
@@ -163,8 +171,12 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     get schema() {
       return api.schema
     },
-    execute: (args: Record<string, unknown>, context: DataContext) =>
-      implementations[api.name]!(args, functionScope(context)),
+    execute: (args: Record<string, unknown>, context: DataContext) => {
+      // Drawing reads the surface and never changes it. A message that calls one of these outside an action
+      // is refused when it is applied (messages.ts), so this only holds the line behind that check.
+      if (!acting && isActingFunction(api.name)) throw new Error(`${api.name} runs only from an action`)
+      return implementations[api.name]!(args, functionScope(context))
+    },
   }))
   const catalog = schemas.withEntries([...schemas.components.values()], functions)
   // A surface may be built in several messages, so a reference to a component
@@ -473,9 +485,11 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         }
       }
       if (extra?.edit !== undefined) edits.set(id, Math.max(edits.get(id) ?? 0, extra.edit))
+      acting = true
       try {
         runAction(handler, args)
       } finally {
+        acting = false
         changed()
       }
     },
