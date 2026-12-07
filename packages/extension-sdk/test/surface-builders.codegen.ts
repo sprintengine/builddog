@@ -127,8 +127,6 @@ export function surfaceBuildersSource(): string {
     for (const [prop, schema] of Object.entries(own.properties)) {
       // Its type is its builder; `visible` and `id` are in the common props.
       if (prop === 'component' || prop === 'visible' || prop === 'children' || prop === 'text') continue
-      // The A2UI component id; a prop of the same name cannot be given.
-      if (prop === 'id') continue
       fields.push(`  ${prop}${required.has(prop) ? '' : '?'}: ${typeOf(schema)}`)
     }
     if (text)

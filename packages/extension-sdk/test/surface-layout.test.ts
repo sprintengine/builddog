@@ -9,14 +9,18 @@ import { test } from 'vitest'
 import {
   action,
   bind,
+  Board,
+  BoardCard,
   Button,
   call,
   Card,
   clear,
   compileLayout,
+  Drawer,
   each,
   Heading,
   Input,
+  Lane,
   List,
   ListItem,
   Menu,
@@ -203,7 +207,7 @@ test('the reader takes what a layout becomes, ids included', () => {
       }),
     ],
   })
-  const reader = createSurfaceReader({ onAction: () => undefined })
+  const reader = createSurfaceReader({ send: () => undefined })
   const applied = reader.apply([
     {
       version: '1.0',
@@ -219,6 +223,42 @@ test('the reader takes what a layout becomes, ids included', () => {
   const view = reader.view()
   assert.ok(view.ok && view.tree, JSON.stringify(view))
   assert.match(JSON.stringify(view.tree), /"One"/u)
+})
+
+test('a Lane and a BoardCard name their lane and card with laneId and cardId, apart from the component id', () => {
+  const layout = Board({
+    label: 'Tasks',
+    onMove: action('task.move'),
+    children: each(
+      '/lanes',
+      'key',
+      Lane({
+        laneId: bind('key'),
+        title: bind('title'),
+        children: each('cards', 'key', BoardCard({ cardId: bind('key'), title: bind('title') })),
+      }),
+    ),
+  })
+  const components = compileLayout(layout).components
+  assert.deepEqual(
+    components.map((each) => [each.id, each.laneId ?? each.cardId]),
+    [
+      ['root', undefined],
+      ['root_item', { '@path': 'key' }],
+      ['root_item_item', { '@path': 'key' }],
+    ],
+  )
+  const lane = (props: object) => Board({ label: 'Tasks', children: [Lane(props as never)] })
+  refused(() => lane({ title: 'To do' }), /a Lane needs laneId/u)
+  // `id` is the component's own id, which says nothing of the lane.
+  refused(() => lane({ id: 'todo', title: 'To do' }), /a Lane needs laneId/u)
+})
+
+test("an overlay's open is bound under /view, the viewer's own data", () => {
+  compileLayout(Drawer({ title: 'Task', open: bind('/view/drawer') }))
+  refused(() => Drawer({ title: 'Task', open: bind('/drawer') }), /its open is bound to a path under \/view/u)
+  refused(() => Drawer({ title: 'Task', open: true as never }), /its open is bound to a path under \/view/u)
+  refused(() => Drawer({ title: 'Task' } as never), /a Drawer needs open/u)
 })
 
 test('ids are unique and the root is root', () => {

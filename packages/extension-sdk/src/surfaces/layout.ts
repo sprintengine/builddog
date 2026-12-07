@@ -36,7 +36,14 @@ import {
   type JsonSchema,
   type PropSpec,
 } from '../components/catalog.js'
-import { SURFACE_FUNCTIONS, componentsCatalogDocument, surfaceCheckEffect } from '../components/surface-catalog.js'
+import {
+  SURFACE_FUNCTIONS,
+  SURFACE_VIEW_PATH,
+  SURFACE_VIEW_STATE,
+  componentsCatalogDocument,
+  surfaceCheckEffect,
+  treePropName,
+} from '../components/surface-catalog.js'
 import type {
   SurfaceAction,
   SurfaceCheck,
@@ -54,7 +61,7 @@ import { fitsSurfaceLimits, kib, measureSurfaceValue, SURFACE_MESSAGE_SIZE_LIMIT
 /** A value given as itself, read from the data with `bind`, or computed on the client with `call`. */
 export type Dynamic<T> = T | SurfaceDataBinding | SurfaceFunctionCall
 
-/** What a press does: a named action for the worker, or a client function (`set`, `toggle`, `clear`, `openUrl`). */
+/** What a press does: a named action for the worker, or a client function (`set`, `toggle`, `clear`, `openUrl`, `openChat`, `openFile`). */
 export type SurfaceActionInput = SurfaceAction | SurfaceFunctionCall
 
 /** A check on a Button, IconButton, MenuItem, Input, Textarea or DateTimeInput: a failing one disables or marks it. */
@@ -224,10 +231,12 @@ function formOf(name: ComponentName): Form {
       const specs = COMPONENT_CATALOG[component as ComponentName].props as Record<string, PropSpec>
       for (const [prop, schema] of Object.entries(own.properties)) {
         if (prop === 'component' || prop === 'text' || prop === 'children') continue
+        // A Lane's `laneId` is its `id` in the tree form, where the catalogue describes it.
+        const tree = treePropName(component, prop) ?? prop
         props.set(prop, {
           action: typeof schema.$ref === 'string' && schema.$ref.endsWith('/Action'),
           required: own.required?.includes(prop) ?? false,
-          spec: Object.hasOwn(specs, prop) ? specs[prop] : COMPONENT_COMMON_PROPS[prop],
+          spec: Object.hasOwn(specs, tree) ? specs[tree] : COMPONENT_COMMON_PROPS[tree],
         })
       }
       made.set(component, {
@@ -403,7 +412,10 @@ function checkAction(place: Place, value: unknown, prop: string): SurfaceAction 
       place,
       `${prop} is a function. A surface runs no code in the client: give it action('name') for the worker, or set, toggle or clear for the viewer's own data.`,
     )
-  return fail(place, `${prop} takes an action: action('name'), set, toggle, clear or a call of openUrl.`)
+  return fail(
+    place,
+    `${prop} takes an action: action('name'), set, toggle, clear, or a call of openUrl, openChat or openFile.`,
+  )
 }
 
 function checkLiteral(place: Place, prop: string, spec: PropSpec | undefined, value: unknown): void {
@@ -533,7 +545,7 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
       }
       const propForm = form.props.get(prop)
       if (!propForm) {
-        const known = [...form.props.keys()].filter((each) => each !== 'id')
+        const known = [...form.props.keys()]
         fail(place, `a ${name} takes no prop "${prop}"; it takes ${known.join(', ') || 'nothing but visible'}.`)
       }
       if (propForm.action) {
@@ -548,7 +560,15 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
       out[prop] = value
     }
     for (const [prop, propForm] of form.props)
-      if (propForm.required && prop !== 'id' && given[prop] === undefined) fail(place, `a ${name} needs ${prop}.`)
+      if (propForm.required && given[prop] === undefined) fail(place, `a ${name} needs ${prop}.`)
+    if (Object.hasOwn(SURFACE_VIEW_STATE, name) && given.open !== undefined) {
+      const open = given.open
+      if (!isBinding(open) || !open['@path'].startsWith(`${SURFACE_VIEW_PATH}/`))
+        fail(
+          place,
+          `its open is bound to a path under ${SURFACE_VIEW_PATH}, the viewer's own data, such as bind('${SURFACE_VIEW_PATH}/details').`,
+        )
+    }
 
     const flat: Flat = { text: [], children: [] }
     flatten(place, given.text, flat)

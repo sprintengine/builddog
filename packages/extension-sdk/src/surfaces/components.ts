@@ -5,6 +5,7 @@
 // `UPDATE_EXTENSION_REFERENCE=1 npx vitest run packages/extension-sdk/test/generated-reference.test.ts`
 // to write it again.
 
+import type { SurfaceDataBinding } from '../components/types.js'
 import type { JsonValue } from '../json-value.js'
 import {
   component,
@@ -498,6 +499,7 @@ export type BoardProps = SurfaceCommonProps & {
 export const Board: SurfaceBuilder<BoardProps> = component('Board')
 
 export type LaneProps = SurfaceCommonProps & {
+  laneId: Dynamic<string>
   title: Dynamic<string>
   count?: Dynamic<number>
   icon?: Dynamic<string>
@@ -515,6 +517,7 @@ export type LaneFootProps = SurfaceCommonProps & {
 export const LaneFoot: SurfaceBuilder<LaneFootProps> = component('LaneFoot')
 
 export type BoardCardProps = SurfaceCommonProps & {
+  cardId: Dynamic<string>
   title: Dynamic<string>
   description?: Dynamic<string>
   selected?: Dynamic<boolean>
@@ -566,6 +569,8 @@ export const AgentPicker: SurfaceBuilder<AgentPickerProps> = component('AgentPic
 
 export type MenuProps = SurfaceCommonProps & {
   label: Dynamic<string>
+  open?: SurfaceDataBinding
+  onOpenChange?: SurfaceActionInput
   children?: SurfaceChildren
 }
 /** Since catalogue 6. */
@@ -584,8 +589,8 @@ export const MenuItem: SurfaceBuilder<MenuItemProps> = component('MenuItem')
 
 export type DialogProps = SurfaceCommonProps & {
   title: Dynamic<string>
-  open?: Dynamic<boolean>
-  onClose: SurfaceActionInput
+  open: SurfaceDataBinding
+  onClose?: SurfaceActionInput
   confirmLabel?: Dynamic<string>
   confirmTone?: Dynamic<'accent' | 'danger'>
   onConfirm?: SurfaceActionInput
@@ -597,8 +602,8 @@ export const Dialog: SurfaceBuilder<DialogProps> = component('Dialog')
 
 export type DrawerProps = SurfaceCommonProps & {
   title: Dynamic<string>
-  open?: Dynamic<boolean>
-  onClose: SurfaceActionInput
+  open: SurfaceDataBinding
+  onClose?: SurfaceActionInput
   children?: SurfaceChildren
 }
 /** Since catalogue 6. */
@@ -651,4 +656,6 @@ export type SurfaceFunctionArgs = {
     other: Dynamic<string>
   }
   openUrl: { url: Dynamic<string> }
+  openChat: { id: Dynamic<string> }
+  openFile: { path: Dynamic<string>; line?: Dynamic<number>; column?: Dynamic<number> }
 }
