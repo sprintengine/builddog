@@ -94,6 +94,8 @@ export function applyBoardMove(lanes: ComponentNode[], move: BoardMoveArgs): Com
 type BoardContextValue = {
   drag: Drag | null
   hintId: string
+  /** The board has an `onMove`: without one, its cards stay where the panel puts them. */
+  movable: boolean
   startDrag(card: string, lane: string): void
   over(lane: string, rawIndex: number): void
   leave(lane: string): void
@@ -184,6 +186,7 @@ export function BoardView({ node, path }: Props): JSX.Element {
     () => ({
       drag,
       hintId,
+      movable: onMove !== undefined,
       startDrag: (card, lane) => {
         if (view.inert) return
         setDrag({ cardId: card, fromLaneId: lane, overLaneId: null, rawIndex: 0 })
@@ -239,7 +242,7 @@ export function BoardView({ node, path }: Props): JSX.Element {
         keyTimer.current = setTimeout(() => send(drawn), BOARD_KEY_MOVE_SETTLE_MS)
       },
     }),
-    [drag, hintId, lanes, view, send, announce],
+    [drag, hintId, onMove, lanes, view, send, announce],
   )
 
   return (
@@ -362,7 +365,7 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
   const board = useBoard()
   const id = cardId(node)
   const callback = callbackOf(node.props.onPress)
-  const draggable = node.props.draggable === true && !view.inert
+  const draggable = node.props.draggable === true && board.movable && !view.inert
   const footer = node.children.length ? (
     <QuietTextContext.Provider value={true}>
       <FootContext.Provider value={true}>{footerOf(node, path, view.renderChildren)}</FootContext.Provider>

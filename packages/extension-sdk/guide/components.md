@@ -276,8 +276,9 @@ stored; `stored(value, version)` stores one as an older version did, to test
 | On the view | What it does |
 | --- | --- |
 | `find(query)`, `findAll(query)` | Elements as drawn, by `{ type, role, text, label, testId }`: `text` and `label` exact or a RegExp, `label` a control's label or a card's, list item's or collapsible's title, `testId` the element's `key` |
-| `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link or ListItem; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
+| `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link, ListItem or BoardCard; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
+| `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
 | `valueOf(target)`, `rowsOf(table)`, `expandedOf(tree)`, `tree()` | What BuildDog shows: a control's value by the edit protocol, a Table's rows in the order drawn, a Tree's open items, the whole tree with handlers as `'[handler]'` |
 | `errors`, `warnings`, `refusals` | What the panel threw and the renders BuildDog would refuse; the props and components it would drop; every call it refused, even one the panel caught |
@@ -288,8 +289,8 @@ stored; `stored(value, version)` stores one as an older version did, to test
 
 A `results` entry may be a function of the params that throws
 `hostError(code)` (from the same module), to see the panel handle a refusal.
-Every press grants a gesture: the 500 ms stationary rule is BuildDog's window's,
-and the test kit does not apply it.
+Every press grants a gesture but a press on a BoardCard: the 500 ms stationary
+rule is BuildDog's window's, and the test kit does not apply it.
 
 ## Check scenarios
 
@@ -459,6 +460,114 @@ More of the shapes, as BuildDog checks them:
 - A `ListItem` with `onPress` is one press target: it cannot hold another
   control.
 - `Tabs` holds only `Tab`, and `List` only `ListItem`; each lives only there.
+  So do a board's parts: `Board` holds only `Lane`, a `Lane` holds only
+  `BoardCard` and `LaneFoot`, and each lives only there.
+
+## Boards
+
+A `Board` draws its lanes side by side, as BuildDog's own boards do. When the
+lanes do not fit, the board's row scrolls rather than squeezing a lane below a
+card's width. Each `Lane` has an `id` and a `title`. Its count is the number of
+cards that it holds unless `count` says otherwise, and `emptyText` is what an
+empty lane says. A lane's `icon` sits before its title, and the lifecycle
+glyphs are there for a lane that is a stage of work. A `LaneFoot` is drawn
+under the lane's cards, outside their scroll, for one control such as a field
+that adds a card.
+
+```tsx
+import {
+  atom,
+  read,
+  set,
+  update,
+  Board,
+  Lane,
+  LaneFoot,
+  BoardCard,
+  AgentIcon,
+  Icon,
+  Text,
+  Input,
+} from '@builddog/extension-sdk/components'
+
+const lanes = atom('lanes', { todo: ['Write the tests'], doing: [], done: [] } as Record<string, string[]>, {
+  persist: 'workspace',
+})
+
+export default function Panel() {
+  const now = read(lanes)
+  return (
+    <Board
+      label="Tasks"
+      onMove={({ cardId, fromLaneId, toLaneId, index }) => {
+        const next = { ...now, [fromLaneId]: now[fromLaneId].filter((id) => id !== cardId) }
+        next[toLaneId] = [...next[toLaneId].slice(0, index), cardId, ...next[toLaneId].slice(index)]
+        set(lanes, next)
+      }}
+    >
+      <Lane id="todo" title="To do" icon="lifecycle-todo" emptyText="Nothing to start">
+        {now.todo.map((title) => (
+          <BoardCard key={title} id={title} title={title} draggable>
+            <AgentIcon cli="claude-code" model="opus" />
+            <Text>opus</Text>
+            <Icon name="pull-request" label="Pull request open" />
+          </BoardCard>
+        ))}
+        <LaneFoot>
+          <Input
+            label="New task"
+            labelHidden
+            placeholder="Add a task"
+            onSubmit={(title) => update(lanes, (old) => ({ ...old, todo: [...old.todo, title] }))}
+          />
+        </LaneFoot>
+      </Lane>
+      {/* "doing" and "done" are drawn the same way. */}
+    </Board>
+  )
+}
+```
+
+A card is one press target. Its `title` clamps to two lines and its
+`description` to two more. Its children are its footer, a single line that
+never wraps: the first `Text`, or the first run of text, takes the room that
+the marks leave and truncates, so whatever follows it sits at the end of the
+line. A footer holds text, `Text`, `Code`, `Badge`, `RelativeTime`, `Icon` and
+`AgentIcon`, and never a control, because the card is the control.
+
+An `Icon` or `AgentIcon` in a card is never a control or a tab stop of its
+own. Its tooltip shows when a pointer rests on it, and its words (an `Icon`'s
+`label`, or an `AgentIcon`'s agent and model) reach a screen reader as part of
+the card's description. An `Icon` with no `label` is decoration. `AgentIcon`'s
+`cli` is the runtime's id, such as `claude-code`, `codex` or `opencode`, and
+an id that BuildDog has no mark for draws the terminal mark.
+
+A card with `draggable` moves. The person drags it to another lane, or to
+another place in its own lane, and a line shows where it will land. A lane
+with `acceptsDrop={false}` refuses cards, and it dims while a card is in
+flight. From the keyboard, Option and an arrow key (Alt off macOS) move the
+focused card: up and down within its lane, and left and right to the next lane
+that accepts it. Focus stays on the card, and the move is announced.
+
+Either way, the panel hears one `onMove({ cardId, fromLaneId, toLaneId, index
+})`, where `index` is the card's place in the lane it lands in, counted
+without the card. A drag sends it on the drop. A run of key presses is drawn
+at once and sent as a single move when the keys rest for 400 ms or focus
+leaves the board, so a board never comes near the message budget. BuildDog
+draws the card where it was moved until the panel's next render shows it
+there, or for 1.5 seconds, so the panel should apply the move to its state in
+the handler. A board with no `onMove` does not move its cards. Card ids are
+the panel's own and should be unique on the board. A press on a card does not
+grant a gesture, because a press that lands at the end of a drag is not one.
+
+The testing kit moves a card as the person would: `await view.move({ label:
+'Write the tests' }, { toLaneId: 'doing', index: 0 })`. It refuses what BuildDog would
+refuse: a card without `draggable`, a lane that refuses drops, an index out of
+range, or a board with no `onMove`.
+
+`StackedProgress` is the board's progress: the share of work that is `done`,
+`inReview`, `inProgress` and `remaining`, in one bar. Its `label` names it, and
+a screen reader hears the counts.
 
 ## Limits
 

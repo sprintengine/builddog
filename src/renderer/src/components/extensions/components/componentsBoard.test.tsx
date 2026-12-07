@@ -44,7 +44,7 @@ const titles = (id: string) =>
 
 test('lanes draw their title, count, empty words and foot; a card its title, description and footer', () => {
   drawn = draw(
-    n('Board', { label: 'Sprint' }, [
+    n('Board', { label: 'Sprint', onMove: cb('move') }, [
       n(
         'Lane',
         { id: 'triage', title: 'Triage', emptyText: 'Nothing to sort', icon: 'lifecycle-idea' },
@@ -86,6 +86,14 @@ test('lanes draw their title, count, empty words and foot; a card its title, des
   // The move hint is the card's last description, and no mark in the card is a tab stop.
   expect(description[2]!.textContent).toMatch(/arrow key move this card/u)
   expect(five.querySelectorAll('[tabindex]')).toHaveLength(0)
+})
+
+test('a board with no onMove keeps its cards still, though they ask to be dragged', () => {
+  drawn = draw(n('Board', { label: 'Sprint' }, [n('Lane', { id: 'a', title: 'A' }, [card('1'), card('2')], 'a')]))
+  expect(cardEl('1').getAttribute('draggable')).toBe('false')
+  expect(cardEl('1').hasAttribute('tabindex')).toBe(false)
+  key(cardEl('1'), 'ArrowDown', { altKey: true })
+  expect(titles('a')).toEqual(['1', '2'])
 })
 
 test('a press on a card sends its onPress and grants no gesture', () => {

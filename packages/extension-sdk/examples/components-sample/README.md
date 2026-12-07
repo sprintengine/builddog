@@ -1,4 +1,4 @@
-# Components sample: three panels drawn with BuildDog's own controls
+# Components sample: four panels drawn with BuildDog's own controls
 
 A sample of components panels (`"ui": "components"`): each panel's module
 renders a tree of BuildDog's components, and BuildDog draws them with its own
@@ -14,6 +14,11 @@ HTML, no CSS and no build step: BuildDog compiles the `.tsx` as written.
   save while the folder is loaded for development keeps half-typed text.
 - **Files** (`src/files.tsx`): a sortable, selectable Table and a Tree. The
   panel holds the sort and the selection and hands the rows over in order.
+- **Task board** (`src/board.tsx`): a Board of four lanes over a
+  StackedProgress. A card moves by drag, or by Option and an arrow key (Alt
+  off macOS), and the panel applies each `onMove` to its own lanes. Done
+  refuses cards dropped on it, and the foot of To do adds a card. The cards
+  carry the agent that works on them and the state of their pull request.
 
 Load it as a development folder, from this folder, and approve it once in
 BuildDog's window:

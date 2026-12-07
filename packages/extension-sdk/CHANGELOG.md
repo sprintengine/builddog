@@ -123,7 +123,32 @@
   every save, and `shot` draws the tree with Studio's own renderer.
 - A new template, `components` (a checklist kept per workspace, with its tests
   and check scenarios), the `components` guide topic, and a sample folder,
-  `examples/components-sample/` (a counter, a form, and a table with a tree).
+  `examples/components-sample/` (a counter, a form, a table with a tree, and
+  a task board).
+
+### Boards in the components catalogue (catalogue 5)
+
+- `Board`, `Lane`, `LaneFoot` and `BoardCard` draw a task board with
+  BuildDog's own lanes and cards. A `Board` needs a `label`, because it is a
+  named region and its keyboard moves say where a card went. A `Lane` has an
+  `id`, a `title`, and optionally a `count`, an `icon`, `emptyText` and
+  `acceptsDrop`. A `LaneFoot` holds one control under the lane's cards. A
+  `BoardCard` has an `id`, a `title`, and optionally a `description`,
+  `selected`, `draggable` and `onPress`, and its children are its footer.
+- A card with `draggable` moves by drag, or by Option and an arrow key (Alt
+  off macOS), and the board's `onMove` hears one
+  `{ cardId, fromLaneId, toLaneId, index }` for each move. A drag sends it on
+  the drop, and a run of key presses sends one move once the keys rest. A
+  press on a card grants no gesture.
+- `AgentIcon` draws a coding agent's mark, with the model in its tooltip.
+  `Icon` draws a named glyph, with an optional `label` and `tone`.
+  `StackedProgress` draws one bar of `done`, `inReview`, `inProgress` and
+  `remaining` work. `Text` and `Heading` may hold `Icon` and `AgentIcon`.
+- New icon names: `mockup`, `pull-request`, `pull-request-merged`,
+  `pull-request-closed`, and the lifecycle glyphs from `lifecycle-todo` to
+  `lifecycle-archived`.
+- The testing kit's `move(card, { toLaneId?, index })` moves a card as the
+  person would, and refuses what BuildDog would refuse.
 
 ### The extension catalogue
 
