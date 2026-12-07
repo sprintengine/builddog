@@ -269,7 +269,12 @@
   at once, with `limit_reached` past them. A `get` reuses what was read for a
   minute (an open pull request on no watch is read again after that), and
   answers an older reading rather than a refusal where it has one. A watch
-  of a pull request that was not read yet spends a read. A pull request
+  of a pull request that was not read yet spends a read, which waits in the
+  same queue. Every watch on that pull request hears the read, and the read
+  is given back when every watch on it stops first, or when five reads
+  already wait and the watch's own poll reads it instead. A watch of a
+  pull request that BuildDog read earlier starts from that reading, and then
+  hears the one that its poll makes if the pull request moved. A pull request
   whose first read failed is not asked for again for ten minutes. A test
   that changed an unwatched pull request with `set` and read it back at once
   now moves the fake clock on a minute first. `pullRequests.asked` lists the

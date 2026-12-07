@@ -790,6 +790,56 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     assert.ok((await pullRequests.get({ url: pr(30) })).ok)
   })
 
+  test('pull requests: a watch’s first read belongs to its URL, waits its turn, and is given back unused', async () => {
+    const at = Date.parse('2026-12-01T10:00:00Z')
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['pull-requests:read'], now: () => at })
+    const pullRequests = getPullRequestService(main.host)
+    const pr = (n: number) => `https://github.com/acme/app/pull/${n}`
+    for (let n = 1; n <= 40; n++) main.services.pullRequests.set({ url: pr(n), title: `pull ${n}` })
+
+    // Two watches on a pull request that BuildDog has not read: the first
+    // stops before the read is made, and the second still hears it.
+    const first: string[] = []
+    const second: string[] = []
+    const stopFirst = pullRequests.watch({ url: pr(1) }, (pullRequest) => first.push(pullRequest.title))
+    const stopSecond = pullRequests.watch({ url: pr(1) }, (pullRequest) => second.push(pullRequest.title))
+    stopFirst()
+    await Promise.resolve()
+    assert.deepEqual(first, [])
+    assert.deepEqual(second, ['pull 1'])
+    assert.deepEqual(main.services.pullRequests.asked, [pr(1)], 'one read for both watches')
+    stopSecond()
+
+    // A reading that a get held, changed since on GitHub: a watch hears the
+    // reading as BuildDog holds it, and then the one that its poll reads.
+    assert.ok((await pullRequests.get({ url: pr(2) })).ok)
+    main.services.pullRequests.set({ url: pr(2), title: 'renamed' })
+    const titles: string[] = []
+    const stopHeld = pullRequests.watch({ url: pr(2) }, (pullRequest) => titles.push(pullRequest.title))
+    await Promise.resolve()
+    assert.deepEqual(titles, ['pull 2', 'renamed'])
+    stopHeld()
+
+    // With five reads waiting, a watch's first read does not jump the queue:
+    // it is given back, and the watch's own poll reads the pull request.
+    const waiting = [4, 5, 6, 7, 8].map((n) => pullRequests.get({ url: pr(n) }))
+    const queued: string[] = []
+    const stopQueued = pullRequests.watch({ url: pr(3) }, (pullRequest) => queued.push(pullRequest.title))
+    await Promise.all(waiting)
+    await Promise.resolve()
+    assert.deepEqual(queued, ['pull 3'])
+    assert.equal(main.services.pullRequests.asked.includes(pr(3)), false, 'the poll read it, not the extension')
+    stopQueued()
+
+    // A watch stopped before its first read is made gives the read back. So
+    // far the extension spent 7 of its 30 reads, so 23 more get through.
+    pullRequests.watch({ url: pr(9) }, () => {})()
+    await Promise.resolve()
+    for (let n = 10; n <= 32; n++) assert.ok((await pullRequests.get({ url: pr(n) })).ok, `read ${n}`)
+    const spent = await pullRequests.get({ url: pr(33) })
+    assert.equal(!spent.ok && spent.code, 'limit_reached')
+  })
+
   test('usage sums what was recorded over the window and the dimensions asked for, behind usage:read', async () => {
     const hour = Date.parse('2026-10-09T09:00:00Z')
     const main = createFakeMainHost({ moduleId: 'meter', permissions: [] })

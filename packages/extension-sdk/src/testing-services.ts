@@ -2567,8 +2567,37 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
   const reads: string[] = []
   const asked: string[] = []
 
+  // The first read of a pull request that a watch paid for, while it waits
+  // its turn. It belongs to the URL, not to the watch that paid for it: a
+  // second watch on the URL pays nothing and hears the same read, and the
+  // read is given back if every watch on the URL stops before it is made.
+  const firstReads = new Map<string, number>()
+
   const tell = (url: string, pullRequest: ModulePullRequest) => {
     for (const listener of [...(watchers.get(url) ?? [])]) listener(structuredClone(pullRequest))
+  }
+  /** Whether two readings differ in what an extension sees, which is all but when they were read. */
+  const moved = (was: ModulePullRequest, now: ModulePullRequest): boolean => {
+    const { readAt: _was, ...seenBefore } = was
+    const { readAt: _now, ...seenNow } = now
+    return JSON.stringify(seenBefore) !== JSON.stringify(seenNow)
+  }
+  /**
+   * Read a watched pull request with BuildDog's own poll, which costs the
+   * extension nothing, and tell its watches when the reading moved.
+   */
+  const poll = (url: string): void => {
+    const found = world.get(url)
+    if (!found || unreadable.has(url)) return
+    const was = held.get(url)?.reading
+    const reading = { ...structuredClone(found), readAt: readAtGiven.has(url) ? found.readAt : context.now() }
+    held.set(url, { reading, askedAt: context.now() })
+    if (!was || moved(was, reading)) tell(url, reading)
+  }
+  /** Give back a read that was paid for and not made. */
+  const refund = (at: number): void => {
+    const index = spent.indexOf(at)
+    if (index >= 0) spent.splice(index, 1)
   }
   /** Spend one read of GitHub, answering when; null when the window's reads are spent. */
   const spendRead = (): number | null => {
@@ -2598,6 +2627,20 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
       ? 'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.'
       : `The fake host has no pull request ${url}: put one there with services.pullRequests.set.`,
   })
+
+  /**
+   * A watch's first read of a pull request, when its turn in the queue comes:
+   * every watch on the URL hears it. It is given back when every watch on
+   * the URL stopped before it was made.
+   */
+  const firstRead = (url: string, paidAt: number): void => {
+    queued -= 1
+    firstReads.delete(url)
+    if (!watchers.has(url)) return refund(paidAt)
+    askGitHub(url)
+    const now = held.get(url)
+    if (now) tell(url, now.reading)
+  }
 
   const registry = {
     async get(_moduleId: string, input: { url: string }): Promise<ModulePullRequestResult> {
@@ -2646,22 +2689,47 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
           { code: 'limit_reached' },
         )
       // The first read of a pull request that BuildDog has not read is paid
-      // for from the same budget as `get`; one held already pays nothing.
-      const unread = !held.has(url) && !watchers.has(url) && !unreadableNow(url)
-      if (unread && spendRead() === null)
+      // for from the same budget as `get`. One that is held already, or
+      // whose first read is under way, pays nothing.
+      const unread = !held.has(url) && !watchers.has(url) && !firstReads.has(url) && !unreadableNow(url)
+      const paidAt = unread ? spendRead() : null
+      if (unread && paidAt === null)
         throw Object.assign(new Error(PULL_REQUEST_READ_BUDGET_SPENT), { code: 'limit_reached' })
       const set = watchers.get(url) ?? new Set()
       // Each watch is its own, even with the same listener.
-      const own = (pullRequest: ModulePullRequest) => listener(pullRequest)
+      let heard = false
+      const own = (pullRequest: ModulePullRequest) => {
+        heard = true
+        listener(pullRequest)
+      }
       set.add(own)
       watchers.set(url, set)
-      // It starts from where the pull request stands, as the host's does.
+      // It starts from where the pull request stands, as the host's does,
+      // and the watch's poll then reads it, so a reading that moved since
+      // BuildDog last read it is heard as well.
       queueMicrotask(() => {
-        if (!set.has(own)) return
-        if (unread) askGitHub(url)
+        // A first read that another watch on the URL paid for may have told it already.
+        if (!set.has(own) || heard) return
         const now = held.get(url)
-        if (now) own(structuredClone(now.reading))
+        if (!now) return
+        own(structuredClone(now.reading))
+        poll(url)
       })
+      if (paidAt !== null) {
+        if (queued >= limits.queuedReads) {
+          // With five reads waiting, the read is given back, and the watch's
+          // own poll reads the pull request instead, at no cost to the extension.
+          refund(paidAt)
+          queueMicrotask(() => {
+            if (watchers.has(url)) poll(url)
+          })
+        } else {
+          // It waits its turn in the queue with the extension's other reads.
+          queued += 1
+          firstReads.set(url, paidAt)
+          queueMicrotask(() => firstRead(url, paidAt))
+        }
+      }
       return () => {
         set.delete(own)
         if (set.size === 0) watchers.delete(url)
@@ -2695,12 +2763,7 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
       else readAtGiven.delete(url)
       // A watched pull request is read with BuildDog's own, and its listeners
       // hear a reading that moved.
-      if (!watchers.has(url) || unreadable.has(url)) return
-      const was = held.get(url)?.reading
-      held.set(url, { reading: structuredClone(next), askedAt: context.now() })
-      const { readAt: _was, ...seenBefore } = was ?? ({} as Partial<ModulePullRequest>)
-      const { readAt: _now, ...seenNow } = next
-      if (!was || JSON.stringify(seenBefore) !== JSON.stringify(seenNow)) tell(url, next)
+      if (watchers.has(url)) poll(url)
     },
     setUnreadable(url, value = true) {
       const target = fakePullRequestTarget(url)
