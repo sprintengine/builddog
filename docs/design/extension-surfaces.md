@@ -436,7 +436,7 @@ Limits:
 | 5,000 components in a surface, for `createSurface` and `updateComponents` | `reader.ts` | Built |
 | 500,000 steps of work for one view or one action | `SURFACE_DRAW_BUDGET` in `reader.ts` | Built |
 | `and` and `or` take at most 64 values; a date pattern is at most 64 characters and 32 parts | the catalogue's function schemas, and `functions.ts` for a bound pattern | Built |
-| A `regex` pattern: at most 256 code points, written out, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
+| A `regex` pattern: at most 256 code points, written out, with no group and no `|`, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
 | 50 levels deep | the A2UI package's own limit | Built |
 | The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB) | `parseComponentTree` | Built |
 | 512 KiB for a shared model, and a rate limit on updates | the worker API | Not yet built |
@@ -447,13 +447,16 @@ validation runs on zod 3.25, which has a published advisory about exhausting
 memory while it validates oversized constrained collections, with no fix for
 zod 3. The size gate bounds what it is given.
 
-The safe subset of patterns has no quantifier and no alternation inside a
-repeated group, no reference back to a group, and no look-ahead or
-look-behind, since each of these lets a backtracking matcher take time that
-grows exponentially. The subset also limits how many ways the pattern's
-quantifiers may divide the text to what two unbounded quantifiers allow:
-three in a row, as in `a*a*a*b`, take seconds on 2,000 letters even within
-the other rules.
+The safe subset of patterns is literals, escapes, character classes,
+anchors, and quantifiers on a single one of these. It has no groups of any
+kind and no alternation (`|`), because a backtracking matcher can take
+exponential time over either: `(a|aa)` written 42 times in a row, with no
+quantifier at all, ran for more than a minute against a hundred letters. It
+also has no reference back to a group. What is left can backtrack only
+through its quantifiers, so the subset limits how many ways they may divide
+the text to what two unbounded quantifiers allow. Three in a row, as in
+`a*a*a*b`, take seconds on 2,000 letters. The cost of a test is therefore
+known before it runs, and it is charged to the budget.
 
 ## 11. The phone (not yet built)
 

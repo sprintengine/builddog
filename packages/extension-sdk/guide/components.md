@@ -904,9 +904,11 @@ a data model. The rules that differ from the JSX form:
   Textarea or DateTimeInput a failing check marks it as invalid. The checks
   are `required`, `regex`, `length`, `numeric` and `email`, combined with
   `and`, `or` and `not`. `and` and `or` take at most 64 values. A `regex`
-  pattern is written out, at most 256 characters, with no quantifier or `|`
-  inside a repeated group, no back reference, no look-around, and at most two
-  long quantifiers; it is tested against at most 2,000 characters.
+  pattern is written out and is at most 256 characters. It may hold literals,
+  escapes, character classes such as `[A-Z]`, anchors, and quantifiers on one
+  of these, with at most two long quantifiers. It has no groups and no `|`:
+  write `[A-Z]{2}-\d{4}`, not `(AB|CD)-\d{4}`. It is tested against at most
+  2,000 characters.
 - `formatString`, `formatNumber`, `formatCurrency`, `formatDate` and
   `pluralize` compute text in the viewer's language, and `openUrl` opens a
   link, only from a press. `formatString` puts in text, numbers and booleans,

@@ -961,12 +961,18 @@ test('a regex check takes only patterns whose matching cannot run away, and caps
     '(?<!a)b',
     'a*a*a*b',
     'x'.repeat(257),
+    // Alternation without any quantifier still backtracks exponentially: 42 of these in a row ran past a minute.
+    '(a|aa)'.repeat(42),
+    '((a|aa)(a|aa))'.repeat(20),
+    '(?:a|aa)b',
+    'ab|cd',
+    '(?:ab)+',
   ]) {
     const result = check(pattern)
     assert.ok(!result.ok && /A regex check of component "root" is refused/u.test(result.error), pattern)
   }
   assert.equal(check({ '@path': '/p' }).ok, false, 'a pattern is written out')
-  for (const pattern of ['[A-Z]{2}-\\d{4}', '\\S+@\\S+', '(?:ab|cd)', '(?:ab)+', '.*done.*'])
+  for (const pattern of ['[A-Z]{2}-\\d{4}', '\\S+@\\S+', '^[a-z]+$', '\\p{L}{1,32}', '.*done.*', '[(|)]+'])
     assert.ok(check(pattern).ok, pattern)
   assert.ok(check('[a-z]+').ok)
   assert.ok(reader.apply(data('/v', 'abc')).ok)
