@@ -1,0 +1,7 @@
+{
+  "id": "surface-panel",
+  "title": "Surface panel",
+  "summary": "A task list that the worker owns and every BuildDog client draws with its own controls: a layout and data, with no extension code in the window.",
+  "permissions": ["storage:own"],
+  "capabilities": ["panel", "worker", "surface"]
+}

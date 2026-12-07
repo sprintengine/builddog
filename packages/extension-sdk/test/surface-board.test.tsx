@@ -148,7 +148,14 @@ function boardPanel() {
           { key: 'done', title: 'Done', cards: [] },
         ],
       }),
-    view: () => ({ drawer: false, confirm: false, draft: '' }),
+    // Every path that a required prop is bound to starts with a value that it takes, even while its overlay is closed: a Drawer without a title is not drawn.
+    view: () => ({
+      drawer: false,
+      confirm: false,
+      draft: '',
+      task: { title: 'Task', notes: '' },
+      deleting: { key: '', title: '' },
+    }),
     actions: {
       'task.open': ({ context, model, view }) => {
         const found = findCard(model.read() as BoardModel, context.key as string)
@@ -168,7 +175,7 @@ function boardPanel() {
           return withAll(draft)
         })
         view.set('/view/confirm', false)
-        view.clear('/view/deleting')
+        view.set('/view/deleting', { key: '', title: '' })
       },
       'task.add': ({ context, model, view }) => {
         const title = String(context.title ?? '').trim()
@@ -228,6 +235,8 @@ test('a viewer draws the panel and its tasks', async () => {
   const { fake } = await setUp()
   const view = await openSurface(fake)
   assert.deepEqual(view.errors, [])
+  // Only the lanes wait, for the identity names of Lane and BoardCard.
+  assert.deepEqual(view.warnings, ['Lane: missing required id; showing a placeholder'])
   assert.deepEqual(laneTitles(view), { 'To do': ['Write the guide', 'Blocked on review'], Done: [] })
   assert.equal(view.find({ type: 'Board' })?.props.label, 'Tasks')
   assert.equal(view.read('/view/drawer'), false)

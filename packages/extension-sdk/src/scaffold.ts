@@ -105,6 +105,7 @@ const TEMPLATE_ORDER = [
   'blank',
   'panel',
   'components',
+  'surface-panel',
   'door',
   'editor',
   'chat-companion',
