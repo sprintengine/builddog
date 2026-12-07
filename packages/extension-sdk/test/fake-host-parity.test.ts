@@ -12,7 +12,7 @@ import { test } from 'vitest'
 import {
   CLAUDE_AGENT_REASONING_EFFORTS,
   CODEX_CHAT_REASONING_EFFORTS,
-} from '../../../src/main/providers/provider-reasoning-efforts'
+} from '../../../src/shared/chat-reasoning-efforts'
 import { copy } from '../../../src/shared/copy'
 import {
   EXTENSION_READ_WINDOW_MS,

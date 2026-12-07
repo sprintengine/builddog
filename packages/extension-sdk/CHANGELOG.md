@@ -231,14 +231,15 @@
 
 - The conversation service's `create` takes `effort`, one of the levels that
   the chat's CLI offers and its chat runs. An effort that the CLI does not
-  offer, one that it runs only in a terminal (Codex's `max` and `ultra`, which
-  an `AgentPicker` offers), or any effort for a CLI that offers no levels,
-  answers `invalid_input` and starts nothing. Every `send` to the chat runs at
-  the effort that the chat keeps: the one that `create` was given, or the one
-  that the person picked since. The testing kit's fake checks it against
-  `FAKE_EFFORT_LEVELS`, the levels that a chat of Claude Code and of Codex
-  runs, and `services.conversations.setEffortLevels(cli, levels)` changes a
-  CLI's levels.
+  offer, one that it runs only in a terminal (Codex's `max` and `ultra`), or
+  any effort for a CLI that offers no levels, answers `invalid_input` and
+  starts nothing. An `AgentPicker` offers only the levels that a chat runs,
+  so its choice can be handed to `create` as it is. Every `send` to the chat
+  runs at the effort that the chat keeps: the one that `create` was given, or
+  the one that the person picked since. The testing kit's fake checks it
+  against `FAKE_EFFORT_LEVELS`, the levels that a chat of Claude Code and of
+  Codex runs, and `services.conversations.setEffortLevels(cli, levels)`
+  changes a CLI's levels.
 - `tabs.focus` takes `line` and `column` for `kind: 'file'`, both counted from
   1, and the file's editor puts the caret there, so a finding opens at its
   line rather than at the top of its file. The caret moves only if the file's

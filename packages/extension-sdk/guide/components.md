@@ -825,10 +825,8 @@ export function AgentRow() {
 The choice is `{ cli, model?, effort? }`: the runtime's id, the model's id, and
 the effort level's id. The `cli` and `model` are the ids that the conversation
 service's `create` takes, and so is the `effort`, so a worker can hand the
-choice to it. The picker offers every level that a runtime has, and a few of
-them run only in a terminal (Codex's `max` and `ultra`). `create` refuses
-those with `invalid_input` rather than start a chat at another level, so a
-worker says so to the person or asks again without the effort. A choice of
+whole choice straight to it. The picker offers only the effort levels that a
+chat on each runtime runs, the same ones that `create` takes. A choice of
 another runtime carries no effort from the old one, because each runtime has
 levels of its own.
 

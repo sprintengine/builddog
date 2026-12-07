@@ -163,7 +163,7 @@ import type {
   ConversationToolHooks,
   ConversationKnowledgeBaseInput,
 } from './conversation-provider-adapter'
-import { CLAUDE_AGENT_REASONING_EFFORTS } from './provider-reasoning-efforts'
+import { CLAUDE_AGENT_REASONING_EFFORTS } from '../../shared/chat-reasoning-efforts'
 
 /** How long Claude Code waits on Studio's PreToolUse hook, in seconds: four times the hooks' whole budget. */
 export const CLAUDE_PRE_TOOL_HOOK_TIMEOUT_S = (EXTENSION_HOOK_TOOL_BUDGET_MS / 1000) * 4

@@ -6,6 +6,7 @@
 import { afterEach, expect, test } from 'vitest'
 
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
+import { chatRuntimeOptions } from './componentsAgentPicker'
 import { cb, click, draw, n, settle, type Drawn } from './componentsTestKit'
 
 let drawn: Drawn | null = null
@@ -103,4 +104,37 @@ test('with no onChange it is disabled even with no choice of the panel’s, sinc
   drawn = draw(n('AgentPicker', { label: 'Agent' }), { agentRuntimes: RUNTIMES })
   expect(trigger().textContent).toBe('Claude Code')
   expect(trigger().disabled).toBe(true)
+})
+
+test('it offers only the effort levels that each runtime’s chat runs, as create checks them', () => {
+  const level = (id: string) => ({ id, label: id })
+  const offered = chatRuntimeOptions([
+    {
+      value: 'codex',
+      label: 'Codex',
+      reasoningSelection: { levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(level), default: 'medium' },
+    },
+    {
+      value: 'claude-code',
+      label: 'Claude Code',
+      reasoningSelection: { levels: ['low', 'high', 'max'].map(level), default: 'max' },
+    },
+    // A runtime whose chat runs no effort at all, and one that never offered any.
+    { value: 'cursor', label: 'Cursor', reasoningSelection: { levels: ['fast'].map(level), default: 'fast' } },
+    { value: 'opencode', label: 'OpenCode' },
+  ] as unknown as CliRuntimeOption[])
+  // Codex runs max and ultra only in its terminal.
+  expect(offered[0]!.reasoningSelection).toEqual({
+    levels: ['low', 'medium', 'high', 'xhigh'].map(level),
+    default: 'medium',
+  })
+  expect(offered[1]!.reasoningSelection).toEqual({ levels: ['low', 'high', 'max'].map(level), default: 'max' })
+  expect('reasoningSelection' in offered[2]!).toBe(false)
+  expect(offered[3]).toEqual({ value: 'opencode', label: 'OpenCode' })
+
+  // A default that the chat does not run is left out, and the picker falls back as it does with none.
+  const ultra = chatRuntimeOptions([
+    { value: 'codex', label: 'Codex', reasoningSelection: { levels: ['high', 'ultra'].map(level), default: 'ultra' } },
+  ] as unknown as CliRuntimeOption[])
+  expect(ultra[0]!.reasoningSelection).toEqual({ levels: [level('high')] })
 })

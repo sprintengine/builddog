@@ -71,7 +71,7 @@ import { VISUALS_INSTRUCTION } from './visuals-guidance'
 import { studioPlatform } from '../../server/platform/platform'
 import { usageLimitsStore } from '../usage-limits/store'
 import { codexBillingOf, codexRateLimitUpdates, isCodexUsageLimitError } from '../usage-limits/sources'
-import { CODEX_CHAT_REASONING_EFFORTS } from './provider-reasoning-efforts'
+import { CODEX_CHAT_REASONING_EFFORTS } from '../../shared/chat-reasoning-efforts'
 
 export const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
 type RecordValue = Record<string, unknown>
