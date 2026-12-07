@@ -91,6 +91,23 @@ function fitsSurfaceLimits(value: unknown): boolean {
   return true
 }
 
+/** What is wrong with the shape of a message's components, or null: each is an object with a text id and type. */
+function componentShapeProblem(components: unknown): string | null {
+  if (components === undefined) return null
+  const sentence =
+    'A component is an object with a text id and a text component, and a message holds its components in a list.'
+  if (!Array.isArray(components)) return sentence
+  for (const component of components)
+    if (
+      !isPlainObject(component) ||
+      typeof component.id !== 'string' ||
+      component.id.length === 0 ||
+      typeof component.component !== 'string'
+    )
+      return sentence
+  return null
+}
+
 /**
  * What is wrong with the templates among a message's components, or null.
  * The A2UI reader checks a child list by its own rules, which know no key, so
@@ -102,7 +119,7 @@ function templateProblem(components: unknown): string | null {
   for (const component of components) {
     if (!isPlainObject(component) || !isPlainObject(component.children)) continue
     const template = component.children
-    const name = JSON.stringify(String(component.id).slice(0, 64))
+    const name = JSON.stringify(typeof component.id === 'string' ? component.id.slice(0, 64) : '')
     if (typeof template.key !== 'string' || template.key.length === 0)
       return `The template of component ${name} names no key: a template names the path, relative to each item, whose value identifies the item.`
     const extra = Object.keys(template).find((field) => !['componentId', 'path', 'key'].includes(field))
@@ -142,6 +159,8 @@ export function readSurfaceMessage(
       error: `This surface is written for ${named}, and BuildDog draws the catalogue ${COMPONENT_CATALOG_ID} only.`,
     }
   }
+  const shape = componentShapeProblem(body.components)
+  if (shape) return { ok: false, error: shape }
   const template = templateProblem(body.components)
   if (template) return { ok: false, error: template }
   if (!fitsSurfaceLimits(raw))

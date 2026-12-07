@@ -212,7 +212,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     }
     const refused = (error: unknown): SurfaceApplied => ({
       ok: false,
-      error: `The ${kind} message was refused: ${error instanceof Error ? error.message : String(error)}`,
+      error: `The ${kind} message was refused: ${faultText(error)}`,
     })
     if (kind === 'createSurface') {
       // A surface created again (a viewer that subscribes anew) starts over, but only once the new one is
@@ -438,7 +438,13 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       const list = Array.isArray(messages) ? messages : [messages]
       let applied = 0
       for (const message of list) {
-        const result = applyOne(message)
+        let result: SurfaceApplied
+        try {
+          result = applyOne(message)
+        } catch (error) {
+          // Every message is the worker's, so nothing in one may throw into the window: a fault is a refusal.
+          result = { ok: false, error: `The message could not be read: ${faultText(error)}` }
+        }
         if (!result.ok) {
           if (applied > 0) changed()
           return result
@@ -492,3 +498,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 }
 
 class Refusal extends Error {}
+
+/** What went wrong, as text, for any thrown value: one that is not an Error is not asked to describe itself. */
+function faultText(error: unknown): string {
+  return error instanceof Error ? error.message : 'it is malformed'
+}

@@ -605,3 +605,19 @@ test('a prop that may be null can be bound, given as null, or given as itself', 
   const refused = reader.apply(components({ id: 'none', component: 'DateTimeInput', label: 'None', value: true }))
   assert.equal(refused.ok, false, 'a value that is neither a moment nor null is still refused')
 })
+
+test('a component whose id or type is not a text is refused with a sentence, and nothing throws', () => {
+  const { reader } = open(create({}), components({ id: 'root', component: 'Text', text: 'Kept' }))
+  for (const component of [
+    { id: { toString: 0 }, component: 'Stack', children: { componentId: 'row', path: '/x' } },
+    { id: 'row', component: { toString: 0 } },
+    'root',
+    null,
+  ]) {
+    let result: ReturnType<SurfaceReader['apply']> | undefined
+    assert.doesNotThrow(() => (result = reader.apply(components(component))))
+    assert.equal(result!.ok, false)
+    assert.match(result!.ok ? '' : result!.error, /^A component is an object with a text id and a text component/)
+  }
+  assert.deepEqual(texts(tree(reader)), ['Kept'])
+})
