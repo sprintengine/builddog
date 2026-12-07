@@ -14,12 +14,21 @@ import {
   type StudioWebSocketConstructor,
 } from '../../packages/client-runtime/src/public'
 import { extensionManifest, noteTool, writeExtensionFolder, writeNotesExtension } from '../../tests/extension-folder'
+import { socketTransport } from '../../packages/agent-sdk/src/node'
+import type { ComponentNode } from '../../packages/extension-sdk/src/components/tree'
+import { scaffoldModuleProject } from '../../packages/extension-sdk/src/scaffold'
+import { createPanelWindow, type PanelControls } from '../../packages/extension-sdk/src/testing-window'
+import { createSurfaceReader } from '../../packages/surface-reader/src/index'
+import { copy } from '../shared/copy'
 import { chatExtensionContributions } from './extensions/agent-contributions/projection'
 import { DATA_DIR_RECORD_FILE } from './core/data-dir'
 import {
   STUDIO_MODULES_METHODS,
   STUDIO_MODULES_OWNER,
   STUDIO_PROTOCOL_VERSION,
+  STUDIO_SURFACE_LIMITS,
+  type StudioSurfacePanelRef,
+  type StudioSurfacePush,
 } from '../../packages/studio-protocol/src/public'
 
 // A standalone server hosts extensions of its own, end to end: the server is
@@ -31,7 +40,9 @@ import {
 // gateway then calls the extension's tool, whose worker writes into its own
 // storage, which is in the server's data directory. The question that asks
 // the person names the machine, and nothing lands in the home folder, where
-// the desktop app keeps its own extensions.
+// the desktop app keeps its own extensions. An extension's surface panel is
+// served from its worker on that server to every client that reaches it, and
+// each client draws it through BuildDog's surface reader.
 
 const ROOT = join(__dirname, '..', '..')
 const FIXTURE = join(__dirname, '__fixtures__', 'serve-for-owner.cjs')
@@ -582,3 +593,292 @@ test('after a restart the approved extension runs again, and a waiting, a switch
     await stopServed(second)
   }
 }, 120_000)
+
+// ── Surface panels ───────────────────────────────────────────────────────────
+
+/**
+ * A client's view of a surface panel, drawn as every client draws one: the
+ * `surfaces.panel` subscription, BuildDog's surface reader, and the person's
+ * hands on what it draws (the SDK's headless window). Each action goes up
+ * under the viewer id of the newest envelope, as the renderer's session sends
+ * it.
+ */
+function viewPanel(client: StudioClient, panel: StudioSurfacePanelRef) {
+  let viewer: string | null = null
+  const viewers: string[] = []
+  const unavailable: string[] = []
+  const refusals: string[] = []
+  const failures: string[] = []
+  let ended: string | null = null
+  let gesture = false
+  // The newest action that this viewer sent, and the newest that the panel answered.
+  let sentEdit = 0
+  let appliedEdit = 0
+  const reader = createSurfaceReader({
+    locale: 'en',
+    send(up) {
+      if (viewer === null) return
+      sentEdit = up.edit
+      client.request('surfaces.act', { viewer, up }).catch((error: unknown) => {
+        failures.push(error instanceof Error ? error.message : String(error))
+      })
+    },
+  })
+  const redraw = (): void => {
+    const view = reader.view()
+    window.draw(view.ok ? (view.tree as ComponentNode) : null)
+  }
+  const answered = (): Promise<void> =>
+    eventually(async () => appliedEdit >= sentEdit, 'the panel answered every action', 10_000)
+  const window = createPanelWindow({
+    dispatch(callback, args, edit) {
+      const granted = gesture
+      gesture = false
+      reader.dispatch(callback, args, { ...(edit === undefined ? {} : { edit }), gesture: granted })
+      redraw()
+    },
+    act: async (run) => {
+      run()
+      await answered()
+      redraw()
+    },
+    grantGesture: () => {
+      gesture = true
+    },
+    openUrl: () => undefined,
+    chatRuntimes: [],
+  })
+  const stop = client.subscribe('surfaces.panel', panel, {
+    onPayload(payload: StudioSurfacePush) {
+      if (payload.type === 'unavailable') {
+        viewer = null
+        unavailable.push(payload.message)
+        return
+      }
+      const received = reader.receive(payload.down)
+      assert.equal(received.ok, true, JSON.stringify(received))
+      if (payload.viewer !== viewer) {
+        viewers.push(payload.viewer)
+        sentEdit = 0
+      }
+      viewer = payload.viewer
+      appliedEdit = payload.down.appliedEdit
+      if (received.ok && received.refused) refusals.push(received.refused)
+      redraw()
+    },
+    onEnd(error) {
+      ended = error?.message ?? 'ended'
+    },
+  })
+  return {
+    controls: window.controls as PanelControls,
+    viewers,
+    unavailable,
+    refusals,
+    failures,
+    ended: () => ended,
+    viewer: () => viewer,
+    reader,
+    /** The titles of the cards in a lane, in order. */
+    cards(laneId: string): string[] {
+      return window.controls
+        .findAll({ type: 'BoardCard' })
+        .filter((card) => lanesOf(window.controls.tree(), laneId).includes(card.key))
+        .map((card) => String(card.props.title))
+    },
+    close() {
+      stop()
+      reader.dispose()
+    },
+  }
+}
+
+/** The keys of the cards drawn in one lane. */
+function lanesOf(tree: ReturnType<PanelControls['tree']>, laneId: string): string[] {
+  const keys: string[] = []
+  const walk = (node: NonNullable<typeof tree>, inLane: boolean): void => {
+    const here = inLane || (node.type === 'Lane' && node.props.id === laneId)
+    if (here && node.type === 'BoardCard' && node.key) keys.push(node.key)
+    for (const child of node.children) if (typeof child === 'object') walk(child, here)
+  }
+  if (tree) walk(tree, false)
+  return keys
+}
+
+/** The one extension worker that the server's process runs now. */
+function workerPid(serverPid: number): number {
+  const workers = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' })
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/u))
+    .filter(([, ppid, ...command]) => Number(ppid) === serverPid && command.join(' ').includes('extension-worker'))
+  assert.equal(workers.length, 1, `one worker runs: ${JSON.stringify(workers)}`)
+  return Number(workers[0]![0])
+}
+
+/**
+ * An extension whose one panel sends a snapshot that is larger than any
+ * client takes: the server refuses it at the door, and the viewer is told so.
+ * Its server is written by hand, as a worker may, rather than by definePanel,
+ * which keeps to the limits itself.
+ */
+function writeLoudPanelExtension(dir: string): string {
+  return writeExtensionFolder(dir, {
+    manifest: extensionManifest({
+      id: 'loud',
+      name: 'Loud',
+      permissions: [],
+      contributes: { panels: [{ id: 'big', title: 'Big', icon: 'check', ui: 'surface' }] },
+    }),
+    files: {
+      'dist/main.cjs': `exports.activate = (studio) => {
+  if (!studio.supports('surface-panels')) return
+  studio.registerPanels([{ id: 'big', server: {
+    id: 'big',
+    subscribe(viewer) {
+      viewer.send({ surface: 'big', revision: 1, appliedEdit: 0, messages: [
+        { version: 'v0.9', createSurface: { surfaceId: 'big', catalogId: 'https://a2ui.org/specification/v0_9/basic_catalog.json' } },
+        { version: 'v0.9', updateDataModel: { surfaceId: 'big', path: '/', value: { text: 'x'.repeat(${STUDIO_SURFACE_LIMITS.downBytes + 1024}) } } },
+      ] })
+    },
+    reopen() {},
+    receive() {},
+    unsubscribe() {},
+  } }])
+}
+`,
+    },
+  })
+}
+
+test('a surface panel of a standalone server is drawn and changed by every client that may, and refused to the rest', async () => {
+  const home = join(scratch, 'surfaces-home')
+  const dataDir = join(scratch, 'surfaces-data')
+  const project = join(scratch, 'source', 'tasks-project')
+  const made = await scaffoldModuleProject({
+    dir: project,
+    templateId: 'surface-panel',
+    id: 'tasks',
+    displayName: 'Tasks',
+    sdkVersion: '0.0.0',
+    templatesRoot: join(ROOT, 'packages', 'extension-sdk', 'templates'),
+  })
+  assert.equal(made.ok, true, JSON.stringify(made))
+  const served = serve(dataDir, isolatedEnv(home), { web: { port: 0, publicOrigins: [], staticDir: null } })
+  const opened: Array<{ close(): void }> = []
+  try {
+    const { ready } = await served.next()
+    const owner = await ownerOf(served)
+    const second = await ownerOf(served)
+    opened.push(owner, second)
+    assert.ok(owner.supports('surface-panels'), 'the server says that it serves surface panels')
+    const moduleId = await installApproved(owner, join(project, 'extension'))
+    const panel: StudioSurfacePanelRef = { extensionId: moduleId, panelId: 'tasks', workspaceId: 'workspace-1' }
+
+    // Two windows of the owner view the panel, and a task added in one is on the board in both.
+    const one = viewPanel(owner, panel)
+    const two = viewPanel(second, panel)
+    opened.push(one, two)
+    await eventually(async () => one.controls.find({ type: 'Board' }) !== null, 'the first window draws the board')
+    await eventually(async () => two.controls.find({ type: 'Board' }) !== null, 'the second window draws the board')
+    await one.controls.type({ label: 'New task' }, 'Ship it')
+    await one.controls.press({ role: 'button', text: 'Add' })
+    await eventually(async () => two.cards('todo').includes('Ship it'), 'the other window sees the new task')
+    assert.deepEqual(one.cards('todo'), ['Ship it'])
+
+    // A card moved in one window is moved in both, and the move is answered in the window that made it.
+    await one.controls.move({ type: 'BoardCard', label: 'Ship it' }, { toLaneId: 'done', index: 0 })
+    assert.deepEqual(one.cards('done'), ['Ship it'])
+    await eventually(async () => two.cards('done').includes('Ship it'), 'the other window sees the move')
+    assert.deepEqual(two.cards('todo'), [])
+
+    // An action that the panel refuses comes back with its sentence, to the window that sent it alone.
+    await two.controls.press({ role: 'button', text: 'Add' })
+    assert.deepEqual(two.refusals, ['A task needs a title.'])
+    assert.deepEqual(one.refusals, [])
+
+    // A browser tab of the owner views the same board. A browser holds no grant to operate extensions, so
+    // the panel refuses its actions with a sentence that names it.
+    const tab = await tabOf(served, ready.web, 'loopback')
+    opened.push(tab)
+    const inTab = viewPanel(tab, panel)
+    opened.push(inTab)
+    await eventually(async () => inTab.cards('done').includes('Ship it'), 'the browser tab draws the board')
+    await inTab.controls.type({ label: 'New task' }, 'From the tab')
+    await inTab.controls.press({ role: 'button', text: 'Add' })
+    assert.deepEqual(inTab.refusals, ['your browser may look at this panel but not change it.'])
+    assert.deepEqual(one.cards('todo'), [])
+
+    // An app paired to read the extensions may look at the panel, and its actions are refused with a sentence.
+    const offered = await owner.request('localApps.offer', {
+      commandId: 'offer reader',
+      input: { name: 'reader app', scopes: ['extensions:read'], ceiling: 'manual', toolReach: 'own' },
+    })
+    const app = await connect({
+      transport: socketTransport({ socketPath: ready.rpcSocket }),
+      client: { name: 'reader app' },
+      auth: { pairingCode: offered.code },
+      reconnect: false,
+      heartbeat: false,
+      parkWhenOffline: false,
+    })
+    opened.push(app)
+    const inApp = viewPanel(app, panel)
+    opened.push(inApp)
+    await eventually(async () => inApp.cards('done').includes('Ship it'), 'the app draws the board')
+    await inApp.controls.press({ role: 'button', text: 'Add' })
+    assert.equal(inApp.refusals.length, 1, JSON.stringify(inApp.refusals))
+    assert.match(inApp.refusals[0]!, /may look at this panel but not change it\./u)
+
+    // An action larger than a panel takes is refused at the door, before the worker sees it.
+    const viewer = one.viewer()
+    assert.ok(viewer)
+    await assert.rejects(
+      owner.request('surfaces.act', {
+        viewer,
+        up: {
+          surface: one.reader.surfaceId ?? 'tasks',
+          edit: 999,
+          revision: one.reader.revision,
+          message: { padding: 'x'.repeat(STUDIO_SURFACE_LIMITS.upBytes) },
+        },
+      }),
+      (error: { code?: string }) => error.code === 'too_large',
+    )
+
+    // The worker stops and starts again: the viewers are told, then drawn afresh from a new snapshot.
+    const firstViewer = one.viewers.at(-1)
+    const off = await owner.request('extension.setEnabled', { moduleId, enabled: false, commandId: 'off' })
+    assert.equal(off.ok, true, JSON.stringify(off))
+    await eventually(async () => one.unavailable.length > 0, 'the window is told that the worker stopped')
+    assert.equal(one.viewer(), null)
+    const on = await owner.request('extension.setEnabled', { moduleId, enabled: true, commandId: 'on' })
+    assert.equal(on.ok, true, JSON.stringify(on))
+    await eventually(async () => one.viewer() !== null, 'the window has a viewer again', 20_000)
+    assert.notEqual(one.viewer(), firstViewer, 'the worker that started again sent a fresh snapshot to a new viewer')
+    await eventually(async () => one.cards('done').includes('Ship it'), 'the board is drawn as the worker kept it')
+    assert.equal(one.ended(), null, 'the subscription itself stayed')
+
+    // The worker dies: the server starts it again, and the viewers are drawn afresh from a new snapshot.
+    const beforeCrash = one.viewer()
+    const told = one.unavailable.length
+    process.kill(workerPid(served.child.pid!), 'SIGKILL')
+    await eventually(async () => one.unavailable.length > told, 'the window is told that the worker stopped', 20_000)
+    await eventually(async () => one.viewer() !== null, 'the window has a viewer again after the crash', 30_000)
+    assert.notEqual(one.viewer(), beforeCrash)
+    await eventually(async () => two.cards('done').includes('Ship it'), 'the other window is drawn again too')
+    assert.equal(two.ended(), null)
+
+    // A panel that sends more than a client takes is refused at the door, and its viewer is told in one sentence.
+    await installApproved(owner, writeLoudPanelExtension(join(scratch, 'source', 'loud')))
+    const loud = viewPanel(owner, { extensionId: 'local.loud', panelId: 'big', workspaceId: null })
+    opened.push(loud)
+    await eventually(async () => loud.unavailable.length > 0, 'the viewer of the loud panel is told')
+    assert.deepEqual(loud.unavailable, [copy.server.extensions.surfaces.tooLarge])
+    assert.equal(loud.viewers.length, 0, 'nothing of the envelope reached the client')
+
+    for (const view of [one, two, inTab, inApp]) assert.deepEqual(view.failures, [])
+  } finally {
+    for (const each of opened.reverse()) each.close()
+    await stopServed(served)
+  }
+}, 180_000)
