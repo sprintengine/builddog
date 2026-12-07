@@ -3,7 +3,6 @@ import type { ControlRpc } from '../bootstrap/control-rpc'
 import {
   SHELL_BRIDGE_EVENTS,
   SHELL_BRIDGE_METHODS,
-  type ShellAnalyticsEvent,
   type ShellBridge,
   type ShellNotice,
   type ShellRevealTarget,
@@ -73,11 +72,6 @@ export function serveShellBridge(rpc: ControlRpc, bridge: ShellBridge): () => vo
     rpc.on(SHELL_BRIDGE_EVENTS.notify, (payload) => {
       const notice = shellNotice(payload)
       if (notice) bridge.notify(notice)
-    }),
-    rpc.on(SHELL_BRIDGE_EVENTS.analytics, (payload) => {
-      if (isRecord(payload) && typeof payload.name === 'string' && isRecord(payload.properties)) {
-        bridge.analytics(payload as ShellAnalyticsEvent)
-      }
     }),
   ]
   return () => {

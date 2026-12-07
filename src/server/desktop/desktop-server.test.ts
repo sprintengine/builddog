@@ -80,7 +80,6 @@ function shellBridge(): ShellBridge & { notices: unknown[]; prepared: string[] }
     },
     reveal: { tab: async () => false },
     notify: (notice) => notices.push(notice),
-    analytics: () => undefined,
     integrationsReady: async () => undefined,
   }
 }

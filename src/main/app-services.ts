@@ -87,7 +87,6 @@ import { createAnalyticsService } from './telemetry/analytics-service'
 import { createTelemetryConsentStore } from './telemetry/consent-store'
 import { readInstallId } from './telemetry/install-id'
 import type { BackgroundStatus } from '../shared/background-mode'
-import { isTelemetryEventName, type TelemetryProperties } from '../shared/telemetry'
 import { syncStudioMcpConfig } from './studio-mcp-sync'
 import { excludeMcpConfigFromWorktree } from './git'
 import type { TerminalLaunchPreparation } from '../server/terminals/terminal-launch-preparation'
@@ -195,8 +194,8 @@ export function createAppServices(
     enabled: diagnosticsEnabled,
   })
   // What the server's code asks of the shell that is not an agent tool: the
-  // keychain, OS notifications and where a click on one goes, the analytics
-  // sink, the integrations gate, and terminal launches for the internal
+  // keychain, OS notifications and where a click on one goes, the integrations
+  // gate, and terminal launches for the internal
   // service tokens. The shell serves it to the server over the control channel.
   // Its late-bound members (the launch, the gate) resolve at call time.
   // The chat-link router opens a chat a clicked banner names; it is built with
@@ -214,11 +213,6 @@ export function createAppServices(
       openChat: () => chatLinkOpener,
     }),
     notifier: platform.notifier,
-    // Only the events this app sends at all; the record drops any property
-    // value that is not a plain string, number or boolean.
-    analytics: (event) => {
-      if (isTelemetryEventName(event.name)) analytics.record(event.name, event.properties as TelemetryProperties)
-    },
     integrationsReady: () => agentIntegrationReady,
   })
   // Learn the default WSL distribution's name once, in the background, so a WSL
