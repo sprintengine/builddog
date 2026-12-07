@@ -47,6 +47,9 @@ import type {
   ActivityPrompt,
   ActivityPromptsInput,
   UsageGroupBy,
+  UsageLimits,
+  UsageLimitSnapshot,
+  UsageLimitWindow,
   UsageQuery,
   UsageQueryResult,
   UsageRow,
@@ -72,6 +75,7 @@ import type {
   ModuleConversationStreamFrame,
   ModuleConversationSummary,
   ModuleConversationTurnUsage,
+  ModuleConversationUsageLimit,
   ModuleTextGenerationErrorCode,
   ModuleTextGenerationInput,
   ModuleTextGenerationResult,
@@ -513,6 +517,12 @@ export type FakeConversations = {
   emitEvent(ref: ModuleConversationRef, event: FakeConversationEventInput): ModuleConversationEvent
   /** Put a chat in a status directly, notifying watchers. */
   setStatus(ref: ModuleConversationRef, status: ModuleConversationStatus | 'absent'): void
+  /**
+   * Say that a usage limit stopped a chat, as the host's notice does
+   * (`summary.usageLimit`), or null once it lifted or the resume went out.
+   * Notifies watchers.
+   */
+  setUsageLimit(ref: ModuleConversationRef, usageLimit: ModuleConversationUsageLimit | null): void
   /**
    * Make a chat of the module's known, as the host finds a saved chat once its
    * workspace loads after launch: a `subscribe` or `follow` already attached
@@ -976,6 +986,13 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
       const record = owned(ref)
       if (!record) throw new Error(`No conversation "${ref.agentId}" in workspace "${ref.workspaceId}".`)
       record.summary.status = status
+      notifyWatchers()
+    },
+    setUsageLimit(ref, usageLimit) {
+      const record = owned(ref)
+      if (!record) throw new Error(`No conversation "${ref.agentId}" in workspace "${ref.workspaceId}".`)
+      if (usageLimit) record.summary.usageLimit = structuredClone(usageLimit)
+      else delete record.summary.usageLimit
       notifyWatchers()
     },
     restore(chat) {
@@ -2539,6 +2556,129 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
   return { registry, handle }
 }
 
+// ── Usage limits ─────────────────────────────────────────────────────────────
+
+/** A window as a test gives it: only `id` is required. */
+export type FakeUsageLimitWindow = Partial<UsageLimitWindow> & { id: string }
+
+/** One CLI's plan as a test gives it: only `cli` is required. */
+export type FakeUsageLimitSnapshot = {
+  /** The runtime id: `claude-code` or `codex`. */
+  cli: string
+  plan?: string
+  /**
+   * Default: whether a window of the plan (one with no `scope`) is at its
+   * limit and has not reset, with `resetsAt` the last of their resets.
+   */
+  limited?: boolean
+  resetsAt?: number | null
+  windows?: FakeUsageLimitWindow[]
+}
+
+/** The plan limits the host has heard from the CLIs, and the levers that change them. */
+export type FakeUsageLimits = {
+  /** Put a CLI's plan, replacing what it held, as a reading would; `onChanged` listeners hear it. */
+  set(snapshot: FakeUsageLimitSnapshot): void
+  /**
+   * Hold a CLI back until `resetsAt` (null: the CLI did not say until when).
+   * Without `model` it is the plan's session window at its limit, which holds
+   * back every chat on the CLI; with `model` (a family, `opus`) it is the
+   * weekly window of that model, which holds back only the chats on it.
+   */
+  limit(cli: string, resetsAt: number | null, options?: { model?: string }): void
+  /** Forget a CLI's plan, or every CLI's, as when nothing has reported. */
+  clear(cli?: string): void
+}
+
+function usageLimitsRegistry(context: FakeServiceContext): { registry: object; handle: FakeUsageLimits } {
+  const snapshots = new Map<string, FakeUsageLimitSnapshot>()
+  const listeners = new Set<(limits: UsageLimits) => void>()
+  const windowOf = (window: FakeUsageLimitWindow): UsageLimitWindow => ({
+    id: window.id,
+    label: window.label ?? window.id,
+    usedPercent: window.usedPercent ?? (window.status === 'rejected' ? 100 : 0),
+    resetsAt: window.resetsAt ?? null,
+    ...(window.durationMs ? { durationMs: window.durationMs } : {}),
+    ...(window.scope ? { scope: window.scope } : {}),
+    ...(window.model ? { model: window.model } : {}),
+    status: window.status ?? 'allowed',
+    observedAt: window.observedAt ?? context.now(),
+  })
+  // As the host reads its store: limited while a window of the plan is at its
+  // limit and has not reset, until the last of them does.
+  const snapshotOf = (input: FakeUsageLimitSnapshot): UsageLimitSnapshot => {
+    const now = context.now()
+    const windows = (input.windows ?? []).map(windowOf)
+    const holding = windows.filter(
+      (window) => window.status === 'rejected' && !window.scope && (window.resetsAt === null || window.resetsAt > now),
+    )
+    const limited = input.limited ?? holding.length > 0
+    const resets = holding.map((window) => window.resetsAt)
+    const resetsAt =
+      input.resetsAt !== undefined
+        ? input.resetsAt
+        : !limited || resets.length === 0 || resets.includes(null)
+          ? null
+          : Math.max(...(resets as number[]))
+    return {
+      cli: input.cli,
+      ...(input.plan ? { plan: input.plan } : {}),
+      limited,
+      resetsAt: limited ? resetsAt : null,
+      windows,
+      observedAt: Math.max(0, ...windows.map((window) => window.observedAt)) || now,
+    }
+  }
+  const read = (): UsageLimits => ({ snapshots: [...snapshots.values()].map(snapshotOf) })
+  const changed = (): void => {
+    for (const listener of [...listeners]) listener(read())
+  }
+  const registry = {
+    async get(_moduleId: string): Promise<UsageLimits> {
+      return read()
+    },
+    onChanged(_moduleId: string, listener: (limits: UsageLimits) => void): () => void {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+  const handle: FakeUsageLimits = {
+    set(snapshot) {
+      snapshots.set(snapshot.cli, structuredClone(snapshot))
+      changed()
+    },
+    limit(cli, resetsAt, options = {}) {
+      const previous = snapshots.get(cli) ?? { cli }
+      const family = options.model?.toLowerCase()
+      const window: FakeUsageLimitWindow = family
+        ? {
+            id: `seven_day_${family}`,
+            label: `Weekly · ${family.charAt(0).toUpperCase()}${family.slice(1)}`,
+            scope: 'model',
+            model: family,
+            status: 'rejected',
+            resetsAt,
+          }
+        : { id: 'five_hour', label: 'Session (5h)', status: 'rejected', resetsAt }
+      // Whether the CLI is limited follows from its windows again.
+      snapshots.set(cli, {
+        cli,
+        ...(previous.plan ? { plan: previous.plan } : {}),
+        windows: [...(previous.windows ?? []).filter((entry) => entry.id !== window.id), window],
+      })
+      changed()
+    },
+    clear(cli) {
+      if (cli === undefined) snapshots.clear()
+      else snapshots.delete(cli)
+      changed()
+    },
+  }
+  return { registry, handle }
+}
+
 // ── Terminals ────────────────────────────────────────────────────────────────
 
 /** A terminal the fake host holds: its workspace, what it shows, and what was typed into it. */
@@ -2979,6 +3119,7 @@ export type FakeServices = {
   backlog: FakeBacklog
   usage: FakeUsage
   pullRequests: FakePullRequests
+  usageLimits: FakeUsageLimits
   activity: FakeActivity
   textGeneration: FakeTextGeneration
 }
@@ -3012,6 +3153,7 @@ export const SERVICE_FAKES: Readonly<Record<string, FakeServiceDefinition>> = {
   'backlog.module-service': { name: 'backlog', create: backlogRegistry },
   'usage.module-service': { name: 'usage', create: usageRegistry },
   'pull-requests.module-service': { name: 'pullRequests', create: pullRequestsRegistry },
+  'usage-limits.module-service': { name: 'usageLimits', create: usageLimitsRegistry },
   'activity.module-service': { name: 'activity', create: activityRegistry },
   'text-generation.module-service': { name: 'textGeneration', create: textGenerationRegistry },
   'terminals.module-service': { name: 'terminals', create: terminalsRegistry },

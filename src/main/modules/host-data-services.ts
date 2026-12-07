@@ -5,20 +5,23 @@ import type { MainHost } from '../module-host/main-host'
 import { createModuleActivityRegistry } from '../module-host/module-activity'
 import { createModuleBacklogRegistry } from '../module-host/module-backlog'
 import { createModulePullRequestRegistry, type ModulePullRequestDeps } from '../module-host/module-pull-requests'
+import { createModuleUsageLimitsRegistry } from '../module-host/module-usage-limits'
 import {
   ActivityModuleServiceToken,
   BacklogModuleServiceToken,
   PullRequestsModuleServiceToken,
+  UsageLimitsModuleServiceToken,
   UsageModuleServiceToken,
 } from '../module-host/service-tokens'
+import { usageLimitsStore } from '../usage-limits/store'
 import { sharedUsageService } from '../usage/usage-service'
 
-// The Backlog, usage, activity and pull request services modules reach through
-// the SDK (`getBacklogService`, `getUsageService`, `getActivityService`,
-// `getPullRequestService`), seeded by the
-// agent-runtime core beside the other moduleId-first registries. Each checks
-// the calling module's permission on every call. None does any work at
-// startup: the usage scan starts at the first query.
+// The Backlog, usage, usage-limit, activity and pull request services modules
+// reach through the SDK (`getBacklogService`, `getUsageService`,
+// `getUsageLimitsService`, `getActivityService`, `getPullRequestService`),
+// seeded by the agent-runtime core beside the other moduleId-first
+// registries. Each call is checked against the calling module's permission.
+// None does any work at startup: the usage scan starts at the first query.
 
 export function provideHostDataServices(
   host: MainHost,
@@ -55,6 +58,13 @@ export function provideHostDataServices(
     host.provideService(PullRequestsModuleServiceToken, () =>
       createModulePullRequestRegistry({ record: pullRequests.record }),
     )
+  // The usage limits: this process's one store, the Studio server's, which
+  // the windows draw and the resumes wait on. The last run's readings are
+  // restored into it from its cache as the server starts, and a watcher hears
+  // them arrive.
+  host.provideService(UsageLimitsModuleServiceToken, () =>
+    createModuleUsageLimitsRegistry({ store: usageLimitsStore() }),
+  )
   host.provideService(ActivityModuleServiceToken, () =>
     createModuleActivityRegistry({
       getWorkspaces: workspaces,

@@ -132,6 +132,9 @@ export type {
   FakeTextGenerationCall,
   FakeTextGenerationReply,
   FakeUsage,
+  FakeUsageLimits,
+  FakeUsageLimitSnapshot,
+  FakeUsageLimitWindow,
   FakeUsageRecord,
   FakeWorkspaceGitInfo,
   FakeWorkspaces,
@@ -188,6 +191,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   // Backlog, usage and activity services.
   'backlog-write',
   'usage',
+  'usage-limits',
   'activity',
   'pull-requests',
   'module-id',

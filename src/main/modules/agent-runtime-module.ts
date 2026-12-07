@@ -102,6 +102,8 @@ export type AgentRuntimeServices = Pick<
   extensionTerminals?: ExtensionTerminalRegistry | null
   /** The server's pull request record, which extensions' workers read (`getPullRequestService`). */
   pullRequests?: Pick<StudioCore, 'pullRequests'>['pullRequests'] | null
+  /** The chats a usage limit stopped, which an extension's own chats' summaries say. */
+  usageLimitResumes?: StudioCore['usageLimitResumes'] | null
 }
 
 export function createAgentRuntimeModule(
@@ -236,6 +238,8 @@ export function createAgentRuntimeModule(
         getModulePermissions: options.getModulePermissions,
         // A chat a module's MCP tool starts is held to the calling agent's preset.
         getCallerPermissionCeiling: invokerCeiling,
+        // A chat of the module's that a usage limit stopped says so, and until when.
+        usageLimitResumes: services.usageLimitResumes ?? null,
       })
       host.provideService(ConversationModuleServiceToken, () => conversations.registry)
       host.onShutdown(() => conversations.dispose())

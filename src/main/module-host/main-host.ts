@@ -178,6 +178,7 @@ export const THIRD_PARTY_SERVICE_KEYS: ReadonlySet<string> = new Set([
   // Backlog, usage and activity services.
   'backlog.module-service',
   'usage.module-service',
+  'usage-limits.module-service',
   'activity.module-service',
   'text-generation.module-service',
   // Pull requests as the server's record reads them (module-pull-requests.ts).

@@ -9,7 +9,13 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { describe, test } from 'vitest'
 
-import { getActivityService, getUsageService } from '../src/activity.js'
+import {
+  getActivityService,
+  getUsageLimitsService,
+  getUsageService,
+  usageLimitFor,
+  type UsageLimits,
+} from '../src/activity.js'
 import { getPullRequestService } from '../src/pull-requests.js'
 import { getBacklogService } from '../src/backlog.js'
 import { getConversationService, getTextGenerationService } from '../src/conversation.js'
@@ -725,6 +731,78 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     const studio = createFakeFrameHost({ main }).studio({ point: 'doors', id: 'meter' })
     const total = await studio.host.call('usage.query', { query: { from: hour, to: hour + 10_800_000 } })
     assert.ok(total.ok && total.rows.length === 1 && total.rows[0]?.tokens.input === 111)
+  })
+
+  test('usage limits say a CLI is held back until its reset, behind providers:read', async () => {
+    const now = Date.parse('2026-12-06T10:00:00Z')
+    const main = createFakeMainHost({ moduleId: 'board', permissions: [], now: () => now })
+    const limits = getUsageLimitsService(main.host)
+    await assert.rejects(limits.get(), /approved for "providers:read"/)
+    assert.throws(() => limits.onChanged(() => {}), /approved for "providers:read"/)
+    main.permissions.add('providers:read')
+    assert.deepEqual(await limits.get(), { snapshots: [] })
+
+    const heard: UsageLimits[] = []
+    const stop = limits.onChanged((next) => heard.push(next))
+    main.services.usageLimits.limit('claude-code', now + 3_600_000)
+    assert.equal(heard.length, 1)
+    const [claude] = heard[0]!.snapshots
+    assert.equal(claude?.cli, 'claude-code')
+    assert.equal(claude?.limited, true)
+    assert.equal(claude?.resetsAt, now + 3_600_000)
+    assert.deepEqual(usageLimitFor(heard[0]!, { cli: 'claude-code', model: 'claude-sonnet-4-5', now }), {
+      limited: true,
+      resetsAt: now + 3_600_000,
+      windowIds: ['five_hour'],
+    })
+    assert.equal(usageLimitFor(heard[0]!, { cli: 'codex', now }).limited, false, 'a CLI with no snapshot')
+    assert.equal(usageLimitFor(heard[0]!, { cli: 'claude-code', now: now + 3_600_000 }).limited, false, 'reset')
+
+    // A model's own window holds back only the chats on that model.
+    main.services.usageLimits.clear()
+    main.services.usageLimits.limit('claude-code', now + 7_200_000, { model: 'opus' })
+    const latest = await limits.get()
+    assert.equal(latest.snapshots[0]?.limited, false)
+    assert.deepEqual(usageLimitFor(latest, { cli: 'claude-code', model: 'claude-opus-4-1', now }), {
+      limited: true,
+      resetsAt: now + 7_200_000,
+      windowIds: ['seven_day_opus'],
+    })
+    assert.equal(usageLimitFor(latest, { cli: 'claude-code', model: 'claude-sonnet-4-5', now }).limited, false)
+    assert.equal(usageLimitFor(latest, { cli: 'claude-code', now }).limited, false, 'no model names no family')
+
+    // A plan set whole: a limit that said no time holds until it is cleared.
+    main.services.usageLimits.set({
+      cli: 'codex',
+      plan: 'plus',
+      windows: [{ id: 'codex:primary', status: 'rejected' }],
+    })
+    const codex = (await limits.get()).snapshots.find((snapshot) => snapshot.cli === 'codex')
+    assert.equal(codex?.plan, 'plus')
+    assert.deepEqual(usageLimitFor({ snapshots: [codex!] }, { cli: 'codex', now }), {
+      limited: true,
+      resetsAt: null,
+      windowIds: ['codex:primary'],
+    })
+    stop()
+    main.services.usageLimits.clear('codex')
+    assert.equal(heard.length, 4, 'nothing after the unsubscriber')
+  })
+
+  test('a chat a usage limit stopped says so in its summary, as the fake host sets it', async () => {
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['conversation:own'] })
+    const chats = getConversationService(main.host)
+    const created = await chats.create({ workspaceId: 'ws-app', prompt: 'Go.' })
+    assert.ok(created.ok)
+    const ref = { workspaceId: created.conversation.workspaceId, agentId: created.conversation.agentId }
+    const lists: number[] = []
+    chats.watch({}, (list) => lists.push(list.filter((chat) => chat.usageLimit).length))
+    const usageLimit = { cli: 'claude-code', limit: 'session' as const, resetsAt: 5_000, hitAt: 1_000, resumeAt: null }
+    main.services.conversations.setUsageLimit(ref, usageLimit)
+    assert.deepEqual((await chats.list())[0]?.usageLimit, usageLimit)
+    main.services.conversations.setUsageLimit(ref, null)
+    assert.equal((await chats.list())[0]?.usageLimit, undefined)
+    assert.deepEqual(lists, [0, 1, 0])
   })
 
   test('activity lists the chats of open workspaces and the prompts in a window, newest kept', async () => {

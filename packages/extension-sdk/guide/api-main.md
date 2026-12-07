@@ -188,6 +188,7 @@ its own data.
 | `studio.requireService(WorkspaceServiceToken)` | `workspace:operate` | `create({ name, folderPath })` a workspace |
 | `getBacklogService(studio)` | `backlog:read` / `backlog:operate` | List, locate, create and change Backlog items through the app — below |
 | `getUsageService(studio)` | `usage:read` | Token usage of every agent session on the machine — below |
+| `getUsageLimitsService(studio)` | `providers:read` | How full the person's Claude Code and Codex plans are, and until when a CLI is held back — below |
 | `getTerminalService(studio)` | `terminals:send`, `terminals:read` | The person's terminals: `send`, `create`, `read`, `close`, `list` — the `events` topic |
 | `getActivityService(studio)` | `conversation:read` | The person's BuildDog chats and prompts, read-only — below |
 | `getPullRequestService(studio)` | `pull-requests:read` | A GitHub pull request's state, title, checks and merge time, and a watch that hears it move — below |
@@ -301,7 +302,7 @@ and returns validated JSON. The agent asks before every tool it uses, and
 (`claude-agent`). `supports('companion-tools')`; a host without it approves every
 tool call whatever `tools` says, so do not feed it untrusted text there.
 
-## Backlog, usage and activity
+## Backlog, usage, usage limits and activity
 
 **Backlog.** `getBacklogService(studio)`: `list`, `getLocation`, `create`,
 `updateStatus`, `updateTriage`, `addLink`, `updateModuleMetadata`. `itemId` is
@@ -316,6 +317,38 @@ and terminal Claude Code / Codex sessions, each request once. `groupBy`:
 `day`, `model`, `provider`, `workspace`, `session`. Tokens only — price them
 yourself. The first query waits for the first read of the logs; `onChanged`
 says when to query again. Do not read `~/.claude` or `~/.codex` yourself.
+
+**Usage limits.** `getUsageLimitsService(studio).get()` answers the plan
+limits the agent CLIs on this machine reported to BuildDog while they ran, and
+`onChanged(cb)` hands you the new ones whenever a reading changes them. Each
+snapshot is one CLI's plan, named by the runtime id you pass to `create`
+(`claude-code`, `codex`), with `limited` and `resetsAt`: whether every chat on
+that CLI is held back now, and until when (null when the CLI did not say).
+Its `windows` are the plan's windows (`usedPercent`, `resetsAt`, `status`).
+A window with `scope: 'model'` meters one model and holds back only the chats
+on it; its `model` names the family it meters (`opus`), where the CLI says
+which.
+
+```ts
+import { getUsageLimitsService, usageLimitFor } from '@builddog/extension-sdk'
+
+const limits = await getUsageLimitsService(studio).get()
+const { limited, resetsAt } = usageLimitFor(limits, { cli: 'claude-code', model: 'claude-opus-4-1' })
+if (limited) startAt(resetsAt) // null: the CLI did not say when; wait for onChanged
+```
+
+`usageLimitFor` answers for a CLI and a model: held back while the CLI is
+`limited` or a window of that model's family is at its limit, until the last of
+them resets. Nothing is told when a reset time passes, so compare `resetsAt`
+with the clock yourself. BuildDog reads limits from Claude Code and Codex only,
+and only for a subscription: a CLI on an API key, and every other CLI (Cursor,
+OpenCode, Grok and the rest), has no snapshot, and BuildDog cannot say whether
+it is limited. A limit is learnt from the CLIs as they run, never asked of the
+provider, so a plan nobody used since BuildDog started shows the last run's
+reading. They are this machine's: the plans its CLIs are signed in to, which
+are the ones your chats spend, since your chats run here. A chat a limit
+stopped says so in its summary (`usageLimit`, the `conversations` topic).
+`supports('usage-limits')`.
 
 **Activity.** `getActivityService(studio)`: `listChats({ from?, to?,
 workspaceId? })` and `prompts({ from, to, workspaceId?, limit? })` — the

@@ -1515,6 +1515,7 @@ export {
   type ModuleConversationStatus,
   type ModuleConversationStreamFrame,
   type ModuleConversationSummary,
+  type ModuleConversationUsageLimit,
 } from './conversation.js'
 
 // ── Backlog, usage and activity services ─────────────────────────────────────
@@ -1535,7 +1536,9 @@ export {
 
 export {
   getActivityService,
+  getUsageLimitsService,
   getUsageService,
+  usageLimitFor,
   type ActivityChatSummary,
   type ActivityListChatsInput,
   type ActivityPrompt,
@@ -1544,9 +1547,15 @@ export {
   type ModuleActivityResult,
   type ModuleActivityService,
   type ModuleUsageErrorCode,
+  type ModuleUsageLimitsService,
   type ModuleUsageResult,
   type ModuleUsageService,
   type UsageGroupBy,
+  type UsageLimitAnswer,
+  type UsageLimits,
+  type UsageLimitSnapshot,
+  type UsageLimitStatus,
+  type UsageLimitWindow,
   type UsageQuery,
   type UsageQueryResult,
   type UsageRow,

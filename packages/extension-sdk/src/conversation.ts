@@ -164,6 +164,34 @@ export type ModuleConversationSummary = ModuleConversationRef & {
    */
   scheduledAgentId?: string
   scheduledAgentTag?: string
+  /**
+   * Set while a usage limit has stopped the chat's turn and the limit has not
+   * reset yet, or while BuildDog's resume after it is scheduled or failed.
+   * Absent on every other chat. Check `host.supports('usage-limits')`.
+   */
+  usageLimit?: ModuleConversationUsageLimit
+}
+
+/**
+ * A chat that a usage limit stopped, as BuildDog's own notice in the chat says
+ * it. BuildDog sends the chat one short turn to carry on a minute or so after
+ * the reset (`resumeAt`) when the person turned on resuming every chat a limit
+ * stops, or pressed Resume at reset on this one. A message sent to the chat in
+ * the meantime, yours included, takes the resume's place.
+ */
+export type ModuleConversationUsageLimit = {
+  /** The runtime id whose plan ran out: `claude-code` or `codex`. */
+  cli: string
+  /** Which of the plan's limits ran out; null when the CLI did not say. */
+  limit: 'session' | 'weekly' | null
+  /** When the limit lifts (epoch ms), or null when nothing said. */
+  resetsAt: number | null
+  /** When the turn was stopped (epoch ms). */
+  hitAt: number
+  /** When BuildDog sends the resume (epoch ms), or null while none is scheduled. */
+  resumeAt: number | null
+  /** The resume went out and the chat refused it, in the chat's words. Nothing more is sent. */
+  failure?: string
 }
 
 /**

@@ -32,7 +32,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'conversation:read': 'Read every chat on this machine, including what you and the agents wrote (broad)',
   'backlog:read': 'Read Backlog items',
   'backlog:operate': 'Create Backlog items and change their status, triage, links and metadata',
-  'providers:read': 'See which agents a chat can run on',
+  'providers:read': 'See which agents a chat can run on, and how close your plans are to their usage limits',
   'usage:read': 'See token usage and cost of every agent session on this machine',
   'pull-requests:read':
     'See the state, title and checks of GitHub pull requests, read with your GitHub sign-in on this machine, and have BuildDog keep reading the ones it names',
@@ -187,7 +187,7 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
   'workspace-files:read': { title: 'Reads your project files', care: false },
   'backlog:read': { title: 'Reads the Backlog', care: false },
   'pull-requests:read': { title: copy.modules.permissions.seesPullRequests, care: false },
-  'providers:read': { title: 'Sees your agents', care: false },
+  'providers:read': { title: 'Sees your agents and their limits', care: false },
   'storage:own': { title: 'Saves its own data', care: false },
   'settings:own': { title: 'Reads its own settings', care: false },
   'notifications:show': { title: 'Shows notifications', care: false },

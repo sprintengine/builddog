@@ -83,6 +83,7 @@ import type {
   ModuleConversationService,
   ModuleConversationStreamFrame,
   ModuleConversationSummary,
+  ModuleConversationUsageLimit,
 } from '../../shared/modules/conversation-service'
 import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { ceilingAllowsUnaskedTools } from '../../shared/permission-ceiling'
@@ -94,6 +95,8 @@ import {
 import { redactEvent } from '../companion-agent-service'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
 import { clampToInvoker } from './extension-invocation'
+import type { UsageLimitResumer } from '../usage-limits/resume'
+import { usageLimitCliOf } from './module-usage-limits'
 
 /** A workspace as the service reads it: its folder and its agent records. */
 export type ModuleConversationWorkspace = {
@@ -161,6 +164,12 @@ export type ModuleConversationDeps = {
    * (extension-invocation.ts). Read at each `create`.
    */
   getCallerPermissionCeiling?: () => CliPermissionPreset | null
+  /**
+   * The notices of the chats a usage limit stopped, and the resume each may
+   * have (usage-limits/resume.ts), so a chat's summary says it waits on a
+   * reset and `watch` moves when that changes. Absent, no summary says so.
+   */
+  usageLimitResumes?: Pick<UsageLimitResumer, 'state' | 'onChanged'> | null
   newCommandId?: () => string
 }
 
@@ -466,12 +475,32 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     }
   }
 
-  function summarize(workspace: ModuleConversationWorkspace, agent: AgentState): ModuleConversationSummary {
+  // The usage-limit notice of each chat that has one, by its ref's key.
+  function usageLimitNotices(): Map<string, ModuleConversationUsageLimit> {
+    const notices = new Map<string, ModuleConversationUsageLimit>()
+    for (const notice of deps.usageLimitResumes?.state().notices ?? [])
+      notices.set(refKey(notice), {
+        cli: usageLimitCliOf(notice.provider),
+        limit: notice.limit,
+        resetsAt: notice.resetsAt,
+        hitAt: notice.hitAt,
+        resumeAt: notice.resumeAt,
+        ...(notice.failure ? { failure: notice.failure } : {}),
+      })
+    return notices
+  }
+
+  function summarize(
+    workspace: ModuleConversationWorkspace,
+    agent: AgentState,
+    notices: Map<string, ModuleConversationUsageLimit> = usageLimitNotices(),
+  ): ModuleConversationSummary {
     const workspaceId = workspace.id
     const providerId = agent.conversation?.providerId ?? ''
     const live = liveSession({ workspaceId, agentId: agent.id })
     // A scheduled run's chat says which of the module's schedules started it.
     const scheduledAgentId = workspace.scheduledAgentId?.trim() || undefined
+    const usageLimit = notices.get(refKey({ workspaceId, agentId: agent.id }))
     return {
       workspaceId,
       agentId: agent.id,
@@ -484,16 +513,18 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       ...presetOf(live, agent),
       ...(scheduledAgentId ? { scheduledAgentId } : {}),
       ...(scheduledAgentId && agent.scheduledAgentTag ? { scheduledAgentTag: agent.scheduledAgentTag } : {}),
+      ...(usageLimit ? { usageLimit } : {}),
     }
   }
 
   function listOwned(moduleId: string, filter?: { workspaceId?: string }): ModuleConversationSummary[] {
     const summaries: ModuleConversationSummary[] = []
+    const notices = usageLimitNotices()
     for (const workspace of deps.getWorkspaceAgents()) {
       if (filter?.workspaceId && workspace.id !== filter.workspaceId) continue
       for (const agent of Object.values(workspace.agents)) {
         if (!agent || agent.runtimeKind !== 'conversation' || agent.ownerModuleId !== moduleId) continue
-        summaries.push(summarize(workspace, agent))
+        summaries.push(summarize(workspace, agent, notices))
       }
     }
     return summaries
@@ -659,6 +690,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
   const watchers = new Set<Watcher>()
   let unsubscribeRuntime: (() => void) | null = null
   let unsubscribeWorkspaces: (() => void) | null = null
+  let unsubscribeResumes: (() => void) | null = null
 
   function refreshWatchers(onlyModule?: string): void {
     for (const watcher of watchers) {
@@ -706,12 +738,19 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     unsubscribeRuntime ??= deps.runtime.onEvent(onRuntimeEvent)
     if ((watchers.size > 0 || pendingFollows.size > 0) && deps.onWorkspacesChanged)
       unsubscribeWorkspaces ??= deps.onWorkspacesChanged(onWorkspacesChanged)
+    // A limit stopping a chat, or its resume being scheduled, changes its summary.
+    if (watchers.size > 0 && deps.usageLimitResumes)
+      unsubscribeResumes ??= deps.usageLimitResumes.onChanged(() => refreshWatchers())
   }
 
   function releaseIfIdle(): void {
     if (watchers.size === 0 && pendingFollows.size === 0) {
       unsubscribeWorkspaces?.()
       unsubscribeWorkspaces = null
+    }
+    if (watchers.size === 0) {
+      unsubscribeResumes?.()
+      unsubscribeResumes = null
     }
     if (subscribers.size === 0 && watchers.size === 0) {
       unsubscribeRuntime?.()
@@ -1133,6 +1172,8 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       watchers.clear()
       unsubscribeWorkspaces?.()
       unsubscribeWorkspaces = null
+      unsubscribeResumes?.()
+      unsubscribeResumes = null
       unsubscribeRuntime?.()
       unsubscribeRuntime = null
     },

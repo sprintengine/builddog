@@ -89,6 +89,7 @@ import {
 import {
   ActivityModuleServiceToken as AppActivityModuleServiceToken,
   BacklogModuleServiceToken as AppBacklogModuleServiceToken,
+  UsageLimitsModuleServiceToken as AppUsageLimitsModuleServiceToken,
   UsageModuleServiceToken as AppUsageModuleServiceToken,
   PullRequestsModuleServiceToken as AppPullRequestsModuleServiceToken,
 } from '../../../src/main/module-host/service-tokens'
@@ -373,6 +374,7 @@ expectType<IsExact<appConversation.ModuleConversationEvent, sdk.ModuleConversati
 expectType<IsExact<appConversation.ModuleConversationStatus, sdk.ModuleConversationStatus>>()
 expectType<IsExact<appConversation.ModuleConversationRef, sdk.ModuleConversationRef>>()
 expectType<IsExact<appConversation.ModuleConversationSummary, sdk.ModuleConversationSummary>>()
+expectType<IsExact<appConversation.ModuleConversationUsageLimit, sdk.ModuleConversationUsageLimit>>()
 expectType<IsExact<appConversation.ModuleConversationImageAttachment, sdk.ModuleConversationImageAttachment>>()
 expectType<IsExact<appConversation.ModuleConversationPermissionPreset, sdk.ModuleConversationPermissionPreset>>()
 expectType<IsExact<appConversation.ModuleConversationApprovalDecision, sdk.ModuleConversationApprovalDecision>>()
@@ -494,6 +496,12 @@ expectType<IsExact<appPullRequests.ModulePullRequestErrorCode, sdk.ModulePullReq
 expectType<IsExact<appPullRequests.ModulePullRequestResult, sdk.ModulePullRequestResult>>()
 expectType<IsExact<appPullRequests.ModulePullRequestService, sdk.ModulePullRequestService>>()
 expectType<IsExact<appPullRequests.ModulePullRequestRegistry, SdkExpectedRegistry<sdk.ModulePullRequestService>>>()
+expectType<IsExact<appActivity.UsageLimitStatus, sdk.UsageLimitStatus>>()
+expectType<IsExact<appActivity.UsageLimitWindow, sdk.UsageLimitWindow>>()
+expectType<IsExact<appActivity.UsageLimitSnapshot, sdk.UsageLimitSnapshot>>()
+expectType<IsExact<appActivity.UsageLimits, sdk.UsageLimits>>()
+expectType<IsExact<appActivity.ModuleUsageLimitsService, sdk.ModuleUsageLimitsService>>()
+expectType<IsExact<appActivity.ModuleUsageLimitsRegistry, SdkExpectedRegistry<sdk.ModuleUsageLimitsService>>>()
 expectType<IsExact<appActivity.ActivityChatSummary, sdk.ActivityChatSummary>>()
 expectType<IsExact<appActivity.ActivityListChatsInput, sdk.ActivityListChatsInput>>()
 expectType<IsExact<appActivity.ActivityPrompt, sdk.ActivityPrompt>>()
@@ -575,6 +583,7 @@ const SDK_SERVICE_TOKEN_KEYS = [
   // Backlog, usage and activity services.
   'backlog.module-service',
   'usage.module-service',
+  'usage-limits.module-service',
   'activity.module-service',
   'text-generation.module-service',
   // Pull requests, from the server's record.
@@ -625,6 +634,11 @@ assert.equal(AppModuleSecretsServiceToken.key, 'module-secrets.module-service', 
 assert.equal(AppGitHubModuleServiceToken.key, 'github.module-service', 'GitHubModuleServiceToken key drifted')
 assert.equal(AppBacklogModuleServiceToken.key, 'backlog.module-service', 'BacklogModuleServiceToken key drifted')
 assert.equal(AppUsageModuleServiceToken.key, 'usage.module-service', 'UsageModuleServiceToken key drifted')
+assert.equal(
+  AppUsageLimitsModuleServiceToken.key,
+  'usage-limits.module-service',
+  'UsageLimitsModuleServiceToken key drifted',
+)
 assert.equal(AppActivityModuleServiceToken.key, 'activity.module-service', 'ActivityModuleServiceToken key drifted')
 assert.equal(
   AppPullRequestsModuleServiceToken.key,

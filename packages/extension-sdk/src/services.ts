@@ -238,6 +238,18 @@ export const EXTENSION_HOST_SERVICES: readonly ExtensionHostService[] = [
     returns: { watch: { '()': need('pull-requests:read', null, 'throw') } },
   },
   {
+    // The plan's limits are what BuildDog's own protocol reads under
+    // `providers:read` (`usageLimits.get`): whether an agent can run now.
+    key: 'usage-limits.module-service',
+    via: 'getUsageLimitsService',
+    providedBy: 'agent-runtime',
+    methods: {
+      get: need('providers:read', 'providers:read', 'reject'),
+      onChanged: need('providers:read', 'providers:read', 'throw'),
+    },
+    returns: { onChanged: { '()': need('providers:read', null, 'throw') } },
+  },
+  {
     key: 'activity.module-service',
     via: 'getActivityService',
     providedBy: 'agent-runtime',

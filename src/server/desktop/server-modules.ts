@@ -264,6 +264,7 @@ export function createServerModules(deps: {
           extensionHooks: core.extensionHooks,
           extensionTerminals: core.extensionTerminals,
           pullRequests: core.pullRequests,
+          usageLimitResumes: core.usageLimitResumes,
         },
         {
           getModulePermissions: (moduleId) => byId.get(moduleId)?.permissions,
