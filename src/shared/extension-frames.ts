@@ -77,9 +77,9 @@ export const COMPONENT_FRAME_MAX_TIMERS = 512
 export const EXTENSION_FRAME_EVENTS = {
   /** frame → host: the bootstrap listens. */
   ready: 'ready',
-  /** host → frame: the theme, before the extension's code is shown, and a panel's argument (`args`) when it was opened with one. */
+  /** From the host to the frame: the theme, before the extension's code is shown, and a panel's argument (`args`) when it was opened with one. */
   hello: 'hello',
-  /** host → panel: it was opened again, while it runs, with a new argument (`{ args }`). */
+  /** From the host to a panel: it was opened again, while it runs, with a new argument (`{ args }`). */
   open: 'open',
   /** host → frame: the theme changed. */
   theme: 'theme',
