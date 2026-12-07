@@ -294,6 +294,8 @@ export const EXTENSION_MAIN_HOST_METHODS: Readonly<Record<string, ExtensionHostR
   listChatRuntimes: need('providers:read', 'providers:read', 'reject'),
   registerMethods: need(null, null, 'throw'),
   registerMcpTools: need('tools:contribute', null, 'throw'),
+  // A registration made while it starts; whoever views a panel is held to what they hold at each action.
+  registerPanels: need(null, null, 'throw'),
   registerHooks: need(null, null, 'throw'),
   // Its handlers are its own; Studio holds each event to its permission
   // before it delivers it (worker-manager.ts), so registering one needs nothing.

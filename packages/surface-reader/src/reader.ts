@@ -180,8 +180,8 @@ type PendingEdit = {
 /** At most this many edits wait for the worker; a change past it is sent without being drawn ahead. */
 const MAX_PENDING_EDITS = 64
 
-/** The most messages that one envelope from the worker may carry. */
-const MAX_ENVELOPE_MESSAGES = 256
+/** The most messages that one envelope from the worker may carry. The worker's panel keeps to it. */
+export const SURFACE_ENVELOPE_MAX_MESSAGES = 256
 
 /** What a write of the worker's replaced, so that a refused envelope can be taken back. */
 type Undo = { path: string; value: unknown }
@@ -280,6 +280,26 @@ function isTrue(value: unknown): boolean {
 
 /** The values that an AgentPicker's choice is made of: the only props of it that a pick writes. */
 const AGENT_CHOICE: ReadonlySet<string> = new Set(['cli', 'model', 'effort'])
+
+/**
+ * What a value control shows when the path that its value is bound to holds
+ * nothing: the default that the component gives, by the prop named here, or
+ * else its empty value, rather than keeping what was typed. So the worker
+ * clears a form by removing the path, and holds nothing of the draft. A
+ * Slider and Tabs have no empty value, and keep what they show.
+ */
+const EMPTY_VALUE: Readonly<Record<string, { empty: unknown; default: string }>> = {
+  Input: { empty: '', default: 'defaultValue' },
+  Textarea: { empty: '', default: 'defaultValue' },
+  Switch: { empty: false, default: 'defaultChecked' },
+  Checkbox: { empty: false, default: 'defaultChecked' },
+  Collapsible: { empty: false, default: 'defaultOpen' },
+  Select: { empty: '', default: 'defaultValue' },
+  RadioGroup: { empty: '', default: 'defaultValue' },
+  Table: { empty: [], default: 'defaultSelected' },
+  Tree: { empty: '', default: 'defaultSelected' },
+  DateTimeInput: { empty: null, default: 'defaultValue' },
+}
 
 /** The presses that the window may grant a gesture to: a press on a control that a person aims at and clicks. */
 const GESTURE_PRESSES: Readonly<Record<string, string>> = {
@@ -956,6 +976,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       const control = componentValueControl(type)
       const open = Object.hasOwn(OPEN_STATE, type) ? OPEN_STATE[type] : undefined
       const bound: Record<string, string> = {}
+      let unheld: string | null = null
       for (const [prop, value] of Object.entries(raw)) {
         if (STRUCTURE.has(prop) || !Object.hasOwn(specs, prop)) continue
         if (specs[prop]!.action) continue
@@ -968,6 +989,12 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           bound[prop] = value['@path']
         const resolved = resolve(ctx, value, what)
         if (resolved !== undefined) props[prop] = resolved
+        else if (control && prop === control.value && isBinding(value) && Object.hasOwn(EMPTY_VALUE, type))
+          unheld = prop
+      }
+      if (unheld !== null) {
+        const shown = EMPTY_VALUE[type]!
+        props[unheld] = props[shown.default] !== undefined ? props[shown.default] : shown.empty
       }
 
       // What the children are built inside: a board records its lanes, and a lane its cards.
@@ -1216,10 +1243,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             'A message for a surface names its surface, its revision and the last action that the worker answered.',
         }
       const messages = envelope.messages
-      if (messages !== undefined && (!Array.isArray(messages) || messages.length > MAX_ENVELOPE_MESSAGES))
+      if (messages !== undefined && (!Array.isArray(messages) || messages.length > SURFACE_ENVELOPE_MAX_MESSAGES))
         return {
           ok: false,
-          error: `An envelope carries its messages in a list of at most ${MAX_ENVELOPE_MESSAGES}.`,
+          error: `An envelope carries its messages in a list of at most ${SURFACE_ENVELOPE_MAX_MESSAGES}.`,
         }
       const list: readonly unknown[] = messages ?? []
       const opening: unknown = list[0]

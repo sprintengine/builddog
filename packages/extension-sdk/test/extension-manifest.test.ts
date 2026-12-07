@@ -241,6 +241,23 @@ test('a panel draws as html by default or as components; only a panel takes ui, 
   )
 })
 
+test('a surface panel is drawn by its worker: it has no entry and needs main', () => {
+  const surface = (extra: Raw = {}) => {
+    const { entry: _entry, ...rest } = panel({ ui: 'surface' })
+    return { ...base({ tier: 'worker', contributes: { panels: [{ ...rest, ...extra }] } }), main: 'src/main.ts' }
+  }
+  const result = validateExtensionManifest(surface())
+  assert.ok(result.ok)
+  assert.equal(result.manifest.contributes.panels[0]!.ui, 'surface')
+  assert.equal(result.manifest.contributes.panels[0]!.entry, undefined)
+  refusedAt(surface({ entry: 'src/panel.ts' }), 'contributes.panels[0].entry', /not given for a surface panel/)
+  const { main: _main, ...workerless } = surface()
+  refusedAt({ ...workerless, tier: 'ui' }, 'contributes.panels[0]', /needs a worker \(main\)/)
+  // Every other panel still needs its entry.
+  const { entry: _gone, ...noEntry } = panel({})
+  refusedAt(base({ tier: 'ui', contributes: { panels: [noEntry] } }), 'contributes.panels[0].entry', /is required/)
+})
+
 test('a point above the tier fails, naming the tier it needs', () => {
   refusedAt(
     base({ tier: 'content', contributes: { commands: [{ id: 'open', title: 'Open', action: 'chat.new' }] } }),

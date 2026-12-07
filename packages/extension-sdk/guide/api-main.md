@@ -165,6 +165,7 @@ does not run it a second time.
 | `openPanel({ panel?, workspaceId?, args? })` | Show one of your own panels, with an argument that it reads, in a workspace's pane. Answers `{ revealed }`. Below, under Opening your panel. `supports('open-panel')`. |
 | `events.on(event, handler)` | Hear one of the BuildDog events extension.json lists (`contributes.events`): `{ dispose() }`. A worker that is not running is started to hear one. Each needs its permission; the `events` topic has the table. `supports('events')`. |
 | `registerMcpTools(tools)` | Serve the MCP tools extension.json declares (`contributes.mcpTools`). A tool not declared there is refused; the declaration's `description` and `access` are what agents see. Needs `tools:contribute`. |
+| `registerPanels(panels)` | Hand BuildDog the surface panels that the worker owns, made with `definePanel` from `@builddog/extension-sdk/surfaces`. Each must be declared in extension.json with `"ui": "surface"`. Check `studio.supports('surface-panels')` first: a BuildDog without it throws. See the section below and the `components` topic. |
 | `ensureSkillInstalled(root, id)` / `getSkillStatus(root, id)` | Put one of BuildDog's own skills in a workspace, or check without writing (below). `workspace:operate` / `workspace:read`. |
 | `getModuleAppState(key)` / `watchModuleAppState(cb)` | Your extension's app state (what its surfaces and its settings section write), read-only, with no window open. `settings:own`. |
 | `getWorkspaceGitInfo(workspaceId)` | `{ ok, branch, remotes: [{ name, url, github? }] }`, read by git from the workspace's folder. Checked: `workspace:read`. |
@@ -268,6 +269,57 @@ studio.registerMcpTools([
   with a sentence the agent can act on rather than throwing.
 - While the extension is off its tools stay listed and answer with an
   "enable the extension" error.
+
+## Surface panels
+
+A surface panel is a panel that the worker owns as data and every BuildDog
+client draws with its own controls (the `components` topic has the whole
+story). The worker defines it and registers it once:
+
+```ts
+import { action, bind, definePanel, Text, Button, Stack } from '@builddog/extension-sdk/surfaces'
+
+const counter = definePanel<{ count: number }>({
+  id: 'counter',
+  layout: Stack({ children: [Text({ text: bind('/count') }), Button({ text: 'Add', onPress: action('add') })] }),
+  load: () => ({ count: 0 }),
+  actions: { add: ({ model }) => model.write('/count', (model.read('/count') as number) + 1) },
+})
+
+export function activate(studio: MainHost) {
+  if (studio.supports('surface-panels')) studio.registerPanels([counter])
+}
+```
+
+- `definePanel(definition)` checks the layout against the catalogue, and
+  that every action which it sends has a handler in `actions`, and
+  answers the panel: `model(workspaceId)` reads and changes the shared model
+  of a workspace from anywhere in the worker (a timer, an event, an MCP tool),
+  `setLayout(layout)` sends a new layout to every viewer, `viewers()` lists
+  who has it open, `view(viewerId)` and `views(workspaceId)` write one
+  viewer's own data or that of every viewer of a workspace, and `settled()`
+  resolves once every change has gone out. `forget(workspaceId)` drops the
+  model of a workspace that nobody views, such as one that was removed, and
+  answers false while someone does. A model is never dropped by itself.
+- The definition's `load(workspaceId)` reads a workspace's model when its
+  first viewer opens the panel, `view(opening)` makes a viewer's own data
+  from what `openPanel` handed it, and `actions` handles each named action.
+- A panel with a `load` refuses a write to a model that has not loaded yet,
+  since the load would overwrite it. A handler's model is always loaded.
+  Anywhere else, await `ready()` first, which loads it once:
+  `const model = counter.model(workspaceId); await model.ready(); model.write('/count', 0)`.
+- A handler runs as the viewer who pressed: `viewer.invoker` is their client
+  and what it was granted. It may write that viewer's `view`, now or later.
+  Every action is answered: returning applies it, and `edit.refuse(sentence)`
+  refuses it with a sentence that the viewer shows.
+- `openPanel` works the same for a surface panel: its `args` arrive in the
+  viewer's view, and a panel that is already open starts its view again.
+
+The seam that BuildDog drives is `panel.server` (`SurfacePanelServer`):
+`subscribe(viewer)`, `reopen(viewerId, args)`, `receive(viewerId, up,
+invoker)` and `unsubscribe(viewerId)`, with messages that go down to one viewer as
+`SurfaceDown` and come up as `SurfaceUp`. A worker never calls it; the testing
+kit's `openSurface` does, as BuildDog will.
 
 ## Opening your panel
 

@@ -256,6 +256,34 @@ test('a press on an event sends one action, with its context resolved against th
   ])
 })
 
+test('a component held by a template item presses for its own item, not for the last one built', () => {
+  const { reader, sent } = open(
+    create({
+      tasks: [
+        { id: 't1', title: 'One' },
+        { id: 't2', title: 'Two' },
+      ],
+    }),
+    components(
+      { id: 'root', component: 'List', children: { componentId: 'item', path: '/tasks', key: 'id' } },
+      { id: 'item', component: 'ListItem', title: { '@path': 'title' }, children: ['menu'] },
+      { id: 'menu', component: 'Menu', label: 'Actions', children: ['remove'] },
+      {
+        id: 'remove',
+        component: 'MenuItem',
+        label: 'Remove',
+        onSelect: { event: { name: 'task.remove', context: { id: { '@path': 'id' } } } },
+      },
+    ),
+  )
+  const first = find(find(tree(reader), 'ListItem', 't1')!, 'MenuItem')
+  reader.dispatch(callback(first, 'onSelect'), [])
+  assert.deepEqual(
+    sent.map((message) => message.action.context),
+    [{ id: 't1' }],
+  )
+})
+
 test('set and toggle change only the local data, from the root and relative to an item', () => {
   const { reader, sent } = open(
     create({ view: { drawer: false }, tasks: [{ id: 'a', done: false }] }),
@@ -858,6 +886,89 @@ test('a view that needs more work than the budget is refused: a long call in eve
   const { view, ms } = timedView(reader)
   assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error))
   // Generous, so that a loaded machine passes: without the budget, these run for minutes or run out of memory.
+  assert.ok(ms < 10_000, `took ${Math.round(ms)} ms`)
+})
+
+test('equals and includes compare an item with what the viewer picked, and not turns one round', () => {
+  const { reader } = open(
+    create({
+      items: [
+        { id: 'a', tags: ['x'] },
+        { id: 'b', tags: ['y', 'x'] },
+        { id: 'c', tags: [] },
+      ],
+      view: { selected: 'b', picked: ['a', 'c'], filter: { tag: 'x' } },
+    }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: 'id' } },
+      { id: 'row', component: 'Stack', children: ['selected', 'picked', 'unpicked', 'tagged'] },
+      {
+        id: 'selected',
+        component: 'Text',
+        text: 'selected',
+        visible: { '@call': 'equals', args: { a: { '@path': 'id' }, b: { '@path': '/view/selected' } } },
+      },
+      {
+        id: 'picked',
+        component: 'Text',
+        text: 'picked',
+        visible: { '@call': 'includes', args: { list: { '@path': '/view/picked' }, value: { '@path': 'id' } } },
+      },
+      {
+        id: 'unpicked',
+        component: 'Text',
+        text: 'unpicked',
+        visible: {
+          '@call': 'not',
+          args: {
+            value: { '@call': 'includes', args: { list: { '@path': '/view/picked' }, value: { '@path': 'id' } } },
+          },
+        },
+      },
+      {
+        id: 'tagged',
+        component: 'Text',
+        text: 'tagged',
+        // Objects compare by what they hold, not by which object they are.
+        visible: {
+          '@call': 'equals',
+          args: { a: { '@path': '/view/filter' }, b: { tag: 'x' } },
+        },
+      },
+    ),
+  )
+  const rows = tree(reader).children as ComponentNode[]
+  assert.deepEqual(rows.map(texts), [
+    ['picked', 'tagged'],
+    ['selected', 'unpicked', 'tagged'],
+    ['picked', 'tagged'],
+  ])
+  reader.apply(data('/view/selected', 'c'))
+  assert.deepEqual(texts((tree(reader).children as ComponentNode[])[2]!), ['selected', 'picked', 'tagged'])
+})
+
+test('a view that needs more work than the budget is refused: equals on a large value in every item', () => {
+  // Objects, which a call is not charged for by their size, so that only the comparison's own walk is charged.
+  const big = Object.fromEntries(Array.from({ length: 2000 }, (_, index) => [`k${index}`, { n: index }]))
+  const { reader } = open(
+    create({
+      big,
+      same: structuredClone(big),
+      items: Array.from({ length: 2000 }, (_, index) => ({ id: `i${index}` })),
+    }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: 'id' } },
+      {
+        id: 'row',
+        component: 'Text',
+        text: 'x',
+        visible: { '@call': 'equals', args: { a: { '@path': '/big' }, b: { '@path': '/same' } } },
+      },
+    ),
+  )
+  const { view, ms } = timedView(reader)
+  assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error), JSON.stringify(view).slice(0, 200))
+  // Generous, so that a loaded machine passes.
   assert.ok(ms < 10_000, `took ${Math.round(ms)} ms`)
 })
 

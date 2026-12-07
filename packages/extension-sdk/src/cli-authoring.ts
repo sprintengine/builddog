@@ -58,9 +58,10 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
   const files: Array<{ path: string; file: string }> = []
   if (manifest.main) files.push({ path: 'main', file: manifest.main })
   for (const point of EXTENSION_SURFACE_POINTS)
-    manifest.contributes[point].forEach((surface, index) =>
-      files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry }),
-    )
+    manifest.contributes[point].forEach((surface, index) => {
+      // A surface panel has no entry: its worker draws it.
+      if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
+    })
   manifest.contributes.syntaxes.forEach((syntax, index) => {
     files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
     if (syntax.configuration)
@@ -113,6 +114,8 @@ export function checkSurfaces(root: string, manifest: ExtensionManifest): Surfac
   const checks: SurfaceCheck[] = []
   for (const point of EXTENSION_SURFACE_POINTS) {
     for (const surface of manifest.contributes[point]) {
+      // A surface panel has no module to build: `check` runs its worker's layout instead.
+      if (surface.entry === undefined) continue
       const components = point === 'panels' && (surface as { ui?: string }).ui === 'components'
       const graph = buildSurfaceModules(surface.entry, read, components ? { jsx: 'components' } : {})
       const base = { point, id: surface.id, entry: surface.entry, ...(components ? { ui: 'components' as const } : {}) }
@@ -543,11 +546,21 @@ export type PanelsCheck = {
  * Studio): what each drew, what it threw, the renders Studio would refuse,
  * the props it would drop and the calls it would refuse. A throw or a refused
  * render fails the check; dropped props and refused calls are warnings.
+ * Open every surface panel in the headless viewer the same way, once per
+ * scenario (`<panel id>.check.ts` beside the worker), on a worker activated
+ * afresh: a layout that the catalogue refuses, a model over its limits and a
+ * message that the reader refuses fail the check.
  */
 export function checkPanels(validated: ValidatedExtension, surfaces: SurfaceCheck[]): Promise<PanelsCheck | null> {
-  const panels = surfaces
-    .filter((surface) => surface.ui === 'components' && surface.ok)
-    .map((surface) => ({ id: surface.id, entry: surface.entry, files: surface.files ?? [surface.entry] }))
+  const panels = [
+    ...surfaces
+      .filter((surface) => surface.ui === 'components' && surface.ok)
+      .map((surface) => ({ id: surface.id, entry: surface.entry, files: surface.files ?? [surface.entry] })),
+    // A surface panel is opened in the headless viewer, on the worker that defines it.
+    ...validated.manifest.contributes.panels
+      .filter((panel) => panel.ui === 'surface')
+      .map((panel) => ({ id: panel.id, entry: validated.manifest.main ?? '', files: [], ui: 'surface' as const })),
+  ]
   if (panels.length === 0) return Promise.resolve(null)
   return new Promise((settle) => {
     const child = spawn(

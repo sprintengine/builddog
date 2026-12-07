@@ -1,18 +1,23 @@
-// `builddog-extension check`'s child for components panels: loads each
-// panel's module as Studio loads it (TypeScript and JSX as written, the JSX
-// compiled for the components module), mounts the worker first when there is
-// one, and renders the panel against the SDK's fake Studio once per scenario
-// (`<entry>.check.ts`, else once against an empty Studio). Prints one JSON
+// `builddog-extension check`'s child for the panels that BuildDog draws with
+// its own controls. A components panel: loads the panel's module as Studio
+// loads it (TypeScript and JSX as written, the JSX compiled for the
+// components module), mounts the worker first when there is one, and renders
+// the panel against the SDK's fake Studio once per scenario
+// (`<entry>.check.ts`, else once against an empty Studio). A surface panel:
+// activates the worker afresh for each scenario (`<panel id>.check.ts` beside
+// the worker, else once against an empty Studio) and opens the panel in the
+// testing kit's headless viewer, on BuildDog's own reader. Prints one JSON
 // line: what each scenario drew and what went wrong. It runs the extension's
 // code on this machine, outside Studio: only on code you trust.
 //
 //   node check-panel.js <extension-dir> <extension.json path> <panels JSON>
 //
-// `panels` is `[{ id, entry, files }]`, paths relative to the folder.
+// `panels` is `[{ id, entry, files, ui? }]`, paths relative to the folder; a
+// surface panel's entry is the worker.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import type { PanelModule } from './components/runtime/renderer.js'
@@ -21,10 +26,11 @@ import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
 import { ownSdkPackages } from './own-sdk.js'
 import { runPanelScenario, type CheckScenario, type PanelScenarioResult } from './testing-components.js'
 import { createFakeMainHost, type FakeExtensionManifest, type FakeMainHost } from './testing.js'
+import { runSurfaceScenario, type SurfaceCheckScenario } from './testing-surfaces.js'
 
 const [root = '', manifestPath = '', panelsJson = '[]'] = process.argv.slice(2)
 
-type PanelInput = { id: string; entry: string; files: string[] }
+type PanelInput = { id: string; entry: string; files: string[]; ui?: 'surface' }
 
 export type PanelCheckScenario = { name: string } & PanelScenarioResult
 
@@ -61,10 +67,14 @@ function described(error: unknown): string {
   return place && !message.startsWith(place) ? `${place} ${message}` : message
 }
 
-async function activateWorker(manifest: FakeExtensionManifest & { main?: string }): Promise<FakeMainHost> {
-  const fake = createFakeMainHost({ manifest, moduleRoot: root })
+/** The worker's `activate`, loaded afresh when `fresh`: a surface panel's scenarios each start from a new worker. */
+function loadActivate(manifest: FakeExtensionManifest & { main?: string }, fresh = false): (host: unknown) => unknown {
   const path = resolve(root, manifest.main!)
-  const entry = createRequire(path)(path) as Record<string, unknown>
+  const require = createRequire(path)
+  if (fresh)
+    for (const key of Object.keys(require.cache))
+      if (key.startsWith(resolve(root)) && !key.includes('/node_modules/')) delete require.cache[key]
+  const entry = require(path) as Record<string, unknown>
   const activate =
     typeof entry.activate === 'function'
       ? entry.activate
@@ -72,9 +82,68 @@ async function activateWorker(manifest: FakeExtensionManifest & { main?: string 
         ? entry.default
         : (entry.default as { activate?: unknown } | undefined)?.activate
   if (typeof activate !== 'function') throw new Error(`${manifest.main} must export activate(studio).`)
-  await (activate as (host: unknown) => unknown)(fake.host)
+  return activate as (host: unknown) => unknown
+}
+
+async function activateWorker(manifest: FakeExtensionManifest & { main?: string }): Promise<FakeMainHost> {
+  const fake = createFakeMainHost({ manifest, moduleRoot: root })
+  await loadActivate(manifest)(fake.host)
   await new Promise((settle) => setTimeout(settle, 50))
   return fake
+}
+
+/** A scenarios file's default export, checked: an object of at least one scenario. */
+async function loadScenarios<T>(file: string, helper: string): Promise<Record<string, T>> {
+  const loaded = (await import(pathToFileURL(resolve(root, file)).href)) as { default?: unknown }
+  if (typeof loaded.default !== 'object' || loaded.default === null || Array.isArray(loaded.default))
+    throw new Error(`${file} must export its scenarios as its default export: export default ${helper}({ … }).`)
+  const scenarios = loaded.default as Record<string, T>
+  // An empty set would pass without drawing anything.
+  if (Object.keys(scenarios).length === 0)
+    throw new Error(`${file} defines no scenarios: give ${helper}({ … }) at least one, or delete the file.`)
+  return scenarios
+}
+
+/** The scenarios file of a stem (`src/panel` for `src/panel.check.ts`), if there is one. */
+function scenariosFile(stem: string): string | undefined {
+  return SCENARIO_EXTENSIONS.map((extension) => `${stem}.check${extension}`).find((each) =>
+    existsSync(join(root, each)),
+  )
+}
+
+/** A surface panel, once per scenario, each on a worker activated afresh. */
+async function checkSurfacePanel(
+  manifest: FakeExtensionManifest & { main?: string },
+  check: PanelCheck,
+): Promise<void> {
+  const folder = dirname(manifest.main!)
+  const file = scenariosFile(`${folder === '.' ? '' : `${folder}/`}${check.id}`)
+  let scenarios: Record<string, SurfaceCheckScenario> = { default: {} }
+  if (file) {
+    check.scenarios = file
+    try {
+      scenarios = await loadScenarios<SurfaceCheckScenario>(file, 'defineSurfaceCheck')
+    } catch (error) {
+      check.problem = described(error)
+      return
+    }
+  }
+  for (const [name, scenario] of Object.entries(scenarios)) {
+    try {
+      const activate = loadActivate(manifest, true)
+      const result = await runSurfaceScenario(activate, check.id, scenario ?? {}, { manifest, moduleRoot: root })
+      check.results.push({ name, ...result })
+    } catch (error) {
+      check.results.push({
+        name,
+        errors: [{ message: described(error) }],
+        warnings: [],
+        refusals: [],
+        summary: [],
+        tree: null,
+      })
+    }
+  }
 }
 
 async function run(): Promise<void> {
@@ -111,6 +180,11 @@ async function run(): Promise<void> {
   for (const panel of panels) {
     const check: PanelCheck = { id: panel.id, entry: panel.entry, results: [] }
     answer.panels.push(check)
+    if (panel.ui === 'surface') {
+      if (manifest.main) await checkSurfacePanel(manifest, check)
+      else check.problem = 'a surface panel needs the worker (main) that defines it.'
+      continue
+    }
     let module: PanelModule
     try {
       module = (await import(pathToFileURL(resolve(root, panel.entry)).href)) as PanelModule
@@ -119,20 +193,11 @@ async function run(): Promise<void> {
       continue
     }
     let scenarios: Record<string, CheckScenario> = { default: {} }
-    const stem = panel.entry.replace(/\.[^./]+$/u, '')
-    const file = SCENARIO_EXTENSIONS.map((extension) => `${stem}.check${extension}`).find((each) =>
-      existsSync(join(root, each)),
-    )
+    const file = scenariosFile(panel.entry.replace(/\.[^./]+$/u, ''))
     if (file) {
       check.scenarios = file
       try {
-        const loaded = (await import(pathToFileURL(resolve(root, file)).href)) as { default?: unknown }
-        if (typeof loaded.default !== 'object' || loaded.default === null || Array.isArray(loaded.default))
-          throw new Error(`${file} must export its scenarios as its default export: export default defineCheck({ … }).`)
-        scenarios = loaded.default as Record<string, CheckScenario>
-        // An empty set would pass without drawing anything.
-        if (Object.keys(scenarios).length === 0)
-          throw new Error(`${file} defines no scenarios: give defineCheck({ … }) at least one, or delete the file.`)
+        scenarios = await loadScenarios<CheckScenario>(file, 'defineCheck')
       } catch (error) {
         check.problem = described(error)
         continue

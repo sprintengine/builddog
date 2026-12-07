@@ -120,6 +120,13 @@ test('a surface is drawn with the window’s controls, and its edits and presses
     })
   })
   expect(host.textContent).toContain('Beta')
+
+  // The worker clears the form by removing the draft, and the box shows empty, not what was typed.
+  act(() => {
+    reader.apply({ version: '1.0', updateDataModel: { surfaceId: 'tasks', path: '/draft', value: null } })
+  })
+  expect(reader.read('/draft')).toBeUndefined()
+  expect(host.querySelector('input')!.value).toBe('')
 })
 
 test('a board drawn from data moves a card at once, before the worker answers, and sends one action', () => {

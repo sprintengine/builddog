@@ -2,8 +2,11 @@
 
 Status: **being built**. Each section says what is built and what is not yet
 built. The parts that are built are the catalogue's data form, the reader
-that every client runs, its numbered edits, and the local behaviour of the
-interactive components; the rest is the plan that later changes build to.
+that every client runs, its numbered edits, the local behaviour of the
+interactive components, and the worker's side: defining a panel, its models,
+its actions and the seam that the host implements (section 13), with the
+testing kit's headless viewer. The rest is the plan that later changes build
+to.
 
 ## 1. The rule
 
@@ -49,9 +52,9 @@ It does not give, and we add:
 | --- | --- | --- |
 | List items are keyed by position. | A template names a `key`, and the reader keys items by it. | Built |
 | No function to set a path, and no conditional visibility. | `set`, `toggle` and `clear`, and `visible` on every component. | Built |
-| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7). | Built in the reader; the worker's side is not yet built |
+| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7). | Built in the reader and the worker |
 | No array insert or move. | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors |
-| Nothing about several clients viewing one surface. | The shared model and the view model (section 6). | The view model is built in the reader; scoping updates to a viewer is not yet built |
+| Nothing about several clients viewing one surface. | The shared model and the view model (section 6). | Built in the reader and the worker |
 | No React Native renderer. | The phone's renderer is ours (section 11). | Not yet built |
 
 ## 3. The catalogue in its data form (built)
@@ -378,7 +381,7 @@ the specification's 1.0 examples, copied into
 `packages/surface-reader/test/fixtures/basic-1.0/` with their licence, through
 the translator and the reader, and checks that each draws.
 
-## 6. The shared model and the view model (built in the reader)
+## 6. The shared model and the view model (built)
 
 - The worker holds one **shared model** for each panel and workspace: the
   tasks, the reviews, the counts.
@@ -418,9 +421,37 @@ What is built, in the reader:
 write**, at creation or later. A key that the worker writes is the worker's:
 its next write replaces what the person typed there.
 
-Not yet built: nothing scopes an update to one viewer (the worker API).
+What is built in the worker (`packages/extension-sdk/src/surfaces/panel.ts`):
+a panel keeps one shared model for each workspace and a view for each viewer.
+A change to the shared model goes to every viewer of the workspace as the
+smallest `updateDataModel` messages (`model.ts`: an object changes key by key,
+a list of the same length item by item, and a list whose length changed is
+sent whole). The shared model may not hold the key `view`. The worker writes
+a viewer's `/view` whenever it likes, and the write goes to that viewer alone:
+with the `view` that an action's handler is handed, which keeps working after
+the handler, with `panel.view(viewerId)`, or with `panel.views(workspaceId)`
+for every viewer of a workspace. A view is at most 32 KiB, and a write that
+would take any viewer past it writes none. `openPanel` with new `args` for a
+viewer that already shows the panel sends its whole `/view` again (`reopen`).
+Since the reader takes a whole `/view` key by key, a whole write (a reopen,
+`write('/view', value)`, or the fallback past 256 messages) first removes, one
+message each, the keys that the worker held for that viewer and that the new
+view lacks. So the viewer and the worker agree on the worker's keys, and the
+viewer's own keys, which the worker never held, stay.
 
-## 7. Revisions and numbered edits (built in the reader)
+Since a write wins at its path, and a viewer that subscribes again takes the
+keys that the worker holds for it, the template and the proof keep the draft
+out of the view that the panel makes. A value control whose bound path holds
+nothing shows the default that it gives (`defaultValue`, `defaultChecked`,
+`defaultOpen` or `defaultSelected`), and without one it shows empty in the
+reader's view (an Input or a Textarea empty, a
+Checkbox, a Switch or a Collapsible off, a DateTimeInput with no moment; a
+Slider and Tabs have no empty value and keep what they show). So the worker
+empties the box after an add with `view.remove('/view/draft')`, and holds
+nothing of the draft, so that a reconnect cannot wipe what a person is
+typing.
+
+## 7. Revisions and numbered edits (built)
 
 - Every message from the server carries the shared model's revision, and
   the number of the last action that it has answered from that viewer.
@@ -527,6 +558,45 @@ action that changes several paths reaches each viewer as one envelope that
 holds all of its updates, and the acting viewer's envelope also carries the
 answer (`appliedEdit`). The fake worker keeps both rules.
 
+How the worker answers it (`panel.ts`): every `SurfaceUp` reaches the handler
+with `event.edit`. The handler applies it by returning (or with
+`edit.apply()`), or refuses it with `edit.refuse(sentence)`. The worker
+refuses for the author a press from a device that may only look ("<device>
+may look at this panel but not change it."), an action that the panel has no
+handler for ("This panel cannot do that."), a handler that throws ("The
+extension could not do this."), a handler that takes longer than 30 seconds
+("The extension took too long to do this.", after which the viewer's next
+action is handled and a late answer does nothing) and a message that it
+cannot read ("BuildDog could not read this change."). An action whose number is not above the newest
+from that viewer is a replay, and is ignored; a gap in the numbers is fine.
+A viewer's actions are handled one after another, so its `appliedEdit` only
+grows. Each subscription is a viewer of its own, so the count starts again
+from zero with it, as the reader's does with a snapshot.
+
+How the worker sends it: the changes of one flush (at most one every 50 ms
+for each panel and workspace) reach each viewer as one envelope. It holds the
+shared model's updates, then that viewer's view writes, and carries the
+highest action of that viewer that the flush answered as `appliedEdit`. A
+refusal ends the envelope before it, and goes as an envelope of its own with
+`refused` and no messages, so that the answers stay in order and the data of
+an action that was applied always arrives with its answer or before it. An
+envelope holds at most 256 messages. When a flush has 256 updates of the
+shared model or more, the shared model goes as one update of the whole model,
+which the reader takes key by key and which leaves each viewer's `/view`
+alone. When a viewer's view writes would take its envelope past 256, they go
+as one write of the `/view` that the worker holds for it. If the removals
+before that write still pass 256, the messages go in several envelopes, and
+only the last carries the answer. A snapshot is two envelopes, since
+an envelope holds at most one `createSurface` or `updateComponents`: the
+`createSurface` with the data, and then the layout.
+
+**The revision counts the shared model's changes.** It grows by one with each
+flush that changes the shared model, whatever the number of messages, and
+every viewer of the workspace sees the same revision for the same model. An
+envelope that carries only view writes or answers carries the revision as it
+was. So `event.revision` and `model.revision` name a state of the model that
+every viewer can be compared against.
+
 ## 8. Local behaviour belongs to the component (built in the reader and the window)
 
 A panel is data, so it cannot script a gesture. Each interactive component has
@@ -591,7 +661,7 @@ Over a surface, the reader's tree already shows the move, so the board's own
 list of moves is let go at once. It stays for the code panels, whose module
 renders after each move, and goes with them (section 12).
 
-## 9. The wire and the clients (not yet built)
+## 9. The wire and the clients (not yet built; the worker's seam is built, section 13)
 
 - `surfaces.*` on the Studio protocol, behind a capability: list an
   extension's panels, subscribe to one for a workspace, send an action,
@@ -630,9 +700,9 @@ Limits:
 | 50 levels deep | the A2UI package's own limit | Built |
 | The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB) | `parseComponentTree` | Built |
 | The data that a viewer holds: 512 KiB measured, 50,000 objects and lists, 128 deep | `reader.ts`, after each envelope | Built |
-| 512 KiB for a shared model, and a rate limit on updates | the worker API | Not yet built |
+| A shared model of 448 KiB measured, 40,000 objects and lists, 100 deep; a view of 32 KiB; one envelope to each viewer every 50 ms, of at most 256 messages | `SURFACE_PANEL_LIMITS` in `panel.ts` | Built |
 | At most 64 pending edits | `reader.ts` | Built |
-| Capped lists, with a lane stating its real count | the worker API caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is not yet built |
+| Capped lists, with a lane stating its real count | the author caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is a rule for authors, in the guide |
 
 A message is measured before the A2UI package validates it because that
 validation runs on zod 3.25, which has a published advisory about exhausting
@@ -681,3 +751,133 @@ Nobody uses extensions yet, so there is no transition.
 - `ui: "html"` stays as a desktop-only kind for custom file editors, and for a
   panel that says that it is desktop-only. Nothing portable depends on it.
 - Sprint Engine and Reviews are ported to surfaces.
+
+## 13. The worker's side (built)
+
+`@builddog/extension-sdk/surfaces` is what a worker writes a panel with.
+
+- **The layout.** One builder for each component of the catalogue
+  (`components.ts`, generated from the catalogue's A2UI document by
+  `test/surface-builders.codegen.ts` through the drift test), and JSX for the
+  same builders (`jsx-runtime.ts`, no React and no DOM). `bind(path)`,
+  `each(path, key, item)`, `call(name, args)`, `action(name, { context })`,
+  and `set`, `toggle` and `clear`. `compileLayout` turns a layout into the flat
+  list, and reports the names of the actions that it sends (`events`), each
+  with the first component that sends it. `definePanel` and `setLayout` throw
+  when the layout sends an action that has no handler. Ids derive from where a component stands (`root`, `root_0`,
+  `root_0_item`), since the A2UI package takes only a UAX #31 identifier as an
+  id, and an author's `id` must be an identifier too. A Lane and a BoardCard
+  take `laneId` and `cardId`. Every refusal names the component and its id
+  (`SurfaceLayoutError`). Besides the catalogue, it refuses what the reader
+  would refuse of an overlay: an `open` that is not bound under `/view`, an
+  `onClose` or `onOpenChange` that is a client function rather than an event
+  or nothing, and an overlay with a bound `open` inside a template's item.
+- **The panel.** `definePanel({ id, layout, load, view, actions })` answers
+  `{ id, server, model(workspaceId), setLayout(layout), view(viewerId),
+  views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
+  `forget` drops the model of a workspace that nobody views, and the panel
+  never drops one by itself. A model has `read`,
+  `write(path, value)`, `remove(path)`, `replace(value)`, `update(recipe)`
+  and `ready()`. A panel with a `load` refuses a write until `ready()`, or
+  the first viewer's subscribe, has loaded the model, since the load would
+  replace what was written before it.
+  A surface's id is `<panel>@<workspace>`, or the panel's id for a panel in no
+  workspace.
+- **Registration.** `MainHost.registerPanels(panels)`, behind the capability
+  `surface-panels`. The fake host checks that each is declared with
+  `"ui": "surface"`. Studio's own host throws for now: the worker process
+  serves it once the wire is built.
+- **The manifest.** A panel with `"ui": "surface"` has no `entry` and needs
+  `main`. Studio skips such a panel wherever it serves an entry or draws a
+  frame, until its pane tab is built.
+
+**The seam** that the host implements, `SurfacePanelServer`:
+
+```ts
+type SurfaceViewer = {
+  id: string
+  workspaceId: string | null
+  args?: JsonValue
+  invoker: SurfaceInvoker
+  send(down: SurfaceDown): void
+  close(): void // the panel ends this subscription; the host subscribes the viewer again under a new id
+}
+type SurfacePanelServer = {
+  readonly id: string
+  subscribe(viewer: SurfaceViewer): Promise<void> // sends createSurface (shared model and this view), then updateComponents
+  reopen(viewerId: string, args: JsonValue | undefined): Promise<void>
+  receive(viewerId: string, up: SurfaceUp, invoker: SurfaceInvoker): Promise<void> // resolves once handled; a viewer's actions in order
+  unsubscribe(viewerId: string): void
+}
+```
+
+Every message down goes to one viewer, since each carries that viewer's own
+`appliedEdit`; the host may carry identical messages to several viewers
+together. The host hands over the invoker, the client and what it holds now,
+with each action, so that a grant taken back counts from the next action. An
+action needs `extension:operate` from that invoker unless the client is the
+owner's own window, and its handler runs as that invoker. The transport (the `surfaces.*`
+methods, section 9) only carries these calls: it subscribes and unsubscribes
+for each panel and workspace, carries `SurfaceDown` to one viewer, and carries
+`SurfaceUp` up.
+
+**A subscription gets one snapshot, and never a second.** If the panel sent a
+second `createSurface` to a live viewer, an action that was queued or on its
+way before it would be answered under the reader's new count. The reader
+would then refuse every envelope, and the worker would ignore the reader's
+new actions as replays. So when the panel must start a viewer again, it ends
+the subscription instead, and calls the viewer's `close()`. The host then
+subscribes the viewer again under a new id, which sends a fresh snapshot.
+The panel does this when a viewer's `send` throws (and it calls `close()`
+inside a try), and when a new layout would take the viewer's reader past the
+5,000 component ids that it holds, counting every id sent since its
+snapshot. An action of the old subscription, queued or late, is neither
+handled nor answered. The headless viewer of the testing kit subscribes again
+on `close()`, as the host does, under the ids `<id>~2`, `<id>~3` and so on.
+
+**The testing kit.** `openSurface` in `@builddog/extension-sdk/testing` is a
+headless viewer. It subscribes through the fake main host (or to a panel
+directly), applies what comes down to the real reader, draws the reader's tree
+in the test window that `mountPanel` uses too (`testing-window.ts`), and sends
+the reader's actions up. A press that a test makes is granted a gesture, as a
+person's press on a still control is, so `openUrl`, `openChat` and `openFile`
+run and are recorded. `check` opens each surface panel the same way, once for
+each scenario in `<panel id>.check.ts` beside the worker. When a closed
+overlay is drawn as a placeholder because a required prop is not valid, the
+viewer says so in a sentence, and `check` reports it.
+
+The kit gets the reader **bundled**: the SDK's build bundles
+`packages/surface-reader` with `@a2ui/web_core` and its dependencies inlined
+into `dist/surface-reader.js` (about 940 KB, not minified), with their notices
+in `dist/surface-reader.licenses.txt`. Only `testing-surfaces.ts` loads it,
+by a dynamic import, and the kit describes the reader with its own types, so
+nothing of the A2UI package becomes the SDK's API. The cost is the size of the
+package and a build step. The other way, shipping the reader as a dependency,
+would put `@a2ui/web_core` and zod 3 in every author's dependency tree and let
+their versions drift from the pinned one. In this repository the kit loads
+the reader from its source.
+
+## 14. What building the worker's side settled
+
+- **Lane and BoardCard identity**: `laneId` and `cardId` in the data form. The
+  proof and the template draw real boards, and place a moved card by
+  `beforeCardId`.
+- **`equals` and `includes`**, beside `not`, compare on the client and change
+  nothing. Each pair of values compared is charged to the draw budget. With
+  them a row reads the viewer's own data, and one drawer outside the list
+  shows the chosen item live from the shared model.
+- **Every action is answered**, so a refusal always has somewhere to go.
+- **The worker writes `/view` at any time**, and can open a drawer in answer to
+  an action.
+- **A required prop of a closed overlay must still be valid.** It stays a rule
+  for authors: the guide says so, and the headless viewer and `check` say so
+  in a sentence when they see a closed overlay drawn as a placeholder.
+  `compileLayout` cannot tell, since the values come from data.
+- **JSX in a worker that loads from source** is not built. Studio loads a
+  worker with Node's own type stripping (`installTypeScriptHooks` in
+  `source-hooks.ts`), which has no JSX transform. Compiling JSX there would
+  put sucrase into the worker's bundle and into the copy of the SDK that the
+  app lends a worker, which leaves the SDK's dependencies out on purpose, and
+  `check` and `test` would need the same transform for the surfaces' import
+  source. That is not cheap, so a worker that loads from source uses the
+  builders, and JSX works in a bundled worker and in tests.

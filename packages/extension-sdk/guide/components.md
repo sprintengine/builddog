@@ -871,15 +871,246 @@ already chosen, a model that the runtime does not list, a disabled picker, and
 a picker with no `onChange`. `valueOf` answers the choice, or null
 when the panel gave none.
 
-## The data form
+## Surface panels: drawn from what the worker sends
 
-Catalogue 7 also has a second form, for the panels that an extension's worker
-will own: a surface in A2UI 1.0, which every BuildDog client draws with its
-own controls and in which no extension code runs in the window. The worker's
-side of it is not built yet; this section is the catalogue's part of it, so
-that what a worker writes and what a client draws come from one table.
+A surface panel is a components panel that the extension's worker owns. The
+worker sends its layout and its data, as a surface in A2UI 1.0, and every
+BuildDog client draws it with its own controls. No code of the extension runs
+in a client: a press is a named action that reaches the worker, or one of the
+catalogue's functions that changes only the viewer's own data. Start from the
+`surface-panel` template.
 
-The catalogue's A2UI document ships in the package as
+### The manifest
+
+A panel with `"ui": "surface"` and no `entry`, in an extension with a worker:
+
+```json
+{
+  "tier": "worker",
+  "main": "src/main.ts",
+  "contributes": { "panels": [{ "id": "tasks", "title": "Tasks", "icon": "check", "ui": "surface" }] }
+}
+```
+
+### Defining the panel
+
+`@builddog/extension-sdk/surfaces` has one builder for each component of the
+catalogue, typed from it, and `definePanel`. The worker hands the panel to
+`studio.registerPanels` (the `api-main` topic).
+
+```ts
+import { action, bind, definePanel, each, List, ListItem, Stack, Heading } from '@builddog/extension-sdk/surfaces'
+
+const tasks = definePanel<{ tasks: Array<{ id: string; title: string }> }>({
+  id: 'tasks',
+  layout: Stack({
+    gap: 'md',
+    children: [
+      Heading({ text: 'Tasks' }),
+      List({
+        label: 'Tasks',
+        children: each('/tasks', 'id', ListItem({ title: bind('title'), onPress: action('task.open', { context: { id: bind('id') } }) })),
+      }),
+    ],
+  }),
+  load: async (workspaceId) => ({ tasks: [] }),
+  // A key with no value is left out: null would remove it on the way to the viewer.
+  view: ({ args }) => (typeof args === 'string' ? { open: args } : {}),
+  actions: {
+    'task.open': ({ context, view }) => view.write('/view/open', context.id as string),
+  },
+})
+
+export function activate(studio) {
+  if (studio.supports('surface-panels')) studio.registerPanels([tasks])
+}
+```
+
+JSX is the same builders: set `jsxImportSource` to
+`@builddog/extension-sdk/surfaces`. BuildDog loads a worker as written with its
+types stripped, and does not compile JSX in it, so use JSX in a bundled worker
+and in tests, and the builders in a worker that loads from source.
+
+- `bind('/tasks')` binds a prop to the data. A path inside a template is
+  relative to the item: `bind('title')`.
+- `each(path, key, item)` draws one `item` for each entry of a list. `key` is
+  required: a path, relative to the item, whose value identifies it, so a row
+  keeps its state when the list changes.
+- `call('formatDate', { value: bind('/at'), format: 'd MMM' })` computes a
+  value with one of the catalogue's functions, in the viewer's language.
+- `action('task.move', { context })` is a press for the worker: its context is
+  resolved against the data where it was pressed, and what a control reports
+  (a board's move) arrives as `context.$event`.
+- `set(path, value)`, `toggle(path)` and `clear(path)` change the viewer's own
+  data and send nothing. They, `openUrl`, `openChat` and `openFile` change
+  something, so they are allowed only as a press.
+- `call('equals', { a, b })`, `call('includes', { list, value })` and
+  `call('not', { value })` compare and change nothing, so they go anywhere: a
+  card's `selected`, a `visible`, a check.
+- `checks` on a Button, IconButton or MenuItem disables it while a check
+  fails; on an Input, Textarea or DateTimeInput it marks it as invalid.
+
+Every component gets an id from where it stands (`root`, `root_0`,
+`root_0_item`), or the `id` you give it, which must be an identifier. A Lane
+and a BoardCard name your lane and card with `laneId` and `cardId`, since `id`
+is the component's own. The layout is checked when `definePanel` runs, and an
+error names the component: a prop that it does not take, a value that it
+refuses, a child that it cannot hold, a function with side effects outside a
+press, a relative path outside a template, a regular expression that is not a
+safe pattern of at most 256 characters, an overlay that the reader would
+refuse (below), and the limits below.
+
+### Overlays: one outside the list, and the chosen item under /view
+
+A Dialog's and a Drawer's `open` is bound to a path under `/view`, and so is a
+Menu's when it has one. The component writes that path itself as the person
+closes it, so its `onClose` (a Menu's `onOpenChange`) is an `action` for the
+worker or is left out, never `set` or another function. An overlay with a
+bound `open` is never drawn for each item of a template, where every item
+would share the path. So the pattern is one overlay outside the list, and the
+chosen item under `/view`:
+
+```ts
+const chosen = call('equals', { a: bind('key'), b: bind('/view/selected') })
+
+Stack({
+  children: [
+    List({
+      label: 'Tasks',
+      children: each('/tasks', 'key', ListItem({ title: bind('title'), current: chosen, onPress: action('task.open', { context: { key: bind('key') } }) })),
+    }),
+    // One drawer. It reads the shared model, so a change that someone else makes shows in it at once.
+    Drawer({
+      title: 'Task',
+      open: bind('/view/drawer'),
+      children: [each('/tasks', 'key', Text({ text: bind('notes'), visible: chosen }))],
+    }),
+  ],
+})
+```
+
+A Menu without a bound `open`, such as a card's context menu, keeps its state
+in the window and may be on every item.
+
+A closed overlay is still drawn, so a required prop of it, or of what it
+holds, must still find a value that it takes: a Drawer whose `title` is bound
+to an empty path is a placeholder even while it is closed. Give a closed
+overlay a literal title, or start the view with one. `check` and the headless
+viewer say so in a sentence when they see it.
+
+### Data: the shared model and each viewer's view
+
+- **The shared model** belongs to the panel and one workspace: what every
+  viewer sees. `load` reads it when the first viewer of a workspace opens the
+  panel. `panel.model(workspaceId)` reads it and changes it at any time:
+  `read(path)`, `write(path, value)`, `remove(path)`, `replace(model)` and
+  `update(draft => …)`. Each write measures the whole model once, so make many
+  changes in one `update`. A panel with a `load` refuses a write until the model
+  has loaded, so a worker that writes outside an action, from a timer or an
+  event, first awaits `ready()`, which loads it once. A handler's model is
+  always loaded. A change goes out to every viewer as the smallest
+  partial updates, and a list that changes length is sent whole. The shared
+  model may not hold the key `view`.
+- **The view** is each viewer's own, under `/view`: which drawer is open, what
+  it has typed, which task it looks at. `view` makes it when the viewer opens
+  the panel, from what `openPanel` handed it (`args`). Opening a panel again
+  with new `args` starts its view again. A view is at most 32 KiB.
+- The worker writes a viewer's view whenever it likes: with the `view` that an
+  action's handler is handed (which keeps working once the handler is done),
+  with `panel.view(viewerId)` for one viewer (`panel.viewers()` lists them),
+  or with `panel.views(workspaceId)` for every viewer of a workspace. Each
+  takes `write(path, value)` and `remove(path)`. So the worker can open a
+  drawer in answer to an action, or close it when its task is deleted.
+- The model and the view share their verbs: `write` and `remove` a path,
+  `replace` and `update` a whole model. The layout's presses keep the
+  catalogue's names, `set`, `toggle` and `clear`, since they run in the
+  viewer.
+- **Keep drafts in paths that the worker does not write.** A write to a path
+  under `/view` replaces what the viewer had there, including what the person
+  typed. The viewer keeps its own value at every path that the worker does not
+  write, through any update and a dropped connection. To empty a form after
+  an action, remove its path (`view.remove('/view/draft')`): an Input, a
+  Textarea and the other value controls show their default, or else empty,
+  when their path holds nothing, and the worker holds nothing that a reconnect could write over
+  what the person is typing.
+
+### Actions
+
+Every action is numbered, and the worker answers every one: applied, or
+refused with a sentence that the viewer shows. A handler is handed the
+action's `name`, its resolved `context`, the `viewer` (its id, and the
+invoker: the client and what it was granted), the `workspaceId`, the shared
+`model`, the viewer's `view`, and `edit`, the answer. Returning applies the
+action. `edit.refuse('A sentence for the person.')` refuses it: a change that
+the viewer drew ahead, such as a moved card, goes back, and the sentence is
+shown.
+
+BuildDog refuses an action for you, with a sentence, when the viewer may only
+look (a paired device without `extension:operate`), when the panel has no
+handler for it ("This panel cannot do that."), and when the handler throws
+("The extension could not do this."). A viewer's actions are handled one
+after another. A handler has 30 seconds: past them, the action is refused
+("The extension took too long to do this."), the viewer's next action is
+handled, and an `apply` or `refuse` that the handler calls later does
+nothing. Hand slow work to a promise that the handler does not await, and
+write the result to the model when it is done.
+
+A board's move arrives as `context.$event`: `{ cardId, fromLaneId, toLaneId,
+index, beforeCardId }`. Place the card in front of the card whose key is
+`beforeCardId`, or at the end of the lane when it is null. `index` is where it
+was drawn, which differs from its place in the data when cards are hidden.
+The viewer draws the move at once and keeps it drawn until the worker
+answers.
+
+### Testing
+
+`openSurface` from `@builddog/extension-sdk/testing` opens the panel in a
+headless viewer that runs BuildDog's own surface reader, as a client does, and
+draws its tree in the same test window as `mountPanel`: `find`, `press`,
+`move`, `type`, `choose`, `dismiss`, `confirm`, `valueOf` and `tree()`. A
+press that a test makes counts as a person's, so `openUrl`, `openChat` and
+`openFile` run from it, and the viewer records what they opened. Hand it the
+fake main host that the worker activated against, or the panel itself.
+
+```ts
+const fake = createFakeMainHost({ manifest })
+activate(fake.host)
+const one = await openSurface(fake, { panelId: 'tasks' })
+const two = await openSurface(fake, { panelId: 'tasks' })
+await one.type({ label: 'New task' }, 'Water the plants')
+await one.press({ role: 'button', text: 'Add' })
+await two.settled()
+assert.ok(two.find({ type: 'ListItem', label: 'Water the plants' }))
+```
+
+It reads the viewer's copy of the data (`read('/view/draft')`), what came down
+(`received`) and went up (`sent`), the worker's refusals with their sentences
+(`refusals`), the actions that wait for an answer (`pendingEdits`), and what
+the reader refused (`errors`). `hold()` and `release()` stand in for a slow
+connection: a move is drawn while what the worker sent is held, and a refused
+one goes back on `release()`. `check` opens each surface panel the same way, once for each
+scenario in `<panel id>.check.ts` beside the worker, made with
+`defineSurfaceCheck`, on a worker activated afresh each time.
+
+### The limits of a surface panel
+
+| Limit | |
+| --- | --- |
+| Components in a layout | 5000 |
+| Depth of a layout | 64 |
+| One message (the layout, or a snapshot of the data) | 512 KiB measured, 50,000 objects and lists, 128 deep |
+| A shared model | 448 KiB measured, 40,000 objects and lists, 100 deep |
+| A viewer's view | 32 KiB measured |
+| Updates to the viewers | at most one batch every 50 ms for each workspace |
+
+The model and the view together fit one 512 KiB message, which is how a new
+viewer receives them. A list that can grow without bound is the worker's to
+cap: keep the newest, and give the lane or the list its real count.
+
+### The data form
+
+What the builders write is the catalogue's second form, which a surface
+carries. The catalogue's A2UI document ships in the package as
 `@builddog/extension-sdk/components.catalog.json`, and its id is
 `builddog/catalog/7`. The id carries the version, because A2UI matches a
 catalogue by its id alone. A client that is asked to draw a surface written
@@ -921,6 +1152,14 @@ a data model. The rules that differ from the JSX form:
   of these, with at most two long quantifiers. It has no groups and no `|`:
   write `[A-Z]{2}-\d{4}`, not `(AB|CD)-\d{4}`. It is tested against at most
   2,000 characters.
+- `equals(a, b)` is true when the two values are the same, and objects and
+  lists compare by what they hold. `includes(list, value)` is true when the
+  list holds an item that equals the value, and `not(value)` turns a boolean
+  round. They change nothing, and each comparison is charged to the work
+  that a view may take. With them a row reads the viewer's own data: a
+  ListItem whose `current` is `{"@call": "equals", "args": {"a": {"@path":
+  "id"}, "b": {"@path": "/view/selected"}}}` marks the row that this viewer
+  chose.
 - `formatString`, `formatNumber`, `formatCurrency`, `formatDate` and
   `pluralize` compute text in the viewer's language, and `openUrl` opens a
   link, only from a press. `formatString` puts in text, numbers and booleans,

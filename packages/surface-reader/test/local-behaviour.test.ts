@@ -462,3 +462,60 @@ test('openFile’s path is a file’s path, not a data path: a folder named prot
   press(reader, 'Button', 'onPress', 'deep')
   assert.deepEqual(opened, [{ path: 'src/prototype/constructor.ts' }, { path: deep }])
 })
+
+test('a value control whose bound path holds nothing shows empty, so the worker clears a form by removing it', () => {
+  const bound = (component: string, prop: string, path: string, extra: Record<string, unknown> = {}) => ({
+    id: path.slice(6),
+    component,
+    label: path.slice(6),
+    [prop]: { '@path': path },
+    ...extra,
+  })
+  const { reader } = open({ view: { draft: 'Half typed', done: true } }, [
+    { id: 'root', component: 'Stack', children: ['draft', 'done', 'note', 'when', 'level'] },
+    bound('Input', 'value', '/view/draft'),
+    bound('Checkbox', 'checked', '/view/done'),
+    bound('Textarea', 'value', '/view/note'),
+    bound('DateTimeInput', 'value', '/view/when'),
+    bound('Slider', 'value', '/view/level'),
+  ])
+  const props = (type: string) => find(tree(reader), type)!.props
+  assert.equal(props('Input').value, 'Half typed')
+  assert.equal(props('Textarea').value, '')
+  assert.equal(props('DateTimeInput').value, null)
+  // A Slider has no empty value, so it keeps what it shows.
+  assert.equal(Object.hasOwn(props('Slider'), 'value'), false)
+  const removed = reader.receive({
+    surface: 'panel',
+    revision: 2,
+    appliedEdit: 0,
+    messages: [
+      { version: '1.0', updateDataModel: { surfaceId: 'panel', path: '/view/draft', value: null } },
+      { version: '1.0', updateDataModel: { surfaceId: 'panel', path: '/view/done', value: null } },
+    ],
+  })
+  assert.ok(removed.ok, removed.ok ? '' : removed.error)
+  assert.equal(props('Input').value, '')
+  assert.equal(props('Checkbox').checked, false)
+})
+
+test('a value control whose bound path holds nothing shows the default that it gives, before its empty value', () => {
+  const { reader } = open({ view: {} }, [
+    { id: 'root', component: 'Stack', children: ['on', 'more', 'name'] },
+    { id: 'on', component: 'Switch', label: 'On', checked: { '@path': '/view/on' }, defaultChecked: true },
+    {
+      id: 'more',
+      component: 'Collapsible',
+      title: 'More',
+      open: { '@path': '/view/more' },
+      defaultOpen: true,
+      children: ['inside'],
+    },
+    { id: 'inside', component: 'Text', text: 'Inside' },
+    { id: 'name', component: 'Input', label: 'Name', value: { '@path': '/view/name' }, defaultValue: 'Ada' },
+  ])
+  const props = (type: string) => find(tree(reader), type)!.props
+  assert.equal(props('Switch').checked, true)
+  assert.equal(props('Collapsible').open, true)
+  assert.equal(props('Input').value, 'Ada')
+})

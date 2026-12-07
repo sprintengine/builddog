@@ -200,9 +200,10 @@ function declaredFiles(manifest: ExtensionManifest): Array<{ path: string; file:
   const files: Array<{ path: string; file: string }> = []
   if (manifest.main) files.push({ path: 'main', file: manifest.main })
   for (const point of EXTENSION_SURFACE_POINTS) {
-    manifest.contributes[point].forEach((surface, index) =>
-      files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry }),
-    )
+    manifest.contributes[point].forEach((surface, index) => {
+      // A surface panel has no entry: its worker draws it.
+      if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
+    })
   }
   manifest.contributes.syntaxes.forEach((syntax, index) => {
     files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })

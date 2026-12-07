@@ -55,6 +55,18 @@
       "types": "./dist/components/jsx-runtime.d.ts",
       "default": "./dist/components/jsx-runtime.js"
     },
+    "./surfaces": {
+      "types": "./dist/surfaces/index.d.ts",
+      "default": "./dist/surfaces/index.js"
+    },
+    "./surfaces/jsx-runtime": {
+      "types": "./dist/surfaces/jsx-runtime.d.ts",
+      "default": "./dist/surfaces/jsx-runtime.js"
+    },
+    "./surfaces/jsx-dev-runtime": {
+      "types": "./dist/surfaces/jsx-dev-runtime.d.ts",
+      "default": "./dist/surfaces/jsx-dev-runtime.js"
+    },
     "./catalogue": {
       "types": "./dist/catalogue.d.ts",
       "default": "./dist/catalogue.js"
@@ -83,7 +95,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json && node scripts/bundle-surface-reader.mjs",
     "prepack": "npm run build"
   },
   "dependencies": {

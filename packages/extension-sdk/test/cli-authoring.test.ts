@@ -54,6 +54,34 @@ beforeAll(async () => {
       banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
       logLevel: 'silent',
     })
+  // A surface panel's worker imports the builders under the SDK's name, which
+  // `check` lends from the package above bin/; the headless viewer loads the
+  // reader bundled beside check's child, as dist/ ships it.
+  await build({
+    entryPoints: [join(process.cwd(), 'packages/extension-sdk/src/surfaces/index.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: join(bin, 'surfaces/index.js'),
+    logLevel: 'silent',
+  })
+  await build({
+    entryPoints: [join(process.cwd(), 'packages/surface-reader/src/index.ts')],
+    bundle: true,
+    platform: 'neutral',
+    mainFields: ['module', 'main'],
+    format: 'esm',
+    outfile: join(bin, 'surface-reader.js'),
+    logLevel: 'silent',
+  })
+  writeFileSync(
+    join(workDir, 'package.json'),
+    JSON.stringify({
+      name: '@builddog/extension-sdk',
+      type: 'module',
+      exports: { './surfaces': './bin/surfaces/index.js' },
+    }),
+  )
   writeFileSync(join(bin, 'package.json'), '{"type":"module"}')
   cli = join(bin, 'cli.js')
 })
@@ -276,6 +304,77 @@ test('checkâ€™s answer survives a pipe when its drawing is larger than the pipeâ
   const tree = JSON.stringify(panels.panels[0]!.results[0]!.tree)
   assert.ok(tree.length > 128 * 1024, `the drawing is ${tree.length} bytes`)
   assert.match(tree, /Row number 1999 of the table/u)
+})
+
+const SURFACE_WORKER = `import { action, bind, Button, definePanel, Heading, Stack, Text } from '@builddog/extension-sdk/surfaces'
+const counter = definePanel({
+  id: 'counter',
+  layout: Stack({ children: [Heading({ text: 'Counter' }), Text({ text: bind('/count') }), Button({ text: 'Add', onPress: action('add') })] }),
+  load: (workspaceId) => ({ count: workspaceId === 'ws-two' ? 2 : 0 }),
+  actions: { add: ({ model }) => model.write('/count', (model.read('/count') as number) + 1) },
+})
+export function activate(studio: any): void {
+  studio.registerPanels([counter])
+}
+`
+
+function surfaceExtension(name: string, files: Record<string, string>): string {
+  return extension(name, files, {
+    contributes: { panels: [{ id: 'counter', title: 'Counter', ui: 'surface' }] },
+  })
+}
+
+test('check opens a surface panel in the headless viewer, once or once per scenario beside the worker', () => {
+  const plain = run(['check', surfaceExtension('cli-surface', { 'src/main.ts': SURFACE_WORKER })])
+  assert.equal(plain.status, 0, JSON.stringify(plain.answer))
+  const panels = plain.answer.result?.panels as {
+    ok: boolean
+    panels: Array<{
+      id: string
+      scenarios?: string
+      results: Array<{ name: string; summary: string[]; tree: unknown }>
+    }>
+  }
+  assert.equal(panels.ok, true)
+  assert.deepEqual(
+    panels.panels[0]!.results.map((result) => [result.name, result.summary]),
+    [['default', ['heading: Counter']]],
+  )
+  assert.match(JSON.stringify(panels.panels[0]!.results[0]!.tree), /"0"/u)
+
+  const scenarios = run([
+    'check',
+    surfaceExtension('cli-surface-scenarios', {
+      'src/main.ts': SURFACE_WORKER,
+      'src/counter.check.ts': `export default {
+  empty: {},
+  second: { workspaces: [{ id: 'ws-two', name: 'Two', folderPath: '/Users/dev/two', mode: 'standard' }], workspaceId: 'ws-two' },
+}
+`,
+    }),
+  ])
+  assert.equal(scenarios.status, 0, JSON.stringify(scenarios.answer))
+  const answered = scenarios.answer.result?.panels as typeof panels
+  assert.equal(answered.panels[0]!.scenarios, 'src/counter.check.ts')
+  assert.deepEqual(
+    answered.panels[0]!.results.map((result) => result.name),
+    ['empty', 'second'],
+  )
+  assert.match(JSON.stringify(answered.panels[0]!.results[1]!.tree), /"2"/u)
+})
+
+test('check fails a surface panel whose layout the catalogue refuses, naming the component', () => {
+  const broken = run([
+    'check',
+    surfaceExtension('cli-surface-broken', {
+      'src/main.ts': SURFACE_WORKER.replace(
+        "Button({ text: 'Add', onPress: action('add') })",
+        "Button({ text: 'Add', colour: 'red' })",
+      ),
+    }),
+  ])
+  assert.notEqual(broken.status, 0)
+  assert.match(broken.answer.error?.message ?? '', /Button "root_2": a Button takes no prop "colour"/u)
 })
 
 test('check fails a components panel that throws, at its file and line, and one with no component to draw', () => {

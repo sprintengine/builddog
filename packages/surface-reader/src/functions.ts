@@ -73,6 +73,27 @@ function asNumber(value: unknown): number | null {
 }
 
 /**
+ * Whether two values are the same JSON value. Each pair of values compared is
+ * charged to the budget, so a comparison of two large objects costs what
+ * walking them costs; once the budget is spent the answer is false.
+ */
+function sameValue(a: unknown, b: unknown, scope: FunctionScope): boolean {
+  if (!scope.spend(1)) return false
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) {
+    const other = b as unknown[]
+    return a.length === other.length && a.every((each, index) => sameValue(each, other[index], scope))
+  }
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = Object.keys(left)
+  if (keys.length !== Object.keys(right).length) return false
+  return keys.every((key) => Object.hasOwn(right, key) && sameValue(left[key], right[key], scope))
+}
+
+/**
  * `${path}` in a text, replaced by the value at the path; `\${` is a literal.
  * A text, a number or a boolean is put in; anything else, a nested call or a
  * whole object or list, is left empty, so that a `${/}` never writes out the
@@ -230,6 +251,8 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
     and: (args) => Array.isArray(args.values) && args.values.every(asBoolean),
     or: (args) => Array.isArray(args.values) && args.values.some(asBoolean),
     not: (args) => !asBoolean(args.value),
+    equals: (args, scope) => sameValue(args.a, args.b, scope),
+    includes: (args, scope) => Array.isArray(args.list) && args.list.some((item) => sameValue(item, args.value, scope)),
     formatString: (args, scope) => (typeof args.value === 'string' ? formatString(args.value, scope) : ''),
     formatNumber: (args) => {
       const value = asNumber(args.value)

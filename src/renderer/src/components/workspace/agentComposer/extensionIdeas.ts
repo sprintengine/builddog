@@ -1,6 +1,7 @@
 // The ideas the New chat door offers in extension mode, one for each surface
-// an extension can add (the SDK's templates, packages/extension-sdk/templates), so
-// the cards together show what the SDK reaches.
+// an extension can add (the SDK's templates, packages/extension-sdk/templates,
+// less the ones held back in shared/extension-templates.ts), so the cards
+// together show what the SDK reaches.
 //
 // A card starts nothing. Choosing one puts its `prompt` in the box as it is,
 // for the person to change before they send it: the words are theirs from

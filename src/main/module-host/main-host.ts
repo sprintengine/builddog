@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ExtensionHookHandlers } from '../../../packages/extension-sdk/src/hooks'
 import type { ExtensionWorkerEvents } from '../../../packages/extension-sdk/src/events'
+import type { SurfacePanelServer } from '../../../packages/extension-sdk/src/surfaces/panel'
 import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, relative } from 'node:path'
 
@@ -303,6 +304,12 @@ export type MainHost = {
    * the handlers back out.
    */
   registerHooks(handlers: ExtensionHookHandlers): () => void
+  /**
+   * Serve an extension's surface panels. Only an extension's worker owns
+   * panels, and the wire that carries them to the windows is not built yet:
+   * a part of Studio's own in this process has none, and is refused.
+   */
+  registerPanels(panels: ReadonlyArray<{ readonly id: string; readonly server: SurfacePanelServer }>): void
   /** Studio's events: an extension's worker hears them (worker-entry.ts); a module in Studio's own process cannot. */
   readonly events: ExtensionWorkerEvents
   /**
@@ -1321,6 +1328,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       registerMethods: (batch) => (refuseRetired(), enforce('registerMethods'), live.registerMethods(batch)),
       registerMcpTools: (tools) => (refuseRetired(), enforce('registerMcpTools'), live.registerMcpTools(tools)),
       registerHooks: (handlers) => (refuseRetired(), enforce('registerHooks'), live.registerHooks(handlers)),
+      registerPanels: (panels) => (refuseRetired(), enforce('registerPanels'), live.registerPanels(panels)),
       events: live.events,
       watchModuleAppState: (cb) => (
         refuseRetired(),
@@ -1373,6 +1381,9 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         throw new Error(
           `Module "${moduleId}" registered hooks in BuildDog's own process: only an extension's worker serves hooks.`,
         )
+      },
+      registerPanels() {
+        throw new Error(copy.modules.mainHost.panelsInOwnProcess(moduleId))
       },
       events: {
         on() {

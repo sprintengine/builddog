@@ -77,6 +77,7 @@ import type {
   SidecarSpec,
 } from './index.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
+import type { SurfacePanelServer } from './surfaces/panel.js'
 import {
   EXTENSION_HOST_REFUSALS,
   EXTENSION_MAIN_HOST_METHODS,
@@ -156,6 +157,18 @@ export type {
   PersistedSeed,
   StoredAtomValue,
 } from './testing-components.js'
+export type { PanelControls } from './testing-window.js'
+// A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
+export { defineSurfaceCheck, openSurface } from './testing-surfaces.js'
+export type {
+  HeadlessSurfaceReader,
+  HeadlessSurfaceReaderModule,
+  OpenSurfaceOptions,
+  OpenedSurface,
+  SurfaceCheckScenario,
+  SurfacePanelUnderTest,
+  SurfaceRefusal,
+} from './testing-surfaces.js'
 
 // ── Shared pieces ────────────────────────────────────────────────────────────
 
@@ -171,6 +184,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'terminals',
   'events',
   'open-panel',
+  'surface-panels',
   'conversations',
   'conversation-controls',
   'conversation-streams',
@@ -220,7 +234,7 @@ export type FakeExtensionManifest = {
   permissions?: readonly string[]
   contributes?: {
     doors?: ReadonlyArray<{ id: string }>
-    panels?: ReadonlyArray<{ id: string }>
+    panels?: ReadonlyArray<{ id: string; ui?: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
     hooks?: ReadonlyArray<{ point: string; onError?: 'pass' | 'deny' }>
     events?: ReadonlyArray<{ on: string }>
@@ -414,6 +428,19 @@ export type FakeMainHost = {
     /** Call a registered tool as an agent would. `metadata` defaults to a Studio agent in the first workspace. */
     call(name: string, args?: Record<string, unknown>, metadata?: McpConnectionMetadata): Promise<McpToolResult>
     list(): McpToolRegistration[]
+  }
+  /** Studio's side of the worker's surface panels (`registerPanels`). */
+  panels: {
+    /** The ids of the panels the worker registered, in order. */
+    registered(): string[]
+    /**
+     * A registered panel as Studio drives it: subscribe a viewer, hand it a
+     * viewer's action. `openSurface` (the testing kit's headless viewer)
+     * subscribes through it. An id the worker did not register throws.
+     */
+    server(id: string): SurfacePanelServer
+    /** Resolves once every registered panel has sent what it changed and handled every action it was given. */
+    settled(): Promise<void>
   }
   /** Studio's side of the worker's hooks (`registerHooks`). */
   hooks: {
@@ -617,6 +644,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     )
   }
   const tools = new Map<string, McpToolRegistration>()
+  const surfacePanels = new Map<string, { server: SurfacePanelServer; settled?: () => Promise<void> }>()
   // Each point's handlers, in the order registered.
   const hookHandlers = new Map<ExtensionHookPoint, Array<(event: unknown) => unknown>>()
   // One registration each, as Studio keeps them: the same function twice is called twice.
@@ -703,6 +731,20 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
         return structuredClone(result)
       },
       list: () => [...tools.values()],
+    },
+    panels: {
+      registered: () => [...surfacePanels.keys()],
+      server(id) {
+        const entry = surfacePanels.get(id)
+        if (!entry)
+          throw new Error(
+            `The worker registered no surface panel "${id}"${surfacePanels.size > 0 ? `; it registered ${[...surfacePanels.keys()].join(', ')}` : ''}.`,
+          )
+        return entry.server
+      },
+      async settled() {
+        for (const entry of surfacePanels.values()) await entry.settled?.()
+      },
     },
     emitted: [],
     notifications: [],
@@ -909,6 +951,39 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
             ? { ...tool, description: entry.description, mutates: entry.access === 'operate' }
             : { ...tool, mutates: tool.mutates !== false },
         )
+      }
+    },
+    registerPanels(batch) {
+      use('registerPanels')
+      if (!Array.isArray(batch)) throw new Error(`Extension "${moduleId}" registers its panels as a list.`)
+      const ids = new Set<string>()
+      for (const panel of batch) {
+        const server = (panel as { server?: Partial<SurfacePanelServer> } | null)?.server
+        if (
+          !server ||
+          typeof server.subscribe !== 'function' ||
+          typeof server.receive !== 'function' ||
+          typeof server.unsubscribe !== 'function' ||
+          typeof server.reopen !== 'function'
+        )
+          throw new Error(`Extension "${moduleId}" registers panels made with definePanel.`)
+        if (surfacePanels.has(panel.id) || ids.has(panel.id))
+          throw new Error(`Panel "${panel.id}" is already registered by module "${moduleId}".`)
+        ids.add(panel.id)
+        // As the host checks it: extension.json declares the panel, and as a surface.
+        const declared = options.manifest?.contributes?.panels
+        if (declared && !declared.some((entry) => entry.id === panel.id && entry.ui === 'surface'))
+          throw new Error(
+            `Panel "${panel.id}" is not declared in extension.json as a surface (contributes.panels, with "ui": "surface").`,
+          )
+      }
+      for (const panel of batch) {
+        // A panel made with definePanel can say when it has sent everything; the headless viewer waits on it.
+        const settled = (panel as { settled?: unknown }).settled
+        surfacePanels.set(panel.id, {
+          server: panel.server,
+          ...(typeof settled === 'function' ? { settled: () => (settled as () => Promise<void>).call(panel) } : {}),
+        })
       }
     },
     registerHooks(handlers) {

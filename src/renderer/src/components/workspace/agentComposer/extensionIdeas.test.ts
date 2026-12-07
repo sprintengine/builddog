@@ -7,14 +7,18 @@ import { join } from 'node:path'
 
 import { test } from 'vitest'
 
+import { HELD_BACK_EXTENSION_TEMPLATES } from '../../../../../shared/extension-templates'
 import { EXTENSION_IDEAS, EXTENSION_IDEAS_FIRST } from './extensionIdeas'
 
 test('one idea for each SDK template, the first ones each a different surface', () => {
   const templates = readdirSync(join(process.cwd(), 'packages', 'extension-sdk', 'templates'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_'))
     .map((entry) => entry.name)
+    .filter((name) => !HELD_BACK_EXTENSION_TEMPLATES.includes(name))
     .sort()
   assert.deepEqual(EXTENSION_IDEAS.map((idea) => idea.id).sort(), templates)
+  // A surface panel is not offered until Studio's host can serve one.
+  assert.ok(!EXTENSION_IDEAS.some((idea) => idea.id === 'surface-panel'))
   const first = EXTENSION_IDEAS.slice(0, EXTENSION_IDEAS_FIRST).map((idea) => idea.surface)
   assert.equal(new Set(first).size, first.length)
   for (const idea of EXTENSION_IDEAS) {

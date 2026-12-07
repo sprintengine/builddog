@@ -101,6 +101,16 @@ function sharedNodeModules(root: string): string {
     platform: 'node',
     logLevel: 'silent',
   })
+  // The surface reader, bundled beside the testing kit's headless viewer as the SDK's build bundles it.
+  buildSync({
+    entryPoints: [join(REPO, 'packages/surface-reader/src/index.ts')],
+    bundle: true,
+    outfile: join(sdkPackage, 'dist', 'surface-reader.js'),
+    format: 'esm',
+    platform: 'neutral',
+    mainFields: ['module', 'main'],
+    logLevel: 'silent',
+  })
   const sub = (name: string) => ({ default: `./dist/${name}.js` })
   writeFileSync(
     join(sdkPackage, 'package.json'),
@@ -116,6 +126,8 @@ function sharedNodeModules(root: string): string {
         './testing': sub('testing'),
         './components': sub('components/index'),
         './components/jsx-runtime': sub('components/jsx-runtime'),
+        './surfaces': sub('surfaces/index'),
+        './surfaces/jsx-runtime': sub('surfaces/jsx-runtime'),
       },
       bin: { 'builddog-extension': './dist/cli.js' },
     }),
@@ -135,6 +147,8 @@ function typecheckAgainstSource(dir: string, env: NodeJS.ProcessEnv): void {
           '@builddog/extension-sdk/testing': [join(SDK, 'src/testing.ts')],
           '@builddog/extension-sdk/components': [join(SDK, 'src/components/index.ts')],
           '@builddog/extension-sdk/components/jsx-runtime': [join(SDK, 'src/components/jsx-runtime.ts')],
+          '@builddog/extension-sdk/surfaces': [join(SDK, 'src/surfaces/index.ts')],
+          '@builddog/extension-sdk/surfaces/jsx-runtime': [join(SDK, 'src/surfaces/jsx-runtime.ts')],
         },
       },
     }),
@@ -170,6 +184,8 @@ function buildSurfaces(dir: string, manifest: ExtensionManifest): void {
   const read = extensionReader(join(dir, 'extension'))
   for (const point of EXTENSION_SURFACE_POINTS) {
     for (const surface of manifest.contributes[point]) {
+      // A surface panel has no module of its own: its worker draws it.
+      if (surface.entry === undefined) continue
       const components = point === 'panels' && (surface as { ui?: string }).ui === 'components'
       const graph = buildSurfaceModules(surface.entry, read, components ? { jsx: 'components' } : {})
       assert.ok(graph.ok, `${dir}: ${surface.entry}: ${graph.ok ? '' : formatSourceProblem(graph.problem)}`)
@@ -197,14 +213,19 @@ function activateWorker(dir: string): void {
 }
 
 /**
- * Each components panel rendered against the fake Studio, once per scenario
+ * Each components panel rendered against the fake Studio, and each surface
+ * panel opened in the headless viewer, once per scenario
  * in its `<entry>.check.ts`, as `check` renders it: nothing thrown, nothing
  * Studio would drop or refuse.
  */
 function checkComponentPanels(dir: string, manifest: ExtensionManifest): void {
-  const panels = manifest.contributes.panels
-    .filter((panel) => (panel as { ui?: string }).ui === 'components')
-    .map((panel) => ({ id: panel.id, entry: panel.entry, files: [panel.entry] }))
+  const panels = manifest.contributes.panels.flatMap((panel) =>
+    panel.ui === 'components'
+      ? [{ id: panel.id, entry: panel.entry, files: [panel.entry] }]
+      : panel.ui === 'surface'
+        ? [{ id: panel.id, entry: manifest.main ?? '', files: [], ui: 'surface' }]
+        : [],
+  )
   if (panels.length === 0) return
   const extensionDir = join(dir, 'extension')
   const checker = join(work, 'node_modules/@builddog/extension-sdk/dist/check-panel.js')
@@ -247,7 +268,9 @@ function assertNoBuild(dir: string, label: string, manifest: ExtensionManifest):
   // Every file extension.json names is in extension/, as written.
   const declared = [
     ...(manifest.main ? [manifest.main] : []),
-    ...EXTENSION_SURFACE_POINTS.flatMap((point) => manifest.contributes[point].map((surface) => surface.entry)),
+    ...EXTENSION_SURFACE_POINTS.flatMap((point) =>
+      manifest.contributes[point].flatMap((surface) => (surface.entry === undefined ? [] : [surface.entry])),
+    ),
     ...manifest.contributes.skills.map((skill) => `${skill.path.replace(/\/+$/, '')}/SKILL.md`),
     ...manifest.contributes.mcpServers.flatMap((server) =>
       server.transport === 'stdio'
@@ -340,6 +363,7 @@ test('the templates on offer, what no template or part carries, and the refusals
     'blank',
     'panel',
     'components',
+    'surface-panel',
     'door',
     'editor',
     'chat-companion',
