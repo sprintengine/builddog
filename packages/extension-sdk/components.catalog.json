@@ -1336,7 +1336,7 @@
                 {
                   "type": "string",
                   "maxLength": 2048,
-                  "pattern": "^(https?:\\/\\/|mailto:)"
+                  "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:\\/\\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)"
                 },
                 {
                   "$ref": "common_types.json#/$defs/DataBinding"

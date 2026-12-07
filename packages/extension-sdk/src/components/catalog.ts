@@ -146,8 +146,12 @@ const str = (options: {
   check?: (value: string) => boolean
   /** What `check` asks, in words, since a schema cannot say it. */
   checkSays?: string
-}): Parser =>
-  parser(
+}): Parser => {
+  // A JSON Schema pattern has no flags, and it is read with Unicode semantics, so a pattern here has only `u`:
+  // with any other flag the document would not say what the checker does.
+  if (options.pattern && options.pattern.flags !== 'u')
+    throw new Error(`The pattern ${options.pattern.source} has flags that a schema cannot carry.`)
+  return parser(
     {
       type: 'string',
       ...(options.min ? { minLength: options.min } : {}),
@@ -164,6 +168,7 @@ const str = (options: {
         ? ok(value)
         : no,
   )
+}
 
 const num = (options: { int?: boolean; min?: number; max?: number; positive?: boolean } = {}): Parser =>
   parser(
@@ -506,7 +511,8 @@ export const COMPONENT_CATALOG = {
   Link: entry(
     {
       // The window opens it in the system browser, never in Studio: no `javascript:` or `file:`.
-      href: opt(str({ max: 2048, pattern: /^(https?:\/\/|mailto:)/iu })),
+      // Spelled out in either case, since the catalogue's document carries a pattern without flags.
+      href: opt(str({ max: 2048, pattern: /^(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)/u })),
       onPress: callback,
     },
     'text',

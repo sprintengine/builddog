@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { COMPONENT_CATALOG, COMPONENT_EDIT_PROP } from '../src/components/catalog.js'
+import { parseComponentTree } from '../src/components/tree.js'
 import {
   COMPONENT_CATALOG_ID,
   SURFACE_CLIENT_FUNCTIONS,
@@ -149,4 +150,21 @@ test('null is written as a const, which the A2UI reader reads as null alone', ()
   }
   walk(componentsCatalogDocument(), '')
   assert.deepEqual(nulls, [])
+})
+
+test('a pattern means the same in the document as in the checker, flags included', () => {
+  const href = (own('Link').properties.href as { oneOf: { pattern: string }[] }).oneOf[0]!.pattern
+  const schema = new RegExp(href, 'u')
+  for (const value of [
+    'https://example.com',
+    'HTTPS://example.com',
+    'Mailto:dev@example.com',
+    'javascript:x',
+    'file:///x',
+  ]) {
+    const checked = parseComponentTree({ type: 'Link', props: { href: value }, children: ['x'] })
+    const drawn =
+      checked.ok && checked.tree !== null && checked.tree.type === 'Link' && checked.tree.props.href === value
+    assert.equal(schema.test(value), drawn, value)
+  }
 })
