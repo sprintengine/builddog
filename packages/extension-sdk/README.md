@@ -45,7 +45,7 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 | `blank` | One small panel: the smallest extension that draws something | `ui` |
 | `panel` | A notes panel, saved in the extension's app state | `ui` |
 | `components` | A checklist panel drawn with BuildDog's own controls (`"ui": "components"`), kept for each workspace, with its tests and `check` scenarios | `ui` |
-| `surface-panel` | A task list that the worker owns and every BuildDog client draws (`"ui": "surface"`): a layout and data, a drawer and a dialog for each viewer, with its tests and `check` scenarios | `worker` |
+| `surface-panel` | A small task board that the worker owns and every BuildDog client draws (`"ui": "surface"`): a layout and data, moves that the worker answers, a drawer and a dialog for each viewer, with its tests and `check` scenarios | `worker` |
 | `door` | A full-window door listing the open workspaces | `ui` |
 | `editor` | A custom editor for `.kv` files: a form of keys and values BuildDog opens, saves and keeps in step with disk | `ui` |
 | `chat-companion` | A worker that starts and follows chats of its own, and a panel to drive it | `worker` |

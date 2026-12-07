@@ -941,18 +941,61 @@ and in tests, and the builders in a worker that loads from source.
   resolved against the data where it was pressed, and what a control reports
   (a board's move) arrives as `context.$event`.
 - `set(path, value)`, `toggle(path)` and `clear(path)` change the viewer's own
-  data and send nothing. They and `openUrl` change something, so they are
-  allowed only as a press.
+  data and send nothing. They, `openUrl`, `openChat` and `openFile` change
+  something, so they are allowed only as a press.
+- `call('equals', { a, b })`, `call('includes', { list, value })` and
+  `call('not', { value })` compare and change nothing, so they go anywhere: a
+  card's `selected`, a `visible`, a check.
 - `checks` on a Button, IconButton or MenuItem disables it while a check
   fails; on an Input, Textarea or DateTimeInput it marks it as invalid.
 
 Every component gets an id from where it stands (`root`, `root_0`,
-`root_0_item`), or the `id` you give it, which must be an identifier. The
-layout is checked when `definePanel` runs, and an error names the component:
-a prop that it does not take, a value that it refuses, a child that it cannot
-hold, a function with side effects outside a press, a relative path outside a
-template, a regular expression that is not a safe pattern of at most 256
-characters, and the limits below.
+`root_0_item`), or the `id` you give it, which must be an identifier. A Lane
+and a BoardCard name your lane and card with `laneId` and `cardId`, since `id`
+is the component's own. The layout is checked when `definePanel` runs, and an
+error names the component: a prop that it does not take, a value that it
+refuses, a child that it cannot hold, a function with side effects outside a
+press, a relative path outside a template, a regular expression that is not a
+safe pattern of at most 256 characters, an overlay that the reader would
+refuse (below), and the limits below.
+
+### Overlays: one outside the list, and the chosen item under /view
+
+A Dialog's and a Drawer's `open` is bound to a path under `/view`, and so is a
+Menu's when it has one. The component writes that path itself as the person
+closes it, so its `onClose` (a Menu's `onOpenChange`) is an `action` for the
+worker or is left out, never `set` or another function. An overlay with a
+bound `open` is never drawn for each item of a template, where every item
+would share the path. So the pattern is one overlay outside the list, and the
+chosen item under `/view`:
+
+```ts
+const chosen = call('equals', { a: bind('key'), b: bind('/view/selected') })
+
+Stack({
+  children: [
+    List({
+      label: 'Tasks',
+      children: each('/tasks', 'key', ListItem({ title: bind('title'), current: chosen, onPress: action('task.open', { context: { key: bind('key') } }) })),
+    }),
+    // One drawer. It reads the shared model, so a change that someone else makes shows in it at once.
+    Drawer({
+      title: 'Task',
+      open: bind('/view/drawer'),
+      children: [each('/tasks', 'key', Text({ text: bind('notes'), visible: chosen }))],
+    }),
+  ],
+})
+```
+
+A Menu without a bound `open`, such as a card's context menu, keeps its state
+in the window and may be on every item.
+
+A closed overlay is still drawn, so a required prop of it, or of what it
+holds, must still find a value that it takes: a Drawer whose `title` is bound
+to an empty path is a placeholder even while it is closed. Give a closed
+overlay a literal title, or start the view with one. `check` and the headless
+viewer say so in a sentence when they see it.
 
 ### Data: the shared model and each viewer's view
 
@@ -961,36 +1004,55 @@ characters, and the limits below.
   panel. `panel.model(workspaceId)` reads it and changes it at any time:
   `read(path)`, `write(path, value)` (null removes a key), `set(model)` and
   `update(draft => …)`. A change goes out to every viewer as the smallest
-  partial updates, and a list that changes length is sent whole.
+  partial updates, and a list that changes length is sent whole. The shared
+  model may not hold the key `view`.
 - **The view** is each viewer's own, under `/view`: which drawer is open, what
   it has typed, which task it looks at. `view` makes it when the viewer opens
-  the panel, from what `openPanel` handed it (`args`). The worker writes a
-  viewer's view only in answer to that viewer's own action, with the `view`
-  that the handler is handed. Opening a panel again with new `args` starts its
-  view again.
-- A required prop that is bound must find a value that it takes, even while
-  its overlay is closed: start the view with a drawer's title.
+  the panel, from what `openPanel` handed it (`args`). Opening a panel again
+  with new `args` starts its view again. A view is at most 32 KiB.
+- The worker writes a viewer's view whenever it likes: with the `view` that an
+  action's handler is handed (which keeps working once the handler is done),
+  with `panel.view(viewerId)` for one viewer (`panel.viewers()` lists them),
+  or with `panel.views(workspaceId)` for every viewer of a workspace. So the
+  worker can open a drawer in answer to an action, or close it when its task
+  is deleted.
+- **Keep drafts in paths that the worker does not write.** A write to a path
+  under `/view` replaces what the viewer had there, including what the person
+  typed. The viewer keeps its own value at every path that the worker does not
+  write, through any update and a dropped connection.
 
 ### Actions
 
-A handler is handed the action's `name`, its resolved `context`, the
-`viewer` (its id, and the invoker: the client and what it was granted), the
-`workspaceId`, the shared `model`, the viewer's `view`, and, for a numbered
-edit such as a moved card, `edit`. Returning applies the edit. `edit.refuse(
-'A sentence for the person.')` refuses it, and the viewer drops the edit and
-shows the sentence. (The viewer's side of numbered edits, which draws a move
-before the worker answers, is not built yet: today a move is drawn once the
-worker's data says so.) A handler that throws refuses it with "The extension
-could not do this." A viewer that may only look (a paired device without
-`extension:operate`) cannot act. A viewer's actions are handled one after
-another.
+Every action is numbered, and the worker answers every one: applied, or
+refused with a sentence that the viewer shows. A handler is handed the
+action's `name`, its resolved `context`, the `viewer` (its id, and the
+invoker: the client and what it was granted), the `workspaceId`, the shared
+`model`, the viewer's `view`, and `edit`, the answer. Returning applies the
+action. `edit.refuse('A sentence for the person.')` refuses it: a change that
+the viewer drew ahead, such as a moved card, goes back, and the sentence is
+shown.
+
+BuildDog refuses an action for you, with a sentence, when the viewer may only
+look (a paired device without `extension:operate`), when the panel has no
+handler for it ("This panel cannot do that."), and when the handler throws
+("The extension could not do this."). A viewer's actions are handled one
+after another.
+
+A board's move arrives as `context.$event`: `{ cardId, fromLaneId, toLaneId,
+index, beforeCardId }`. Place the card in front of the card whose key is
+`beforeCardId`, or at the end of the lane when it is null. `index` is where it
+was drawn, which differs from its place in the data when cards are hidden.
+The viewer draws the move at once and keeps it drawn until the worker
+answers.
 
 ### Testing
 
 `openSurface` from `@builddog/extension-sdk/testing` opens the panel in a
 headless viewer that runs BuildDog's own surface reader, as a client does, and
 draws its tree in the same test window as `mountPanel`: `find`, `press`,
-`type`, `choose`, `dismiss`, `confirm`, `valueOf` and `tree()`. Hand it the
+`move`, `type`, `choose`, `dismiss`, `confirm`, `valueOf` and `tree()`. A
+press that a test makes counts as a person's, so `openUrl`, `openChat` and
+`openFile` run from it, and the viewer records what they opened. Hand it the
 fake main host that the worker activated against, or the panel itself.
 
 ```ts
@@ -1005,9 +1067,11 @@ assert.ok(two.find({ type: 'ListItem', label: 'Water the plants' }))
 ```
 
 It reads the viewer's copy of the data (`read('/view/draft')`), what came down
-(`received`) and went up (`sent`), the refusals of its edits, and what the
-reader refused (`errors`). `hold()` and `release()` stand in for a slow
-connection. `check` opens each surface panel the same way, once for each
+(`received`) and went up (`sent`), the worker's refusals with their sentences
+(`refusals`), the actions that wait for an answer (`pendingEdits`), and what
+the reader refused (`errors`). `hold()` and `release()` stand in for a slow
+connection: a move is drawn while what the worker sent is held, and a refused
+one goes back on `release()`. `check` opens each surface panel the same way, once for each
 scenario in `<panel id>.check.ts` beside the worker, made with
 `defineSurfaceCheck`, on a worker activated afresh each time.
 

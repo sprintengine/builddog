@@ -295,13 +295,16 @@ export function activate(studio: MainHost) {
   answers the panel: `model(workspaceId)` reads and changes the shared model
   of a workspace from anywhere in the worker (a timer, an event, an MCP tool),
   `setLayout(layout)` sends a new layout to every viewer, `viewers()` lists
-  who has it open, and `settled()` resolves once every change has gone out.
+  who has it open, `view(viewerId)` and `views(workspaceId)` write one
+  viewer's own data or that of every viewer of a workspace, and `settled()`
+  resolves once every change has gone out.
 - The definition's `load(workspaceId)` reads a workspace's model when its
   first viewer opens the panel, `view(opening)` makes a viewer's own data
   from what `openPanel` handed it, and `actions` handles each named action.
 - A handler runs as the viewer who pressed: `viewer.invoker` is their client
-  and what it was granted. It may write that viewer's `view` while it runs,
-  and answer a numbered edit with `edit.refuse(sentence)`.
+  and what it was granted. It may write that viewer's `view`, now or later.
+  Every action is answered: returning applies it, and `edit.refuse(sentence)`
+  refuses it with a sentence that the viewer shows.
 - `openPanel` works the same for a surface panel: its `args` arrive in the
   viewer's view, and a panel that is already open starts its view again.
 

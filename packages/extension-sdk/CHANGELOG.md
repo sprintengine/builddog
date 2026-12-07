@@ -9,7 +9,11 @@
   typed builder for each component of the catalogue (or JSX for them,
   `jsxImportSource: "@builddog/extension-sdk/surfaces"`), and hands it to
   `studio.registerPanels`. Its data is a shared model for each workspace and a
-  view for each viewer; a press is a named action that the worker handles.
+  view for each viewer; a press is a named action that the worker handles
+  and answers, applied or refused with a sentence. The worker may write a
+  viewer's view at any time (`panel.view`, `panel.views`).
+- The catalogue's functions gain `equals` and `includes`, which compare
+  values on the client and change nothing.
 - `openSurface` in `@builddog/extension-sdk/testing` opens one in a headless
   viewer that runs BuildDog's own surface reader, bundled in the package. The
   test window that `mountPanel` drew in is shared, as `PanelControls`.
