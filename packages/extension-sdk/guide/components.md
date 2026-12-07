@@ -1004,7 +1004,8 @@ viewer say so in a sentence when they see it.
   viewer sees. `load` reads it when the first viewer of a workspace opens the
   panel. `panel.model(workspaceId)` reads it and changes it at any time:
   `read(path)`, `write(path, value)`, `remove(path)`, `replace(model)` and
-  `update(draft => …)`. A panel with a `load` refuses a write until the model
+  `update(draft => …)`. Each write measures the whole model once, so make many
+  changes in one `update`. A panel with a `load` refuses a write until the model
   has loaded, so a worker that writes outside an action, from a timer or an
   event, first awaits `ready()`, which loads it once. A handler's model is
   always loaded. A change goes out to every viewer as the smallest
