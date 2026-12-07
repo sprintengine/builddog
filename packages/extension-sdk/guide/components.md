@@ -750,14 +750,20 @@ schedule editor, never a calendar of the panel's making.
 
 ```tsx
 const startAt = atom<number | null>(null)
+// The start of today, read once as the panel loads.
+const today = new Date().setHours(0, 0, 0, 0)
 
 <DateTimeInput
   label="Start at"
   value={read(startAt)}
-  min={Date.now()}
+  min={today}
   onChange={(at) => set(startAt, at)}
 />
 ```
+
+Give `min` and `max` values that stay put between renders. A bound read from
+`Date.now()` during a render moves on every render, so the earliest moment that
+the person can choose moves under them while they type.
 
 The value is an instant: milliseconds since 1970 UTC, the number that
 `Date.now()` returns and that `RelativeTime`'s `at` takes, or null for none. An
@@ -768,17 +774,26 @@ run on another machine or in another zone, and a schedule, a deadline or a
 zone of the person's machine, which is the clock that the person reads.
 
 The fields set a day and a minute, so a moment that the person makes is on a
-whole minute. With no value the day field is empty, and choosing a day uses the
-time of day that the time field shows. Clearing the day sends null. `min` and
-`max` are instants too: the date field offers only the days between them, and a
-moment outside them is brought to the nearer end. The time field reads what was
-typed ("9", "9:30", "9pm", "21:00") when Enter is pressed or focus leaves it, as
-in the schedule editor.
+whole minute. Nothing is sent while the person types. The day field sends its
+day when Enter is pressed or focus leaves it, and an empty or half-typed day is
+ignored, so the field shows the moment again. The time field reads what was
+typed ("9", "9:30", "9pm", "21:00") in the same way, as in the schedule editor.
+With no value the day field is empty, and choosing a day uses the time of day
+that the time field shows. The clear button beside the fields sends null, and
+it is the only way to clear the moment.
+
+`min` and `max` are instants too. The date field offers only the days between
+them, and a moment outside them is brought to the nearer end when it is sent.
+Because the fields reach only whole minutes, a `min` that is not on a whole
+minute is rounded up to the next one and a `max` is rounded down. After each
+send the fields show the moment that was kept, even when bringing it inside the
+bounds left it as it was and nothing went out.
 
 The testing kit sets one as the person does: `await view.setDateTime({ label:
 'Start at' }, at)`. It refuses a moment that is not on a whole minute in the
 zone that the test runs in, brings one outside `min` and `max` to the nearer
-end, and takes null to clear it. `valueOf` answers the moment, or null.
+end (rounded inward to the whole minute), and takes null to clear it.
+`valueOf` answers the moment, or null.
 
 ## Choosing an agent
 

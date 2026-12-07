@@ -636,3 +636,22 @@ test('a DateTimeInput: a moment on a whole minute is set as the person sets it, 
   await assert.rejects(view.setDateTime({ label: 'Start at' }, at(11, 9) + 1500), /whole minute/)
   await view.unmount()
 })
+
+test('a DateTimeInput: bounds that are not on a whole minute are rounded inward, min up and max down', async () => {
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime()
+  const start = atom<number | null>(at(10, 9))
+  const Panel = () =>
+    jsx('DateTimeInput', {
+      label: 'Start at',
+      value: read(start),
+      min: at(9, 12) + 20_000,
+      max: at(31, 18) + 40_000,
+      onChange: (next: number | null) => set(start, next),
+    })
+  const view = await mountPanel({ default: Panel })
+  await view.setDateTime({ label: 'Start at' }, at(1, 9))
+  assert.equal(read(start), at(9, 12, 1))
+  await view.setDateTime({ label: 'Start at' }, new Date(2027, 0, 5, 9).getTime())
+  assert.equal(read(start), at(31, 18))
+  await view.unmount()
+})

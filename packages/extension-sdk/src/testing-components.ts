@@ -843,10 +843,14 @@ export async function mountPanel(
           if (date.getSeconds() !== 0 || date.getMilliseconds() !== 0)
             throw new Error("BuildDog's fields set a day and a minute: this moment is not on a whole minute.")
         }
+        // The moment is brought inside min and max, rounded inward to the whole
+        // minute, since the fields can reach only whole minutes.
         const { min, max } = located.node.props
+        const low = typeof min === 'number' ? Math.ceil(min / 60_000) * 60_000 : undefined
+        const high = typeof max === 'number' ? Math.floor(max / 60_000) * 60_000 : undefined
         let next = at
-        if (next !== null && typeof min === 'number' && next < min) next = min
-        if (next !== null && typeof max === 'number' && next > max) next = max
+        if (next !== null && low !== undefined && next < low) next = low
+        if (next !== null && high !== undefined && next > high) next = high
         if (controlState(located.node, located.path)?.local === next) return
         change(located, next, [next])
       }),

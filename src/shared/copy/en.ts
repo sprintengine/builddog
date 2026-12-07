@@ -735,6 +735,7 @@ export const en = {
       componentsDateTime: {
         day: (label: unknown) => `${label}, day`,
         time: (label: unknown) => `${label}, time`,
+        clear: (label: unknown) => `Clear ${label}`,
       },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {

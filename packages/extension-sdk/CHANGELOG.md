@@ -192,7 +192,9 @@
 - `DateTimeInput` takes a moment with the schedule editor's day and time
   fields. The value is an instant in milliseconds since 1970 UTC, or null,
   shown in the zone of the person's machine, and the fields set a day and a
-  minute. A moment outside `min` and `max` is brought to the nearer end.
+  minute. The day is sent on Enter or blur, never per keystroke, and a clear
+  button sends null. A moment outside `min` and `max` is brought to the nearer
+  end when it is sent, with the bounds rounded inward to the whole minute.
 - The tree check refuses a Menu with two buttons, a Menu with no button
   anywhere but directly in a card or a row, a card with two context menus,
   and a Dialog or Drawer inside a pressable row or a card.
