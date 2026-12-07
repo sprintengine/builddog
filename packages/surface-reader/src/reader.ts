@@ -180,8 +180,8 @@ type PendingEdit = {
 /** At most this many edits wait for the worker; a change past it is sent without being drawn ahead. */
 const MAX_PENDING_EDITS = 64
 
-/** The most messages that one envelope from the worker may carry. */
-const MAX_ENVELOPE_MESSAGES = 256
+/** The most messages that one envelope from the worker may carry. The worker's panel keeps to it. */
+export const SURFACE_ENVELOPE_MAX_MESSAGES = 256
 
 /** What a write of the worker's replaced, so that a refused envelope can be taken back. */
 type Undo = { path: string; value: unknown }
@@ -1216,10 +1216,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             'A message for a surface names its surface, its revision and the last action that the worker answered.',
         }
       const messages = envelope.messages
-      if (messages !== undefined && (!Array.isArray(messages) || messages.length > MAX_ENVELOPE_MESSAGES))
+      if (messages !== undefined && (!Array.isArray(messages) || messages.length > SURFACE_ENVELOPE_MAX_MESSAGES))
         return {
           ok: false,
-          error: `An envelope carries its messages in a list of at most ${MAX_ENVELOPE_MESSAGES}.`,
+          error: `An envelope carries its messages in a list of at most ${SURFACE_ENVELOPE_MAX_MESSAGES}.`,
         }
       const list: readonly unknown[] = messages ?? []
       const opening: unknown = list[0]

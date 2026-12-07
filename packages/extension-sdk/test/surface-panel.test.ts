@@ -24,7 +24,7 @@ import {
 } from '../src/surfaces/index.js'
 import * as authoring from '../src/surfaces/index.js'
 import { deepFreeze, diffModel } from '../src/surfaces/model.js'
-import { SURFACE_MESSAGE_LIMITS } from '../../surface-reader/src/index.js'
+import { SURFACE_ENVELOPE_MAX_MESSAGES, SURFACE_MESSAGE_LIMITS } from '../../surface-reader/src/index.js'
 import { measureSurfaceValue } from '../src/surfaces/measure.js'
 import * as jsonValue from '../src/json-value.js'
 
@@ -777,6 +777,10 @@ test('the authoring entry leaves out what only the panel itself uses', () => {
   // @ts-expect-error SurfacePatch is the worker's own.
   type Patch = authoring.SurfacePatch
   assert.equal(undefined as Patch | undefined, undefined)
+})
+
+test("the panel keeps to the reader's cap on the messages of one envelope", () => {
+  assert.equal(SURFACE_PANEL_LIMITS.maxMessages, SURFACE_ENVELOPE_MAX_MESSAGES)
 })
 
 test('each action is checked against the invoker that it came with, which its handler is handed', async () => {
