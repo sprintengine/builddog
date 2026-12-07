@@ -90,6 +90,9 @@ export async function buildStudioServer({ outfile = DEFAULT_SERVER_OUTFILE, sour
     define: { __STUDIO_SERVER_BUILD__: JSON.stringify(buildIdentity()), __STUDIO_SERVER_SELF_CONTAINED__: 'false' },
   })
   await buildWorkerEntry(join(dirname(outfile), 'extension-worker.cjs'), sourcemap)
+  // The bundle lends a worker the checkout's SDK (worker-process.ts
+  // `resolveExtensionSdkRoot`), which a clean install has not built.
+  ensureExtensionSdk()
   return outfile
 }
 
@@ -133,25 +136,31 @@ export async function buildWslServerTree({ outDir = DEFAULT_WSL_SERVER_DIR } = {
     cpSync(join(ROOT, 'resources', name), join(outDir, 'resources', name), { recursive: true })
   }
   // The extension SDK a worker imports when it does not carry it
-  // (worker-process.ts `resolveExtensionSdkRoot`). A tree without it would
-  // start and fail every such worker, so it is never left out: built here
-  // when this checkout has not built it, and the build stops if it cannot be.
+  // (worker-process.ts `resolveExtensionSdkRoot`), copied into the tree.
+  const sdk = ensureExtensionSdk()
+  const runtime = join(outDir, 'resources', 'extension-sdk-runtime')
+  cpSync(join(sdk, 'dist'), join(runtime, 'dist'), { recursive: true })
+  cpSync(join(sdk, 'package.json'), join(runtime, 'package.json'))
+  return outDir
+}
+
+/**
+ * The extension SDK that a server lends a worker which does not carry it.
+ * A server without it would start and fail every such worker, so it is never
+ * left out: built here when this checkout has not built it, and the build
+ * stops if it cannot be. Resolves to the package's folder.
+ */
+function ensureExtensionSdk() {
   const sdk = join(ROOT, 'packages', 'extension-sdk')
   if (!existsSync(join(sdk, 'dist', 'index.js')))
     execFileSync(
       process.execPath,
       [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', join(sdk, 'tsconfig.json')],
-      {
-        cwd: ROOT,
-        stdio: 'inherit',
-      },
+      { cwd: ROOT, stdio: 'inherit' },
     )
   if (!existsSync(join(sdk, 'dist', 'index.js')))
-    throw new Error('packages/extension-sdk/dist could not be built, so the server tree would ship no SDK for workers.')
-  const runtime = join(outDir, 'resources', 'extension-sdk-runtime')
-  cpSync(join(sdk, 'dist'), join(runtime, 'dist'), { recursive: true })
-  cpSync(join(sdk, 'package.json'), join(runtime, 'package.json'))
-  return outDir
+    throw new Error('packages/extension-sdk/dist could not be built, so the server would lend workers no SDK.')
+  return sdk
 }
 
 /** The worker entry: one file, Node's own modules only. */

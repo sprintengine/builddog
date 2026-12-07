@@ -275,7 +275,13 @@ test('a standalone server installs, approves and runs an extension of its own, w
     await eventually(async () => (await session.toolNames()).includes(NOTE_TOOL.name), 'the tool is listed')
     const called = await session.call('tools/call', { name: NOTE_TOOL.name, arguments: { text: 'kept here' } })
     assert.notEqual(called.result?.isError, true, JSON.stringify(called))
-    const ran = JSON.parse(called.result.content[0].text) as { file: string; machine: string; pid: number }
+    const ran = JSON.parse(called.result.content[0].text) as {
+      file: string
+      machine: string
+      pid: number
+      sdk: boolean
+    }
+    assert.equal(ran.sdk, true, 'the worker loaded the SDK that the server lends it')
     assert.ok(ran.file.startsWith(join(dataDir, '')), `${ran.file} is in the server's data directory`)
     assert.equal(readFileSync(ran.file, 'utf8'), 'kept here')
     assert.equal(ran.machine, hostname())

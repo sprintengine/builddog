@@ -88,10 +88,12 @@ export function noteTool(id: string) {
 // The worker counts its starts in its own storage, so that a suite can tell
 // whether it ever ran. Its tool writes the note into that storage and answers
 // with where the note is, the machine that it ran on and its process, so that
-// a suite can see that all three are the server's.
+// a suite can see that all three are the server's. It imports the SDK, which
+// it does not carry, as most extensions do: the server lends it its own copy.
 const notesWorker = (id: string) => `const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs')
 const { hostname } = require('node:os')
 const { join } = require('node:path')
+const { isExtensionPermission } = require('@builddog/extension-sdk')
 exports.activate = (studio) => {
   const dir = studio.getModuleDataDir()
   mkdirSync(dir, { recursive: true })
@@ -103,7 +105,8 @@ exports.activate = (studio) => {
     handler: async (args) => {
       const file = join(dir, 'note.txt')
       writeFileSync(file, String(args.text))
-      return { content: [{ type: 'text', text: JSON.stringify({ file, machine: hostname(), pid: process.pid }) }] }
+      const sdk = isExtensionPermission('storage:own')
+      return { content: [{ type: 'text', text: JSON.stringify({ file, machine: hostname(), pid: process.pid, sdk }) }] }
     },
   }])
 }
