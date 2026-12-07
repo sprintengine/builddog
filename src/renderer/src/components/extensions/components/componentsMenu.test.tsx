@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+// A components panel's Menu: the app's menu opened from the panel's button, or
+// a card's context menu reached through the card, with focus handed back once.
+
+import { act } from 'react'
+import { afterEach, expect, test, vi } from 'vitest'
+
+import { cb, click, draw, key, n, settle, type Drawn } from './componentsTestKit'
+
+let drawn: Drawn | null = null
+afterEach(() => {
+  vi.restoreAllMocks()
+  drawn?.unmount()
+  drawn = null
+})
+
+const items = [
+  n('MenuItem', { label: 'Rename', icon: 'edit', onSelect: cb('rename') }),
+  n('MenuItem', { label: 'Archive', disabled: true, onSelect: cb('archive') }),
+  n('MenuItem', { label: 'Delete', tone: 'danger', onSelect: cb('delete') }),
+]
+
+const menuItems = () => Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+const itemNamed = (name: string) => menuItems().find((item) => item.textContent === name)!
+
+test('the button opens the app’s menu, and an item chosen closes it and gives focus back to the button', async () => {
+  drawn = draw(n('Menu', { label: 'Task actions' }, [n('Button', { variant: 'ghost' }, ['More']), ...items]))
+  const button = drawn.host.querySelector('button')!
+  expect(button.getAttribute('aria-haspopup')).toBe('menu')
+  expect(button.disabled).toBe(false)
+  click(button)
+  await settle()
+  const menu = document.body.querySelector('[role="menu"]')!
+  expect(menu.getAttribute('aria-label')).toBe('Task actions')
+  expect(menuItems().map((item) => item.textContent)).toEqual(['Rename', 'Archive', 'Delete'])
+  expect(itemNamed('Archive').disabled).toBe(true)
+  expect(itemNamed('Delete').className).toContain('--tone-error')
+  click(itemNamed('Rename'))
+  await settle()
+  expect(drawn.sent).toEqual([{ callback: 'rename', args: [] }])
+  expect(document.body.querySelector('[role="menu"]')).toBeNull()
+  expect(document.activeElement).toBe(button)
+})
+
+test('an item chosen the moment its menu opens grants no gesture; one that has stood still does', async () => {
+  let now = 1000
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const tree = n('Menu', { label: 'Links' }, [
+    n('IconButton', { icon: 'more', label: 'More' }),
+    n('MenuItem', { label: 'Open in browser', onSelect: cb('open') }),
+  ])
+  drawn = draw(tree)
+  const button = drawn.host.querySelector('button')!
+  click(button)
+  await settle()
+  click(itemNamed('Open in browser'))
+  await settle()
+  expect(drawn.grants).toBe(0)
+  click(button)
+  await settle()
+  now += 600
+  click(itemNamed('Open in browser'))
+  await settle()
+  expect(drawn.grants).toBe(1)
+  expect(drawn.sent.map((each) => each.callback)).toEqual(['open', 'open'])
+})
+
+test('a card’s context menu opens from the card, by a right-click or Shift+F10, and is no mark of its own', async () => {
+  const card = n('BoardCard', { id: 'a', title: 'Write the tests', onPress: cb('press') }, [
+    n('Text', {}, ['opus']),
+    n('Menu', { label: 'Actions for this task' }, items),
+  ])
+  drawn = draw(n('Board', { label: 'Sprint' }, [n('Lane', { id: 'todo', title: 'To do' }, [card])]))
+  const element = drawn.host.querySelector<HTMLElement>('[data-board-card="a"]')!
+  // The footer shows the text alone: nothing of the menu is drawn in the card.
+  expect(element.querySelectorAll('button')).toHaveLength(0)
+  act(() => {
+    element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 20 }))
+  })
+  expect(document.body.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Actions for this task')
+  key(document.body.querySelector('[role="menu"]')!, 'Escape')
+  expect(document.body.querySelector('[role="menu"]')).toBeNull()
+  element.focus()
+  key(element, 'F10', { shiftKey: true })
+  expect(document.body.querySelector('[role="menu"]')).not.toBeNull()
+  // Focus went into the menu; choosing an item hands it back to the card, once.
+  itemNamed('Delete').focus()
+  click(itemNamed('Delete'))
+  await settle()
+  expect(drawn.sent).toEqual([{ callback: 'delete', args: [] }])
+  expect(document.activeElement).toBe(element)
+})
+
+test('a list row with a context menu takes focus so the keyboard can open it', () => {
+  drawn = draw(
+    n('List', {}, [n('ListItem', { title: 'Nightly build' }, [n('Menu', { label: 'Build actions' }, items)])]),
+  )
+  const row = drawn.host.querySelector<HTMLElement>('[aria-haspopup="menu"]')!
+  expect(row.tabIndex).toBe(0)
+  key(row, 'ContextMenu')
+  expect(document.body.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Build actions')
+})
+
+test('while the view is inert neither a button nor a card opens its menu', () => {
+  drawn = draw(n('Menu', { label: 'Task actions' }, [n('Button', {}, ['More']), ...items]), { inert: true })
+  const button = drawn.host.querySelector('button')!
+  expect(button.disabled).toBe(true)
+  click(button)
+  expect(document.body.querySelector('[role="menu"]')).toBeNull()
+})

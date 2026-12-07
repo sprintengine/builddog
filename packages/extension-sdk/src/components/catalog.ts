@@ -321,9 +321,10 @@ const boxLength = opt(anyOf(num({ min: 0, max: 4096 }), str({ max: 4, pattern: /
 /**
  * What a component holds: `inline` is text plus Text, Link, Code, Badge,
  * RelativeTime, Icon and AgentIcon; `items` and `tabs` hold only ListItem and
- * Tab; `lanes` holds only Lane, and `lane` only BoardCard and LaneFoot.
+ * Tab; `lanes` holds only Lane, and `lane` only BoardCard and LaneFoot; `menu`
+ * holds MenuItem and the one Button or IconButton that opens it.
  */
-export type ComponentChildPolicy = 'none' | 'text' | 'inline' | 'items' | 'tabs' | 'lanes' | 'lane' | 'any'
+export type ComponentChildPolicy = 'none' | 'text' | 'inline' | 'items' | 'tabs' | 'lanes' | 'lane' | 'menu' | 'any'
 
 /** A board's card ids and lane ids: short, and safe to name in a move. */
 const boardId = str({ min: 1, max: 128, pattern: /^[A-Za-z0-9_.:@/#-]+$/u })
@@ -744,6 +745,20 @@ export const COMPONENT_CATALOG = {
     'none',
     6,
   ),
+  // A menu of actions. It opens from its one Button or IconButton, or, with
+  // none, it is the context menu of the BoardCard or ListItem that holds it.
+  Menu: entry({ label: req(requiredLabel) }, 'menu', 6),
+  MenuItem: entry(
+    {
+      label: req(requiredLabel),
+      icon: opt(icon),
+      tone: opt(oneOf(['neutral', 'danger'])),
+      disabled: flag,
+      onSelect: callback,
+    },
+    'none',
+    6,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -798,7 +813,14 @@ export const COMPONENT_SLOT_CHILDREN = {
   tabs: ['Tab'],
   lanes: ['Lane'],
   lane: ['BoardCard', 'LaneFoot'],
+  menu: ['MenuItem'],
 } as const satisfies Partial<Record<ComponentChildPolicy, readonly ComponentName[]>>
+
+/** What opens a Menu: its one Button or IconButton, the only other thing it holds. */
+export const COMPONENT_MENU_TRIGGERS: ReadonlySet<string> = new Set<ComponentName>(['Button', 'IconButton'])
+
+/** What a Menu with no trigger is the context menu of: it must be one of their direct children. */
+export const COMPONENT_CONTEXT_MENU_HOSTS: ReadonlySet<string> = new Set<ComponentName>(['BoardCard', 'ListItem'])
 
 /** The one parent each slot child lives in. */
 export const COMPONENT_SLOT_PARENT = {
@@ -807,6 +829,7 @@ export const COMPONENT_SLOT_PARENT = {
   Lane: 'Board',
   BoardCard: 'Lane',
   LaneFoot: 'Lane',
+  MenuItem: 'Menu',
 } as const satisfies Partial<Record<ComponentName, ComponentName>>
 
 /** What a Board's `onMove` is handed: a card moved by a drag or by the keyboard. */

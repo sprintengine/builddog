@@ -154,6 +154,8 @@ export const Icon = tag<T.IconProps>('Icon')
 export const StackedProgress = tag<T.StackedProgressProps>('StackedProgress')
 // Catalogue 6.
 export const AgentPicker = tag<T.AgentPickerProps>('AgentPicker')
+export const Menu = tag<T.MenuProps>('Menu')
+export const MenuItem = tag<T.MenuItemProps>('MenuItem')
 
 /** The JSX namespace TypeScript checks a panel's JSX with (`jsxImportSource`). */
 export declare namespace JSX {

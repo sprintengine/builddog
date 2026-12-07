@@ -288,7 +288,8 @@ export type LaneFootProps = Children
  * Lives only in a Lane. Its children are its footer: one row that never wraps,
  * text plus Text, Code, Badge, RelativeTime, Icon and AgentIcon and no control.
  * The first Text (or the first plain text) takes the room that is left and
- * truncates, so whatever follows it sits at the end of the row.
+ * truncates, so whatever follows it sits at the end of the row. It may also
+ * hold one Menu with no button, its context menu, which is not drawn in it.
  */
 export type BoardCardProps = Children & {
   id: string
@@ -342,4 +343,24 @@ export type AgentPickerProps = {
   effort?: string
   disabled?: boolean
   onChange?: (choice: AgentChoice) => void
+}
+/**
+ * A menu of actions, drawn with BuildDog's own menu. It holds MenuItems and at
+ * most one Button or IconButton, which opens it: that button's `onPress` is not
+ * called. A Menu with no button is the context menu of the BoardCard or
+ * ListItem that holds it directly, opened by a right-click, Shift+F10 or the
+ * context menu key, and the card stays one control.
+ */
+export type MenuProps = Children & {
+  /** The menu's accessible name ("Actions for this task"). */
+  label: string
+}
+/** One action in a Menu. `tone="danger"` marks a destructive one. */
+export type MenuItemProps = {
+  label: string
+  icon?: IconName
+  tone?: 'neutral' | 'danger'
+  /** Shown, and skipped by the keyboard. An item with no `onSelect` is disabled too. */
+  disabled?: boolean
+  onSelect?: () => void | Promise<void>
 }

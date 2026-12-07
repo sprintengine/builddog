@@ -280,6 +280,7 @@ Code and Codex, both installed). It resolves once the panel has drawn. One panel
 | `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link, ListItem or BoardCard; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
 | `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
+| `choose(menu, item)` | A Menu's item, by its label: the target is the Menu, its button, or the BoardCard or ListItem whose context menu it is (see Menus) |
 | `pick(picker, { cli, model?, effort? })` | An AgentPicker, chosen as the person chooses in BuildDog's picker (see Choosing an agent) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
 | `valueOf(target)`, `rowsOf(table)`, `expandedOf(tree)`, `tree()` | What BuildDog shows: a control's value by the edit protocol, a Table's rows in the order drawn, a Tree's open items, the whole tree with handlers as `'[handler]'` |
@@ -435,11 +436,13 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `Board` | 5 | Lane only | `label: string` · `onMove?: (move: BoardMove) => void` |
 | `Lane` | 5 | BoardCard and LaneFoot only | `id: string` · `title: string` · `count?: number` · `icon?: IconName` · `emptyText?: string` · `acceptsDrop?: boolean` |
 | `LaneFoot` | 5 | any component | none |
-| `BoardCard` | 5 | text, Text, Code, Badge, RelativeTime, Icon, AgentIcon | `id: string` · `title: string` · `description?: string` · `selected?: boolean` · `draggable?: boolean` · `onPress?: () => void \| Promise<void>` |
+| `BoardCard` | 5 | text, Text, Code, Badge, RelativeTime, Icon, AgentIcon, and from catalogue 6 one Menu | `id: string` · `title: string` · `description?: string` · `selected?: boolean` · `draggable?: boolean` · `onPress?: () => void \| Promise<void>` |
 | `AgentIcon` | 5 | nothing | `cli: string` · `model?: string` |
 | `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
 | `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 | `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
+| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
+| `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -462,7 +465,8 @@ More of the shapes, as BuildDog checks them:
   most 8 MiB.
 - A `ListItem` with `onPress` is one press target: it cannot hold another
   control.
-- `Tabs` holds only `Tab`, and `List` only `ListItem`; each lives only there.
+- `Tabs` holds only `Tab`, `List` only `ListItem`, and `Menu` only
+  `MenuItem` and its one button; each item lives only there.
   So do a board's parts: `Board` holds only `Lane`, a `Lane` holds only
   `BoardCard` and `LaneFoot`, and each lives only there.
 
@@ -613,6 +617,43 @@ when it has an `onPress`.
 `StackedProgress` is the board's progress: the share of work that is `done`,
 `inReview`, `inProgress` and `remaining`, in one bar. Its `label` names it, and
 a screen reader hears the counts.
+
+## Menus
+
+A `Menu` is BuildDog's own menu. It opens from the one `Button` or
+`IconButton` that it holds, and it lists its `MenuItem`s under it.
+
+```tsx
+<Menu label="Actions for this task">
+  <IconButton icon="more" label="More" />
+  <MenuItem label="Rename" icon="edit" onSelect={rename} />
+  <MenuItem label="Delete" icon="delete" tone="danger" onSelect={remove} />
+</Menu>
+```
+
+The button opens the menu, so its own `onPress` is never called and is dropped
+with a warning. The button is drawn as it would be anywhere else. It is
+disabled when the menu holds no items. An item with `tone="danger"` is drawn in
+the destructive ink. A disabled item is shown and skipped by the keyboard, and
+an item with no `onSelect` is disabled too. Choosing an item closes the menu and
+gives focus back to the button. A press on an item grants a gesture when the
+item has stood still, as a press on a button does, and an item is drawn only
+while its menu is open, so it stands still from the moment that the menu opens.
+
+A `Menu` with no button is a context menu. It must be a direct child of a
+`BoardCard` or a `ListItem`, and each holds one at most. The person opens it
+with a right-click on the card, or with Shift+F10 or the context menu key while
+the card has focus, so a card or row with a context menu takes focus even when
+it has no `onPress`. The menu is reached through the card, not drawn inside it,
+so the card stays one control. A disabled `ListItem` does not open its menu.
+
+The testing kit chooses as the person does: `await view.choose({ label: 'More'
+}, 'Delete')`, or `view.choose({ label: 'Write the tests' }, 'Delete')` for a
+card's context menu. A menu's items are not drawn until it opens, so `find`
+does not reach them. `choose` refuses a disabled item, an item with no
+`onSelect`, a disabled button, and a label that the menu does not hold, and it
+names the items that the menu does hold. A `press` on a menu's button is
+refused, because the button opens the menu.
 
 ## Choosing an agent
 

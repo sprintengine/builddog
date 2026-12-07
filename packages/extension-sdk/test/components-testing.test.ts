@@ -490,3 +490,45 @@ test('an AgentPicker: a choice is picked from what BuildDog lists here, and the 
   await assert.rejects(shown.pick({ label: 'Agent' }, { cli: 'claude-code' }), /takes none/)
   await shown.unmount()
 })
+
+test('a Menu: an item is chosen from its button or from a card’s context menu, and the kit refuses what BuildDog would not offer', async () => {
+  const chosen: string[] = []
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Menu', {
+          label: 'Actions',
+          children: [
+            jsx('Button', { children: 'More' }),
+            jsx('MenuItem', { label: 'Rename', onSelect: () => chosen.push('rename') }),
+            jsx('MenuItem', { label: 'Archive', disabled: true, onSelect: () => chosen.push('archive') }),
+            jsx('MenuItem', { label: 'Share' }),
+          ],
+        }),
+        jsx('List', {
+          children: jsx('ListItem', {
+            title: 'Nightly',
+            onPress: () => chosen.push('open'),
+            children: jsx('Menu', {
+              label: 'Build actions',
+              children: jsx('MenuItem', { label: 'Delete', tone: 'danger', onSelect: () => chosen.push('delete') }),
+            }),
+          }),
+        }),
+      ],
+    })
+  const view = await mountPanel({ default: Panel })
+  // A menu's items are not drawn until it opens.
+  assert.equal(view.find({ role: 'menuitem', label: 'Rename' }), null)
+  await view.choose({ role: 'button', text: 'More' }, 'Rename')
+  await view.choose({ label: 'Nightly' }, /delete/i)
+  assert.deepEqual(chosen, ['rename', 'delete'])
+  await assert.rejects(view.choose({ label: 'Actions' }, 'Archive'), /is disabled/)
+  await assert.rejects(view.choose({ label: 'Actions' }, 'Share'), /no onSelect/)
+  await assert.rejects(
+    view.choose({ label: 'Actions' }, 'Print'),
+    /no item Print; it holds "Rename", "Archive", "Share"/,
+  )
+  await assert.rejects(view.press({ role: 'button', text: 'More' }), /opens a menu/)
+  await view.unmount()
+})

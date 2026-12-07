@@ -23,11 +23,13 @@ import { Select } from '../../ui/Select'
 import { Slider } from '../../ui/Slider'
 import { Switch } from '../../ui/Switch'
 import { toolbarItemProps, useInToolbarBand } from '../../ui/Toolbar'
+import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { Tooltip } from '../../ui/Tooltip'
 import { componentGestureId, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
 import { useHostValue } from './componentValue'
 import { callbackOf, ColumnContext, editAckOf, isMac, useComponents, usePress } from './componentsContext'
+import { mergeRefs, MenuTriggerContext, useContextMenu, withoutContextMenu, type MenuTrigger } from './componentsMenu'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -44,6 +46,21 @@ function gestureIdOf(node: ComponentNode): string | null {
 }
 
 type ButtonProps = ComponentProps<typeof PrimaryButton>
+
+/**
+ * A button that opens a Menu: it looks as it would anywhere, and its press
+ * opens the menu. The stationary rule still measures it, by its own ref.
+ */
+function asMenuTrigger(trigger: MenuTrigger, ref: unknown): Record<string, unknown> {
+  return {
+    ref: mergeRefs(trigger.ref, ref as never),
+    onClick: trigger.onClick,
+    disabled: trigger.disabled,
+    'aria-haspopup': trigger['aria-haspopup'],
+    'aria-expanded': trigger['aria-expanded'],
+    'aria-controls': trigger['aria-controls'],
+  }
+}
 
 /**
  * The app's button for a variant and tone. No variant is the outline; `solid`
@@ -68,12 +85,15 @@ export function ButtonView({ node, path }: Props): JSX.Element {
   const ref = useGestureRef(gestureIdOf(node))
   const inBand = useInToolbarBand()
   const inColumn = useContext(ColumnContext)
+  const trigger = useContext(MenuTriggerContext)
   const { variant, tone, size, icon, disabled, tooltip } = node.props
   const control = drawButton(variant, tone, {
     ref: ref as never,
     size: BUTTON_SIZE[String(size)] ?? 'sm',
     disabled: disabled === true || !onPress,
     onClick: onPress,
+    ...(trigger ? asMenuTrigger(trigger, ref) : {}),
+    ...(trigger && disabled === true ? { disabled: true } : {}),
     ...(inColumn ? { className: 'self-start' } : {}),
     ...toolbarItemProps(inBand),
     ...(inBand ? { tabIndex: -1 } : {}),
@@ -94,6 +114,7 @@ export function IconButtonView({ node }: Props): JSX.Element {
   const onPress = usePress(node)
   const ref = useGestureRef(gestureIdOf(node))
   const inBand = useInToolbarBand()
+  const trigger = useContext(MenuTriggerContext)
   const label = String(node.props.label ?? '')
   const tooltip = typeof node.props.tooltip === 'string' && node.props.tooltip ? node.props.tooltip : label
   const { variant, tone } = node.props
@@ -102,6 +123,8 @@ export function IconButtonView({ node }: Props): JSX.Element {
     'aria-label': label,
     disabled: node.props.disabled === true || !onPress,
     onClick: onPress,
+    ...(trigger ? asMenuTrigger(trigger, ref) : {}),
+    ...(trigger && node.props.disabled === true ? { disabled: true } : {}),
     ...toolbarItemProps(inBand),
     ...(inBand ? { tabIndex: -1 } : {}),
   }
@@ -145,6 +168,10 @@ export function ListItemView({ node, path }: Props): JSX.Element {
   const onPress = usePress(node)
   const ref = useGestureRef(gestureIdOf(node))
   const { title, description, icon, current, disabled } = node.props
+  // A context menu is reached through the row, which stays one target: a
+  // right-click, Shift+F10 or the context menu key opens it.
+  const context = useContextMenu(node, disabled === true)
+  const shown = withoutContextMenu(node)
   const body = (
     <>
       {typeof icon === 'string' ? <ComponentIcon name={icon} /> : null}
@@ -155,28 +182,42 @@ export function ListItemView({ node, path }: Props): JSX.Element {
         {typeof description === 'string' ? (
           <span className="truncate text-meta text-[color:var(--text-muted)]">{description}</span>
         ) : null}
-        {node.children.length > 0 ? <span className="min-w-0">{view.renderChildren(node.children, path)}</span> : null}
+        {shown.length > 0 ? <span className="min-w-0">{view.renderChildren(node.children, path)}</span> : null}
       </span>
     </>
   )
   return (
     <li className="min-w-0">
       {onPress ? (
-        <RowButton ref={ref as never} selected={current === true} disabled={disabled === true} onClick={onPress}>
+        <RowButton
+          ref={ref as never}
+          selected={current === true}
+          disabled={disabled === true}
+          onClick={onPress}
+          {...(context.menu ? { 'aria-haspopup': 'menu' as const } : {})}
+          onContextMenu={context.onContextMenu}
+          onKeyDown={context.onKeyDown}
+        >
           {body}
         </RowButton>
       ) : (
         <div
           aria-current={current === true ? 'true' : undefined}
+          // A row with a context menu takes focus, so the keyboard can open it.
+          {...(context.menu ? { tabIndex: 0, 'aria-haspopup': 'menu' as const } : {})}
+          onContextMenu={context.onContextMenu}
+          onKeyDown={context.onKeyDown}
           className={[
             'flex w-full items-center gap-2 rounded-md px-2 py-1.5',
             current === true ? 'bg-[color:var(--bg-selected)]' : '',
             disabled === true ? 'opacity-45' : '',
+            context.menu ? FOCUS_RING_CLASS : '',
           ].join(' ')}
         >
           {body}
         </div>
       )}
+      {context.surface}
     </li>
   )
 }

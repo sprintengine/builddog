@@ -245,3 +245,39 @@ test('an AgentPicker takes a runtime id, a model and an effort, and holds no chi
   assert.equal(odd.warnings.length, 2)
   refused(node('AgentPicker', { label: 'Agent' }, ['text']), /AgentPicker/)
 })
+
+const onBoard = (card: unknown) => node('Board', { label: 'B' }, [node('Lane', { id: 'l', title: 'L' }, [card])])
+
+test('a Menu holds MenuItems and one button, or with none is the context menu of the card that holds it', () => {
+  const item = node('MenuItem', { label: 'Delete', tone: 'danger' })
+  const button = node('Button', {}, ['More'])
+  drawn(node('Menu', { label: 'Actions' }, [button, item]))
+  refused(
+    node('Menu', { label: 'Actions' }, [button, node('IconButton', { icon: 'more', label: 'More' }), item]),
+    /one Button or IconButton/,
+  )
+  refused(node('Menu', { label: 'Actions' }, [item]), /needs a Button or IconButton/)
+  refused(node('Menu', { label: 'Actions' }, [button, 'text']), /does not take text/)
+  refused(node('Menu', { label: 'Actions' }, [button, node('Text', {}, ['x'])]), /holds only MenuItem and one Button/)
+  refused(node('Stack', {}, [item]), /MenuItem must be a direct child of Menu/)
+  // A context menu: in a pressable card or row, and the card stays the one control.
+  const menu = node('Menu', { label: 'Actions' }, [item])
+  drawn(onBoard(node('BoardCard', { id: 'a', title: 'A', onPress: { $callback: 'p' } }, ['opus', menu])))
+  drawn(node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [menu])]))
+  refused(onBoard(node('BoardCard', { id: 'a', title: 'A' }, [menu, menu])), /one context menu/)
+  refused(
+    node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [node('Stack', {}, [menu])])]),
+    /needs a Button/,
+  )
+  // A button that opens a menu is still a second control inside a pressable card.
+  refused(
+    onBoard(node('BoardCard', { id: 'a', title: 'A' }, [node('Menu', { label: 'Actions' }, [button, item])])),
+    /cannot hold a Button/,
+  )
+  // The button opens the menu, so its own onPress is dropped, with a warning.
+  const result = drawn(
+    node('Menu', { label: 'Actions' }, [node('Button', { onPress: { $callback: 'x' } }, ['More']), item]),
+  )
+  assert.deepEqual(((result.tree as ComponentNode).children[0] as ComponentNode).props, {})
+  assert.match(result.warnings.join('\n'), /onPress is ignored/)
+})

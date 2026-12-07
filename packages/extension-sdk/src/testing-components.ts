@@ -129,6 +129,12 @@ export type MountedPanel = {
    * unless the card is already there: BuildDog sends nothing for that.
    */
   move(card: PanelTarget, to: { toLaneId?: string; index: number }): Promise<void>
+  /**
+   * Choose an item of a Menu, as the person does: open it from its button, or
+   * from the BoardCard or ListItem whose context menu it is, and pick the item
+   * by its label. The target is the Menu, its button, or the card.
+   */
+  choose(menu: PanelTarget, item: string | RegExp): Promise<void>
   /** Choose a runtime, a model and an effort in an AgentPicker, as the person does in BuildDog's picker. */
   pick(picker: PanelTarget, choice: { cli: string; model?: string; effort?: string }): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
@@ -219,6 +225,8 @@ const ROLES: Record<string, string> = {
   Icon: 'img',
   AgentIcon: 'img',
   AgentPicker: 'button',
+  Menu: 'menu',
+  MenuItem: 'menuitem',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -437,6 +445,9 @@ export async function mountPanel(
    * Collapsible's only while open.
    */
   function shownChildren(node: ComponentNode, path: string): ComponentChild[] {
+    // A menu's items are drawn only while it is open: `choose` reaches them.
+    if (node.type === 'Menu')
+      return node.children.filter((child) => typeof child !== 'object' || child.type !== 'MenuItem')
     if (node.type === 'Collapsible') return controlState(node, path)?.local === true ? node.children : []
     if (node.type !== 'Tabs') return node.children
     const value = controlState(node, path)?.local
@@ -602,6 +613,37 @@ export async function mountPanel(
     return { board: board.node, lanes, from: from.node }
   }
 
+  /** The node drawn at a path, or null. */
+  function nodeAt(path: string): ComponentNode | null {
+    return searchAll({}).find((item) => item.path === path)?.node ?? null
+  }
+
+  /** The Menu a target opens: the Menu itself, its button, or the card whose context menu it is. */
+  function menuFor(at: Located): ComponentNode {
+    if (at.node.type === 'Menu') return at.node
+    if (at.node.type === 'Button' || at.node.type === 'IconButton') {
+      const parent = nodeAt(at.path.slice(0, at.path.lastIndexOf('/')))
+      if (parent?.type === 'Menu') return parent
+      throw new Error(`This ${at.node.type} opens no menu.`)
+    }
+    if (at.node.type === 'BoardCard' || at.node.type === 'ListItem') {
+      if (at.node.props.disabled === true) throw new Error(`This ${at.node.type} is disabled.`)
+      const menu = at.node.children.find(
+        (child): child is ComponentNode =>
+          typeof child === 'object' &&
+          child.type === 'Menu' &&
+          !(child as ComponentNode).children.some(
+            (each) => typeof each === 'object' && (each.type === 'Button' || each.type === 'IconButton'),
+          ),
+      )
+      if (!menu) throw new Error(`This ${at.node.type} has no context menu.`)
+      return menu
+    }
+    throw new Error(
+      `choose takes a Menu, its Button or IconButton, a BoardCard or a ListItem; this is a ${at.node.type}.`,
+    )
+  }
+
   function need(at: Located, types: string[], act: string): void {
     if (!types.includes(at.node.type)) throw new Error(`${act} takes a ${types.join(', ')}; this is a ${at.node.type}.`)
     if (at.node.props.disabled === true) throw new Error(`This ${at.node.type} is disabled.`)
@@ -707,11 +749,36 @@ export async function mountPanel(
       act(() => {
         const at = resolve(target)
         need(at, ['Button', 'IconButton', 'Link', 'ListItem', 'BoardCard'], 'press')
+        if (nodeAt(at.path.slice(0, at.path.lastIndexOf('/')))?.type === 'Menu')
+          throw new Error(`This ${at.node.type} opens a menu: choose from it with choose(target, item).`)
         if (at.node.type !== 'BoardCard') studio.grantGesture()
         const callback = callbackOf(at.node, 'onPress')
         const href = at.node.props.href
         if (!callback && at.node.type === 'Link' && typeof href === 'string') studio.openedUrls.push(href)
         else if (!callback) throw new Error(`This ${at.node.type} has no onPress.`)
+        dispatch(callback, [])
+      }),
+    choose: (target, wanted) =>
+      act(() => {
+        const at = resolve(target)
+        const menu = menuFor(at)
+        const trigger = menu.children.find(
+          (child): child is ComponentNode =>
+            typeof child === 'object' && (child.type === 'Button' || child.type === 'IconButton'),
+        )
+        if (trigger?.props.disabled === true) throw new Error(`The ${trigger.type} that opens this menu is disabled.`)
+        const items = menu.children.filter(
+          (child): child is ComponentNode => typeof child === 'object' && child.type === 'MenuItem',
+        )
+        const item = items.find((each) => matchesText(String(each.props.label ?? ''), wanted))
+        if (!item) {
+          const labels = items.map((each) => JSON.stringify(each.props.label)).join(', ') || 'nothing'
+          throw new Error(`The menu "${String(menu.props.label)}" has no item ${String(wanted)}; it holds ${labels}.`)
+        }
+        if (item.props.disabled === true) throw new Error(`The item "${String(item.props.label)}" is disabled.`)
+        const callback = callbackOf(item, 'onSelect')
+        if (!callback) throw new Error(`The item "${String(item.props.label)}" has no onSelect, so it is disabled.`)
+        studio.grantGesture()
         dispatch(callback, [])
       }),
     move: (target, to) =>
