@@ -364,6 +364,27 @@ test('a second hold on a pull request whose first read is under way pays nothing
   assert.ok(record.follow(pr(2), 'ext.board').ok, 'the budget is still there')
 })
 
+test('a chat’s held pull request that leaves the table makes room among the ones no chat opened, under their cap', async () => {
+  const { record, answer, advance } = await setUp({ limits: { pullRequests: 1, unowned: 1 } })
+  answer({ openedAt: NOW - 60_000 })
+  const kept = await record.read(pr(9), 'ext.board')
+  assert.ok(kept.ok)
+  const first = 'https://github.com/acme/app/pull/1'
+  await record.noteOpened(CHAT, { url: first })
+  const hold = record.follow(first, 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  advance(1_000)
+  await record.noteOpened(CHAT, { url: 'https://github.com/acme/app/pull/2' })
+  await record.flush()
+  assert.ok(record.watchedUrls().includes(first), 'the hold still reads it')
+  // The unheld one was dropped to make room. It is not kept, and with the held
+  // one filling the cap, there is no room to read it again.
+  const gone = await record.read(pr(9))
+  assert.equal(!gone.ok && gone.code, 'limit_reached')
+  hold.release()
+})
+
 test('an extension’s reads of GitHub are held to a budget, and a reading kept answers past it', async () => {
   const { record, reads, advance } = await setUp()
   for (let n = 1; n <= EXTENSION_READS_PER_WINDOW; n += 1) assert.ok((await record.read(pr(n), 'ext.board')).ok)

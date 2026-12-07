@@ -631,7 +631,12 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     }
   }
 
-  /** A chat's pull request that only an extension's hold keeps now: no chat's, and out of the table. */
+  /**
+   * A chat's pull request that only an extension's hold keeps now: no chat's,
+   * and out of the table. `trim` passes only held ones here, since it drops the
+   * rest. It joins the pull requests that no chat opened under their cap, so
+   * the oldest of those that nothing holds makes room for it.
+   */
   function disown(entry: BranchPullRequest): void {
     untold.drop(entry.url)
     watches.delete(entry.url)
@@ -640,6 +645,22 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     put(unclaimed)
     unowned.add(entry.url)
     if (!isWatchable(unclaimed)) watch.disarm(entry.url)
+    keepUnownedUnderCap()
+  }
+
+  /**
+   * Drop the oldest pull requests that no chat opened and that nothing holds
+   * while there are more than the cap. Held ones stay, since the holds keep
+   * limits of their own.
+   */
+  function keepUnownedUnderCap(): void {
+    for (const url of [...unowned]) {
+      if (unowned.size <= maxUnowned) return
+      if (holds.has(url)) continue
+      const old = entries.get(url)
+      if (old) drop(old)
+      else unowned.delete(url)
+    }
   }
 
   /**
@@ -744,6 +765,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     holds.delete(url)
     const entry = entries.get(url)
     if (entry && !isWatchable(entry)) watch.disarm(url)
+    if (unowned.has(url)) keepUnownedUnderCap()
   }
 
   function releaseHolder(holder: string): void {
