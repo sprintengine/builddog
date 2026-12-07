@@ -441,10 +441,13 @@ viewer's own keys, which the worker never held, stay.
 
 Since a write wins at its path, and a viewer that subscribes again takes the
 keys that the worker holds for it, the template and the proof keep the draft
-out of the view that the panel makes. The worker writes it only to empty the
-box after an add, which is the one write that a form needs: clearing the path
-instead leaves the typed text in the box, because the control keeps its own
-value when its bound value goes away.
+out of the view that the panel makes. A value control whose bound path holds
+nothing shows empty in the reader's view (an Input or a Textarea empty, a
+Checkbox, a Switch or a Collapsible off, a DateTimeInput with no moment; a
+Slider and Tabs have no empty value and keep what they show). So the worker
+empties the box after an add with `view.remove('/view/draft')`, and holds
+nothing of the draft, so that a reconnect cannot wipe what a person is
+typing.
 
 ## 7. Revisions and numbered edits (built)
 

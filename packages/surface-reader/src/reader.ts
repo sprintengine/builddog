@@ -281,6 +281,25 @@ function isTrue(value: unknown): boolean {
 /** The values that an AgentPicker's choice is made of: the only props of it that a pick writes. */
 const AGENT_CHOICE: ReadonlySet<string> = new Set(['cli', 'model', 'effort'])
 
+/**
+ * What a value control shows when the path that its value is bound to holds
+ * nothing: it is empty, rather than keeping what was typed. So the worker
+ * clears a form by removing the path, and holds nothing of the draft. A
+ * Slider and Tabs have no empty value, and keep what they show.
+ */
+const EMPTY_VALUE: Readonly<Record<string, unknown>> = {
+  Input: '',
+  Textarea: '',
+  Switch: false,
+  Checkbox: false,
+  Collapsible: false,
+  Select: '',
+  RadioGroup: '',
+  Table: [],
+  Tree: '',
+  DateTimeInput: null,
+}
+
 /** The presses that the window may grant a gesture to: a press on a control that a person aims at and clicks. */
 const GESTURE_PRESSES: Readonly<Record<string, string>> = {
   Button: 'onPress',
@@ -968,6 +987,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           bound[prop] = value['@path']
         const resolved = resolve(ctx, value, what)
         if (resolved !== undefined) props[prop] = resolved
+        else if (control && prop === control.value && isBinding(value) && Object.hasOwn(EMPTY_VALUE, type))
+          props[prop] = EMPTY_VALUE[type]
       }
 
       // What the children are built inside: a board records its lanes, and a lane its cards.
