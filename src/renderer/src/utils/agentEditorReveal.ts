@@ -24,7 +24,23 @@ export type EditorLanding = {
   takeFocus: boolean
   /** Paint the short "just changed" highlight over the range. */
   highlight: boolean
+  /**
+   * When an editor may no longer take it (epoch ms). Absent, it waits for its
+   * file however long that takes, as an agent's reveal does. A landing that
+   * moves the keyboard and that no editor took by then is dropped, so it
+   * cannot move the caret much later, when the person happens to show the
+   * file's source.
+   */
+  until?: number
 }
+
+/**
+ * How long a surface's `tabs.focus` at a line waits for the file's editor.
+ * The tab is already open and is selected at once, so its editor takes the
+ * landing within a moment, unless the tab shows something other than the
+ * source (a Markdown preview), when the landing is not wanted later.
+ */
+export const SURFACE_LANDING_LIFETIME_MS = 3_000
 
 const landings = new Map<string, EditorLanding>()
 const landingListeners = new Set<() => void>()
@@ -38,13 +54,24 @@ export function queueEditorLanding(workspaceId: string, filePath: string, landin
 /** Take (and forget) the landing waiting for this file, if any. */
 export function takeEditorLanding(workspaceId: string, filePath: string): EditorLanding | null {
   const key = landingKey(workspaceId, filePath)
-  const landing = landings.get(key) ?? null
+  const landing = liveLanding(key)
   if (landing) landings.delete(key)
   return landing
 }
 
 export function peekEditorLanding(workspaceId: string, filePath: string): EditorLanding | null {
-  return landings.get(landingKey(workspaceId, filePath)) ?? null
+  return liveLanding(landingKey(workspaceId, filePath))
+}
+
+/** The landing waiting under `key`, forgetting one whose time ran out. */
+function liveLanding(key: string): EditorLanding | null {
+  const landing = landings.get(key)
+  if (!landing) return null
+  if (landing.until !== undefined && Date.now() > landing.until) {
+    landings.delete(key)
+    return null
+  }
+  return landing
 }
 
 /** Told whenever a landing is queued, so a mounted editor can take its own at once. */

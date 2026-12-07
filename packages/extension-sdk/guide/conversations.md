@@ -70,6 +70,9 @@ does not open a new one. Give `line`, and optionally `column`, both counted
 from 1, and its editor puts the caret there and takes the keyboard, as the
 person's own open of a search result does:
 `studio.host.call('tabs.focus', { workspaceId, kind: 'file', id: 'src/app.ts', line: 42 })`.
+The caret moves only if the file's editor shows within a few seconds. A tab
+that shows something else, such as a Markdown preview, comes forward as it
+is, and its caret stays put when the person switches it to the source later.
 A line or a column that is not a whole number from 1, a column without a line,
 or either one for a chat is refused with `invalid_params`.
 

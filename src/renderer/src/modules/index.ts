@@ -151,7 +151,7 @@ if (typeof window !== 'undefined') {
         appTheme,
         { createWorkspaceOpener },
         { listedAgentsOfChat },
-        { queueEditorLanding },
+        { queueEditorLanding, SURFACE_LANDING_LIFETIME_MS },
       ]) => {
         rendererHost.setModuleEnablementResolver((moduleId) =>
           selectModuleEnabled(useWorkspaceStore.getState().appSettings.modules, moduleId),
@@ -410,12 +410,15 @@ if (typeof window !== 'undefined') {
             selectFileTab: (layerId, absolutePath) => modelRegistry.focusFileTab(layerId, absolutePath),
             // A surface's open of a file at a line lands as the person's own
             // open of a search hit does: the caret goes there, and the
-            // keyboard follows it.
+            // keyboard follows it. Only for a moment, though: a tab that
+            // shows no editor now (a Markdown preview) must not move the
+            // caret when the person switches it to the source later.
             landFileAt: (layerId, absolutePath, at) =>
               queueEditorLanding(layerId, absolutePath, {
                 range: { startLine: at.line, ...(at.column === undefined ? {} : { startColumn: at.column }) },
                 takeFocus: true,
                 highlight: false,
+                until: Date.now() + SURFACE_LANDING_LIFETIME_MS,
               }),
           }),
         )
