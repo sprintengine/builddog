@@ -91,6 +91,20 @@ test('a card’s context menu opens from the card, by a right-click or Shift+F10
   expect(document.activeElement).toBe(element)
 })
 
+test('a context menu is bounded to the window and scrolls, as the button’s menu is', () => {
+  const many = Array.from({ length: 40 }, (_, index) =>
+    n('MenuItem', { label: `Move to lane ${index + 1}`, onSelect: cb(`move-${index}`) }),
+  )
+  drawn = draw(
+    n('List', {}, [n('ListItem', { title: 'Nightly build' }, [n('Menu', { label: 'Build actions' }, many)])]),
+  )
+  const row = drawn.host.querySelector<HTMLElement>('[data-components-row], [tabindex="0"]')!
+  key(row, 'ContextMenu')
+  const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!
+  expect(menu.style.maxHeight).toBe('calc(100vh - 12px)')
+  expect(menu.style.overflowY).toBe('auto')
+})
+
 test('a list row with a context menu takes focus so the keyboard can open it', () => {
   drawn = draw(
     n('List', {}, [n('ListItem', { title: 'Nightly build' }, [n('Menu', { label: 'Build actions' }, items)])]),
