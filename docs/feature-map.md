@@ -476,8 +476,13 @@ document it writes into `packages/extension-sdk/components.catalog.json`), the s
 `packages/extension-sdk/src/components/types.ts`, and `visible` in the tree check `tree.ts`. The reader that every
 client runs, `packages/surface-reader/src/` (`reader.ts`, the one module that imports the A2UI package, @a2ui/web_core; the message
 checks and limits in `messages.ts`; the catalogue's functions in `functions.ts`; the basic catalogue mapped onto ours
-in `basic-catalog.ts`). Tests: `packages/extension-sdk/test/surface-catalog.test.ts`,
-`packages/surface-reader/test/reader.test.ts`, `packages/surface-reader/test/basic-catalog.test.ts` (the
+in `basic-catalog.ts`). The envelope between a worker and a viewer, with the revision and the edit numbers, in
+`packages/extension-sdk/src/surfaces/envelope.ts`; the reader's numbered edits and the local behaviour of the
+interactive components (a board's move drawn ahead, overlays opened and closed in the viewer's own data) in
+`reader.ts`. A fake worker that drives a reader with no server: `packages/surface-reader/test/fakeWorker.ts`.
+Tests: `packages/extension-sdk/test/surface-catalog.test.ts`,
+`packages/surface-reader/test/reader.test.ts`, `packages/surface-reader/test/edits.test.ts`,
+`packages/surface-reader/test/local-behaviour.test.ts`, `packages/surface-reader/test/basic-catalog.test.ts` (the
 specification's examples in `packages/surface-reader/test/fixtures/basic-1.0/`),
 `src/renderer/src/components/extensions/components/surfaceReaderView.test.tsx`.
 
