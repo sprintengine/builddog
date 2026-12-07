@@ -127,10 +127,11 @@ Paths are relative to the repository root.
 - Agent launches wait on `whenAgentLaunchReady`: the gateway is ready **and**
   `agentIntegrationReady` (the launcher and plugin home are written) has
   settled.
-- Quit is one ordered list of 15 legs (`app-lifecycle.ts`, `runShutdown`):
-  modules (begin), timers, automations, agent state, workspace registry, chat
-  transcripts, terminals, pull requests, chats, canvas, command lists, registry
-  (final), integrations, WSL helpers, modules.
+- Quit is one ordered list of legs (`app-lifecycle.ts`, `runShutdown`):
+  timers, browser recordings, canvas, desktop tools, the Studio server's
+  drain, agent state, waiting for the Studio server to exit, integrations,
+  and machines. The chats, terminals, registry and modules are the server's,
+  and it drains them itself while the shell's legs run.
   - Each leg is best-effort.
   - No overall budget applies, except "Restart to update", which allows 10 s
     (`UPDATE_SHUTDOWN_BUDGET_MS`).
