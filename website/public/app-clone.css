@@ -1,7 +1,7 @@
 /* The clone of the BuildDog window on the homepage, in the app's light theme.
    This file draws the card it sits on, the window frame, the rail and the
    chat list. app-clone-chat.css draws the conversation, app-clone-term.css
-   the terminals and app-clone-phone.css the phone. Values come from the
+   and the terminals. Values come from the
    app's components and the tokens in app-clone-tokens.css. */
 
 .shot { overflow: hidden; padding: 0; }
@@ -13,7 +13,7 @@
    The card crops it at its right edge, so the window looks as if it carries
    on past the card. What matters sits at its left: the rail, the chat list
    and the chat. The browser pane on the right is fine to lose. The window's
-   height follows the card, and app-clone-play.js sets it. */
+   height follows the laptop's screen, and mb-scene.css sets it. */
 .ac-win {
   position: absolute; left: 0; top: 0; width: 1680px; height: 640px; transform-origin: top left;
   display: grid; grid-template-columns: 56px 188px 440px 1fr; grid-template-rows: minmax(0, 1fr); background: var(--sem-color-bg-surface);

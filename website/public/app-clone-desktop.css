@@ -1,7 +1,7 @@
 /* The desktop that the app clone runs on. The card wears BuildDog's dawn
    wallpaper, rendered from scripts/brand/dawn-mountains.js at the card's
-   shape, and a translucent dock sits at its foot. app-clone-play.js places
-   the dock, and moves it left of the phone on wide screens. */
+   shape, and a translucent dock sits at its foot. mb-scene.css places the
+   dock at the foot of the laptop's screen. */
 
 .shot { background: #2a2230 url('desktop/dawn-wallpaper.jpg') center / cover no-repeat; }
 

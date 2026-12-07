@@ -5,39 +5,41 @@ on Cloudflare as the `builddog-site` Worker, and www.builddog.dev redirects to
 it.
 
 - `public/` holds the pages and images, served as static assets.
-  - `index.html` is the homepage.
-  - `tour.html` is served at `/tour`. It is the page that "See it work" opens.
-  - `styles.css` holds what both pages share. `app-window.css` and
-    `app-window.js` draw the hand-built app window in the tour's focus
-    section.
-  - The `app-clone*` files draw the homepage's clone of the app, in the app's
-    light theme, on a small desktop. The window is drawn at the app's own
-    size and runs off the card's right edge, and only on phone-sized screens
-    is it drawn smaller. It plays a chat and then a terminal, with the dev
-    server's tests in a second window in front. The page grows with the
-    screen up to 2400px, so a bigger screen shows more of the window. Where
-    the card has room beside the chat, a phone in the app's dark theme
-    mirrors each scene. `app-clone.js` writes the
-    window, the scene files write what plays in it, `app-clone-desktop.js`
-    writes the dock, and `app-clone-play.js` places everything on the card
-    and runs the loop. `app-clone-motion.js` is the clock that both this
-    scene and the tour's play by. A scene plays only while its card is on
-    screen and the page is in view, and it shows its finished still with
-    reduced motion. The CSS is split the same way.
+  - `index.html` is the homepage, and the site's only page. Its look puts
+    black JetBrains Mono type on the brand's orange, over a cream page with
+    a dot grid and hard black rules. `base.css` holds its reset and the type
+    families.
+  - The hero is a laptop on a desk, with the app's clone running on its
+    screen. The view holds on the whole laptop for a moment, so that the
+    words over it can be read, and then zooms in on the screen by itself.
+    Nothing waits on a scroll. `mb-scene.js` and `mb-scene.css` draw the
+    laptop, run the zoom and play five scenes in a loop: agents on several
+    models, an HTML visual in a reply, a forwarded port from a container,
+    a terminal, and an extension board that an agent drives. With reduced
+    motion the words stand over a still of the zoomed-in screen.
+  - The `app-clone*` files draw the clone of the app in its light theme:
+    `app-clone.js` writes the window, the rail and the chat list, the scene
+    files write what plays in it, and `app-clone-desktop.js` writes the
+    dock. `app-clone-motion.js` is the clock that the scenes play by. A scene
+    plays only while it is on screen and the page is in view.
     `app-clone-tokens.css` copies the app's light and dark tokens from
     `design-system/`, because the site can't load files from outside
     `public/`. When those tokens change, copy them here again.
-  - `desktop/dawn-wallpaper.jpg` is the desktop's wallpaper. It is rendered
-    from `scripts/brand/dawn-mountains.js` at the card's shape.
-  - `tour-review.js` and `tour-review.css` draw the tour's extension scene:
-    the same window, with a made-up review extension open beside a chat. It
-    reuses the clone's tokens, styles, icons, rail and composer.
+  - `a2ui.js` and `a2ui.css` draw the extensions demo. A worker's A2UI
+    messages stream into a code window, and the same panel builds itself in
+    a desktop window, a browser tab and a phone. It is a drawing of the idea
+    and does not run the real reader.
+  - `feat.js` draws the small pictures beside each feature.
+  - `desktop/dawn-wallpaper.jpg` is the laptop's wallpaper. It is rendered
+    from `scripts/brand/dawn-mountains.js`.
   - `fonts/` holds Inter and JetBrains Mono, served from the site itself,
     with their licences.
-  - `404.html` is the page for anything that isn't found.
+  - `404.html` is the page for anything that isn't found, in the homepage's
+    look.
   - `brand/` holds the brand kit's SVGs.
-- `worker.js` answers the download routes. Every other request is served from
-  the assets.
+- `worker.js` answers the download routes, and sends `/tour` to the homepage,
+  which took that page's place. Every other request is served from the
+  assets.
 
 ## Downloads
 

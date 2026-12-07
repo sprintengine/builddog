@@ -1,7 +1,7 @@
 // The homepage's clone of the BuildDog window in its light theme. This file
 // writes the frame: the rail, the chat list and the band over the workspace.
 // app-clone-scenes.js writes what plays inside the workspace, and
-// app-clone-play.js runs the loop. The look follows the app's own components
+// mb-scene.js puts it on the laptop's screen and runs the loop. The look follows the app's own components
 // (AppRail, WorkspaceSidebar, WorkspaceBand), with the tokens copied into
 // app-clone-tokens.css.
 
@@ -10,10 +10,11 @@
 // Two chats run on this machine. The other two run on other machines
 // (`machine`), and their rows carry the app's remote-machine glyph.
 const CHATS = [
-  { id: 'chart', project: 'orbit', hue: 190, machine: 'build-box', title: 'Chart the frame times', agent: 'claude', branch: 'agent/frame-chart', add: 142, del: 8, state: 'working', seat: '1m', sel: true },
-  { id: 'dev', project: 'orbit', hue: 190, title: 'Dev server and tests', agent: 'terminal', branch: 'main', seat: '3m' },
-  { id: 'search', project: 'atlas', hue: 250, machine: 'mac-mini', title: 'Fuzzy search over 40k stars', agent: 'claude', branch: 'agent/fuzzy-search', pr: 'open', add: 318, del: 41, seat: '14m' },
-  { id: 'alerts', project: 'skyhold', hue: 40, title: 'Push alerts when a build fails', agent: 'claude', branch: 'agent/build-alerts', add: 96, del: 3, state: 'unread', seat: '1h' },
+  { id: 'agents', project: 'orbit', hue: 190, machine: 'build-box', title: 'Ship the upload retry queue', agent: 'claude', branch: 'agent/upload-retry', pr: 'open', add: 142, del: 8, state: 'working', seat: '2m', sel: true },
+  { id: 'visual', project: 'orbit', hue: 190, title: 'Chart the frame times', agent: 'claude', branch: 'agent/soak-report', pr: 'open', add: 64, del: 2, seat: '4m' },
+  { id: 'ports', project: 'orbit', hue: 190, machine: 'build-box', title: 'Preview the soak report', agent: 'claude', branch: 'agent/soak-report', add: 64, del: 2, seat: '6m' },
+  { id: 'term', project: 'orbit', hue: 190, title: 'Budget test for frame times', agent: 'terminal', branch: 'main', seat: '14m' },
+  { id: 'board', project: 'skyhold', hue: 40, title: 'Plan release 2.4', agent: 'claude', branch: 'main', state: 'unread', seat: '1h' },
 ]
 
 function railHtml() {
