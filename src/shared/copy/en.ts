@@ -840,6 +840,7 @@ export const en = {
     // src/shared/modules/permissions.ts: a permission's short title, for one this file does not hold inline.
     permissions: {
       seesPullRequests: 'Sees pull requests',
+      seesPullRequestsWhy: 'Any pull request you can see',
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {

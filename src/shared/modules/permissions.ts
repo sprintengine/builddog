@@ -35,7 +35,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'providers:read': 'See which agents a chat can run on, and how close your plans are to their usage limits',
   'usage:read': 'See token usage and cost of every agent session on this machine',
   'pull-requests:read':
-    'See the state, title and checks of GitHub pull requests, read with your GitHub sign-in on this machine, and have BuildDog keep reading the ones it names',
+    'See the state, title and checks of any GitHub pull request that your GitHub sign-in on this machine can see, including private repositories, and have BuildDog keep reading the ones it names',
   'workspace-files:read': 'Read the files in your workspaces’ folders',
   'workspace-files:write':
     'Change and create files in your workspaces’ folders, which can run code as you (full access)',
@@ -174,6 +174,11 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
   'github:api': { title: 'Uses your GitHub sign-in', care: true, why: 'Calls GitHub as you' },
   'secrets:own': { title: 'Holds your API keys', care: true, why: 'Sends them to sites it names' },
   'usage:read': { title: 'Sees your usage and cost', care: true, why: 'Every agent session on this machine' },
+  'pull-requests:read': {
+    title: copy.modules.permissions.seesPullRequests,
+    care: true,
+    why: copy.modules.permissions.seesPullRequestsWhy,
+  },
   'backlog:operate': { title: 'Changes Backlog items', care: true, why: 'Creates and edits your items' },
   'terminals:send': { title: 'Types into your terminals', care: true, why: 'Runs commands as you' },
   'terminals:read': { title: 'Reads your terminals', care: true, why: 'Sees what your commands print' },
@@ -186,7 +191,6 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
   'workspace:read': { title: 'Sees workspaces and git state', care: false },
   'workspace-files:read': { title: 'Reads your project files', care: false },
   'backlog:read': { title: 'Reads the Backlog', care: false },
-  'pull-requests:read': { title: copy.modules.permissions.seesPullRequests, care: false },
   'providers:read': { title: 'Sees your agents and their limits', care: false },
   'storage:own': { title: 'Saves its own data', care: false },
   'settings:own': { title: 'Reads its own settings', care: false },

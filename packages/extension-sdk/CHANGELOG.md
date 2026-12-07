@@ -399,7 +399,9 @@ main })` take the parsed extension.json; the install key defaults to
 ### Pull requests
 
 - `getPullRequestService(studio)` reads GitHub pull requests as BuildDog
-  reads them, with the permission `pull-requests:read`. `get({ url })`
+  reads them, with the permission `pull-requests:read`. The approval flags
+  that permission for a second look, because it reads any pull request that
+  the person's GitHub sign-in can see, private repositories included. `get({ url })`
   answers a `ModulePullRequest`: its number, title, state (`open`, `merged`
   or `closed`), whether it is a draft, its checks counted as passed, failed
   and pending, when it merged, and when BuildDog last read it. BuildDog reads
