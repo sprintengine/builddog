@@ -14,6 +14,11 @@ import { testDatabaseAt } from '../../../tests/studio-database'
 import type { PullRequestStateRead } from '../../main/github/branch-pull-request'
 import {
   createPullRequestRecord,
+  EXTENSION_READS_PER_WINDOW,
+  MAX_HOLD_COUNT_PER_HOLDER,
+  MAX_HOLDS_PER_HOLDER,
+  MAX_QUEUED_EXTENSION_READS,
+  UNREADABLE_HOLD_MS,
   WATCH_MAX_AGE_MS,
   type PullRequestReadingChange,
   type PullRequestRecordOptions,
@@ -29,7 +34,11 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'sprintengine-pr-follow-'))
   let nowMs = NOW
   const timers = new Map<number, () => void>()
+  const delays = new Map<number, number>()
   let seq = 1
+  // While set, every read waits for it: a test that fills a queue.
+  let gate: Promise<void> | null = null
+  let openGate: () => void = () => {}
   const reads: string[] = []
   /** Whether each read asked for the checks, in order. */
   const askedChecks: boolean[] = []
@@ -51,6 +60,7 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
       readPullRequestState: async (url, _deps, ask) => {
         reads.push(url)
         askedChecks.push(ask?.checks === true)
+        if (gate) await gate
         return answer.settled ? { ...answer, stateAt: nowMs } : answer
       },
       readPullRequestWatch: async () => ({ settled: false, reason: 'gh-failed' }),
@@ -58,9 +68,10 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
     },
     now: () => nowMs,
     timers: {
-      setTimeout: (handler) => {
+      setTimeout: (handler, ms) => {
         const id = seq++
         timers.set(id, handler)
+        delays.set(id, ms)
         return id
       },
       clearTimeout: (handle) => void timers.delete(handle as number),
@@ -84,6 +95,21 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
       answer = 'settled' in next && next.settled === false ? next : { ...(answer as StateRead), ...next }
     },
     advance: (ms: number) => void (nowMs += ms),
+    /** Run the timers that were set for exactly `ms`. */
+    fireTimersOf: (ms: number) => {
+      for (const [id, handler] of [...timers])
+        if (delays.get(id) === ms) {
+          timers.delete(id)
+          handler()
+        }
+    },
+    holdReads: () => {
+      gate = new Promise<void>((resolve) => (openGate = resolve))
+    },
+    letReadsGo: () => {
+      gate = null
+      openGate()
+    },
   }
 }
 
@@ -266,4 +292,124 @@ test('a chat’s pull request that an extension holds when its turn to go comes 
   assert.ok(read.ok)
   assert.equal(read.reading.entry.openedByAgentId, undefined)
   hold.release()
+})
+
+const pr = (n: number) => `https://github.com/acme/app/pull/${n}`
+
+test('one extension holds at most so many pull requests, a repeated watch counted, and is refused past it', async () => {
+  const { record } = await setUp()
+  const holds = []
+  for (let n = 1; n <= MAX_HOLDS_PER_HOLDER; n += 1) holds.push(record.follow(pr(n), 'ext.board'))
+  assert.ok(holds.every((hold) => hold.ok))
+  const over = record.follow(pr(1000), 'ext.board')
+  assert.equal(!over.ok && over.code, 'limit_reached')
+  assert.ok(record.follow(pr(1000), 'ext.other').ok, 'another extension has its own allowance')
+  // The same pull requests again are counted too, up to the total.
+  let again = 0
+  while (record.follow(pr(1), 'ext.board').ok) again += 1
+  assert.equal(again, MAX_HOLD_COUNT_PER_HOLDER - MAX_HOLDS_PER_HOLDER)
+  const first = holds[1]!
+  assert.ok(first.ok)
+  first.release()
+  assert.ok(record.follow(pr(1000), 'ext.board').ok, 'a hold let go makes room')
+  await record.flush()
+})
+
+test('with every pull request that no chat opened held, a new one is neither held nor read', async () => {
+  const { record, reads } = await setUp({ limits: { unowned: 2 } })
+  record.follow(pr(1), 'ext.a')
+  record.follow(pr(2), 'ext.a')
+  await record.flush()
+  const before = reads.length
+  record.follow(pr(3), 'ext.b')
+  await record.flush()
+  assert.equal(reads.length, before, 'nothing is read for a hold that found no room')
+  assert.ok(!record.watchedUrls().includes(pr(3)))
+  const refused = await record.read(pr(4), 'ext.b')
+  assert.equal(!refused.ok && refused.code, 'limit_reached')
+})
+
+test('an extension’s reads of GitHub are held to a budget, and a reading kept answers past it', async () => {
+  const { record, reads, advance } = await setUp()
+  for (let n = 1; n <= EXTENSION_READS_PER_WINDOW; n += 1) assert.ok((await record.read(pr(n), 'ext.board')).ok)
+  assert.equal(reads.length, EXTENSION_READS_PER_WINDOW)
+  const spent = await record.read(pr(500), 'ext.board')
+  assert.equal(!spent.ok && spent.code, 'limit_reached')
+  advance(2 * 60_000)
+  const kept = await record.read(pr(1), 'ext.board')
+  assert.ok(kept.ok, 'a stale reading is answered as it stands')
+  assert.equal(reads.length, EXTENSION_READS_PER_WINDOW, 'and nothing more is asked')
+  assert.ok((await record.read(pr(500), 'ext.other')).ok, 'another extension has its own budget')
+  advance(10 * 60_000)
+  assert.ok((await record.read(pr(500), 'ext.board')).ok, 'the budget comes back')
+})
+
+test('an extension’s reads wait in a short queue, one at a time, and are refused when it is full', async () => {
+  const { record, reads, holdReads, letReadsGo } = await setUp()
+  await record.whenLoaded()
+  holdReads()
+  const pending = Array.from({ length: MAX_QUEUED_EXTENSION_READS }, (_, n) => record.read(pr(n + 1), 'ext.board'))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(reads.length, 1, 'one extension read at a time, so the chats keep the other slots')
+  const full = await record.read(pr(100), 'ext.board')
+  assert.equal(!full.ok && full.code, 'limit_reached')
+  letReadsGo()
+  const answered = await Promise.all(pending)
+  assert.ok(answered.every((outcome) => outcome.ok))
+})
+
+test('a pull request that cannot be read is remembered, and a hold on it leaves the sweeps for a while', async () => {
+  const { record, reads, answer, fireTimersOf } = await setUp()
+  answer({ settled: false, reason: 'bad-output' })
+  const first = await record.read(pr(404), 'ext.board')
+  assert.equal(!first.ok && first.code, 'unreadable')
+  const again = await record.read(pr(404), 'ext.board')
+  assert.equal(!again.ok && again.code, 'unreadable')
+  assert.equal(reads.length, 1, 'remembered, not asked again')
+
+  const hold = record.follow(pr(405), 'ext.board')
+  assert.ok(hold.ok)
+  await record.flush()
+  assert.ok(!record.watchedUrls().includes(pr(405)), 'a made-up URL is not read on every sweep')
+  answer({
+    settled: true,
+    state: 'open',
+    isDraft: false,
+    stateAt: NOW,
+    headRefName: 'feat/board',
+    title: 'feat: a board',
+    openedAt: NOW,
+    number: 405,
+  })
+  fireTimersOf(UNREADABLE_HOLD_MS)
+  assert.ok(record.watchedUrls().includes(pr(405)), 'after a while it is tried again')
+  hold.release()
+})
+
+test('releaseHolder lets go of every hold an extension has and drops its listeners, and a late release does nothing', async () => {
+  const { record, answer } = await setUp()
+  const heard: string[] = []
+  const first = record.follow(pr(1), 'ext.board', (reading) => heard.push(reading.entry.state))
+  const second = record.follow(pr(2), 'ext.board')
+  const theirs = record.follow(pr(2), 'ext.other')
+  assert.ok(first.ok && second.ok && theirs.ok)
+  await record.flush()
+  assert.deepEqual(heard, ['open'], 'a hold hears where its pull request stands')
+  assert.deepEqual(record.watchedUrls().sort(), [pr(1), pr(2)])
+
+  record.releaseHolder('ext.board')
+  assert.deepEqual(record.watchedUrls(), [pr(2)], 'another extension’s hold stays')
+  answer({ state: 'merged', endedAt: NOW })
+  await record.refresh(pr(1))
+  assert.deepEqual(heard, ['open'], 'a released listener hears nothing')
+  // The worker's own stop, refused or late, finds nothing to let go.
+  first.release()
+  answer({ state: 'open' })
+  const fresh = record.follow(pr(3), 'ext.board')
+  assert.ok(fresh.ok)
+  second.release()
+  await record.flush()
+  assert.ok(record.watchedUrls().includes(pr(3)), 'a late release of an old hold does not let go of a new one')
+  fresh.release()
+  theirs.release()
 })

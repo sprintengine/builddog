@@ -2504,6 +2504,13 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
       if (!target.ok) throw Object.assign(new Error(target.message), { code: target.code })
       if (typeof listener !== 'function')
         throw Object.assign(new Error('A listener is required.'), { code: 'invalid_input' })
+      // BuildDog's limits: 50 different pull requests, and 100 watches in all.
+      const total = [...watchers.values()].reduce((sum, each) => sum + each.size, 0)
+      if (total >= 100 || (!watchers.has(target.url) && watchers.size >= 50))
+        throw Object.assign(
+          new Error('This extension already watches 50 pull requests, the most one extension may watch at once.'),
+          { code: 'limit_reached' },
+        )
       const set = watchers.get(target.url) ?? new Set()
       // Each watch is its own, even with the same listener.
       const own = (pullRequest: ModulePullRequest) => listener(pullRequest)

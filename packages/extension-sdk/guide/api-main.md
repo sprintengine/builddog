@@ -393,18 +393,30 @@ export function activate(studio: MainHost): void {
   request only when it never has, or when it is open, on no watch and read
   more than a minute ago. Refusals: `invalid_input` (not a pull request URL),
   `not_github` (BuildDog reads GitHub's only), `unavailable` (never read, and
-  `gh` cannot read it on this machine now).
+  BuildDog cannot read it now: it may not exist, the person's sign-in may not
+  reach it, or `gh` cannot reach GitHub), and `limit_reached`. A pull request
+  that could not be read is not asked for again for ten minutes.
 - `watch({ url }, listener)` holds the pull request on BuildDog's watch, and
   calls `listener` with it as it stands and at every read that changes its
   state, title, draft, merge time or checks. A held pull request is read
   however old it is, until it merges or closes. It answers the function that
   stops the watch.
+- BuildDog keeps its limits for each extension, so that no extension can
+  crowd out the chats' own reads. An extension may hold 50 different pull
+  requests at once, or 100 watches counting each watch of the same one, and
+  `watch` throws `limit_reached` past that. A `get` that has to ask GitHub
+  counts toward 30 such reads in ten minutes, with at most five waiting at
+  once. Past that, `get` answers an older reading where BuildDog has one, and
+  `limit_reached` where it has none. Watching is the cheaper way to follow a
+  pull request, because a watched one is read with every other in one
+  batched question.
 - A watch lasts as long as its listener. An on-demand worker is stopped after
   five idle minutes, and its watches stop with it. An extension that must
   hear a merge whenever it happens sets `background: true`, so that its worker
   runs for as long as the extension is on. BuildDog does not keep a watch
   across worker runs, so the worker watches its pull requests again each time
-  it starts, from the URLs it keeps in its own storage.
+  it starts, from the URLs it keeps in its own storage. BuildDog lets go of
+  every watch an extension has when its worker stops, for whatever reason.
 - Pull requests are read by URL with this machine's `gh`, so a chat on a
   paired machine is no different: its pull request is read here like any
   other. A machine with no `gh`, or one not signed in, answers what it last

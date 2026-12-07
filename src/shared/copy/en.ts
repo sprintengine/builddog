@@ -5277,6 +5277,12 @@ export const en = {
         'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.',
       urlRequired: 'Name the pull request by its web URL.',
       listenerRequired: 'A watch needs a listener.',
+      tooManyHolds: (most: number) =>
+        `This extension already watches ${most} pull requests, the most one extension may watch at once. Stop a watch before starting another.`,
+      readBudgetSpent:
+        'This extension has asked GitHub for many pull requests in the last few minutes. Try again later, or watch the pull request instead.',
+      recordFull:
+        'BuildDog is already following as many pull requests for extensions as it can. Stop a watch before reading another.',
     },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
     agentSync: {

@@ -50,6 +50,14 @@ export type ModulePullRequestErrorCode =
    * missing or signed out, or GitHub may be out of reach.
    */
   | 'unavailable'
+  /**
+   * One of BuildDog's limits for extensions is reached. A `watch` is refused
+   * when the extension already holds 50 different pull requests, or 100 watches
+   * counting each watch of the same one. A `get` that would ask GitHub is
+   * refused after 30 such reads in ten minutes, or with five of them still
+   * waiting, unless BuildDog has an older reading to answer with.
+   */
+  | 'limit_reached'
 
 export type ModulePullRequestResult =
   { ok: true; pullRequest: ModulePullRequest } | { ok: false; code: ModulePullRequestErrorCode; message: string }
@@ -76,8 +84,11 @@ export type ModulePullRequestService = {
    * The watch lasts as long as the listener: an on-demand worker that is
    * stopped after its idle minutes stops it. An extension that must hear a
    * merge whenever it happens sets `background: true` and watches its pull
-   * requests again each time its worker starts. Throws `invalid_input` for a URL that is not a pull
-   * request's and `not_github` for one on another forge.
+   * requests again each time its worker starts.
+   *
+   * Throws `invalid_input` for a URL that is not a pull request's,
+   * `not_github` for one on another forge, and `limit_reached` when the
+   * extension already watches as many as it may.
    */
   watch(input: { url: string }, listener: (pullRequest: ModulePullRequest) => void): () => void
 }

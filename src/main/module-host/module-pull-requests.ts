@@ -14,6 +14,7 @@
 
 import { copy } from '../../shared/copy'
 import type {
+  PullRequestLimitRefusal,
   PullRequestReading,
   PullRequestRecord,
   PullRequestTargetRefusal,
@@ -25,7 +26,7 @@ import type {
 } from '../../shared/modules/pull-request-service'
 
 export type ModulePullRequestDeps = {
-  record: Pick<PullRequestRecord, 'read' | 'follow' | 'onReading'>
+  record: Pick<PullRequestRecord, 'read' | 'follow'>
 }
 
 /** A record reading as a module reads it: no ids of the chat that opened it. */
@@ -43,7 +44,8 @@ export function modulePullRequestOf(reading: PullRequestReading): ModulePullRequ
   }
 }
 
-function refusalCode(refusal: PullRequestTargetRefusal): ModulePullRequestErrorCode {
+function refusalCode(refusal: PullRequestTargetRefusal | PullRequestLimitRefusal): ModulePullRequestErrorCode {
+  if (refusal.code === 'limit_reached') return 'limit_reached'
   return refusal.code === 'not_github' ? 'not_github' : 'invalid_input'
 }
 
@@ -60,10 +62,10 @@ class PullRequestWatchError extends Error {
 export function createModulePullRequestRegistry(deps: ModulePullRequestDeps): ModulePullRequestRegistry {
   const { record } = deps
   return {
-    async get(_moduleId, input) {
+    async get(moduleId, input) {
       const url = typeof input?.url === 'string' ? input.url : null
       if (!url) return { ok: false, code: 'invalid_input', message: copy.server.pullRequests.urlRequired }
-      const outcome = await record.read(url)
+      const outcome = await record.read(url, moduleId)
       if (outcome.ok) return { ok: true, pullRequest: modulePullRequestOf(outcome.reading) }
       if (outcome.code === 'unreadable') return { ok: false, code: 'unavailable', message: outcome.message }
       return { ok: false, code: refusalCode(outcome), message: outcome.message }
@@ -73,31 +75,25 @@ export function createModulePullRequestRegistry(deps: ModulePullRequestDeps): Mo
       if (!url) throw new PullRequestWatchError('invalid_input', copy.server.pullRequests.urlRequired)
       if (typeof listener !== 'function')
         throw new PullRequestWatchError('invalid_input', copy.server.pullRequests.listenerRequired)
-      const hold = record.follow(url, moduleId)
-      if (!hold.ok) throw new PullRequestWatchError(refusalCode(hold), hold.message)
-      let stopped = false
-      // A reading told twice (the first read lands while the current one is
-      // being answered) is told once.
+      // A reading told twice (the current one as the hold is taken, and the
+      // first read landing) is told once.
       let told = ''
-      const tell = (reading: PullRequestReading) => {
+      let stopped = false
+      const hold = record.follow(url, moduleId, (reading: PullRequestReading) => {
         if (stopped) return
         const pullRequest = modulePullRequestOf(reading)
         const said = JSON.stringify(pullRequest)
         if (said === told) return
         told = said
         listener(pullRequest)
-      }
-      const stopReading = record.onReading((change) => {
-        if (change.reading.entry.url === hold.url) tell(change.reading)
       })
-      // It starts from where the pull request stands, when it has been read.
-      void record.read(hold.url).then((outcome) => {
-        if (outcome.ok) tell(outcome.reading)
-      })
+      if (!hold.ok) throw new PullRequestWatchError(refusalCode(hold), hold.message)
+      // The host also lets go of every hold of the module when its worker
+      // ends (`releaseHolder`), so a stop that is refused, after a revoke or
+      // an uninstall, leaves nothing held.
       return () => {
         if (stopped) return
         stopped = true
-        stopReading()
         hold.release()
       }
     },

@@ -19,7 +19,7 @@ export type ModulePullRequest = {
 }
 
 export type ModulePullRequestErrorCode =
-  'not_permitted' | 'approval_required' | 'invalid_input' | 'not_github' | 'unavailable'
+  'not_permitted' | 'approval_required' | 'invalid_input' | 'not_github' | 'unavailable' | 'limit_reached'
 
 export type ModulePullRequestResult =
   { ok: true; pullRequest: ModulePullRequest } | { ok: false; code: ModulePullRequestErrorCode; message: string }

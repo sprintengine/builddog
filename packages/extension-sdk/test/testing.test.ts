@@ -687,6 +687,15 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     main.services.pullRequests.setUnreadable(url)
     const unreadable = await pullRequests.get({ url })
     assert.equal(!unreadable.ok && unreadable.code, 'unavailable')
+
+    const stops = Array.from({ length: 50 }, (_, n) =>
+      pullRequests.watch({ url: `https://github.com/acme/app/pull/${n + 100}` }, () => {}),
+    )
+    assert.throws(
+      () => pullRequests.watch({ url: 'https://github.com/acme/app/pull/999' }, () => {}),
+      (error: { code?: string }) => error.code === 'limit_reached',
+    )
+    for (const stopOne of stops) stopOne()
   })
 
   test('usage sums what was recorded over the window and the dimensions asked for, behind usage:read', async () => {
