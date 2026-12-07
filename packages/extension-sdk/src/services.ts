@@ -380,6 +380,10 @@ export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, Exte
   toast: inFrame(null, 'extension:read', 'client'),
   'chat.draft': inFrame('chat:draft', 'conversation:create', 'client'),
   'doors.open': inFrame(null, 'extension:read', 'client'),
+  // Bringing a chat or a file to the front moves the person, so the window
+  // carries it out only after their press: on a still control of a
+  // components panel, or inside a frame that draws itself while it holds the
+  // keyboard, as `shell.openExternal` needs one.
   'tabs.focus': inFrame(null, 'workspace:read', 'client'),
   // Studio's events: each event's own permission is checked beside this row
   // (extension-frame-calls.ts), as the extension and as whoever opened the

@@ -163,9 +163,9 @@ test('only a surface that the person can see brings a chat or a file to the fron
   const request = (id: number) => ({ se: 1, kind: 'req', id, method: 'tabs.focus', params: focusParams })
   const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
 
-  // In sight: the window moves.
+  // In sight, and pressed: the window moves.
   let visible = true
-  const seen = harness(answers, undefined, () => visible)
+  const seen = harness(answers, undefined, () => visible, { activated: () => true })
   seen.send(request(1))
   await seen.settle()
   assert.deepEqual(seen.focusedTabs, [focusParams])
@@ -180,7 +180,7 @@ test('only a surface that the person can see brings a chat or a file to the fron
   assert.deepEqual(seen.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: false } })
 
   // A host that cannot tell whether its surface is seen takes it to be hidden.
-  const unknown = harness(answers)
+  const unknown = harness(answers, undefined, undefined, { activated: () => true })
   unknown.send(request(1))
   await unknown.settle()
   assert.deepEqual(unknown.focusedTabs, [])
@@ -189,7 +189,7 @@ test('only a surface that the person can see brings a chat or a file to the fron
 
 test('a file is brought to the front at a line and a column, which are whole numbers from 1', async () => {
   const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
-  const seen = harness(answers, undefined, () => true)
+  const seen = harness(answers, undefined, () => true, { activated: () => true })
   const focus = (id: number, params: Record<string, unknown>) =>
     seen.send({ se: 1, kind: 'req', id, method: 'tabs.focus', params: { workspaceId: 'ws-1', ...params } })
 
@@ -457,6 +457,59 @@ test('shell.openExternal needs a press a components panel granted; a frame drawi
   assert.deepEqual(page.called, [])
   assert.deepEqual(page.opened, [])
   assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+})
+
+test('tabs.focus needs a press: a components panel spends one, and a frame drawing itself needs its own activation', async () => {
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  const focus = (id: number) => ({
+    se: 1,
+    kind: 'req',
+    id,
+    method: 'tabs.focus',
+    params: { workspaceId: 'ws-1', kind: 'chat', id: 'agent-1' },
+  })
+
+  // A components panel on a timer has no press, and the Studio is never asked.
+  let granted = false
+  const panel = harness(
+    answers,
+    { receive: () => undefined, takeGesture: () => granted && !(granted = false) },
+    () => true,
+  )
+  panel.send(focus(1))
+  await panel.settle()
+  assert.deepEqual(panel.called, [])
+  assert.deepEqual(panel.focusedTabs, [])
+  assert.equal((panel.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  // A press on a still control grants one call, and the next needs another press.
+  granted = true
+  panel.send(focus(2))
+  await panel.settle()
+  assert.equal(panel.focusedTabs.length, 1)
+  panel.send(focus(3))
+  await panel.settle()
+  assert.equal(panel.focusedTabs.length, 1)
+  assert.equal((panel.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+
+  // A frame that draws itself moves the window only while the person's own
+  // activation is on it.
+  let activated = false
+  const page = harness(answers, undefined, () => true, { activated: () => activated })
+  page.send(focus(1))
+  await page.settle()
+  assert.deepEqual(page.called, [])
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  activated = true
+  page.send(focus(2))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 1)
+  assert.deepEqual(page.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: true } })
+
+  // A host that cannot tell takes it that there was no press.
+  const unknown = harness(answers, undefined, () => true)
+  unknown.send(focus(1))
+  await unknown.settle()
+  assert.deepEqual(unknown.focusedTabs, [])
 })
 
 // A components panel's frame is not drawn, and the browser runs an undrawn

@@ -244,6 +244,13 @@
   `invalid_params` unless it is a whole number from 1, and so is a column
   without a line, or either one for a chat. The fake frame host checks them
   the same way and records them in `focusedTabs`.
+- `tabs.focus` needs the person's press, as `shell.openExternal` does,
+  because it moves them to another chat or file. A components panel spends
+  the gesture that a press on a still control grants, and a frame that draws
+  itself needs the person's own activation while it holds the keyboard. A
+  call from a timer is refused with `not_permitted`. The fake frame host
+  spends a gesture for it too, so a test presses first or calls
+  `grantGesture()`.
 
 ### The extension catalogue
 

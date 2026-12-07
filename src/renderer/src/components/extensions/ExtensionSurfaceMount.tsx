@@ -272,6 +272,12 @@ export function ExtensionSurfaceMount({
       // The surface as the person sees it: its own box, which a components
       // panel draws into while its frame runs hidden.
       shown: () => frameShownToPerson(containerRef.current),
+      // A frame that draws itself: the person's activation, while the
+      // keyboard is in its frame (the outer one, when it is wrapped).
+      activated: () =>
+        navigator.userActivation?.isActive === true &&
+        frameRef.current !== null &&
+        document.activeElement === frameRef.current,
       call,
       client: {
         toast: (params) => {

@@ -43,6 +43,13 @@ surface was opened in, or one that `create` answered. The window brings that
 chat to the front and selects the agent's tab. It works the same way for a
 chat on another paired machine that the window holds.
 
+The call needs the person's press, because it moves them. In a components
+panel, make it from the handler of a press on one of BuildDog's controls (the
+gesture rule in the `components` topic). In a frame that draws itself, make it
+from the person's own click or key press inside the frame, while it holds the
+keyboard. A call from a timer, a worker event or anything else is refused
+with `not_permitted`, and nothing moves.
+
 The call answers `{ focused: false }` and moves nothing when the window does
 not hold that chat, including a chat that another window shows, or when the
 chat has no such agent. It also answers `{ focused: false }` when the person

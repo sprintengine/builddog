@@ -547,7 +547,10 @@ window which drew the surface holds, through their own transport, so a chat
 on a paired machine that the window shows is found as a local one is. It
 brings that chat forward in that window alone, only once the chat or file
 tab is found, and only while the person can see the surface that asked.
-Anything else answers `{ focused: false }`. None of this has a wire capability: a window and its
+Anything else answers `{ focused: false }`. Before any of that, the window
+refuses a call that no press of the person's set off (`not_permitted`): a
+components panel spends a gesture, and a frame that draws itself needs the
+person's activation while it holds the keyboard. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 

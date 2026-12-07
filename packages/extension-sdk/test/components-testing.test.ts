@@ -381,10 +381,36 @@ test('a press opens a file at a line and a column, which the kit refuses unless 
   assert.deepEqual(view.studio.focusedTabs, [
     { workspaceId: 'ws-app', kind: 'file', id: 'src/app.ts', line: 42, column: 7 },
   ])
+  view.studio.grantGesture()
   await assert.rejects(
     host.call('tabs.focus', { workspaceId: 'ws-app', kind: 'file', id: 'src/app.ts', line: 0 }) as Promise<unknown>,
     /whole numbers from 1/,
   )
+  await view.unmount()
+})
+
+test('tabs.focus needs a press, one for each call, as openExternal does', async () => {
+  const focus = (id: string) => void host.call('tabs.focus', { workspaceId: 'ws-app', kind: 'chat', id })
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Link', { onPress: () => focus('agent-1'), children: 'First chat' }),
+        jsx('Link', { onPress: () => focus('agent-2'), children: 'Second chat' }),
+      ],
+    })
+  const view = await mountPanel(Panel, { manifest })
+  await view.press({ text: 'First chat' })
+  await view.press({ text: 'Second chat' })
+  assert.deepEqual(
+    view.studio.focusedTabs.map((tab) => tab.id),
+    ['agent-1', 'agent-2'],
+  )
+  // A timer has no press.
+  await assert.rejects(
+    host.call('tabs.focus', { workspaceId: 'ws-app', kind: 'chat', id: 'agent-1' }) as Promise<unknown>,
+    /needs a press/,
+  )
+  assert.equal(view.studio.focusedTabs.length, 2)
   await view.unmount()
 })
 

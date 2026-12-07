@@ -189,14 +189,18 @@ panel.
 | `on(event, handler)` | BuildDog's events (`workspace.changed`, …, the `events` topic), with each event's read permission, and `'theme'` |
 | `shell.openExternal(url)` | Open an `https:`, `http:` or `mailto:` URL in the system browser of the machine the window is on, after a press (below) |
 
-**The gesture rule.** Opening a URL needs the person: a press on one of
-BuildDog's own controls (a `Button`, `IconButton`, `ListItem` or `Link`) grants
-the panel one `shell.openExternal`, and only when that control has stood still
+**The gesture rule.** Opening a URL, or bringing a chat or a file to the front
+with `host.call('tabs.focus', …)`, needs the person: a press on one of
+BuildDog's own controls (a `Button`, `IconButton`, `ListItem`, `Link` or
+`MenuItem`) grants the panel one `shell.openExternal` or `tabs.focus`, and
+only when that control has stood still
 for 500 ms: the same place in the tree, the same type, label and target, and
 the same position on screen. Anything that moves it, a sibling growing above
 it included, starts the wait again, so a panel cannot slide a control under
-the pointer just before a click. Scrolling the panel is not a move. BuildDog
-asks the person before a web address opens. A `Link` with an `href`, and a
+the pointer just before a click. Scrolling the panel is not a move. A call
+without a press is refused with `not_permitted`. Make the call in the press's
+own handler, as its first step: the press is good for one call within a
+second. BuildDog asks the person before a web address opens. A `Link` with an `href`, and a
 link in `Markdown`, open the same way without a handler. There is no file save
 dialog: write a workspace's file with `files.write` (`workspace-files:write`),
 or hand the data to the worker.

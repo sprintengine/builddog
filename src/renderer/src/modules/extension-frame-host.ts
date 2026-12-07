@@ -19,8 +19,9 @@
 //   undrawn frame's own timers about once a second;
 // - gives a components panel's persisted writes (`atoms.write`) a lane of
 //   their own, bigger than a call's;
-// - lets only a surface that the person can see move them to another chat
-//   or file (`tabs.focus`), so a hidden panel cannot pull them around.
+// - lets only a surface that the person can see, and has just pressed, move
+//   them to another chat or file (`tabs.focus`), so a panel cannot pull them
+//   around on a timer.
 //
 // The frame is told apart by its window object alone, never by anything it
 // says about itself.
@@ -118,6 +119,14 @@ export type ExtensionFrameHostOptions = {
    * (`tabs.focus`). Without it, the surface is taken to be out of sight.
    */
   shown?: () => boolean
+  /**
+   * Whether the person's own gesture went to this frame just now: the window
+   * has transient user activation, and keyboard focus is in the frame, which
+   * only a gesture toward it puts there (extension-frame-focus.ts). A frame
+   * that draws itself needs this for `tabs.focus`; a components panel spends
+   * a press instead. Without it, the frame has no such gesture.
+   */
+  activated?: () => boolean
   call: (method: string, params: unknown) => Promise<StudioExtensionCallAnswer>
   client: ExtensionFrameClient
   theme: () => ExtensionFrameTheme
@@ -289,6 +298,15 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         code: 'not_permitted',
         message: copy.modules.extensionFrameHost.openingNeedsAPress,
       })
+    // Moving the person to another chat or file is theirs to ask for, so it
+    // needs a press as well: one on a still control of a components panel, or
+    // a frame's own activation while it holds the keyboard, which only a
+    // gesture toward it gives. A timer has neither.
+    if (
+      method === 'tabs.focus' &&
+      !(options.components ? options.components.takeGesture() : options.activated?.() === true)
+    )
+      return answer(id, { code: 'not_permitted', message: copy.modules.extensionFrameHost.focusNeedsAPress })
     const answered = await options.call(method, params)
     if (!answered.ok) return answer(id, { code: answered.code, message: answered.message })
     if (extensionFrameMethod(method)?.runs !== 'client') return answer(id, { result: answered.result })

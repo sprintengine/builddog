@@ -1234,9 +1234,10 @@ export type FakeFrameHost = {
   /** URLs opened with `shell.openExternal`, in order. */
   openedUrls: string[]
   /**
-   * Grant one gesture: the next `shell.openExternal` within a second is
-   * admitted, as a press on a still Studio control grants one in a
-   * components panel. Without one it is `not_permitted`.
+   * Grant one gesture: the next `shell.openExternal` or `tabs.focus` within a
+   * second is admitted, as a press on a still Studio control grants one in a
+   * components panel, and as a click inside a frame that draws itself does.
+   * Without one, each is `not_permitted`.
    */
   grantGesture(): void
   /** A components panel's persisted atoms as stored: the extension's, and each workspace's. */
@@ -1677,6 +1678,13 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       return { ok: true }
     },
     'tabs.focus': (p) => {
+      // The press is spent first, as BuildDog's window spends it before it reads the params.
+      if (clock() > gestureUntil)
+        throw frameError(
+          'not_permitted',
+          'Bringing a chat or a file to the front needs a press: on one of BuildDog’s controls in a components panel, or inside the frame.',
+        )
+      gestureUntil = 0
       if (p.kind !== 'chat' && p.kind !== 'file') throw frameError('invalid_params', '"kind" is chat or file.')
       const position = (value: unknown) =>
         value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1)

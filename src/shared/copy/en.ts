@@ -885,6 +885,8 @@ export const en = {
       focusPositionNotWhole: '"tabs.focus" takes a line and a column as whole numbers from 1.',
       focusPositionForChat: '"tabs.focus" takes a line and a column only for a file.',
       focusColumnWithoutLine: '"tabs.focus" takes a column only beside a line.',
+      focusNeedsAPress:
+        'Bringing a chat or a file to the front needs a press: on one of BuildDog’s controls in a components panel, or inside the frame.',
     },
     // src/renderer/src/modules/extension-editor-session.ts
     extensionEditorSession: {
