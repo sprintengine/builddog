@@ -42,6 +42,7 @@ export const EXTENSION_TEMPLATE_IDS: readonly string[] = [
   'blank',
   'panel',
   'components',
+  'surface-panel',
   'door',
   'editor',
   'chat-companion',

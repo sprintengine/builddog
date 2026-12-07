@@ -2,6 +2,21 @@
 
 ## 4.0.0-beta.1
 
+### Surface panels
+
+- A panel with `"ui": "surface"` has no `entry`: the worker defines it with
+  `definePanel` from the new entry `@builddog/extension-sdk/surfaces`, with a
+  typed builder for each component of the catalogue (or JSX for them,
+  `jsxImportSource: "@builddog/extension-sdk/surfaces"`), and hands it to
+  `studio.registerPanels`. Its data is a shared model for each workspace and a
+  view for each viewer; a press is a named action that the worker handles.
+- `openSurface` in `@builddog/extension-sdk/testing` opens one in a headless
+  viewer that runs BuildDog's own surface reader, bundled in the package. The
+  test window that `mountPanel` drew in is shared, as `PanelControls`.
+- `check` opens each surface panel once per scenario in `<panel id>.check.ts`
+  beside the worker (`defineSurfaceCheck`).
+- A new template, `surface-panel`.
+
 ### Breaking: a new name
 
 - The package is `@builddog/extension-sdk`. It was `@sprintengine/extension-sdk`

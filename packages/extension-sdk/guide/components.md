@@ -871,15 +871,165 @@ already chosen, a model that the runtime does not list, a disabled picker, and
 a picker with no `onChange`. `valueOf` answers the choice, or null
 when the panel gave none.
 
-## The data form
+## Surface panels: drawn from what the worker sends
 
-Catalogue 7 also has a second form, for the panels that an extension's worker
-will own: a surface in A2UI 1.0, which every BuildDog client draws with its
-own controls and in which no extension code runs in the window. The worker's
-side of it is not built yet; this section is the catalogue's part of it, so
-that what a worker writes and what a client draws come from one table.
+A surface panel is a components panel that the extension's worker owns. The
+worker sends its layout and its data, as a surface in A2UI 1.0, and every
+BuildDog client draws it with its own controls. No code of the extension runs
+in a client: a press is a named action that reaches the worker, or one of the
+catalogue's functions that changes only the viewer's own data. Start from the
+`surface-panel` template.
 
-The catalogue's A2UI document ships in the package as
+### The manifest
+
+A panel with `"ui": "surface"` and no `entry`, in an extension with a worker:
+
+```json
+{
+  "tier": "worker",
+  "main": "src/main.ts",
+  "contributes": { "panels": [{ "id": "tasks", "title": "Tasks", "icon": "check", "ui": "surface" }] }
+}
+```
+
+### Defining the panel
+
+`@builddog/extension-sdk/surfaces` has one builder for each component of the
+catalogue, typed from it, and `definePanel`. The worker hands the panel to
+`studio.registerPanels` (the `api-main` topic).
+
+```ts
+import { action, bind, definePanel, each, List, ListItem, Stack, Heading } from '@builddog/extension-sdk/surfaces'
+
+const tasks = definePanel<{ tasks: Array<{ id: string; title: string }> }>({
+  id: 'tasks',
+  layout: Stack({
+    gap: 'md',
+    children: [
+      Heading({ text: 'Tasks' }),
+      List({
+        label: 'Tasks',
+        children: each('/tasks', 'id', ListItem({ title: bind('title'), onPress: action('task.open', { context: { id: bind('id') } }) })),
+      }),
+    ],
+  }),
+  load: async (workspaceId) => ({ tasks: [] }),
+  view: ({ args }) => ({ open: typeof args === 'string' ? args : null }),
+  actions: {
+    'task.open': ({ context, view }) => view.set('/view/open', context.id as string),
+  },
+})
+
+export function activate(studio) {
+  studio.registerPanels([tasks])
+}
+```
+
+JSX is the same builders: set `jsxImportSource` to
+`@builddog/extension-sdk/surfaces`. BuildDog loads a worker as written with its
+types stripped, and does not compile JSX in it, so use JSX in a bundled worker
+and in tests, and the builders in a worker that loads from source.
+
+- `bind('/tasks')` binds a prop to the data. A path inside a template is
+  relative to the item: `bind('title')`.
+- `each(path, key, item)` draws one `item` for each entry of a list. `key` is
+  required: a path, relative to the item, whose value identifies it, so a row
+  keeps its state when the list changes.
+- `call('formatDate', { value: bind('/at'), format: 'd MMM' })` computes a
+  value with one of the catalogue's functions, in the viewer's language.
+- `action('task.move', { context })` is a press for the worker: its context is
+  resolved against the data where it was pressed, and what a control reports
+  (a board's move) arrives as `context.$event`.
+- `set(path, value)`, `toggle(path)` and `clear(path)` change the viewer's own
+  data and send nothing. They and `openUrl` change something, so they are
+  allowed only as a press.
+- `checks` on a Button, IconButton or MenuItem disables it while a check
+  fails; on an Input, Textarea or DateTimeInput it marks it as invalid.
+
+Every component gets an id from where it stands (`root`, `root_0`,
+`root_0_item`), or the `id` you give it, which must be an identifier. The
+layout is checked when `definePanel` runs, and an error names the component:
+a prop that it does not take, a value that it refuses, a child that it cannot
+hold, a function with side effects outside a press, a relative path outside a
+template, a regular expression that is not a safe pattern of at most 256
+characters, and the limits below.
+
+### Data: the shared model and each viewer's view
+
+- **The shared model** belongs to the panel and one workspace: what every
+  viewer sees. `load` reads it when the first viewer of a workspace opens the
+  panel. `panel.model(workspaceId)` reads it and changes it at any time:
+  `read(path)`, `write(path, value)` (null removes a key), `set(model)` and
+  `update(draft => …)`. A change goes out to every viewer as the smallest
+  partial updates, and a list that changes length is sent whole.
+- **The view** is each viewer's own, under `/view`: which drawer is open, what
+  it has typed, which task it looks at. `view` makes it when the viewer opens
+  the panel, from what `openPanel` handed it (`args`). The worker writes a
+  viewer's view only in answer to that viewer's own action, with the `view`
+  that the handler is handed. Opening a panel again with new `args` starts its
+  view again.
+- A required prop that is bound must find a value that it takes, even while
+  its overlay is closed: start the view with a drawer's title.
+
+### Actions
+
+A handler is handed the action's `name`, its resolved `context`, the
+`viewer` (its id, and the invoker: the client and what it was granted), the
+`workspaceId`, the shared `model`, the viewer's `view`, and, for a numbered
+edit such as a moved card, `edit`. Returning applies the edit. `edit.refuse(
+'A sentence for the person.')` refuses it, and the viewer drops the edit and
+shows the sentence. (The viewer's side of numbered edits, which draws a move
+before the worker answers, is not built yet: today a move is drawn once the
+worker's data says so.) A handler that throws refuses it with "The extension
+could not do this." A viewer that may only look (a paired device without
+`extension:operate`) cannot act. A viewer's actions are handled one after
+another.
+
+### Testing
+
+`openSurface` from `@builddog/extension-sdk/testing` opens the panel in a
+headless viewer that runs BuildDog's own surface reader, as a client does, and
+draws its tree in the same test window as `mountPanel`: `find`, `press`,
+`type`, `choose`, `dismiss`, `confirm`, `valueOf` and `tree()`. Hand it the
+fake main host that the worker activated against, or the panel itself.
+
+```ts
+const fake = createFakeMainHost({ manifest })
+activate(fake.host)
+const one = await openSurface(fake, { panelId: 'tasks' })
+const two = await openSurface(fake, { panelId: 'tasks' })
+await one.type({ label: 'New task' }, 'Water the plants')
+await one.press({ role: 'button', text: 'Add' })
+await two.settled()
+assert.ok(two.find({ type: 'ListItem', label: 'Water the plants' }))
+```
+
+It reads the viewer's copy of the data (`read('/view/draft')`), what came down
+(`received`) and went up (`sent`), the refusals of its edits, and what the
+reader refused (`errors`). `hold()` and `release()` stand in for a slow
+connection. `check` opens each surface panel the same way, once for each
+scenario in `<panel id>.check.ts` beside the worker, made with
+`defineSurfaceCheck`, on a worker activated afresh each time.
+
+### The limits of a surface panel
+
+| Limit | |
+| --- | --- |
+| Components in a layout | 5000 |
+| Depth of a layout | 64 |
+| One message (the layout, or a snapshot of the data) | 512 KiB measured, 50,000 objects and lists, 128 deep |
+| A shared model | 448 KiB measured, 40,000 objects and lists, 100 deep |
+| A viewer's view | 32 KiB measured |
+| Updates to the viewers | at most one batch every 50 ms for each workspace |
+
+The model and the view together fit one 512 KiB message, which is how a new
+viewer receives them. A list that can grow without bound is the worker's to
+cap: keep the newest, and give the lane or the list its real count.
+
+### The data form
+
+What the builders write is the catalogue's second form, which a surface
+carries. The catalogue's A2UI document ships in the package as
 `@builddog/extension-sdk/components.catalog.json`, and its id is
 `builddog/catalog/7`. The id carries the version, because A2UI matches a
 catalogue by its id alone. A client that is asked to draw a surface written

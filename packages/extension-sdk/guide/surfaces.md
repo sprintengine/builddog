@@ -17,6 +17,7 @@ Pick the smallest surface and the lowest tier that do the job.
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
 | A tab in a workspace's pane | `panels[]` with an `entry` | `ui` | panel, blank |
 | A tab in a workspace's pane drawn with BuildDog's own controls (lists, forms, tables, trees) | `panels[]` with `"ui": "components"` and an `entry` whose default export is a component (the `components` topic) | `ui` | components |
+| A tab in a workspace's pane that the worker owns and every BuildDog client draws, with no code of the extension in the window | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `components` topic) | `worker` | surface-panel |
 | A page of its own, with a row on the Extensions page | `doors[]` with an `entry` | `ui` | door |
 | Options in Settings | `settingsSections[]` with an `entry` | `ui` | settings-section |
 | An editor for files of a type (a form, a diagram, a binary format) | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, `:write` to save | `ui` | editor |
