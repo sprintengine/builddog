@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { SEALED_VISUAL_CHANNEL, SEALED_VISUAL_URL_PREFIX } from '../../../../shared/sealed-visual'
+import { forgetVisualHeights } from '../../lib/visual/visualHeights'
 import { SEALED_VISUAL_SANDBOX, SealedVisualFrame } from './SealedVisualFrame'
 import { VISUAL_FRAME_MAX_HEIGHT } from './VisualFrame'
 
@@ -35,6 +36,7 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  forgetVisualHeights()
   observers.length = 0
   activation = { isActive: true }
   vi.stubGlobal('IntersectionObserver', FakeObserver)
@@ -152,4 +154,16 @@ test('unmounting, as the virtual list does with a row out of view, leaves no obs
   act(() => root.render(<></>))
   expect(frame()).toBeNull()
   expect(observers.every((observer) => observer.disconnected)).toBe(true)
+})
+
+test('a box made again for the same document starts at the height its frame last reported', () => {
+  render()
+  scroll(true)
+  post({ channel: SEALED_VISUAL_CHANNEL, type: 'height', height: 312 })
+  // The row is recycled, or the chat's layout is rebuilt: a new box, with no frame yet.
+  act(() => root.unmount())
+  root = createRoot(container)
+  render()
+  expect(frame()).toBeNull()
+  expect(box().style.height).toBe('312px')
 })
