@@ -43,6 +43,7 @@ const DECLARED = [
   'backlog_list',
   'workspace.create',
   'terminal_run',
+  'backlog.extra',
   'decisions.record',
   'decisions_record',
   'notes.add',
@@ -90,6 +91,30 @@ test("a name in one of the shell's own families is refused", () => {
         .hostFor('decision-log')
         .registerMcpTools([tool('terminal_run')]),
     /collides with the core gateway tool "terminal\.\*"/,
+  )
+})
+
+test('a name in a family that Studio keeps for its own tools is refused, though this server serves none of it', () => {
+  // A WSL server serves no backlog, scheduled agents or marketplace tools of
+  // its own: the desktop offers it those, and a server that served one tool
+  // of such a family itself would refuse the desktop's whole family.
+  for (const name of [
+    'backlog.extra',
+    'backlog_extra',
+    'backlog_work',
+    'schedule.peek',
+    'marketplace',
+    'Marketplace.Peek',
+  ])
+    assert.match(coreMcpToolConflict(name, []) ?? '', /^(backlog|schedule|marketplace)\.\*$/u, name)
+  assert.equal(coreMcpToolConflict('backlogs.extra', []), null)
+  assert.equal(coreMcpToolConflict('notes.add', []), null)
+  assert.throws(
+    () =>
+      kernel()
+        .hostFor('decision-log')
+        .registerMcpTools([tool('backlog.extra')]),
+    /collides with the core gateway tool "backlog\.\*"; core tool names and families are reserved/,
   )
 })
 
