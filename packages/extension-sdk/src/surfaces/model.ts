@@ -227,9 +227,13 @@ export function cloneJson<T extends JsonValue>(value: T): T {
 
 /** A JSON value frozen through and through, so that what a reader is handed cannot change the model. */
 export function deepFreeze<T>(value: T): T {
-  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value)
-    for (const each of Object.values(value)) deepFreeze(each)
+  // Iterative, so that a deep value cannot run out of stack. A part that is frozen already was frozen through.
+  const pending: unknown[] = [value]
+  while (pending.length > 0) {
+    const next = pending.pop()
+    if (next === null || typeof next !== 'object' || Object.isFrozen(next)) continue
+    Object.freeze(next)
+    for (const each of Object.values(next)) pending.push(each)
   }
   return value
 }

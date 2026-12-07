@@ -22,7 +22,7 @@ import {
   type SurfaceInvoker,
   type SurfaceUp,
 } from '../src/surfaces/index.js'
-import { diffModel } from '../src/surfaces/model.js'
+import { deepFreeze, diffModel } from '../src/surfaces/model.js'
 import { SURFACE_MESSAGE_LIMITS } from '../../surface-reader/src/index.js'
 import { measureSurfaceValue } from '../src/surfaces/measure.js'
 import * as jsonValue from '../src/json-value.js'
@@ -725,6 +725,50 @@ test('no envelope holds more than 256 messages, whatever the mix of shared updat
     sent.map((down) => (down.messages ?? []).length),
     [256, 256, 44],
   )
+})
+
+test('an action whose shape cannot be read is refused with a sentence, and a deep value freezes', async () => {
+  let ran = 0
+  const panel = definePanel({ id: 'tasks', layout, actions: { ...quiet, 'task.add': () => void (ran += 1) } })
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  const good = up('tasks@ws-1', 'task.add')
+  const throwing = {
+    get action(): never {
+      throw new Error('a getter that throws')
+    },
+  }
+  const shapes: unknown[] = [
+    { ...good, message: null },
+    { ...good, message: { version: '1.0' } },
+    { ...good, message: { version: '1.0', action: { name: 7 } } },
+    { ...good, message: { version: '1.0', action: { name: 'task.add', context: 'x' } } },
+    { ...good, revision: -1 },
+    { ...good, revision: 1.5 },
+    { ...good, revision: '3' },
+    { ...good, message: throwing },
+  ]
+  const warn = console.warn
+  console.warn = () => undefined
+  try {
+    for (const [index, shape] of shapes.entries())
+      await panel.server.receive('v1', { ...(shape as SurfaceUp), edit: index + 1 }, OWNER)
+    // A host that hands over no invoker is not trusted either.
+    await panel.server.receive('v1', { ...good, edit: 20 }, undefined as never)
+    await panel.settled()
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(ran, 0)
+  const refused = one.got.slice(2).filter((down) => down.refused !== undefined)
+  assert.equal(refused.length, shapes.length + 1)
+  for (const down of refused) assert.equal(down.refused, 'BuildDog could not read this change.')
+  // Freezing walks without recursion, so a value deeper than the stack still freezes.
+  let deep: Record<string, unknown> = {}
+  const top = deep
+  for (let level = 0; level < 200_000; level += 1) deep = (deep.next = {}) as Record<string, unknown>
+  deepFreeze(top)
+  assert.ok(Object.isFrozen(deep))
 })
 
 test('each action is checked against the invoker that it came with, which its handler is handed', async () => {

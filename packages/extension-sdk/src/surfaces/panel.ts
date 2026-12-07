@@ -720,11 +720,29 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     return { write: (path, value) => write(path, value), remove: (path) => write(path, undefined) }
   }
 
+  /** What an action that came up says, once its shape is checked, or null when it cannot be read. */
+  function readUp(
+    up: unknown,
+    surfaceId: string,
+    invoker: unknown,
+  ): { name: string; context: Record<string, JsonValue>; source: string; revision: number } | null {
+    if (!isObject(up) || up.surface !== surfaceId) return null
+    const revision = up.revision
+    if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) return null
+    if (!isObject(up.message) || !isObject(up.message.action)) return null
+    const action = up.message.action
+    if (typeof action.name !== 'string') return null
+    const context = action.context ?? {}
+    if (!isObject(context) || jsonValueProblem(context) !== null) return null
+    if (!isObject(invoker as JsonValue) || typeof (invoker as SurfaceInvoker).clientId !== 'string') return null
+    if (!Array.isArray((invoker as SurfaceInvoker).grants)) return null
+    const source = typeof action.sourceComponentId === 'string' ? action.sourceComponentId : ''
+    return { name: action.name, context, source, revision }
+  }
+
   async function handle(viewer: Viewer, up: SurfaceUp, invoker: SurfaceInvoker): Promise<void> {
     const room = viewer.room
-    const action = (up.message as { action?: unknown }).action as
-      { name?: unknown; sourceComponentId?: unknown; context?: unknown } | undefined
-    const edit: unknown = up.edit
+    const edit: unknown = isObject(up as unknown as JsonValue) ? up.edit : undefined
     // Every action is numbered, and the numbers grow. One that is not newer is a replay, and one without a number
     // cannot be answered: neither is handled.
     if (typeof edit !== 'number' || !Number.isSafeInteger(edit) || edit <= viewer.lastEdit) {
@@ -738,11 +756,18 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       viewer.outbox.push({ kind: 'answer', edit, ...(refused === undefined ? {} : { refused }) })
       schedule(room)
     }
-    if (up.surface !== room.surfaceId || !action || typeof action.name !== 'string') {
+    let read: ReturnType<typeof readUp>
+    try {
+      read = readUp(up, room.surfaceId, invoker)
+    } catch (error) {
+      console.warn(`[panel ${panelId}] an action could not be read:`, error)
+      read = null
+    }
+    if (!read) {
       answer('BuildDog could not read this change.')
       return
     }
-    const name = action.name
+    const name = read.name
     if (invoker.clientId !== 'owner' && !invoker.grants.includes('extension:operate')) {
       answer(`${invoker.deviceName ?? 'This device'} may look at this panel but not change it.`)
       return
@@ -753,13 +778,12 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       answer('This panel cannot do that.')
       return
     }
-    const context = isObject(action.context) ? (action.context as Record<string, JsonValue>) : {}
     let answered = false
     const event: SurfaceActionEvent = {
       name,
-      context: deepFreeze(cloneJson(context)),
-      source: typeof action.sourceComponentId === 'string' ? action.sourceComponentId : '',
-      revision: up.revision,
+      context: deepFreeze(cloneJson(read.context)),
+      source: read.source,
+      revision: read.revision,
       workspaceId: room.workspaceId,
       viewer: { id: viewer.info.id, invoker },
       model: room.handle,
