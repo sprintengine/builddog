@@ -192,9 +192,9 @@ export function createAppServices(
   })
   // What the server's code asks of the shell that is not an agent tool: the
   // keychain, OS notifications and where a click on one goes, the integrations
-  // gate, and terminal launches for the internal
-  // service tokens. The shell serves it to the server over the control channel.
-  // Its late-bound members (the launch, the gate) resolve at call time.
+  // gate, and terminal launches for the internal service tokens. The shell
+  // serves it to the server over the control channel. Its late-bound members
+  // (the launch, the gate) resolve at call time.
   // The chat-link router opens a chat a clicked banner names; it is built with
   // the app's lifecycle, after these services (setChatLinkOpener).
   let chatLinkOpener: ((link: ChatLink) => void) | null = null
