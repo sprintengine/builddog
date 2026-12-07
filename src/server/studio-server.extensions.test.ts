@@ -15,7 +15,11 @@ import {
 } from '../../packages/client-runtime/src/public'
 import { noteTool, writeNotesExtension } from '../../tests/extension-folder'
 import { DATA_DIR_RECORD_FILE } from './core/data-dir'
-import { STUDIO_MODULES_METHODS, STUDIO_MODULES_OWNER } from '../../packages/studio-protocol/src/public'
+import {
+  STUDIO_MODULES_METHODS,
+  STUDIO_MODULES_OWNER,
+  STUDIO_PROTOCOL_VERSION,
+} from '../../packages/studio-protocol/src/public'
 
 // A standalone server hosts extensions of its own, end to end: the server is
 // built into its bundle the way `npm run build:server` builds it, with the
@@ -212,6 +216,53 @@ async function tabOf(served: ReturnType<typeof serve>, web: string, route: 'loop
   })
 }
 
+/**
+ * Pair an app with the owner's consent, as Settings does, granted to read and
+ * operate the extensions, and show that each method which changes what runs
+ * is refused to it: it is not the owner.
+ */
+async function refusedToAnApp(owner: StudioClient, rpcSocket: string, moduleId: string): Promise<void> {
+  const offered = await owner.request('localApps.offer', {
+    commandId: 'offer helper',
+    input: {
+      name: 'helper app',
+      scopes: ['extensions:read', 'extensions:operate'],
+      ceiling: 'manual',
+      toolReach: 'own',
+    },
+  })
+  const socket = connectSocket(rpcSocket)
+  await new Promise<void>((resolve, reject) => socket.once('connect', resolve).once('error', reject))
+  const frames = createInterface({ input: socket })[Symbol.asyncIterator]()
+  const until = async (match: (frame: Record<string, any>) => boolean): Promise<Record<string, any>> => {
+    for (;;) {
+      const next = await frames.next()
+      assert.equal(next.done, false, 'the owner socket closed the connection')
+      const frame = JSON.parse(next.value) as Record<string, any>
+      if (match(frame)) return frame
+    }
+  }
+  try {
+    socket.write(
+      `${JSON.stringify({ t: 'hello', protocolVersion: STUDIO_PROTOCOL_VERSION, client: { name: 'helper app' }, auth: { pairingCode: offered.code } })}\n`,
+    )
+    const welcome = await until((frame) => frame.t === 'welcome' || frame.t === 'error')
+    assert.equal(welcome.t, 'welcome', JSON.stringify(welcome))
+    assert.equal(welcome.grant.owner, false)
+    let id = 0
+    for (const method of ['extension.install', 'extension.approve', 'extension.setEnabled', 'extension.uninstall']) {
+      const sent = `r${++id}`
+      socket.write(
+        `${JSON.stringify({ t: 'req', id: sent, method, params: { moduleId, commandId: `app ${method}` } })}\n`,
+      )
+      const answer = await until((frame) => frame.t === 'res' && frame.id === sent)
+      assert.equal(answer.error?.code, 'owner_required', `${method}: ${JSON.stringify(answer)}`)
+    }
+  } finally {
+    socket.end()
+  }
+}
+
 /** Stop the fixture's server and wait for it to exit cleanly. */
 async function stopServed(served: ReturnType<typeof serve>): Promise<void> {
   served.child.stdin.write('{"op":"stop"}\n')
@@ -286,6 +337,17 @@ test('a standalone server installs, approves and runs an extension of its own, w
     assert.equal(readFileSync(ran.file, 'utf8'), 'kept here')
     assert.equal(ran.machine, hostname())
     assert.notEqual(ran.pid, ready.pid, 'the worker runs in a process of its own')
+
+    // Switched off, its tool leaves the agents' list; switched on, it comes back.
+    const off = await studio.request('extension.setEnabled', { moduleId, enabled: false, commandId: 'off-notes' })
+    assert.equal(off.ok, true, JSON.stringify(off))
+    await eventually(async () => !(await session.toolNames()).includes(NOTE_TOOL.name), 'the tool leaves the list')
+    const on = await studio.request('extension.setEnabled', { moduleId, enabled: true, commandId: 'on-notes-again' })
+    assert.equal(on.ok, true, JSON.stringify(on))
+    await eventually(async () => (await session.toolNames()).includes(NOTE_TOOL.name), 'the tool is listed again')
+
+    // An app that the owner paired, granted the extensions, is not the owner: it changes nothing here.
+    await refusedToAnApp(studio, ready.rpcSocket, moduleId)
 
     // A server with no window of its own keeps no registry that a window reports.
     const reported = await studio.request('extension.reportRegistry', {
@@ -407,5 +469,67 @@ test('a browser tab, on this machine or over the tailnet, lists the extensions b
     again.close()
   } finally {
     await stopServed(served)
+  }
+}, 120_000)
+
+test('after a restart the approved extension runs again, and a waiting, a switched-off and a removed one stay off', async () => {
+  const home = join(scratch, 'restart-home')
+  const dataDir = join(scratch, 'restart-data')
+  const env = isolatedEnv(home)
+  const source = (id: string) => writeNotesExtension(join(scratch, 'source', id), id)
+  const first = serve(dataDir, env)
+  try {
+    await first.next()
+    const owner = await ownerOf(first)
+    try {
+      await installApproved(owner, source('kept'))
+      const waiting = await owner.request('extension.install', {
+        path: source('waiting'),
+        commandId: 'install waiting',
+      })
+      assert.equal(waiting.ok, true, JSON.stringify(waiting))
+      const switchedOff = await installApproved(owner, source('switched'))
+      const off = await owner.request('extension.setEnabled', {
+        moduleId: switchedOff,
+        enabled: false,
+        commandId: 'off',
+      })
+      assert.equal(off.ok, true, JSON.stringify(off))
+      const removed = await installApproved(owner, source('removed'))
+      const gone = await owner.request('extension.uninstall', { moduleId: removed, commandId: 'remove' })
+      assert.equal(gone.ok, true, JSON.stringify(gone))
+    } finally {
+      owner.close()
+    }
+  } finally {
+    await stopServed(first)
+  }
+
+  // The same data directory, started again.
+  const second = serve(dataDir, env)
+  try {
+    const { ready } = await second.next()
+    const mcp = await mcpSession(ready.gatewaySocket)
+    const owner = await ownerOf(second)
+    try {
+      await mcp.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
+      await eventually(
+        async () => (await mcp.toolNames()).includes(noteTool('kept').name),
+        'the approved one runs again',
+      )
+      const names = await mcp.toolNames()
+      for (const id of ['waiting', 'switched', 'removed'])
+        assert.equal(names.includes(noteTool(id).name), false, `${id} lists no tool`)
+      const listed = await owner.request('extension.installed', {})
+      const state = (id: string) =>
+        listed.modules.find((module) => module.manifest.id === `local.${id}`)?.approval.state
+      assert.equal(state('waiting'), 'pending', 'the one that waited for approval still waits')
+      assert.equal(state('removed'), undefined, 'the removed one is gone')
+    } finally {
+      mcp.close()
+      owner.close()
+    }
+  } finally {
+    await stopServed(second)
   }
 }, 120_000)
