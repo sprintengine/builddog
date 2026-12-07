@@ -5,7 +5,14 @@
 
 import assert from 'node:assert/strict'
 
-import { baseBaseline, compareBaseline, isExcludedFile, scanSource, toPosix } from '../report-copy.mjs'
+import {
+  baseBaseline,
+  compareBaseline,
+  isExcludedFile,
+  scanSource,
+  scanSourceMarked,
+  toPosix,
+} from '../report-copy.mjs'
 
 let failures = 0
 function probe(name, fn) {
@@ -89,6 +96,43 @@ probe('a tool description outside a tool file is still counted, and so is the re
   assert.deepEqual(words('src/renderer/src/Card.tsx', "const r = { description: 'Opens the board.' }"), [
     'Opens the board.',
   ])
+})
+
+probe('a not-copy marker with a reason covers the next statement, property or element, and nothing else', () => {
+  const { found, marked } = scanSourceMarked(
+    'src/renderer/src/Probe.tsx',
+    `
+    // not-copy: only a caller that skips the schema can send this
+    throw new Error('Unknown frame kind.')
+    throw new Error('The folder is gone.')
+    const r = {
+      // not-copy: the protocol compares this value
+      reason: 'Not Found',
+      message: 'That chat is closed.',
+    }
+    const e = (
+      <div>
+        {/* not-copy: a sample that the test pane draws */}
+        <p>Lorem ipsum dolor</p>
+        <p>Ready to go</p>
+      </div>
+    )
+    // not-copy:
+    throw new Error('A marker without a reason covers nothing.')
+  `,
+  )
+  assert.deepEqual(
+    found.map((hit) => hit.text),
+    ['The folder is gone.', 'That chat is closed.', 'Ready to go', 'A marker without a reason covers nothing.'],
+  )
+  assert.deepEqual(
+    marked.map((hit) => [hit.text, hit.reason]),
+    [
+      ['Unknown frame kind.', 'only a caller that skips the schema can send this'],
+      ['Not Found', 'the protocol compares this value'],
+      ['Lorem ipsum dolor', 'a sample that the test pane draws'],
+    ],
+  )
 })
 
 probe('the baseline ratchets strictly', () => {

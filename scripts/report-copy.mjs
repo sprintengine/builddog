@@ -29,6 +29,17 @@
 // agents' tools (a tool's `description` in a `*-tools.ts` or `mcp-dispatch`
 // file, and any `inputSchema`): an agent reads those, not a person.
 //
+// Text that a person never reads but that sits where words usually do, such
+// as an error that only a broken caller can raise, or a value that a protocol
+// compares, is marked with a comment that gives the reason:
+//
+//   // not-copy: only a caller that skips the schema can send this
+//   throw new Error(`Unknown frame kind ${kind}.`)
+//
+// The marker covers the statement, property, argument or element that starts
+// right after it, and nothing else. A marker without a reason covers nothing.
+// What the markers cover is listed in the report, not counted by the gate.
+//
 // The gate is a strict ratchet. `scripts/report-copy-baseline.json` holds how
 // many inline strings each file has, exactly: `--check` fails when a file has
 // more, or fewer (run `--write-baseline` to lock a move in), or when the
@@ -292,15 +303,47 @@ function visit(node, fn, parent = null) {
   }
 }
 
-/** The inline words in one file's source. */
-export function scanSource(path, source) {
+const NOT_COPY = /^\s*not-copy:\s*(\S.*?)\s*$/s
+
+// The source ranges that `not-copy:` comments cover, each with its reason: the
+// outermost node that starts first after the comment.
+function notCopyRanges(program, comments) {
+  const markers = comments
+    .map((comment) => ({ end: comment.end, reason: NOT_COPY.exec(comment.value)?.[1] }))
+    .filter((marker) => marker.reason)
+  if (markers.length === 0) return []
+  const ranges = markers.map((marker) => ({ ...marker, start: Infinity, stop: -1 }))
+  visit(program, (node) => {
+    if (typeof node.start !== 'number' || node.type === 'Program') return
+    // The blank text between JSX elements is not what a marker is about.
+    if (node.type === 'JSXText' && !node.value.trim()) return
+    for (const range of ranges) {
+      if (node.start < range.end) continue
+      // The first node after the comment, or a wider one that starts there too.
+      if (node.start < range.start || (node.start === range.start && node.end > range.stop)) {
+        range.start = node.start
+        range.stop = node.end
+      }
+    }
+  })
+  return ranges.filter((range) => range.stop >= 0)
+}
+
+// The inline words in one file's source, and those that a `not-copy:` marker covers.
+export function scanSourceMarked(path, source) {
   const file = toPosix(path)
-  const { program } = parseSync(file, source)
+  const { program, comments } = parseSync(file, source)
   const toolDefinitions = TOOL_DEFINITION_FILE.test(file)
+  const covered = notCopyRanges(program, comments ?? [])
   const found = []
+  const marked = []
   const add = (kind, hit, plain = false) => {
     const text = hit.text.replace(/\s+/g, ' ').trim()
-    if (looksLikeCopy(text, plain)) found.push({ file, line: lineOf(source, hit.start), kind, text })
+    if (!looksLikeCopy(text, plain)) return
+    const entry = { file, line: lineOf(source, hit.start), kind, text }
+    const range = covered.find((r) => hit.start >= r.start && hit.start < r.stop)
+    if (range) marked.push({ ...entry, reason: range.reason })
+    else found.push(entry)
   }
   visit(program, (node, parent) => {
     if (isLogCall(node)) return false
@@ -335,11 +378,16 @@ export function scanSource(path, source) {
       }
     }
   })
-  return found
+  return { found, marked }
 }
 
-function inlineCopy(file) {
-  return scanSource(file, readFileSync(join(repoRoot, file), 'utf8'))
+/** The inline words in one file's source. */
+export function scanSource(path, source) {
+  return scanSourceMarked(path, source).found
+}
+
+function scanFile(file) {
+  return scanSourceMarked(file, readFileSync(join(repoRoot, file), 'utf8'))
 }
 
 const total = (counts) => Object.values(counts).reduce((sum, n) => sum + n, 0)
@@ -438,9 +486,9 @@ function cell(text) {
 function main() {
   const min = Number.parseInt(argValue('--min') ?? '0', 10) || 0
   const catalog = catalogCopy().sort((a, b) => b.text.length - a.text.length)
-  const inline = ROOTS.flatMap(walkFiles)
-    .flatMap(inlineCopy)
-    .sort((a, b) => b.text.length - a.text.length)
+  const scanned = ROOTS.flatMap(walkFiles).map(scanFile)
+  const inline = scanned.flatMap((s) => s.found).sort((a, b) => b.text.length - a.text.length)
+  const marked = scanned.flatMap((s) => s.marked).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
   const keep = (entry) => entry.text.length >= min
 
   const counts = {}
@@ -499,7 +547,11 @@ function main() {
   }
 
   if (process.argv.includes('--json')) {
-    const json = JSON.stringify({ catalog: catalog.filter(keep), inline: inline.filter(keep) }, null, 2)
+    const json = JSON.stringify(
+      { catalog: catalog.filter(keep), inline: inline.filter(keep), notCopy: marked.filter(keep) },
+      null,
+      2,
+    )
     emit(json + '\n')
     return
   }
@@ -508,8 +560,8 @@ function main() {
   const lines = [
     '# The app’s words',
     '',
-    `${catalog.length} in the catalog (${CATALOG}), ${inline.length} still inline. ` +
-      `⚠ marks anything over ${LONG} characters.`,
+    `${catalog.length} in the catalog (${CATALOG}), ${inline.length} still inline, ` +
+      `${marked.length} marked as not copy. ⚠ marks anything over ${LONG} characters.`,
     '',
     '## Catalog',
     '',
@@ -524,6 +576,12 @@ function main() {
     ...inline
       .filter(keep)
       .map((e) => `| ${e.text.length}${long(e)} | ${e.file}:${e.line} | ${e.kind} | ${cell(e.text)} |`),
+    '',
+    '## Marked as not copy',
+    '',
+    '| Where | Text | Why |',
+    '| --- | --- | --- |',
+    ...marked.filter(keep).map((e) => `| ${e.file}:${e.line} | ${cell(e.text)} | ${cell(e.reason)} |`),
     '',
   ]
   emit(lines.join('\n'))

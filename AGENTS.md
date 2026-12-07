@@ -135,6 +135,15 @@ not a person. So are log lines, tests and the published packages. The gate
 catches the usual shapes; a sentence kept in a local variable before it is
 shown slips past it, and review catches that.
 
+Text that sits where words usually do but that no person reads, such as an
+error that only a broken caller can raise or a value that a protocol compares,
+is marked with a `// not-copy: <reason>` comment on the line above it. The
+marker covers the statement, property, argument or element that starts right
+after it, and nothing else; a marker without a reason covers nothing. The
+report lists what the markers cover, with their reasons, so that review can
+read them. If a person can see the text in a window, on the phone, in a
+notification, a menu or a chat, it is copy, and a marker is the wrong tool.
+
 ## No status dots
 
 The app draws no status dots (owner ruling 2026-09-28). A small disc has no
