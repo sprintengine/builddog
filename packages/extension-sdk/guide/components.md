@@ -1003,7 +1003,10 @@ viewer say so in a sentence when they see it.
   viewer sees. `load` reads it when the first viewer of a workspace opens the
   panel. `panel.model(workspaceId)` reads it and changes it at any time:
   `read(path)`, `write(path, value)`, `remove(path)`, `replace(model)` and
-  `update(draft => …)`. A change goes out to every viewer as the smallest
+  `update(draft => …)`. A panel with a `load` refuses a write until the model
+  has loaded, so a worker that writes outside an action, from a timer or an
+  event, first awaits `ready()`, which loads it once. A handler's model is
+  always loaded. A change goes out to every viewer as the smallest
   partial updates, and a list that changes length is sent whole. The shared
   model may not hold the key `view`.
 - **The view** is each viewer's own, under `/view`: which drawer is open, what

@@ -764,7 +764,11 @@ Nobody uses extensions yet, so there is no transition.
   or nothing, and an overlay with a bound `open` inside a template's item.
 - **The panel.** `definePanel({ id, layout, load, view, actions })` answers
   `{ id, server, model(workspaceId), setLayout(layout), view(viewerId),
-  views(workspaceId), viewers(), settled() }`.
+  views(workspaceId), viewers(), settled() }`. A model has `read`,
+  `write(path, value)`, `remove(path)`, `replace(value)`, `update(recipe)`
+  and `ready()`. A panel with a `load` refuses a write until `ready()`, or
+  the first viewer's subscribe, has loaded the model, since the load would
+  replace what was written before it.
   A surface's id is `<panel>@<workspace>`, or the panel's id for a panel in no
   workspace.
 - **Registration.** `MainHost.registerPanels(panels)`, behind the capability

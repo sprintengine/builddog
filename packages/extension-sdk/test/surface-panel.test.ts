@@ -580,6 +580,39 @@ test('a handler past its deadline is refused, the next action is handled, and a 
   }
 })
 
+test('a model with a load refuses a write until ready() has loaded it', async () => {
+  let loads = 0
+  const panel = definePanel<Model>({
+    id: 'tasks',
+    layout,
+    load: () => {
+      loads += 1
+      return { title: 'Loaded', tasks: [] }
+    },
+  })
+  const model = panel.model('ws-1')
+  assert.throws(() => model.write('/title', 'Early'), /has not loaded yet\. Await model\(workspaceId\)\.ready\(\)/u)
+  assert.throws(() => model.replace({ title: 'Early', tasks: [] }), /has not loaded yet/u)
+  assert.throws(() => model.update((draft) => void (draft.title = 'Early')), /has not loaded yet/u)
+  assert.throws(() => model.remove('/title'), /has not loaded yet/u)
+  await model.ready()
+  assert.equal(model.read('/title'), 'Loaded')
+  model.write('/title', 'Later')
+  // It loads once: a viewer that comes now takes what was written.
+  await model.ready()
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  assert.equal(loads, 1)
+  assert.equal(
+    (one.got[0]!.messages![0] as { createSurface: { dataModel: Model } }).createSurface.dataModel.title,
+    'Later',
+  )
+  // A panel without a load is ready at once.
+  const plain = definePanel({ id: 'plain', layout })
+  plain.model('ws-1').write('/title', 'Now')
+  await plain.model('ws-1').ready()
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })

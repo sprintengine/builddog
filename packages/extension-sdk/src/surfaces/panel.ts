@@ -150,6 +150,13 @@ export type SurfaceModel<M extends JsonObject = JsonObject> = {
   read(): Readonly<M>
   /** The value at a JSON Pointer, frozen, or undefined. */
   read(path: string): JsonValue | undefined
+  /**
+   * Loads the model with the panel's `load` if it has not run yet, and
+   * resolves once it has. A panel with a `load` refuses a write until then,
+   * so a worker that writes outside an action awaits this first. An action's
+   * handler need not: its model is loaded before the first viewer subscribes.
+   */
+  ready(): Promise<void>
   /** Write the value at a JSON Pointer. */
   write(path: string, value: JsonValue): void
   /** Remove the key at a JSON Pointer. A list's item is not removed by its path: write the list again. */
@@ -224,8 +231,8 @@ export type SurfacePanelDefinition<M extends JsonObject = JsonObject, V extends 
   layout: SurfaceNode
   /**
    * The shared model of a workspace, read when the first viewer of it
-   * subscribes and the worker has not written it yet. Without it, a model
-   * starts empty.
+   * subscribes, or when the worker awaits `model(workspaceId).ready()`.
+   * Without it, a model starts empty.
    */
   load?(workspaceId: string | null): M | Promise<M>
   /** A viewer's own data, made when it subscribes: what it was opened with arrives here. Without it, `{}`. */
@@ -302,8 +309,8 @@ type Room = {
   /** The model as the viewers last received it. */
   sent: JsonObject
   revision: number
-  /** Whether the model was loaded or written: a model that was not is loaded for its first viewer. */
-  touched: boolean
+  /** Whether the model was loaded, or the panel has no `load`. Until then it refuses a write. */
+  loaded: boolean
   loading: Promise<void> | null
   viewers: Map<string, Viewer>
   timer: ReturnType<typeof setTimeout> | null
@@ -371,7 +378,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       current: {},
       sent: {},
       revision: 0,
-      touched: false,
+      loaded: !definition.load,
       loading: null,
       viewers: new Map(),
       timer: null,
@@ -394,7 +401,6 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     const problem = modelProblem(next, `The model of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxSharedSize)
     if (problem) throw new Error(problem)
     room.current = deepFreeze(next)
-    room.touched = true
     schedule(room)
   }
 
@@ -424,23 +430,35 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       if (!keys) throw new Error(`"${path}" is not a JSON Pointer: it starts with "/".`)
       return readPointer(room.current, keys)
     }) as SurfaceModel['read']
+    // A write before the load would be lost to it, or would pass for the loaded model.
+    const loaded = (what: string) => {
+      if (!room.loaded)
+        throw new Error(
+          `${what}: the model of panel "${panelId}" has not loaded yet. Await model(workspaceId).ready() before writing it outside an action.`,
+        )
+    }
     return {
       workspaceId: room.workspaceId,
       get revision() {
         return room.revision
       },
       read,
+      ready: () => track(loadRoom(room)),
       write(path, value) {
+        loaded(`write ${path}`)
         refuseNull(value, path)
         keep(room, writePointer(room.current, sharedKeys(path), cloneJson(value)), `write ${path}`)
       },
       remove(path) {
+        loaded(`remove ${path}`)
         keep(room, writePointer(room.current, sharedKeys(path), undefined), `remove ${path}`)
       },
       replace(value) {
+        loaded('replace')
         keep(room, cloneJson(value), 'replace')
       },
       update(recipe) {
+        loaded('update')
         const draft = cloneJson(room.current)
         const answered = recipe(draft)
         // What the recipe answers may be shared with the worker's own state, so the model keeps a copy.
@@ -740,11 +758,11 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   }
 
   async function loadRoom(room: Room): Promise<void> {
-    if (room.touched || !definition.load) return
+    if (room.loaded) return
     room.loading ??= (async () => {
       const loaded = await definition.load!(room.workspaceId)
-      // A write while it loaded wins over what was loaded.
-      if (!room.touched) keep(room, cloneJson(loaded), 'load')
+      keep(room, cloneJson(loaded), 'load')
+      room.loaded = true
     })().finally(() => {
       room.loading = null
     })

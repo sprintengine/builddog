@@ -301,6 +301,10 @@ export function activate(studio: MainHost) {
 - The definition's `load(workspaceId)` reads a workspace's model when its
   first viewer opens the panel, `view(opening)` makes a viewer's own data
   from what `openPanel` handed it, and `actions` handles each named action.
+- A panel with a `load` refuses a write to a model that has not loaded yet,
+  since the load would overwrite it. A handler's model is always loaded.
+  Anywhere else, await `ready()` first, which loads it once:
+  `const model = counter.model(workspaceId); await model.ready(); model.write('/count', 0)`.
 - A handler runs as the viewer who pressed: `viewer.invoker` is their client
   and what it was granted. It may write that viewer's `view`, now or later.
   Every action is answered: returning applies it, and `edit.refuse(sentence)`
