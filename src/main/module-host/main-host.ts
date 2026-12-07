@@ -306,8 +306,10 @@ export type MainHost = {
   registerHooks(handlers: ExtensionHookHandlers): () => void
   /**
    * Serve an extension's surface panels. Only an extension's worker owns
-   * panels, and the wire that carries them to the windows is not built yet:
-   * a part of Studio's own in this process has none, and is refused.
+   * panels: its process registers them with its server (worker-entry.ts),
+   * whose surface hub carries them to every client that shows one
+   * (server/extensions/surfaces/surface-hub.ts). A part of Studio's own in
+   * this process has none, and is refused.
    */
   registerPanels(panels: ReadonlyArray<{ readonly id: string; readonly server: SurfacePanelServer }>): void
   /** Studio's events: an extension's worker hears them (worker-entry.ts); a module in Studio's own process cannot. */

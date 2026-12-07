@@ -118,14 +118,47 @@ export type WorkerCallMessage = { t: 'call'; id: number; invocation: string } & 
   | { kind: 'hook'; point: string; event: unknown }
   /** An event the extension lists: each handler `studio.events.on` registered for it is handed `payload`. */
   | { kind: 'event'; event: string; payload: unknown }
+  /**
+   * A viewer subscribes to one of its surface panels: the worker hands the
+   * panel a viewer whose `send` and `close` are `surface-down` and
+   * `surface-close` messages. Answered once the snapshot went out, or with
+   * the panel's sentence.
+   */
+  | { kind: 'surface-subscribe'; panel: string; viewer: WorkerSurfaceViewer }
+  /** The panel is opened again for a viewer, with new `args`. */
+  | { kind: 'surface-reopen'; panel: string; viewer: string; args?: unknown }
+  /** One action from a viewer, with the invoker that sent it. Answered once the panel has handled it. */
+  | { kind: 'surface-receive'; panel: string; viewer: string; up: WorkerSurfaceUp; invoker: WorkerSurfaceInvoker }
   | { kind: 'shutdown' }
 )
+
+/** Who views a surface panel: `SurfaceInvoker` of the SDK, as the server built it from the connection. */
+export type WorkerSurfaceInvoker = { clientId: string; deviceName?: string; grants: string[] }
+
+/** A viewer as it crosses: `SurfaceViewer` of the SDK without its functions. */
+export type WorkerSurfaceViewer = {
+  id: string
+  workspaceId: string | null
+  args?: unknown
+  invoker: WorkerSurfaceInvoker
+}
+
+/** An action as it crosses: `SurfaceUp` of the SDK, already checked by the server. */
+export type WorkerSurfaceUp = { surface: string; edit: number; revision: number; message: Record<string, unknown> }
 
 export type WorkerHostAnswerMessage =
   | { t: 'host-answer'; id: number; ok: true; value?: unknown; handle?: WorkerHandleRef }
   | { t: 'host-answer'; id: number; ok: false; error: WorkerError }
 
-export type ServerToWorkerMessage = WorkerInitMessage | WorkerCallMessage | WorkerHostAnswerMessage
+/**
+ * A viewer of a surface panel went: nothing more is sent to it. Not a call,
+ * so it runs as no one: letting a viewer go needs nothing of Studio, and an
+ * invocation of no one would narrow every call that the worker serves meanwhile.
+ */
+export type WorkerSurfaceLeaveMessage = { t: 'surface-leave'; panel: string; viewer: string }
+
+export type ServerToWorkerMessage =
+  WorkerInitMessage | WorkerCallMessage | WorkerHostAnswerMessage | WorkerSurfaceLeaveMessage
 
 // ── worker → server ─────────────────────────────────────────────────────────
 
@@ -144,8 +177,22 @@ export type WorkerHostCallMessage = {
 export type WorkerAnswerMessage =
   { t: 'answer'; id: number; ok: true; value: unknown } | { t: 'answer'; id: number; ok: false; error: WorkerError }
 
+/**
+ * One envelope for a viewer of a surface panel, as JSON text, so that the
+ * server measures it before it reads it (STUDIO_SURFACE_LIMITS.downBytes).
+ */
+export type WorkerSurfaceDownMessage = { t: 'surface-down'; viewer: string; json: string }
+/** The panel ended a viewer: the server makes a new one in its place, which is sent a fresh snapshot. */
+export type WorkerSurfaceCloseMessage = { t: 'surface-close'; viewer: string }
+
 export type WorkerToServerMessage =
-  WorkerReadyMessage | WorkerStartedMessage | WorkerFatalMessage | WorkerHostCallMessage | WorkerAnswerMessage
+  | WorkerReadyMessage
+  | WorkerStartedMessage
+  | WorkerFatalMessage
+  | WorkerHostCallMessage
+  | WorkerAnswerMessage
+  | WorkerSurfaceDownMessage
+  | WorkerSurfaceCloseMessage
 
 /** The `studio` methods a worker reaches through a `host` message; the rest it answers itself. */
 export const WORKER_HOST_METHODS = [
@@ -153,6 +200,7 @@ export const WORKER_HOST_METHODS = [
   'registerMethods',
   'registerMcpTools',
   'registerHooks',
+  'registerPanels',
   'ensureSkillInstalled',
   'getSkillStatus',
   'getWorkspaceGitInfo',

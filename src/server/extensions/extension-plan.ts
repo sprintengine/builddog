@@ -109,6 +109,9 @@ export function planInstalledExtensions(
             declaredTools: extension.contributes.mcpTools,
             declaredHooks: extension.contributes.hooks,
             declaredEvents: extension.contributes.events.map((subscription) => subscription.on),
+            declaredSurfacePanels: extension.contributes.panels
+              .filter((panel) => panel.ui === 'surface')
+              .map((panel) => panel.id),
             ...(installed.development ? { development: { order: installed.development.order } } : {}),
           },
           host,
