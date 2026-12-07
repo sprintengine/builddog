@@ -90,7 +90,7 @@ const USAGE = `Usage: studio-server [serve] [options]
   --app-root <dir>           The checkout or install the server runs from (default: beside the bundle)
   --resources-dir <dir>      An installed build's resources directory
   --packaged                 This is an installed build, not a source checkout
-  --share-desktop-data-dir   Run against the desktop app's data directory, with saved keys off
+  --share-desktop-data-dir   Run against the desktop app's data directory, with saved keys and extensions off
   --stdio                    Driven by a parent over stdin: stop on {"t":"shutdown"} or when stdin closes
   --bootstrap stdio          Read a bootstrap envelope on stdin and speak control frames on stdout
   --web                      Serve the web client on a loopback port (off by default)

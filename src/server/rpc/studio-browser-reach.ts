@@ -1,4 +1,5 @@
 import {
+  STUDIO_MODULES_OWNER,
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
   STUDIO_TERMINALS_CAPABILITY,
 } from '../../../packages/studio-protocol/src/public'
@@ -10,20 +11,33 @@ import {
 // the connection refuse a browser's terminal methods and streams, and Resume
 // in terminal (`session.terminalHandoff`), which starts one on this machine;
 // its welcome offers neither capability.
+//
+// Nor does a browser change which extensions run here, for the same reason:
+// installing, approving, switching on, updating or removing one puts a third
+// party's code to work on this machine. Every method held to
+// `STUDIO_MODULES_OWNER` is refused to a browser, an owner's tab included. A
+// tab may still list the extensions and draw what they show, so its welcome
+// keeps the extension host.
 
 export const BROWSER_NO_TERMINALS = 'A browser never reaches this machine’s terminals.'
+
+export const BROWSER_NO_EXTENSION_CHANGES =
+  'A browser never changes which extensions run on this machine. Do that in BuildDog’s own window, in Settings, Extensions.'
 
 const TERMINAL_CAPABILITIES: ReadonlySet<string> = new Set([
   STUDIO_TERMINALS_CAPABILITY,
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
 ])
 
-/** Whether a method or stream is one a browser connection is refused. */
-export function refusedToBrowser(
-  spec: { capability?: string | null } | undefined,
+/** Why a browser connection is refused a method or stream, or null when it is not. */
+export function browserRefusal(
+  spec: { capability?: string | null; owner?: string } | undefined,
   browser: boolean | undefined,
-): boolean {
-  return browser === true && typeof spec?.capability === 'string' && TERMINAL_CAPABILITIES.has(spec.capability)
+): string | null {
+  if (browser !== true || !spec) return null
+  if (typeof spec.capability === 'string' && TERMINAL_CAPABILITIES.has(spec.capability)) return BROWSER_NO_TERMINALS
+  if (spec.owner === STUDIO_MODULES_OWNER) return BROWSER_NO_EXTENSION_CHANGES
+  return null
 }
 
 /** The capabilities a browser connection's welcome offers. */

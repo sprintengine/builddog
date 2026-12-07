@@ -38,13 +38,7 @@ import {
   type StudioTopicPayload,
   type StudioWelcomeFrame,
 } from '../../../packages/studio-protocol/src/public'
-import {
-  BROWSER_NO_TERMINALS,
-  browserCapabilities,
-  refusedOutsideWindow,
-  refusedToBrowser,
-  WINDOW_ONLY,
-} from './studio-browser-reach'
+import { browserCapabilities, browserRefusal, refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import type { StudioAccessDomain } from './studio-access'
 import { currentMesh, currentTailnet, type StudioTailnetDomain } from './studio-tailnet'
 import type { ConversationEvent, ConversationKey, ConversationSessionFrame } from '../../shared/conversation-runtime'
@@ -742,8 +736,9 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     }
     const spec = STUDIO_TOPICS[frame.topic]
     const decision = authorizeStudioTopic(grant, frame.topic)
-    if (decision.ok && refusedToBrowser(spec, options.browser)) {
-      subscriptionFailed(frame.id, 'owner_required', BROWSER_NO_TERMINALS)
+    const refusedBrowser = decision.ok ? browserRefusal(spec, options.browser) : null
+    if (refusedBrowser) {
+      subscriptionFailed(frame.id, 'owner_required', refusedBrowser)
       return
     }
     if (decision.ok && refusedOutsideWindow(spec, options)) {

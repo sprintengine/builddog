@@ -681,6 +681,7 @@ export function ModulesSettingsTab(): JSX.Element {
       ) : null}
       <ApprovalReviewDialog
         module={reviewing}
+        machine={extensions.machine}
         icon={reviewing ? <ExtensionMark module={reviewing} doorIcon={null} size={40} /> : null}
         meta={
           reviewing

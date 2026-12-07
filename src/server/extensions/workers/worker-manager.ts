@@ -1,3 +1,5 @@
+import * as nodeModule from 'node:module'
+
 import { EXTENSION_HOST_SERVICES } from '../../../../packages/extension-sdk/src/services'
 import type {
   ExtensionHookContribution,
@@ -38,6 +40,7 @@ import {
   type WorkerServiceShape,
 } from './worker-protocol'
 import { createWorkerSession, type WorkerSession } from './worker-session'
+import { copy } from '../../../shared/copy'
 import { WorkerSlotPool, type WorkerSlot } from './worker-slots'
 
 // Every worker extension of one Studio server, and its process.
@@ -657,6 +660,12 @@ export class ExtensionWorkers implements KernelWorkerPort {
             .map((issue) => `${issue.path}: ${issue.message}`)
             .join('; ')}`,
         )
+      // A worker runs on this server's own Node unless told otherwise. One
+      // without the module hooks can neither load an extension's TypeScript
+      // nor lend it the SDK, so the worker is refused here, in words, rather
+      // than failing later at an import that names nothing.
+      if (!this.options.execPath && !nodeHasModuleHooks())
+        throw new Error(copy.server.extensions.nodeTooOld(process.versions.node))
       this.setState(entry, entry.restarts > 0 ? 'restarting' : 'starting')
       entry.methods = new Map()
       entry.tools = new Set()
@@ -1169,4 +1178,15 @@ export function createExtensionWorkers(
       next.attachWorkers(workers)
     },
   }
+}
+
+/**
+ * Whether this Node has the module hooks that a worker loads an extension's
+ * TypeScript and the lent SDK with (from 22.15). The worker entry's loader
+ * says the same (source-hooks.ts `canLoadTypeScript`), which nothing else may
+ * import.
+ */
+function nodeHasModuleHooks(): boolean {
+  const { registerHooks, stripTypeScriptTypes } = nodeModule as Partial<typeof nodeModule>
+  return typeof registerHooks === 'function' && typeof stripTypeScriptTypes === 'function'
 }

@@ -148,6 +148,7 @@ test('a registry a window reports is held to its shape; nothing installed offers
   const lifecycle = createModuleLifecycle({
     dataDir,
     moduleRoot: () => join(dataDir, 'modules'),
+    machine: () => 'build-box',
     view: () => null,
     applyEnablement: async () => ({ ok: true }),
     changed: () => undefined,
@@ -160,7 +161,11 @@ test('a registry a window reports is held to its shape; nothing installed offers
     ok: true,
   })
   assert.equal(registry.read()?.channel, 'production')
-  assert.deepEqual(await lifecycle.installed(), { modules: [], rejected: [] }, 'nothing installed, nothing listed')
+  assert.deepEqual(
+    await lifecycle.installed(),
+    { machine: 'build-box', modules: [], rejected: [] },
+    'nothing installed, nothing listed, and the machine named',
+  )
   assert.deepEqual(await lifecycle.contributions(), { extensions: [], failures: {} })
   const frame = await lifecycle.frame({ moduleId: 'local.deck', point: 'doors', id: 'deck' })
   assert.equal(frame.ok, false)

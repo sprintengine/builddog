@@ -406,6 +406,12 @@ Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`
 `packages/extension-sdk/` (CLI, templates, guide). Wire: `extension.*` (`packages/studio-protocol/src/modules.ts`,
 capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibility.md` ("The extension host API").
 
+**Where extensions run** (every server hosts its own): the kernel and the workers on a server,
+`src/server/extensions/server-modules.ts`, composed by `src/server/desktop/desktop-server.ts` and
+`src/server/studio-server.ts` (a standalone, WSL or SSH server, which keeps them in its data directory's
+`installed-extensions`). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
+`extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`.
+
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
 `packages/extension-sdk/src/extension-manifest.ts` (the field table, tiers in `manifest-schema.ts`), the
 shipped `packages/extension-sdk/extension.schema.json`, the guide's `packages/extension-sdk/guide/manifest.md`;

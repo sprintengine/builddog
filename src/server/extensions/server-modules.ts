@@ -27,7 +27,6 @@ import { join } from 'node:path'
 import { createExtensionApprovalReader } from '../../main/modules/extension-approvals'
 import { createExtensionFrameGrant } from '../../main/modules/extension-frame-grant'
 import { editorSaveDecision } from './hooks/extension-hooks'
-import { defaultUserModuleRoot } from '../../main/modules/user-module-registry'
 import { watchUserModuleRoot } from '../../main/modules/user-module-watch'
 import type { ScheduledAgentsService } from '../../main/scheduled-agents/service'
 import { createStudioModuleHub, type StudioModules } from '../rpc/studio-modules'
@@ -38,11 +37,15 @@ import { resolveModuleEnablement } from '../../shared/modules/resolve'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
 import type { StudioPlatform } from '../platform/platform'
+import { copy } from '../../shared/copy'
 
-// The module kernel in the desktop's Studio server (phase 6 spec, 12.2):
-// every module's server half, its MCP tools on the server's gateway, its
-// events and bell rows on the Studio RPC's `module.*` streams, over the
-// server's own services.
+// The module kernel in a Studio server (phase 6 spec, 12.2): every module's
+// server half, its MCP tools on the server's gateway, its events and bell rows
+// on the Studio RPC's `module.*` streams, over the server's own services.
+// Every kind of server composes it: the desktop's own, a standalone one, a WSL
+// distribution's and an SSH machine's. An extension belongs to the server that
+// it is installed on, so its worker, its storage and its tools run on that
+// machine, beside the agents that use them.
 //
 // What runs here is changed through the Studio RPC (`extension.setEnabled`,
 // `.install`, `.approve`, `.uninstall`, main/modules/module-lifecycle.ts):
@@ -71,14 +74,34 @@ export function createServerModules(deps: {
   platform: StudioPlatform
   core: StudioCore
   log: (message: string) => void
-  /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
-  registryReported?: (snapshot: ModuleRegistrySnapshot) => void
+  /**
+   * Where this server's installed extensions live: the desktop's in the
+   * person's BuildDog folder, and any other server's in its own data directory,
+   * so that two servers on one computer never list each other's extensions.
+   */
+  moduleRoot: () => string
+  /**
+   * The name of the machine that this server runs on: what the installed list
+   * names, so that a question asking the person to approve an extension names
+   * the machine that its worker would run on.
+   */
+  machine: () => string
+  /**
+   * The server's own windows, which report the module registry that they
+   * resolved (`extension.reportRegistry`): the desktop's. Absent on a server
+   * with no window of its own, which refuses a report, so that the registry of
+   * another machine's window is never taken as this server's.
+   */
+  windows?: {
+    /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
+    registryReported: (snapshot: ModuleRegistrySnapshot) => void
+  }
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
   extensionOpener?: ExtensionOpener
   /** Each extension's budget for its own `openPanel`. */
   panelOpenBudgets?: PanelOpenBudgets
 }): ServerModules {
-  const { platform, core } = deps
+  const { platform, core, moduleRoot } = deps
   const dataDir = platform.paths.dataDir()
   const readOverrides = (): Record<string, boolean> => {
     try {
@@ -89,7 +112,12 @@ export function createServerModules(deps: {
   }
   const enabled = new Set<string>()
   const hub = createStudioModuleHub()
-  const registry = createModuleRegistryMirror(deps.registryReported ? { onWrite: deps.registryReported } : {})
+  const registry: ModuleRegistryMirror = deps.windows
+    ? createModuleRegistryMirror({ onWrite: deps.windows.registryReported })
+    : {
+        read: () => null,
+        write: () => ({ ok: false, message: copy.server.extensions.noWindowToReport }),
+      }
   hub.readRecentFrom(() => load?.kernel.recentNotifications() ?? [])
   // A module's declared methods, called over the Studio RPC's `extension.read` and `extension.operate`.
   hub.serveCallsFrom(async (request) =>
@@ -115,7 +143,7 @@ export function createServerModules(deps: {
   let gateway: StudioGateway | null = null
   const approvals = createExtensionApprovalReader(dataDir)
   // The extensions on disk, discovered once per change (extension-discovery.ts).
-  const discovery = createExtensionDiscovery({ moduleRoot: defaultUserModuleRoot, dataDir })
+  const discovery = createExtensionDiscovery({ moduleRoot, dataDir })
   // Every worker extension's code runs in a process of its own.
   const { workers, bind: bindWorkers } = createExtensionWorkers({
     entryPath: resolveWorkerEntryPath(),
@@ -183,7 +211,8 @@ export function createServerModules(deps: {
     dataDir,
     // Uninstalled or killed: the terminals it opened close (extension-terminals.ts).
     removing: (moduleId) => core.extensionTerminals.closeAll(moduleId),
-    moduleRoot: defaultUserModuleRoot,
+    moduleRoot,
+    machine: deps.machine,
     applyEnablement,
     // Every client following `extension.changed` lists and loads them again,
     // and a worker whose approval is gone or changed stops.
@@ -284,6 +313,7 @@ export function createServerModules(deps: {
           getModulePermissions: (moduleId) =>
             modulePermissionsNow(byId.get(moduleId), load ? (id) => load!.kernel.extensionGrant(id) : null),
           platform,
+          moduleRoot,
           getTextGenerationSettings: () => core.textGenerationSettings.get(),
         },
       )
@@ -312,7 +342,7 @@ export function createServerModules(deps: {
                 openExtensionPanel({ lifecycle: () => lifecycle, opener: deps.extensionOpener ?? null }, order),
             }
           : {}),
-        frameFileExclusions: () => [dataDir, defaultUserModuleRoot()],
+        frameFileExclusions: () => [dataDir, moduleRoot()],
         // A save in a custom text editor meets the save hooks as one in Studio's text editor does.
         frameEditorSaveHooks: ({ invoker, ...event }) => editorSaveDecision(core.extensionHooks, event, invoker),
         frameOwnImage: (moduleId, path) =>
@@ -384,7 +414,7 @@ export function createServerModules(deps: {
       // A worker whose extension was removed from the folder (and its approval with it) stops.
       // What extensions hand agents follows the folder too: a server whose
       // files changed under its approval is retracted, not run until the next start.
-      stopWatchingModules ??= watchUserModuleRoot(defaultUserModuleRoot(), () => {
+      stopWatchingModules ??= watchUserModuleRoot(moduleRoot(), () => {
         discovery.invalidate()
         workers.reconcile()
         void lifecycle.reproject(discovery.current().modules)

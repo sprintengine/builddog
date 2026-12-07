@@ -39,6 +39,12 @@ import {
   projectedProviders,
   readAgentContributions,
 } from './projection'
+import {
+  installedStudioPlatform,
+  installStudioPlatform,
+  resetStudioPlatform,
+  type StudioPlatform,
+} from '../../platform/platform'
 
 const SKILL = '---\nname: review\ndescription: Review a change.\n---\nLook at the diff.\n'
 /** SKILL as agents are handed it: under its namespaced name. */
@@ -541,4 +547,27 @@ test('a state naming a generation without its completion mark hands nothing out 
   await start().uninstall('local.nothing')
   expect(projectedExtensions(dataDir).map((extension) => extension.generation)).toEqual([generation])
   expect(existsSync(join(pluginDir!, 'skills', REVIEW, 'SKILL.md'))).toBe(true)
+})
+
+test('a process that hosts no extensions hands its chats and launches nothing of a projection in its data folder', async () => {
+  const setupResult = setup()
+  const { dataDir, start, source } = setupResult
+  const lifecycle = start()
+  const installed = await lifecycle.install(source({ mcpServers: [stdio()], providers: [provider()] }))
+  if (!installed.ok || installed.approval.state !== 'pending') throw new Error('expected a pending approval')
+  await lifecycle.approve(KEY, installed.approval.fingerprint)
+  expect(chatExtensionContributions(dataDir).mcpServers).toHaveLength(1)
+  expect(projectedProviders(dataDir)).toHaveLength(1)
+
+  // A server that shares another Studio's data folder: the projection there is that Studio's.
+  const previous = installedStudioPlatform()
+  installStudioPlatform({ ...(previous ?? ({} as StudioPlatform)), hostsExtensions: false })
+  try {
+    expect(chatExtensionContributions(dataDir)).toEqual({ mcpServers: [], pluginDirs: [] })
+    expect(launchExtensionContributions(dataDir)).toEqual({ servers: [], skills: [] })
+    expect(projectedProviders(dataDir)).toEqual([])
+  } finally {
+    if (previous) installStudioPlatform(previous)
+    else resetStudioPlatform()
+  }
 })

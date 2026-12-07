@@ -52,7 +52,7 @@ function blank(): Api {
     extensionScaffoldTarget: async () => null,
     extensionScaffoldCreate: async () => ({ ok: false, code: 'io_error', message: NONE }),
     hostedSourcesFeedGet: async () => ({ ok: false, state: 'offline', feedUrl: '', message: NONE }),
-    listThirdPartyModules: async () => ({ modules: [], rejected: [] }),
+    listThirdPartyModules: async () => ({ machine: 'mac-mini', modules: [], rejected: [] }),
     listStudioModules: async () => [],
     listExtensionContributions: async () => ({ extensions: [], failures: {} }),
     drawsExtensionFrames: async () => true,

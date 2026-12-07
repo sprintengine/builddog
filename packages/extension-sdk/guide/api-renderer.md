@@ -5,10 +5,9 @@ module exporting `mount` (`.ts`, `.tsx`, `.js`, … loaded as written, with the
 files it imports by relative paths; the `rules` topic). BuildDog draws the surface in a sandboxed frame of
 its own, on the desktop app and a desktop window paired with it, loads the
 entry there and calls `mount` with the
-frame's root element and a `studio` object. (Extensions run only on the
-desktop app's own BuildDog: a browser tab is not yet allowed to operate them,
-and a BuildDog in a WSL distribution, on an SSH machine or started on its own
-holds none.)
+frame's root element and a `studio` object. (An extension runs on the
+BuildDog server that it is installed on, which may be another machine's than
+the desktop's. A browser tab is not yet allowed to operate extensions.)
 
 ```ts
 import type { ExtensionMount } from '@builddog/extension-sdk'

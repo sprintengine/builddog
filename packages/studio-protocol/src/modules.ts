@@ -55,17 +55,22 @@ import type {
 //   and running here, and the methods it declares.
 // - `extension.setEnabled`, `extension.install`, `extension.approve`,
 //   `extension.uninstall`: what runs here. Each is an owner's
-//   (`STUDIO_MODULES_OWNER`), a mutation under the client's `commandId`, and
+//   (`STUDIO_MODULES_OWNER`), and refused to a browser, an owner's tab
+//   included, as the terminals are. Each is a mutation under the client's `commandId`, and
 //   answers the server's own outcome as its result. Installing, approving and
 //   uninstalling change what the server loads at its next start; switching a
 //   module on or off applies at once where its main half can load live.
 //   An extension beyond content runs only once the person approved it as it is
 //   now: `extension.approve` names the fingerprint the person was shown, and is
-//   refused when the extension changed since.
+//   refused when the extension changed since. Every kind of server hosts its
+//   own extensions (the desktop's, a standalone one, a WSL distribution's and
+//   an SSH machine's), and an approval is given to, and kept by, the server
+//   whose machine runs the extension's code.
 //
 // - `extension.installed`: every extension installed here, with its approval,
 //   its signature, where it came from and whether it runs; what Settings and the
-//   Extensions door list. `extension.contributions`: what the approved
+//   Extensions door list. It names this machine (`machine`), which a question
+//   that asks the person to approve an extension names. `extension.contributions`: what the approved
 //   extensions add to a client (commands, menus, top bar items, panels, doors,
 //   settings sections), as their extension.json declares it; no code.
 //   `extension.changed`: what is installed or approved here changed, so a
@@ -94,7 +99,8 @@ import type {
 //   halves included, which the Studio's own `module.*` agent tools report. It
 //   is the window's own report, so an owner's only
 //   (`STUDIO_MODULES_REPORT_OWNER`): a paired app has no window of this
-//   Studio's to report.
+//   Studio's to report. A server with no window of its own (a standalone
+//   server, a WSL distribution's or an SSH machine's) refuses it.
 //
 // The streams, the calls and the list need `extensions:read` (`extension.operate`,
 // `extensions:operate`, which carries it); none of those is held to an owner's

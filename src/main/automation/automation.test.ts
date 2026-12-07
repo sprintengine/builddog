@@ -240,7 +240,7 @@ test('automation', async () => {
       // yet" path rather than a fabricated empty registry.
       getModuleRegistrySnapshot: overrides.getModuleRegistrySnapshot ?? (() => null),
       listInstalledThirdPartyModules:
-        overrides.listInstalledThirdPartyModules ?? (async () => ({ modules: [], rejected: [] })),
+        overrides.listInstalledThirdPartyModules ?? (async () => ({ machine: 'build-box', modules: [], rejected: [] })),
       listModuleContributedTools: overrides.listModuleContributedTools ?? (() => []),
       readMarketplaceRegistry:
         overrides.readMarketplaceRegistry ??
@@ -3404,6 +3404,7 @@ test('automation', async () => {
         // `weather` loaded; `sketchy` is installed on disk but never approved, so
         // the renderer registry has never heard of it.
         listInstalledThirdPartyModules: async () => ({
+          machine: 'build-box',
           modules: [
             installedModuleView('weather', 'approved', { status: 'runs_worker', expectedToLoad: true }),
             installedModuleView('sketchy', 'pending'),
