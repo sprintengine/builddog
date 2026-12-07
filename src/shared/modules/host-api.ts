@@ -7,8 +7,10 @@ export type { HostCapability } from '../../../packages/extension-sdk/src/host-ap
 
 // Only what exists today. A capability joins this list in the same change that
 // makes it real, so `supports()` never promises a service nobody provides.
-// `notifications` is not here: its answer depends on wiring rather than on
-// this build (main-host.ts: a client delivery is wired).
+// `notifications` and `open-panel` are not here: their answers depend on
+// wiring rather than on this build (main-host.ts: a client delivery, or a
+// window opener, is wired). The worker is told both when it starts
+// (worker-manager.ts `initFor`).
 export const HOST_CAPABILITIES: ReadonlySet<HostCapability> = new Set<HostCapability>([
   'conversations',
   'conversation-controls',

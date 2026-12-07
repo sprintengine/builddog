@@ -88,6 +88,7 @@ export function startWorkerHarness(
   extensions: TestExtension[],
   options: Partial<Omit<ExtensionWorkersOptions, 'gate' | 'grant' | 'toolNameProblem' | 'notify' | 'approvals'>> = {},
   services: Record<string, unknown> = {},
+  wiring: Pick<Parameters<typeof loadMainModules>[0], 'openExtensionPanel'> = {},
 ): WorkerHarness {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'extension-workers-')))
   const root = join(scratch, 'extensions')
@@ -164,6 +165,7 @@ export function startWorkerHarness(
     extensionApprovals: plan.approvals,
     ineligible: plan.ineligible,
     launchErrors: plan.launchErrors,
+    ...wiring,
     onKernel: (kernel) => {
       kernelRef = kernel
       kernel.attachWorkers(workers)
