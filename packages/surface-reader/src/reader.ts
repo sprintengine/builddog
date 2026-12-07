@@ -283,21 +283,22 @@ const AGENT_CHOICE: ReadonlySet<string> = new Set(['cli', 'model', 'effort'])
 
 /**
  * What a value control shows when the path that its value is bound to holds
- * nothing: it is empty, rather than keeping what was typed. So the worker
+ * nothing: the default that the component gives, by the prop named here, or
+ * else its empty value, rather than keeping what was typed. So the worker
  * clears a form by removing the path, and holds nothing of the draft. A
  * Slider and Tabs have no empty value, and keep what they show.
  */
-const EMPTY_VALUE: Readonly<Record<string, unknown>> = {
-  Input: '',
-  Textarea: '',
-  Switch: false,
-  Checkbox: false,
-  Collapsible: false,
-  Select: '',
-  RadioGroup: '',
-  Table: [],
-  Tree: '',
-  DateTimeInput: null,
+const EMPTY_VALUE: Readonly<Record<string, { empty: unknown; default: string }>> = {
+  Input: { empty: '', default: 'defaultValue' },
+  Textarea: { empty: '', default: 'defaultValue' },
+  Switch: { empty: false, default: 'defaultChecked' },
+  Checkbox: { empty: false, default: 'defaultChecked' },
+  Collapsible: { empty: false, default: 'defaultOpen' },
+  Select: { empty: '', default: 'defaultValue' },
+  RadioGroup: { empty: '', default: 'defaultValue' },
+  Table: { empty: [], default: 'defaultSelected' },
+  Tree: { empty: '', default: 'defaultSelected' },
+  DateTimeInput: { empty: null, default: 'defaultValue' },
 }
 
 /** The presses that the window may grant a gesture to: a press on a control that a person aims at and clicks. */
@@ -975,6 +976,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       const control = componentValueControl(type)
       const open = Object.hasOwn(OPEN_STATE, type) ? OPEN_STATE[type] : undefined
       const bound: Record<string, string> = {}
+      let unheld: string | null = null
       for (const [prop, value] of Object.entries(raw)) {
         if (STRUCTURE.has(prop) || !Object.hasOwn(specs, prop)) continue
         if (specs[prop]!.action) continue
@@ -988,7 +990,11 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         const resolved = resolve(ctx, value, what)
         if (resolved !== undefined) props[prop] = resolved
         else if (control && prop === control.value && isBinding(value) && Object.hasOwn(EMPTY_VALUE, type))
-          props[prop] = EMPTY_VALUE[type]
+          unheld = prop
+      }
+      if (unheld !== null) {
+        const shown = EMPTY_VALUE[type]!
+        props[unheld] = props[shown.default] !== undefined ? props[shown.default] : shown.empty
       }
 
       // What the children are built inside: a board records its lanes, and a lane its cards.

@@ -199,5 +199,6 @@ export function activate(studio: MainHost): void {
     },
   })
 
-  studio.registerPanels([tasks])
+  // A BuildDog that cannot serve a surface panel yet throws here, so the worker asks first.
+  if (studio.supports('surface-panels')) studio.registerPanels([tasks])
 }

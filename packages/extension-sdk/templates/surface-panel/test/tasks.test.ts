@@ -92,3 +92,9 @@ test("a task opens in this viewer's drawer, moves to Done, and is deleted after 
   assert.deepEqual(view.warnings, [])
   await view.close()
 })
+
+test('a BuildDog that cannot serve a surface panel is not asked to', () => {
+  const fake = createFakeMainHost({ manifest, capabilities: [] })
+  activate(fake.host)
+  assert.deepEqual(fake.panels.registered(), [])
+})

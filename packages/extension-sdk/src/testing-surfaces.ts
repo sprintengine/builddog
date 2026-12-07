@@ -115,7 +115,14 @@ export type OpenSurfaceOptions = {
 export type SurfaceRefusal = { edit: number; sentence: string }
 
 export type OpenedSurface = PanelControls & {
+  /**
+   * The host's id for the viewer's subscription now. When the panel closes a
+   * subscription, the viewer subscribes again under a new id, as BuildDog
+   * does: the first id, then `<id>~2`, `<id>~3` and so on.
+   */
   readonly viewerId: string
+  /** How many times the panel closed the viewer's subscription, which it then subscribed again. */
+  readonly resubscribed: number
   readonly surfaceId: string
   /** Every message that the worker sent this viewer, in order, delivered or held. */
   readonly received: readonly SurfaceDown[]
@@ -188,7 +195,9 @@ export async function openSurface(
     workspaceId = options.workspaceId ?? null
   }
   const { createSurfaceReader } = await loadReader()
-  const viewerId = options.viewerId ?? `viewer-${(viewerCount += 1)}`
+  const firstId = options.viewerId ?? `viewer-${(viewerCount += 1)}`
+  let viewerId = firstId
+  let resubscribed = 0
   const received: SurfaceDown[] = []
   const sent: SurfaceUp[] = []
   const refusals: SurfaceRefusal[] = []
@@ -282,8 +291,10 @@ export async function openSurface(
       errors.push(result.error)
       return
     }
+    // A createSurface starts a subscription, and with it the count of answered actions.
+    const starts = (down.messages ?? []).some((message) => Object.hasOwn(message, 'createSurface'))
     revision = Math.max(revision, down.revision)
-    appliedEdit = Math.max(appliedEdit, down.appliedEdit)
+    appliedEdit = starts ? down.appliedEdit : Math.max(appliedEdit, down.appliedEdit)
     if (result.refused !== undefined) refusals.push({ edit: down.appliedEdit, sentence: result.refused })
   }
 
@@ -321,26 +332,49 @@ export async function openSurface(
     chatRuntimes: structuredClone([...(options.chatRuntimes ?? DEFAULT_FAKE_CHAT_RUNTIMES)]),
   })
 
-  await server.subscribe({
-    id: viewerId,
-    workspaceId,
-    ...(options.args === undefined ? {} : { args: options.args }),
-    invoker,
-    send(down) {
-      if (closed) return
-      received.push(down)
-      if (holding) held.push(down)
-      else {
-        deliver(down)
-        redraw()
-      }
-    },
-  })
+  /** Subscribes under the id that the viewer has now. When the panel closes it, the viewer subscribes again under a new id. */
+  async function subscribe(): Promise<void> {
+    const id = viewerId
+    let ended = false
+    await server.subscribe({
+      id,
+      workspaceId,
+      ...(options.args === undefined ? {} : { args: options.args }),
+      invoker,
+      send(down) {
+        if (closed || ended) return
+        received.push(down)
+        if (holding) held.push(down)
+        else {
+          deliver(down)
+          redraw()
+        }
+      },
+      close() {
+        if (closed || ended) return
+        ended = true
+        resubscribed += 1
+        viewerId = `${firstId}~${resubscribed + 1}`
+        const again = subscribe().catch((error: unknown) => {
+          errors.push(`The viewer could not subscribe again: ${error instanceof Error ? error.message : String(error)}`)
+        })
+        inFlight.add(again)
+        void again.finally(() => inFlight.delete(again))
+      },
+    })
+  }
+
+  await subscribe()
   await settled()
 
   return {
     ...window.controls,
-    viewerId,
+    get viewerId() {
+      return viewerId
+    },
+    get resubscribed() {
+      return resubscribed
+    },
     get surfaceId() {
       return surfaceId
     },

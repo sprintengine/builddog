@@ -914,14 +914,15 @@ const tasks = definePanel<{ tasks: Array<{ id: string; title: string }> }>({
     ],
   }),
   load: async (workspaceId) => ({ tasks: [] }),
-  view: ({ args }) => ({ open: typeof args === 'string' ? args : null }),
+  // A key with no value is left out: null would remove it on the way to the viewer.
+  view: ({ args }) => (typeof args === 'string' ? { open: args } : {}),
   actions: {
     'task.open': ({ context, view }) => view.write('/view/open', context.id as string),
   },
 })
 
 export function activate(studio) {
-  studio.registerPanels([tasks])
+  if (studio.supports('surface-panels')) studio.registerPanels([tasks])
 }
 ```
 
@@ -1003,7 +1004,8 @@ viewer say so in a sentence when they see it.
   viewer sees. `load` reads it when the first viewer of a workspace opens the
   panel. `panel.model(workspaceId)` reads it and changes it at any time:
   `read(path)`, `write(path, value)`, `remove(path)`, `replace(model)` and
-  `update(draft => …)`. A panel with a `load` refuses a write until the model
+  `update(draft => …)`. Each write measures the whole model once, so make many
+  changes in one `update`. A panel with a `load` refuses a write until the model
   has loaded, so a worker that writes outside an action, from a timer or an
   event, first awaits `ready()`, which loads it once. A handler's model is
   always loaded. A change goes out to every viewer as the smallest
@@ -1028,8 +1030,8 @@ viewer say so in a sentence when they see it.
   typed. The viewer keeps its own value at every path that the worker does not
   write, through any update and a dropped connection. To empty a form after
   an action, remove its path (`view.remove('/view/draft')`): an Input, a
-  Textarea and the other value controls show empty when their path holds
-  nothing, and the worker holds nothing that a reconnect could write over
+  Textarea and the other value controls show their default, or else empty,
+  when their path holds nothing, and the worker holds nothing that a reconnect could write over
   what the person is typing.
 
 ### Actions
