@@ -43,6 +43,14 @@ difference from the select trigger and the reason this entry exists.
   is the same dashed idiom [row-button](../row-button/component.md) uses for its
   create affordance, under the same condition: the control is a place for a
   thing that does not exist yet, and a solid edge would claim it already does.
+- **`--xs`** (`size.control.xs`, 26px, added 2026-12-07) — the trigger in a
+  row of 26px controls: the agent and model picker's trigger, a dense toolbar's
+  value, a detail row beside a 26px icon button. At the default 30px a trigger
+  was the tallest thing in such a row and could not sit level with the controls
+  beside it. It is a ramp step being *used*, not a height being invented, and
+  the type drops with it to `font.size.meta`, as [input](../input/component.md)'s
+  `xs` step does. It is not a licence to shrink a labelled form field's
+  trigger, which stays at the default.
 - **`--content`** — the height comes from the children instead of the ramp, for
   the two-line trigger. A ramp step cannot serve it: the second line is what
   sets the box.
@@ -99,4 +107,4 @@ showing would read as having closed it.
 ## Shipped implementation
 
 `src/renderer/src/components/ui/TriggerButton.tsx`, exporting `TriggerButton`
-with `variant`, `size` and `open`.
+with `variant`, `size` (`sm`, `xs` or `content`) and `open`.

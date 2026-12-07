@@ -11000,6 +11000,17 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   padding: var(--sem-space-xs) var(--sem-space-sm);
 }
 
+/* xs — the 26px step (size.control.xs, added 2026-12-07). A trigger in a row of
+ * 26px controls: the agent and model picker's trigger, a dense toolbar's value,
+ * a detail pane's row beside a 26px icon button. It is a ramp step being used,
+ * not a height invented, and the type drops with it to font.size.meta, as the
+ * input's xs step does, which is what keeps the glyph, the value and the
+ * chevron inside the box. A labelled form field's trigger stays at sm. */
+.ds-trigger--xs {
+  height: var(--sem-size-control-xs);
+  font-size: var(--sem-font-size-meta);
+}
+
 /* dashed — the EMPTY state of the same trigger: nothing has been picked yet.
  * Same dashed-edge idiom the row button's create affordance uses, and the same
  * condition: the control is a place for a thing that does not exist, and a solid
@@ -52952,6 +52963,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     <button type="button" class="ds-trigger ds-trigger--dashed"><span class="ds-trigger-value">Add a role</span><span class="ds-trigger-chevron" aria-hidden="true">+</span></button>
     <button type="button" class="ds-trigger ds-trigger--content"><span class="ds-trigger-value">Sonnet 4.5<br /><span style="font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)">The default for everyday work</span></span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
     <button type="button" class="ds-trigger" disabled><span class="ds-trigger-value">No machines paired</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-trigger--xs" aria-haspopup="dialog" aria-expanded="false"><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
   <p class="demo-label">Inside a toolbar: ghost, at rest and open</p>
   <div class="demo-row" style="width: 260px">
@@ -52967,6 +52979,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     <button type="button" class="ds-trigger ds-trigger--dashed"><span class="ds-trigger-value">Add a role</span><span class="ds-trigger-chevron" aria-hidden="true">+</span></button>
     <button type="button" class="ds-trigger ds-trigger--content"><span class="ds-trigger-value">Sonnet 4.5<br /><span style="font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)">The default for everyday work</span></span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
     <button type="button" class="ds-trigger" disabled><span class="ds-trigger-value">No machines paired</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-trigger--xs" aria-haspopup="dialog" aria-expanded="false"><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
   <p class="demo-label">Inside a toolbar: ghost, at rest and open</p>
   <div class="demo-row" style="width: 260px">
@@ -52983,7 +52996,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 <p>| Part | Class | Required | |---|---|---| | Trigger | <code>.ds-trigger</code> | yes — a <code>&lt;button&gt;</code> | | Value | <code>.ds-trigger-value</code> | yes — claims the width and truncates | | Chevron | <code>.ds-trigger-chevron</code> | yes — <code>text.muted</code>, <code>aria-hidden</code> | | Leading glyph | — | no — the caller's node, before the value |</p>
 <p>The value slot is <strong>children, not a string</strong>. That is the one structural difference from the select trigger and the reason this entry exists.</p>
 <h4>Variants</h4>
-<ul><li><strong>Default</strong> — <code>border.default</code> hairline over <code>bg.surface-raised</code>, <code>text.default</code> label, <code>size.control.sm</code> height. The same row as an input, so a trigger and a field in one form share a baseline.</li><li><strong><code>--dashed</code></strong> — the <strong>empty</strong> state: nothing has been picked yet. Dashed edge, transparent ground, <code>text.muted</code> ink. &quot;Add a role&quot;, &quot;Attach a file&quot;. It is the same dashed idiom [row-button](../row-button/component.md) uses for its create affordance, under the same condition: the control is a place for a thing that does not exist yet, and a solid edge would claim it already does.</li><li><strong><code>--content</code></strong> — the height comes from the children instead of the ramp, for the two-line trigger. A ramp step cannot serve it: the second line is what sets the box.</li><li><strong><code>--ghost</code></strong> (owner ruling 2026-10-04) — the trigger <strong>inside a toolbar</strong>: a workspace bar's panel picker, a panel header's branch picker. No edge and no ground at rest, <code>text.muted</code> ink; <code>bg.hover</code> and <code>text.primary</code> under the pointer; open, the <code>bg.selected</code> fill with no edge. Tier 3 of [button → Control tiers](../button/component.md): a control inside a surface has the surface for an edge, and a bordered field dropped into a row of ghost glyphs reads as a form that wandered into the chrome. In a form or a settings row a trigger stays on the default field chrome, beside the inputs it matches.</li></ul>
+<ul><li><strong>Default</strong> — <code>border.default</code> hairline over <code>bg.surface-raised</code>, <code>text.default</code> label, <code>size.control.sm</code> height. The same row as an input, so a trigger and a field in one form share a baseline.</li><li><strong><code>--dashed</code></strong> — the <strong>empty</strong> state: nothing has been picked yet. Dashed edge, transparent ground, <code>text.muted</code> ink. &quot;Add a role&quot;, &quot;Attach a file&quot;. It is the same dashed idiom [row-button](../row-button/component.md) uses for its create affordance, under the same condition: the control is a place for a thing that does not exist yet, and a solid edge would claim it already does.</li><li><strong><code>--xs</code></strong> (<code>size.control.xs</code>, 26px, added 2026-12-07) — the trigger in a row of 26px controls: the agent and model picker's trigger, a dense toolbar's value, a detail row beside a 26px icon button. At the default 30px a trigger was the tallest thing in such a row and could not sit level with the controls beside it. It is a ramp step being *used*, not a height being invented, and the type drops with it to <code>font.size.meta</code>, as [input](../input/component.md)'s <code>xs</code> step does. It is not a licence to shrink a labelled form field's trigger, which stays at the default.</li><li><strong><code>--content</code></strong> — the height comes from the children instead of the ramp, for the two-line trigger. A ramp step cannot serve it: the second line is what sets the box.</li><li><strong><code>--ghost</code></strong> (owner ruling 2026-10-04) — the trigger <strong>inside a toolbar</strong>: a workspace bar's panel picker, a panel header's branch picker. No edge and no ground at rest, <code>text.muted</code> ink; <code>bg.hover</code> and <code>text.primary</code> under the pointer; open, the <code>bg.selected</code> fill with no edge. Tier 3 of [button → Control tiers](../button/component.md): a control inside a surface has the surface for an edge, and a bordered field dropped into a row of ghost glyphs reads as a form that wandered into the chrome. In a form or a settings row a trigger stays on the default field chrome, beside the inputs it matches.</li></ul>
 <h4>States</h4>
 <p>| State | Treatment | |---|---| | Rest | <code>border.default</code>, <code>bg.surface-raised</code>, <code>text.default</code>. <code>--ghost</code>: no edge, no ground, <code>text.muted</code> | | Hover | Border lifts to <code>border.strong</code>, ink to <code>text.primary</code>. Ground unchanged. <code>--ghost</code>: <code>bg.hover</code> and <code>text.primary</code> | | Open | <code>border.strong</code> <strong>and</strong> the neutral <code>bg.selected</code> fill, <code>text.primary</code> ink, <strong>held through hover</strong>. <code>--ghost</code>: the same fill with no edge | | Focus-visible | The shared ring | | Disabled | 45% opacity, <code>not-allowed</code>, hover suppressed | | Pressed | <code>scale(0.97)</code>, the press every control shares, removed under reduced motion |</p>
 <p><strong>The open state is neutral.</strong> An open popover is a *state*, not the view's primary action, so it takes <code>bg.selected</code> like every other standing selection. It is held through hover because a trigger that dimmed while its own surface was showing would read as having closed it.</p>
@@ -52992,7 +53005,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 <h4>Accessibility</h4>
 <ul><li>The trigger owns <code>aria-haspopup</code>, <code>aria-expanded</code> and <code>aria-controls</code>; the surface owns its role and its accessible name. The consuming app's popover primitive supplies all three as trigger props.</li><li>The chevron is decoration and is <code>aria-hidden</code>; the accessible name comes from the value and the field's own label.</li><li>Focus returns to the trigger when the surface closes.</li></ul>
 <h4>Shipped implementation</h4>
-<p><code>src/renderer/src/components/ui/TriggerButton.tsx</code>, exporting <code>TriggerButton</code> with <code>variant</code>, <code>size</code> and <code>open</code>.</p>
+<p><code>src/renderer/src/components/ui/TriggerButton.tsx</code>, exporting <code>TriggerButton</code> with <code>variant</code>, <code>size</code> (<code>sm</code>, <code>xs</code> or <code>content</code>) and <code>open</code>.</p>
 </div>
 </div>
 <details class="catalog-source"><summary>components/trigger-button/component.css</summary><pre><code>/* Trigger button — the bordered control that shows a value and opens a surface
@@ -53072,6 +53085,17 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 .ds-trigger--content {
   height: auto;
   padding: var(--sem-space-xs) var(--sem-space-sm);
+}
+
+/* xs — the 26px step (size.control.xs, added 2026-12-07). A trigger in a row of
+ * 26px controls: the agent and model picker's trigger, a dense toolbar's value,
+ * a detail pane's row beside a 26px icon button. It is a ramp step being used,
+ * not a height invented, and the type drops with it to font.size.meta, as the
+ * input's xs step does, which is what keeps the glyph, the value and the
+ * chevron inside the box. A labelled form field's trigger stays at sm. */
+.ds-trigger--xs {
+  height: var(--sem-size-control-xs);
+  font-size: var(--sem-font-size-meta);
 }
 
 /* dashed — the EMPTY state of the same trigger: nothing has been picked yet.
@@ -53169,6 +53193,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--dashed&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Add a role&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;+&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--content&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Sonnet 4.5&lt;br /&gt;&lt;span style=&quot;font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)&quot;&gt;The default for everyday work&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger&quot; disabled&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;No machines paired&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
   &lt;/div&gt;
   &lt;p class=&quot;demo-label&quot;&gt;Inside a toolbar: ghost, at rest and open&lt;/p&gt;
   &lt;div class=&quot;demo-row&quot; style=&quot;width: 260px&quot;&gt;
@@ -53184,6 +53209,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--dashed&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Add a role&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;+&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--content&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Sonnet 4.5&lt;br /&gt;&lt;span style=&quot;font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)&quot;&gt;The default for everyday work&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger&quot; disabled&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;No machines paired&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
   &lt;/div&gt;
   &lt;p class=&quot;demo-label&quot;&gt;Inside a toolbar: ghost, at rest and open&lt;/p&gt;
   &lt;div class=&quot;demo-row&quot; style=&quot;width: 260px&quot;&gt;
