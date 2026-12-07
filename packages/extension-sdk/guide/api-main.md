@@ -291,7 +291,8 @@ export function activate(studio: MainHost) {
 }
 ```
 
-- `definePanel(definition)` checks the layout against the catalogue and
+- `definePanel(definition)` checks the layout against the catalogue, and
+  that every action which it sends has a handler in `actions`, and
   answers the panel: `model(workspaceId)` reads and changes the shared model
   of a workspace from anywhere in the worker (a timer, an event, an MCP tool),
   `setLayout(layout)` sends a new layout to every viewer, `viewers()` lists

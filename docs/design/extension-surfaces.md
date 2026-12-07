@@ -754,7 +754,9 @@ Nobody uses extensions yet, so there is no transition.
   same builders (`jsx-runtime.ts`, no React and no DOM). `bind(path)`,
   `each(path, key, item)`, `call(name, args)`, `action(name, { context })`,
   and `set`, `toggle` and `clear`. `compileLayout` turns a layout into the flat
-  list: ids derive from where a component stands (`root`, `root_0`,
+  list, and reports the names of the actions that it sends (`events`), each
+  with the first component that sends it. `definePanel` and `setLayout` throw
+  when the layout sends an action that has no handler. Ids derive from where a component stands (`root`, `root_0`,
   `root_0_item`), since the A2UI package takes only a UAX #31 identifier as an
   id, and an author's `id` must be an identifier too. A Lane and a BoardCard
   take `laneId` and `cardId`. Every refusal names the component and its id

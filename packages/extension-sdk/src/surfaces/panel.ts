@@ -371,7 +371,17 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     throw new TypeError('A panel needs the id that extension.json gives it.')
   for (const [name, handler] of Object.entries(definition.actions ?? {}))
     if (typeof handler !== 'function') throw new TypeError(`The action "${name}" of panel "${panelId}" has no handler.`)
-  let components: readonly SurfaceComponent[] = compileLayout(definition.layout).components
+  /** A layout whose every action has a handler, compiled. */
+  const compiled = (layout: SurfaceNode): readonly SurfaceComponent[] => {
+    const made = compileLayout(layout)
+    for (const [name, source] of made.events)
+      if (!definition.actions || !Object.hasOwn(definition.actions, name))
+        throw new Error(
+          `The ${source} of panel "${panelId}" sends the action "${name}", which has no handler in actions: add one, so that a press is not refused.`,
+        )
+    return made.components
+  }
+  let components: readonly SurfaceComponent[] = compiled(definition.layout)
   const rooms = new Map<string, Room>()
   const viewers = new Map<string, Viewer>()
   /** The viewers whose subscribe waits on the model's load. An unsubscribe meanwhile cancels it. */
@@ -878,7 +888,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     server,
     model: (workspaceId) => roomFor(workspaceId).handle as SurfaceModel<never>,
     setLayout(layout) {
-      const next = compileLayout(layout).components
+      const next = compiled(layout)
       const before = new Map(components.map((each) => [each.id, JSON.stringify(each)]))
       const changed = next.filter((each) => before.get(each.id) !== JSON.stringify(each))
       components = next

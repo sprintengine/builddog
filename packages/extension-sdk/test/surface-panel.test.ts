@@ -50,6 +50,9 @@ const layout = Stack({
   ],
 })
 
+/** Handlers that do nothing, for the actions that the layout sends, so that a test names only those that it watches. */
+const quiet = { 'task.open': () => undefined, 'task.add': () => undefined }
+
 type Model = { title: string; tasks: Array<{ id: string; title: string }> }
 
 function viewer(id: string, workspaceId: string | null = 'ws-1', invoker = OWNER) {
@@ -85,6 +88,7 @@ test('a viewer that subscribes gets the shared model with its own view, then the
     layout,
     load: (workspaceId) => ({ title: `Tasks of ${workspaceId}`, tasks: [] }),
     view: ({ args }) => (args === undefined ? {} : { open: args as string }),
+    actions: quiet,
   })
   const one = viewer('v1')
   await panel.server.subscribe({ ...one.info, args: 't-7' })
@@ -133,7 +137,7 @@ test('a change goes out as the smallest updates, and a list is sent whole', () =
 })
 
 test('changes go out to every viewer of the workspace, with the revision growing', async () => {
-  const panel = definePanel<Model>({ id: 'tasks', layout, load: () => ({ title: 'T', tasks: [] }) })
+  const panel = definePanel<Model>({ id: 'tasks', layout, load: () => ({ title: 'T', tasks: [] }), actions: quiet })
   const one = viewer('v1')
   const two = viewer('v2')
   const elsewhere = viewer('v3', 'ws-2')
@@ -166,7 +170,7 @@ test('changes go out to every viewer of the workspace, with the revision growing
 })
 
 test('changes made close together go out together, at most once every flush interval', async () => {
-  const panel = definePanel({ id: 'tasks', layout, load: () => ({ title: 'T', tasks: [] }) })
+  const panel = definePanel({ id: 'tasks', layout, load: () => ({ title: 'T', tasks: [] }), actions: quiet })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)
   const started = Date.now()
@@ -190,6 +194,7 @@ test('an action reaches its handler with the viewer, and writes only that viewer
     layout,
     load: () => ({ title: 'T', tasks: [{ id: 't1', title: 'One' }] }),
     actions: {
+      ...quiet,
       'task.open': ({ context, viewer: who, view, workspaceId, source, edit }) => {
         heard.push({ id: context.id, viewer: who.id, workspaceId, source, edit: edit.number })
         view.write('/view/open', context.id as string)
@@ -217,7 +222,7 @@ test('an action reaches its handler with the viewer, and writes only that viewer
 })
 
 test('the worker writes one viewer’s view, or every view in a workspace, at any time', async () => {
-  const panel = definePanel<Model>({ id: 'tasks', layout, view: () => ({ banner: '', draft: '' }) })
+  const panel = definePanel<Model>({ id: 'tasks', layout, view: () => ({ banner: '', draft: '' }), actions: quiet })
   const one = viewer('v1')
   const two = viewer('v2')
   const elsewhere = viewer('v3', 'ws-2')
@@ -255,6 +260,7 @@ test('every action is answered: applied with the change it made, or refused with
     layout,
     load: () => ({ title: 'T', tasks: [{ id: 't1', title: 'One' }] }),
     actions: {
+      ...quiet,
       'task.rename': ({ context, model, edit }) => {
         if (context.title === '') return edit.refuse('A task needs a title.')
         model.write('/tasks/0/title', context.title as string)
@@ -306,6 +312,7 @@ test('a flush is one envelope a viewer: a refusal ends it, and past 256 messages
     load: () => ({ title: 'T', tasks: [] }),
     view: () => ({ open: '' }),
     actions: {
+      ...quiet,
       'task.rename': ({ context, model, view, edit }) => {
         if (context.title === '') return edit.refuse('A task needs a title.')
         model.write('/title', context.title as string)
@@ -350,7 +357,14 @@ test('a flush is one envelope a viewer: a refusal ends it, and past 256 messages
 })
 
 test("a viewer that subscribes again starts its count of actions again, as the reader's snapshot does", async () => {
-  const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => undefined } })
+  const panel = definePanel({
+    id: 'tasks',
+    layout,
+    actions: {
+      ...quiet,
+      'task.add': () => undefined,
+    },
+  })
   const first = viewer('v1')
   await panel.server.subscribe(first.info)
   await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }))
@@ -371,7 +385,7 @@ test("a viewer that subscribes again starts its count of actions again, as the r
 })
 
 test('a viewer whose connection throws is let go, and the others of the flush still get theirs', async () => {
-  const panel = definePanel<Model>({ id: 'tasks', layout, load: () => ({ title: 'T', tasks: [] }) })
+  const panel = definePanel<Model>({ id: 'tasks', layout, load: () => ({ title: 'T', tasks: [] }), actions: quiet })
   const broken = viewer('v1')
   const after = viewer('v2')
   await panel.server.subscribe(broken.info)
@@ -441,7 +455,7 @@ test('a new layout starts the surface again once the ids that the reader holds w
 })
 
 test('data that the reader cannot hold is refused at the write, with a sentence', async () => {
-  const panel = definePanel({ id: 'tasks', layout, view: () => ({}) })
+  const panel = definePanel({ id: 'tasks', layout, view: () => ({}), actions: quiet })
   const model = panel.model('ws-1')
   assert.throws(() => model.write('/a/__proto__/b', 1), /passes through __proto__, constructor or prototype/u)
   assert.throws(() => model.replace({ constructor: 1 } as never), /__proto__, constructor and prototype are keys/u)
@@ -465,7 +479,12 @@ test('data that the reader cannot hold is refused at the write, with a sentence'
 })
 
 test('null, which removes a key on the way to a viewer, is refused in a model or a view with a sentence', async () => {
-  const panel = definePanel({ id: 'tasks', layout, view: ({ args }) => (args === 'bad' ? { open: null } : {}) })
+  const panel = definePanel({
+    id: 'tasks',
+    layout,
+    view: ({ args }) => (args === 'bad' ? { open: null } : {}),
+    actions: quiet,
+  })
   const model = panel.model('ws-1')
   assert.throws(() => model.write('/title', null as never), /cannot be written as null.*use remove\("\/title"\)/u)
   assert.throws(() => model.replace({ a: { b: [1, null] } } as never), /holds null at \/a\/b\/1/u)
@@ -487,6 +506,7 @@ test('a whole write of the view first removes each key that the worker held and 
     id: 'tasks',
     layout,
     view: ({ args }) => (args === 'small' ? { open: 'b' } : { open: 'a', draft: 'typed', banner: 'hi' }),
+    actions: quiet,
   })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)
@@ -522,6 +542,7 @@ test('a subscribe that is cancelled, doubled or cannot send its snapshot leaves 
     id: 'tasks',
     layout,
     load: () => new Promise<Model>((resolve) => (finish = () => resolve({ title: 'T', tasks: [] }))),
+    actions: quiet,
   })
   const one = viewer('v1')
   const joining = panel.server.subscribe(one.info)
@@ -555,6 +576,7 @@ test('a handler past its deadline is refused, the next action is handled, and a 
       id: 'tasks',
       layout,
       actions: {
+        ...quiet,
         slow: ({ edit }) => {
           stuck = edit
           return new Promise<void>(() => undefined)
@@ -596,6 +618,7 @@ test('a model with a load refuses a write until ready() has loaded it', async ()
       loads += 1
       return { title: 'Loaded', tasks: [] }
     },
+    actions: quiet,
   })
   const model = panel.model('ws-1')
   assert.throws(() => model.write('/title', 'Early'), /has not loaded yet\. Await model\(workspaceId\)\.ready\(\)/u)
@@ -615,13 +638,13 @@ test('a model with a load refuses a write until ready() has loaded it', async ()
     'Later',
   )
   // A panel without a load is ready at once.
-  const plain = definePanel({ id: 'plain', layout })
+  const plain = definePanel({ id: 'plain', layout, actions: quiet })
   plain.model('ws-1').write('/title', 'Now')
   await plain.model('ws-1').ready()
 })
 
 test('a write checks the value that it writes, not the whole model around it', async () => {
-  const panel = definePanel({ id: 'tasks', layout, view: () => ({ draft: '' }) })
+  const panel = definePanel({ id: 'tasks', layout, view: () => ({ draft: '' }), actions: quiet })
   const model = panel.model('ws-1')
   model.replace({ rows: Array.from({ length: 1000 }, (_, index) => ({ index })) })
   const checked = vi.mocked(jsonValue.jsonValueProblem)
@@ -647,6 +670,7 @@ test('forget drops the model of a workspace that nobody views, and only then', a
     id: 'tasks',
     layout,
     load: () => ({ title: `Load ${(loads += 1)}`, tasks: [] }),
+    actions: quiet,
   })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)
@@ -667,7 +691,14 @@ test('forget drops the model of a workspace that nobody views, and only then', a
 
 test('a viewer that may only look cannot act', async () => {
   let ran = false
-  const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
+  const panel = definePanel({
+    id: 'tasks',
+    layout,
+    actions: {
+      ...quiet,
+      'task.add': () => void (ran = true),
+    },
+  })
   const phone = viewer('v1', 'ws-1', { clientId: 'phone-1', deviceName: 'android-phone', grants: ['extension:read'] })
   await panel.server.subscribe(phone.info)
   await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }))
@@ -677,7 +708,7 @@ test('a viewer that may only look cannot act', async () => {
 })
 
 test('a shared model is held to its limits, and the snapshot always fits one message', async () => {
-  const panel = definePanel({ id: 'tasks', layout })
+  const panel = definePanel({ id: 'tasks', layout, actions: quiet })
   assert.throws(
     () => panel.model('ws-1').write('/blob', 'x'.repeat(SURFACE_PANEL_LIMITS.maxSharedSize)),
     /larger than a panel's data may be/u,
@@ -692,7 +723,7 @@ test('a shared model is held to its limits, and the snapshot always fits one mes
   const view = { note: 'y'.repeat(SURFACE_PANEL_LIMITS.maxViewSize - 64) }
   panel.model('ws-1').replace(shared)
   const one = viewer('v1')
-  const big = definePanel({ id: 'big', layout, view: () => view, load: () => shared })
+  const big = definePanel({ id: 'big', layout, view: () => view, load: () => shared, actions: quiet })
   await big.server.subscribe(one.info)
   const size = measureSurfaceValue(one.got[0]!.messages![0]).size
   assert.ok(size <= SURFACE_MESSAGE_LIMITS.maxSize, `${size} fits`)
@@ -703,6 +734,7 @@ test('reopening a viewer starts its view again from the new argument, and a new 
     id: 'tasks',
     layout,
     view: ({ args }) => (args === undefined ? {} : { open: args as string }),
+    actions: quiet,
   })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)

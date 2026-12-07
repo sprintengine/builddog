@@ -271,6 +271,11 @@ export class SurfaceLayoutError extends Error {
 export type SurfaceLayout = {
   /** The flat list, `root` first. */
   readonly components: readonly SurfaceComponent[]
+  /**
+   * The names of the actions that the layout sends to the worker, each with
+   * the first component that sends it: `"task.add"` and `Button "root_2"`.
+   */
+  readonly events: ReadonlyMap<string, string>
 }
 
 /**
@@ -534,6 +539,7 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
     throw new SurfaceLayoutError('A layout is one component made by a builder, such as Stack({ children: [...] }).')
   const components: SurfaceComponent[] = []
   const ids = new Map<string, string>()
+  const events = new Map<string, string>()
 
   const visit = (
     node: SurfaceNode,
@@ -580,7 +586,9 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
         fail(place, `a ${name} takes no prop "${prop}"; it takes ${known.join(', ') || 'nothing but visible'}.`)
       }
       if (propForm.action) {
-        out[prop] = checkAction(place, value, prop)
+        const checked = checkAction(place, value, prop)
+        if ('event' in checked && !events.has(checked.event.name)) events.set(checked.event.name, place.what)
+        out[prop] = checked
         continue
       }
       if (typeof value === 'function') fail(place, `${prop} is a function, and a surface runs no code in the client.`)
@@ -671,5 +679,5 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
     throw new SurfaceLayoutError(
       `The layout measures more than a surface message may (${kib(SURFACE_MESSAGE_SIZE_LIMITS.maxSize)} and ${SURFACE_MESSAGE_SIZE_LIMITS.maxObjects} objects): draw lists with each(...) from the data instead of writing them out.`,
     )
-  return Object.freeze({ components: Object.freeze(components) })
+  return Object.freeze({ components: Object.freeze(components), events })
 }

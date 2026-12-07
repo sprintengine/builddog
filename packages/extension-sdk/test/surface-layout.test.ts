@@ -16,6 +16,7 @@ import {
   Card,
   clear,
   compileLayout,
+  definePanel,
   Drawer,
   each,
   Heading,
@@ -217,12 +218,32 @@ test('the reader takes what a layout becomes, ids included', () => {
         dataModel: { title: 'Tasks', count: 1, tasks: [{ id: 't1', title: 'One' }] },
       },
     },
-    { version: '1.0', updateComponents: { surfaceId: 'tasks', ...compileLayout(layout) } },
+    { version: '1.0', updateComponents: { surfaceId: 'tasks', components: compileLayout(layout).components } },
   ])
   assert.deepEqual(applied, { ok: true })
   const view = reader.view()
   assert.ok(view.ok && view.tree, JSON.stringify(view))
   assert.match(JSON.stringify(view.tree), /"One"/u)
+})
+
+test('a layout reports the actions that it sends, and a panel needs a handler for each', () => {
+  const layout = Stack({
+    children: [
+      Button({ text: 'Add', onPress: action('task.add') }),
+      Button({ id: 'again', text: 'Add again', onPress: action('task.add') }),
+      Button({ text: 'Open', onPress: set('/view/open', true) }),
+    ],
+  })
+  assert.deepEqual([...compileLayout(layout).events], [['task.add', 'Button "root_0"']])
+  assert.throws(
+    () => definePanel({ id: 'tasks', layout }),
+    /The Button "root_0" of panel "tasks" sends the action "task\.add", which has no handler in actions/u,
+  )
+  const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => undefined } })
+  assert.throws(
+    () => panel.setLayout(Button({ text: 'Go', onPress: action('task.go') })),
+    /sends the action "task\.go", which has no handler/u,
+  )
 })
 
 test('a Lane and a BoardCard name their lane and card with laneId and cardId, apart from the component id', () => {
