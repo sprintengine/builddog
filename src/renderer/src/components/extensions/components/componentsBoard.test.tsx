@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // A components panel's board: lanes and cards drawn with the app's own lane and
-// card, a drag or a burst of keyboard moves sent as one onMove, a lane that
+// card, a drag or each keyboard move sent as one onMove, a lane that
 // refuses drops, and the marks a card's footer carries.
 
 import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { BOARD_KEY_MOVE_SETTLE_MS } from './componentsBoard'
-import { cb, click, draw, key, n, type Drawn } from './componentsTestKit'
+import { BOARD_MOVE_HOLD_MS } from './componentsBoard'
+import { cb, click, draw, key, n, typeInto, type Drawn } from './componentsTestKit'
 
 let drawn: Drawn | null = null
 beforeEach(() => {
@@ -105,7 +105,12 @@ test('a press on a card sends its onPress and grants no gesture', () => {
   expect(drawn.grants).toBe(0)
 })
 
-test('a burst of keyboard moves is drawn at once and sent as one move once the keys rest', () => {
+const moveOf = (cardId: string, fromLaneId: string, toLaneId: string, index: number) => ({
+  callback: 'move',
+  args: [{ cardId, fromLaneId, toLaneId, index }],
+})
+
+test('each keyboard move is drawn and sent at once; a repeating key and a lane that refuses drops send nothing', () => {
   drawn = draw(
     board([
       ['triage', ['1', '2']],
@@ -116,20 +121,21 @@ test('a burst of keyboard moves is drawn at once and sent as one move once the k
   cardEl('1').focus()
   key(cardEl('1'), 'ArrowDown', { altKey: true })
   expect(titles('triage')).toEqual(['2', '1'])
+  expect(drawn.sent).toEqual([moveOf('1', 'triage', 'triage', 1)])
+  expect(document.activeElement).toBe(cardEl('1'))
+  // A held key repeats: its repeats move nothing.
+  key(cardEl('1'), 'ArrowUp', { altKey: true, repeat: true })
+  expect(titles('triage')).toEqual(['2', '1'])
   key(cardEl('1'), 'ArrowRight', { altKey: true })
   expect(titles('ready')).toEqual(['3', '1'])
+  expect(drawn.sent[1]).toEqual(moveOf('1', 'triage', 'ready', 1))
   expect(document.activeElement).toBe(cardEl('1'))
+  expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 moved to Ready, 2 of 2')
   // Done refuses drops: the move to the right goes nowhere.
   key(cardEl('1'), 'ArrowRight', { altKey: true })
   expect(titles('done')).toEqual([])
-  expect(drawn.sent).toEqual([])
-  act(() => vi.advanceTimersByTime(BOARD_KEY_MOVE_SETTLE_MS))
-  expect(drawn.sent).toEqual([
-    { callback: 'move', args: [{ cardId: '1', fromLaneId: 'triage', toLaneId: 'ready', index: 1 }] },
-  ])
-  expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 moved to Ready, 2 of 2')
+  expect(drawn.sent).toHaveLength(2)
   // The panel's own tree takes over; until then the card stays where it was put.
-  expect(titles('ready')).toEqual(['3', '1'])
   drawn.draw(
     board([
       ['triage', ['2']],
@@ -140,13 +146,96 @@ test('a burst of keyboard moves is drawn at once and sent as one move once the k
   expect(titles('ready')).toEqual(['3', '1'])
 })
 
-test('a keyboard move back to where the card started sends nothing', () => {
-  drawn = draw(board([['triage', ['1', '2']]]))
-  key(cardEl('1'), 'ArrowDown', { altKey: true })
-  key(cardEl('1'), 'ArrowUp', { altKey: true })
-  act(() => vi.advanceTimersByTime(BOARD_KEY_MOVE_SETTLE_MS))
-  expect(drawn.sent).toEqual([])
+test('a move back before the panel has drawn the first is sent, and the first echo does not undo it', () => {
+  drawn = draw(
+    board([
+      ['triage', ['1', '2']],
+      ['ready', ['3']],
+    ]),
+  )
+  key(cardEl('1'), 'ArrowRight', { altKey: true })
+  key(cardEl('1'), 'ArrowLeft', { altKey: true })
+  expect(drawn.sent).toEqual([moveOf('1', 'triage', 'ready', 0), moveOf('1', 'ready', 'triage', 0)])
   expect(titles('triage')).toEqual(['1', '2'])
+  // The panel draws its first move: the card stays where the person put it last.
+  drawn.draw(
+    board([
+      ['triage', ['2']],
+      ['ready', ['1', '3']],
+    ]),
+  )
+  expect(titles('triage')).toEqual(['1', '2'])
+  drawn.draw(
+    board([
+      ['triage', ['1', '2']],
+      ['ready', ['3']],
+    ]),
+  )
+  expect(titles('triage')).toEqual(['1', '2'])
+  expect(titles('ready')).toEqual(['3'])
+})
+
+test('moving a second card right after the first sends both moves', () => {
+  drawn = draw(
+    board([
+      ['triage', ['1', '2']],
+      ['ready', []],
+    ]),
+  )
+  key(cardEl('1'), 'ArrowRight', { altKey: true })
+  key(cardEl('2'), 'ArrowRight', { altKey: true })
+  expect(drawn.sent).toEqual([moveOf('1', 'triage', 'ready', 0), moveOf('2', 'triage', 'ready', 0)])
+  expect(titles('ready')).toEqual(['2', '1'])
+})
+
+test('when the panel does not put the card where it was moved, the board says where it is', () => {
+  drawn = draw(
+    board([
+      ['triage', ['1', '2']],
+      ['ready', []],
+    ]),
+  )
+  key(cardEl('1'), 'ArrowRight', { altKey: true })
+  expect(titles('ready')).toEqual(['1'])
+  act(() => vi.advanceTimersByTime(BOARD_MOVE_HOLD_MS))
+  expect(titles('ready')).toEqual([])
+  expect(titles('triage')).toEqual(['1', '2'])
+  expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 is in Triage, 1 of 2')
+})
+
+function boardWithFoot() {
+  return n('Board', { label: 'Sprint', onMove: cb('move') }, [
+    n(
+      'Lane',
+      { id: 'triage', title: 'Triage' },
+      [card('1'), card('2'), n('LaneFoot', {}, [n('Input', { label: 'Add a task', labelHidden: true })], 'foot')],
+      'triage',
+    ),
+    n('Lane', { id: 'ready', title: 'Ready' }, [card('3')], 'ready'),
+  ])
+}
+
+test('after a keyboard move, focus that the person moves to the lane foot stays there while they type', () => {
+  drawn = draw(boardWithFoot())
+  cardEl('1').focus()
+  key(cardEl('1'), 'ArrowRight', { altKey: true })
+  expect(document.activeElement).toBe(cardEl('1'))
+  const input = lane('triage').querySelector<HTMLInputElement>('[data-board-lane-foot] input')!
+  act(() => input.focus())
+  typeInto(input, 'New')
+  drawn.draw(boardWithFoot())
+  expect(document.activeElement).toBe(input)
+})
+
+test('after a keyboard move, focus that the person tabs on to the next card stays there', () => {
+  drawn = draw(boardWithFoot())
+  cardEl('1').focus()
+  key(cardEl('1'), 'ArrowDown', { altKey: true })
+  expect(document.activeElement).toBe(cardEl('1'))
+  // jsdom has no Tab: the next card in the tab order takes the focus as Tab would give it.
+  act(() => cardEl('2').focus())
+  drawn.draw(boardWithFoot())
+  expect(document.activeElement).toBe(cardEl('2'))
 })
 
 test('Enter still presses a card that can also be moved', () => {

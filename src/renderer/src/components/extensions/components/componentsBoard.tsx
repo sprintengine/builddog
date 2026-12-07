@@ -3,13 +3,14 @@
 // workflow board draws with, and the marks a card carries (Icon, AgentIcon)
 // and the StackedProgress bar a board's header shows.
 //
-// A move is the window's until it lands. While a card is dragged, or moved
-// with Alt and an arrow key, the board draws the move here and sends nothing:
-// a drag sends one `onMove` when it is dropped, and a burst of key presses
-// sends one when the keys have rested. So a move never floods the frame's
-// message budget, however long the drag or however fast the keys repeat. Once
-// sent, the board keeps drawing the card where it was put until the panel's
-// tree shows it there, or a moment passes and the panel's word stands.
+// A drag is the window's until it is dropped: the board draws the card in
+// flight and the drop line here, and sends one `onMove` on the drop. A
+// keyboard move (Alt and an arrow key) sends one `onMove` for each press,
+// worked out against the lanes as drawn then; a key that auto-repeats sends
+// nothing. So a move never floods the frame's message budget, and nothing is
+// left unsent to lose. Once sent, the board keeps drawing the card where it was
+// put until the panel's tree shows it there, or a moment passes and the
+// panel's word stands; then, if the card is somewhere else, it says where.
 
 import {
   createContext,
@@ -42,8 +43,6 @@ type Props = { node: ComponentNode; path: string }
 
 const t = copy.extensions.components.componentsBoard
 
-/** How long a burst of keyboard moves rests before it is sent as one move. */
-export const BOARD_KEY_MOVE_SETTLE_MS = 400
 /** How long a sent move is drawn while the panel's tree has not caught up with it. */
 export const BOARD_MOVE_HOLD_MS = 1500
 
@@ -51,8 +50,11 @@ export const BOARD_MOVE_HOLD_MS = 1500
 export type BoardMoveArgs = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
 
 type Drag = { cardId: string; fromLaneId: string; overLaneId: string | null; rawIndex: number }
-/** A move drawn ahead of the panel: `sent` once `onMove` has it. */
-type Pending = BoardMoveArgs & { sent: boolean }
+/**
+ * A move sent and still drawn ahead of the panel: `tree` is the panel's lanes
+ * when it was sent, so the move is let go only once a newer tree shows it.
+ */
+type Held = BoardMoveArgs & { seq: number; tree: ComponentNode[] }
 
 const isNode = (child: ComponentChild, type: string): child is ComponentNode =>
   typeof child === 'object' && child.type === type
@@ -118,69 +120,97 @@ export function BoardView({ node, path }: Props): JSX.Element {
   const hintId = useId()
   const container = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  const [pending, setPending] = useState<Pending | null>(null)
+  // The moves sent and not yet shown by the panel, oldest first, one per card.
+  const [held, setHeld] = useState<Held[]>([])
   const [said, setSaid] = useState('')
+  // The card that a keyboard move just moved, focused again once, on the render that moves it.
   const focusCard = useRef<string | null>(null)
-  const keyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const seq = useRef(0)
+  const holdTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
   const onMove = callbackOf(node.props.onMove)
 
   const treeLanes = useMemo(() => lanesOf(node), [node])
-  const lanes = useMemo(() => (pending ? applyBoardMove(treeLanes, pending) : treeLanes), [treeLanes, pending])
+  const lanes = useMemo(() => held.reduce(applyBoardMove, treeLanes), [treeLanes, held])
+  // The newest tree and holds, for a hold that runs out after a later render.
+  const latest = useRef({ treeLanes, held })
+  latest.current = { treeLanes, held }
 
-  // A sent move stops being drawn once the panel's tree shows it, or after the hold.
+  // A held move is let go once a newer tree from the panel shows the card where it was put.
   useEffect(() => {
-    if (!pending?.sent) return
-    const at = locate(treeLanes, pending.cardId)
-    if (at && laneId(at.lane) === pending.toLaneId && at.index === pending.index) setPending(null)
-  }, [treeLanes, pending])
-  useEffect(
-    () => () => {
-      if (keyTimer.current) clearTimeout(keyTimer.current)
-      if (holdTimer.current) clearTimeout(holdTimer.current)
-    },
-    [],
-  )
+    setHeld((now) => {
+      const kept = now.filter((move) => {
+        if (move.tree === treeLanes) return true
+        const at = locate(treeLanes, move.cardId)
+        return !(at && laneId(at.lane) === move.toLaneId && at.index === move.index)
+      })
+      return kept.length === now.length ? now : kept
+    })
+  }, [treeLanes])
+  useEffect(() => {
+    const timers = holdTimers.current
+    return () => {
+      for (const timer of timers) clearTimeout(timer)
+      timers.clear()
+    }
+  }, [])
 
-  // Focus follows a card the keyboard moved: it is drawn afresh in its new lane.
+  // Focus follows a card that the keyboard moved. Moving its element in the
+  // lane, or drawing it afresh in another lane, drops its focus, so the render
+  // that moves it gives the focus back. Only that render: focus that the person
+  // then moves on (to the lane's foot, to another card) stays where they put it.
   useLayoutEffect(() => {
     const id = focusCard.current
-    if (id === null || !container.current) return
-    const card = Array.from(container.current.querySelectorAll<HTMLElement>('[data-board-card]')).find(
+    if (id === null) return
+    focusCard.current = null
+    const card = Array.from(container.current?.querySelectorAll<HTMLElement>('[data-board-card]') ?? []).find(
       (element) => element.dataset.boardCard === id,
     )
     if (card && document.activeElement !== card) card.focus()
   })
 
+  const say = useCallback((lanesNow: ComponentNode[], id: string, words: typeof t.moved) => {
+    const card = locate(lanesNow, id)
+    if (!card) return
+    const title = String(cardsOf(card.lane)[card.index]?.props.title ?? '')
+    setSaid(words(title, String(card.lane.props.title ?? ''), card.index + 1, cardsOf(card.lane).length))
+  }, [])
+
+  /**
+   * Send a move that the person made against the lanes as drawn. A move to
+   * where the card is drawn is no move. Otherwise it is sent, even when it
+   * takes the card back to where the panel's tree still has it: the panel
+   * applies moves in order, and has yet to apply the one that this undoes.
+   */
   const send = useCallback(
-    (move: Pending) => {
-      const from = locate(treeLanes, move.cardId)
-      // A move back to where the panel has the card is no move.
-      if (!from || (laneId(from.lane) === move.toLaneId && from.index === move.index) || !onMove) {
-        setPending(null)
-        return
-      }
+    (move: BoardMoveArgs) => {
+      const from = locate(lanes, move.cardId)
+      if (!from || !onMove) return false
+      if (laneId(from.lane) === move.toLaneId && from.index === move.index) return false
       const args: BoardMoveArgs = {
         cardId: move.cardId,
         fromLaneId: laneId(from.lane),
         toLaneId: move.toLaneId,
         index: move.index,
       }
-      setPending({ ...args, sent: true })
+      const hold: Held = { ...args, seq: ++seq.current, tree: treeLanes }
+      setHeld((now) => [...now.filter((each) => each.cardId !== args.cardId), hold])
       view.send(onMove, [args])
-      if (holdTimer.current) clearTimeout(holdTimer.current)
-      holdTimer.current = setTimeout(() => setPending((now) => (now?.sent ? null : now)), BOARD_MOVE_HOLD_MS)
+      const timer = setTimeout(() => {
+        holdTimers.current.delete(timer)
+        const { held: still, treeLanes: tree } = latest.current
+        if (!still.some((each) => each.seq === hold.seq)) return
+        const rest = still.filter((each) => each.seq !== hold.seq)
+        setHeld(rest)
+        // The panel did not put the card there: say where it is.
+        const drawn = rest.reduce(applyBoardMove, tree)
+        const at = locate(drawn, args.cardId)
+        if (at && (laneId(at.lane) !== args.toLaneId || at.index !== args.index)) say(drawn, args.cardId, t.isAt)
+      }, BOARD_MOVE_HOLD_MS)
+      holdTimers.current.add(timer)
+      return true
     },
-    [treeLanes, onMove, view],
+    [lanes, treeLanes, onMove, view, say],
   )
-
-  const announce = useCallback((lanesNow: ComponentNode[], move: BoardMoveArgs) => {
-    const lane = lanesNow.find((each) => laneId(each) === move.toLaneId)
-    const card = locate(lanesNow, move.cardId)
-    if (!lane || !card) return
-    const title = String(cardsOf(card.lane)[card.index]?.props.title ?? '')
-    setSaid(t.moved(title, String(lane.props.title ?? ''), card.index + 1, cardsOf(lane).length))
-  }, [])
 
   const value = useMemo<BoardContextValue>(
     () => ({
@@ -204,7 +234,7 @@ export function BoardView({ node, path }: Props): JSX.Element {
         if (!target || !from || !accepts(target)) return
         // The indicator's place counts the card itself while it is in its own lane.
         const index = laneId(from.lane) === lane && drag.rawIndex > from.index ? drag.rawIndex - 1 : drag.rawIndex
-        send({ cardId: drag.cardId, fromLaneId: laneId(from.lane), toLaneId: lane, index, sent: false })
+        send({ cardId: drag.cardId, fromLaneId: laneId(from.lane), toLaneId: lane, index })
       },
       endDrag: () => setDrag(null),
       keyMove: (card, event) => {
@@ -212,6 +242,8 @@ export function BoardView({ node, path }: Props): JSX.Element {
         const direction = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 }[event.key]
         if (direction === undefined) return
         event.preventDefault()
+        // One move for each press: a held key's repeats move nothing.
+        if (event.repeat) return
         const at = locate(lanes, card)
         if (!at) return
         let move: BoardMoveArgs | null = null
@@ -233,16 +265,13 @@ export function BoardView({ node, path }: Props): JSX.Element {
             break
           }
         }
-        if (!move) return
+        if (!move || !send(move)) return
+        // The moved card's element is moved or drawn afresh, which drops its focus: give it back once.
         focusCard.current = card
-        const drawn = { ...move, sent: false }
-        setPending(drawn)
-        announce(applyBoardMove(lanes, move), move)
-        if (keyTimer.current) clearTimeout(keyTimer.current)
-        keyTimer.current = setTimeout(() => send(drawn), BOARD_KEY_MOVE_SETTLE_MS)
+        say(applyBoardMove(lanes, move), card, t.moved)
       },
     }),
-    [drag, hintId, onMove, lanes, view, send, announce],
+    [drag, hintId, onMove, lanes, view, send, say],
   )
 
   return (
@@ -253,16 +282,6 @@ export function BoardView({ node, path }: Props): JSX.Element {
         aria-label={String(node.props.label ?? '')}
         data-component-board=""
         className="flex min-h-0 min-w-0 gap-3 overflow-x-auto"
-        onBlur={(event) => {
-          // A burst of moves still resting is sent when focus leaves the board.
-          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
-          focusCard.current = null
-          if (keyTimer.current && pending && !pending.sent) {
-            clearTimeout(keyTimer.current)
-            keyTimer.current = null
-            send(pending)
-          }
-        }}
       >
         <ColumnContext.Provider value={true}>
           {lanes.map((lane) => (
