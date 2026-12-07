@@ -195,7 +195,13 @@ function isForbiddenPath(path: unknown): boolean {
   )
 }
 
-/** Every path that a component names: its template's path and key, its bindings, and the paths of its calls. */
+/** The functions whose `path` argument is a path in the surface's data. */
+const DATA_PATH_CALLS: ReadonlySet<string> = new Set(['set', 'toggle', 'clear'])
+
+/**
+ * Every path that a component names: its template's path and key, its
+ * bindings, and the data paths of its calls.
+ */
 function* pathsIn(component: Record<string, unknown>): Generator<unknown> {
   if (isPlainObject(component.children)) {
     yield component.children.path
@@ -208,7 +214,9 @@ function* pathsIn(component: Record<string, unknown>): Generator<unknown> {
       if (Array.isArray(next)) for (const each of next) pending.push(each)
       else if (isPlainObject(next)) {
         if (Object.hasOwn(next, '@path')) yield next['@path']
-        if (typeof next['@call'] === 'string' && isPlainObject(next.args)) yield next.args.path
+        // Only the functions that write the data name a data path in `path`; `openFile`'s is a file's path.
+        if (typeof next['@call'] === 'string' && DATA_PATH_CALLS.has(next['@call']) && isPlainObject(next.args))
+          yield next.args.path
         for (const each of Object.values(next)) pending.push(each)
       }
     }

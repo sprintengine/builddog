@@ -440,3 +440,25 @@ test('an overlay with a bound open in an item of a list is refused, since one fl
   })
   assert.deepEqual(added, { ok: false, error: sentence })
 })
+
+test('openFile’s path is a file’s path, not a data path: a folder named prototype and a long path are taken', () => {
+  const deep = `src/${'folder/'.repeat(200)}index.ts`
+  const { reader, opened } = open({}, [
+    { id: 'root', component: 'Stack', children: ['proto', 'deep'] },
+    {
+      id: 'proto',
+      component: 'Button',
+      text: 'Prototype',
+      onPress: { functionCall: { '@call': 'openFile', args: { path: 'src/prototype/constructor.ts' } } },
+    },
+    {
+      id: 'deep',
+      component: 'Button',
+      text: 'Deep',
+      onPress: { functionCall: { '@call': 'openFile', args: { path: deep } } },
+    },
+  ])
+  press(reader, 'Button', 'onPress', 'proto')
+  press(reader, 'Button', 'onPress', 'deep')
+  assert.deepEqual(opened, [{ path: 'src/prototype/constructor.ts' }, { path: deep }])
+})
