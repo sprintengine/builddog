@@ -74,6 +74,8 @@ export type SshdOptions = {
   publish?: boolean
   /** Reuse this key pair (a jump host and its target admit the same key). */
   keyPath?: string
+  /** The container's host name, as a server there reads it. Docker's own short id when not said. */
+  hostname?: string
 }
 
 export function startSshd(options: SshdOptions = {}): SshdFixture {
@@ -98,6 +100,7 @@ export function startSshd(options: SshdOptions = {}): SshdFixture {
   if (options.publish !== false) args.push('-p', '127.0.0.1::22')
   if (options.network) args.push('--network', options.network.name, '--network-alias', options.network.alias)
   if (options.noexecHome) args.push('--tmpfs', '/home/dev:rw,noexec,uid=1000,gid=1000,mode=0755')
+  if (options.hostname) args.push('--hostname', options.hostname)
   args.push(image, '/usr/sbin/sshd', '-D', '-e', ...(options.sshdOptions ?? []).flatMap((line) => ['-o', line]))
   const id = execFileSync('docker', args, { encoding: 'utf8', timeout: DOCKER_CALL_MS }).trim()
   const exec = (command: string, user = 'root') =>
