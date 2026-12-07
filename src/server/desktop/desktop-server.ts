@@ -75,7 +75,7 @@ import {
   type ServerMirrorRegistry,
   type ServerMirrorState,
 } from './server-methods'
-import { createServerModules } from './server-modules'
+import { createServerModules } from '../extensions/server-modules'
 import { serveAgentWorktrees } from './agent-worktree-rpc'
 import { createDesktopWslServers } from '../wsl/desktop-wsl-servers'
 import { relayShellToolsets, sshRelayTarget } from '../wsl/wsl-tool-relay'
