@@ -450,7 +450,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
 | `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 | `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
-| `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose?: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
+| `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
 | `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: (at: number \| null) => void` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
@@ -703,10 +703,9 @@ sets `open` to false when the work is done, and can keep it open while the work
 runs.
 
 A panel cannot make a dialog that the person cannot leave. BuildDog always
-draws the dialog's close button and always honours Escape. With no `onClose`,
-BuildDog hides the dialog itself when the person closes it, and keeps it
-hidden until a render of the panel's changes `open`, so a panel that wants to
-show it again sets `open` to false and then to true.
+draws the dialog's close button and always honours Escape, so `onClose` is
+required, as a drawer's is. A dialog without one is not drawn, and the tree
+check says so.
 
 It has up to two actions. The confirm button is drawn when the dialog has both
 a `confirmLabel` and an `onConfirm`, and `confirmTone="danger"` draws it as a
@@ -720,8 +719,7 @@ and could change them while the person reads. A pressable `ListItem` or a
 The testing kit closes a dialog with `await view.dismiss({ role: 'dialog' })`
 and confirms it with `view.confirm({ role: 'dialog' })`. A closed dialog's body
 is not drawn, so `find` does not reach it, and `valueOf` answers whether it is
-open. `dismiss` refuses a dialog that is closed, and closes one with no
-`onClose` as BuildDog does, without calling the panel. `confirm` refuses a
+open. `dismiss` refuses a dialog that is closed. `confirm` refuses a
 dialog that is closed or draws no confirm button.
 
 ## Drawers

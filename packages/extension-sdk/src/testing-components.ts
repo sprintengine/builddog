@@ -827,12 +827,10 @@ export async function mountPanel(
         const state = controlState(at.node, at.path)!
         if (state.local !== true) throw new Error(`This ${at.node.type} is not open.`)
         const callback = callbackOf(at.node, 'onClose')
+        if (!callback) throw new Error(`This ${at.node.type} has no onClose, so BuildDog does not draw it.`)
         state.local = false
-        // With no onClose BuildDog hides it itself, until a render of the panel's changes `open`.
-        if (callback) {
-          state.sent += 1
-          dispatch(callback, [], state.sent)
-        }
+        state.sent += 1
+        dispatch(callback, [], state.sent)
         syncControls()
       }),
     confirm: (target) =>

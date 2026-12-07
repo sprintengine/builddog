@@ -185,8 +185,7 @@
   `open` and `onClose`, through the edit protocol, so a close that a render
   has not handled leaves it closed. Confirming does not close it. A panel
   cannot make a dialog that the person cannot leave: the close button and
-  Escape are always there, and with no `onClose` BuildDog hides the dialog
-  until a render of the panel's changes `open`.
+  Escape are always there, so `onClose` is required, as a Drawer's is.
 - `Drawer` draws BuildDog's drawer over the panel, bounded by it. Its title
   wraps, its children scroll, and `onClose` is required, because Escape, the
   scrim and the close button always close it. It is controlled like a Dialog.
@@ -251,6 +250,11 @@
   call from a timer is refused with `not_permitted`. The fake frame host
   spends a gesture for it too, so a test presses first or calls
   `grantGesture()`.
+- Breaking: `Dialog.onClose` is required, as `Drawer.onClose` is. A dialog
+  always has its close button and Escape, so one without `onClose` is not
+  drawn, and the tree check says so. BuildDog no longer hides such a dialog
+  by itself until `open` changes. Give every Dialog an `onClose` that sets
+  `open` to false.
 
 ### The extension catalogue
 

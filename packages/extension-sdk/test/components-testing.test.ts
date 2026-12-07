@@ -693,29 +693,30 @@ test('a Dialog: its body is drawn while it is open, and the person dismisses or 
   assert.equal(view.valueOf({ role: 'dialog' }), false)
   await view.unmount()
 
-  // With no confirmLabel there is no confirm button. With no onClose the person
-  // still leaves it: BuildDog hides it until a render changes `open`.
+  // With no confirmLabel there is no confirm button.
   const shown = atom(true)
   const bare = await mountPanel({
     default: () =>
       jsx('Dialog', {
         title: 'Working',
         open: read(shown),
+        onClose: () => set(shown, false),
         onConfirm: () => {},
         children: jsx('Text', { children: 'Busy' }),
       }),
   })
   await assert.rejects(bare.confirm({ role: 'dialog' }), /no confirm button/)
   await bare.dismiss({ role: 'dialog' })
-  assert.equal(bare.valueOf({ role: 'dialog' }), false)
-  await bare.rerender()
-  assert.equal(bare.valueOf({ role: 'dialog' }), false)
-  set(shown, false)
-  await bare.settled()
-  set(shown, true)
-  await bare.settled()
-  assert.equal(bare.valueOf({ role: 'dialog' }), true)
+  assert.equal(read(shown), false)
   await bare.unmount()
+
+  // With no onClose there is no dialog: the person could not be heard closing it.
+  const unheard = await mountPanel({
+    default: () => jsx('Dialog', { title: 'Working', open: true, children: jsx('Text', { children: 'Busy' }) }),
+  })
+  assert.equal(unheard.find({ role: 'dialog' }), null)
+  assert.equal(unheard.find({ text: 'Busy' }), null)
+  await unheard.unmount()
 })
 
 test('a Drawer: its body is drawn while it is open, and the person dismisses it', async () => {

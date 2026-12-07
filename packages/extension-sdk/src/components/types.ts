@@ -370,14 +370,14 @@ export type MenuItemProps = {
  * panel. Its children are its body. It is controlled: BuildDog shows it while
  * `open` is true, and Escape, the close button, a click on the scrim and the
  * cancel button all call `onClose`, after which the panel sets `open` to false.
- * A panel cannot make a dialog that the person cannot leave: the close button
- * and Escape are always there, and with no `onClose` BuildDog hides the dialog
- * itself until a render of the panel's changes `open`.
+ * `onClose` is required, as a Drawer's is, because the close button and
+ * Escape are always there: a dialog that the person cannot leave would be a
+ * trap in the panel. A Dialog without one is not drawn.
  */
 export type DialogProps = Children & {
   title: string
   open?: boolean
-  onClose?: () => void
+  onClose: () => void
   /** The confirm button, drawn when there is both a label and an `onConfirm`. */
   confirmLabel?: string
   /** `danger` for a destructive confirm. */

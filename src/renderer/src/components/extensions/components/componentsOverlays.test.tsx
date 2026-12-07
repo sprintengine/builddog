@@ -80,23 +80,10 @@ test('the cancel button and the close button close it', async () => {
   expect(drawn.sent).toEqual([{ callback: 'close', args: [], edit: 1 }])
 })
 
-test('a panel cannot make a dialog that the person cannot leave: with no onClose the window hides it until open changes', async () => {
+test('a panel cannot make a dialog that the person cannot leave: one with no onClose is not drawn', () => {
   drawn = draw(dialog({ open: true, onClose: undefined }))
-  // The close button is the window's own, there whether or not the panel gave onClose.
-  const close = shown()!.querySelector<HTMLButtonElement>('button[aria-label]')!
-  expect(close).not.toBeNull()
-  key(document.body, 'Escape')
   expect(shown()).toBeNull()
-  expect(drawn.sent).toEqual([])
-  // A render that leaves `open` as it was keeps it hidden.
-  drawn.draw(dialog({ open: true, onClose: undefined }))
-  expect(shown()).toBeNull()
-  // One that changes `open` is the panel's word again.
-  drawn.draw(dialog({ open: false, onClose: undefined }))
-  drawn.draw(dialog({ open: true, onClose: undefined }))
-  expect(shown()).not.toBeNull()
-  click(shown()!.querySelector<HTMLButtonElement>('button[aria-label]')!)
-  expect(shown()).toBeNull()
+  expect(document.body.textContent).not.toContain('The branch is deleted too.')
 })
 
 test('with the panel’s overlay layer it is drawn there, bounded by the panel, and inert with the view', () => {
