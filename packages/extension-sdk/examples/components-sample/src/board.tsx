@@ -8,6 +8,7 @@ import {
   atom,
   read,
   set,
+  update,
   AgentIcon,
   Board,
   BoardCard,
@@ -69,12 +70,18 @@ const lanes = atom<Record<string, string[]>>('board.lanes', {
 const added = atom<Record<string, Task>>('board.added', {})
 const draft = atom('board.draft', '')
 
-function move({ cardId, fromLaneId, toLaneId, index }: BoardMove) {
-  const now = read(lanes)
-  const next = { ...now, [fromLaneId]: (now[fromLaneId] ?? []).filter((id) => id !== cardId) }
-  const target = next[toLaneId] ?? []
-  next[toLaneId] = [...target.slice(0, index), cardId, ...target.slice(index)]
-  set(lanes, next)
+// A move is applied to the lanes as they are now, not as the last render read
+// them: two moves can arrive before the panel renders again. The card is taken
+// out of whichever lane holds it, found by its id, so it is never in two lanes.
+function move({ cardId, toLaneId, index }: BoardMove) {
+  update(lanes, (old) => {
+    const next = Object.fromEntries(
+      Object.entries(old).map(([id, cards]) => [id, cards.filter((each) => each !== cardId)]),
+    )
+    const target = next[toLaneId] ?? []
+    next[toLaneId] = [...target.slice(0, index), cardId, ...target.slice(index)]
+    return next
+  })
 }
 
 function add(title: string) {

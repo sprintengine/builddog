@@ -169,3 +169,23 @@ test('board: a card moves by drag or keyboard, Done refuses cards, and the foot 
   assert.deepEqual(view.warnings, [])
   await view.unmount()
 })
+
+test('board: two moves that arrive before a render leave the card in one lane', async () => {
+  const view = await mountPanel(await loadPanel('src/board.tsx'), { manifest, panelId: 'board' })
+  const card = { label: 'Search card titles' }
+  // Neither move waits for a render: the second is worked out against the tree that the first left on screen.
+  await Promise.all([
+    view.move(card, { toLaneId: 'doing', index: 0 }),
+    view.move(card, { toLaneId: 'review', index: 0 }),
+  ])
+  const lanes = boardLanes(view.tree())
+  const holding = Object.entries(lanes).filter(([, titles]) => titles.includes('Search card titles'))
+  assert.deepEqual(
+    holding.map(([id]) => id),
+    ['review'],
+  )
+  assert.equal(view.find({ type: 'Board' })?.type, 'Board')
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.warnings, [])
+  await view.unmount()
+})

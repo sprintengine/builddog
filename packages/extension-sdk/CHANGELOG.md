@@ -143,6 +143,11 @@
   gesture.
 - Lane ids, and card ids across a board's lanes, must be unique. A board
   whose ids repeat is drawn as a placeholder, with a warning.
+- BuildDog draws a moved card where the person put it until a render of the
+  panel's has handled the move. The runtime numbers each move and reports the
+  newest one handled on the Board, so the window never guesses from where a
+  card is drawn. A handler should apply each move to fresh state with
+  `update`, and find the card by its id in whichever lane holds it.
 - `AgentIcon` draws a coding agent's mark, with the model in its tooltip.
   `Icon` draws a named glyph, with an optional `label` and `tone`.
   `StackedProgress` draws one bar of `done`, `inReview`, `inProgress` and

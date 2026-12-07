@@ -515,11 +515,16 @@ export default function Panel() {
   return (
     <Board
       label="Tasks"
-      onMove={({ cardId, fromLaneId, toLaneId, index }) => {
-        const next = { ...now, [fromLaneId]: now[fromLaneId].filter((id) => id !== cardId) }
-        next[toLaneId] = [...next[toLaneId].slice(0, index), cardId, ...next[toLaneId].slice(index)]
-        set(lanes, next)
-      }}
+      onMove={({ cardId, toLaneId, index }) =>
+        // Fresh state, and the card found by its id in whichever lane holds it.
+        update(lanes, (old) => {
+          const next = Object.fromEntries(
+            Object.entries(old).map(([id, cards]) => [id, cards.filter((each) => each !== cardId)]),
+          )
+          next[toLaneId] = [...next[toLaneId].slice(0, index), cardId, ...next[toLaneId].slice(index)]
+          return next
+        })
+      }
     >
       <Lane id="todo" title="To do" icon="lifecycle-todo" emptyText="Nothing to start">
         {now.todo.map((id) => (
@@ -574,10 +579,18 @@ without the card. A drag sends it on the drop, and each key press sends its
 own move at once, so a board stays far inside the message budget. Moves reach
 the panel in the order that the person made them, so a move that takes a card
 back is sent too, even before the panel has drawn the move that it undoes.
-BuildDog draws the card where it was moved until the panel's next render shows
-it there, or for 1.5 seconds, so the panel should apply the move to its state
-in the handler. If the panel puts the card somewhere else, the card goes there
-and its place is announced. A board with no `onMove` does not move its cards.
+BuildDog draws each card where it was moved until a render of the panel's has
+handled the move, or for 1.5 seconds if the panel does not render again, so the
+panel should apply the move to its state in the handler. If the panel puts the card somewhere else, the card goes there and
+its place is announced. A board with no `onMove` does not move its cards.
+
+Two rules keep a board's state whole. Apply each move to fresh state, with
+`update(lanes, (old) => …)`, never to the lanes that the last render read:
+two moves can reach the handler before the panel renders again. And find the
+card by its id in whichever lane holds it, rather than trusting `fromLaneId`,
+which says where the person saw the card. A handler that breaks either rule
+can put one card in two lanes, and a board whose ids repeat is drawn as a
+placeholder.
 A press on a card does not grant a gesture, because a press that lands at the
 end of a drag is not one.
 
