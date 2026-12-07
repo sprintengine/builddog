@@ -1537,8 +1537,12 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         // The module's own id is stamped on it: the request never names whose panel it opens.
         const shape = readPanelOpenShape(request)
         if (!shape.ok) throw invalidPanelOpen(moduleId, shape.message)
-        // An agent's tool call opens the panel in the agent's own workspace, and in no other.
         const invoker = currentInvoker()
+        // A paired device, another app or a browser tab does not open the person's panels,
+        // nor hand them data: nothing happens. An agent on this machine may, on any preset,
+        // since the extension's own tool built the argument.
+        if (!invoker.principal.owner || invoker.noTerminals === true) return { revealed: false }
+        // An agent's tool call opens the panel in the agent's own workspace, and in no other.
         const bound = invoker.workspaceId
         if (bound && shape.request.workspaceId && shape.request.workspaceId !== bound)
           throw Object.assign(new Error(copy.modules.mainHost.openPanelOtherWorkspace(moduleId)), { code: 'forbidden' })

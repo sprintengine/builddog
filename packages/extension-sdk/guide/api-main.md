@@ -326,8 +326,13 @@ handler: async (args, context) => {
   `rate_limited`, and the error's `retryAfterMs` says when to try again. A
   refused argument still spends an open.
 - It needs no permission of its own. Your extension must be switched on and
-  approved, and whoever set the call off (an agent, a person or a paired
-  device) must be able to read your extension's surfaces.
+  approved, and whoever set the call off must be able to read your
+  extension's surfaces.
+- An open that a paired device, another app or a browser tab set off does
+  nothing and answers `revealed: false`, because the panel would run as the
+  person at this machine. An agent on this machine may open your panel with
+  an argument on any permission preset, because your own tool built that
+  argument.
 - The panel opens only in a window of the machine that your extension runs
   on. A window on another machine draws only its own machine's extensions, so
   a person who views a chat from a paired machine cannot see a panel that your

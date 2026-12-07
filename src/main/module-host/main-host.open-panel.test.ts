@@ -144,6 +144,22 @@ test('an open is spent before its argument is looked into, from a budget the hos
   assert.equal(orders.length, 0)
 })
 
+test('for a paired device, another app or a browser tab, nothing opens; an agent on any preset opens it', async () => {
+  const { host, orders } = setup()
+  const device: ExtensionInvoker = {
+    principal: studioGrantPrincipal({ owner: false, scopes: ['extensions:read'] }),
+    permissionCeiling: 'manual',
+    label: 'the device "build-box"',
+  }
+  const tab: ExtensionInvoker = { ...ownerInvoker(null, 'your browser'), noTerminals: true, connectionId: 'tab-1' }
+  assert.deepEqual(await runAsInvoker(device, () => host.openPanel({ args: 1 })), { revealed: false })
+  assert.deepEqual(await runAsInvoker(tab, () => host.openPanel({ args: 1 })), { revealed: false })
+  assert.equal(orders.length, 0)
+  const agent: ExtensionInvoker = { ...ownerInvoker('manual', 'the agent'), fromToolCall: true }
+  assert.deepEqual(await runAsInvoker(agent, () => host.openPanel({ args: { card: 'c-7' } })), { revealed: true })
+  assert.deepEqual(orders, [{ moduleId: 'local.notes', args: { card: 'c-7' } }])
+})
+
 test('a refusal from the windows’ side is thrown with its code', async () => {
   const { host } = setup({ answer: { ok: false, code: 'approval_required', message: 'waits for approval' } })
   await assert.rejects(host.openPanel({}), (error: Error & { code?: string }) => error.code === 'approval_required')
