@@ -76,7 +76,7 @@
 // none, and is not stamped on an entry as if it were a chat. It HOLDS one:
 // for as long as it holds it, the pull request is read on the same watch as
 // every other (one sweep, the same quota), however old it is, and every
-// reading that moves is told to whoever listens (`onReading`). A pull request
+// reading that moves is told to the hold's own listener. A pull request
 // no chat opened is kept for the holds alone: in memory, never written to the
 // table and never shown on a chat or a workspace, and no longer read once
 // nothing holds it. A chat that later says it opened one claims it as it would
@@ -310,9 +310,6 @@ export type WatchOutcome =
 /** A pull request as the record last read it, and how its checks stood then (null until a read carried them). */
 export type PullRequestReading = { entry: BranchPullRequest; checks: PullRequestCheckCounts | null }
 
-/** A reading that moved: what it is now, and what it was (null when it had never been read). */
-export type PullRequestReadingChange = { reading: PullRequestReading; previous: PullRequestReading | null }
-
 /** Why the record cannot read or hold a pull request by its URL. */
 export type PullRequestTargetRefusal = {
   ok: false
@@ -415,8 +412,6 @@ export type PullRequestRecord = {
    * asking the holder's permissions again.
    */
   releaseHolder(holder: string): void
-  /** Hear every reading that moves: its state, title, draft, end, number or checks, or its first read. */
-  onReading(listener: (change: PullRequestReadingChange) => void): () => void
   /**
    * The news its watches found that a chat has not been told
    * (`pull-request-untold.ts`), kept on the record in the same write as the
@@ -507,7 +502,6 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   const queuedReads = new Map<string, number>()
   /** URLs on the record that no chat opened, kept for holds and reads alone; oldest first. */
   const unowned = new Set<string>()
-  const readingListeners = new Set<(change: PullRequestReadingChange) => void>()
   /** Review id → its line comments, read once per run for every watched pull request (`readPullRequestWatch`). */
   const inlineCache = new Map<string, string>()
   /** Host → its reset lookup in flight; settled by `flush`. */
@@ -888,10 +882,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     }
   }
 
-  /** Tell the reading listeners, and the holds on `url`, when what they read of it moved since `before`. */
+  /** Tell the holds on `url` when what they read of it moved since `before`, or was read for the first time. */
   function tellReading(url: string, before: PullRequestReading): void {
     const onUrl = holds.get(url)
-    if ((readingListeners.size === 0 && !onUrl) || disposed) return
+    if (!onUrl || disposed) return
     const after = readingOf(url)
     if (!after || after.entry.stateAt === 0) return
     const first = before.entry.stateAt === 0
@@ -904,15 +898,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       before.entry.number !== after.entry.number ||
       !sameCheckCounts(before.checks, after.checks)
     if (!moved) return
-    for (const hold of [...(onUrl?.values() ?? [])]) if (hold.listener) tellHold(hold.listener, after)
-    const change: PullRequestReadingChange = { reading: after, previous: first ? null : before }
-    for (const listener of [...readingListeners]) {
-      try {
-        listener(change)
-      } catch (error) {
-        warn('a pull request reading listener failed', error)
-      }
-    }
+    for (const hold of [...onUrl.values()]) if (hold.listener) tellHold(hold.listener, after)
   }
 
   /** The readers one entry reaches: its workspace, and its conversation or every one known in that workspace. */
@@ -1569,12 +1555,6 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     follow,
     read,
     releaseHolder,
-    onReading(listener) {
-      readingListeners.add(listener)
-      return () => {
-        readingListeners.delete(listener)
-      }
-    },
     untoldWakes: {
       async chats() {
         await whenLoaded()
@@ -1627,7 +1607,6 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     },
     dispose() {
       disposed = true
-      readingListeners.clear()
       holds.clear()
       holderTokens.clear()
       for (const handle of unreadableTimers) timers.clearTimeout(handle)

@@ -20,7 +20,7 @@ import {
   MAX_QUEUED_EXTENSION_READS,
   UNREADABLE_HOLD_MS,
   WATCH_MAX_AGE_MS,
-  type PullRequestReadingChange,
+  type PullRequestReading,
   type PullRequestRecordOptions,
 } from './pull-request-record'
 
@@ -81,13 +81,10 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
     ...extra,
   }
   const record = createPullRequestRecord(options)
-  const changes: PullRequestReadingChange[] = []
-  record.onReading((change) => changes.push(change))
   return {
     record,
     reads,
     askedChecks,
-    changes,
     database,
     dataDir,
     options,
@@ -114,16 +111,16 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
 }
 
 test('a held pull request no chat opened is read, watched however old it is, and let go', async () => {
-  const { record, reads, changes } = await setUp()
-  const hold = record.follow(`${PR}/files`, 'ext.board')
+  const { record, reads } = await setUp()
+  const heard: PullRequestReading[] = []
+  const hold = record.follow(`${PR}/files`, 'ext.board', (reading) => heard.push(reading))
   assert.ok(hold.ok)
   assert.equal(hold.url, PR)
   await record.flush()
   assert.deepEqual(reads, [PR])
   assert.deepEqual(record.watchedUrls(), [PR], 'held, it is on the watch though it was opened long ago')
-  assert.equal(changes.length, 1)
-  assert.equal(changes[0]!.previous, null, 'its first read is no change from anything')
-  assert.deepEqual(changes[0]!.reading.checks, { passed: 1, failed: 0, pending: 2 })
+  assert.equal(heard.length, 1, 'the hold hears its first read')
+  assert.deepEqual(heard[0]!.checks, { passed: 1, failed: 0, pending: 2 })
   assert.deepEqual(record.forWorkspace(CHAT.workspaceId), [], 'it is no chat’s and no workspace’s')
 
   hold.release()
@@ -131,25 +128,24 @@ test('a held pull request no chat opened is read, watched however old it is, and
   hold.release()
 })
 
-test('a reading that moves is told with what it was, and one that does not is not', async () => {
-  const { record, changes, answer } = await setUp()
-  const hold = record.follow(PR, 'ext.board')
+test('a hold hears a reading that moves, and not one that does not', async () => {
+  const { record, answer } = await setUp()
+  const heard: PullRequestReading[] = []
+  const hold = record.follow(PR, 'ext.board', (reading) => heard.push(reading))
   assert.ok(hold.ok)
   await record.flush()
   await record.refresh(PR)
-  assert.equal(changes.length, 1, 'the same reading again is no change')
+  assert.equal(heard.length, 1, 'the same reading again is no change')
 
   answer({ checkCounts: { passed: 3, failed: 0, pending: 0 } })
   await record.refresh(PR)
-  assert.equal(changes.length, 2, 'checks that moved are a change')
-  assert.equal(changes[1]!.previous?.entry.state, 'open')
+  assert.equal(heard.length, 2, 'checks that moved are a change')
 
   answer({ state: 'merged', endedAt: NOW + 5_000 })
   await record.refresh(PR)
-  assert.equal(changes.length, 3)
-  assert.equal(changes[2]!.previous?.entry.state, 'open')
-  assert.equal(changes[2]!.reading.entry.state, 'merged')
-  assert.equal(changes[2]!.reading.entry.endedAt, NOW + 5_000)
+  assert.equal(heard.length, 3)
+  assert.equal(heard[2]!.entry.state, 'merged')
+  assert.equal(heard[2]!.entry.endedAt, NOW + 5_000)
   assert.deepEqual(record.watchedUrls(), [], 'merged, it leaves the watch though it is still held')
   hold.release()
 })
