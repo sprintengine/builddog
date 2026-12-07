@@ -483,7 +483,6 @@ describe('createFakeMainHost', () => {
     const scripted = await chats.create({ workspaceId: 'ws-app', cli: 'cursor', effort: 'deep' })
     assert.ok(scripted.ok)
     assert.equal(fake.services.conversations.all().length, 3, 'a refused effort starts nothing')
-    assert.equal(fake.host.supports('conversation-effort'), true)
   })
 
   test('scheduled agents: owned, validated, fired, and a one-time schedule closes after its run', async () => {

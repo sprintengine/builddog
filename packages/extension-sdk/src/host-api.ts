@@ -35,8 +35,6 @@ export type HostCapability =
   | 'text-generation'
   // The conversation service's `create` takes `worktree`.
   | 'conversation-worktrees'
-  // The conversation service's `create` takes `effort`, checked against the CLI's levels.
-  | 'conversation-effort'
   // `MainHost.listChatRuntimes()`.
   | 'chat-runtimes'
   // Scheduled agents take `name` and `tag`, `lastRun` names its chat's

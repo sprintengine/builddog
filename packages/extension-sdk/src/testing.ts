@@ -182,7 +182,6 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'conversation-replies',
   'text-generation',
   'conversation-worktrees',
-  'conversation-effort',
   'chat-runtimes',
   'scheduled-agent-runs',
   'scheduled-agents',

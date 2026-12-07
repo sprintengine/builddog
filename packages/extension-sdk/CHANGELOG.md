@@ -233,63 +233,59 @@
   the chat's CLI offers and its chat runs. An effort that the CLI does not
   offer, one that it runs only in a terminal (Codex's `max` and `ultra`, which
   an `AgentPicker` offers), or any effort for a CLI that offers no levels,
-  answers `invalid_input` and starts nothing. Every
-  `send` to the chat runs at the effort that the chat keeps: the one that
-  `create` was given, or the one that the person picked since. Check
-  `supports('conversation-effort')`: an older host ignores it. The testing
-  kit's fake checks it against `FAKE_EFFORT_LEVELS`, the levels that a chat
-  of Claude Code and of Codex runs, and
-  `services.conversations.setEffortLevels(cli, levels)` changes a CLI's
-  levels.
+  answers `invalid_input` and starts nothing. Every `send` to the chat runs at
+  the effort that the chat keeps: the one that `create` was given, or the one
+  that the person picked since. The testing kit's fake checks it against
+  `FAKE_EFFORT_LEVELS`, the levels that a chat of Claude Code and of Codex
+  runs, and `services.conversations.setEffortLevels(cli, levels)` changes a
+  CLI's levels.
 - `tabs.focus` takes `line` and `column` for `kind: 'file'`, both counted from
   1, and the file's editor puts the caret there, so a finding opens at its
-  line rather than at the top of its file. The caret moves only if the
-  file's editor shows within a few seconds, so a Markdown preview that is
-  switched to its source later keeps the person's caret. Each is refused with
+  line rather than at the top of its file. The caret moves only if the file's
+  editor shows within a few seconds, so a Markdown preview that is switched to
+  its source later keeps the person's caret. Each is refused with
   `invalid_params` unless it is a whole number from 1, and so is a column
   without a line, or either one for a chat. The fake frame host checks them
   the same way and records them in `focusedTabs`.
-- `tabs.focus` needs the person's press, as `shell.openExternal` does,
-  because it moves them to another chat or file. A components panel spends
-  the gesture that a press on a still control grants, and a frame that draws
-  itself needs the person's own activation while it holds the keyboard. The
-  window cannot see a press inside such a frame, so it admits one call there
-  and then none for a second. A timer that fires within a few seconds of a
-  press can still get one call a second through, and a call at any other
-  time is refused with `not_permitted`. The `chat-companion` template no
-  longer brings its new chat forward once the worker has started it, by
-  which time the press may be gone: the chat joins the list, the person
-  presses its row to open it, and a refusal is shown. The fake frame host
-  spends a gesture for it too, so a test presses first or calls
-  `grantGesture()`.
-- Breaking: `Dialog.onClose` is required, as `Drawer.onClose` is. A dialog
-  always has its close button and Escape, so one without `onClose` is not
-  drawn, and the tree check says so. BuildDog no longer hides such a dialog
-  by itself until `open` changes. Give every Dialog an `onClose` that sets
-  `open` to false.
-- When a worker ends, BuildDog stops everything that it subscribed to,
-  without asking the gate again. Before, the stops went through the gate,
-  which refuses them once the extension's approval is gone or narrowed, so a
-  revoked worker's usage-limit listener stayed for the rest of the run.
-  Nothing changes for an extension.
-- The testing kit's fake pull request service keeps BuildDog's read budget
-  on the fake clock: thirty reads of GitHub in ten minutes and five waiting
-  at once, with `limit_reached` past them. A `get` reuses what was read for a
+- `tabs.focus` needs the person's press, as `shell.openExternal` does, because
+  it moves them to another chat or file. A components panel spends the gesture
+  that a press on a still control grants, and a frame that draws itself needs
+  the person's own activation while it holds the keyboard. The window cannot
+  see a press inside such a frame, so it admits one call there and then none
+  for a second. A timer that fires within a few seconds of a press can still
+  get one call a second through, and a call at any other time is refused with
+  `not_permitted`. The `chat-companion` template no longer brings its new chat
+  forward once the worker has started it, by which time the press may be gone:
+  the chat joins the list, the person presses its row to open it, and a
+  refusal is shown. The fake frame host spends a gesture for it too, so a test
+  presses first or calls `grantGesture()`.
+- `Dialog.onClose` is required, as `Drawer.onClose` is. A dialog always has
+  its close button and Escape, so one without `onClose` is not drawn, and the
+  tree check says so. BuildDog no longer hides such a dialog by itself until
+  `open` changes. Give every Dialog an `onClose` that sets `open` to false.
+- When a worker ends, BuildDog stops everything that it subscribed to, without
+  asking the gate again. Before, the stops went through the gate, which
+  refuses them once the extension's approval is gone or narrowed, so a revoked
+  worker's usage-limit listener stayed for the rest of the run. Nothing
+  changes for an extension.
+- The testing kit's fake pull request service keeps BuildDog's read budget on
+  the fake clock: thirty reads of GitHub in ten minutes and five waiting at
+  once, with `limit_reached` past them. A `get` reuses what was read for a
   minute (an open pull request on no watch is read again after that), and
-  answers an older reading rather than a refusal where it has one. A watch
-  of a pull request that was not read yet spends a read, which waits in the
-  same queue. Every watch on that pull request hears the read, and the read
-  is given back when every watch on it stops first, or when five reads
-  already wait and the watch's own poll reads it instead. A watch of a
-  pull request that BuildDog read earlier starts from that reading, and then
-  hears the one that its poll makes if the pull request moved. A pull request
-  whose first read failed is not asked for again for ten minutes. A test
-  that changed an unwatched pull request with `set` and read it back at once
-  now moves the fake clock on a minute first. `pullRequests.asked` lists the
-  reads, and `FAKE_PULL_REQUEST_LIMITS` holds the numbers.
+  answers an older reading rather than a refusal where it has one. A watch of
+  a pull request that was not read yet spends a read, which waits in the same
+  queue. Every watch on that pull request hears the read, and the read is
+  given back when every watch on it stops first, or when five reads already
+  wait and the watch's own poll reads it instead. A watch of a pull request
+  that BuildDog read earlier starts from that reading, and then hears the one
+  that its poll makes if the pull request moved. A pull request whose first
+  read failed is not asked for again for ten minutes. A test that changed an
+  unwatched pull request with `set` and read it back at once now moves the
+  fake clock on a minute first. `pullRequests.asked` lists the reads, and
+  `FAKE_PULL_REQUEST_LIMITS` holds the numbers.
 - The fake `usageLimits.onChanged` tells a listener only when what the limits
-  say moved, as BuildDog does, and not when a reading changed only in when
-  it was observed.
+  say moved, as BuildDog does, and not when a reading changed only in when it
+  was observed.
 
 ### The extension catalogue
 

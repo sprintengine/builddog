@@ -28,8 +28,7 @@ presets, `setPermissionPreset`, `setModel` and approval `decision`s;
 `conversation-requests`, `answerQuestion` and `resolvePlan`;
 `conversation-permissions`, `permissionMode` and `allowedTools`;
 `conversation-replies`, `reply` and `turn_completed`'s `text` and `usage`;
-`conversation-worktrees`, `create`'s `worktree`; `conversation-effort`,
-`create`'s `effort`; `chat-runtimes`,
+`conversation-worktrees`, `create`'s `worktree`; `chat-runtimes`,
 `MainHost.listChatRuntimes()`; `usage-limits`, a summary's `usageLimit`; and
 `text-generation`, `getTextGenerationService`.
 

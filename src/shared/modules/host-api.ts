@@ -53,7 +53,6 @@ export const HOST_CAPABILITIES: ReadonlySet<HostCapability> = new Set<HostCapabi
   'conversation-replies',
   'text-generation',
   'conversation-worktrees',
-  'conversation-effort',
   'chat-runtimes',
   'scheduled-agent-runs',
   // The terminal service and the worker's events (extension-terminals.ts, extension-events.ts).

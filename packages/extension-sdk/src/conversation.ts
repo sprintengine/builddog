@@ -265,8 +265,7 @@ export type ModuleConversationCreateInput = {
    * chat keeps its effort pick, and every send runs at it. An effort that
    * the CLI does not offer, one that its chat does not run (Codex's `max`
    * and `ultra` run only in a terminal), or an effort for a CLI that offers
-   * no levels, is refused with `invalid_input` and starts nothing. Check
-   * `host.supports('conversation-effort')`: an older host ignores it.
+   * no levels, is refused with `invalid_input` and starts nothing.
    */
   effort?: string
   /** Sent as the opening turn. Absent starts the conversation without one. */
