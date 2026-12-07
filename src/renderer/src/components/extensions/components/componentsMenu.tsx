@@ -123,13 +123,16 @@ export function MenuView({ node, path }: Props): JSX.Element {
   const [open, setOpen] = useState(false)
   const close = useRef<(restoreFocus?: boolean) => void>(() => setOpen(false))
   const trigger = triggerOf(node)
+  const empty = itemsOf(node).length === 0
+  // A menu that is open when the view turns inert or its items run out is
+  // closed, not hidden, so it does not open again by itself later.
+  if (open && (view.inert || empty || !trigger)) setOpen(false)
   // With no button, the card that holds it draws it.
   if (!trigger) return <></>
   const label = String(node.props.label ?? '')
-  const empty = itemsOf(node).length === 0
   return (
     <Popover
-      open={open && !view.inert}
+      open={open && !view.inert && !empty}
       onOpenChange={setOpen}
       ariaLabel={label}
       popupRole="menu"
@@ -181,7 +184,11 @@ export function useContextMenu(node: ComponentNode, disabled = false): ContextMe
   const menu = contextMenuOf(node)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const closeMenu = useCallback(() => setAt(null), [])
-  if (!menu || disabled || itemsOf(menu).length === 0) return { menu: null, surface: null }
+  const offered = menu !== null && !disabled && itemsOf(menu).length > 0
+  // A menu that is open when the view turns inert, the card is disabled or the
+  // items run out is closed, not hidden, so it does not open again by itself later.
+  if (at && (view.inert || !offered)) setAt(null)
+  if (!menu || !offered) return { menu: null, surface: null }
   const label = String(menu.props.label ?? '')
   return {
     menu,
