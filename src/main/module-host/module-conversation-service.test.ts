@@ -25,6 +25,7 @@ import { createMockConversationProvider } from '../providers/mock-conversation-p
 import { emptyAgentLaunchSettings } from '../../shared/launch-settings'
 import { createConversationLaunchService } from '../conversation-launch-service'
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
+import type { UsageLimitResumeState } from '../../shared/usage-limit-resume'
 import {
   createConversationModuleRegistry,
   moduleConversationCeiling,
@@ -45,6 +46,8 @@ function harness(
     liveModelSwitch?: boolean
     /** A project that is a git repository: a chat may be born in a worktree of it. */
     git?: boolean
+    /** The notices of the chats a usage limit stopped. */
+    usageLimitResumes?: ModuleConversationDeps['usageLimitResumes']
   } = {},
 ) {
   const workspaces: ModuleConversationWorkspace[] = [
@@ -209,6 +212,7 @@ function harness(
     },
     ...(options.modelCatalog ? { modelCatalog: options.modelCatalog } : {}),
     ...(options.callerCeiling ? { getCallerPermissionCeiling: options.callerCeiling } : {}),
+    ...(options.usageLimitResumes ? { usageLimitResumes: options.usageLimitResumes } : {}),
     getWorkspaceAgents: () => workspaces,
     getModulePermissions: (moduleId) => permissions[moduleId],
     onWorkspacesChanged: (listener) => {
@@ -457,6 +461,79 @@ test('watch answers at once, then on every change to the module’s own chats', 
   sessions[0]!.status = 'ready'
   emit('turn_completed', ref)
   assert.equal(lists.length, settled + 1, 'nothing after the watch is stopped')
+})
+
+test('a chat a usage limit stopped says so and until when, and watch moves as its resume is scheduled', async () => {
+  let state: UsageLimitResumeState = { autoResume: false, notices: [] }
+  const heard = new Set<(next: UsageLimitResumeState) => void>()
+  const change = (next: UsageLimitResumeState): void => {
+    state = next
+    for (const listener of heard) listener(state)
+  }
+  const { registry } = harness(
+    { reviews: [...OPERATE, 'limits:read'] },
+    {
+      usageLimitResumes: {
+        state: () => state,
+        onChanged: (listener) => {
+          heard.add(listener)
+          return () => heard.delete(listener)
+        },
+      },
+    },
+  )
+  const service = registry.forModule('reviews')
+  const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  assert.ok(created.ok)
+  const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
+  const lists: ModuleConversationSummary[][] = []
+  const stop = service.watch({}, (list) => lists.push(list))
+  assert.equal(lists.at(-1)![0]!.usageLimit, undefined)
+
+  const notice = { ...ref, provider: 'claude' as const, limit: 'session' as const, resetsAt: 5_000, hitAt: 1_000 }
+  change({ autoResume: false, notices: [{ ...notice, resumeAt: null }] })
+  assert.deepEqual(lists.at(-1)![0]!.usageLimit, {
+    cli: 'claude-code',
+    limit: 'session',
+    resetsAt: 5_000,
+    hitAt: 1_000,
+    resumeAt: null,
+  })
+  change({ autoResume: true, notices: [{ ...notice, resumeAt: 65_000 }] })
+  assert.equal(lists.at(-1)![0]!.usageLimit?.resumeAt, 65_000, 'the resume, once scheduled')
+  assert.equal(service.list()[0]!.usageLimit?.resumeAt, 65_000)
+  // Another chat's notice, the person's own, says nothing of the module's.
+  change({ autoResume: true, notices: [{ ...notice, agentId: 'theirs', resumeAt: 65_000 }] })
+  assert.equal(lists.at(-1)![0]!.usageLimit, undefined, 'gone once the resume went out')
+
+  stop()
+  assert.equal(heard.size, 0, 'a stopped watch stops listening to the resumes')
+})
+
+test('a module that was not approved for limits:read reads no usage-limit notice on its chats', async () => {
+  let state: UsageLimitResumeState = { autoResume: false, notices: [] }
+  const { registry } = harness(
+    { reviews: OPERATE },
+    { usageLimitResumes: { state: () => state, onChanged: () => () => {} } },
+  )
+  const service = registry.forModule('reviews')
+  const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  assert.ok(created.ok)
+  state = {
+    autoResume: false,
+    notices: [
+      {
+        workspaceId: 'ws-1',
+        agentId: created.conversation.agentId,
+        provider: 'claude',
+        limit: 'session',
+        resetsAt: 5_000,
+        hitAt: 1_000,
+        resumeAt: null,
+      },
+    ],
+  }
+  assert.equal(service.list()[0]!.usageLimit, undefined)
 })
 
 test('a module’s ceiling is auto, or bypass with conversation:bypass declared', () => {

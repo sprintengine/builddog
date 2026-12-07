@@ -6,13 +6,15 @@
   "engines": { "studio": ">=0.13.0" },
   "tier": "ui",
   "name": "Components sample",
-  "description": "Three panels drawn with BuildDog's own controls: a counter kept across restarts, a form, and a table and tree of files.",
+  "description": "Five panels drawn with BuildDog's own controls: a counter, a form, files in a table and tree, a task board, and a planner.",
   "license": "MIT",
   "contributes": {
     "panels": [
       { "id": "counter", "title": "Counter", "icon": "spark", "entry": "src/counter.tsx", "ui": "components" },
       { "id": "form", "title": "Request form", "icon": "notes", "entry": "src/form.tsx", "ui": "components" },
-      { "id": "files", "title": "Files", "icon": "folder", "entry": "src/files.tsx", "ui": "components" }
+      { "id": "files", "title": "Files", "icon": "folder", "entry": "src/files.tsx", "ui": "components" },
+      { "id": "board", "title": "Task board", "icon": "check", "entry": "src/board.tsx", "ui": "components" },
+      { "id": "planner", "title": "Planner", "icon": "schedule", "entry": "src/planner.tsx", "ui": "components" }
     ]
   }
 }

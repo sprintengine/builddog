@@ -1422,8 +1422,9 @@ export function readFileDropPayload(dataTransfer: DataTransfer): FileDropPayload
  * (`bg-[var(--bg-surface)]`) or plain `var()` — so module UI re-skins with the
  * active theme automatically. Only the NAMES are contract: values differ per
  * theme and may be retuned in each release; never read or cache resolved values
- * in JS, and never hard-code a hex. `--focus-ring` is a full box-shadow value,
- * not a color. Presence is enforced per theme by a repo gate
+ * in JS, and never hard-code a hex. `--focus-ring` is a full outline value and
+ * `--shadow-popover` a full box-shadow value, not colors. Presence is enforced
+ * per theme by a repo gate
  * (test:sdk:theme-tokens).
  */
 export const THEME_TOKENS = [
@@ -1475,6 +1476,17 @@ export const THEME_TOKENS = [
   // moves at the app's pace instead of inventing its own.
   '--motion-normal',
   '--motion-ease',
+  // Shape. The app's corner radius scale, smallest first: `--radius-xs` for a
+  // chip or a badge, `--radius-sm` for a control (a button, a field),
+  // `--radius-md` for an overlay (a menu, a popover, a tooltip) and
+  // `--radius-lg` for a card or a panel. `--shadow-popover` is the app's
+  // popover shadow, a whole `box-shadow` value. It is for something that
+  // floats over the surface, never for a card or a row in the flow.
+  '--radius-xs',
+  '--radius-sm',
+  '--radius-md',
+  '--radius-lg',
+  '--shadow-popover',
 ] as const
 
 export type ThemeToken = (typeof THEME_TOKENS)[number]
@@ -1503,8 +1515,7 @@ export {
   type ModuleConversationStatus,
   type ModuleConversationStreamFrame,
   type ModuleConversationSummary,
-  type ModuleOpenChatInput,
-  type ModuleOpenChatResult,
+  type ModuleConversationUsageLimit,
 } from './conversation.js'
 
 // ── Backlog, usage and activity services ─────────────────────────────────────
@@ -1525,7 +1536,9 @@ export {
 
 export {
   getActivityService,
+  getUsageLimitsService,
   getUsageService,
+  usageLimitFor,
   type ActivityChatSummary,
   type ActivityListChatsInput,
   type ActivityPrompt,
@@ -1534,15 +1547,31 @@ export {
   type ModuleActivityResult,
   type ModuleActivityService,
   type ModuleUsageErrorCode,
+  type ModuleUsageLimitsService,
   type ModuleUsageResult,
   type ModuleUsageService,
   type UsageGroupBy,
+  type UsageLimitAnswer,
+  type UsageLimits,
+  type UsageLimitSnapshot,
+  type UsageLimitStatus,
+  type UsageLimitWindow,
   type UsageQuery,
   type UsageQueryResult,
   type UsageRow,
   type UsageSource,
   type UsageTokens,
 } from './activity.js'
+
+export {
+  getPullRequestService,
+  type ModulePullRequest,
+  type ModulePullRequestChecks,
+  type ModulePullRequestErrorCode,
+  type ModulePullRequestResult,
+  type ModulePullRequestService,
+  type ModulePullRequestState,
+} from './pull-requests.js'
 
 // Agents, conversations and scheduled agents: turn replies and usage, and
 // headless text generation.

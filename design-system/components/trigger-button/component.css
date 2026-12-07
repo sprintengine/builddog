@@ -77,6 +77,17 @@
   padding: var(--sem-space-xs) var(--sem-space-sm);
 }
 
+/* xs — the 26px step (size.control.xs, added 2026-12-07). A trigger in a row of
+ * 26px controls: the agent and model picker's trigger, a dense toolbar's value,
+ * a detail pane's row beside a 26px icon button. It is a ramp step being used,
+ * not a height invented, and the type drops with it to font.size.meta, as the
+ * input's xs step does, which is what keeps the glyph, the value and the
+ * chevron inside the box. A labelled form field's trigger stays at sm. */
+.ds-trigger--xs {
+  height: var(--sem-size-control-xs);
+  font-size: var(--sem-font-size-meta);
+}
+
 /* dashed — the EMPTY state of the same trigger: nothing has been picked yet.
  * Same dashed-edge idiom the row button's create affordance uses, and the same
  * condition: the control is a place for a thing that does not exist, and a solid

@@ -55,6 +55,49 @@ export type ModuleUsageRegistry = {
   ) => ReturnType<ModuleUsageService[K]>
 }
 
+// ── Usage limits ─────────────────────────────────────────────────────────────
+
+// The plan limits a module reads (permission `limits:read`, served by
+// main/module-host/module-usage-limits.ts from the app's one store). Each
+// snapshot names the runtime id a module uses everywhere else, not the store's
+// provider, and each model window names the family it meters where the CLI said.
+export type UsageLimitStatus = 'allowed' | 'warning' | 'rejected'
+
+export type UsageLimitWindow = {
+  id: string
+  label: string
+  usedPercent: number | null
+  resetsAt: number | null
+  durationMs?: number
+  scope?: 'model'
+  model?: string
+  status: UsageLimitStatus
+  observedAt: number
+}
+
+export type UsageLimitSnapshot = {
+  cli: string
+  plan?: string
+  limited: boolean
+  resetsAt: number | null
+  windows: UsageLimitWindow[]
+  observedAt: number
+}
+
+export type UsageLimits = { snapshots: UsageLimitSnapshot[] }
+
+export type ModuleUsageLimitsService = {
+  get(): Promise<UsageLimits>
+  onChanged(listener: (limits: UsageLimits) => void): () => void
+}
+
+export type ModuleUsageLimitsRegistry = {
+  [K in keyof ModuleUsageLimitsService]: (
+    moduleId: string,
+    ...args: Parameters<ModuleUsageLimitsService[K]>
+  ) => ReturnType<ModuleUsageLimitsService[K]>
+}
+
 // ── Activity ─────────────────────────────────────────────────────────────────
 
 export type ActivityChatSummary = {

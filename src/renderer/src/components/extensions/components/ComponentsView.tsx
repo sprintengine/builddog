@@ -64,9 +64,15 @@ import {
   TabsView,
   ToolbarView,
 } from './componentsLayout'
+import { AgentIconView, BoardView, IconView, StackedProgressView } from './componentsBoard'
+import { AgentPickerView } from './componentsAgentPicker'
+import { MenuView } from './componentsMenu'
+import { DateTimeInputView } from './componentsDateTime'
+import { DialogView, DrawerView } from './componentsOverlays'
 import { TableView } from './componentsTable'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
+import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 
 type NodeView = (props: { node: ComponentNode; path: string }) => JSX.Element
 
@@ -109,6 +115,16 @@ const VIEWS: Record<string, NodeView> = {
   Skeleton: SkeletonView,
   RelativeTime: RelativeTimeView,
   Box: BoxView,
+  // A Board draws its own Lanes, and a Lane its BoardCards and LaneFoot.
+  Board: BoardView,
+  Icon: IconView,
+  AgentIcon: AgentIconView,
+  StackedProgress: StackedProgressView,
+  AgentPicker: AgentPickerView,
+  Menu: MenuView,
+  Dialog: DialogView,
+  Drawer: DrawerView,
+  DateTimeInput: DateTimeInputView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */
@@ -124,6 +140,15 @@ function NodeView({
   if (!View) return <UnsupportedView name={node.type} />
   return <View node={node} path={path} />
 }
+
+/**
+ * How soon after a press in the panel an overlay that opens counts as opened by
+ * the person: long enough for the panel's handler to run and render again.
+ */
+const PRESS_OPENS_OVERLAY_MS = 2000
+
+// A view drawn without a host's list (a test, a shot) offers no runtime.
+const NO_RUNTIMES: ReadonlyArray<CliRuntimeOption> = []
 
 function renderChildren(children: ComponentChild[], path: string): ReactNode {
   return children.map((child, index) => {
@@ -143,8 +168,13 @@ export function ComponentsView({
   inert,
   locale,
   run = '',
+  agentRuntimes = NO_RUNTIMES,
+  overlayRoot = null,
 }: ComponentsViewProps): JSX.Element {
   const container = useRef<HTMLDivElement | null>(null)
+  // When the person last pressed or typed in the panel, its overlays included
+  // (React's capture follows them through their portals).
+  const lastPress = useRef(Number.NEGATIVE_INFINITY)
   const gestures = useMemo<ComponentGestures>(() => {
     const clock = () => performance.now()
     return { clock, stability: createComponentGestureStability(), geometry: createComponentGestureGeometry(clock) }
@@ -182,9 +212,12 @@ export function ComponentsView({
       locale,
       run,
       gestures,
+      agentRuntimes,
+      overlayRoot,
+      pressedRecently: () => performance.now() - lastPress.current < PRESS_OPENS_OVERLAY_MS,
       renderChildren,
     }),
-    [dispatch, grantGesture, openLink, readImage, inert, locale, run, gestures],
+    [dispatch, grantGesture, openLink, readImage, inert, locale, run, gestures, agentRuntimes, overlayRoot],
   )
 
   return (
@@ -195,6 +228,12 @@ export function ComponentsView({
           data-components-view=""
           data-inert={inert ? 'true' : undefined}
           inert={inert || undefined}
+          onPointerDownCapture={() => {
+            lastPress.current = performance.now()
+          }}
+          onKeyDownCapture={() => {
+            lastPress.current = performance.now()
+          }}
           className="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"
         >
           <ColumnContext.Provider value={true}>

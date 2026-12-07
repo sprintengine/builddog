@@ -3,7 +3,12 @@ import { test, vi } from 'vitest'
 
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
 import { COMPONENT_FRAME_MAX_TIMERS, EXTENSION_FRAME_RATE_LIMIT } from '../../../shared/extension-frames'
-import { createExtensionFrameHost, type ExtensionFrameComponentsChannel } from './extension-frame-host'
+import {
+  createExtensionFrameHost,
+  frameShownToPerson,
+  type ExtensionFrameComponentsChannel,
+  type ShownElement,
+} from './extension-frame-host'
 
 // The window's side of a frame's bridge: it hears the frame's own window
 // alone, holds each message to the frame's budget, passes host calls to the
@@ -15,8 +20,11 @@ const stranger = { name: 'stranger' } as unknown as MessageEventSource
 function harness(
   answers: Record<string, StudioExtensionCallAnswer> = {},
   components?: ExtensionFrameComponentsChannel,
+  shown?: () => boolean,
 ) {
   const opened: string[] = []
+  // The tabs that the window was asked to bring forward.
+  const focusedTabs: unknown[] = []
   const posted: Array<Record<string, unknown>> = []
   const called: string[] = []
   const toasts: unknown[] = []
@@ -39,7 +47,7 @@ function harness(
       toast: (params) => toasts.push(params),
       chatDraft: async () => ({ ok: true }),
       openDoor: (id) => id === 'deck',
-      focusTab: () => true,
+      focusTab: (input) => focusedTabs.push(input) > 0,
       followStudioEvent: (event, deliver) => {
         const entry = { event, deliver, stopped: false }
         followed.push(entry)
@@ -52,6 +60,7 @@ function harness(
     },
     locale: () => 'en-GB',
     ...(components ? { components } : {}),
+    ...(shown ? { shown } : {}),
     theme: () => ({ colorScheme: 'dark', tokens: { '--bg-app': '#000' } }),
     onReady: (at) => ready.push(at),
     onPaint: () => undefined,
@@ -71,6 +80,7 @@ function harness(
     left,
     followed,
     opened,
+    focusedTabs,
     send,
     settle,
     tick: (ms: number) => (clock += ms),
@@ -124,6 +134,60 @@ test('a client method is carried out in the window only once the Studio admitted
   const byId = (id: number) => posted.find((message) => message.id === id)
   assert.deepEqual(byId(1), { se: 1, kind: 'res', id: 1, result: { ok: true } })
   assert.equal((byId(2)!.error as { code: string }).code, 'approval_required')
+})
+
+test('only a surface that the person can see brings a chat or a file to the front', async () => {
+  const focusParams = { workspaceId: 'ws-1', kind: 'chat', id: 'agent-1' }
+  const request = (id: number) => ({ se: 1, kind: 'req', id, method: 'tabs.focus', params: focusParams })
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+
+  // In sight: the window moves.
+  let visible = true
+  const seen = harness(answers, undefined, () => visible)
+  seen.send(request(1))
+  await seen.settle()
+  assert.deepEqual(seen.focusedTabs, [focusParams])
+  assert.deepEqual(seen.posted.at(-1), { se: 1, kind: 'res', id: 1, result: { focused: true } })
+
+  // The same surface out of sight (a hidden tab, a door that closed): it
+  // answers false, and the window is never asked.
+  visible = false
+  seen.send(request(2))
+  await seen.settle()
+  assert.equal(seen.focusedTabs.length, 1)
+  assert.deepEqual(seen.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: false } })
+
+  // A host that cannot tell whether its surface is seen takes it to be hidden.
+  const unknown = harness(answers)
+  unknown.send(request(1))
+  await unknown.settle()
+  assert.deepEqual(unknown.focusedTabs, [])
+  assert.deepEqual(unknown.posted.at(-1), { se: 1, kind: 'res', id: 1, result: { focused: false } })
+})
+
+test('a surface is seen only when its window is on screen and its box is drawn, in a layer that is not hidden or inert', () => {
+  const element = (overrides: Partial<ShownElement> & { hiddenAbove?: boolean; size?: number } = {}) => {
+    const { hiddenAbove = false, size = 100, ...rest } = overrides
+    return {
+      isConnected: true,
+      ownerDocument: { visibilityState: 'visible' },
+      closest: () => (hiddenAbove ? ({} as Element) : null),
+      getBoundingClientRect: () => ({ width: size, height: size }) as DOMRect,
+      checkVisibility: () => true,
+      ...rest,
+    } as ShownElement
+  }
+  assert.equal(frameShownToPerson(element()), true)
+  assert.equal(frameShownToPerson(null), false)
+  assert.equal(frameShownToPerson(element({ isConnected: false })), false, 'a surface taken out of the page')
+  assert.equal(
+    frameShownToPerson(element({ ownerDocument: { visibilityState: 'hidden' } })),
+    false,
+    'a minimized window',
+  )
+  assert.equal(frameShownToPerson(element({ hiddenAbove: true })), false, 'under an open door, or in a layer behind')
+  assert.equal(frameShownToPerson(element({ size: 0 })), false, 'a closed pane, or a tab that is not drawn')
+  assert.equal(frameShownToPerson(element({ checkVisibility: () => false })), false, 'an invisible layer')
 })
 
 test('one of Studio’s events is followed once the Studio admitted it, once per event, and stopped with the frame', async () => {

@@ -3,19 +3,17 @@ import { useFlipReorder } from '../../utils/flipReorder'
 import { TruncatedText } from './TruncatedText'
 import { copy as appCopy } from '../../../../shared/copy'
 
-// BoardLane — canonical lane chrome for any
-// future board panel that needs a flexible-width column (260 px floor by
-// default) with a header, a FLIP-animated scrollable list, and optional
-// drag-and-drop.
-//
-// No surface renders a board today. The primitive is kept, with its catalog
-// entry (design-system/components/board-lane), so a future module's board is
-// built from — and compared against — the design system.
+// BoardLane — canonical lane chrome for every board: a flexible-width column
+// (260 px floor by default) with a header, a FLIP-animated scrollable list, an
+// optional foot, and optional drag-and-drop (design-system/components/board-lane).
+// The workflow board and the components catalogue's Lane draw with it.
 //
 // The lane primitive owns:
 //   - The flex column section (`flex-1` with a caller-set `minWidth` floor)
-//   - The header rhythm (label + optional glyph + count)
+//   - The header rhythm (label + optional glyph + count), the title an <h3>
 //   - The scrollable `<ol>` body with FLIP wired via useFlipReorder
+//   - The foot, under the body and outside its scroll (a quick-add field)
+//   - The empty line, when the caller says what an empty lane means
 //   - The visual state classes for the four drag states (default, dimmed,
 //     legal-drop-target, source)
 //   - The DnD event plumbing — `onDragOver` callbacks receive the computed
@@ -28,8 +26,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 //   - The drop-indicator interleaving (caller interleaves
 //     `<BoardLaneDropIndicator />` between cards based on the dropIndex
 //     they hold in state)
-//   - Empty-state copy (caller renders the empty placeholder as one of the
-//     children when the records list is empty)
+//   - Empty-state copy (caller passes `emptyText`, the words for this lane)
 //
 // A board whose cards move on their own passes no `dnd` prop. A lane that
 // participates in drag-and-drop passes the three handlers and renders
@@ -82,15 +79,43 @@ type BoardLaneProps = {
   /** Children rendered inside the lane's `<ol>`. Caller composes TaskCards
    *  (and DropIndicators when DnD is active). */
   children: React.ReactNode
+  /** What an empty lane means, drawn in the body when it holds no cards. */
+  emptyText?: string
+  /** Under the body, outside its scroll: one control, such as a quick-add field. */
+  foot?: React.ReactNode
+  /** `data-*` attributes for the caller's own queries and tests. */
+  data?: Record<`data-${string}`, string | undefined>
 }
 
-function computeDropIndex(list: HTMLOListElement, clientY: number): number {
-  const cards = list.querySelectorAll('[data-task-card]')
-  for (let i = 0; i < cards.length; i += 1) {
-    const rect = cards[i].getBoundingClientRect()
-    if (clientY < rect.top + rect.height / 2) return i
+/**
+ * The drop index for a pointer at `clientY` over a lane's cards, in their
+ * order: the first card whose vertical midpoint is below the pointer, else
+ * the end. Pure, so the drop position is testable without a drag.
+ */
+export function computeBoardLaneDropIndex(cards: readonly { top: number; height: number }[], clientY: number): number {
+  for (let index = 0; index < cards.length; index += 1) {
+    const card = cards[index]!
+    if (clientY < card.top + card.height / 2) return index
   }
   return cards.length
+}
+
+function dropIndexIn(list: HTMLOListElement, clientY: number): number {
+  const cards = Array.from(list.querySelectorAll('[data-task-card]'), (card) => card.getBoundingClientRect())
+  return computeBoardLaneDropIndex(cards, clientY)
+}
+
+/**
+ * The between-cards insertion mark: a 2px accent hairline the caller
+ * interleaves at the drop index while a card is in flight, one on the whole
+ * board. Hidden from assistive technology; the move says itself in words.
+ */
+export function BoardLaneDropIndicator() {
+  return (
+    <li aria-hidden="true" data-board-lane-drop="" className="list-none">
+      <div className="-my-1 h-0.5 rounded-full bg-[color:var(--accent-primary)]" />
+    </li>
+  )
 }
 
 export function BoardLane({
@@ -104,12 +129,15 @@ export function BoardLane({
   minWidth = 260,
   dnd,
   children,
+  emptyText,
+  foot,
+  data,
 }: BoardLaneProps) {
   const listRef = useRef<HTMLOListElement | null>(null)
   useFlipReorder(listRef, flipKey)
 
   const sectionClass = [
-    'flex h-full flex-1 flex-col transition-colors',
+    'flex h-full min-h-0 flex-1 flex-col transition-colors',
     surface ? 'rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]' : '',
     state === 'legal-drop-target' ? 'ring-1 ring-[color:var(--accent-primary)]' : '',
     state === 'dimmed' ? 'opacity-40' : '',
@@ -132,6 +160,7 @@ export function BoardLane({
 
   return (
     <section
+      {...data}
       className={sectionClass}
       style={laneStyle}
       aria-label={ariaLabel ?? appCopy.ui.boardLane.lane(label)}
@@ -142,7 +171,7 @@ export function BoardLane({
               if (!list) return
               event.preventDefault()
               event.dataTransfer.dropEffect = 'move'
-              dnd.onDragOver(computeDropIndex(list, event.clientY))
+              dnd.onDragOver(dropIndexIn(list, event.clientY))
             }
           : undefined
       }
@@ -164,15 +193,26 @@ export function BoardLane({
       }
     >
       <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-2.5">
-        <span className="flex min-w-0 items-center gap-1.5">
+        {/* The title is a level-3 heading on every board, so heading navigation finds each lane. */}
+        <h3 className="m-0 flex min-w-0 items-center gap-1.5">
           {glyph}
           <TruncatedText as="span" text={label} className="text-meta font-semibold text-[color:var(--text-strong)]" />
-        </span>
+        </h3>
         <span className="shrink-0 tabular-nums text-micro text-[color:var(--text-subtle)]">{count}</span>
       </div>
-      <ol ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2 py-2">
+      <ol ref={listRef} className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-2 py-2">
         {children}
+        {emptyText && React.Children.toArray(children).length === 0 ? (
+          <li data-board-lane-empty="" className="p-2.5 text-meta text-[color:var(--text-subtle)]">
+            {emptyText}
+          </li>
+        ) : null}
       </ol>
+      {foot ? (
+        <div data-board-lane-foot="" className="flex shrink-0 flex-col gap-1.5 px-2 pb-2">
+          {foot}
+        </div>
+      ) : null}
     </section>
   )
 }

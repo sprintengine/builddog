@@ -1,0 +1,444 @@
+/* Safe Markdown — Markdown a model wrote, drawn the way a conversation draws an
+ * agent's reply, in a fixed policy that keeps it inside its box. Extracted from
+ * the shipped `SafeMarkdown` primitive
+ * (src/renderer/src/components/ui/SafeMarkdown.tsx), which draws through the
+ * chat's renderer (src/renderer/src/utils/markdown.tsx, `chatScale`) and the
+ * `.markdown-rendered` rules in src/renderer/src/assets/index.css.
+ *
+ * The renderer writes plain elements (h1, p, ul, code, table…) under one root,
+ * so the rules here hang off the root and the element names. The few parts the
+ * renderer adds itself (the table's scroller and footer, an alert, the image
+ * chip, a link drawn as a button) carry a class of their own.
+ *
+ * Hierarchy is carried by weight and ink, not by size. Everything is on the
+ * type ramp, and the step from body to the biggest heading is one ramp step:
+ * in a reply, a heading is a signpost between paragraphs. Headings, `strong`
+ * and inline code take the strong ink over a body one step quieter, and the
+ * contrast between the two inks is what makes the important words stand out. */
+
+/* The scale is a set of custom properties on the root, so the compact variant
+ * moves every rung by restating them, and no element rule is written twice. */
+.ds-safe-markdown {
+  /* The two inks. A quote moves both down a step together. */
+  --ds-safe-markdown-ink: var(--sem-color-text-default);
+  --ds-safe-markdown-ink-strong: var(--sem-color-text-primary);
+
+  /* The conversation scale: body at heading size, and a ladder of
+   * title / title / heading / heading / body / body. */
+  --ds-safe-markdown-text: var(--sem-font-size-heading);
+  --ds-safe-markdown-line: var(--sem-font-line-reply);
+  --ds-safe-markdown-gap: var(--sem-space-md);
+  --ds-safe-markdown-h1: var(--sem-font-size-title);
+  --ds-safe-markdown-h2: var(--sem-font-size-title);
+  --ds-safe-markdown-h3: var(--sem-font-size-heading);
+  --ds-safe-markdown-h4: var(--sem-font-size-heading);
+  --ds-safe-markdown-h5: var(--sem-font-size-body);
+  --ds-safe-markdown-h6: var(--sem-font-size-body);
+  --ds-safe-markdown-h1-above: var(--sem-space-3xl);
+  --ds-safe-markdown-h2-above: var(--sem-space-2xl);
+  --ds-safe-markdown-h3-above: var(--sem-space-xl);
+  --ds-safe-markdown-h5-above: var(--sem-space-lg);
+  --ds-safe-markdown-h1-below: var(--sem-space-sm);
+  --ds-safe-markdown-h2-below: var(--sem-space-xs);
+  --ds-safe-markdown-title-tracking: var(--sem-font-tracking-tight);
+  --ds-safe-markdown-table-text: var(--sem-font-size-body);
+  --ds-safe-markdown-cell-block: var(--sem-space-xs);
+  --ds-safe-markdown-cell-inline: var(--sem-space-lg);
+
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--ds-safe-markdown-text);
+  line-height: var(--ds-safe-markdown-line);
+  color: var(--ds-safe-markdown-ink);
+  overflow-wrap: break-word;
+}
+
+/* Compact: the same ladder one step down, for Markdown inside a card whose own
+ * title is already the top of the hierarchy (a plan, a pending question, a
+ * panel's Markdown block). Its biggest heading is 14px, under the 14px-and-up
+ * floor for tightened tracking, so no rung is tightened. */
+.ds-safe-markdown--compact {
+  --ds-safe-markdown-text: var(--sem-font-size-body);
+  --ds-safe-markdown-line: var(--sem-font-line-reply-compact);
+  --ds-safe-markdown-gap: var(--sem-space-sm);
+  --ds-safe-markdown-h1: var(--sem-font-size-heading);
+  --ds-safe-markdown-h2: var(--sem-font-size-heading);
+  --ds-safe-markdown-h3: var(--sem-font-size-body);
+  --ds-safe-markdown-h4: var(--sem-font-size-body);
+  --ds-safe-markdown-h5: var(--sem-font-size-meta);
+  --ds-safe-markdown-h6: var(--sem-font-size-meta);
+  --ds-safe-markdown-h1-above: var(--sem-space-xl);
+  --ds-safe-markdown-h2-above: var(--sem-space-xl);
+  --ds-safe-markdown-h3-above: var(--sem-space-lg);
+  --ds-safe-markdown-h5-above: var(--sem-space-lg);
+  --ds-safe-markdown-h1-below: var(--sem-space-xs);
+  --ds-safe-markdown-h2-below: var(--sem-space-xs);
+  --ds-safe-markdown-title-tracking: var(--sem-font-tracking-normal);
+  --ds-safe-markdown-table-text: var(--sem-font-size-meta);
+  --ds-safe-markdown-cell-block: var(--sem-space-2xs);
+  --ds-safe-markdown-cell-inline: var(--sem-space-sm);
+}
+
+/* ── Headings ─────────────────────────────────────────────────────────────
+ * Top margins only, plus a short bottom one that ties a heading to what it
+ * heads. No rule under any of them. The first rung three take the strong
+ * ink, the next two the body's, and the last steps down to muted instead of
+ * shrinking again. */
+.ds-safe-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 var(--sem-space-2xs);
+  font-weight: var(--sem-font-weight-emphasis);
+  line-height: var(--sem-font-line-default);
+  letter-spacing: var(--sem-font-tracking-normal);
+}
+.ds-safe-markdown h1 {
+  margin-top: var(--ds-safe-markdown-h1-above);
+  margin-bottom: var(--ds-safe-markdown-h1-below);
+  font-size: var(--ds-safe-markdown-h1);
+  letter-spacing: var(--ds-safe-markdown-title-tracking);
+  color: var(--ds-safe-markdown-ink-strong);
+}
+.ds-safe-markdown h2 {
+  margin-top: var(--ds-safe-markdown-h2-above);
+  margin-bottom: var(--ds-safe-markdown-h2-below);
+  font-size: var(--ds-safe-markdown-h2);
+  letter-spacing: var(--ds-safe-markdown-title-tracking);
+  color: var(--ds-safe-markdown-ink-strong);
+}
+.ds-safe-markdown h3 {
+  margin-top: var(--ds-safe-markdown-h3-above);
+  font-size: var(--ds-safe-markdown-h3);
+  color: var(--ds-safe-markdown-ink-strong);
+}
+.ds-safe-markdown h4 {
+  margin-top: var(--ds-safe-markdown-h3-above);
+  font-size: var(--ds-safe-markdown-h4);
+  color: var(--ds-safe-markdown-ink);
+}
+.ds-safe-markdown h5 {
+  margin-top: var(--ds-safe-markdown-h5-above);
+  font-size: var(--ds-safe-markdown-h5);
+  color: var(--ds-safe-markdown-ink);
+}
+.ds-safe-markdown h6 {
+  margin-top: var(--ds-safe-markdown-h5-above);
+  font-size: var(--ds-safe-markdown-h6);
+  color: var(--sem-color-text-muted);
+}
+.ds-safe-markdown :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-top: 0;
+}
+
+/* ── Blocks ───────────────────────────────────────────────────────────────
+ * Bottom margins only, so the gap between two blocks is one margin rather
+ * than whichever collapse wins, and the last block gives its margin up so a
+ * message sits flush in its row. */
+.ds-safe-markdown :is(p, ul, ol, pre, blockquote) {
+  margin: 0 0 var(--ds-safe-markdown-gap);
+}
+.ds-safe-markdown
+  :is(p, ul, ol, pre, blockquote, .ds-safe-markdown__table-block, .ds-safe-markdown__alert):last-child {
+  margin-bottom: 0;
+}
+
+/* ── Lists ────────────────────────────────────────────────────────────────
+ * Markers hang in the gutter, so a wrapped line aligns with the text and not
+ * under the bullet. Items sit a quarter-line apart and a nested list tucks
+ * under its item, so a list reads as one block rather than a stack of
+ * paragraphs. Markers take the muted ink, and a nested bullet changes shape
+ * so its level reads without counting indents. */
+.ds-safe-markdown :is(ul, ol) {
+  padding-inline-start: var(--sem-space-2xl);
+}
+.ds-safe-markdown ul {
+  list-style-type: disc;
+}
+.ds-safe-markdown ol {
+  list-style-type: decimal;
+}
+.ds-safe-markdown ul ul {
+  list-style-type: circle;
+}
+.ds-safe-markdown li + li {
+  margin-top: var(--sem-space-2xs);
+}
+.ds-safe-markdown li > :is(ul, ol) {
+  margin-top: var(--sem-space-2xs);
+  margin-bottom: 0;
+}
+.ds-safe-markdown li > p {
+  margin-bottom: 0;
+}
+.ds-safe-markdown li::marker {
+  color: var(--sem-color-text-muted);
+}
+/* Numbered markers take tabular figures, so "9." and "10." end on one edge. */
+.ds-safe-markdown ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A task list has no markers, so its checkboxes (the checkbox component's
+ * read-only marker) take the gutter's place rather than sitting one empty
+ * gutter in from the prose. */
+.ds-safe-markdown .contains-task-list {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.ds-safe-markdown .task-list-item {
+  list-style: none;
+}
+.ds-safe-markdown .task-list-item > .ds-checkbox {
+  margin-inline-end: var(--sem-space-sm);
+}
+
+/* ── Inline ───────────────────────────────────────────────────────────────── */
+.ds-safe-markdown strong {
+  font-weight: var(--sem-font-weight-emphasis);
+  color: var(--ds-safe-markdown-ink-strong);
+}
+/* Emphasis is a change of voice, not of importance: it keeps the ink it is in. */
+.ds-safe-markdown em {
+  font-style: italic;
+}
+
+/* Inline code: a neutral pill in the strong ink. An identifier is one of the
+ * things a reader scans a reply for, so it stands out by contrast, not by a
+ * status hue. The fill alone draws the pill; the transparent border keeps
+ * the box a hairline would have had, so nothing shifts. Its measure is a
+ * share of the text around it, so a pill in a heading and a pill in a table
+ * cell are both in proportion. The pill is cloned onto every line it wraps
+ * across, so no fragment is left open on one side. */
+.ds-safe-markdown code {
+  padding: var(--sem-space-inline-pill-block) var(--sem-space-inline-pill-inline);
+  border: 1px solid transparent;
+  border-radius: var(--sem-radius-chip);
+  background: var(--sem-color-bg-active);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-inline-pill-size);
+  color: var(--ds-safe-markdown-ink-strong);
+  overflow-wrap: break-word;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* A short identifier moves to the next line whole rather than splitting at a
+ * hyphen into what reads as two tokens. The renderer sets this on a span of
+ * 32 characters or fewer with no line break; a longer path still wraps. */
+.ds-safe-markdown code.ds-safe-markdown__code--whole {
+  white-space: nowrap;
+}
+
+/* A web link: accent ink with a standing underline, lifting to the accent's
+ * hover step. The same look is given to a link drawn as a button (the copy
+ * policy, or a surface that opens links itself), so the reader sees one kind
+ * of link whatever pressing it does. */
+.ds-safe-markdown a,
+.ds-safe-markdown .ds-safe-markdown__link {
+  color: var(--sem-color-accent-primary);
+  text-decoration: underline;
+  text-underline-offset: var(--sem-space-3xs);
+}
+.ds-safe-markdown a:hover,
+.ds-safe-markdown .ds-safe-markdown__link:hover {
+  color: var(--sem-color-accent-hover);
+}
+.ds-safe-markdown a:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+  border-radius: var(--sem-radius-chip);
+}
+
+/* An image is never fetched. It is named instead, in a quiet outlined chip of
+ * the same measure as inline code, so it reads as a placeholder rather than
+ * as a control. */
+.ds-safe-markdown__image {
+  display: inline-block;
+  padding-inline: var(--sem-space-inline-pill-inline);
+  border: 1px solid var(--sem-color-border-subtle);
+  border-radius: var(--sem-radius-chip);
+  font-size: var(--sem-font-inline-pill-size);
+  color: var(--sem-color-text-muted);
+}
+
+/* ── Code in a fence ──────────────────────────────────────────────────────
+ * Without a highlighter, a fence is a plain raised box: no header, no
+ * actions. It scrolls sideways rather than pushing the pane wider. */
+.ds-safe-markdown pre {
+  overflow-x: auto;
+  padding: var(--sem-space-lg);
+  border: 1px solid var(--sem-color-border-subtle);
+  border-radius: var(--sem-radius-overlay);
+  background: var(--sem-color-bg-surface-raised);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-meta);
+  line-height: var(--sem-font-line-code);
+  color: var(--sem-color-text-default);
+}
+.ds-safe-markdown pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1em;
+  color: inherit;
+}
+
+/* ── Quotes ───────────────────────────────────────────────────────────────
+ * A quote is someone else's words, so it steps its whole ink down, `strong`
+ * inside it included, and the rule, not an indent, marks it. */
+.ds-safe-markdown blockquote {
+  --ds-safe-markdown-ink: var(--sem-color-text-muted);
+  --ds-safe-markdown-ink-strong: var(--sem-color-text-default);
+  padding-inline-start: var(--sem-space-lg);
+  border-inline-start: 2px solid var(--sem-color-border-default);
+  color: var(--ds-safe-markdown-ink);
+}
+
+/* ── Alerts ───────────────────────────────────────────────────────────────
+ * A quote that opens with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or
+ * `[!CAUTION]`. The notice idiom: a neutral hairline over a soft tint, with
+ * the tone carried by the glyph and the title. The body keeps the reply's own
+ * ink, and its last block gives up its margin to the box's padding. */
+.ds-safe-markdown__alert {
+  margin: 0 0 var(--ds-safe-markdown-gap);
+  padding: var(--sem-space-sm) var(--sem-space-lg);
+  border: 1px solid var(--sem-color-border-subtle);
+  border-radius: var(--sem-radius-control);
+}
+.ds-safe-markdown__alert > :last-child {
+  margin-bottom: 0;
+}
+.ds-safe-markdown__alert-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  margin: 0 0 var(--sem-space-2xs);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+.ds-safe-markdown__alert-title svg {
+  flex: none;
+  width: var(--sem-icon-size-xs);
+  height: var(--sem-icon-size-xs);
+}
+.ds-safe-markdown__alert--note {
+  background: var(--sem-color-accent-soft);
+}
+.ds-safe-markdown__alert--note .ds-safe-markdown__alert-title {
+  color: var(--sem-color-accent-primary);
+}
+.ds-safe-markdown__alert--tip {
+  background: var(--sem-color-status-good-soft);
+}
+.ds-safe-markdown__alert--tip .ds-safe-markdown__alert-title {
+  color: var(--sem-color-status-good);
+}
+/* Important has no tone of its own, so it takes the merged violet on a
+ * neutral ground. */
+.ds-safe-markdown__alert--important {
+  background: var(--sem-color-status-neutral-soft);
+}
+.ds-safe-markdown__alert--important .ds-safe-markdown__alert-title {
+  color: var(--sem-color-status-merged);
+}
+.ds-safe-markdown__alert--warning {
+  background: var(--sem-color-status-warn-soft);
+}
+.ds-safe-markdown__alert--warning .ds-safe-markdown__alert-title {
+  color: var(--sem-color-status-warn);
+}
+.ds-safe-markdown__alert--caution {
+  background: var(--sem-color-status-danger-soft);
+}
+.ds-safe-markdown__alert--caution .ds-safe-markdown__alert-title {
+  color: var(--sem-color-status-danger);
+}
+
+/* ── Rules ────────────────────────────────────────────────────────────────
+ * The default hairline, not the subtle one: a rule in a reply is a break the
+ * writer asked for, and at the subtle step it vanishes on dark themes. */
+.ds-safe-markdown hr {
+  margin: var(--sem-space-xl) 0;
+  border: 0;
+  border-top: 1px solid var(--sem-color-border-default);
+}
+.ds-safe-markdown hr:first-child {
+  margin-top: 0;
+}
+.ds-safe-markdown hr:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Tables ───────────────────────────────────────────────────────────────
+ * The table component's chrome (row hairlines only, the header's rule the
+ * strongest line, no verticals and no header fill), set in prose: the header
+ * is the author's words, so it takes the strong ink; the table is sized to
+ * its content and scrolls; and its outer columns sit flush with the
+ * paragraphs around it. */
+.ds-safe-markdown__table-block {
+  margin: 0 0 var(--ds-safe-markdown-gap);
+}
+.ds-safe-markdown__table-scroll {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+/* The renderer marks which edges hide columns, and only those edges fade, so a
+ * table cut off at the pane's edge does not read as one that ends there. The
+ * mask takes alpha only, so its stops (`black` is opaque) are opacity, not
+ * ink. Nothing animates: the fade comes and goes with the scroll position. */
+.ds-safe-markdown__table-scroll[data-overflow-start] {
+  --ds-safe-markdown-fade-start: var(--sem-space-3xl);
+}
+.ds-safe-markdown__table-scroll[data-overflow-end] {
+  --ds-safe-markdown-fade-end: var(--sem-space-3xl);
+}
+.ds-safe-markdown__table-scroll:is([data-overflow-start], [data-overflow-end]) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--ds-safe-markdown-fade-start, 0px),
+    black calc(100% - var(--ds-safe-markdown-fade-end, 0px)),
+    transparent
+  );
+}
+.ds-safe-markdown table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ds-safe-markdown-table-text);
+  line-height: var(--sem-font-line-relaxed);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--ds-safe-markdown-ink);
+}
+.ds-safe-markdown :is(th, td) {
+  padding: var(--ds-safe-markdown-cell-block) var(--ds-safe-markdown-cell-inline);
+  text-align: left;
+}
+.ds-safe-markdown :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.ds-safe-markdown :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+/* The header is a label row: it holds its line rather than wrapping a column
+ * title under itself. */
+.ds-safe-markdown th {
+  border-bottom: 1px solid var(--sem-color-border-default);
+  font-weight: var(--sem-font-weight-emphasis);
+  white-space: nowrap;
+  vertical-align: bottom;
+  color: var(--ds-safe-markdown-ink-strong);
+}
+/* A cell wraps only past a cap: a readable line, and never most of the pane,
+ * so a two-column table of prose still fits a narrow pane. The cap is a
+ * reading measure and a share of the scroller, not a spacing step. */
+.ds-safe-markdown td {
+  max-width: min(20rem, 66cqw);
+  border-bottom: 1px solid var(--sem-color-border-subtle);
+  vertical-align: top;
+}
+/* The footer that copies the table whole: the copy glyph and a menu of
+ * formats, always visible, and left out of a copied selection. */
+.ds-safe-markdown__table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sem-space-3xs);
+  margin-top: var(--sem-space-3xs);
+}

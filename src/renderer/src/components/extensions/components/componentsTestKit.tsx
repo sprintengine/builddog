@@ -36,7 +36,13 @@ export type Drawn = {
 
 export function draw(
   raw: unknown,
-  options: { inert?: boolean; images?: Record<string, string | null>; clock?: () => number } = {},
+  options: {
+    inert?: boolean
+    images?: Record<string, string | null>
+    clock?: () => number
+    agentRuntimes?: ComponentsViewProps['agentRuntimes']
+    overlayRoot?: HTMLElement
+  } = {},
 ): Drawn {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const host = document.createElement('div')
@@ -62,6 +68,8 @@ export function draw(
         readImage: async (src) => options.images?.[src] ?? null,
         inert: again.inert ?? options.inert ?? false,
         locale: 'en',
+        ...(options.agentRuntimes ? { agentRuntimes: options.agentRuntimes } : {}),
+        ...(options.overlayRoot ? { overlayRoot: options.overlayRoot } : {}),
         ...(again.run === undefined ? {} : { run: again.run }),
       }
       act(() => root.render(<ComponentsView {...props} />))

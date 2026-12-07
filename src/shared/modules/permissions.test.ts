@@ -72,6 +72,7 @@ const NEEDS_CARE = [
   'github:api',
   'secrets:own',
   'usage:read',
+  'pull-requests:read',
   'backlog:operate',
   'workspace-files:write',
   'terminals:send',

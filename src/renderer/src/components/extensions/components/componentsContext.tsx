@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 import { COMPONENT_EDIT_PROP } from '../../../../../../packages/extension-sdk/src/components/catalog'
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 import { TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from '../../ui/tokens'
 import {
   ComponentGesturesContext,
@@ -26,6 +27,19 @@ export type ComponentsContextValue = {
   /** The run that drew the tree: the edit protocol's count starts over with a new one. */
   run: string
   gestures: ComponentGestures
+  /** The chat runtimes an AgentPicker offers: the window's own list, never the panel's. */
+  agentRuntimes: ReadonlyArray<CliRuntimeOption>
+  /**
+   * Where a Dialog or a Drawer is drawn: a layer over the panel's frame, outside
+   * its scroll, that the panel's host provides. Null without a host (a test, a
+   * shot): an overlay then covers the window.
+   */
+  overlayRoot: HTMLElement | null
+  /**
+   * Whether the person pressed or typed in the panel a moment ago. A contained
+   * overlay that opens then was opened by the person, so it may take focus.
+   */
+  pressedRecently(): boolean
   /** Draw one node's children. */
   renderChildren(children: ComponentChild[], path: string): ReactNode
 }
@@ -40,6 +54,9 @@ export function useComponents(): ComponentsContextValue {
 
 /** How a column lays out what it holds: a field fills the width, a button keeps its own. */
 export const ColumnContext = createContext(false)
+
+/** Inside a card's footer: a Text with no tone of its own takes the footer's quiet ink. */
+export const QuietTextContext = createContext(false)
 
 /** The id of a callback prop, or undefined. */
 export function callbackOf(value: unknown): string | undefined {

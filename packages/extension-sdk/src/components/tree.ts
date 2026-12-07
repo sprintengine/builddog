@@ -13,7 +13,10 @@ import {
   COMPONENT_INLINE,
   COMPONENT_INTERACTIVE,
   COMPONENT_LIMITS as LIMITS,
+  COMPONENT_CONTEXT_MENU_HOSTS,
+  COMPONENT_MENU_TRIGGERS,
   COMPONENT_SLOT_CHILDREN,
+  COMPONENT_SLOT_PARENT,
   isComponentIcon,
   isComponentName,
   type ComponentChildPolicy,
@@ -45,14 +48,19 @@ const NODE_OVERHEAD_BYTES = 32
 const TEXT_OVERHEAD_BYTES = 8
 const UNKNOWN_COMPONENT_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/u
 const MAX_WARNINGS = 20
-const SLOT_POLICY: ReadonlyMap<string, ComponentChildPolicy> = new Map([
-  [COMPONENT_SLOT_CHILDREN.items, 'items'],
-  [COMPONENT_SLOT_CHILDREN.tabs, 'tabs'],
-])
-const SLOT_PARENT: Record<string, string> = { ListItem: 'List', Tab: 'Tabs' }
+// Each slot child's own slot: a ListItem lives only where `items` is the
+// policy, a BoardCard only where `lane` is.
+const SLOT_POLICY: ReadonlyMap<string, ComponentChildPolicy> = new Map(
+  (Object.entries(COMPONENT_SLOT_CHILDREN) as [ComponentChildPolicy, readonly string[]][]).flatMap(([policy, types]) =>
+    types.map((type) => [type, policy] as const),
+  ),
+)
+const SLOT_PARENT: Record<string, string> = COMPONENT_SLOT_PARENT
 
-function slotChild(policy: ComponentChildPolicy): string | undefined {
-  return policy === 'items' || policy === 'tabs' ? COMPONENT_SLOT_CHILDREN[policy] : undefined
+function slotChildren(policy: ComponentChildPolicy): readonly string[] | undefined {
+  return Object.hasOwn(COMPONENT_SLOT_CHILDREN, policy)
+    ? COMPONENT_SLOT_CHILDREN[policy as keyof typeof COMPONENT_SLOT_CHILDREN]
+    : undefined
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -103,6 +111,8 @@ function readProps(
   }
   if (typeof props.icon === 'string' && !isComponentIcon(props.icon))
     warn(`${type}: unknown icon "${props.icon}"; showing a fallback glyph`)
+  if (type === 'Icon' && typeof props.name === 'string' && !isComponentIcon(props.name))
+    warn(`Icon: unknown icon "${props.name}"; showing a fallback glyph`)
   return props
 }
 
@@ -111,11 +121,68 @@ type Pending = {
   depth: number
   parentType: string | null
   policy: ComponentChildPolicy
-  /** Inside a ListItem with onPress, which stays the row's only press target. */
-  inPressable: boolean
+  /** Inside a ListItem with onPress, or a BoardCard, which stays the only press target: its type. */
+  inPressable: string | null
   siblingKeys: Set<string>
   out: ComponentChild[]
   path: string
+}
+
+/**
+ * A board's lane ids, and its card ids across all its lanes, must be unique:
+ * a move names a card and two lanes by id. What repeats, read from the raw
+ * children before they are checked, or null.
+ */
+/** A raw child's type, before it is checked. */
+function rawType(node: unknown): unknown {
+  return isPlainObject(node) ? node.type : undefined
+}
+
+/**
+ * What is wrong with a Menu's or a card's raw children, or null. A Menu has at
+ * most one trigger, and one with none is the context menu of the BoardCard or
+ * ListItem that holds it directly, of which there is one at most.
+ */
+function menuStructure(type: string, parentType: string | null, rawChildren: unknown[]): string | null {
+  if (type === 'Menu') {
+    const triggers = rawChildren.filter((child) => COMPONENT_MENU_TRIGGERS.has(rawType(child) as string)).length
+    if (triggers > 1) return 'a Menu holds one Button or IconButton to open it, not more'
+    if (triggers === 0 && !COMPONENT_CONTEXT_MENU_HOSTS.has(parentType ?? ''))
+      return "a Menu needs a Button or IconButton to open it, unless it is a BoardCard's or a ListItem's context menu"
+    return null
+  }
+  if (!COMPONENT_CONTEXT_MENU_HOSTS.has(type)) return null
+  const menus = rawChildren.filter((child) => {
+    if (rawType(child) !== 'Menu') return false
+    const children = (child as { children?: unknown }).children
+    return !Array.isArray(children) || !children.some((each) => COMPONENT_MENU_TRIGGERS.has(rawType(each) as string))
+  }).length
+  return menus > 1 ? `a ${type} has one context menu, not more` : null
+}
+
+function repeatedBoardId(rawChildren: unknown[]): string | null {
+  const lanes = new Set<string>()
+  const cards = new Set<string>()
+  const idOf = (node: unknown, type: string): string | undefined => {
+    if (!isPlainObject(node) || node.type !== type || !isPlainObject(node.props)) return undefined
+    return typeof node.props.id === 'string' ? node.props.id : undefined
+  }
+  for (const lane of rawChildren) {
+    const id = idOf(lane, 'Lane')
+    if (id === undefined) continue
+    if (lanes.has(id)) return `lane id ${JSON.stringify(id.slice(0, 64))} is used twice; lane ids must be unique`
+    lanes.add(id)
+    const children = (lane as { children?: unknown }).children
+    if (!Array.isArray(children)) continue
+    for (const card of children) {
+      const cardId = idOf(card, 'BoardCard')
+      if (cardId === undefined) continue
+      if (cards.has(cardId))
+        return `card id ${JSON.stringify(cardId.slice(0, 64))} is used twice; card ids must be unique on the board`
+      cards.add(cardId)
+    }
+  }
+  return null
 }
 
 /** Check an untrusted tree: a fresh, known-only copy, or why it is refused. */
@@ -132,7 +199,7 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       depth: 1,
       parentType: null,
       policy: 'any',
-      inPressable: false,
+      inPressable: null,
       siblingKeys: new Set(),
       out: root,
       path: 'tree',
@@ -145,7 +212,7 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
     for (let next = stack.pop(); next; next = stack.pop()) {
       const { raw: item, depth, parentType, policy, inPressable, siblingKeys, out, path } = next
       if (typeof item === 'string' || typeof item === 'number') {
-        if (policy === 'none' || slotChild(policy) || parentType === null)
+        if (policy === 'none' || slotChildren(policy) || parentType === null)
           refuse(path, `${parentType ?? 'the root'} does not take text`)
         if (typeof item === 'number' && !Number.isFinite(item)) refuse(path, 'numbers must be finite')
         const text = String(item)
@@ -162,15 +229,29 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       if (!known && (typeof type !== 'string' || !UNKNOWN_COMPONENT_NAME.test(type)))
         refuse(path, `invalid component name ${JSON.stringify(String(type)).slice(0, 80)}`)
       if (policy === 'none' || policy === 'text') refuse(path, `${parentType} takes only text`)
-      if (policy === 'inline' && known && !COMPONENT_INLINE.has(type))
-        refuse(path, `${parentType} takes only text, Text, Link, Code, Badge and RelativeTime`)
-      const slot = slotChild(policy)
+      // A BoardCard's footer is inline, and its context menu is the one other thing it holds.
+      const cardMenu = type === 'Menu' && parentType === 'BoardCard'
+      if (policy === 'inline' && known && !COMPONENT_INLINE.has(type) && !cardMenu)
+        refuse(path, `${parentType} takes only text, Text, Link, Code, Badge, RelativeTime, Icon and AgentIcon`)
+      const slot = slotChildren(policy)
       const ownSlot = SLOT_POLICY.get(type as string)
-      if (slot !== undefined && type !== slot) refuse(path, `${parentType} holds only ${slot}`)
+      const menuTrigger = policy === 'menu' && COMPONENT_MENU_TRIGGERS.has(type as string)
+      if (slot !== undefined && !slot.includes(type as string) && !menuTrigger)
+        refuse(
+          path,
+          policy === 'menu'
+            ? `${parentType} holds only MenuItem and one Button or IconButton that opens it`
+            : `${parentType} holds only ${slot.join(' and ')}`,
+        )
       if (ownSlot !== undefined && ownSlot !== policy)
         refuse(path, `${type as string} must be a direct child of ${SLOT_PARENT[type as string] ?? 'its container'}`)
       if (inPressable && COMPONENT_INTERACTIVE.has(type as string))
-        refuse(path, `a ListItem with onPress cannot hold a ${type as string}`)
+        refuse(
+          path,
+          inPressable === 'BoardCard'
+            ? `a BoardCard cannot hold a ${type as string}`
+            : `a ListItem with onPress cannot hold a ${type as string}`,
+        )
       if (++nodes + texts > LIMITS.maxNodes) refuse(path, `more than ${LIMITS.maxNodes} nodes`)
       if (depth > LIMITS.maxDepth) refuse(path, `deeper than ${LIMITS.maxDepth}`)
       for (const field of Object.keys(item))
@@ -205,8 +286,17 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       const rawChildren = item.children === undefined ? [] : item.children
       if (!Array.isArray(rawChildren)) refuse(path, 'children must be an array')
       if (rawChildren.length > LIMITS.maxNodes) refuse(path, `more than ${LIMITS.maxNodes} children`)
+      const menuProblem = menuStructure(type, parentType, rawChildren)
+      if (menuProblem) refuse(path, menuProblem)
       const props = readProps(type, rawProps, warn)
-      if (!props) {
+      // A menu's button opens the menu, so a press handler on it would never run.
+      if (menuTrigger && props && props.onPress !== undefined) {
+        delete props.onPress
+        warn(`Menu: its ${type}'s onPress is ignored; the ${type} opens the menu`)
+      }
+      const repeated = type === 'Board' && props ? repeatedBoardId(rawChildren) : null
+      if (repeated) warn(`Board: ${repeated}; showing a placeholder`)
+      if (!props || repeated) {
         out.push({ type: 'Unsupported', ...keyField, props: { name: type }, children: [] })
         bytes += NODE_OVERHEAD_BYTES + type.length
         continue
@@ -216,7 +306,10 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       const children: ComponentChild[] = []
       out.push({ type, ...keyField, props, children })
       const childKeys = new Set<string>()
-      const childInPressable = inPressable || (type === 'ListItem' && props.onPress !== undefined)
+      // A BoardCard is one target whether or not it is pressed: it moves, and it takes focus to be moved.
+      const childInPressable =
+        inPressable ??
+        (type === 'BoardCard' ? 'BoardCard' : type === 'ListItem' && props.onPress !== undefined ? 'ListItem' : null)
       // Pushed in reverse, so they pop in document order.
       for (let index = rawChildren.length - 1; index >= 0; index--) {
         stack.push({

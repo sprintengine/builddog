@@ -19,9 +19,10 @@
 // sitting still costs a share of one call per sweep instead of two or three
 // subprocesses of its own.
 //
-// Its fields include every one the plain state read asks for, named the same,
-// so the fingerprint answers that read too (`parseStateView`): a pull request
-// nobody asked to have watched needs no second call at all.
+// Its fields include every one the plain state read asks for, named the same
+// (the head's check rollup aside, which it carries as counts by state and
+// `parseStateView` reads either way), so the fingerprint answers that read too:
+// a pull request nobody asked to have watched needs no second call at all.
 //
 // The answer carries the GraphQL `rateLimit`, which costs nothing, for the
 // quota tracker (`github-quota.ts`).

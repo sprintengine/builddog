@@ -60,6 +60,9 @@ import { copy as appCopy } from '../../../../shared/copy'
 // (chrome plus list) instead of getting the chrome from `Popover`.
 const MENU_Z_INDEX = 'var(--z-menu)'
 
+/** How far inside the window's edges a menu opened at the pointer is kept. */
+const MENU_VIEWPORT_MARGIN = 6
+
 type ClampOptions = {
   /**
    * When the menu would overflow the right viewport edge, re-anchor its right
@@ -105,7 +108,7 @@ export function useClampedMenuPosition(
     const el = ref.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    const margin = 6
+    const margin = MENU_VIEWPORT_MARGIN
     const vw = window.innerWidth
     const vh = window.innerHeight
     let left = x
@@ -222,7 +225,17 @@ export function ContextMenu({ x, y, ariaLabel, onClose, children, surfaceClassNa
       aria-label={ariaLabel}
       tabIndex={-1}
       onKeyDown={(event) => roveMenuFocus(event, ref.current)}
-      style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: MENU_Z_INDEX }}
+      style={{
+        position: 'fixed',
+        left: pos.left,
+        top: pos.top,
+        zIndex: MENU_Z_INDEX,
+        // A menu taller than the window is bounded to it and scrolls, as a menu
+        // opened from a button is, rather than running off the bottom edge. A
+        // flyout inside it is fixed, so the scroll does not clip it.
+        maxHeight: `calc(100vh - ${MENU_VIEWPORT_MARGIN * 2}px)`,
+        overflowY: 'auto',
+      }}
       // design-tokens-allow: tabIndex -1 surface focused only to seed roving focus; the menu item that takes focus carries the shared ring
       className={`${MENU_SURFACE_CLASS} focus:outline-none ${surfaceClassName ?? ''}`}
     >

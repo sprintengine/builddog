@@ -534,7 +534,9 @@
      the FlexLayout tab controls are third-party markup styled from here. */
   --hit-target-min: var(--sem-size-hit-target-min);
 
-  /* Radius. */
+  /* Radius. The four steps are published to extensions as THEME_TOKENS, so an
+     extension's frame rounds by the same amounts as the app. Declared once,
+     here, and never per theme. */
   --radius-xs: var(--sem-radius-chip);
   --radius-sm: var(--sem-radius-control);
   --radius-md: var(--sem-radius-overlay);
@@ -587,7 +589,8 @@
      state still reaches for a hairline instead; structure in the document flow
      comes from edges, not from depth. Panel-local drawers and dialogs use
      these rather than hand-rolling `shadow-[...]` literals or a Tailwind
-     `shadow-lg`. */
+     `shadow-lg`. `--shadow-popover` is also published to extensions as
+     THEME_TOKENS, for a menu or a popover that a frame draws itself. */
   --shadow-drawer: var(--sem-shadow-drawer);
   --shadow-popover: var(--sem-shadow-popover);
   --shadow-modal: var(--sem-shadow-modal);
@@ -3593,7 +3596,7 @@ samp,
     [data-pane-collapsed],
     [inert]
   )
-  .workflow-segment-running {
+  .stacked-progress-pulse {
   animation-play-state: paused;
 }
 
@@ -5436,24 +5439,25 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
-/* A workflow's progress bar (agentChat/workflowBoard.tsx): one segment per
- * agent, done ones in the workflow's sand, running ones at half strength and
- * breathing while their agents work (owner, 2026-12-03: the pulsing segments
- * stay). The loop means "still happening", which a running agent is. Under
- * reduced motion the breath stops and the running segments hold steady at half
- * strength. */
-@keyframes workflow-segment-pulse {
+/* A live stacked progress bar's in-progress share (ui/StackedProgress.tsx,
+ * design-system/components/stacked-progress): the workflow board's bar draws
+ * one segment per agent, done ones in the workflow's sand, running ones at
+ * half strength and breathing while their agents work (owner, 2026-12-03: the
+ * pulsing segments stay). The loop means "still happening", which a running
+ * agent is. Under reduced motion the breath stops and the running segments
+ * hold steady at half strength. */
+@keyframes stacked-progress-pulse {
   50% {
     opacity: 0.45;
   }
 }
 
-.workflow-segment-running {
-  animation: workflow-segment-pulse var(--sem-motion-duration-progress-pulse) var(--motion-ease) infinite;
+.stacked-progress-pulse {
+  animation: stacked-progress-pulse var(--sem-motion-duration-progress-pulse) var(--motion-ease) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workflow-segment-running {
+  .stacked-progress-pulse {
     animation: none;
   }
 }

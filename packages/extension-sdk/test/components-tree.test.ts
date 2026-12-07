@@ -33,7 +33,7 @@ test('every catalogue component is exported by the module, named as itself', () 
   for (const name of Object.keys(COMPONENT_CATALOG)) {
     assert.equal((module as Record<string, unknown>)[name], name, name)
   }
-  assert.equal(module.ui.catalog, 4)
+  assert.equal(module.ui.catalog, 6)
   assert.ok(module.ui.has('Table', 'onLoadMore'))
   assert.ok(!module.ui.has('Table', '$edit'))
   assert.ok(!module.ui.has('Carousel'))
@@ -157,4 +157,166 @@ test('a Link only takes web and mail addresses; an Image only the extension’s 
   for (const src of ['https://example.com/a.png', '../a.png', '/a.png', 'a.gif', 'assets/../a.png'])
     assert.equal(drawn(node('Image', { src, alt: '' })).tree?.type, 'Unsupported', src)
   assert.equal(drawn(node('Image', { src: 'assets/logo.png', alt: '' })).tree?.type, 'Image')
+})
+
+test('a Board holds Lanes, a Lane holds BoardCards and a LaneFoot, and each lives only there', () => {
+  const card = (id: string, children: unknown[] = []) => node('BoardCard', { id, title: `Task ${id}` }, children, id)
+  const board = drawn(
+    node('Board', { label: 'Sprint', onMove: { $callback: 'm' } }, [
+      node(
+        'Lane',
+        { id: 'triage', title: 'Triage', emptyText: 'Nothing to sort', acceptsDrop: true, icon: 'lifecycle-idea' },
+        [
+          card('1', ['3h ', node('AgentIcon', { cli: 'claude-code', model: 'Opus 5.5' })]),
+          node('LaneFoot', {}, [node('Input', { label: 'Add' })]),
+        ],
+        'triage',
+      ),
+    ]),
+  )
+  assert.deepEqual(board.warnings, [])
+  refused(node('Board', { label: 'B' }, [node('Text', {}, ['x'])]), /holds only Lane/)
+  refused(
+    node('Board', { label: 'B' }, [node('Lane', { id: 'a', title: 'A' }, [node('Text', {}, ['x'])])]),
+    /holds only BoardCard and LaneFoot/,
+  )
+  refused(node('Stack', {}, [card('1')]), /BoardCard must be a direct child of Lane/)
+  refused(node('Stack', {}, [node('LaneFoot')]), /LaneFoot must be a direct child of Lane/)
+  // A card is one target, pressed or not: no control inside it.
+  refused(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [card('1', [node('Link', { href: 'https://example.com' }, ['x'])])]),
+    ]),
+    /a BoardCard cannot hold a Link/,
+  )
+  refused(
+    node('Board', { label: 'B' }, [node('Lane', { id: 'a', title: 'A' }, [card('1', [node('Stack')])])]),
+    /takes only text, Text, Link, Code, Badge, RelativeTime, Icon and AgentIcon/,
+  )
+  // Ids are short and plain; an agent runtime is named as BuildDog names it.
+  assert.equal(drawn(node('Board', { label: 'B' }, [node('Lane', { id: 'a b', title: 'A' })])).tree?.type, 'Board')
+  const laneWithBadId = (
+    drawn(node('Board', { label: 'B' }, [node('Lane', { id: 'a b', title: 'A' })])).tree as ComponentNode
+  ).children[0] as ComponentNode
+  assert.equal(laneWithBadId.type, 'Unsupported')
+  assert.equal(drawn(node('AgentIcon', { cli: 'Claude Code' })).tree?.type, 'Unsupported')
+  const icon = drawn(node('Icon', { name: 'not-a-glyph' }))
+  assert.ok(icon.warnings.some((warning) => /unknown icon "not-a-glyph"/.test(warning)))
+})
+
+test('a Board whose lane ids repeat, or whose card ids repeat across its lanes, is drawn as a placeholder', () => {
+  const card = (id: string) => node('BoardCard', { id, title: `Task ${id}` }, [], id)
+  const lanes = drawn(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [], 'one'),
+      node('Lane', { id: 'a', title: 'A' }, [], 'two'),
+    ]),
+  )
+  assert.equal(lanes.tree?.type, 'Unsupported')
+  assert.ok(lanes.warnings.some((warning) => /lane id "a" is used twice; lane ids must be unique/.test(warning)))
+  const cards = drawn(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [card('1')], 'a'),
+      node('Lane', { id: 'b', title: 'B' }, [card('1')], 'b'),
+    ]),
+  )
+  assert.equal(cards.tree?.type, 'Unsupported')
+  assert.ok(
+    cards.warnings.some((warning) => /card id "1" is used twice; card ids must be unique on the board/.test(warning)),
+  )
+  // Unique ids draw the board.
+  const fine = drawn(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [card('1')], 'a'),
+      node('Lane', { id: 'b', title: 'B' }, [card('2')], 'b'),
+    ]),
+  )
+  assert.equal(fine.tree?.type, 'Board')
+  assert.deepEqual(fine.warnings, [])
+})
+
+test('an AgentPicker takes a runtime id, a model and an effort, and holds no children', () => {
+  const props = (
+    drawn(node('AgentPicker', { label: 'Agent', cli: 'codex', model: 'gpt-5.5', effort: 'high' })).tree as ComponentNode
+  ).props
+  assert.deepEqual(props, { label: 'Agent', cli: 'codex', model: 'gpt-5.5', effort: 'high' })
+  const odd = drawn(node('AgentPicker', { label: 'Agent', cli: 'Not a runtime!', effort: 'very high' }))
+  assert.deepEqual((odd.tree as ComponentNode).props, { label: 'Agent' })
+  assert.equal(odd.warnings.length, 2)
+  refused(node('AgentPicker', { label: 'Agent' }, ['text']), /AgentPicker/)
+})
+
+const onBoard = (card: unknown) => node('Board', { label: 'B' }, [node('Lane', { id: 'l', title: 'L' }, [card])])
+
+test('a Menu holds MenuItems and one button, or with none is the context menu of the card that holds it', () => {
+  const item = node('MenuItem', { label: 'Delete', tone: 'danger' })
+  const button = node('Button', {}, ['More'])
+  drawn(node('Menu', { label: 'Actions' }, [button, item]))
+  refused(
+    node('Menu', { label: 'Actions' }, [button, node('IconButton', { icon: 'more', label: 'More' }), item]),
+    /one Button or IconButton/,
+  )
+  refused(node('Menu', { label: 'Actions' }, [item]), /needs a Button or IconButton/)
+  refused(node('Menu', { label: 'Actions' }, [button, 'text']), /does not take text/)
+  refused(node('Menu', { label: 'Actions' }, [button, node('Text', {}, ['x'])]), /holds only MenuItem and one Button/)
+  refused(node('Stack', {}, [item]), /MenuItem must be a direct child of Menu/)
+  // A context menu: in a pressable card or row, and the card stays the one control.
+  const menu = node('Menu', { label: 'Actions' }, [item])
+  drawn(onBoard(node('BoardCard', { id: 'a', title: 'A', onPress: { $callback: 'p' } }, ['opus', menu])))
+  drawn(node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [menu])]))
+  refused(onBoard(node('BoardCard', { id: 'a', title: 'A' }, [menu, menu])), /one context menu/)
+  refused(
+    node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [node('Stack', {}, [menu])])]),
+    /needs a Button/,
+  )
+  // A button that opens a menu is still a second control inside a pressable card.
+  refused(
+    onBoard(node('BoardCard', { id: 'a', title: 'A' }, [node('Menu', { label: 'Actions' }, [button, item])])),
+    /cannot hold a Button/,
+  )
+  // The button opens the menu, so its own onPress is dropped, with a warning.
+  const result = drawn(
+    node('Menu', { label: 'Actions' }, [node('Button', { onPress: { $callback: 'x' } }, ['More']), item]),
+  )
+  assert.deepEqual(((result.tree as ComponentNode).children[0] as ComponentNode).props, {})
+  assert.match(result.warnings.join('\n'), /onPress is ignored/)
+})
+
+test('a Dialog holds any component, and a pressable row or card cannot hold one', () => {
+  const dialog = node('Dialog', { title: 'Delete?', open: true, confirmTone: 'danger' }, [node('Text', {}, ['Sure?'])])
+  assert.deepEqual((drawn(dialog).tree as ComponentNode).props, { title: 'Delete?', open: true, confirmTone: 'danger' })
+  assert.equal(drawn(node('Dialog', { open: true })).tree?.type, 'Unsupported')
+  refused(
+    node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [dialog])]),
+    /cannot hold a Dialog/,
+  )
+})
+
+test('a Drawer needs a title and an onClose, since the person can always close it', () => {
+  const onClose = { $callback: 'close' }
+  assert.equal(
+    drawn(node('Drawer', { title: 'Details', open: true, onClose }, [node('Text', {}, ['x'])])).tree?.type,
+    'Drawer',
+  )
+  assert.equal(drawn(node('Drawer', { title: 'Details', open: true })).tree?.type, 'Unsupported')
+  refused(
+    onBoard(node('BoardCard', { id: 'a', title: 'A' }, [node('Drawer', { title: 'D', onClose })])),
+    /takes only text/,
+  )
+})
+
+test('a DateTimeInput takes an instant or null, and drops anything else', () => {
+  const at = Date.UTC(2026, 11, 9, 14, 30)
+  assert.deepEqual((drawn(node('DateTimeInput', { label: 'Start', value: at, min: at })).tree as ComponentNode).props, {
+    label: 'Start',
+    value: at,
+    min: at,
+  })
+  assert.deepEqual((drawn(node('DateTimeInput', { label: 'Start', value: null })).tree as ComponentNode).props, {
+    label: 'Start',
+    value: null,
+  })
+  const odd = drawn(node('DateTimeInput', { label: 'Start', value: '2026-12-09T14:30', max: 1.5 }))
+  assert.deepEqual((odd.tree as ComponentNode).props, { label: 'Start' })
+  assert.equal(odd.warnings.length, 2)
 })

@@ -38,7 +38,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 4
+export const COMPONENT_CATALOG_VERSION = 6
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -81,6 +81,22 @@ export const COMPONENT_ICONS = [
   'spark',
   'lock',
   'notes',
+  // Catalogue 5: the marks a board's lanes and cards carry. A lifecycle glyph
+  // and a pull request mark ink themselves in their state's tone.
+  'mockup',
+  'pull-request',
+  'pull-request-merged',
+  'pull-request-closed',
+  'lifecycle-todo',
+  'lifecycle-idea',
+  'lifecycle-ready',
+  'lifecycle-in-progress',
+  'lifecycle-needs-input',
+  'lifecycle-blocked',
+  'lifecycle-paused',
+  'lifecycle-done',
+  'lifecycle-failed',
+  'lifecycle-archived',
 ] as const
 export type ComponentIconName = (typeof COMPONENT_ICONS)[number]
 const ICON_SET: ReadonlySet<string> = new Set(COMPONENT_ICONS)
@@ -303,10 +319,20 @@ const treeItems: Parser = (raw) => {
 const boxLength = opt(anyOf(num({ min: 0, max: 4096 }), str({ max: 4, pattern: /^(100|[1-9]?[0-9])%$/u })))
 
 /**
- * What a component holds: `inline` is text plus Text, Link, Code, Badge and
- * RelativeTime; `items` and `tabs` hold only ListItem and Tab.
+ * What a component holds: `inline` is text plus Text, Link, Code, Badge,
+ * RelativeTime, Icon and AgentIcon; `items` and `tabs` hold only ListItem and
+ * Tab; `lanes` holds only Lane, and `lane` only BoardCard and LaneFoot; `menu`
+ * holds MenuItem and the one Button or IconButton that opens it.
  */
-export type ComponentChildPolicy = 'none' | 'text' | 'inline' | 'items' | 'tabs' | 'any'
+export type ComponentChildPolicy = 'none' | 'text' | 'inline' | 'items' | 'tabs' | 'lanes' | 'lane' | 'menu' | 'any'
+
+/** A board's card ids and lane ids: short, and safe to name in a move. */
+const boardId = str({ min: 1, max: 128, pattern: /^[A-Za-z0-9_.:@/#-]+$/u })
+/** An agent runtime's id, as BuildDog names its runtimes (`claude-code`, `codex`). */
+const runtimeId = str({ min: 1, max: 64, pattern: /^[a-z0-9][a-z0-9-]{0,63}$/u })
+const count = opt(num({ int: true, min: 0, max: 1_000_000 }))
+/** A moment, in milliseconds since 1970 UTC: one meaning in every time zone. Any moment a Date can hold. */
+const instant = num({ int: true, min: -8.64e15, max: 8.64e15 })
 
 type Entry = { props: Record<string, PropSpec>; children: ComponentChildPolicy; since: number }
 const entry = (props: Record<string, PropSpec>, children: ComponentChildPolicy, since = 1): Entry => ({
@@ -664,6 +690,116 @@ export const COMPONENT_CATALOG = {
     'any',
     4,
   ),
+  // ── Catalogue 5 ──
+  Board: entry({ label: req(requiredLabel), onMove: callback, ...editAck }, 'lanes', 5),
+  Lane: entry(
+    {
+      id: req(boardId),
+      title: req(requiredLabel),
+      count,
+      icon: opt(icon),
+      emptyText: opt(label),
+      acceptsDrop: flag,
+    },
+    'lane',
+    5,
+  ),
+  LaneFoot: entry({}, 'any', 5),
+  BoardCard: entry(
+    {
+      id: req(boardId),
+      title: req(requiredLabel),
+      description: opt(label),
+      selected: flag,
+      draggable: flag,
+      onPress: callback,
+    },
+    'inline',
+    5,
+  ),
+  AgentIcon: entry({ cli: req(runtimeId), model: opt(str({ min: 1, max: 128 })) }, 'none', 5),
+  Icon: entry({ name: req(icon), label: opt(label), tone }, 'none', 5),
+  StackedProgress: entry(
+    {
+      label: req(requiredLabel),
+      labelHidden: flag,
+      done: req(num({ int: true, min: 0, max: 1_000_000 })),
+      inReview: count,
+      inProgress: count,
+      remaining: count,
+    },
+    'none',
+    5,
+  ),
+  // ── Catalogue 6 ──
+  // The app's own agent and model picker: the window lists the runtimes and
+  // their models, and the panel hears only the choice the person makes.
+  AgentPicker: entry(
+    {
+      label: req(requiredLabel),
+      cli: opt(runtimeId),
+      model: opt(str({ min: 1, max: 128 })),
+      effort: opt(str({ min: 1, max: 64, pattern: /^[A-Za-z0-9_.:-]+$/u })),
+      disabled: flag,
+      onChange: callback,
+      ...editAck,
+    },
+    'none',
+    6,
+  ),
+  // A menu of actions. It opens from its one Button or IconButton, or, with
+  // none, it is the context menu of the BoardCard or ListItem that holds it.
+  Menu: entry({ label: req(requiredLabel) }, 'menu', 6),
+  MenuItem: entry(
+    {
+      label: req(requiredLabel),
+      icon: opt(icon),
+      tone: opt(oneOf(['neutral', 'danger'])),
+      disabled: flag,
+      onSelect: callback,
+    },
+    'none',
+    6,
+  ),
+  // A dialog over the panel, drawn with the app's modal. `open` is a value the
+  // window owns while the person closes it: a close goes out numbered.
+  Dialog: entry(
+    {
+      title: req(requiredLabel),
+      open: flag,
+      onClose: callback,
+      confirmLabel: opt(label),
+      confirmTone: opt(oneOf(['accent', 'danger'])),
+      onConfirm: callback,
+      cancelLabel: opt(label),
+      ...editAck,
+    },
+    'any',
+    6,
+  ),
+  // A drawer over the panel, drawn with the app's drawer. Its three ways out
+  // (Escape, the scrim, the close button) are always there, so `onClose` is
+  // required: one the person could not close would be a trap in the panel.
+  Drawer: entry({ title: req(requiredLabel), open: flag, onClose: req(callback.parse), ...editAck }, 'any', 6),
+  // A moment, typed as a day and a time of day in the zone of the person's
+  // machine, with the controls of the app's own schedule editor. The value is
+  // the instant, or null for none.
+  DateTimeInput: entry(
+    {
+      label: req(requiredLabel),
+      labelHidden: flag,
+      value: opt(anyOf(instant, nul)),
+      defaultValue: opt(anyOf(instant, nul)),
+      min: opt(instant),
+      max: opt(instant),
+      invalid: flag,
+      disabled: flag,
+      onChange: callback,
+      ...editAck,
+    },
+    'none',
+    6,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -685,9 +821,11 @@ export const COMPONENT_INLINE: ReadonlySet<string> = new Set<ComponentName>([
   'Code',
   'Badge',
   'RelativeTime',
+  'Icon',
+  'AgentIcon',
 ])
 
-/** Controls a pressable ListItem may not hold: one row, one press target. */
+/** Controls a pressable ListItem, or any BoardCard, may not hold: one row or card, one press target. */
 export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>([
   'Button',
   'IconButton',
@@ -705,10 +843,41 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Table',
   'Tree',
   'Markdown',
+  'Board',
+  'BoardCard',
+  'AgentPicker',
+  'Dialog',
+  'Drawer',
+  'DateTimeInput',
 ])
 
-/** The one child type a slot holds, and that child's one parent. */
-export const COMPONENT_SLOT_CHILDREN = { items: 'ListItem', tabs: 'Tab' } as const
+/** The child types a slot holds; each of them lives only in a parent with that slot. */
+export const COMPONENT_SLOT_CHILDREN = {
+  items: ['ListItem'],
+  tabs: ['Tab'],
+  lanes: ['Lane'],
+  lane: ['BoardCard', 'LaneFoot'],
+  menu: ['MenuItem'],
+} as const satisfies Partial<Record<ComponentChildPolicy, readonly ComponentName[]>>
+
+/** What opens a Menu: its one Button or IconButton, the only other thing it holds. */
+export const COMPONENT_MENU_TRIGGERS: ReadonlySet<string> = new Set<ComponentName>(['Button', 'IconButton'])
+
+/** What a Menu with no trigger is the context menu of: it must be one of their direct children. */
+export const COMPONENT_CONTEXT_MENU_HOSTS: ReadonlySet<string> = new Set<ComponentName>(['BoardCard', 'ListItem'])
+
+/** The one parent each slot child lives in. */
+export const COMPONENT_SLOT_PARENT = {
+  ListItem: 'List',
+  Tab: 'Tabs',
+  Lane: 'Board',
+  BoardCard: 'Lane',
+  LaneFoot: 'Lane',
+  MenuItem: 'Menu',
+} as const satisfies Partial<Record<ComponentName, ComponentName>>
+
+/** What a Board's `onMove` is handed: a card moved by a drag or by the keyboard. */
+export type ComponentBoardMove = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
 
 /**
  * Controls whose value Studio owns while the person edits: the prop holding
@@ -728,12 +897,29 @@ export const COMPONENT_VALUE_CONTROLS = {
   Collapsible: { value: 'open', change: 'onChange' },
   Table: { value: 'selected', change: 'onSelectionChange' },
   Tree: { value: 'selected', change: 'onSelect' },
+  DateTimeInput: { value: 'value', change: 'onChange' },
 } as const satisfies Partial<Record<ComponentName, { value: string; change: string }>>
 
 export function componentValueControl(type: string): { value: string; change: string } | null {
   return Object.hasOwn(COMPONENT_VALUE_CONTROLS, type)
     ? COMPONENT_VALUE_CONTROLS[type as keyof typeof COMPONENT_VALUE_CONTROLS]
     : null
+}
+
+/**
+ * The callback whose events the runtime counts and reports back as `$edit`:
+ * a value control's change, an AgentPicker's choice, and a Board's `onMove`. A board draws each move
+ * ahead of the panel until a render says that the panel has handled it, so the
+ * window lets a move go by its number, never by where the card is drawn.
+ */
+export function componentEditCallback(type: string): string | null {
+  if (type === 'Board') return 'onMove'
+  // An AgentPicker's value is three props (cli, model, effort), so it is not a
+  // one-prop value control, but its choices are counted the same way.
+  if (type === 'AgentPicker') return 'onChange'
+  // A Dialog's `open` is its value and its close is the change, with no argument.
+  if (type === 'Dialog' || type === 'Drawer') return 'onClose'
+  return componentValueControl(type)?.change ?? null
 }
 
 /** Controls whose press may grant one gesture-gated call (the stationary rule). */

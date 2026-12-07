@@ -85,6 +85,7 @@ export { OpenInWindowGlyph } from './OpenInWindowGlyph'
 export {
   CloseGlyph,
   DatabaseGlyph,
+  MockupGlyph,
   DownloadGlyph,
   ErrorGlyph,
   FilterGlyph,
@@ -165,7 +166,7 @@ export { PointerPopover } from './PointerPopover'
 export { Tabs, TabPanel, TabsScroller } from './Tabs'
 export { CardScroller } from './CardScroller'
 export type { TabItem } from './Tabs'
-export { TaskCard } from './TaskCard'
+export { TaskCard, TaskCardFooterText } from './TaskCard'
 export { Switch, SwitchGlyph } from './Switch'
 export { Pager } from './Pager'
 export { SlidingMenu, SlidingMenuRow, SLIDING_MENU_MAX_DEPTH, focusSlidingMenu, useSlidingMenu } from './SlidingMenu'
@@ -255,7 +256,8 @@ export type { ScrollAreaProps } from './ScrollArea'
 export { useScrollEdges, readScrollEdges } from './useScrollEdges'
 export type { ScrollAxis, ScrollEdges } from './useScrollEdges'
 export { OverlaySurfaceContext, useInOverlaySurface } from './overlaySurface'
-export { BoardLane } from './BoardLane'
+export { BoardLane, BoardLaneDropIndicator, computeBoardLaneDropIndex } from './BoardLane'
+export { StackedProgress, stackedProgressText, type StackedProgressCounts } from './StackedProgress'
 export { ActionResultMessage, InlineNotice } from './InlineNotice'
 export type { ActionResult } from './InlineNotice'
 export { Skeleton } from './Skeleton'

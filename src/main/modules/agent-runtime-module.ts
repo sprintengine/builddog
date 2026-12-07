@@ -100,6 +100,10 @@ export type AgentRuntimeServices = Pick<
   extensionHooks?: ExtensionHooks | null
   /** The terminals extensions' workers reach. */
   extensionTerminals?: ExtensionTerminalRegistry | null
+  /** The server's pull request record, which extensions' workers read (`getPullRequestService`). */
+  pullRequests?: Pick<StudioCore, 'pullRequests'>['pullRequests'] | null
+  /** The chats a usage limit stopped, which an extension's own chats' summaries say. */
+  usageLimitResumes?: StudioCore['usageLimitResumes'] | null
 }
 
 export function createAgentRuntimeModule(
@@ -234,6 +238,8 @@ export function createAgentRuntimeModule(
         getModulePermissions: options.getModulePermissions,
         // A chat a module's MCP tool starts is held to the calling agent's preset.
         getCallerPermissionCeiling: invokerCeiling,
+        // A chat of the module's that a usage limit stopped says so, and until when.
+        usageLimitResumes: services.usageLimitResumes ?? null,
       })
       host.provideService(ConversationModuleServiceToken, () => conversations.registry)
       host.onShutdown(() => conversations.dispose())
@@ -279,7 +285,7 @@ export function createAgentRuntimeModule(
         tokenStore: services.githubTokenStore,
       })
       host.provideService(GitHubModuleServiceToken, () => github.registry)
-      // The Backlog, usage and activity services (host-data-services.ts).
+      // The Backlog, usage, activity and pull request services (host-data-services.ts).
       provideHostDataServices(host, services, {
         dataDir: () => paths.dataDir(),
       })

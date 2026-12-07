@@ -63,11 +63,14 @@
   padding: var(--sem-space-md) var(--sem-space-lg) var(--sem-space-sm);
 }
 
+/* The title is a level-3 heading, so heading navigation finds every lane. */
 .ds-board-lane-title {
   display: flex;
   align-items: center;
   gap: var(--sem-space-xs);
   min-width: 0;
+  margin: 0;
+  font: inherit;
 }
 
 .ds-board-lane-glyph {
@@ -114,6 +117,30 @@
   padding: var(--sem-space-sm);
   overflow-y: auto;
   list-style: none;
+}
+
+/* ── Foot ────────────────────────────────────────────────────────────────
+ * An optional band under the body, outside its scroll: a quick-add field
+ * that stays in reach however long the lane grows. One control, filling the
+ * lane's width. */
+.ds-board-lane-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sem-space-xs);
+  padding: 0 var(--sem-space-sm) var(--sem-space-sm);
+}
+
+.ds-board-lane-foot > * {
+  width: 100%;
+}
+
+/* What an empty lane says: the body keeps its height and names what the
+ * emptiness means, in the lane's quiet ink. */
+.ds-board-lane-empty {
+  padding: var(--sem-space-md);
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-subtle);
 }
 
 /* ── Drop indicator ──────────────────────────────────────────────────────

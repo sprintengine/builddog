@@ -97,6 +97,18 @@ without hovering.
 without one — in the detail pane, an overflow menu, or the accessible name of
 the control itself.
 
+**A mark inside a one-target surface is the one pointer-only trigger.** A
+board card is one control (`task-card`), so an icon in its footer cannot be a
+focusable trigger of its own without becoming the second control that spec
+forbids. Such a mark shows its tooltip on pointer hover only, and its words
+are carried by the surface that does take focus: the mark has `role="img"`
+and an `aria-label`, and the card's `aria-describedby` reaches it. The rule
+above, that a tooltip is never the only route to a value, is what makes this
+safe, and it is the condition: a mark whose words are not in the surface's
+description does not get the exception. The same holds for a mark that names
+something and is not a control anywhere, such as the agent mark beside a
+name: it is an image with an accessible name, and its tooltip elaborates.
+
 **Rebuilding it in a framework:** the requirement is that the _document_ holds
 one surface at a time, not that one surface object is reused. A component that
 portals its surface on open and tears it down on close satisfies it, and keeps
@@ -118,7 +130,9 @@ instead of the container's.
   and the tooltip says something that label does not — the consequence of the
   action, not a restatement of its name.
 - The trigger must be focusable. A tooltip on a `<div>` nobody can Tab to is
-  unreachable for keyboard and screen-reader users.
+  unreachable for keyboard and screen-reader users. The one exception is a
+  display-only mark whose words a focusable surface already carries (Usage,
+  above).
 - Escape dismisses, matching the overlay rule that Escape closes the topmost
   surface only. The tooltip never takes focus, so nothing has to be restored.
 - The surface is never the only place a value exists. It is an elaboration of

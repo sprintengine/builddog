@@ -38,6 +38,12 @@ import type { PullRequestState } from '../../shared/git/pull-request'
 import { isRecord } from '../../shared/records'
 import type { RequiredChecksReader } from './github-conditional'
 import {
+  checkRunStatus,
+  countCheckRollup,
+  statusContextStatus,
+  type PullRequestCheckCounts,
+} from './pull-request-check-counts'
+import {
   parseJsonDocument,
   parseTimestamp,
   readEndedAt,
@@ -140,6 +146,8 @@ export type PullRequestWatchRead =
       /** Who opened it: the account the agent's own replies come from. */
       author: string | null
       checks: WatchedCheck[]
+      /** The head's runs and statuses, counted one by one as the plain state read counts them. */
+      checkCounts?: PullRequestCheckCounts
       /** The checks the base branch requires, by `workflow\0name`; [] for none; null when that could not be read. */
       requiredChecks: string[] | null
       reviewDecision: 'approved' | 'changes-requested' | 'review-required' | null
@@ -292,6 +300,7 @@ export function parseWatchView(json: Record<string, unknown>, now: number): Pull
     baseRefName: nonEmpty(json.baseRefName),
     author,
     checks: foldCheckRuns(Array.isArray(json.statusCheckRollup) ? json.statusCheckRollup : []),
+    checkCounts: countCheckRollup(json.statusCheckRollup) ?? { passed: 0, failed: 0, pending: 0 },
     requiredChecks: null,
     reviewDecision: readReviewDecision(json.reviewDecision),
     remarks: readRemarks(json, author),
@@ -346,11 +355,8 @@ function foldCheckRuns(rollup: unknown[]): WatchedCheck[] {
   return [...folded.values()].map((entry) => entry.check)
 }
 
-const PASSED_CONCLUSIONS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
-// A finished run that needs someone (`ACTION_REQUIRED`) or never got going
-// (`STARTUP_FAILURE`, `STALE`) is not green, and the agent hears about it.
-const FAILED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE'])
-
+// What counts as passed and failed is `pull-request-check-counts.ts`'s, so the
+// news and the summary an extension reads never disagree about one run.
 function readCheck(raw: Record<string, unknown>): WatchedCheck | null {
   if (raw.__typename === 'StatusContext' || (typeof raw.context === 'string' && raw.name === undefined)) {
     const name = nonEmpty(raw.context)
@@ -359,7 +365,7 @@ function readCheck(raw: Record<string, unknown>): WatchedCheck | null {
     return {
       name,
       workflow: '',
-      status: state === 'SUCCESS' ? 'passed' : state === 'FAILURE' || state === 'ERROR' ? 'failed' : 'pending',
+      status: statusContextStatus(state),
       outcome: state || 'PENDING',
       url: nonEmpty(raw.targetUrl),
     }
@@ -372,13 +378,7 @@ function readCheck(raw: Record<string, unknown>): WatchedCheck | null {
   return {
     name,
     workflow: nonEmpty(raw.workflowName) ?? '',
-    status: !finished
-      ? 'pending'
-      : PASSED_CONCLUSIONS.has(conclusion)
-        ? 'passed'
-        : FAILED_CONCLUSIONS.has(conclusion)
-          ? 'failed'
-          : 'pending',
+    status: checkRunStatus(status, conclusion),
     outcome: finished ? conclusion : status || 'QUEUED',
     url: nonEmpty(raw.detailsUrl),
   }

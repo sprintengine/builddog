@@ -30,3 +30,33 @@ test('every built-in theme has every token, in its own light or dark', () => {
     assert.equal(frame.colorScheme, LIGHT_SURFACE_THEMES.includes(theme.resolved) ? 'light' : 'dark', theme.resolved)
   }
 })
+
+test('a frame rounds and floats by the design system, in light and in dark', () => {
+  // design-system/foundations/tokens.css: `:root` holds the light values and
+  // `[data-mode="dark"]` the dark ones it overrides.
+  const tokens = readFileSync(join(__dirname, '..', '..', 'design-system', 'foundations', 'tokens.css'), 'utf8')
+  const darkAt = tokens.search(/^\[data-mode="dark"\]\s*\{/mu)
+  assert.ok(darkAt > 0, 'tokens.css has no dark block')
+  const valueIn = (css: string, name: string): string | undefined =>
+    new RegExp(`${name}:\\s*([^;]+);`, 'u').exec(css)?.[1]?.trim()
+  const radius = {
+    '--radius-xs': valueIn(tokens, '--sem-radius-chip'),
+    '--radius-sm': valueIn(tokens, '--sem-radius-control'),
+    '--radius-md': valueIn(tokens, '--sem-radius-overlay'),
+    '--radius-lg': valueIn(tokens, '--sem-radius-shell'),
+  }
+  const popover = {
+    light: valueIn(tokens.slice(0, darkAt), '--sem-shadow-popover'),
+    dark: valueIn(tokens.slice(darkAt), '--sem-shadow-popover'),
+  }
+  assert.ok(popover.light && popover.dark && popover.light !== popover.dark, 'one popover shadow per mode')
+  for (const [id, frame] of Object.entries(EXTENSION_FRAME_THEMES)) {
+    for (const [name, value] of Object.entries(radius)) {
+      assert.ok(value, name)
+      assert.equal(frame.tokens[name], value, `${id} ${name}`)
+    }
+    assert.ok(frame.tokens['--shadow-popover'], `${id} --shadow-popover`)
+  }
+  assert.equal(EXTENSION_FRAME_THEMES.light!.tokens['--shadow-popover'], popover.light)
+  assert.equal(EXTENSION_FRAME_THEMES.dark!.tokens['--shadow-popover'], popover.dark)
+})

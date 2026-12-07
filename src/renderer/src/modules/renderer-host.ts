@@ -1071,10 +1071,12 @@ export type RendererHost = {
     cb: (event: WorkspaceFileWatchEvent) => void,
   ): Promise<() => void>
   /**
-   * Focus a workspace tab: a chat by its agent id (its tab added if missing)
-   * or a file tab by workspace-relative path. False when there is no such chat
-   * or the file is not focusable. Throws with a named cause when agent runtime
-   * is unavailable.
+   * Focus a tab in a chat that this window holds, on any machine: a chat by
+   * its agent id (its tab added if missing) or a file tab by workspace-relative
+   * path. The chat comes to the front only once the agent or the file's tab is
+   * known to be there. False, with nothing moved, when this window holds no
+   * such chat or the file has no tab. Throws with a named cause when agent
+   * runtime is unavailable.
    */
   focusTab(input: ModuleFocusTabInput): boolean
   /**

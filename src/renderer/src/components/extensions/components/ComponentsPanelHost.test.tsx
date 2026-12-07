@@ -83,6 +83,83 @@ test('a failed save shows its file:line:column inline, over the last tree', asyn
   host.remove()
 })
 
+test('the element that holds the overlay layer clips it and isolates it, so an overlay stays inside the panel', async () => {
+  const drawn = session()
+  drawn.receive(M.ready, { document: 'one' })
+  drawn.receive(M.render, {
+    document: 'one',
+    revision: 1,
+    tree: { type: 'Text', key: '#0', props: {}, children: ['kept'] },
+  })
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(
+      <ComponentsPanelHost
+        session={drawn}
+        extensionName="Todos"
+        openLink={() => undefined}
+        readImage={async () => null}
+        locale="en"
+      />,
+    )
+  })
+  const layer = host.querySelector('[data-components-overlay]')
+  const holder = layer?.parentElement
+  assert.ok(holder?.hasAttribute('data-overlay-scope'))
+  assert.ok(holder?.classList.contains('relative'))
+  assert.ok(holder?.classList.contains('isolate'))
+  assert.ok(holder?.classList.contains('overflow-hidden'))
+  // The panel's content is what its overlays cover, beside the layer and never around it.
+  const content = host.querySelector('[data-components-scroll]')
+  assert.ok(content?.hasAttribute('data-overlay-covered'))
+  assert.equal(content?.parentElement, holder)
+  assert.equal(content?.contains(layer ?? null), false)
+  await act(async () => root.unmount())
+  host.remove()
+})
+
+test('a first tree that already holds an open dialog draws it in the panel and takes no focus from elsewhere', async () => {
+  const drawn = session()
+  drawn.receive(M.ready, { document: 'one' })
+  drawn.receive(M.render, {
+    document: 'one',
+    revision: 1,
+    tree: {
+      type: 'Dialog',
+      key: '#0',
+      props: { title: 'Delete this task?', open: true, onClose: { $callback: 'close' }, $edit: 0 },
+      children: [{ type: 'Text', key: '#0', props: {}, children: ['The branch is deleted too.'] }],
+    },
+  })
+  const elsewhere = document.createElement('button')
+  document.body.append(elsewhere)
+  elsewhere.focus()
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(
+      <ComponentsPanelHost
+        session={drawn}
+        extensionName="Todos"
+        openLink={() => undefined}
+        readImage={async () => null}
+        locale="en"
+      />,
+    )
+  })
+  await act(async () => new Promise((done) => requestAnimationFrame(() => done(undefined))))
+  const dialog = document.querySelector('[role="dialog"]')
+  assert.ok(dialog?.closest('[data-components-overlay]'), 'the dialog is drawn in the panel’s overlay layer')
+  assert.equal(document.querySelector('[aria-modal]'), null)
+  assert.equal(document.activeElement, elsewhere)
+  await act(async () => root.unmount())
+  host.remove()
+  elsewhere.remove()
+})
+
 test('an error before the first tree is shown at once, not a wait', async () => {
   const drawn = session(false)
   drawn.receive(M.ready, { document: 'one' })

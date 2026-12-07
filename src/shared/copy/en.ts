@@ -714,6 +714,29 @@ export const en = {
       componentsTree: {
         loading: 'Loading',
       },
+      // src/renderer/src/components/extensions/components/componentsBoard.tsx
+      componentsBoard: {
+        moveHint: (mac: boolean) =>
+          mac
+            ? 'Option and an arrow key move this card: up and down in its lane, left and right to the next lane.'
+            : 'Alt and an arrow key move this card: up and down in its lane, left and right to the next lane.',
+        moved: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} moved to ${lane}, ${position} of ${total}`,
+        isAt: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} is in ${lane}, ${position} of ${total}`,
+        agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
+        outsideBoard: 'A Lane is drawn outside its Board.',
+      },
+      // src/renderer/src/components/extensions/components/componentsAgentPicker.tsx
+      componentsAgentPicker: {
+        noneHere: 'No agent can run here',
+      },
+      // src/renderer/src/components/extensions/components/componentsDateTime.tsx
+      componentsDateTime: {
+        day: (label: unknown) => `${label}, day`,
+        time: (label: unknown) => `${label}, time`,
+        clear: (label: unknown) => `Clear ${label}`,
+      },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {
         hitAnError: (name: unknown) => `${name} hit an error`,
@@ -837,6 +860,12 @@ export const en = {
     },
   },
   modules: {
+    // src/shared/modules/permissions.ts: a permission's short title, for one this file does not hold inline.
+    permissions: {
+      seesPullRequests: 'Sees pull requests',
+      seesPullRequestsWhy: 'Any pull request you can see',
+      seesLimits: 'Sees your plans’ limits',
+    },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
       openingNeedsAPress: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',
@@ -5263,6 +5292,22 @@ export const en = {
         'Only a plain http server on localhost, 127.0.0.1 or ::1 can be shared on the tailnet, and this one is not.',
       noLink: 'Tailscale published the server but did not say where.',
     },
+    // src/server/pull-requests/pull-request-record.ts and src/main/module-host/module-pull-requests.ts:
+    // why an extension's read or watch of a pull request was refused.
+    pullRequests: {
+      notAPullRequest: 'That is not a pull request URL this app can read.',
+      notGitHub: 'BuildDog reads pull requests on GitHub only, so it cannot read one on another forge.',
+      unreadable:
+        'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.',
+      urlRequired: 'Name the pull request by its web URL.',
+      listenerRequired: 'A watch needs a listener.',
+      tooManyHolds: (most: number) =>
+        `This extension already watches ${most} pull requests, the most one extension may watch at once. Stop a watch before starting another.`,
+      readBudgetSpent:
+        'This extension has asked GitHub for many pull requests in the last few minutes. Try again later, or watch the pull request instead.',
+      recordFull:
+        'BuildDog is already following as many pull requests for extensions as it can. Stop a watch before reading another.',
+    },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
     agentSync: {
       syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',
@@ -5400,6 +5445,14 @@ export const en = {
     // src/renderer/src/components/ui/BoardLane.tsx
     boardLane: {
       lane: (label: unknown) => `${label} lane`,
+    },
+    // src/renderer/src/components/ui/StackedProgress.tsx
+    stackedProgress: {
+      done: (count: number) => `${count} done`,
+      review: (count: number) => `${count} in review`,
+      progress: (count: number) => `${count} in progress`,
+      remaining: (count: number) => `${count} remaining`,
+      nothing: 'Nothing yet',
     },
     // src/renderer/src/components/ui/CardScroller.tsx
     cardScroller: {

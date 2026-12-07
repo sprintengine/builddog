@@ -123,7 +123,88 @@
   every save, and `shot` draws the tree with Studio's own renderer.
 - A new template, `components` (a checklist kept per workspace, with its tests
   and check scenarios), the `components` guide topic, and a sample folder,
-  `examples/components-sample/` (a counter, a form, and a table with a tree).
+  `examples/components-sample/` (a counter, a form, a table with a tree, and
+  a task board).
+
+### Boards in the components catalogue (catalogue 5)
+
+- `Board`, `Lane`, `LaneFoot` and `BoardCard` draw a task board with
+  BuildDog's own lanes and cards. A `Board` needs a `label`, because it is a
+  named region and its keyboard moves say where a card went. A `Lane` has an
+  `id`, a `title`, and optionally a `count`, an `icon`, `emptyText` and
+  `acceptsDrop`. A `LaneFoot` holds one control under the lane's cards. A
+  `BoardCard` has an `id`, a `title`, and optionally a `description`,
+  `selected`, `draggable` and `onPress`, and its children are its footer.
+- A card with `draggable` moves by drag, or by Option and an arrow key (Alt
+  off macOS), and the board's `onMove` hears one
+  `{ cardId, fromLaneId, toLaneId, index }` for each move. A drag sends it on
+  the drop, and each key press sends its own move at once. A held key moves
+  the card once, not again for each repeat. A press on a card grants no
+  gesture.
+- Lane ids, and card ids across a board's lanes, must be unique. A board
+  whose ids repeat is drawn as a placeholder, with a warning.
+- BuildDog draws a moved card where the person put it until a render of the
+  panel's has handled the move. The runtime numbers each move and reports the
+  newest one handled on the Board, so the window never guesses from where a
+  card is drawn. A handler should apply each move to fresh state with
+  `update`, and find the card by its id in whichever lane holds it.
+- `AgentIcon` draws a coding agent's mark, with the model in its tooltip.
+  `Icon` draws a named glyph, with an optional `label` and `tone`.
+  `StackedProgress` draws one bar of `done`, `inReview`, `inProgress` and
+  `remaining` work. `Text` and `Heading` may hold `Icon` and `AgentIcon`.
+- New icon names: `mockup`, `pull-request`, `pull-request-merged`,
+  `pull-request-closed`, and the lifecycle glyphs from `lifecycle-todo` to
+  `lifecycle-archived`.
+- The testing kit's `move(card, { toLaneId?, index })` moves a card as the
+  person would, and refuses what BuildDog would refuse. A move to where the
+  card already is sends nothing, and a card has the role `button` only when
+  it has an `onPress`.
+
+### Menus, dialogs, drawers, moments and the agent picker (catalogue 6)
+
+`ui.catalog` is now 6.
+
+- `AgentPicker` is BuildDog's own agent and model picker, the one that the
+  composer opens. A panel gives it `cli`, `model` and an optional `effort`,
+  and hears `onChange({ cli, model?, effort? })`. It lists the chat runtimes
+  that the panel's machine can start a chat on, and needs no permission: the
+  window draws the list, and the panel hears only the choice that the person
+  makes. Stars and recent models stay in BuildDog. A choice of another
+  runtime carries no effort from the old one. A picker with no `onChange` is
+  disabled.
+- `Menu` and `MenuItem` draw BuildDog's menu. A Menu opens from the one
+  `Button` or `IconButton` that it holds, whose own `onPress` is dropped with
+  a warning. A Menu with no button is the context menu of the `BoardCard` or
+  `ListItem` that holds it directly, opened by a right-click, Shift+F10 or the
+  context menu key, and the card stays one control. A `MenuItem` has a
+  `label`, and optionally an `icon`, `tone: 'danger'`, `disabled` and
+  `onSelect`. A press on an item grants a gesture when it has stood still.
+- `Dialog` draws BuildDog's modal over the panel, bounded by it. It has a
+  `title`, body children, and up to two actions (`confirmLabel` with
+  `onConfirm` and `confirmTone`, and `cancelLabel`). It is controlled by
+  `open` and `onClose`, through the edit protocol, so a close that a render
+  has not handled leaves it closed. Confirming does not close it. A panel
+  cannot make a dialog that the person cannot leave: the close button and
+  Escape are always there, and with no `onClose` BuildDog hides the dialog
+  until a render of the panel's changes `open`.
+- `Drawer` draws BuildDog's drawer over the panel, bounded by it. Its title
+  wraps, its children scroll, and `onClose` is required, because Escape, the
+  scrim and the close button always close it. It is controlled like a Dialog.
+- `DateTimeInput` takes a moment with the schedule editor's day and time
+  fields. The value is an instant in milliseconds since 1970 UTC, or null,
+  shown in the zone of the person's machine, and the fields set a day and a
+  minute. The day is sent on Enter or blur, never per keystroke, and a clear
+  button sends null. A moment outside `min` and `max` is brought to the nearer
+  end when it is sent, with the bounds rounded inward to the whole minute.
+- The tree check refuses a Menu with two buttons, a Menu with no button
+  anywhere but directly in a card or a row, a card with two context menus,
+  and a Dialog or Drawer inside a pressable row or a card.
+- The testing kit gains `pick(picker, choice)` and a `chatRuntimes` option,
+  `choose(menu, item)`, `dismiss(overlay)`, `confirm(dialog)` and
+  `setDateTime(input, at)`. Each refuses what BuildDog's window would refuse.
+  A closed menu's items and a closed overlay's body are not drawn, so `find`
+  does not reach them.
+- The components sample has a fifth panel, a planner, that uses all of them.
 
 ### The extension catalogue
 
@@ -395,6 +476,96 @@ main })` take the parsed extension.json; the install key defaults to
 - `createFakeMainHost` serves both: `fake.events.fire(event, payload)` and
   `fake.services.terminals` (`setShownWorkspaces` narrows where `send` types); `createFakeFrameStudio`'s `studioEvent(event,
   payload)` reaches `studio.on` once its subscription was admitted.
+
+### Pull requests
+
+- `getPullRequestService(studio)` reads GitHub pull requests as BuildDog
+  reads them, with the permission `pull-requests:read`. The approval flags
+  that permission for a second look, because it reads any pull request that
+  the person's GitHub sign-in can see, private repositories included. `get({ url })`
+  answers a `ModulePullRequest`: its number, title, state (`open`, `merged`
+  or `closed`), whether it is a draft, its checks counted as passed, failed
+  and pending, when it merged, and when BuildDog last read it. BuildDog reads
+  it now only when it never has, or when it is open, on no watch and more
+  than a minute old. Otherwise the answer is what BuildDog's own schedule
+  last read.
+- `watch({ url }, listener)` holds the pull request on BuildDog's own
+  schedule, which reads it every two minutes while a window is in front and
+  every ten minutes otherwise, however old it is, until it merges or closes.
+  The listener hears its first reading and every reading that moves. The
+  call answers the function that stops the watch. A pull request that no
+  chat opened is held for as long as the extension holds it and is never
+  written to BuildDog's table. The watch lasts as long as the listener, so an
+  on-demand worker that stops after its idle minutes stops its watches too.
+  An extension that must hear merges sets `background: true` and watches its
+  pull requests again each time its worker starts.
+- BuildDog keeps limits for each extension: 50 different pull requests held
+  at once (100 watches in all), and 30 reads of GitHub in ten minutes, with at
+  most five waiting. A `get` that has to ask GitHub pays for one read, and so
+  does a watch of a pull request that BuildDog has not read yet. Past them,
+  the new error code `limit_reached` answers, and `watch` throws it before
+  answering. A pull request that could not be read is not asked for again for
+  ten minutes.
+- `host.supports('pull-requests')`. The types are `ModulePullRequestService`,
+  `ModulePullRequest`, `ModulePullRequestState`, `ModulePullRequestChecks`,
+  `ModulePullRequestResult` and `ModulePullRequestErrorCode`.
+- `createFakeMainHost` serves it as `fake.services.pullRequests`: `set(input)`
+  puts a pull request in the world or moves it. `setUnreadable(url)` makes reads of it
+  fail as they do where `gh` cannot read it, and `watched()` lists what the
+  extension holds.
+
+### Usage limits
+
+- `getUsageLimitsService(studio)` reads the usage limits of the person's
+  Claude Code and Codex plans, as the CLIs on the machine report them to
+  BuildDog. `get()` answers one snapshot for each CLI. A snapshot names the
+  runtime id that `create` takes (`claude-code`, `codex`), says whether every
+  chat on it is held back now (`limited`) and until when (`resetsAt`), and
+  lists the plan's windows. A window that meters one model has
+  `scope: 'model'`, and `model` names the family that it meters where the CLI
+  says which. `onChanged(cb)` hands you the new limits when a reading changes
+  them. It needs the new permission `limits:read`, which the approval words
+  as "See your plans’ limits and when they reset". Check
+  `supports('usage-limits')`. BuildDog reads no limits for other CLIs, or for
+  a CLI that runs on an API key.
+- `usageLimitFor(limits, { cli, model })` answers whether a chat on that CLI
+  and model would be held back now, and until when.
+- A chat that a usage limit stopped carries `usageLimit` in its summary
+  (`cli`, `limit`, `resetsAt`, `hitAt`, `resumeAt`, `failure`) until the limit
+  resets or BuildDog's resume goes out, and `watch` moves when it changes.
+  Only an extension approved for `limits:read` reads it.
+  `resumeAt` is set only when the person asked BuildDog to resume the chat.
+- `@builddog/extension-sdk/testing`: `services.usageLimits` sets a CLI's
+  limit and its reset time (`limit`, `set`, `clear`), and
+  `services.conversations.setUsageLimit` sets a chat's `usageLimit`.
+
+### Opening a chat
+
+- Breaking: `ModuleOpenChatInput` and `ModuleOpenChatResult` are gone.
+  `RendererHost.openChat` left the SDK with the move to frames, and nothing
+  could use the two types since.
+- A surface opens a chat with
+  `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`. It
+  now brings the chat to the front before it selects the tab, so a door or a
+  modal surface no longer hides the result. It reaches any chat that the
+  window holds, not only the extension's own, and that includes a chat on
+  another paired machine.
+- `tabs.focus` answers `{ focused: false }` and moves nothing when the window
+  does not hold the chat (another window's chat among them), when the chat
+  has no such agent, or when a file has no tab. The window comes forward only
+  once the chat or the tab is known to be there.
+- `tabs.focus` answers `{ focused: false }` from a surface that the person
+  cannot see: a panel in a tab that is not selected, a panel in a chat that
+  is not in front, a door that is not open, or a minimized window.
+
+### Corners and the popover shadow
+
+- A frame's theme now carries `--radius-xs` (4px, a chip or a badge),
+  `--radius-sm` (6px, a control), `--radius-md` (8px, a menu or a tooltip),
+  `--radius-lg` (12px, a card or a panel) and `--shadow-popover`, which
+  follows light and dark. An older BuildDog does not set them, so give each
+  one a fallback, such as `var(--radius-sm, 6px)`. A worker can ask
+  `supports('shape-tokens')`.
 
 ### Agent hooks
 

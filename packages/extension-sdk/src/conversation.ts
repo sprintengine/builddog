@@ -164,6 +164,35 @@ export type ModuleConversationSummary = ModuleConversationRef & {
    */
   scheduledAgentId?: string
   scheduledAgentTag?: string
+  /**
+   * Set while a usage limit has stopped the chat's turn and the limit has not
+   * reset yet, or while BuildDog's resume after it is scheduled or failed.
+   * Absent on every other chat, and on every chat of an extension that was
+   * not approved for `limits:read`. Check `host.supports('usage-limits')`.
+   */
+  usageLimit?: ModuleConversationUsageLimit
+}
+
+/**
+ * A chat that a usage limit stopped, as BuildDog's own notice in the chat says
+ * it. BuildDog sends the chat one short turn to carry on a minute or so after
+ * the reset (`resumeAt`) when the person turned on resuming every chat a limit
+ * stops, or pressed Resume at reset on this one. A message sent to the chat in
+ * the meantime, yours included, takes the resume's place.
+ */
+export type ModuleConversationUsageLimit = {
+  /** The runtime id whose plan ran out: `claude-code` or `codex`. */
+  cli: string
+  /** Which of the plan's limits ran out; null when the CLI did not say. */
+  limit: 'session' | 'weekly' | null
+  /** When the limit lifts (epoch ms), or null when nothing said. */
+  resetsAt: number | null
+  /** When the turn was stopped (epoch ms). */
+  hitAt: number
+  /** When BuildDog sends the resume (epoch ms), or null while none is scheduled. */
+  resumeAt: number | null
+  /** The resume went out and the chat refused it, in the chat's words. Nothing more is sent. */
+  failure?: string
 }
 
 /**
@@ -513,61 +542,10 @@ export function getConversationService(host: MainHost): ModuleConversationServic
   }
 }
 
-// ── Opening a chat from the renderer ─────────────────────────────────────────
-
-export type ModuleOpenChatInput = {
-  workspaceId: string
-  prompt?: string
-  skills?: string[]
-  /** Agent runtime id from `listChatRuntimes()`; absent takes the user's last-selected one. */
-  cli?: string
-  model?: string
-  /**
-   * Send the prompt as the chat's first turn. Default false: the prompt lands
-   * in the composer as a draft the user reads and sends themselves.
-   *
-   * A draft needs `chat:draft` or `conversation:own`; `send: true` needs
-   * `conversation:own`, since it puts words in the agent's ear the person
-   * has not read.
-   */
-  send?: boolean
-  /**
-   * The chat's title in its tab and the sidebar ("Fix CI on acme/app#12"), up
-   * to 120 characters; absent, a name from the shared pool. Check
-   * `host.supports('chat.open-options')`.
-   */
-  name?: string
-  /**
-   * Your own key for this chat (up to 200 characters), so asking again focuses
-   * it instead of opening a second: when this module already opened a chat in
-   * the workspace with the same key and it is still there, that chat comes to
-   * the front and the answer says `existing: true`. Nothing else in the input
-   * is applied to it: its draft stays the person's and nothing is sent. Check
-   * `host.supports('chat.open-options')`.
-   */
-  dedupeKey?: string
-}
-
-export type ModuleOpenChatResult =
-  /** `existing`: the chat `dedupeKey` named, focused rather than opened. */
-  | { ok: true; agentId: string; existing?: true }
-  | {
-      ok: false
-      code:
-        | 'not_permitted'
-        | 'approval_required'
-        | 'unknown_workspace'
-        | 'workspace_folder_missing'
-        | 'cli_not_conversational'
-        | 'unavailable'
-        | 'invalid_input'
-      message: string
-    }
-
 /** One agent runtime a chat can run on, as a picker row. */
 export type ModuleChatRuntimeOption = {
   /**
-   * The chat runtime id: what `openChat`'s and `create`'s `cli`, a scheduled
+   * The chat runtime id: what `create`'s `cli`, a scheduled
    * agent's `cli` and a companion's `engine.cli` take (`claude-code`, `codex`,
    * `cursor`, `opencode`, `grok`, `kimi-code`).
    */

@@ -179,7 +179,7 @@ panel.
 | `host.call(method, params, { signal?, timeoutMs? })`, `host.has(method)` | Any frame host method (the `api-renderer` topic): `workspace.list`, `files.read`, `chat.draft`, `toast`, … typed as a frame's `studio.host.call` is. A refusal rejects with its `code` |
 | `api.version` | The version of this module's shape (now 1), as a frame's `studio.api.version` |
 | `env.locale`, `env.theme`, `env.client` | BuildDog's language; `{ colorScheme }` (reading it while rendering draws again when the person switches light and dark); `'desktop'` (a local or paired desktop window) or `'web'` |
-| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 4), and whether it draws a component or takes a prop on it |
+| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 6), and whether it draws a component or takes a prop on it |
 | `storage.get(key)`, `.set(key, value)`, `.delete(key)`, `.keys({ prefix })` | The extension's storage, each taking `{ workspaceId }` for a workspace's (`storage:own`) |
 | `settings.get(key?)`, `settings.set(key, value)`, `settings.onDidChange(handler)` | Its Settings values (`settings:own`). `onDidChange` hears them change, in BuildDog's Settings or by any other writer, and is handed the values as they are now; whoever opened the panel must be able to read them |
 | `secrets.has(key)`, `secrets.set(key, value, { allowedOrigins })`, `secrets.delete(key)` | Its secrets (`secrets:own`). The value goes in and never comes back to a panel: only whether one is set does. The worker sends it, with `fetchWithSecret`, to the origins given |
@@ -269,15 +269,21 @@ test('an item typed and added is kept for the workspace', async () => {
 `files`, `backlogItems`, `invoker`, `main` for a worker from
 `createFakeMainHost`), or `studio` (one made beforehand), and `panelId`
 (default `panel`), `workspaceId` (null for none), `theme`, `locale`, `client`,
-`visible` and `persisted` (`{ plugin, workspace }`: values an earlier run
+`visible`, `persisted` (`{ plugin, workspace }`: values an earlier run
 stored; `stored(value, version)` stores one as an older version did, to test
-`migrate`). It resolves once the panel has drawn. One panel runs at a time.
+`migrate`), and `chatRuntimes` (what an `AgentPicker` lists, by default Claude
+Code and Codex, both installed). It resolves once the panel has drawn. One panel runs at a time.
 
 | On the view | What it does |
 | --- | --- |
 | `find(query)`, `findAll(query)` | Elements as drawn, by `{ type, role, text, label, testId }`: `text` and `label` exact or a RegExp, `label` a control's label or a card's, list item's or collapsible's title, `testId` the element's `key` |
-| `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link or ListItem; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
+| `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link, ListItem or BoardCard; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
+| `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
+| `dismiss(overlay)`, `confirm(dialog)` | An open Dialog or Drawer closed as the person closes it (Escape, its close or cancel button, the scrim), or a Dialog's confirm button pressed (see Dialogs and Drawers) |
+| `setDateTime(input, at)` | A DateTimeInput set to a moment on a whole minute, or null, as its day and time fields set it (see Moments) |
+| `choose(menu, item)` | A Menu's item, by its label: the target is the Menu, its button, or the BoardCard or ListItem whose context menu it is (see Menus) |
+| `pick(picker, { cli, model?, effort? })` | An AgentPicker, chosen as the person chooses in BuildDog's picker (see Choosing an agent) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
 | `valueOf(target)`, `rowsOf(table)`, `expandedOf(tree)`, `tree()` | What BuildDog shows: a control's value by the edit protocol, a Table's rows in the order drawn, a Tree's open items, the whole tree with handlers as `'[handler]'` |
 | `errors`, `warnings`, `refusals` | What the panel threw and the renders BuildDog would refuse; the props and components it would drop; every call it refused, even one the panel caught |
@@ -288,8 +294,8 @@ stored; `stored(value, version)` stores one as an older version did, to test
 
 A `results` entry may be a function of the params that throws
 `hostError(code)` (from the same module), to see the panel handle a refusal.
-Every press grants a gesture: the 500 ms stationary rule is BuildDog's window's,
-and the test kit does not apply it.
+Every press grants a gesture but a press on a BoardCard: the 500 ms stationary
+rule is BuildDog's window's, and the test kit does not apply it.
 
 ## Check scenarios
 
@@ -338,8 +344,8 @@ reaches the live panel or its worker.
 ## Inputs: BuildDog owns what is typed
 
 A value control (`Input`, `Textarea`, `Switch`, `Checkbox`, `Select`,
-`RadioGroup`, `Slider`, `Tabs`, `Collapsible`, a Table's selection, a Tree's
-selected item) is either:
+`RadioGroup`, `Slider`, `Tabs`, `Collapsible`, `DateTimeInput`, a Table's
+selection, a Tree's selected item) is either:
 
 - **controlled**: `value` (or `checked`, `open`, `selected`) and its change
   handler. The panel holds the value in an atom and sets it in the handler.
@@ -379,17 +385,21 @@ pixels from 0 to 4096 or a whole percent (`'50%'`), `RelativeTimeFormat`
 `settings`, `check`, `close`, `info`, `warning`, `error`, `open-external`,
 `copy`, `download`, `play`, `stop`, `more`, `filter`, `branch`, `file`,
 `folder`, `terminal`, `agent`, `link`, `rocket`, `database`, `extension`,
-`chat`, `schedule`, `spark`, `lock`, `notes`; `search`, `close`, `info`,
-`download`, `filter`, `link`, `rocket` and `database` have no glyph in the app
-yet and draw the neutral extension mark, as any other name does (with a
-warning).
+`chat`, `schedule`, `spark`, `lock`, `notes`, and from catalogue 5 `mockup`
+(a design preview), `pull-request`, `pull-request-merged`,
+`pull-request-closed`, and the lifecycle glyphs `lifecycle-todo`,
+`lifecycle-idea`, `lifecycle-ready`, `lifecycle-in-progress`,
+`lifecycle-needs-input`, `lifecycle-blocked`, `lifecycle-paused`,
+`lifecycle-done`, `lifecycle-failed` and `lifecycle-archived`. The pull request
+and lifecycle glyphs draw in their state's colour unless a `tone` says
+otherwise. Any other name draws the neutral extension mark, with a warning.
 
 | Component | Catalogue | Holds | Props |
 | --- | --- | --- | --- |
 | `Stack` | 1 | any component | `gap?: Gap` · `align?: Align` |
 | `Row` | 1 | any component | `gap?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` |
-| `Text` | 1 | text, Text, Link, Code, Badge, RelativeTime | `tone?: Tone` · `muted?: boolean` · `size?: Size` · `weight?: 'regular' \| 'medium' \| 'semibold'` · `truncate?: boolean` |
-| `Heading` | 1 | text, Text, Link, Code, Badge, RelativeTime | `level?: 1 \| 2 \| 3` |
+| `Text` | 1 | text, Text, Link, Code, Badge, RelativeTime, Icon, AgentIcon | `tone?: Tone` · `muted?: boolean` · `size?: Size` · `weight?: 'regular' \| 'medium' \| 'semibold'` · `truncate?: boolean` |
+| `Heading` | 1 | text, Text, Link, Code, Badge, RelativeTime, Icon, AgentIcon | `level?: 1 \| 2 \| 3` |
 | `Button` | 1 | text | `variant?: Variant` · `tone?: Tone` · `size?: Size` · `icon?: IconName` · `tooltip?: string` · `disabled?: boolean` · `onPress?: () => void \| Promise<void>` |
 | `IconButton` | 1 | nothing | `icon: IconName` · `label: string` · `tooltip?: string` · `variant?: Variant` · `tone?: Tone` · `size?: Size` · `disabled?: boolean` · `onPress?: () => void \| Promise<void>` |
 | `Badge` | 1 | text | `tone?: Tone` |
@@ -425,6 +435,19 @@ warning).
 | `Skeleton` | 2 | nothing | `shape?: 'text' \| 'block' \| 'circle'` · `lines?: number` · `label?: string` |
 | `RelativeTime` | 3 | nothing | `at: number` · `format?: RelativeTimeFormat` · `tone?: Tone` · `muted?: boolean` |
 | `Box` | 4 | any component | `direction?: 'row' \| 'column'` · `gap?: Gap` · `padding?: Gap` · `paddingX?: Gap` · `paddingY?: Gap` · `margin?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` · `grow?: boolean` · `shrink?: boolean` · `width?: BoxLength` · `height?: BoxLength` · `minWidth?: BoxLength` · `minHeight?: BoxLength` · `maxWidth?: BoxLength` · `maxHeight?: BoxLength` · `columns?: number` · `scroll?: 'x' \| 'y' \| 'both'` · `border?: boolean \| Tone` · `radius?: 'none' \| 'sm' \| 'md' \| 'lg' \| 'full'` · `background?: 'none' \| 'muted' \| 'card' \| Tone` |
+| `Board` | 5 | Lane only | `label: string` · `onMove?: (move: BoardMove) => void` |
+| `Lane` | 5 | BoardCard and LaneFoot only | `id: string` · `title: string` · `count?: number` · `icon?: IconName` · `emptyText?: string` · `acceptsDrop?: boolean` |
+| `LaneFoot` | 5 | any component | none |
+| `BoardCard` | 5 | text, Text, Code, Badge, RelativeTime, Icon, AgentIcon, and from catalogue 6 one Menu | `id: string` · `title: string` · `description?: string` · `selected?: boolean` · `draggable?: boolean` · `onPress?: () => void \| Promise<void>` |
+| `AgentIcon` | 5 | nothing | `cli: string` · `model?: string` |
+| `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
+| `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
+| `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
+| `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose?: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
+| `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
+| `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: (at: number \| null) => void` |
+| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
+| `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -447,7 +470,382 @@ More of the shapes, as BuildDog checks them:
   most 8 MiB.
 - A `ListItem` with `onPress` is one press target: it cannot hold another
   control.
-- `Tabs` holds only `Tab`, and `List` only `ListItem`; each lives only there.
+- `Tabs` holds only `Tab`, `List` only `ListItem`, and `Menu` only
+  `MenuItem` and its one button; each item lives only there.
+  So do a board's parts: `Board` holds only `Lane`, a `Lane` holds only
+  `BoardCard` and `LaneFoot`, and each lives only there.
+
+## Boards
+
+A `Board` draws its lanes side by side, as BuildDog's own boards do. When the
+lanes do not fit, the board's row scrolls rather than squeezing a lane below a
+card's width. Each `Lane` has an `id` and a `title`. Its count is the number of
+cards that it holds unless `count` says otherwise, and `emptyText` is what an
+empty lane says. A lane's `icon` sits before its title, and the lifecycle
+glyphs are there for a lane that is a stage of work. A `LaneFoot` is drawn
+under the lane's cards, outside their scroll, for one control such as a field
+that adds a card.
+
+```tsx
+import {
+  atom,
+  read,
+  set,
+  update,
+  Board,
+  Lane,
+  LaneFoot,
+  BoardCard,
+  AgentIcon,
+  Icon,
+  Text,
+  Input,
+} from '@builddog/extension-sdk/components'
+
+type Task = { id: string; title: string }
+
+// Each task has an id of its own; its title is only for show.
+const tasks = atom('tasks', { 't1': { id: 't1', title: 'Write the tests' } } as Record<string, Task>, {
+  persist: 'workspace',
+})
+// Each lane holds its tasks' ids, in order.
+const lanes = atom('lanes', { todo: ['t1'], doing: [], done: [] } as Record<string, string[]>, {
+  persist: 'workspace',
+})
+const draft = atom('draft', '')
+
+function add(title: string) {
+  const id = `t${Object.keys(read(tasks)).length + 1}`
+  update(tasks, (old) => ({ ...old, [id]: { id, title } }))
+  update(lanes, (old) => ({ ...old, todo: [...old.todo, id] }))
+  set(draft, '')
+}
+
+export default function Panel() {
+  const now = read(lanes)
+  const all = read(tasks)
+  return (
+    <Board
+      label="Tasks"
+      onMove={({ cardId, toLaneId, index }) =>
+        // Fresh state, and the card found by its id in whichever lane holds it.
+        update(lanes, (old) => {
+          const next = Object.fromEntries(
+            Object.entries(old).map(([id, cards]) => [id, cards.filter((each) => each !== cardId)]),
+          )
+          next[toLaneId] = [...next[toLaneId].slice(0, index), cardId, ...next[toLaneId].slice(index)]
+          return next
+        })
+      }
+    >
+      <Lane id="todo" title="To do" icon="lifecycle-todo" emptyText="Nothing to start">
+        {now.todo.map((id) => (
+          <BoardCard key={id} id={id} title={all[id].title} draggable>
+            <AgentIcon cli="claude-code" model="opus" />
+            <Text>opus</Text>
+            <Icon name="pull-request" label="Pull request open" />
+          </BoardCard>
+        ))}
+        <LaneFoot>
+          <Input
+            label="New task"
+            labelHidden
+            placeholder="Add a task"
+            value={read(draft)}
+            onChange={(text) => set(draft, text)}
+            onSubmit={add}
+          />
+        </LaneFoot>
+      </Lane>
+      {/* "doing" and "done" are drawn the same way. */}
+    </Board>
+  )
+}
+```
+
+A card is one press target. Its `title` clamps to two lines and its
+`description` to two more. Its children are its footer, a single line that
+never wraps: the first `Text`, or the first run of text, takes the room that
+the marks leave and truncates, so whatever follows it sits at the end of the
+line. A footer holds text, `Text`, `Code`, `Badge`, `RelativeTime`, `Icon` and
+`AgentIcon`, and never a control, because the card is the control.
+
+An `Icon` or `AgentIcon` in a card is never a control or a tab stop of its
+own. Its tooltip shows when a pointer rests on it, and its words (an `Icon`'s
+`label`, or an `AgentIcon`'s agent and model) reach a screen reader as part of
+the card's description. An `Icon` with no `label` is decoration. `AgentIcon`'s
+`cli` is the runtime's id, such as `claude-code`, `codex` or `opencode`, and
+an id that BuildDog has no mark for draws the terminal mark.
+
+A card with `draggable` moves. The person drags it to another lane, or to
+another place in its own lane, and a line shows where it will land. A lane
+with `acceptsDrop={false}` refuses cards, and it dims while a card is in
+flight. From the keyboard, Option and an arrow key (Alt off macOS) move the
+focused card one step: up and down within its lane, and left and right to the
+next lane that accepts it. A key that is held down moves the card once, not
+again for each repeat. Focus stays on the card, and the move is announced.
+
+Either way, the panel hears one `onMove({ cardId, fromLaneId, toLaneId, index
+})`, where `index` is the card's place in the lane it lands in, counted
+without the card. A drag sends it on the drop, and each key press sends its
+own move at once, so a board stays far inside the message budget. Moves reach
+the panel in the order that the person made them, so a move that takes a card
+back is sent too, even before the panel has drawn the move that it undoes.
+BuildDog draws each card where it was moved until a render of the panel's has
+handled the move, or for 1.5 seconds if the panel does not render again, so the
+panel should apply the move to its state in the handler. If the panel puts the card somewhere else, the card goes there and
+its place is announced. A board with no `onMove` does not move its cards.
+
+Two rules keep a board's state whole. Apply each move to fresh state, with
+`update(lanes, (old) => …)`, never to the lanes that the last render read:
+two moves can reach the handler before the panel renders again. And find the
+card by its id in whichever lane holds it, rather than trusting `fromLaneId`,
+which says where the person saw the card. A handler that breaks either rule
+can put one card in two lanes, and a board whose ids repeat is drawn as a
+placeholder.
+A press on a card does not grant a gesture, because a press that lands at the
+end of a drag is not one.
+
+Lane ids must be unique on the board, and card ids must be unique across all
+of its lanes, because a move names a card and two lanes by id. A board whose
+ids repeat is drawn as a placeholder, with a warning. An id is up to 128
+letters, digits or `_ . : @ / # -`, so give each card an id of its own and keep
+its title for show.
+
+The testing kit moves a card as the person would: `await view.move({ label:
+'Write the tests' }, { toLaneId: 'doing', index: 0 })`. It refuses what
+BuildDog would refuse: a card without `draggable`, a lane that refuses drops,
+an index out of range, or a board with no `onMove`. A move to where the card
+already is sends nothing, as in BuildDog. A card has the role `button` only
+when it has an `onPress`.
+
+`StackedProgress` is the board's progress: the share of work that is `done`,
+`inReview`, `inProgress` and `remaining`, in one bar. Its `label` names it, and
+a screen reader hears the counts.
+
+## Menus
+
+A `Menu` is BuildDog's own menu. It opens from the one `Button` or
+`IconButton` that it holds, and it lists its `MenuItem`s under it.
+
+```tsx
+<Menu label="Actions for this task">
+  <IconButton icon="more" label="More" />
+  <MenuItem label="Rename" icon="edit" onSelect={rename} />
+  <MenuItem label="Delete" icon="delete" tone="danger" onSelect={remove} />
+</Menu>
+```
+
+The button opens the menu, so its own `onPress` is never called and is dropped
+with a warning. The button is drawn as it would be anywhere else. It is
+disabled when the menu holds no items. An item with `tone="danger"` is drawn in
+the destructive ink. A disabled item is shown and skipped by the keyboard, and
+an item with no `onSelect` is disabled too. Choosing an item closes the menu and
+gives focus back to the button. A press on an item grants a gesture when the
+item has stood still, as a press on a button does, and an item is drawn only
+while its menu is open, so it stands still from the moment that the menu opens.
+
+A `Menu` with no button is a context menu. It must be a direct child of a
+`BoardCard` or a `ListItem`, and each holds one at most. The person opens it
+with a right-click on the card, or with Shift+F10 or the context menu key while
+the card has focus, so a card or row with a context menu takes focus even when
+it has no `onPress`. The menu is reached through the card, not drawn inside it,
+so the card stays one control. Screen readers hear Shift+F10 as the card's key
+shortcut. A disabled `ListItem` does not open its menu.
+
+The testing kit chooses as the person does: `await view.choose({ label: 'More'
+}, 'Delete')`, or `view.choose({ label: 'Write the tests' }, 'Delete')` for a
+card's context menu. A menu's items are not drawn until it opens, so `find`
+does not reach them. `choose` refuses a disabled item, an item with no
+`onSelect`, a disabled button, and a label that the menu does not hold, and it
+names the items that the menu does hold. A `press` on a menu's button is
+refused, because the button opens the menu.
+
+## Dialogs
+
+A `Dialog` is BuildDog's own modal, drawn over the panel and bounded by it: its
+scrim covers the panel and nothing else of the window, and a dialog wider or
+taller than the panel scrolls inside it. Its children are its body.
+
+```tsx
+const confirming = atom(false)
+
+<Button tone="danger" onPress={() => set(confirming, true)}>Delete…</Button>
+<Dialog
+  title="Delete this task?"
+  open={read(confirming)}
+  onClose={() => set(confirming, false)}
+  confirmLabel="Delete"
+  confirmTone="danger"
+  onConfirm={async () => {
+    await remove()
+    set(confirming, false)
+  }}
+  cancelLabel="Keep it"
+>
+  <Text>Its branch is deleted too.</Text>
+</Dialog>
+```
+
+A dialog is controlled. BuildDog shows it while `open` is true. Escape, the
+close button, a click on the scrim and the cancel button all close it at once
+and call `onClose`, numbered by the edit protocol, so a render that has not
+handled the close leaves it closed. A render that has handled it is the panel's
+word, so the panel can open it again. Confirming does not close it: the panel
+sets `open` to false when the work is done, and can keep it open while the work
+runs.
+
+A panel cannot make a dialog that the person cannot leave. BuildDog always
+draws the dialog's close button and always honours Escape. With no `onClose`,
+BuildDog hides the dialog itself when the person closes it, and keeps it
+hidden until a render of the panel's changes `open`, so a panel that wants to
+show it again sets `open` to false and then to true.
+
+It has up to two actions. The confirm button is drawn when the dialog has both
+a `confirmLabel` and an `onConfirm`, and `confirmTone="danger"` draws it as a
+destructive button. The cancel button is drawn when it has a `cancelLabel`,
+and it closes the dialog as the close button does. The confirm button takes focus as the dialog
+opens, so Enter answers it, and focus goes back to what opened the dialog when
+it closes. A confirm grants no gesture: the panel words the dialog's buttons,
+and could change them while the person reads. A pressable `ListItem` or a
+`BoardCard` cannot hold a dialog.
+
+The testing kit closes a dialog with `await view.dismiss({ role: 'dialog' })`
+and confirms it with `view.confirm({ role: 'dialog' })`. A closed dialog's body
+is not drawn, so `find` does not reach it, and `valueOf` answers whether it is
+open. `dismiss` refuses a dialog that is closed, and closes one with no
+`onClose` as BuildDog does, without calling the panel. `confirm` refuses a
+dialog that is closed or draws no confirm button.
+
+## Drawers
+
+A `Drawer` is BuildDog's own drawer, sliding in from the right of the panel and
+bounded by it, for something to read or work on beside what the person was
+doing: a task's detail, a run's log, a message.
+
+```tsx
+const shown = atom<string | null>(null)
+
+<Drawer title={task.title} open={read(shown) === task.id} onClose={() => set(shown, null)}>
+  <Markdown content={task.body} />
+</Drawer>
+```
+
+Its title wraps, because a drawer's title is usually content, such as a task's
+own words, and a truncated one would hide what the drawer is about. Its
+children are its body, which scrolls under the title. It is controlled in the
+same way as a dialog. Escape, a click on the scrim and the close button all
+close it at once and call `onClose`, numbered, and a render that has not
+handled the close leaves it closed. `onClose` is required: a drawer always has
+those three ways out. Focus goes into the drawer as it opens, and back to what
+opened it once it has slid shut. Its scrim covers the panel, and the rest of
+the window keeps working and scrolling.
+
+The testing kit closes a drawer with `await view.dismiss({ role: 'dialog' })`.
+A closed drawer's body is not drawn, and `valueOf` answers whether it is open.
+
+## Moments
+
+`DateTimeInput` takes a moment with the day and time fields of BuildDog's own
+schedule editor, never a calendar of the panel's making.
+
+```tsx
+const startAt = atom<number | null>(null)
+// The start of today, read once as the panel loads.
+const today = new Date().setHours(0, 0, 0, 0)
+
+<DateTimeInput
+  label="Start at"
+  value={read(startAt)}
+  min={today}
+  onChange={(at) => set(startAt, at)}
+/>
+```
+
+Give `min` and `max` values that stay put between renders. A bound read from
+`Date.now()` during a render moves on every render, so the earliest moment that
+the person can choose moves under them while they type.
+
+The value is an instant: milliseconds since 1970 UTC, the number that
+`Date.now()` returns and that `RelativeTime`'s `at` takes, or null for none. An
+instant was chosen over a local date and time with a zone because it means one
+moment wherever it is read. The panel draws in the window, but its worker may
+run on another machine or in another zone, and a schedule, a deadline or a
+"start at" is a moment, not a reading on one clock. The fields show it in the
+zone of the person's machine, which is the clock that the person reads.
+
+The fields set a day and a minute, so a moment that the person makes is on a
+whole minute. Nothing is sent while the person types. The day field sends its
+day when Enter is pressed or focus leaves it, and an empty or half-typed day is
+ignored, so the field shows the moment again. The time field reads what was
+typed ("9", "9:30", "9pm", "21:00") in the same way, as in the schedule editor.
+With no value the day field is empty, and choosing a day uses the time of day
+that the time field shows. The clear button beside the fields sends null, and
+it is the only way to clear the moment.
+
+`min` and `max` are instants too. The date field offers only the days between
+them, and a moment outside them is brought to the nearer end when it is sent.
+Because the fields reach only whole minutes, a `min` that is not on a whole
+minute is rounded up to the next one and a `max` is rounded down. When no whole
+minute lies between them (12:00:20 to 12:00:40), every moment is refused, and
+only the clear button still works. After each send the fields show the moment
+that was kept, even when bringing it inside the bounds left it as it was and
+nothing went out.
+
+The testing kit sets one as the person does: `await view.setDateTime({ label:
+'Start at' }, at)`. It refuses a moment that is not on a whole minute in the
+zone that the test runs in, brings one outside `min` and `max` to the nearer
+end (rounded inward to the whole minute), refuses every moment when no whole
+minute lies between them, and takes null to clear it.
+`valueOf` answers the moment, or null.
+
+## Choosing an agent
+
+`AgentPicker` is BuildDog's own agent and model picker, the one that the
+composer opens, never a copy of it. Its trigger is a 26px button with the
+runtime's mark and the model's name. It opens the picker that a person already
+knows: the runtimes down the side, a search across all of them, their starred
+models, and the effort for the model chosen.
+
+```tsx
+import { atom, read, set, AgentPicker, type AgentChoice } from '@builddog/extension-sdk/components'
+
+const agent = atom<AgentChoice>('agent', { cli: 'claude-code' }, { persist: 'workspace' })
+
+export function AgentRow() {
+  return <AgentPicker label="Agent for new tasks" {...read(agent)} onChange={(choice) => set(agent, choice)} />
+}
+```
+
+The choice is `{ cli, model?, effort? }`: the runtime's id, the model's id, and
+the effort level's id. The `cli` and `model` are the ids that the conversation
+service's `create` takes, so a worker can hand them straight to it. `create`
+does not take an effort yet, so a panel keeps the effort for its own use. A choice of another runtime carries no
+effort from the old one, because each runtime has levels of its own.
+
+BuildDog lists the chat runtimes that the panel's own machine can start a chat
+on, the same ones that the composer offers. The panel never sees the list, and
+it needs no permission to show the picker: it hears only the choice that the
+person makes. Its extension runs on that same machine, so a chat that it starts
+with the choice runs where the list was read. A worker that wants the list
+itself calls `listChatRuntimes`, which needs `providers:read`. Stars and recent
+models are the person's own, kept by BuildDog, and a panel never reads them.
+
+The picker is a value control. With `cli` and `onChange` it is controlled: each
+choice goes to the panel numbered, and BuildDog keeps the person's choice on
+screen until a render of the panel's has handled it. With no `cli` the trigger
+stands on the first runtime offered and nothing is sent until the person
+chooses. A picker with no `onChange` is disabled, since the panel would hear
+nothing: with a `cli` it shows that choice, and without one it shows the first
+runtime. With no runtime at all on the machine, the trigger is disabled and says
+so.
+
+The testing kit chooses as the person does: `await view.pick({ label: 'Agent
+for new tasks' }, { cli: 'codex' })`. It lists `chatRuntimes` (a `mountPanel`
+option) and refuses a runtime that is not installed there, unless it is the one
+already chosen, a model that the runtime does not list, a disabled picker, and
+a picker with no `onChange`. `valueOf` answers the choice, or null
+when the panel gave none.
 
 ## Limits
 

@@ -164,7 +164,8 @@ says to install it on the desktop, in `mobile/src/features/conversations/ShownSt
 Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversations/shownSteps.regression.test.js`.
 
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
-`src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`.
+`src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
+`src/main/module-host/module-usage-limits.ts`.
 
 **Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat
 started later): `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx`, the times in
@@ -436,7 +437,17 @@ window checks and draws with its own controls, on every client but the phone): t
 `scripts/build-components-runtime.mjs` into `src/server/extensions/frames/components-runtime.generated.ts` and booted
 by `src/server/extensions/frames/frame-bootstrap.ts`; drawn by the window's
 `src/renderer/src/components/extensions/components/` (`ComponentsPanelHost.tsx`, the run in
-`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`);
+`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`,
+catalogue 6's menus and card context menus in `componentsMenu.tsx`, its Dialog and Drawer in
+`componentsOverlays.tsx` (drawn in a layer that `ComponentsPanelHost.tsx` puts over the panel's frame, with the
+contained variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/components/ui/Drawer.tsx`),
+its DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
+`src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), its AgentPicker in
+`componentsAgentPicker.tsx` (the app's `src/renderer/src/components/ui/CliModelPicker.tsx`, listing the chat runtimes
+that `useLaunchableCliOptions` gives the composer),
+a board's drag and keyboard moves in `componentsBoard.tsx`, drawn with the shared
+`src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`, which the
+workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too);
 persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind the frame methods `atoms.read`,
 `atoms.write` (`src/main/module-host/extension-frame-calls.ts`). The testing kit
 `packages/extension-sdk/src/testing-components.ts` (`mountPanel`, `defineCheck`), `check`'s child
@@ -450,7 +461,12 @@ persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind t
 `packages/extension-sdk/test/components-sample.test.ts`, `src/server/extensions/frames/components-frame.test.ts`,
 `src/main/module-host/extension-panel-atoms.test.ts`,
 `src/renderer/src/components/extensions/components/componentsPanelSession.test.ts`,
-`src/renderer/src/components/extensions/components/componentGestures.test.ts`.
+`src/renderer/src/components/extensions/components/componentGestures.test.ts`,
+`src/renderer/src/components/extensions/components/componentsBoard.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsMenu.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsOverlays.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsDateTime.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in
@@ -465,6 +481,28 @@ the window's choice of editor `src/renderer/src/modules/extension-editors.ts`, i
 (capability `extension-editors`). Sample: `packages/extension-sdk/examples/todo-editor/`; template
 `packages/extension-sdk/templates/editor/`. Tests: `packages/extension-sdk/test/custom-editors.test.ts`,
 `src/renderer/src/modules/extension-editor-session.test.ts`, `src/renderer/src/modules/extension-editors.test.ts`.
+
+**Pull requests for extensions** (`getPullRequestService`, `pull-requests:read`): the registry `src/main/module-host/module-pull-requests.ts`, provided in
+`src/main/modules/host-data-services.ts` from the server's record; an extension's hold, the pull requests that no chat
+opened and the readings that move in `src/server/pull-requests/pull-request-record.ts` (`follow`, `read`,
+`onReading`); the check counts in `src/main/github/pull-request-check-counts.ts`; the SDK side in
+`packages/extension-sdk/src/pull-requests.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Pull requests").
+Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
+`src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,
+`packages/extension-sdk/test/testing.test.ts`.
+
+**Usage limits for extensions** (`getUsageLimitsService`, `limits:read`, a chat summary's `usageLimit`):
+`src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from
+`src/main/usage-limits/store.ts`; the summary's notice in `src/main/module-host/module-conversation-service.ts`; the
+SDK side in `packages/extension-sdk/src/activity.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Backlog,
+usage, usage limits and activity"), `packages/extension-sdk/guide/conversations.md` ("When a usage limit stops a
+chat"). Tests: `src/main/module-host/module-usage-limits.test.ts`,
+`src/main/module-host/module-conversation-service.test.ts`, `packages/extension-sdk/test/testing.test.ts`.
+
+**Opening a chat from a surface** (the frame method `tabs.focus` with kind `chat`, which brings the workspace to the
+front): `src/renderer/src/modules/workspace-tabs.ts`, wired in `src/renderer/src/modules/index.ts`. Doc:
+`packages/extension-sdk/guide/conversations.md` ("Opening a chat for the person"). Tests:
+`src/renderer/src/modules/live-runtime.test.ts`.
 
 **What extensions hand agents** (an extension's skills, MCP servers and model providers, `contributes.skills`,
 `.mcpServers`, `.providers`): the points and their shared rules in `packages/extension-sdk/src/extension-manifest.ts`

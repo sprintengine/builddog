@@ -9,7 +9,9 @@
 // `PointerPopover` and `Tooltip` all portal their surfaces to `<body>` — outside
 // the dialog's subtree — so a guard that yanked focus back to the dialog would
 // break every menu a dialog opens. A sentinel only ever fires on the Tab that
-// would have left, which is the exact moment we want.
+// would have left, which is the exact moment we want. A contained dialog that
+// opened without taking focus can also be tabbed into from outside, and a
+// sentinel reached that way sends focus to the near end instead of wrapping.
 //
 // The trapped region is the siblings BETWEEN the two sentinels, not the parent
 // element. That distinction is load-bearing: a multi-screen dialog stacks its
@@ -67,11 +69,29 @@ export function FocusTrap({ children }: { children: React.ReactNode }): JSX.Elem
     return found.filter((element) => !element.hasAttribute(SENTINEL_ATTR) && rendered(element))
   }, [])
 
+  // Whether focus came from inside the trap: a sentinel, or a node between them.
+  const fromInside = useCallback((node: EventTarget | null): boolean => {
+    const start = startRef.current
+    const end = endRef.current
+    if (!(node instanceof Node) || !start || !end) return false
+    if (node === start || node === end) return true
+    return (
+      (start.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (end.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING) !== 0
+    )
+  }, [])
+
+  // A sentinel reached from inside is the Tab that would have left, so focus
+  // wraps to the other end. One reached from outside is the person tabbing in,
+  // which a dialog that opened without taking focus allows, so focus goes to
+  // the near end: Tab lands on the first control and Shift+Tab on the last.
   const wrap = useCallback(
-    (edge: 'start' | 'end') => () => {
+    (edge: 'start' | 'end') => (event: React.FocusEvent<HTMLSpanElement>) => {
       const ring = tabbables()
       if (ring.length > 0) {
-        const target = edge === 'start' ? ring[ring.length - 1] : ring[0]
+        const entering = !fromInside(event.relatedTarget)
+        const first = edge === 'start' ? entering : !entering
+        const target = first ? ring[0] : ring[ring.length - 1]
         target.focus()
         return
       }
@@ -80,7 +100,7 @@ export function FocusTrap({ children }: { children: React.ReactNode }): JSX.Elem
       // `tabIndex={-1}` for exactly this — rather than leaking to the page.
       asFocusable(startRef.current?.nextElementSibling ?? null)?.focus()
     },
-    [tabbables],
+    [tabbables, fromInside],
   )
 
   return (

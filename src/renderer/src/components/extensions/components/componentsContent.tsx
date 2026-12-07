@@ -2,7 +2,7 @@
 // shows rather than what a person operates (Link and Markdown links aside,
 // which open only once they have stood still).
 
-import { useEffect, useState, type JSX } from 'react'
+import { useContext, useEffect, useState, type JSX } from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
@@ -20,7 +20,15 @@ import { Spinner } from '../../ui/Spinner'
 import { componentGestureId, isComponentControlSettled, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
 import { formatRelativeTime, relativeTimeTickMs } from './componentRelativeTime'
-import { appTone, callbackOf, MAX_HEIGHT_PX, textOf, toneInk, useComponents } from './componentsContext'
+import {
+  appTone,
+  callbackOf,
+  MAX_HEIGHT_PX,
+  QuietTextContext,
+  textOf,
+  toneInk,
+  useComponents,
+} from './componentsContext'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -31,6 +39,7 @@ const WEIGHT: Record<string, string> = { regular: 'font-normal', medium: 'font-m
 
 export function TextView({ node, path }: Props): JSX.Element {
   const view = useComponents()
+  const quiet = useContext(QuietTextContext)
   const { tone, muted, size, weight, truncate } = node.props
   const ink = toneInk(tone) ?? (muted ? 'var(--text-muted)' : undefined)
   return (
@@ -40,7 +49,7 @@ export function TextView({ node, path }: Props): JSX.Element {
         TEXT_SIZE[String(size)] ?? '',
         WEIGHT[String(weight)] ?? '',
         truncate ? 'block truncate' : 'break-words',
-        ink ? '' : 'text-[color:var(--text-default)]',
+        ink || quiet ? '' : 'text-[color:var(--text-default)]',
       ].join(' ')}
       style={ink ? { color: ink } : undefined}
     >
@@ -111,19 +120,21 @@ export function LinkView({ node, path }: Props): JSX.Element {
 
 /** One of the extension's images, read through Studio; null draws the placeholder. */
 function useImage(src: string | undefined): string | null | undefined {
-  const view = useComponents()
+  // Only the reader: anything else in the view changing (the overlay layer
+  // arriving, the view turning inert) is no reason to read the file again.
+  const { readImage } = useComponents()
   const [loaded, setLoaded] = useState<{ src: string; url: string | null } | null>(null)
   useEffect(() => {
     if (!src) return
     let live = true
-    view.readImage(src).then(
+    readImage(src).then(
       (url) => live && setLoaded({ src, url }),
       () => live && setLoaded({ src, url: null }),
     )
     return () => {
       live = false
     }
-  }, [src, view])
+  }, [src, readImage])
   if (!src) return null
   return loaded?.src === src ? loaded.url : undefined
 }

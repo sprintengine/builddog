@@ -538,6 +538,20 @@ test('buttonSpecies', async () => {
       assert.ok(!/h-control-/.test(classes))
     })
 
+    run('size="xs" is the 26px step, and its type drops to meta with it', () => {
+      for (const variant of ['field', 'dashed', 'ghost'] as const) {
+        const classes = classesOf(
+          <TriggerButton size="xs" variant={variant}>
+            Opus
+          </TriggerButton>,
+        )
+        assert.match(classes, /h-control-xs/, 'the ramp’s 26px step, level with the controls beside it')
+        assert.match(classes, /text-meta/)
+        assert.ok(!/text-body/.test(classes), 'one type size, never the field’s body beside the step’s meta')
+        assert.deepEqual(duplicateUtilities(classes), [])
+      }
+    })
+
     // ── CardButton ────────────────────────────────────────────────────────────
 
     run('a tile changes its GROUND on hover and nothing else', () => {

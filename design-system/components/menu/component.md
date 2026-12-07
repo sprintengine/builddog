@@ -120,6 +120,10 @@ opened from INSIDE a surface already on that tier** — a menu on a hover card's
 head line — for the same reason read the other way round: at the popover tier it
 would paint underneath the card that opened it, which is not a menu at all.
 
+A menu is never taller than the window. Opened from a button or at the pointer,
+a menu with more rows than fit is bounded to the window, less a small margin at
+each edge, and its list scrolls.
+
 ## Item
 
 | Property | Token | Value |

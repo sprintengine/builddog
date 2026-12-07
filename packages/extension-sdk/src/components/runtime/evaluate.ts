@@ -6,7 +6,7 @@
 // slot) and each handler an id derived from the node's key path and the
 // prop's name, so the same control keeps the same id across renders.
 
-import { COMPONENT_EDIT_PROP, componentValueControl } from '../catalog.js'
+import { COMPONENT_EDIT_PROP, componentEditCallback } from '../catalog.js'
 
 export const ELEMENT = Symbol.for('sprintengine.components.element')
 export const Fragment = Symbol.for('sprintengine.components.fragment')
@@ -143,10 +143,10 @@ export function evaluateTree(
         wire[name] = withoutUndefined(value)
       }
     }
-    const control = componentValueControl(type)
-    const onChange = control ? wire[control.change] : undefined
+    const counted = componentEditCallback(type)
+    const onChange = counted ? wire[counted] : undefined
     if (typeof onChange === 'object' && onChange !== null) {
-      // The window keeps typing this render has not seen yet: see the edit protocol.
+      // The window keeps typing, or a board's moves, that this render has not seen yet: see the edit protocol.
       const id = (onChange as { $callback?: unknown }).$callback
       wire[COMPONENT_EDIT_PROP] = typeof id === 'string' ? (editsSeen.get(id) ?? 0) : 0
     }

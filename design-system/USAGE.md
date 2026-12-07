@@ -151,9 +151,20 @@ done.
 Ruled 2026-08-05. The consuming app exports a handful of primitives
 from its kit that have **no entry here, on purpose**:
 
-`CliModelPickerButton`, `CliModelPopoverSurface`, `ReasoningSelector`,
-`CliProviderStateLine`, `InlineSkillPicker`, `SkillPickerPopover`,
-`FilePreviewPane`, `HtmlPreviewCard`.
+`ReasoningSelector`, `CliProviderStateLine`, `InlineSkillPicker`,
+`SkillPickerPopover`, `FilePreviewPane`, `HtmlPreviewCard`.
+
+*(`CliModelPickerButton` and `CliModelPopoverSurface` left the list on
+2026-12-07, after the owner ruled on 2026-12-06 that an extension which asks a
+person to choose an agent uses the app's real agent and model picker, never a
+native select or a list of its own, and that the picker belongs in the design
+system. A surface that extensions are held to has to be specified, so it is
+now [cli-model-picker](components/cli-model-picker/component.md). Which
+runtimes exist, how their models group and what an effort level means are
+still the product's, read from its runtime catalogue; the entry specifies the
+surface that shows them. `ReasoningSelector`, the effort and context-window
+control on the picker's foot, stays here: the entry names where it sits, and
+its levels are the catalogue's.)*
 
 *(`SkillPickerPopover` joined the list on 2026-09-08. It is the popover-hosted
 twin of `InlineSkillPicker` — same inventory, same install-on-pick behaviour,
@@ -203,7 +214,7 @@ unspecified by construction rather than by ruling. Closed 2026-09-08:
 | `LoadingOverlay` | [spinner](components/spinner/component.md) |
 | `CapabilityGlyphs` | [glyphs](components/glyphs/component.md) |
 | `FileTree` (`FileTreeRow`, `FileTreeRootRow`, `FileTreePinnedRow`, `FileTreeRows`) | [file-tree](components/file-tree/component.md) |
-| `SafeMarkdown` | No entry of its own: the reply renderer's typography in a fixed link and HTML policy, published to modules. The type it draws is under Type in [principles](foundations/principles.md); the policy is in its file header |
+| `SafeMarkdown` | [safe-markdown](components/safe-markdown/component.md): the reply renderer's typography in a fixed link and HTML policy, published to modules |
 
 **Two files are non-visual plumbing and get no entry, which is not the same as
 being undocumented.** `FocusTrap` renders two `sr-only` sentinels and nothing

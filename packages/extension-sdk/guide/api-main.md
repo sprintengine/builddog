@@ -188,8 +188,10 @@ its own data.
 | `studio.requireService(WorkspaceServiceToken)` | `workspace:operate` | `create({ name, folderPath })` a workspace |
 | `getBacklogService(studio)` | `backlog:read` / `backlog:operate` | List, locate, create and change Backlog items through the app — below |
 | `getUsageService(studio)` | `usage:read` | Token usage of every agent session on the machine — below |
+| `getUsageLimitsService(studio)` | `limits:read` | How full the person's Claude Code and Codex plans are, and until when a CLI is held back — below |
 | `getTerminalService(studio)` | `terminals:send`, `terminals:read` | The person's terminals: `send`, `create`, `read`, `close`, `list` — the `events` topic |
 | `getActivityService(studio)` | `conversation:read` | The person's BuildDog chats and prompts, read-only — below |
+| `getPullRequestService(studio)` | `pull-requests:read` | A GitHub pull request's state, title, checks and merge time, and a watch that hears it move — below |
 
 ## Settings in the worker
 
@@ -300,7 +302,7 @@ and returns validated JSON. The agent asks before every tool it uses, and
 (`claude-agent`). `supports('companion-tools')`; a host without it approves every
 tool call whatever `tools` says, so do not feed it untrusted text there.
 
-## Backlog, usage and activity
+## Backlog, usage, usage limits and activity
 
 **Backlog.** `getBacklogService(studio)`: `list`, `getLocation`, `create`,
 `updateStatus`, `updateTriage`, `addLink`, `updateModuleMetadata`. `itemId` is
@@ -316,11 +318,111 @@ and terminal Claude Code / Codex sessions, each request once. `groupBy`:
 yourself. The first query waits for the first read of the logs; `onChanged`
 says when to query again. Do not read `~/.claude` or `~/.codex` yourself.
 
+**Usage limits.** `getUsageLimitsService(studio).get()` answers the plan
+limits the agent CLIs on this machine reported to BuildDog while they ran, and
+`onChanged(cb)` hands you the new ones whenever a reading changes them. Each
+snapshot is one CLI's plan, named by the runtime id you pass to `create`
+(`claude-code`, `codex`), with `limited` and `resetsAt`: whether every chat on
+that CLI is held back now, and until when (null when the CLI did not say).
+Its `windows` are the plan's windows (`usedPercent`, `resetsAt`, `status`).
+A window with `scope: 'model'` meters one model and holds back only the chats
+on it; its `model` names the family it meters (`opus`), where the CLI says
+which.
+
+```ts
+import { getUsageLimitsService, usageLimitFor } from '@builddog/extension-sdk'
+
+const limits = await getUsageLimitsService(studio).get()
+const { limited, resetsAt } = usageLimitFor(limits, { cli: 'claude-code', model: 'claude-opus-4-1' })
+if (limited) startAt(resetsAt) // null: the CLI did not say when; wait for onChanged
+```
+
+`usageLimitFor` answers for a CLI and a model: held back while the CLI is
+`limited` or a window of that model's family is at its limit, until the last of
+them resets. Nothing is told when a reset time passes, so compare `resetsAt`
+with the clock yourself. BuildDog reads limits from Claude Code and Codex only,
+and only for a subscription: a CLI on an API key, and every other CLI (Cursor,
+OpenCode, Grok and the rest), has no snapshot, and BuildDog cannot say whether
+it is limited. A limit is learnt from the CLIs as they run, never asked of the
+provider, so a plan nobody used since BuildDog started shows the last run's
+reading. They are this machine's: the plans its CLIs are signed in to, which
+are the ones your chats spend, since your chats run here. A chat a limit
+stopped says so in its summary (`usageLimit`, the `conversations` topic),
+when the extension holds `limits:read`.
+`supports('usage-limits')`.
+
 **Activity.** `getActivityService(studio)`: `listChats({ from?, to?,
 workspaceId? })` and `prompts({ from, to, workspaceId?, limit? })` — the
 person's messages with the tail of each reply, never tool output. Open
 workspaces only. `conversation:read` is flagged broad in the consent
 prompt; ask for it only when reading the person's chats is the extension's point.
+
+## Pull requests
+
+BuildDog already reads every GitHub pull request its chats open, through the
+person's `gh`, on one schedule: every two minutes while a window is in front,
+every ten while none is, until it merges or closes. `getPullRequestService(studio)`
+reads what that schedule read, so an extension never asks GitHub on a schedule
+of its own. `supports('pull-requests')`.
+
+```ts
+import { getPullRequestService, type MainHost } from '@builddog/extension-sdk'
+
+export function activate(studio: MainHost): void {
+  const pullRequests = getPullRequestService(studio)
+  studio.registerMethods({
+    'card.status': {
+      access: 'read',
+      params: (value) => ({ ok: true, params: value as { url: string } }),
+      handler: async ({ url }) => {
+        const read = await pullRequests.get({ url })
+        if (!read.ok) return { ok: false, code: read.code, message: read.message }
+        const { state, checks, mergedAt } = read.pullRequest
+        return { ok: true, result: { state, failing: (checks?.failed ?? 0) > 0, mergedAt } }
+      },
+    },
+  })
+}
+```
+
+- `get({ url })` answers `{ ok: true, pullRequest }`: `url` (canonical),
+  `number`, `title`, `state` (`open`, `merged` or `closed`), `isDraft`,
+  `checks` (`{ passed, failed, pending }`, counted run by run on the head
+  commit; null until a read carried them), `mergedAt` and `readAt` (when
+  BuildDog last read it). It answers what BuildDog holds, and reads the pull
+  request only when it never has, or when it is open, on no watch and read
+  more than a minute ago. Refusals: `invalid_input` (not a pull request URL),
+  `not_github` (BuildDog reads GitHub's only), `unavailable` (never read, and
+  BuildDog cannot read it now: it may not exist, the person's sign-in may not
+  reach it, or `gh` cannot reach GitHub), and `limit_reached`. A pull request
+  that could not be read is not asked for again for ten minutes.
+- `watch({ url }, listener)` holds the pull request on BuildDog's watch, and
+  calls `listener` with it as it stands and at every read that changes its
+  state, title, draft, merge time or checks. A held pull request is read
+  however old it is, until it merges or closes. It answers the function that
+  stops the watch.
+- BuildDog keeps its limits for each extension, so that no extension can
+  crowd out the chats' own reads. An extension may hold 50 different pull
+  requests at once, or 100 watches counting each watch of the same one, and
+  `watch` throws `limit_reached` past that. An extension may also ask GitHub
+  30 times in ten minutes, with at most five reads waiting at once. A `get`
+  that has to ask GitHub pays for one of those reads, and so does a watch of
+  a pull request that BuildDog has not read yet. Past that, `get` answers an
+  older reading where BuildDog has one, and `limit_reached` where it has
+  none, and `watch` throws `limit_reached`. Watching is still the cheaper way
+  to follow a pull request, because after its first read a watched one is
+  read with every other in one batched question.
+- A watch lasts as long as its listener. An on-demand worker is stopped after
+  five idle minutes, and its watches stop with it. An extension that must
+  hear a merge whenever it happens sets `background: true`, so that its worker
+  runs for as long as the extension is on. BuildDog does not keep a watch
+  across worker runs, so the worker watches its pull requests again each time
+  it starts, from the URLs it keeps in its own storage. BuildDog lets go of
+  every watch an extension has when its worker stops, for whatever reason.
+- Pull requests are read by URL with this machine's `gh`, so a chat on a
+  paired machine is no different: its pull request is read here like any
+  other. A machine with no `gh`, or one not signed in, answers what it last
+  read, and `unavailable` for a pull request it never read.
 
 ## Storage
 
