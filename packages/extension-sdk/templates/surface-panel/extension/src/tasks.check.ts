@@ -9,8 +9,14 @@ export default defineSurfaceCheck({
     storage: {
       global: {
         'tasks.ws-app': {
-          tasks: [{ key: 'a', title: 'Write the guide', notes: 'Start with the template.', done: false, status: '' }],
-          empty: false,
+          lanes: [
+            {
+              key: 'todo',
+              title: 'To do',
+              cards: [{ key: 'a', title: 'Write the guide', notes: 'Start with the template.' }],
+            },
+            { key: 'done', title: 'Done', cards: [] },
+          ],
         },
       },
     },
