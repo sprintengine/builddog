@@ -256,6 +256,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     packaged: options.packaged,
     resourcesDir: options.resourcesDir ?? null,
     appRoot: options.appRoot ?? null,
+    ...(hostsExtensions ? {} : { hostsExtensions: false }),
     ...(desktopSealed
       ? {
           secrets: createUnavailableSecretCipher(

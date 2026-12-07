@@ -13,7 +13,8 @@ import {
   type StudioClient,
   type StudioWebSocketConstructor,
 } from '../../packages/client-runtime/src/public'
-import { noteTool, writeNotesExtension } from '../../tests/extension-folder'
+import { extensionManifest, noteTool, writeExtensionFolder, writeNotesExtension } from '../../tests/extension-folder'
+import { chatExtensionContributions } from './extensions/agent-contributions/projection'
 import { DATA_DIR_RECORD_FILE } from './core/data-dir'
 import {
   STUDIO_MODULES_METHODS,
@@ -149,6 +150,43 @@ async function eventually(check: () => Promise<boolean>, what: string, timeoutMs
 }
 
 const NOTE_TOOL = noteTool('notes')
+
+/**
+ * A declarative extension that hands chats a local MCP server and a model
+ * provider, as `local.tools`: its provider is `local.tools/acme`.
+ */
+function writeChatToolsExtension(dir: string): string {
+  return writeExtensionFolder(dir, {
+    manifest: extensionManifest({
+      id: 'tools',
+      tier: 'declarative',
+      permissions: [],
+      main: undefined,
+      contributes: {
+        mcpServers: [
+          {
+            id: 'search',
+            name: 'Search',
+            transport: 'stdio',
+            command: 'node',
+            args: ['${extensionPath}/dist/server.js'],
+          },
+        ],
+        providers: [
+          {
+            id: 'acme',
+            name: 'Acme',
+            baseUrl: 'https://api.example.com',
+            modelsPath: '/v1/models',
+            models: [{ id: 'acme-large', name: 'Acme Large' }],
+            apiKey: { label: 'Acme API key' },
+          },
+        ],
+      },
+    }),
+    files: { 'dist/server.js': 'console.log(1)\n' },
+  })
+}
 
 /** The owner's connection, as a desktop window makes it: a ticket, then the window listener. */
 function ownerOf(served: ReturnType<typeof serve>): Promise<StudioClient> {
@@ -374,7 +412,9 @@ test('a server that shares the desktop app’s data directory runs none of the e
   const home = join(scratch, 'shared-home')
   const dataDir = join(scratch, 'shared-data')
   const env = isolatedEnv(home)
-  // An extension that is approved and switched on in the directory, and has run.
+  // An extension that is approved and switched on in the directory, and has
+  // run; and one that hands chats a local MCP server and a model provider,
+  // which the directory keeps projected for them.
   const first = serve(dataDir, env)
   let starts = ''
   try {
@@ -387,6 +427,8 @@ test('a server that shares the desktop app’s data directory runs none of the e
       await eventually(async () => (await mcp.toolNames()).includes(NOTE_TOOL.name), 'the tool is listed')
       const called = await mcp.call('tools/call', { name: NOTE_TOOL.name, arguments: { text: 'before' } })
       starts = join(dirname((JSON.parse(called.result.content[0].text) as { file: string }).file), 'starts.txt')
+      await installApproved(owner, writeChatToolsExtension(join(scratch, 'source', 'shared-tools')))
+      assert.match(JSON.stringify(await owner.request('providers.list', {})), /local\.tools\/acme/u)
     } finally {
       mcp.close()
       owner.close()
@@ -395,6 +437,11 @@ test('a server that shares the desktop app’s data directory runs none of the e
     await stopServed(first)
   }
   const startsBefore = readFileSync(starts, 'utf8')
+  // Saved in the directory: the local MCP server that a chat there would be handed.
+  assert.deepEqual(
+    chatExtensionContributions(dataDir).mcpServers.map((server) => [server.id, server.transport]),
+    [['local_tools_search', 'stdio']],
+  )
 
   // The directory is the desktop app's now, sealed by its keychain, and the server shares it.
   writeFileSync(join(dataDir, DATA_DIR_RECORD_FILE), JSON.stringify({ secrets: 'desktop-keychain' }))
@@ -411,6 +458,8 @@ test('a server that shares the desktop app’s data directory runs none of the e
       await new Promise((resolve) => setTimeout(resolve, 1_500))
       assert.equal((await mcp.toolNames()).includes(NOTE_TOOL.name), false, 'no tool of it is listed')
       assert.equal(readFileSync(starts, 'utf8'), startsBefore, 'its worker never started')
+      // A chat here is offered none of the providers that the directory keeps projected.
+      assert.doesNotMatch(JSON.stringify(await owner.request('providers.list', {})), /local\.tools\/acme/u)
     } finally {
       mcp.close()
       owner.close()

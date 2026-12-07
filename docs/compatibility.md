@@ -605,6 +605,8 @@ server started on the same computer as the desktop does not list the
 desktop's. A server started with `--share-desktop-data-dir` hosts no
 extensions at all, and says so when it starts: every approval, switch,
 setting and storage folder that an extension keeps there is the desktop's.
+Its chats and launches are handed none of the MCP servers, skills and
+providers that the directory keeps projected for the desktop's chats.
 A server with no window of its own refuses
 `extension.reportRegistry`. The desktop still relays the tools of its own
 extensions to the agents in its WSL distributions, until a distribution's
