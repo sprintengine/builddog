@@ -25,6 +25,13 @@ import {
 import { diffModel } from '../src/surfaces/model.js'
 import { SURFACE_MESSAGE_LIMITS } from '../../surface-reader/src/index.js'
 import { measureSurfaceValue } from '../src/surfaces/measure.js'
+import * as jsonValue from '../src/json-value.js'
+
+// The check of a JSON value, watched, so that a test can see what a write walks.
+vi.mock('../src/json-value.js', async (original) => {
+  const real = await original<typeof import('../src/json-value.js')>()
+  return { ...real, jsonValueProblem: vi.fn(real.jsonValueProblem) }
+})
 
 const OWNER: SurfaceInvoker = { clientId: 'owner', grants: [] }
 
@@ -611,6 +618,27 @@ test('a model with a load refuses a write until ready() has loaded it', async ()
   const plain = definePanel({ id: 'plain', layout })
   plain.model('ws-1').write('/title', 'Now')
   await plain.model('ws-1').ready()
+})
+
+test('a write checks the value that it writes, not the whole model around it', async () => {
+  const panel = definePanel({ id: 'tasks', layout, view: () => ({ draft: '' }) })
+  const model = panel.model('ws-1')
+  model.replace({ rows: Array.from({ length: 1000 }, (_, index) => ({ index })) })
+  const checked = vi.mocked(jsonValue.jsonValueProblem)
+  checked.mockClear()
+  model.write('/rows/3/index', -3)
+  model.write('/title', 'T')
+  assert.deepEqual(
+    checked.mock.calls.map((call) => call[0]),
+    [-3, 'T'],
+  )
+  await panel.server.subscribe(viewer('v1').info)
+  checked.mockClear()
+  panel.view('v1').write('/view/draft', 'typed')
+  assert.deepEqual(
+    checked.mock.calls.map((call) => call[0]),
+    ['typed'],
+  )
 })
 
 test('a viewer that may only look cannot act', async () => {

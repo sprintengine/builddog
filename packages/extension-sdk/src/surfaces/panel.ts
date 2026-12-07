@@ -324,11 +324,19 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function modelProblem(value: JsonValue, what: string, maxSize: number): string | null {
-  const problem = jsonValueProblem(value, what)
-  if (problem) return `${problem}.`
-  const unholdable = unholdableIn(value, what)
-  if (unholdable) return unholdable
+/**
+ * Throws when `value`, which a write hands over at `keys`, cannot go into a
+ * panel's data. Only the written value is walked, not the model around it.
+ */
+function checkWritten(value: unknown, what: string, keys: readonly string[] = []): void {
+  const problem = jsonValueProblem(value, keys.length === 0 ? what : `${what} at ${pointerOf(keys).slice(0, 80)}`)
+  if (problem) throw new Error(`${problem}.`)
+  const unholdable = unholdableIn(value as JsonValue, what, keys)
+  if (unholdable) throw new Error(unholdable)
+}
+
+/** Why a model or a view, once written, is too large, or null. The whole of it is measured once for each write. */
+function sizeProblem(value: JsonValue, what: string, maxSize: number): string | null {
   const measured = measureSurfaceValue(value, {
     maxSize,
     maxObjects: SURFACE_PANEL_LIMITS.maxObjects,
@@ -392,13 +400,23 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     return room
   }
 
-  function keep(room: Room, next: JsonObject, what: string): void {
-    if (!isObject(next)) throw new TypeError(`${what}: a panel's model is an object.`)
-    if (Object.hasOwn(next, 'view'))
+  const modelName = `The model of panel "${panelId}"`
+  const viewName = `The view of panel "${panelId}"`
+
+  /** A whole model, from `replace`, `update` or `load`, checked through. */
+  function checkWhole(value: unknown, what: string): JsonObject {
+    if (!isObject(value)) throw new TypeError(`${what}: a panel's model is an object.`)
+    if (Object.hasOwn(value, 'view'))
       throw new Error(
         `${what}: the key "view" of a panel's data is each viewer's own; the shared model cannot hold it.`,
       )
-    const problem = modelProblem(next, `The model of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxSharedSize)
+    checkWritten(value, modelName)
+    return value
+  }
+
+  /** Keeps a model whose written part was checked, once its size is. */
+  function keep(room: Room, next: JsonObject): void {
+    const problem = sizeProblem(next, modelName, SURFACE_PANEL_LIMITS.maxSharedSize)
     if (problem) throw new Error(problem)
     room.current = deepFreeze(next)
     schedule(room)
@@ -447,22 +465,24 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       write(path, value) {
         loaded(`write ${path}`)
         refuseNull(value, path)
-        keep(room, writePointer(room.current, sharedKeys(path), cloneJson(value)), `write ${path}`)
+        const keys = sharedKeys(path)
+        checkWritten(value, modelName, keys)
+        keep(room, writePointer(room.current, keys, cloneJson(value)))
       },
       remove(path) {
         loaded(`remove ${path}`)
-        keep(room, writePointer(room.current, sharedKeys(path), undefined), `remove ${path}`)
+        keep(room, writePointer(room.current, sharedKeys(path), undefined))
       },
       replace(value) {
         loaded('replace')
-        keep(room, cloneJson(value), 'replace')
+        keep(room, cloneJson(checkWhole(value, 'replace')))
       },
       update(recipe) {
         loaded('update')
         const draft = cloneJson(room.current)
         const answered = recipe(draft)
         // What the recipe answers may be shared with the worker's own state, so the model keeps a copy.
-        keep(room, answered === undefined ? draft : cloneJson(answered as JsonObject), 'update')
+        keep(room, answered === undefined ? checkWhole(draft, 'update') : cloneJson(checkWhole(answered, 'update')))
       },
     }
   }
@@ -600,8 +620,9 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
 
   function viewOf(opening: SurfaceOpening): JsonObject {
     const made = definition.view ? definition.view(opening) : {}
-    if (!isObject(made)) throw new TypeError(`The view of panel "${panelId}" is an object.`)
-    const problem = modelProblem(made, `The view of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxViewSize)
+    if (!isObject(made)) throw new TypeError(`${viewName} is an object.`)
+    checkWritten(made, viewName)
+    const problem = sizeProblem(made, viewName, SURFACE_PANEL_LIMITS.maxViewSize)
     if (problem) throw new Error(problem)
     return cloneJson(made)
   }
@@ -646,10 +667,11 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       if (value !== undefined) refuseNull(value, path)
       const inside = keys.slice(1)
       if (inside.length === 0 && !isObject(value)) throw new TypeError('"/view" is an object.')
+      if (value !== undefined) checkWritten(value, viewName, inside)
       const given = value === undefined ? undefined : cloneJson(value)
       const written = targets().map((viewer) => {
         const next = inside.length === 0 ? cloneJson(given as JsonObject) : writePointer(viewer.view, inside, given)
-        const problem = modelProblem(next, `The view of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxViewSize)
+        const problem = sizeProblem(next, viewName, SURFACE_PANEL_LIMITS.maxViewSize)
         if (problem) throw new Error(problem)
         return { viewer, next }
       })
@@ -761,7 +783,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     if (room.loaded) return
     room.loading ??= (async () => {
       const loaded = await definition.load!(room.workspaceId)
-      keep(room, cloneJson(loaded), 'load')
+      keep(room, cloneJson(checkWhole(loaded, 'load')))
       room.loaded = true
     })().finally(() => {
       room.loading = null

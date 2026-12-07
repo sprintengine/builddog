@@ -35,8 +35,8 @@ export const SURFACE_DATA_LIMITS = {
  * `__proto__`, `constructor` or `prototype` cannot be held, and neither can
  * null, which on the wire removes a key. Iterative.
  */
-export function unholdableIn(value: JsonValue | undefined, what: string): string | null {
-  const pending: Array<{ at: JsonValue | undefined; keys: readonly string[] }> = [{ at: value, keys: [] }]
+export function unholdableIn(value: JsonValue | undefined, what: string, base: readonly string[] = []): string | null {
+  const pending: Array<{ at: JsonValue | undefined; keys: readonly string[] }> = [{ at: value, keys: base }]
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const { at, keys } = next
     if (at === null)
