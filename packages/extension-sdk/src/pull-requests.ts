@@ -88,7 +88,10 @@ export type ModulePullRequestService = {
    *
    * Throws `invalid_input` for a URL that is not a pull request's,
    * `not_github` for one on another forge, and `limit_reached` when the
-   * extension already watches as many as it may.
+   * extension already watches as many as it may, when the first read of a
+   * pull request that BuildDog has not read yet would go past its reads of
+   * GitHub for the last ten minutes, or when BuildDog keeps as many watched
+   * pull requests as it can. A watch that answers has been taken.
    */
   watch(input: { url: string }, listener: (pullRequest: ModulePullRequest) => void): () => void
 }

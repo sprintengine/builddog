@@ -454,10 +454,12 @@ main })` take the parsed extension.json; the install key defaults to
   An extension that must hear merges sets `background: true` and watches its
   pull requests again each time its worker starts.
 - BuildDog keeps limits for each extension: 50 different pull requests held
-  at once (100 watches in all), and 30 reads of GitHub through `get` in ten
-  minutes, with at most five waiting. Past them, the new error code
-  `limit_reached` answers. A pull request that could not be read is not asked
-  for again for ten minutes.
+  at once (100 watches in all), and 30 reads of GitHub in ten minutes, with at
+  most five waiting. A `get` that has to ask GitHub pays for one read, and so
+  does a watch of a pull request that BuildDog has not read yet. Past them,
+  the new error code `limit_reached` answers, and `watch` throws it before
+  answering. A pull request that could not be read is not asked for again for
+  ten minutes.
 - `host.supports('pull-requests')`. The types are `ModulePullRequestService`,
   `ModulePullRequest`, `ModulePullRequestState`, `ModulePullRequestChecks`,
   `ModulePullRequestResult` and `ModulePullRequestErrorCode`.

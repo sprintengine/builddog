@@ -493,6 +493,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   /** Holder → its holds, each token with the URL that it holds, the ones still waiting for the stored rows included. */
   const holderTokens = new Map<string, Map<number, string>>()
   let nextHoldToken = 1
+  /** Holds admitted before the stored rows were read, each with room kept for a pull request that no chat opened. */
+  let reservedUnowned = 0
+  /** Whether the stored rows have been read. */
+  let loaded = false
   /** URL → until when a pull request that no chat opened and that could not be read is not asked for again. */
   const unreadableUntil = new Map<string, number>()
   const unreadableTimers = new Set<unknown>()
@@ -638,6 +642,17 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (!isWatchable(unclaimed)) watch.disarm(entry.url)
   }
 
+  /**
+   * Whether one more pull request that no chat opened can be kept for a hold.
+   * One that nothing holds can always make room, so only the held ones, and
+   * the holds still waiting for the stored rows, count.
+   */
+  function roomForUnowned(): boolean {
+    let held = 0
+    for (const url of unowned) if (holds.has(url)) held += 1
+    return held + reservedUnowned < maxUnowned
+  }
+
   function drop(entry: BranchPullRequest): void {
     unindex(entry)
     entries.delete(entry.url)
@@ -742,36 +757,86 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   ): PullRequestFollowOutcome {
     const target = githubTarget(url)
     if (!target.ok) return target
-    // Counted at once, holds still waiting for the stored rows included, so
-    // a loop of watches is refused before it costs anything.
+    // Everything that can refuse a hold is decided here, before the answer,
+    // so a watch never answers an unsubscriber for a hold that is not taken.
+    // The count includes holds still waiting for the stored rows, so a loop
+    // of watches is refused before it costs anything.
     const mine = holderTokens.get(holder) ?? new Map<number, string>()
     const held = new Set(mine.values())
     if (mine.size >= MAX_HOLD_COUNT_PER_HOLDER || (!held.has(target.url) && held.size >= MAX_HOLDS_PER_HOLDER))
       return limitReached(copy.server.pullRequests.tooManyHolds(MAX_HOLDS_PER_HOLDER))
+    // Before the stored rows are read, the URL may be a chat's stored pull
+    // request or no one's. Room is kept for it as if it were no one's, and its
+    // first read is paid for as if it were unread, so the answer given now
+    // holds either way. What it did not need is given back once they are read.
+    const known = loaded ? entries.get(target.url) : undefined
+    if (!known && !roomForUnowned()) return limitReached(copy.server.pullRequests.recordFull)
+    // A hold's first read is paid from the same budget as `get`: the limit on
+    // holds at once cannot bound a watch let go and taken again. A pull request
+    // that is held already has its first read under way, so another hold on it
+    // pays nothing.
+    const unread =
+      (!known || known.stateAt === 0) && !held.has(target.url) && !holds.has(target.url) && !unreadableNow(target.url)
+    const paidAt = unread ? spendRead(holder) : null
+    if (unread && paidAt === null) return limitReached(copy.server.pullRequests.readBudgetSpent)
     const token = nextHoldToken++
     mine.set(token, target.url)
     holderTokens.set(holder, mine)
-    // The stored rows are read first: an entry made before them would hide a
-    // chat's stored one.
-    void whenLoaded().then(() => {
-      if (disposed || holderTokens.get(holder)?.get(token) !== target.url) return
-      const entry = entries.get(target.url) ?? addUnowned(target)
-      if (!entry) {
-        // Every pull request that no chat opened is held already. The hold
-        // is let go rather than taken: nothing is read for it.
-        letGo(holder, token)
-        warn('a pull request hold found no room', new Error(target.url))
-        return
-      }
-      const onUrl = holds.get(entry.url) ?? new Map<number, PullRequestHold>()
-      onUrl.set(token, { holder, ...(listener ? { listener } : {}) })
-      holds.set(entry.url, onUrl)
-      if (listener && entry.stateAt > 0) tellHold(listener, readingOf(entry.url)!)
-      if (!isWatchable(entry)) return
-      watch.arm(entry.url)
-      if (entry.stateAt === 0) void extensionRead(holder, entry.url, { charge: false })
-    })
+    const hold = { holder, token, target, listener, paidAt }
+    if (loaded) place(hold)
+    else {
+      // The stored rows are read first: an entry made before them would hide
+      // a chat's stored one.
+      reservedUnowned += 1
+      void whenLoaded().then(() => {
+        reservedUnowned -= 1
+        place(hold)
+      })
+    }
     return { ok: true, url: target.url, release: () => letGo(holder, token) }
+  }
+
+  /** Take a hold that `follow` admitted. */
+  function place(hold: {
+    holder: string
+    token: number
+    target: { url: string; number: number; repoKey: string; repoName: string }
+    listener: ((reading: PullRequestReading) => void) | undefined
+    paidAt: number | null
+  }): void {
+    const { holder, token, target, listener, paidAt } = hold
+    if (disposed || holderTokens.get(holder)?.get(token) !== target.url) {
+      // Let go before it was taken: nothing was read for it.
+      if (paidAt !== null) refundRead(holder, paidAt)
+      return
+    }
+    const existing = entries.get(target.url)
+    // A stored reading answered it, or another hold's first read is under way:
+    // the read paid for is given back.
+    const paid = paidAt !== null && !(existing && existing.stateAt > 0) && !holds.has(target.url)
+    if (paidAt !== null && !paid) refundRead(holder, paidAt)
+    // `follow` kept room for it, so there is room.
+    const entry = existing ?? addUnowned(target)
+    if (!entry) {
+      if (paid) refundRead(holder, paidAt!)
+      letGo(holder, token)
+      warn('a pull request hold found no room that was kept for it', new Error(target.url))
+      return
+    }
+    const onUrl = holds.get(entry.url) ?? new Map<number, PullRequestHold>()
+    onUrl.set(token, { holder, ...(listener ? { listener } : {}) })
+    holds.set(entry.url, onUrl)
+    if (listener && entry.stateAt > 0) tellHold(listener, readingOf(entry.url)!)
+    if (!isWatchable(entry)) {
+      if (paid) refundRead(holder, paidAt!)
+      return
+    }
+    watch.arm(entry.url)
+    if (!paid) return
+    // Paid for in `follow`. With the queue full, the watch reads it instead.
+    void extensionRead(holder, entry.url, { charge: false }).then((asked) => {
+      if (!asked) refundRead(holder, paidAt!)
+    })
   }
 
   // One extension's reads of GitHub: a budget, a bounded queue, and a lane
@@ -791,20 +856,30 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     }
   }
 
+  /** Spend one of `reader`'s reads of GitHub, answering when; null when its budget for the window is spent. */
+  function spendRead(reader: string): number | null {
+    const at = now()
+    const spent = (readBudgets.get(reader) ?? []).filter((time) => at - time < EXTENSION_READ_WINDOW_MS)
+    readBudgets.set(reader, spent)
+    if (spent.length >= EXTENSION_READS_PER_WINDOW) return null
+    spent.push(at)
+    return at
+  }
+
+  /** Give back a read that was paid for and not made. */
+  function refundRead(reader: string, at: number): void {
+    const spent = readBudgets.get(reader)
+    const index = spent?.indexOf(at) ?? -1
+    if (index >= 0) spent!.splice(index, 1)
+  }
+
   /**
    * Read a pull request for `reader` now. False when its budget is spent or
-   * its queue is full, and then nothing was asked. A read that `charge`s
-   * counts toward the budget. A hold's first read does not, since the holds
-   * themselves are limited.
+   * its queue is full, and then nothing was asked. A read that `charge`s is
+   * paid for here; a hold's first read was paid for when the hold was taken.
    */
   async function extensionRead(reader: string, url: string, ask: { charge: boolean }): Promise<boolean> {
-    if (ask.charge) {
-      const at = now()
-      const spent = (readBudgets.get(reader) ?? []).filter((time) => at - time < EXTENSION_READ_WINDOW_MS)
-      readBudgets.set(reader, spent)
-      if (spent.length >= EXTENSION_READS_PER_WINDOW) return false
-      spent.push(at)
-    }
+    if (ask.charge && spendRead(reader) === null) return false
     const queued = queuedReads.get(reader) ?? 0
     if (queued >= MAX_QUEUED_EXTENSION_READS) return false
     queuedReads.set(reader, queued + 1)
@@ -952,6 +1027,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       }
       trim()
       for (const entry of entries.values()) if (isWatchable(entry)) watch.arm(entry.url)
+      loaded = true
     })().catch((error) => warn('could not load the pull request record', error))
     return load
   }

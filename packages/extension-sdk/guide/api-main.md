@@ -404,12 +404,14 @@ export function activate(studio: MainHost): void {
 - BuildDog keeps its limits for each extension, so that no extension can
   crowd out the chats' own reads. An extension may hold 50 different pull
   requests at once, or 100 watches counting each watch of the same one, and
-  `watch` throws `limit_reached` past that. A `get` that has to ask GitHub
-  counts toward 30 such reads in ten minutes, with at most five waiting at
-  once. Past that, `get` answers an older reading where BuildDog has one, and
-  `limit_reached` where it has none. Watching is the cheaper way to follow a
-  pull request, because a watched one is read with every other in one
-  batched question.
+  `watch` throws `limit_reached` past that. An extension may also ask GitHub
+  30 times in ten minutes, with at most five reads waiting at once. A `get`
+  that has to ask GitHub pays for one of those reads, and so does a watch of
+  a pull request that BuildDog has not read yet. Past that, `get` answers an
+  older reading where BuildDog has one, and `limit_reached` where it has
+  none, and `watch` throws `limit_reached`. Watching is still the cheaper way
+  to follow a pull request, because after its first read a watched one is
+  read with every other in one batched question.
 - A watch lasts as long as its listener. An on-demand worker is stopped after
   five idle minutes, and its watches stop with it. An extension that must
   hear a merge whenever it happens sets `background: true`, so that its worker

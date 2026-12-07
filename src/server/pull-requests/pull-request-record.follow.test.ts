@@ -14,6 +14,7 @@ import { testDatabaseAt } from '../../../tests/studio-database'
 import type { PullRequestStateRead } from '../../main/github/branch-pull-request'
 import {
   createPullRequestRecord,
+  EXTENSION_READ_WINDOW_MS,
   EXTENSION_READS_PER_WINDOW,
   MAX_HOLD_COUNT_PER_HOLDER,
   MAX_HOLDS_PER_HOLDER,
@@ -293,9 +294,14 @@ test('a chat’s pull request that an extension holds when its turn to go comes 
 const pr = (n: number) => `https://github.com/acme/app/pull/${n}`
 
 test('one extension holds at most so many pull requests, a repeated watch counted, and is refused past it', async () => {
-  const { record } = await setUp()
+  const { record, advance } = await setUp()
   const holds = []
-  for (let n = 1; n <= MAX_HOLDS_PER_HOLDER; n += 1) holds.push(record.follow(pr(n), 'ext.board'))
+  // Each new pull request's first read is paid for, so the holds are taken
+  // across two of the budget's windows.
+  for (let n = 1; n <= MAX_HOLDS_PER_HOLDER; n += 1) {
+    if (n === EXTENSION_READS_PER_WINDOW) advance(EXTENSION_READ_WINDOW_MS)
+    holds.push(record.follow(pr(n), 'ext.board'))
+  }
   assert.ok(holds.every((hold) => hold.ok))
   const over = record.follow(pr(1000), 'ext.board')
   assert.equal(!over.ok && over.code, 'limit_reached')
@@ -311,18 +317,51 @@ test('one extension holds at most so many pull requests, a repeated watch counte
   await record.flush()
 })
 
-test('with every pull request that no chat opened held, a new one is neither held nor read', async () => {
+test('with every pull request that no chat opened held, a watch of a new one is refused, before and after the stored rows are read', async () => {
   const { record, reads } = await setUp({ limits: { unowned: 2 } })
-  record.follow(pr(1), 'ext.a')
-  record.follow(pr(2), 'ext.a')
+  assert.ok(record.follow(pr(1), 'ext.a').ok)
+  assert.ok(record.follow(pr(2), 'ext.a').ok)
+  const early = record.follow(pr(3), 'ext.b')
+  assert.equal(!early.ok && early.code, 'limit_reached', 'the holds still waiting for the stored rows are counted')
   await record.flush()
   const before = reads.length
-  record.follow(pr(3), 'ext.b')
+  const late = record.follow(pr(3), 'ext.b')
+  assert.equal(!late.ok && late.code, 'limit_reached')
+  assert.ok(record.follow(pr(1), 'ext.b').ok, 'one that is kept already can still be held')
   await record.flush()
-  assert.equal(reads.length, before, 'nothing is read for a hold that found no room')
+  assert.equal(reads.length, before, 'and nothing more is read')
   assert.ok(!record.watchedUrls().includes(pr(3)))
   const refused = await record.read(pr(4), 'ext.b')
   assert.equal(!refused.ok && refused.code, 'limit_reached')
+})
+
+test('a watch’s first read is paid from the read budget, so watching and letting go in a loop is refused', async () => {
+  const { record, reads } = await setUp()
+  await record.whenLoaded()
+  for (let n = 1; n <= EXTENSION_READS_PER_WINDOW; n += 1) {
+    const hold = record.follow(pr(n), 'ext.board')
+    assert.ok(hold.ok)
+    hold.release()
+  }
+  const spent = record.follow(pr(500), 'ext.board')
+  assert.equal(!spent.ok && spent.code, 'limit_reached')
+  const read = await record.read(pr(501), 'ext.board')
+  assert.equal(!read.ok && read.code, 'limit_reached', '`get` pays from the same budget')
+  const again = record.follow(pr(1), 'ext.board')
+  assert.ok(again.ok, 'one read already costs nothing')
+  await record.flush()
+  assert.ok(reads.length <= EXTENSION_READS_PER_WINDOW)
+  again.release()
+})
+
+test('a second hold on a pull request whose first read is under way pays nothing', async () => {
+  const { record, reads } = await setUp()
+  await record.whenLoaded()
+  const holds = Array.from({ length: EXTENSION_READS_PER_WINDOW + 5 }, () => record.follow(pr(1), 'ext.board'))
+  assert.ok(holds.every((hold) => hold.ok))
+  await record.flush()
+  assert.deepEqual(reads, [pr(1)])
+  assert.ok(record.follow(pr(2), 'ext.board').ok, 'the budget is still there')
 })
 
 test('an extension’s reads of GitHub are held to a budget, and a reading kept answers past it', async () => {
