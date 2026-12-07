@@ -515,9 +515,14 @@ and it works on the reader's data with no round trip.
 - **Board.** Its lanes and cards come from data through keyed templates. While
   a card is dragged, only the window's drawing changes (the card in flight,
   the drop line). On release, the window sends one `onMove` with the card,
-  the lane it left, the lane it entered and its new index; the reader makes
-  the move in its copy as a pending edit and sends one `SurfaceUp` with the
-  edit's number. A keyboard move and a "Move to" do the same, one move each.
+  the lane it left, the lane it entered and its new index, which is its place
+  among the cards drawn there. The reader adds `beforeCardId`, the card drawn
+  at that place, or null for the end of the lane, makes the move in its copy
+  as a pending edit, and sends one `SurfaceUp` with the edit's number. The
+  move records where it goes by that neighbour and not by an index in the
+  data, since the drawn list leaves out items that are hidden, unkeyed or
+  doubled: on replay the card goes before its neighbour, or at the end of the
+  lane when the neighbour has gone. A keyboard move and a "Move to" do the same, one move each.
   A lane whose list is capped states its real count by binding `count`, and
   the move adds to and takes from the two lanes' counts. A board whose cards
   are not drawn from data (static cards) sends the move numbered as any action

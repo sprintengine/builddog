@@ -132,8 +132,17 @@ type Step = { path: string } | { keyPath: string; key: string }
 /** Where a component is drawn: its item's path and index, and the same as steps by key (null when it has none). */
 type Scope = { path: string; index?: number; keyed: readonly Step[] | null }
 
-/** A lane of a board drawn from data: where its cards' list is, and its count when that is bound. */
-type LaneRecord = { list: readonly Step[] | null; keyPath: string | null; count: readonly Step[] | null }
+/**
+ * A lane of a board: where its cards' list is, when it is drawn from data, its
+ * count when that is bound, and its cards as drawn, in order, each with its
+ * item's key.
+ */
+type LaneRecord = {
+  list: readonly Step[] | null
+  keyPath: string | null
+  count: readonly Step[] | null
+  cards: { id: string; key: string | null }[]
+}
 
 /** A board's lanes by their ids, and the lane and item key of each card, as last drawn. */
 type BoardRecord = {
@@ -400,10 +409,27 @@ function findCard(
 }
 
 /**
- * A Board's move (`$event` of its `onMove`) as a pending edit: the card is
- * found by its key in whichever lane holds it, taken out, and put at its new
- * index in the list of the lane that it entered, and each lane's count, when
- * it is bound, follows. It is dropped only when the card is in no lane, or the
+ * A Board's move with the card that it lands before: `beforeCardId` is the
+ * card drawn at `index` in the lane that it entered, counted without the
+ * moved card, or null for the end of the lane. The drawn list leaves out
+ * items that are hidden, unkeyed or doubled, so the drawn index is not a
+ * place in the data's list, and the neighbour is.
+ */
+function withNeighbour(board: BoardRecord, move: unknown): unknown {
+  if (!isPlainObject(move)) return move
+  const { cardId, toLaneId, index } = move
+  const to = typeof toLaneId === 'string' ? board.lanes.get(toLaneId) : undefined
+  if (!to || typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0) return move
+  const before = to.cards.filter((card) => card.id !== cardId)[index]
+  return { ...move, beforeCardId: before?.id ?? null }
+}
+
+/**
+ * A Board's move (`$event` of its `onMove`, with its neighbour) as a pending
+ * edit: the card is found by its key in whichever lane holds it, taken out,
+ * and put before its neighbour in the list of the lane that it entered, or at
+ * its end when the neighbour has gone, and each lane's count, when it is
+ * bound, follows. It is dropped only when the card is in no lane, or the
  * lane that it entered is gone. Null when the board's lanes or the card are
  * not drawn from data through keyed templates: such a move goes to the worker
  * and the card is drawn where the data says.
@@ -418,6 +444,9 @@ function boardMoveEdit(board: BoardRecord, move: unknown): PendingEdit['run'] | 
   if (!card || card.key === null || !to?.list || !to.keyPath) return null
   const key = card.key
   const target = to.list
+  const keyPath = to.keyPath
+  const neighbour = typeof move.beforeCardId === 'string' ? board.cards.get(move.beforeCardId) : undefined
+  const beforeKey = neighbour?.key ?? null
   return (model) => {
     const found = findCard(board, key, model)
     const entered = locate(target, model)
@@ -427,7 +456,8 @@ function boardMoveEdit(board: BoardRecord, move: unknown): PendingEdit['run'] | 
     const rest = [...found.list]
     const [item] = rest.splice(found.index, 1)
     const into = found.pointer === entered ? rest : [...enteredList]
-    into.splice(Math.min(index, into.length), 0, item)
+    const at = beforeKey === null ? -1 : into.findIndex((each: unknown) => asKey(readAt(each, keyPath)) === beforeKey)
+    into.splice(at < 0 ? into.length : at, 0, item)
     model.set(found.pointer, rest)
     if (found.pointer !== entered) model.set(entered, into)
     if (found.lane !== toLaneId) {
@@ -848,11 +878,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
               : null,
           keyPath: isTemplate(list) ? list.key : null,
           count: isBinding(raw.count) ? keyedPath(raw.count['@path'], scope) : null,
+          cards: [],
         }
         owner.board.lanes.set(props.id, record)
         inner = { board: owner.board, lane: { id: props.id, record } }
-      } else if (type === 'BoardCard' && owner.board && owner.lane && typeof props.id === 'string')
+      } else if (type === 'BoardCard' && owner.board && owner.lane && typeof props.id === 'string') {
         owner.board.cards.set(props.id, { lane: owner.lane.id, key: owner.item ?? null })
+        owner.lane.record.cards.push({ id: props.id, key: owner.item ?? null })
+      }
 
       const change = control?.change ?? (type === 'AgentPicker' ? 'onChange' : (open?.change ?? null))
       for (const [prop, spec] of Object.entries(specs)) {
@@ -1148,16 +1181,19 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         // A board's move is also drawn at once, as a pending edit under that number, unless it cannot be: a static
         // card, or a move past the cap, is drawn where the data says.
         const number = lastEdit + 1
+        // A board's move goes with the card that it lands before, which is what the reader replays.
+        const reported =
+          handler.board && args.length > 0 ? [withNeighbour(handler.board, args[0]), ...args.slice(1)] : args
         const move =
           handler.board && isPlainObject(handler.action) && isPlainObject(handler.action.event)
-            ? boardMoveEdit(handler.board, args[0])
+            ? boardMoveEdit(handler.board, reported[0])
             : null
         const ahead = move !== null && pending.length < MAX_PENDING_EDITS
         if (ahead) {
           pending.push({ number, run: move })
           replay()
         }
-        if (runAction(handler, args, number)) lastEdit = number
+        if (runAction(handler, reported, number)) lastEdit = number
         else if (ahead) {
           pending = pending.filter((edit) => edit.number !== number)
           replay()

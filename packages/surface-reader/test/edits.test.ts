@@ -122,7 +122,7 @@ test('a move is drawn at once, counts and all, and one action goes with its numb
   assert.equal(up.edit, 1)
   assert.equal(up.revision, 1)
   assert.deepEqual((up.message as SurfaceActionMessage).action.context, {
-    $event: { cardId: 'a', fromLaneId: 'todo', toLaneId: 'doing', index: 0 },
+    $event: { cardId: 'a', fromLaneId: 'todo', toLaneId: 'doing', index: 0, beforeCardId: 'c' },
   })
   assert.deepEqual(reader.pendingEdits, [1])
   viewer.settle()
@@ -499,4 +499,43 @@ test('a card that the worker moves elsewhere while this viewer’s move waits is
   assert.deepEqual(drawn(reader).done!.cards, [])
   viewer.settle()
   assert.deepEqual(drawn(reader).doing!.cards, ['a', 'c'])
+})
+
+test('a move lands before the card drawn at its place, which hidden items in the data do not shift', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: [...BOARD.slice(0, 2), { ...BOARD[2], visible: { '@path': 'shown' } }],
+    data: {
+      lanes: [
+        {
+          id: 'todo',
+          title: 'To do',
+          cards: [
+            { id: 'h', title: 'Hidden', shown: false },
+            { id: 'a', title: 'Alpha', shown: true },
+            { id: 'b', title: 'Beta', shown: true },
+          ],
+        },
+        { id: 'doing', title: 'Doing', cards: [{ id: 'c', title: 'Gamma', shown: true }] },
+      ],
+    },
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  assert.deepEqual(drawn(reader).todo!.cards, ['a', 'b'])
+  move(reader, 'c', 'todo', 1)
+  assert.deepEqual(drawn(reader).todo!.cards, ['a', 'c', 'b'], 'between Alpha and Beta, as it was dropped')
+  assert.deepEqual((viewer.up[0]!.message as SurfaceActionMessage).action.context.$event, {
+    cardId: 'c',
+    fromLaneId: 'doing',
+    toLaneId: 'todo',
+    index: 1,
+    beforeCardId: 'b',
+  })
+  move(reader, 'a', 'doing', 1)
+  assert.equal(
+    ((viewer.up[1]!.message as SurfaceActionMessage).action.context.$event as { beforeCardId: unknown }).beforeCardId,
+    null,
+  )
+  assert.deepEqual(drawn(reader).doing!.cards, ['a'])
 })

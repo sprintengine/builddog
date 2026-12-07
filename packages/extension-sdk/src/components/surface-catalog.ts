@@ -410,7 +410,7 @@ const INSTRUCTIONS = `Write a surface for this catalogue as a flat list of compo
 - Bind a value with \`{"@path": "/form/title"}\`. A value control whose value is bound writes what the person types into the viewer's own copy of the data at once; the worker receives it with the next action whose context names it.
 - \`set\`, \`toggle\` and \`clear\` change the viewer's own data and send nothing: use them for what only this viewer sees, under \`/view\`, such as which drawer is open.
 - A Dialog's and a Drawer's \`open\` is bound to a path under \`/view\`, and so is a Menu's when it has one. Open one with \`set\` or \`toggle\`; the component writes the path itself as the person closes it.
-- A Board drawn from data moves a card in the viewer's copy at once and sends its \`onMove\` event once, on release, with the move as \`$event\`: the card's id, the lane it left, the lane it entered and its new index. Give the lanes and their cards from data through keyed templates, and bind a capped lane's \`count\` to its real count.
+- A Board drawn from data moves a card in the viewer's copy at once and sends its \`onMove\` event once, on release, with the move as \`$event\`: the card's id, the lane it left, the lane it entered, its new index among the cards drawn there, and the card that it lands before (null for the end of the lane). Give the lanes and their cards from data through keyed templates, and bind a capped lane's \`count\` to its real count.
 - An action that the worker must handle is an event: \`{"event": {"name": "task.move", "context": {"id": {"@path": "id"}}}}\`. Give it the values it needs in its context.
 - A check that fails disables a button and marks an input as invalid; its message explains why.`
 
