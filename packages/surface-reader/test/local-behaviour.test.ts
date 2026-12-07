@@ -1,21 +1,31 @@
 // What the interactive components do on the viewer's side with no round trip:
 // an overlay's open state is the viewer's own data, which the component
 // writes as the person opens or closes it; a value control writes its binding
-// at once and sends nothing. The worker sees only the actions.
+// at once and sends nothing; and the functions that open a link, a chat or a
+// file ask the client, from a press. The worker sees only the actions.
 
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { SurfaceUp } from '../../extension-sdk/src/surfaces/envelope.js'
 import type { ComponentChild, ComponentNode } from '../../extension-sdk/src/components/tree.js'
-import { createSurfaceReader, type SurfaceReader } from '../src/index.js'
+import { createSurfaceReader, type SurfaceFileTarget, type SurfaceReader } from '../src/index.js'
 import { createFakeWorker } from './fakeWorker.js'
 
 const CATALOG = 'builddog/catalog/7'
 
-function open(dataModel: Record<string, unknown>, components: unknown[]): { reader: SurfaceReader; sent: SurfaceUp[] } {
+function open(
+  dataModel: Record<string, unknown>,
+  components: unknown[],
+): { reader: SurfaceReader; sent: SurfaceUp[]; opened: unknown[] } {
   const sent: SurfaceUp[] = []
-  const reader = createSurfaceReader({ send: (up) => sent.push(up) })
+  const opened: unknown[] = []
+  const reader = createSurfaceReader({
+    send: (up) => sent.push(up),
+    openUrl: (url) => opened.push({ url }),
+    openChat: (id) => opened.push({ chat: id }),
+    openFile: (file: SurfaceFileTarget) => opened.push(file),
+  })
   const created = reader.receive({
     surface: 'panel',
     revision: 1,
@@ -23,7 +33,7 @@ function open(dataModel: Record<string, unknown>, components: unknown[]): { read
     message: { version: '1.0', createSurface: { surfaceId: 'panel', catalogId: CATALOG, dataModel, components } },
   })
   assert.ok(created.ok, created.ok ? '' : created.error)
-  return { reader, sent }
+  return { reader, sent, opened }
 }
 
 function tree(reader: SurfaceReader): ComponentNode {
@@ -205,4 +215,52 @@ test('the inputs and pickers write the viewer’s own data at once, send nothing
   press(reader, 'Button', 'onPress')
   assert.equal(viewer.up.length, 1)
   assert.deepEqual((viewer.up[0]!.message as { action: { context: unknown } }).action.context, { draft })
+})
+
+test('openUrl, openChat and openFile ask the client from a granted press, with what they name', () => {
+  const { reader, opened, sent } = open({ chat: 'agent-7', file: 'src/index.ts' }, [
+    { id: 'root', component: 'Stack', children: ['link', 'chat', 'file', 'line', 'bad'] },
+    {
+      id: 'link',
+      component: 'Button',
+      text: 'Docs',
+      onPress: { functionCall: { '@call': 'openUrl', args: { url: 'https://example.com/docs' } } },
+    },
+    {
+      id: 'chat',
+      component: 'Button',
+      text: 'Chat',
+      onPress: { functionCall: { '@call': 'openChat', args: { id: { '@path': '/chat' } } } },
+    },
+    {
+      id: 'file',
+      component: 'Button',
+      text: 'File',
+      onPress: { functionCall: { '@call': 'openFile', args: { path: { '@path': '/file' } } } },
+    },
+    {
+      id: 'line',
+      component: 'Button',
+      text: 'Line',
+      onPress: { functionCall: { '@call': 'openFile', args: { path: 'README.md', line: 12, column: 3 } } },
+    },
+    {
+      id: 'bad',
+      component: 'Button',
+      text: 'A column with no line',
+      onPress: { functionCall: { '@call': 'openFile', args: { path: 'README.md', column: 3 } } },
+    },
+  ])
+  // A press that the window did not grant opens nothing.
+  for (const key of ['link', 'chat', 'file', 'line'])
+    reader.dispatch(callback(find(tree(reader), 'Button', key), 'onPress'), [])
+  assert.deepEqual(opened, [])
+  for (const key of ['link', 'chat', 'file', 'line', 'bad']) press(reader, 'Button', 'onPress', key)
+  assert.deepEqual(opened, [
+    { url: 'https://example.com/docs' },
+    { chat: 'agent-7' },
+    { path: 'src/index.ts' },
+    { path: 'README.md', line: 12, column: 3 },
+  ])
+  assert.deepEqual(sent, [])
 })

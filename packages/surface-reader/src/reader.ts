@@ -52,7 +52,7 @@ import {
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { parseComponentTree, type ComponentTreeResult } from '../../extension-sdk/src/components/tree.js'
 import type { SurfaceDown, SurfaceUp } from '../../extension-sdk/src/surfaces/envelope.js'
-import { createSurfaceFunctions, type FunctionHost, type FunctionScope } from './functions.js'
+import { createSurfaceFunctions, type FunctionHost, type FunctionScope, type SurfaceFileTarget } from './functions.js'
 import {
   POSITION_KEY,
   isActingFunction,
@@ -66,6 +66,10 @@ export type SurfaceReaderOptions = {
   send(up: SurfaceUp): void
   /** Opens an https, http or mailto address, after a press (`openUrl`). */
   openUrl?(url: string): void
+  /** Brings a chat of the surface's workspace to the front, by its agent id, after a press (`openChat`). */
+  openChat?(id: string): void
+  /** Brings a file of the surface's workspace to the front, at a line and a column, after a press (`openFile`). */
+  openFile?(file: SurfaceFileTarget): void
   /** The viewer's language, for the format functions. English by default. */
   locale?: string
   /** The time zone that `formatDate` shows; the machine's own when absent. */
@@ -368,6 +372,12 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     // Asked only from an action that the window granted a gesture; the A2UI reader checks the same.
     openUrl: (url) => {
       if (activated) options.openUrl?.(url)
+    },
+    openChat: (id) => {
+      if (activated) options.openChat?.(id)
+    },
+    openFile: (file) => {
+      if (activated) options.openFile?.(file)
     },
   }
   const implementations = createSurfaceFunctions(host)

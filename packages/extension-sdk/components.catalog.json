@@ -5283,6 +5283,70 @@
         "args"
       ],
       "unevaluatedProperties": false
+    },
+    "openChat": {
+      "type": "object",
+      "description": "Brings a chat of the surface's workspace to the front, by its agent id, in the viewer's window. Only a press can run it.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "openChat"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "unevaluatedProperties": false
+    },
+    "openFile": {
+      "type": "object",
+      "description": "Brings a file of the surface's workspace to the front, by its path in the workspace, in the viewer's window, with its editor at a line and a column (whole numbers from 1; a column only beside a line). Only a press can run it.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "openFile"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "line": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            },
+            "column": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "unevaluatedProperties": false
     }
   },
   "$defs": {
@@ -5498,6 +5562,12 @@
         },
         {
           "$ref": "#/functions/openUrl"
+        },
+        {
+          "$ref": "#/functions/openChat"
+        },
+        {
+          "$ref": "#/functions/openFile"
         }
       ]
     },
