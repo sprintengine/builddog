@@ -116,7 +116,13 @@ export function createServerModules(deps: {
     approvals,
     installed: () => installedStandingOf(discovery.current()),
     // Switched off or no longer approved: its terminals stay open, the person's now.
-    released: (moduleId) => core.extensionTerminals.forget(moduleId),
+    released: (moduleId) => {
+      core.extensionTerminals.forget(moduleId)
+      core.pullRequests.record.releaseHolder(moduleId)
+    },
+    // Its worker ended, for whatever reason: the pull requests it watched are
+    // let go here, since its own stop is refused once its approval is gone.
+    ended: (moduleId) => core.pullRequests.record.releaseHolder(moduleId),
     toolsChanged: () => gateway?.notifyToolsListChanged(),
     stateChanged: () => hub.deliverChanged(),
     // Read again, it is no longer loaded: registering it again asks again.
