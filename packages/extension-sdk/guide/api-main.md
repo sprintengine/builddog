@@ -338,11 +338,10 @@ handler: async (args, context) => {
   a person who views a chat from a paired machine cannot see a panel that your
   extension opens for that chat. A browser tab that BuildDog serves does not
   hear an open request either.
-- `revealed: true` means that the panel came to the front in the window that
-  the person is using, and that they have used this machine in the last two
-  minutes. When BuildDog cannot tell that the person is in front of the
-  window, for example because they are away or at another machine, the
-  answer is `revealed: false`.
+- `revealed: true` means that the focused window on this machine shows the
+  workspace and brought the panel's tab to the front. Otherwise the answer is
+  `revealed: false`. It is information about the window, not a promise that
+  the person is looking at it.
 - In tests, the fake main host records each open in `panelOpens`, and
   `revealPanels` sets what it answers. A fake frame host given that main host
   hands the argument to its open panels.

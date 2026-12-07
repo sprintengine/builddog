@@ -17,12 +17,11 @@
 // (`revealed: false`).
 //
 // Nothing here raises, shows or focuses a window: the person sees it when they
-// look (extension-open.ts). An open is `revealed` only when the window that
-// put it in front is the focused one and the person has used this machine in
-// the last two minutes. A window here cannot tell whether the person is
-// looking at it from another machine, where a paired window draws only its
-// own machine's extensions, so a window they are not in front of never says
-// that they can see the panel. A window that does not answer in time is passed
+// look (extension-open.ts). An open is `revealed` only when the focused
+// window on this machine shows the workspace and brought the tab to the
+// front. It is information, not a promise that the person is looking: a
+// window here cannot tell whether the person is at another machine, where a
+// window draws only that machine's extensions. A window that does not answer in time is passed
 // over, the honest reading of silence being that it shows nothing to open in.
 //
 // Electron-free: a target is anything that can be sent a message, recognised
@@ -61,9 +60,6 @@ export const EXTENSION_OPEN_WAIT_MS = 3_000
 export const NO_WINDOW_MESSAGE = 'No BuildDog window is open on this machine: open BuildDog and try again.'
 export const NO_WORKSPACE_MESSAGE =
   'No BuildDog window on this machine is showing a workspace: open a workspace in BuildDog and try again.'
-/** How long this machine may go without input before the person counts as away from it. */
-export const PERSON_AWAY_AFTER_SECONDS = 120
-
 export const WORKSPACE_NOT_HELD_MESSAGE =
   'No BuildDog window on this machine holds that workspace, so there is no pane to open it in.'
 
@@ -72,8 +68,6 @@ export type ExtensionOpenBrokerDeps = {
   targets: () => ExtensionOpenTarget[]
   newRequestId?: () => string
   waitMs?: number
-  /** Seconds since the person last used this machine's keyboard or pointer. Absent, they count as here. */
-  idleSeconds?: () => number
 }
 
 export type ExtensionOpenBroker = {
@@ -100,11 +94,9 @@ export function createExtensionOpenBroker(deps: ExtensionOpenBrokerDeps): Extens
   const waiters = new Map<string, Waiter>()
   let disposed = false
 
-  /** The outcome, revealed only when `target` is the window that the person is in front of now. */
+  /** The outcome, revealed only when `target`, which brought the tab to the front, is the focused window. */
   function asSeen(target: ExtensionOpenTarget, outcome: ExtensionOpenOutcome & { ok: true }): ExtensionOpenOutcome {
-    if (!outcome.revealed) return outcome
-    const here = (deps.idleSeconds?.() ?? 0) < PERSON_AWAY_AFTER_SECONDS
-    return here && target.isFocused() ? outcome : { ...outcome, revealed: false }
+    return outcome.revealed && !target.isFocused() ? { ...outcome, revealed: false } : outcome
   }
 
   /** Ask one window; null when it did not answer in time or went away. */

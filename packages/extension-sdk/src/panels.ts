@@ -47,9 +47,9 @@ export type ExtensionPanelOpenRequest = {
 /** What `studio.openPanel` answers. */
 export type ExtensionPanelOpenResult = {
   /**
-   * Whether the panel is in front of the person now: in front in the pane of
-   * the window that they are using, on a machine that they used in the last
-   * two minutes. False is not a failure. The tab may wait behind another, or
+   * Whether the panel is in front now: the focused window on this machine
+   * shows the workspace and brought the tab to the front. It is information,
+   * not a promise that the person is looking. False is not a failure. The tab may wait behind another, or
    * in a workspace that the window holds but does not show, or no window may
    * hold the workspace at all. A window on another machine never shows it.
    */

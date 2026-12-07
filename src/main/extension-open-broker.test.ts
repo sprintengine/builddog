@@ -11,7 +11,6 @@ import {
 import {
   NO_WINDOW_MESSAGE,
   NO_WORKSPACE_MESSAGE,
-  PERSON_AWAY_AFTER_SECONDS,
   WORKSPACE_NOT_HELD_MESSAGE,
   createExtensionOpenBroker,
   type ExtensionOpenBroker,
@@ -64,10 +63,7 @@ function fakeWindow(
   return window
 }
 
-function setup(
-  specs: Array<[string, { focused?: boolean; visible?: boolean; answer: Answer }]>,
-  idleSeconds: () => number = () => 0,
-) {
+function setup(specs: Array<[string, { focused?: boolean; visible?: boolean; answer: Answer }]>) {
   asked.length = 0
   let ids = 0
   let windows: FakeWindow[] = []
@@ -75,7 +71,6 @@ function setup(
     targets: () => windows,
     newRequestId: () => `r${++ids}`,
     waitMs: 20,
-    idleSeconds,
   })
   windows = specs.map(([name, options]) => fakeWindow(() => broker, name, options))
   return { broker, windows }
@@ -258,11 +253,10 @@ test('a request that names no workspace is asked with no place, as before', asyn
   assert.equal(windows[0]!.asked[0]!.place, undefined)
 })
 
-test('an open is revealed only in the focused window, while the person is at this machine', async () => {
-  let idle = 0
-  const { broker } = setup([['focused', { focused: true, answer: OPENED('ws-1') }]], () => idle)
+test('an open is revealed in the focused window that brought it to the front, however long the person sat still', async () => {
+  const { broker } = setup([['focused', { focused: true, answer: OPENED('ws-1') }]])
   assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-1', revealed: true })
-  // Away from this machine (at another one, say): the window cannot say the person sees it.
-  idle = PERSON_AWAY_AFTER_SECONDS
-  assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-1', revealed: false })
+  // A window that is not focused does not reveal it, though it brought the tab forward.
+  const behind = setup([['other', { visible: true, answer: OPENED('ws-1') }]])
+  assert.deepEqual(await behind.broker.open(REQUEST), { ok: true, workspaceId: 'ws-1', revealed: false })
 })
