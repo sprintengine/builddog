@@ -172,6 +172,10 @@ export type {
 import type { ModuleMethodContracts, ModuleMethodRegistrations } from './methods.js'
 export { MODULE_METHOD_MAX_CHARS, isModuleMethodName } from './methods.js'
 
+// A panel's surface between its worker and one viewer: the A2UI message, with
+// the revision and the edit numbers beside it (docs/design/extension-surfaces.md).
+export type { SurfaceDown, SurfaceMessage, SurfaceUp } from './surfaces/envelope.js'
+
 export type StartupHook = () => void | Promise<void>
 export type ShutdownBeginHook = () => void | Promise<void>
 export type ShutdownHook = () => void | Promise<void>
