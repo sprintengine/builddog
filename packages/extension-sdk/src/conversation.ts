@@ -513,61 +513,10 @@ export function getConversationService(host: MainHost): ModuleConversationServic
   }
 }
 
-// ── Opening a chat from the renderer ─────────────────────────────────────────
-
-export type ModuleOpenChatInput = {
-  workspaceId: string
-  prompt?: string
-  skills?: string[]
-  /** Agent runtime id from `listChatRuntimes()`; absent takes the user's last-selected one. */
-  cli?: string
-  model?: string
-  /**
-   * Send the prompt as the chat's first turn. Default false: the prompt lands
-   * in the composer as a draft the user reads and sends themselves.
-   *
-   * A draft needs `chat:draft` or `conversation:own`; `send: true` needs
-   * `conversation:own`, since it puts words in the agent's ear the person
-   * has not read.
-   */
-  send?: boolean
-  /**
-   * The chat's title in its tab and the sidebar ("Fix CI on acme/app#12"), up
-   * to 120 characters; absent, a name from the shared pool. Check
-   * `host.supports('chat.open-options')`.
-   */
-  name?: string
-  /**
-   * Your own key for this chat (up to 200 characters), so asking again focuses
-   * it instead of opening a second: when this module already opened a chat in
-   * the workspace with the same key and it is still there, that chat comes to
-   * the front and the answer says `existing: true`. Nothing else in the input
-   * is applied to it: its draft stays the person's and nothing is sent. Check
-   * `host.supports('chat.open-options')`.
-   */
-  dedupeKey?: string
-}
-
-export type ModuleOpenChatResult =
-  /** `existing`: the chat `dedupeKey` named, focused rather than opened. */
-  | { ok: true; agentId: string; existing?: true }
-  | {
-      ok: false
-      code:
-        | 'not_permitted'
-        | 'approval_required'
-        | 'unknown_workspace'
-        | 'workspace_folder_missing'
-        | 'cli_not_conversational'
-        | 'unavailable'
-        | 'invalid_input'
-      message: string
-    }
-
 /** One agent runtime a chat can run on, as a picker row. */
 export type ModuleChatRuntimeOption = {
   /**
-   * The chat runtime id: what `openChat`'s and `create`'s `cli`, a scheduled
+   * The chat runtime id: what `create`'s `cli`, a scheduled
    * agent's `cli` and a companion's `engine.cli` take (`claude-code`, `codex`,
    * `cursor`, `opencode`, `grok`, `kimi-code`).
    */

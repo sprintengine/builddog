@@ -94,7 +94,7 @@ test('live-runtime', async () => {
           : workspaceId === 'ws-folderless'
             ? { workingRoot: null, agents: [] }
             : null,
-      revealAgentTab: (workspaceId, agentId, name) => reveals.push({ workspaceId, agentId, name }),
+      revealAgentTab: (workspaceId, agentId, name) => reveals.push({ workspaceId, agentId, name }) > 0,
       focusFileTab: (workspaceId, absolutePath) => workspaceId === 'ws-1' && absolutePath === '/repo/notes/plan.md',
     })
 

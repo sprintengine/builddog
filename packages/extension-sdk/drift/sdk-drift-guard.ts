@@ -385,8 +385,6 @@ expectType<
   >
 >()
 expectType<IsExact<InWorker<appConversation.ModuleConversationService>, sdk.ModuleConversationService>>()
-expectType<IsExact<appConversation.ModuleOpenChatInput, sdk.ModuleOpenChatInput>>()
-expectType<IsExact<appConversation.ModuleOpenChatResult, sdk.ModuleOpenChatResult>>()
 expectType<IsExact<appConversation.ModuleChatRuntimeOption, sdk.ModuleChatRuntimeOption>>()
 expectType<IsExact<appConversation.ModuleConversationPlanDecision, sdk.ModuleConversationPlanDecision>>()
 expectType<IsExact<appConversation.ModuleConversationPage, sdk.ModuleConversationPage>>()

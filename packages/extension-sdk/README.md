@@ -283,9 +283,9 @@ if (studio.supports('conversations')) startChatFeatures(studio)
 
 `supports(name)` is true for a capability the host provides now — a service
 can be missing because the module that provides it is turned off. Names:
-`conversations`, `chat.open`, `companion-agents`, `scheduled-agents`,
-`secrets:own`, `github:api`, `storage:own`, `mcp-tools`, `module-assets`,
-`notifications`, `backlog-write`, `usage`, `activity`, and the finer ones
+`conversations`, `companion-agents`, `scheduled-agents`, `secrets`,
+`github`, `storage`, `mcp-tools`, `notifications`, `backlog-write`, `usage`,
+`activity`, `pull-requests`, and the finer ones
 described where their API is below. An unknown name answers `false`, so an
 extension may probe for capabilities newer than its SDK.
 

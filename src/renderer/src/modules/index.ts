@@ -383,7 +383,11 @@ if (typeof window !== 'undefined') {
         )
         // Tab focus over the layout tab helpers: a chat is an agent tab whose
         // record runs on the conversation runtime, and a file tab resolves
-        // against the working root like every other live-runtime path.
+        // against the working root like every other live-runtime path. Its
+        // workspace comes to the front first, as every other reveal does
+        // (utils/agentTabReveal.ts): an extension's surface asking is itself a
+        // door or a modal over the workspaces, and a tab selected under it
+        // would show the person nothing.
         rendererHost.setTabFocuser(
           createModuleTabFocuser({
             getWorkspace: (workspaceId) => {
@@ -400,21 +404,26 @@ if (typeof window !== 'undefined') {
                   })),
               }
             },
-            revealAgentTab: (workspaceId, agentId, name) => {
-              if (modelRegistry.focusOrAddAgentTab(workspaceId, agentId, name)) return
-              const state = useWorkspaceStore.getState()
-              const view = chatViewOfWorkspace(state, workspaceId)
-              if (!view) return
-              try {
-                state.updateLayout(
-                  workspaceId,
-                  modelRegistry.ensureAgentTabInLayoutModel(view.layoutModel, agentId, name),
-                )
-              } catch {
-                // The chat stays available even if layout persistence is busy.
-              }
+            revealAgentTab: (workspaceId, agentId, name) =>
+              modelRegistry.revealAgentTab(
+                { workspaceId, agentId, name },
+                {
+                  getWorkspace: (id) => {
+                    const state = useWorkspaceStore.getState()
+                    const workspace = state.workspaces.find((candidate) => candidate.id === id)
+                    const view = chatViewOfWorkspace(state, id)
+                    return workspace && view
+                      ? { id: workspace.id, agents: workspace.agents, layoutModel: view.layoutModel }
+                      : null
+                  },
+                  setActiveWorkspace: (id) => useWorkspaceStore.getState().setActiveWorkspace(id),
+                  updateLayout: (id, layoutModel) => useWorkspaceStore.getState().updateLayout(id, layoutModel),
+                },
+              ),
+            focusFileTab: (workspaceId, absolutePath) => {
+              useWorkspaceStore.getState().setActiveWorkspace(workspaceId)
+              return modelRegistry.focusFileTab(workspaceId, absolutePath)
             },
-            focusFileTab: (workspaceId, absolutePath) => modelRegistry.focusFileTab(workspaceId, absolutePath),
           }),
         )
         // A module opens its own surfaces through the store actions its door

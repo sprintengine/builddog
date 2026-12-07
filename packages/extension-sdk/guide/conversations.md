@@ -32,6 +32,18 @@ presets, `setPermissionPreset`, `setModel` and approval `decision`s;
 `MainHost.listChatRuntimes()`; and `text-generation`,
 `getTextGenerationService`.
 
+## Opening a chat for the person
+
+A surface opens any chat in a workspace the window knows with
+`studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`, where
+`id` is the chat's `agentId` (the one `create` answered, or one a board kept).
+The window brings that workspace to the front and selects the chat's tab, and
+the call answers `{ focused: false }` when the window has no such chat. It is
+the person's own window moving, and the extension learns nothing about the
+chat from it, so it is not limited to the extension's own chats. A chat on
+another paired machine is not in this window, so the call answers
+`{ focused: false }` for it. There is no separate `chat.open`.
+
 ## Runtime ids
 
 One id space names an agent runtime everywhere a extension picks one: the id

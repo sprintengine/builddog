@@ -9,7 +9,10 @@ import type { ModuleChatRuntimeOption } from '../../../shared/modules/conversati
 export type ModuleFocusTabInput = {
   workspaceId: string
   kind: 'chat' | 'file'
-  /** A chat's agent id (from `openChat` or the conversation service), or a workspace-relative file path. */
+  /**
+   * A chat's agent id (any chat in the workspace: one the conversation service
+   * started, or one of the person's own), or a workspace-relative file path.
+   */
   id: string
 }
 
@@ -18,8 +21,9 @@ export type WorkspaceTabPorts = {
   getWorkspace: (
     workspaceId: string,
   ) => { workingRoot: string | null; agents: Array<{ id: string; name: string; isChat: boolean }> } | null
-  /** Focus (or add) the agent's layout tab. */
-  revealAgentTab: (workspaceId: string, agentId: string, name: string) => void
+  /** Bring the workspace to the front and focus (or add) the agent's layout tab; false when it could not. */
+  revealAgentTab: (workspaceId: string, agentId: string, name: string) => boolean
+  /** Bring the workspace to the front and focus the file's tab; false when it could not. */
   focusFileTab: (workspaceId: string, absolutePath: string) => boolean
 }
 
@@ -34,8 +38,7 @@ export function createModuleTabFocuser(ports: WorkspaceTabPorts): ModuleTabFocus
       // unknown id returns false rather than minting a phantom tab.
       const agent = workspace.agents.find((candidate) => candidate.id === input.id)
       if (!agent?.isChat) return false
-      ports.revealAgentTab(input.workspaceId, agent.id, agent.name)
-      return true
+      return ports.revealAgentTab(input.workspaceId, agent.id, agent.name)
     }
     if (!workspace.workingRoot) return false
     if (input.id.startsWith('/') || /^[A-Za-z]:[\\/]/.test(input.id) || input.id.split(/[\\/]+/).includes('..')) {

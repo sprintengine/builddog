@@ -46,6 +46,7 @@ door. A cluster of controls belongs in a door.
 | Reading the person's own chats (standups, prompt coaching) | worker: `getActivityService(studio)` | `conversation:read` (broad) |
 | An agent doing work in a chat | worker: `getConversationService(studio)` | `conversation:own` (or `:read`) |
 | Hand the person a prepared chat | surface: `studio.host.call('chat.draft', { workspaceId, prompt, name })` | `chat:draft` |
+| Open a chat (a task's agent, a chat the person started) | surface: `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id: agentId })`, which brings its workspace to the front | — |
 | Ask a model one question (summary, digest, JSON), no chat | worker: `getTextGenerationService(studio).generate` | `agents:generate` |
 | A background agent returning validated JSON | worker: `getCompanionAgentsService(studio)`, `runStructured({ tools: 'none' })` | `agents:companion` |
 | An agent that runs on a schedule | worker: `getScheduledAgentsService(studio)` (`tag`, `onRun` to trace runs) | `schedules:own` |
@@ -80,6 +81,7 @@ out to an agent CLI from the worker to get around it. See the
 
 ## Ask the host first
 
-Before relying on a capability, ask: `studio.supports('conversations')`,
-`'chat.open'`, `'secrets'`, `'github'`, `'storage'`, `'mcp-tools'`, … A host
+Before relying on a capability, ask: in the worker, `studio.supports('conversations')`,
+`'secrets'`, `'github'`, `'storage'`, `'mcp-tools'`, `'pull-requests'`, …; in a
+surface, `studio.host.has(method)` (`'chat.draft'`, `'tabs.focus'`, …). A host
 without it answers `false`; degrade with a message instead of throwing.

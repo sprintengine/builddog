@@ -1503,8 +1503,6 @@ export {
   type ModuleConversationStatus,
   type ModuleConversationStreamFrame,
   type ModuleConversationSummary,
-  type ModuleOpenChatInput,
-  type ModuleOpenChatResult,
 } from './conversation.js'
 
 // ── Backlog, usage and activity services ─────────────────────────────────────
