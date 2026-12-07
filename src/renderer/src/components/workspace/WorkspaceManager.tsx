@@ -290,9 +290,11 @@ import {
   computeRetainedWorkspaceLayoutIds,
   WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
   WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
+  WORKSPACE_LAYOUT_RETAINED_IDLE_CHAT_LIMIT,
   WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
   WORKSPACE_LAYOUT_WARM_HIDDEN_LIMIT,
   layerRetentionInputs,
+  layersHoldingTerminals,
   workspaceLayers,
   type WorkspaceLayoutRetentionReason,
 } from './workspaceLayoutRetention'
@@ -2164,6 +2166,21 @@ export default function WorkspaceManager() {
       idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
       inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
       busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
+      // Idle chats are kept in greater number than layouts that hold a
+      // terminal. Read off the live records, as `startsTerminalAgent` is:
+      // this window's projection does not follow a change of agents.
+      terminalWorkspaceIds: layersHoldingTerminals({
+        records: useWorkspaceStore.getState().workspaces.map((workspace) => ({
+          id: workspace.id,
+          agentRuntimeKinds: Object.values(workspace.agents ?? {}).map(
+            (agent) => normalizeAgentRuntime(agent).runtimeKind,
+          ),
+        })),
+        terminalSessionLayerIds: terminalSessions.flatMap((session) =>
+          typeof session.workspaceId === 'string' ? [session.workspaceId] : [],
+        ),
+      }),
+      idleChatLimit: WORKSPACE_LAYOUT_RETAINED_IDLE_CHAT_LIMIT,
     })
 
     const nextReasons: Record<string, WorkspaceLayoutRetentionReason> = {}
@@ -2208,6 +2225,7 @@ export default function WorkspaceManager() {
     mountedWorkspaceIds,
     retentionInputsNow,
     startingInBackgroundIds,
+    terminalSessions,
     windowActiveWorkspaceId,
     workspaceLayoutRetentionTick,
   ])
