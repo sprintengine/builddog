@@ -86,7 +86,7 @@ function harness(
         status: 'ready',
         createdAt: sessionSeq,
         updatedAt: sessionSeq,
-        // The levels that the chat provider runs.
+        // The levels that the chat provider runs, a narrower list than the CLI declares.
         capabilities: { reasoningEfforts: PROVIDER_EFFORTS } as ConversationSessionSummary['capabilities'],
         ...(input.permissionPreset ? { permissionPreset: input.permissionPreset } : {}),
         ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}),
@@ -188,8 +188,10 @@ function harness(
       return { ok: true, path: input.destinationPath, branch: input.branchName, baseRef: 'main' }
     },
     newWorktreeSuffix: () => 'AB12',
-    // Claude Code offers three levels here; Cursor offers none.
-    reasoningLevels: (cli) => (cli === 'claude-code' ? ['low', 'medium', 'high'] : []),
+    // Claude Code declares four levels here, and its chat provider runs three
+    // of them. Cursor declares none.
+    reasoningLevels: (cli) => (cli === 'claude-code' ? ['low', 'medium', 'high', 'max'] : []),
+    providerEfforts: () => PROVIDER_EFFORTS,
     startSession: (input) => runtime.startSession(input),
     send: async () => ({ ok: true }) as never,
     newAgentSuffix: () => `s${++suffix}`,
@@ -339,6 +341,14 @@ test('create starts a chat at one of its CLI’s effort levels, and refuses any 
   assert.equal(!blank.ok && blank.code, 'invalid_input')
   const notText = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 3 as never })
   assert.equal(!notText.ok && notText.code, 'invalid_input')
+  // A level that the CLI declares and its chat provider does not run is
+  // refused too, rather than started and dropped.
+  const notRun = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 'max' })
+  assert.deepEqual(notRun, {
+    ok: false,
+    code: 'invalid_input',
+    message: '"claude-code" has no effort level "max". Its levels are low, medium, high.',
+  })
   assert.equal(Object.keys(workspaces[0]!.agents).length, before, 'a refused effort starts nothing')
 })
 
@@ -362,7 +372,7 @@ test('every send runs at the effort that the chat keeps, including the person’
   assert.equal(calls.sends.at(-1)?.reasoningEffort, 'low')
 
   // A level that the provider does not run is left out, as a window's send leaves it out.
-  workspaces[0]!.agents[ref.agentId] = { ...agent, conversationReasoningEffort: 'ultra' }
+  workspaces[0]!.agents[ref.agentId] = { ...agent, conversationReasoningEffort: 'max' }
   await service.send(ref, { message: 'fourth' })
   assert.equal('reasoningEffort' in calls.sends.at(-1)!, false)
 

@@ -895,6 +895,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       listPluginRegistryEntries()
         .find((entry) => entry.id === cli)
         ?.reasoningSelection?.levels.map((level) => level.id) ?? [],
+    // The levels that a chat provider runs, which an extension's chat is held to.
+    providerEfforts: (providerId) => conversationRuntime.getProviderCapabilities(providerId)?.reasoningEfforts,
     // A new chat's worktree, cut by the machine the chat runs on, as a
     // scheduled run's is: from this core's worktree pool (a fresh one when the
     // pool declines), on the default branch, locked to its branch until the

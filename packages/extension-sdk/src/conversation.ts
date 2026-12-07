@@ -261,10 +261,11 @@ export type ModuleConversationCreateInput = {
   model?: string
   /**
    * The effort level that the chat runs at (`high`): one of the levels that
-   * its CLI offers, which is what an AgentPicker reports as `effort`. The
-   * chat keeps it as a window's New chat keeps its effort pick. An effort
-   * that the CLI does not offer, or an effort for a CLI that offers no
-   * levels, is refused with `invalid_input` and starts nothing. Check
+   * its CLI offers and its chat runs. The chat keeps it as a window's New
+   * chat keeps its effort pick, and every send runs at it. An effort that
+   * the CLI does not offer, one that its chat does not run (Codex's `max`
+   * and `ultra` run only in a terminal), or an effort for a CLI that offers
+   * no levels, is refused with `invalid_input` and starts nothing. Check
    * `host.supports('conversation-effort')`: an older host ignores it.
    */
   effort?: string

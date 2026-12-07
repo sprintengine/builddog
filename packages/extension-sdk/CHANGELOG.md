@@ -230,9 +230,10 @@
 ### Follow-ups to the panels and services
 
 - The conversation service's `create` takes `effort`, one of the levels that
-  the chat's CLI offers, so the whole choice that an `AgentPicker` reports can
-  start a chat. An effort that the CLI does not offer, or any effort for a CLI
-  that offers no levels, answers `invalid_input` and starts nothing. Every
+  the chat's CLI offers and its chat runs. An effort that the CLI does not
+  offer, one that it runs only in a terminal (Codex's `max` and `ultra`, which
+  an `AgentPicker` offers), or any effort for a CLI that offers no levels,
+  answers `invalid_input` and starts nothing. Every
   `send` to the chat runs at the effort that the chat keeps: the one that
   `create` was given, or the one that the person picked since. Check
   `supports('conversation-effort')`: an older host ignores it. The testing
