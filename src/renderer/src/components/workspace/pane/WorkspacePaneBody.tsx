@@ -415,6 +415,7 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
           point="panels"
           id={tab.extension.panel}
           workspaceId={workspaceId}
+          paneTabId={tab.id}
         />
       ) : (
         <PaneUnavailable />

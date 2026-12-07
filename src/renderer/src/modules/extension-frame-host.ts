@@ -3,8 +3,10 @@
 // postMessage; this hears only the frame's own window, holds every message to
 // the frame's budget, and:
 //
-// - answers `ready` with `hello`: the theme and the workspace a panel was
-//   opened in, after which the bootstrap mounts the extension's entry;
+// - answers `ready` with `hello`: the theme, the workspace a panel was
+//   opened in and what it was opened with (`args`), after which the bootstrap
+//   mounts the extension's entry; a panel opened again with a new argument
+//   hears it as `open`;
 // - passes each host call to the window's Studio (`extension.call`), where the
 //   host's gate checks it as the extension and as this window's connection;
 //   a client method the Studio admitted (a toast, a drafted chat, opening a
@@ -24,6 +26,7 @@
 // says about itself.
 
 import { copy } from '../../../shared/copy'
+import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/services'
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
 import { EXTENSION_EDITOR_TEXT_MAX_BYTES } from '../../../../packages/extension-sdk/src/custom-editors'
@@ -96,6 +99,8 @@ export type ExtensionFrameHostOptions = {
   post: (message: unknown) => void
   /** The workspace a panel or custom editor was opened in. */
   workspaceId?: string
+  /** What a panel was opened with and has not been handed yet, taken when `hello` is sent; undefined for none. */
+  args?: () => JsonValue | undefined
   /** A custom editor's document; absent for every other surface. */
   document?: ExtensionFrameDocumentChannel
   /** A components panel's runtime; absent for every surface that draws itself. */
@@ -133,6 +138,12 @@ export type ExtensionFrameHost = {
   sendComponents(event: string, payload: unknown): void
   sendTheme(): void
   push(topic: string, payload?: unknown): void
+  /**
+   * The panel was opened again with a new argument: told as `open` once the
+   * frame was sent `hello`. Answers whether it was told; before `hello` it is
+   * not, and is left for `hello`, which reads `args` when it is sent.
+   */
+  open(args: JsonValue): boolean
   dispose(): void
   /**
    * The surface closed: stop at once, but for up to `graceMs` still pass on
@@ -175,6 +186,8 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   const waiting = new Set<number>()
   const cancelled = new Set<number>()
   let alive = true
+  // `hello` went out: a later argument is the frame's to hear as `open`.
+  let greeted = false
   // Closed, and waiting a moment for the unloading document's last writes.
   let closing: { finish: () => void } | null = null
   // The frame's window as last heard: a closed surface's frame is no longer in the page.
@@ -378,6 +391,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         if (waiting.has(id)) cancelled.add(id)
       } else if (message.kind === 'evt') {
         if (message.event === EXTENSION_FRAME_EVENTS.ready) {
+          const args = options.args?.()
           post({
             kind: 'evt',
             event: EXTENSION_FRAME_EVENTS.hello,
@@ -386,8 +400,10 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
               locale: options.locale?.() ?? navigator.language,
               client: options.clientKind ?? 'desktop',
               ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
+              ...(args !== undefined ? { args } : {}),
             },
           })
+          greeted = true
           options.onFrameReady?.()
         } else if (message.event === EXTENSION_FRAME_EVENTS.surfaceReady) {
           const at = epoch(message.payload)
@@ -422,6 +438,11 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     },
     sendTheme() {
       post({ kind: 'evt', event: EXTENSION_FRAME_EVENTS.theme, payload: options.theme() })
+    },
+    open(args) {
+      if (!greeted || !alive) return false
+      post({ kind: 'evt', event: EXTENSION_FRAME_EVENTS.open, payload: { args } })
+      return true
     },
     push(topic, payload) {
       post({

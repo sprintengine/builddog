@@ -167,15 +167,20 @@ test('a capped agent is refused a shot, whose surface calls are answered as the 
   assert.equal(shot, 1)
 })
 
-test('a capped agent is refused extension.open, whose panel or editor answers as the person in their window', async () => {
-  let opened = 0
+test('a capped agent opens a panel but cannot hand it an argument, and is still refused an editor', async () => {
+  const opened: unknown[] = []
   const lifecycle = {
     installed: async () => ({
       modules: [
         {
           manifest: { id: 'acme.notes' },
           approval: { state: 'approved', fingerprint: 'sha256-x' },
-          extension: { contributes: { panels: [{ id: 'main', title: 'Notes' }], customEditors: [] } },
+          extension: {
+            contributes: {
+              panels: [{ id: 'main', title: 'Notes' }],
+              customEditors: [{ id: 'board', title: 'Board', extensions: ['.board'] }],
+            },
+          },
         },
       ],
       rejected: [],
@@ -184,26 +189,39 @@ test('a capped agent is refused extension.open, whose panel or editor answers as
   } as unknown as ModuleLifecycle
   const open = createExtensionInstallTools({
     backend: () => ({ lifecycle: () => lifecycle }),
-    openInWindow: async () => {
-      opened += 1
-      return { ok: true, workspaceId: 'ws-1' }
+    openInWindow: async (request) => {
+      opened.push(request)
+      return { ok: true, workspaceId: 'ws-1', revealed: true }
     },
   }).find((tool) => tool.name === 'extension.open')!
+  const codeOf = (result: { structuredContent?: unknown }) =>
+    (result.structuredContent as { error?: { code: string } }).error?.code
   for (const preset of ['manual', 'auto'] as const) {
     const [tool] = bindDevToolsToCaller([open], (context) =>
       ownerInvoker(context?.metadata.kind === 'studio-agent' ? preset : null),
     )
-    const refused = await tool!.handler({ moduleId: 'acme.notes' }, agent)
-    assert.equal((refused.structuredContent as { error: { code: string } }).error.code, 'not_permitted', preset)
-    assert.equal(opened, 0, preset)
+    // The panel opens, as when the person opens it.
+    assert.notEqual((await tool!.handler({ moduleId: 'acme.notes' }, agent)).isError, true, preset)
+    // Data of its choosing for a surface that runs as the person is refused, in words that say why.
+    const fed = await tool!.handler({ moduleId: 'acme.notes', args: { card: 'c-7' } }, agent)
+    assert.equal(codeOf(fed), 'not_permitted', preset)
+    assert.match(String((fed.content[0] as { text?: string }).text), /without "args"/u)
+    // A file in its custom editor stays refused.
+    const editor = await tool!.handler({ moduleId: 'acme.notes', editor: '/Users/dev/plan.board' }, agent)
+    assert.equal(codeOf(editor), 'not_permitted', preset)
   }
-  // The person's own call, and an agent on the loosest preset, open it.
+  assert.equal(opened.length, 2)
+  // The person's own call, and an agent on the loosest preset, hand it an argument and open an editor.
   const [tool] = bindDevToolsToCaller([open], (context) =>
     ownerInvoker(context?.metadata.kind === 'studio-agent' ? 'bypass' : null),
   )
-  assert.notEqual((await tool!.handler({ moduleId: 'acme.notes' }, local)).isError, true)
-  assert.notEqual((await tool!.handler({ moduleId: 'acme.notes' }, agent)).isError, true)
-  assert.equal(opened, 2)
+  assert.notEqual((await tool!.handler({ moduleId: 'acme.notes', args: 1 }, local)).isError, true)
+  assert.notEqual((await tool!.handler({ moduleId: 'acme.notes', args: 1 }, agent)).isError, true)
+  assert.notEqual(
+    (await tool!.handler({ moduleId: 'acme.notes', editor: '/Users/dev/plan.board' }, agent)).isError,
+    true,
+  )
+  assert.equal(opened.length, 5)
 })
 
 test('a paired device cannot use development folders', async () => {

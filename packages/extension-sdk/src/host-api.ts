@@ -96,4 +96,7 @@ export type HostCapability =
   | 'terminals'
   // `studio.events.on(event, handler)`: the events extension.json lists.
   | 'events'
+  // `studio.openPanel({ panel, workspaceId, args })`, and the argument a panel
+  // reads (`studio.surface.args`, `ctx.args`) and hears again (`open`).
+  | 'open-panel'
   | (string & {})

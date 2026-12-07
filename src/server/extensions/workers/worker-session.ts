@@ -98,8 +98,14 @@ const refusal = (code: string, message: string): WorkerError => ({ name: 'Extens
 
 function toWorkerError(error: unknown): WorkerError {
   if (error instanceof Error) {
-    const code = (error as { code?: unknown }).code
-    return { message: error.message, name: error.name, ...(typeof code === 'string' ? { code } : {}) }
+    const { code, retryAfterMs } = error as { code?: unknown; retryAfterMs?: unknown }
+    return {
+      message: error.message,
+      name: error.name,
+      ...(typeof code === 'string' ? { code } : {}),
+      // A refusal for rate says when to try again (`openPanel`'s `rate_limited`).
+      ...(typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) ? { retryAfterMs } : {}),
+    }
   }
   return { message: String(error) }
 }
@@ -144,8 +150,10 @@ export function heldToAll(own: ExtensionInvoker, others: readonly ExtensionInvok
     label: `${labels} (whom the extension's worker is also serving now)`,
     starter: sharedStarter([own, ...narrower]),
     ...(noTerminals ? { noTerminals: true as const } : {}),
-    // Narrowed or not, its window is still the one whose call this is.
+    // Narrowed or not, its window is still the one whose call this is, and its workspace the one it is bound to.
     ...(own.connectionId ? { connectionId: own.connectionId } : {}),
+    ...(own.workspaceId ? { workspaceId: own.workspaceId } : {}),
+    ...(own.fromToolCall ? { fromToolCall: true as const } : {}),
     ...(own.replacementCall ? { replacementCall: own.replacementCall } : {}),
   }
 }

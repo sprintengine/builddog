@@ -36,6 +36,7 @@ import {
   type StoredValue,
 } from './atoms.js'
 import { assertPlainJson, evaluateTree, type Callback, type ComponentFunction } from './evaluate.js'
+import type { JsonValue } from '../../json-value.js'
 
 export type Disposable = { dispose(): void }
 export type ColorScheme = 'light' | 'dark'
@@ -52,7 +53,8 @@ export type ComponentsBridge = {
   has(method: string): boolean
   /** Hear one of Studio's events or the worker's (`push`), as `studio.on` does in a frame. */
   listen(event: string, handler: (payload: unknown) => void): Disposable
-  surface: { id: string; workspaceId?: string }
+  /** The panel, and what it was opened with (`args`), as the window said when the frame started. */
+  surface: { id: string; workspaceId?: string; args?: JsonValue }
   colorScheme: ColorScheme
   locale: string
   client: 'desktop' | 'web'
@@ -73,6 +75,13 @@ export type PanelContext = {
   signal: AbortSignal
   /** True while the person can see the panel. */
   visible: Atom<boolean>
+  /**
+   * What the panel was last opened with (the worker's `studio.openPanel`, or
+   * an agent's `extension.open`), or undefined: read it while rendering and
+   * the panel draws again when it is opened with another. `on('open')` hears
+   * each opening, the same argument again included.
+   */
+  args: Atom<JsonValue | undefined>
   panel: { id: string; workspaceId?: string }
 }
 
@@ -160,11 +169,13 @@ export function createComponentsRuntime(options: {
   const document = newDocumentId(now())
   const theme = hostAtom<Theme>({ colorScheme: bridge.colorScheme })
   const visibility = hostAtom(true)
+  const opened = hostAtom<JsonValue | undefined>(bridge.surface.args)
   const lifetime = new AbortController()
   const context: PanelContext = {
     subscriptions: [],
     signal: lifetime.signal,
     visible: visibility.atom,
+    args: opened.atom,
     panel: {
       id: bridge.surface.id,
       ...(bridge.surface.workspaceId ? { workspaceId: bridge.surface.workspaceId } : {}),
@@ -534,6 +545,11 @@ export function createComponentsRuntime(options: {
     bridge.on(M.ack, acknowledge),
     bridge.on(M.hydrate, hydrate),
     bridge.on(M.visibility, (payload) => setVisible(field(payload, 'visible'))),
+    // Opened again with a new argument: a render that read `ctx.args` draws again.
+    bridge.listen('open', (payload) => {
+      const args = field(payload, 'args')
+      if (args !== undefined) opened.set(args as JsonValue)
+    }),
     bridge.on('theme', (payload) => {
       const colorScheme = field(payload, 'colorScheme')
       if ((colorScheme === 'light' || colorScheme === 'dark') && read(theme.atom).colorScheme !== colorScheme)

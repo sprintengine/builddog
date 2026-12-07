@@ -154,6 +154,7 @@ from `setup` or a handler.
 | `signal` | An `AbortSignal` that aborts when the run ends: hand it to long calls |
 | `visible` | A read-only atom: true while the person can see the panel. Read it while rendering, or pause polling while it is false |
 | `panel` | `{ id, workspaceId? }`: which panel, in which workspace |
+| `args` | A read-only atom: the JSON that the panel was last opened with by the worker's `studio.openPanel` or an agent's `extension.open`, or undefined when the person opened it. Read it while rendering and the panel draws again when it is opened with another. `on('open', handler)` hears each opening as `{ args }`, the same argument again included |
 
 ```ts
 import { atom, set, worker, type PanelContext } from '@builddog/extension-sdk/components'
@@ -272,7 +273,8 @@ test('an item typed and added is kept for the workspace', async () => {
 `visible`, `persisted` (`{ plugin, workspace }`: values an earlier run
 stored; `stored(value, version)` stores one as an older version did, to test
 `migrate`), and `chatRuntimes` (what an `AgentPicker` lists, by default Claude
-Code and Codex, both installed). It resolves once the panel has drawn. One panel runs at a time.
+Code and Codex, both installed), and `args` (what the panel was opened with,
+which `ctx.args` holds on the first run). It resolves once the panel has drawn. One panel runs at a time.
 
 | On the view | What it does |
 | --- | --- |
@@ -289,6 +291,7 @@ Code and Codex, both installed). It resolves once the panel has drawn. One panel
 | `errors`, `warnings`, `refusals` | What the panel threw and the renders BuildDog would refuse; the props and components it would drop; every call it refused, even one the panel caught |
 | `persisted` | `{ plugin, workspace, storage }` as stored |
 | `emit(event, payload)`, `post(topic, payload)`, `setVisible(visible)` | BuildDog's event or the theme; the worker's event; whether the person can see it |
+| `open(args)` | Open the panel again with a new argument, as `studio.openPanel` does while it is open: `ctx.args` changes and `on('open')` hears `{ args }` |
 | `rerender()`, `settled()`, `unmount()` | Render again; wait for renders, calls and stored writes; end the run (`setup`'s cleanup runs) |
 | `studio` | The fake BuildDog behind it: its `calls`, `toasts`, `undeclared`, … |
 

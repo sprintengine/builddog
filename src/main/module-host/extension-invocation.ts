@@ -64,6 +64,19 @@ export type ExtensionInvoker = {
    */
   connectionId?: string
   /**
+   * The workspace that the caller's connection is bound to, when it is: an
+   * agent's own (its MCP connection's `workspaceId`). A panel that the
+   * extension opens for this caller lands in that workspace's pane, and in no
+   * other (`MainHost.openPanel`).
+   */
+  workspaceId?: string
+  /**
+   * An agent's MCP tool call set it off (the gateway's caller). With a window's
+   * call (`connectionId`), the only invocations whose `openPanel` may bring
+   * the panel to the front: an extension's own timers and events open it behind.
+   */
+  fromToolCall?: true
+  /**
    * The window's token for the replacement call this is, when it is one
    * (`withReplacementCall`): a `runCommand` names it back, so the window
    * marks that call, and no other, as having run the action.

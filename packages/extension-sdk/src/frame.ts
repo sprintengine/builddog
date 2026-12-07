@@ -26,6 +26,7 @@ import type {
 } from './index.js'
 import type { ModuleMethodAnswer, ModuleMethodContract, ModuleMethodContracts, ModuleMethodsClient } from './methods.js'
 import type { ExtensionEventPayloads, ExtensionFrameEventName } from './events.js'
+import type { JsonValue } from './json-value.js'
 
 /** A path inside a workspace's folder, relative to it, with `/` between its parts. */
 export type ExtensionFilePath = string
@@ -237,7 +238,18 @@ export type ExtensionSurface = {
   id: string
   /** The workspace a panel or custom editor was opened in; absent for doors and settings sections. */
   workspaceId?: string
+  /**
+   * What a panel was last opened with (the worker's `studio.openPanel`, or an
+   * agent's `extension.open`): read it on mount to show that item. Each open
+   * hands it over once, so it is absent when the panel was opened without
+   * one or by the person, when its frame was drawn again later, and when it
+   * was restored with the workspace. `on('open')` hears a later one.
+   */
+  args?: JsonValue
 }
+
+/** A panel opened again while it runs, with what it was opened with (`studio.on('open')`). */
+export type ExtensionPanelOpened = { args: JsonValue }
 
 // ── Custom editors ──────────────────────────────────────────────────────────
 
@@ -329,6 +341,8 @@ export type ExtensionFramePush = { topic: string; payload?: unknown }
 export type ExtensionFrameEvents = {
   theme: ExtensionFrameTheme
   push: ExtensionFramePush
+  /** A panel only: it was opened again with a new argument; `surface.args` is that argument from now on. */
+  open: ExtensionPanelOpened
 } & { [E in ExtensionFrameEventName]: ExtensionEventPayloads[E] }
 
 /** The `studio` a `mount` is handed, inside the surface's frame. */
@@ -358,8 +372,8 @@ export type ExtensionMountContext = {
   /** The theme now; `on('theme')` hears it change. */
   readonly theme: ExtensionFrameTheme
   /**
-   * Hear the theme change, the worker's events (`push`), or one of Studio's
-   * events (`workspace.created`, `agent.status.changed`, …): the first
+   * Hear the theme change, the worker's events (`push`), a panel being opened
+   * again with a new argument (`open`), or one of Studio's events (`workspace.created`, `agent.status.changed`, …): the first
    * listener for one subscribes (`events.subscribe`), and a refusal is written
    * to the frame's console, and so to its log. Returns the way to stop hearing.
    */

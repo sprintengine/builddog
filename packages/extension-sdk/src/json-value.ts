@@ -6,6 +6,9 @@
 // what was emitted, silently. This walks the value and names the first part
 // that would not arrive as sent.
 
+/** A value JSON carries as it is: plain objects, arrays, strings, finite numbers, booleans and null. */
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+
 /**
  * Null when `value` is a JSON value through and through (plain objects,
  * arrays, strings, finite numbers, booleans and null; an object member that is

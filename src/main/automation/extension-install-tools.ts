@@ -2,7 +2,14 @@ import { isAbsolute } from 'node:path'
 
 import { customEditorMatchRank, fileNameOf } from '../../../packages/extension-sdk/src/custom-editors'
 import { readExtensionInstallSource } from '../../../packages/extension-sdk/src/install-source'
+import {
+  createPanelOpenBudgets,
+  panelOpenArgsProblem,
+  type PanelOpenBudgets,
+} from '../../../packages/extension-sdk/src/panels'
+import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import type { ExtensionOpener } from '../../shared/extension-open'
+import { openableExtension, panelToOpen } from '../modules/extension-panel-open'
 import {
   isRecord,
   toolError,
@@ -21,7 +28,7 @@ import type { ExtensionDevBackend } from './extension-dev-tools'
 //
 //   extension.install  install from a catalogue key, a GitHub repository, a git URL or a folder link
 //   extension.update   update one installed extension, or every one, now
-//   extension.open     show one of its panels, or open a file in its editor, in a window here
+//   extension.open     show one of its panels (with an argument), or open a file in its editor, in a window here
 //
 // They take the path Settings takes (extension-catalogue.ts): the catalogue
 // as it reads now, the release lock, the owner, the kill list. Nothing here
@@ -37,6 +44,19 @@ export type ExtensionInstallToolsDeps = {
   backend: () => Pick<ExtensionDevBackend, 'lifecycle'> | null
   /** A window of this machine shows what `extension.open` names; absent, there is none. */
   openInWindow?: ExtensionOpener
+  /**
+   * The budgets of `extension.open`'s panel opens, one for each calling
+   * connection and extension, apart from the extension's own `openPanel`, so
+   * that no agent can use up an extension's opens. Absent, the tools keep their own.
+   */
+  panelOpenBudgets?: PanelOpenBudgets
+}
+
+/** Which connection is calling, as its metadata says: an agent by its id and workspace, else its kind. */
+function callerKey(context: McpConnectionContext | undefined): string {
+  const metadata = context?.metadata
+  if (!metadata) return 'local'
+  return [metadata.kind, metadata.agentId ?? '', metadata.workspaceId ?? '', metadata.deviceId ?? ''].join('\u0000')
 }
 
 function refused(code: string, message: string, data?: Record<string, unknown>): McpToolResult {
@@ -72,6 +92,7 @@ const NOTHING_APPROVES =
   "Nothing over this connection approves an extension: the person approves it in BuildDog's window."
 
 export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): McpToolRegistration[] {
+  const panelOpenBudgets = deps.panelOpenBudgets ?? createPanelOpenBudgets()
   return [
     {
       name: 'extension.install',
@@ -207,17 +228,30 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
     {
       name: 'extension.open',
       description:
-        "Show one of an installed extension's panels (`panel`, its first when neither is named) in the workspace " +
-        "a BuildDog window of this machine shows, or open a file there in the extension's custom editor (`editor`: an " +
-        'absolute path). It never brings the window forward. Refused with `no_window` when no BuildDog window is ' +
-        'open here, and `no_workspace` when none shows a workspace. What it opens answers its calls as the person, ' +
-        'in their window, so an agent on a capped preset is refused (`not_permitted`): ask the person to open it.',
+        "Show one of an installed extension's panels (`panel`, its first when neither is named), or open a file in " +
+        "the extension's custom editor (`editor`: an absolute path), in a BuildDog window of this machine. It opens " +
+        "in your own workspace's pane (another workspace with `workspaceId`, only on a connection that is bound to " +
+        'none): in the window showing that workspace, or else in a window that holds it, where it waits for the ' +
+        'person (`revealed: false`, which is not a failure). With no workspace at all, it opens in the workspace a ' +
+        'window shows. `args` is JSON handed to the panel (at most 8 KiB): an id of what it should show. It never ' +
+        'brings the window forward. Refused with `no_window` when no BuildDog window is open here, and ' +
+        '`no_workspace` when none shows a workspace, if no workspace was named. What it opens answers its calls as ' +
+        'the person, in their window. So an agent on a capped preset may open a panel but not hand it `args`, and ' +
+        'is refused a file in a custom editor (`not_permitted`): ask the person to open that.',
       inputSchema: {
         type: 'object',
         properties: {
           moduleId: { type: 'string', description: 'The extension’s install key.' },
           panel: { type: 'string', description: "A panel's id in its extension.json." },
           editor: { type: 'string', description: 'An absolute path to open in its custom editor.' },
+          args: {
+            description:
+              'What the panel should show, as JSON of at most 8 KiB: the panel reads it when it opens, and hears it when it is open already. A panel only.',
+          },
+          workspaceId: {
+            type: 'string',
+            description: 'The workspace whose pane shows it. Only for connections not bound to a workspace.',
+          },
         },
         required: ['moduleId'],
         additionalProperties: false,
@@ -233,16 +267,20 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         if (panelId && file) return toolError('invalid_arguments', 'Name a panel or a file to edit, not both.')
         if (file && !isAbsolute(file))
           return toolError('invalid_arguments', '"editor" is the file, as an absolute path on this machine.')
+        const panelArgs = args.args
+        if (panelArgs !== undefined && file)
+          return toolError('invalid_arguments', '"args" is handed to a panel; a custom editor takes none.')
+        // The agent's own workspace: an open lands where the agent works.
+        const bound = context?.metadata.workspaceId
+        const named = stringArg(args, 'workspaceId', 200)
+        if (bound && named && named !== bound)
+          return toolError('forbidden', 'This connection is bound to its own workspace; drop `workspaceId`.')
+        const workspaceId = bound ?? named ?? undefined
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle)) return lifecycle
-        const view = (await lifecycle.installed()).modules.find((module) => module.manifest.id === moduleId)
-        if (!view || view.development?.waiting) return toolError('not_found', `${moduleId} is not installed here.`)
-        if (view.killed) return toolError('extension_unavailable', `BuildDog’s kill list switched ${moduleId} off.`)
-        if (view.approval.state === 'pending')
-          return toolError('approval_required', `${moduleId} waits for the person to approve it in BuildDog’s window.`)
-        if (lifecycle.list().some((module) => module.id === moduleId && !module.enabled))
-          return toolError('extension_unavailable', `${moduleId} is switched off.`)
-        const contributes = view.extension.contributes
+        const openable = await openableExtension(lifecycle, moduleId)
+        if (!openable.ok) return toolError(openable.code, openable.message)
+        const contributes = openable.contributes
         let request: Parameters<ExtensionOpener>[0]
         if (file) {
           const name = fileNameOf(file)
@@ -253,24 +291,55 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
           if (!editor) return toolError('not_found', `${moduleId} has no custom editor for ${name}.`)
           request = { moduleId, file, editor: editor.id, title: editor.title }
         } else {
-          const panel = panelId
-            ? contributes.panels.find((candidate) => candidate.id === panelId)
-            : contributes.panels[0]
-          if (!panel)
-            return toolError(
-              'not_found',
-              panelId ? `${moduleId} has no panel "${panelId}".` : `${moduleId} has no panel to show.`,
+          const found = panelToOpen(moduleId, contributes.panels, panelId ?? undefined)
+          if (!found.ok) return toolError(found.code, found.message)
+          // This caller's budget for this extension, spent before the argument is looked into.
+          const spent = panelOpenBudgets.take(`${callerKey(context)}\u0000${moduleId}`)
+          if (!spent.ok)
+            return refused(
+              'rate_limited',
+              `${moduleId}'s panels were opened too often. Try again in ${Math.ceil(spent.retryAfterMs / 1000)} s.`,
+              { retryAfterMs: spent.retryAfterMs },
             )
-          request = { moduleId, panel: panel.id, title: panel.title }
+          if (panelArgs !== undefined) {
+            const problem = panelOpenArgsProblem(panelArgs)
+            if (problem) return toolError('invalid_arguments', `${problem}.`)
+          }
+          request = {
+            moduleId,
+            panel: found.panel.id,
+            title: found.panel.title,
+            ...(panelArgs !== undefined ? { args: panelArgs as JsonValue } : {}),
+          }
         }
-        if (!deps.openInWindow) return toolError('no_window', 'No BuildDog window is open on this machine.')
+        if (workspaceId) request.workspaceId = workspaceId
+        // `waiting`: opened in the workspace's pane on this machine, but not in front of the person now.
+        const shown = (at: string, how: 'revealed' | 'waiting' | 'nowhere') =>
+          toolSuccess({
+            moduleId,
+            workspaceId: at,
+            ...(request.panel ? { panel: request.panel } : { editor: request.editor, file: request.file }),
+            revealed: how === 'revealed',
+            ...(how === 'waiting'
+              ? {
+                  note: 'The panel is open in this workspace’s pane on the machine that this agent runs on, but it is not in front of the person now. A window on another machine cannot show it.',
+                }
+              : how === 'nowhere'
+                ? {
+                    note: 'Nothing was opened, because no BuildDog window on the machine that this agent runs on can show this workspace now. A panel cannot be shown in a window on another machine.',
+                  }
+                : {}),
+          })
+        if (!deps.openInWindow) {
+          return workspaceId
+            ? shown(workspaceId, 'nowhere')
+            : toolError('no_window', 'No BuildDog window is open on this machine.')
+        }
         const outcome = await deps.openInWindow(request)
-        if (!outcome.ok) return toolError(outcome.code, outcome.message)
-        return toolSuccess({
-          moduleId,
-          workspaceId: outcome.workspaceId,
-          ...(request.panel ? { panel: request.panel } : { editor: request.editor, file: request.file }),
-        })
+        if (outcome.ok) return shown(outcome.workspaceId, outcome.revealed ? 'revealed' : 'waiting')
+        // A named workspace no window shows or holds is the same answer as the canvas's: not revealed.
+        if (workspaceId && outcome.code !== 'not_found') return shown(workspaceId, 'nowhere')
+        return toolError(outcome.code, outcome.message)
       },
     },
   ]

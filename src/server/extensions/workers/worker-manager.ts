@@ -724,7 +724,10 @@ export class ExtensionWorkers implements KernelWorkerPort {
   private initFor(entry: Entry) {
     const { spec, host } = entry
     const supports: Record<string, boolean> = {}
-    for (const capability of [...HOST_CAPABILITIES, 'notifications']) supports[capability] = host.supports(capability)
+    // `notifications` and `open-panel` depend on what this Studio wired (a
+    // client delivery, a window opener), so they are asked of the host too.
+    for (const capability of [...HOST_CAPABILITIES, 'notifications', 'open-panel'])
+      supports[capability] = host.supports(capability)
     let dataDir: { ok: true; path: string } | { ok: false; error: WorkerError }
     try {
       dataDir = { ok: true, path: host.getModuleDataDir() }

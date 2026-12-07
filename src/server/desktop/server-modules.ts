@@ -7,6 +7,9 @@ import { ScheduledAgentsServiceToken } from '../../main/module-host/service-toke
 import { AGENT_RUNTIME_MANIFEST, createAgentRuntimeModule } from '../../main/modules/agent-runtime-module'
 import { modulePermissionsNow } from './module-permissions-now'
 import { createModuleLifecycle, liveModuleIds } from '../../main/modules/module-lifecycle'
+import { openExtensionPanel } from '../../main/modules/extension-panel-open'
+import type { PanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
+import type { ExtensionOpener } from '../../shared/extension-open'
 import { readSurfaceImage } from '../../main/modules/extension-surface-entries'
 import { bundledRegistryIds } from '../../main/plugin-registry-instance'
 import type { ExtensionRunView } from '../../main/modules/third-party-module-view'
@@ -70,6 +73,10 @@ export function createServerModules(deps: {
   log: (message: string) => void
   /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
   registryReported?: (snapshot: ModuleRegistrySnapshot) => void
+  /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
+  extensionOpener?: ExtensionOpener
+  /** Each extension's budget for its own `openPanel`. */
+  panelOpenBudgets?: PanelOpenBudgets
 }): ServerModules {
   const { platform, core } = deps
   const dataDir = platform.paths.dataDir()
@@ -300,6 +307,14 @@ export function createServerModules(deps: {
           refresh: () => discovery.invalidate(),
         }),
         onKernel: bindWorkers,
+        // An extension's own `openPanel`, checked as `extension.open` is and shown by the shell's windows.
+        ...(deps.panelOpenBudgets ? { panelOpenBudgets: deps.panelOpenBudgets } : {}),
+        ...(deps.extensionOpener
+          ? {
+              openExtensionPanel: (order) =>
+                openExtensionPanel({ lifecycle: () => lifecycle, opener: deps.extensionOpener ?? null }, order),
+            }
+          : {}),
         frameFileExclusions: () => [dataDir, defaultUserModuleRoot()],
         // A save in a custom text editor meets the save hooks as one in Studio's text editor does.
         frameEditorSaveHooks: ({ invoker, ...event }) => editorSaveDecision(core.extensionHooks, event, invoker),

@@ -64,7 +64,7 @@ fix it. Without `--json` the same is printed as words, the failure on stderr.
 | `no_window` | No BuildDog window is open on this machine to show it in | 1 |
 | `no_workspace` | No BuildDog window here shows a workspace | 1 |
 | `extension_unavailable` | It is switched off, or killed | 1 |
-| `not_permitted` | Not for this caller: a paired device, or an agent on a capped preset asking for what answers as the person (`open`, `shot`) | 1 |
+| `not_permitted` | Not for this caller: a paired device, or an agent on a capped preset asking for what answers as the person (`open` of an editor or with `args`, `shot`) | 1 |
 
 Exit codes: 0 ok, 1 an error, 2 `extension_invalid`, 3 `approval_required`.
 `test` exits with the test runner's code.
@@ -305,9 +305,11 @@ credentials, the ones `git` already uses here.
   (its first by default) in the workspace a BuildDog window here shows, or opens
   the file in its custom editor. It never brings the window forward. With no
   window it fails `no_window`, with none showing a workspace `no_workspace`.
-  What it opens answers its calls as the person, in their window, so an agent
-  on a capped preset is refused with `not_permitted`: ask the person to open
-  it.
+  What it opens answers its calls as the person, in their window. So an agent
+  on a capped preset may open a panel, but may not hand it `args`, and is
+  refused a file in a custom editor with `not_permitted`. Opening a panel only
+  shows the extension's own surface, as when the person opens it. What such
+  an agent must not do is feed that surface data of its own choosing.
 
 ## `shot <dir|key> [--panel <id> | --door <id> | --settings <id>]`
 
@@ -351,6 +353,10 @@ same results; a failure is the tool's error with the same codes. A paired
 device cannot use them: a development folder is a path on this machine.
 `extension.install` (`source`), `extension.update` (`moduleId`, or `all:
 true`) and `extension.open` (`moduleId`, `panel` or `editor`) are `install`,
-`update` and `open`, with the same rules: an install answers its
+`update` and `open`, with the same rules. `extension.open` also takes
+`workspaceId`, which defaults to the calling agent's own workspace, and
+`args`, the JSON of at most 8 KiB that a panel reads as `surface.args` or
+`ctx.args`. It answers `revealed`, which is false when the tab opened in a
+window that holds the workspace but shows another one. An install answers its
 `approval`, `pending` until the person approves it in BuildDog's window, and
 an agent, whatever its preset, never approves one.

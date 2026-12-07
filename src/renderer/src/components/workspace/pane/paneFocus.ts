@@ -9,6 +9,15 @@ export function isWorkspacePaneFocused(): boolean {
   return Boolean(active && active.closest(`[${WORKSPACE_PANE_DATA_ATTRIBUTE}]`))
 }
 
+/** Whether keyboard focus is inside the pane of one workspace (a panel's frame in it included). */
+export function isWorkspacePaneFocusedIn(
+  workspaceId: string,
+  active: Element | null = typeof document === 'undefined' ? null : document.activeElement,
+): boolean {
+  const pane = active?.closest(`[${WORKSPACE_PANE_DATA_ATTRIBUTE}]`)
+  return pane?.getAttribute(WORKSPACE_PANE_DATA_ATTRIBUTE) === workspaceId
+}
+
 /**
  * Make a change that may close the pane, and move focus out of it when it
  * did. A closed pane column is inert at once, so focus left inside it would

@@ -7,6 +7,7 @@ import {
   createExtensionFrameHost,
   frameShownToPerson,
   type ExtensionFrameComponentsChannel,
+  type ExtensionFrameHostOptions,
   type ShownElement,
 } from './extension-frame-host'
 
@@ -21,6 +22,7 @@ function harness(
   answers: Record<string, StudioExtensionCallAnswer> = {},
   components?: ExtensionFrameComponentsChannel,
   shown?: () => boolean,
+  extra: Partial<ExtensionFrameHostOptions> = {},
 ) {
   const opened: string[] = []
   // The tabs that the window was asked to bring forward.
@@ -67,6 +69,7 @@ function harness(
     onFailed: () => undefined,
     onLeaving: () => void left.push(true),
     now: () => clock,
+    ...extra,
   })
   const send = (data: unknown, source: MessageEventSource = frame) =>
     host.receive({ source, data } as unknown as MessageEvent)
@@ -107,6 +110,25 @@ test('the frame is answered hello with the theme and its workspace; a stranger i
       },
     },
   ])
+})
+
+test('a panel opened with an argument has it in hello, and hears a later one as open', () => {
+  let args: unknown = { card: 'c-7' }
+  const { host, posted, send } = harness({}, undefined, undefined, { args: () => args as never })
+  // Before hello, a new argument is left for hello to read.
+  args = { card: 'c-8' }
+  assert.equal(host.open({ card: 'c-8' }), false)
+  assert.equal(posted.length, 0)
+  send({ se: 1, kind: 'evt', event: 'ready' })
+  assert.deepEqual((posted[0]?.payload as Record<string, unknown>).args, { card: 'c-8' })
+  assert.equal(host.open({ card: 'c-9' }), true)
+  assert.deepEqual(posted[1], { se: 1, kind: 'evt', event: 'open', payload: { args: { card: 'c-9' } } })
+})
+
+test('a panel opened with no argument is sent hello without one', () => {
+  const { posted, send } = harness({}, undefined, undefined, { args: () => undefined })
+  send({ se: 1, kind: 'evt', event: 'ready' })
+  assert.equal('args' in (posted[0]?.payload as Record<string, unknown>), false)
 })
 
 test('a host call goes to the Studio, its result or its refusal back to the frame', async () => {

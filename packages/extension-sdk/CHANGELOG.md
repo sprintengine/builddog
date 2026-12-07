@@ -206,6 +206,28 @@
   does not reach them.
 - The components sample has a fifth panel, a planner, that uses all of them.
 
+### Opening your own panel with an argument
+
+- The worker's `studio.openPanel({ panel?, workspaceId?, args? })` shows one
+  of the extension's own panels as a tab of a workspace's pane, and answers
+  `{ revealed }`. An MCP tool passes its `context.metadata.workspaceId`, so
+  the panel opens beside the agent that called it. It never brings a window
+  forward or takes the keyboard. Check `supports('open-panel')`.
+- `args` is JSON of at most 8 KiB (`PANEL_OPEN_ARGS_MAX_BYTES`). Each
+  extension opens a burst of 4 panels, then one more every 10 seconds
+  (`PANEL_OPEN_RATE_LIMIT`), and past that the call is refused with
+  `rate_limited` and a `retryAfterMs`. It needs no new permission.
+- A frame panel reads the argument as `studio.surface.args`, and a
+  components panel reads it as `ctx.args`, an atom. Both hear a later one
+  with `on('open')`, because one tab shows each panel. Each open hands the
+  argument over once, so a panel that is drawn again later, or a restored
+  tab, has none.
+- BuildDog's `extension.open` tool takes `args` and `workspaceId` too, and
+  opens in the calling agent's own workspace when it names none.
+- The testing kit gains `panelOpens`, `revealPanels` and `onPanelOpen` on the
+  fake main host, `open(args, { panel?, workspaceId? })` on the fake frame host, an `args`
+  option for `mountPanel`, and `open(args)` on the mounted panel.
+
 ### The extension catalogue
 
 - `@sprintengine/extension-sdk/catalogue`: catalogue format 1 (`Catalogue`,

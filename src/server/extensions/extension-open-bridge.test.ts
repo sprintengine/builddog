@@ -26,13 +26,14 @@ test('the shell’s windows open it, and the outcome comes back as they said it'
   serveExtensionOpen(shell, async (request) => {
     asked.push(request)
     return request.panel === 'forecast'
-      ? { ok: true, workspaceId: 'ws-1' }
+      ? { ok: true, workspaceId: 'ws-1', revealed: true }
       : { ok: false, code: 'not_found', message: 'No such panel in this window.' }
   })
   const open = shellExtensionOpenOverControl(server)
   assert.deepEqual(await open({ moduleId: 'local.weather-deck', panel: 'forecast', title: 'Forecast' }), {
     ok: true,
     workspaceId: 'ws-1',
+    revealed: true,
   })
   assert.deepEqual(await open({ moduleId: 'local.weather-deck', file: '/Users/dev/notes/a.deck', editor: 'deck' }), {
     ok: false,
@@ -50,12 +51,36 @@ test('only the fields a window acts on cross, and a malformed request is refused
   const asked: unknown[] = []
   serveExtensionOpen(shell, async (request) => {
     asked.push(request)
-    return { ok: true, workspaceId: 'ws-1' }
+    return { ok: true, workspaceId: 'ws-1', revealed: false }
   })
   const open = shellExtensionOpenOverControl(server)
-  const extra = { moduleId: 'local.weather-deck', panel: 'forecast', workspaceId: 'ws-9' } as ExtensionOpenRequest
-  assert.deepEqual(await open(extra), { ok: true, workspaceId: 'ws-1' })
-  assert.deepEqual(asked, [{ moduleId: 'local.weather-deck', panel: 'forecast' }])
+  const extra = {
+    moduleId: 'local.weather-deck',
+    panel: 'forecast',
+    workspaceId: 'ws-9',
+    args: { card: 'c-12' },
+    background: true,
+    personAsked: true,
+    requestId: 'forged',
+  } as ExtensionOpenRequest
+  assert.deepEqual(await open(extra), { ok: true, workspaceId: 'ws-1', revealed: false })
+  assert.deepEqual(asked, [
+    {
+      moduleId: 'local.weather-deck',
+      panel: 'forecast',
+      workspaceId: 'ws-9',
+      args: { card: 'c-12' },
+      background: true,
+      personAsked: true,
+    },
+  ])
+
+  // An argument past the panel's limit, or one with a file, is no request either.
+  const huge = await open({ moduleId: 'local.weather-deck', panel: 'forecast', args: 'x'.repeat(9000) })
+  assert.equal(!huge.ok && huge.code, 'no_window')
+  const fileArgs = await open({ moduleId: 'local.weather-deck', file: '/Users/dev/a.deck', args: 1 })
+  assert.equal(!fileArgs.ok && fileArgs.code, 'no_window')
+  assert.equal(asked.length, 1)
 
   // A panel and a file at once is not a request a window may act on: the
   // shell throws, and the server reads that as no window to show it in.

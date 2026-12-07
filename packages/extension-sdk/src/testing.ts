@@ -32,7 +32,8 @@ import { existsSync, rmSync } from 'node:fs'
 import { EXTENSION_COMMAND_ACTIONS } from './extension-manifest.js'
 import { dirname, resolve as resolvePath } from 'node:path'
 
-import { jsonValueProblem } from './json-value.js'
+import { jsonValueProblem, type JsonValue } from './json-value.js'
+import { createPanelOpenBudget, panelOpenArgsProblem, readPanelOpenShape } from './panels.js'
 import { isModuleMethodName, MODULE_METHOD_MAX_CHARS } from './methods.js'
 import type { HostCapability } from './host-api.js'
 import type {
@@ -169,6 +170,7 @@ export const DEFAULT_FAKE_WORKSPACES: readonly ModuleWorkspaceView[] = [
 const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'terminals',
   'events',
+  'open-panel',
   'conversations',
   'conversation-controls',
   'conversation-streams',
@@ -218,6 +220,7 @@ export type FakeExtensionManifest = {
   permissions?: readonly string[]
   contributes?: {
     doors?: ReadonlyArray<{ id: string }>
+    panels?: ReadonlyArray<{ id: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
     hooks?: ReadonlyArray<{ point: string; onError?: 'pass' | 'deny' }>
     events?: ReadonlyArray<{ on: string }>
@@ -444,6 +447,18 @@ export type FakeMainHost = {
   notifications: ModuleNotifyInput[]
   /** Every `runCommand`, by the Studio action it asked the window to run. */
   commandRuns: string[]
+  /**
+   * Every `openPanel` Studio carried out, in order: the panel it resolved to
+   * (the manifest's first when none was named), and what it was asked. Hand
+   * `args` to a fake frame host's `mount` or `open` to test the panel's side.
+   */
+  panelOpens: Array<{ panel: string; workspaceId?: string; args?: JsonValue }>
+  /**
+   * What `openPanel` answers for `revealed`: true, as if a window shows the
+   * workspace. Set it to false to test the answer for no window showing it.
+   * Live.
+   */
+  revealPanels: boolean
   skills: {
     ensured: Array<{ workspaceRoot: string; skillId: string }>
     /**
@@ -468,6 +483,8 @@ export type FakeMainHost = {
   shutdown(): Promise<void>
   /** Hear every `emit` (a fake renderer host subscribes this way). */
   onEmit(listener: (topic: string, payload: unknown) => void): () => void
+  /** Hear every `openPanel` (a fake frame host given this one tells its open panels this way). */
+  onPanelOpen(listener: (opened: { panel: string; workspaceId?: string; args?: JsonValue }) => void): () => void
   /** The module app state now, as `getModuleAppState` reads it. */
   appState(): Record<string, unknown>
   /**
@@ -608,6 +625,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
   const shutdownBeginHooks: Array<() => unknown> = []
   const shutdownHooks: Array<() => unknown> = []
   const emitListeners = new Set<(topic: string, payload: unknown) => void>()
+  const panelOpenListeners = new Set<(opened: { panel: string; workspaceId?: string; args?: JsonValue }) => void>()
   const builtinSkills = new Set(options.builtinSkills ?? [])
 
   const fake: FakeMainHost = {
@@ -689,6 +707,8 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     emitted: [],
     notifications: [],
     commandRuns: [],
+    panelOpens: [],
+    revealPanels: true,
     skills: {
       ensured: [],
       setStatus(workspaceRoot, skillId, status) {
@@ -705,6 +725,12 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     async shutdown() {
       await runAll(shutdownBeginHooks)
       await runAll([...shutdownHooks].reverse())
+    },
+    onPanelOpen(listener) {
+      panelOpenListeners.add(listener)
+      return () => {
+        panelOpenListeners.delete(listener)
+      }
     },
     onEmit(listener) {
       emitListeners.add(listener)
@@ -734,6 +760,8 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     return false
   }
   // A host method, through the gate; throws as the host does.
+  // `openPanel`'s budget, as the host keeps it (PANEL_OPEN_RATE_LIMIT), on the fake's clock.
+  const panelOpenBudget = createPanelOpenBudget(now)
   function use(method: keyof typeof EXTENSION_MAIN_HOST_METHODS): void {
     const requirement = EXTENSION_MAIN_HOST_METHODS[method]
     // Every caller of `use` throws its refusal (an async method's becomes its rejection).
@@ -1014,6 +1042,40 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
         throw new Error(`"${String(action)}" is not one of BuildDog's actions an extension may run.`)
       fake.commandRuns.push(action)
     },
+    async openPanel(request) {
+      use('openPanel')
+      const refuse = (code: string, message: string): never => {
+        throw Object.assign(new Error(`Extension "${moduleId}" openPanel: ${message}.`), { code })
+      }
+      // In the host's order: the request's shape, then an open spent, then the
+      // argument, and only then the panel, which the windows' side resolves.
+      const shape = readPanelOpenShape(request)
+      if (!shape.ok) return refuse('invalid_params', shape.message)
+      const spent = panelOpenBudget.take()
+      if (!spent.ok)
+        throw Object.assign(new Error(`Extension "${moduleId}" opened its panels too often.`), {
+          code: 'rate_limited',
+          retryAfterMs: spent.retryAfterMs,
+        })
+      const problem = shape.args === undefined ? null : panelOpenArgsProblem(shape.args)
+      if (problem) return refuse('invalid_params', problem)
+      // As the host checks it: one of the panels extension.json lists, its first when none is named.
+      const listed = options.manifest ? (options.manifest.contributes?.panels ?? []).map((panel) => panel.id) : null
+      const panel = shape.request.panel ?? listed?.[0]
+      if (listed && (!panel || !listed.includes(panel)))
+        return refuse(
+          'invalid_params',
+          panel ? `there is no panel "${panel}" in extension.json` : 'extension.json lists no panel',
+        )
+      const opened = {
+        panel: panel ?? '',
+        ...(shape.request.workspaceId ? { workspaceId: shape.request.workspaceId } : {}),
+        ...(shape.args !== undefined ? { args: structuredClone(shape.args as JsonValue) } : {}),
+      }
+      fake.panelOpens.push(opened)
+      for (const listener of [...panelOpenListeners]) listener(structuredClone(opened))
+      return { revealed: fake.revealPanels }
+    },
     emit(topic, payload) {
       const valid = validateTopic(moduleId, topic)
       // The payload crosses the Studio protocol: one that is not JSON throws here as it would there.
@@ -1197,6 +1259,18 @@ export type FakeFrameHost = {
   file(workspaceId: string, path: string): string | undefined
   /** Deliver a worker event to `on('push')` listeners. */
   emit(topic: string, payload?: unknown): void
+  /**
+   * Open a panel again with a new argument, as the worker's `openPanel` or an
+   * agent's `extension.open` does while it runs. Each panel studio that
+   * `where` names (its panel id and its workspace, either left out for any)
+   * has it as `surface.args` from now on, and its `on('open')` listeners hear
+   * `{ args }`. To test the first mount, pass `args` in the surface you
+   * `mount` instead. Given a main fake, its `openPanel` reaches the open panel
+   * that it names, in the workspace it names, or else in the fake's first
+   * workspace, which stands for the one the person's window shows. Throws for
+   * an argument `openPanel` would refuse.
+   */
+  open(args: JsonValue, where?: { panel?: string; workspaceId?: string }): void
   /**
    * Deliver one of Studio's events to the `studio.on(event)` listeners whose
    * subscription was admitted (the extension's permissions and the invoker's
@@ -1402,6 +1476,8 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
 
   let colorScheme: 'light' | 'dark' = options.colorScheme ?? 'light'
   const listeners = { theme: new Set<(payload: unknown) => void>(), push: new Set<(payload: unknown) => void>() }
+  // Each panel studio made here, to open again with a new argument (`open`).
+  const panelStudios = new Set<{ id: string; workspaceId?: string; reopen: (args: JsonValue) => void }>()
   const hear = (event: 'theme' | 'push', payload: unknown) => {
     for (const listener of [...listeners[event]]) listener(structuredClone(payload))
   }
@@ -1694,6 +1770,15 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     settings: () => world.settings.all(),
     file: (workspaceId, path) => files.get(workspaceId)?.get(path),
     emit: (topic, payload) => hear('push', payload === undefined ? { topic } : { topic, payload }),
+    open(args, where = {}) {
+      const problem = panelOpenArgsProblem(args)
+      if (problem) throw new Error(`A panel cannot be opened with this: ${problem}.`)
+      for (const studio of [...panelStudios]) {
+        if (where.panel !== undefined && studio.id !== where.panel) continue
+        if (where.workspaceId !== undefined && studio.workspaceId !== where.workspaceId) continue
+        studio.reopen(args)
+      }
+    },
     studioEvent(event, payload) {
       if (!admittedEvents.has(event)) return
       for (const listener of [...(studioListeners.get(event) ?? [])]) listener(structuredClone(payload))
@@ -1704,6 +1789,17 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
     studio(surface) {
       let readied = false
+      let current: ExtensionSurface = Object.freeze({ ...surface })
+      const openListeners = new Set<(payload: unknown) => void>()
+      if (surface.point === 'panels')
+        panelStudios.add({
+          id: surface.id,
+          ...(surface.workspaceId ? { workspaceId: surface.workspaceId } : {}),
+          reopen: (args) => {
+            current = Object.freeze({ ...current, args: structuredClone(args) })
+            for (const listener of [...openListeners]) listener({ args: structuredClone(args) })
+          },
+        })
       const methods = (): ModuleMethodsClient => {
         const answered = (method: 'worker.read' | 'worker.operate', name: string, params: unknown) =>
           call(method, { method: name, params }).catch((error: { code?: string; message?: string }) => ({
@@ -1718,7 +1814,9 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       }
       return Object.freeze({
         api: Object.freeze({ version: 1 as const }),
-        surface: Object.freeze({ ...surface }),
+        get surface() {
+          return current
+        },
         ...(surface.point === 'customEditors' ? { document: editor.api() } : {}),
         host: Object.freeze({
           call: (method: string, params: unknown) => call(method, params),
@@ -1742,7 +1840,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
             const set = heard
             return { dispose: () => set.delete(entry) }
           }
-          const set = listeners[event as 'theme' | 'push']
+          const set = event === 'open' ? openListeners : listeners[event as 'theme' | 'push']
           if (!set) throw new TypeError(`No frame event "${String(event)}".`)
           const entry = (payload: unknown) => listener(payload as never)
           set.add(entry)
@@ -1763,6 +1861,16 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
   }
   main?.onEmit((topic, payload) => fake.emit(topic, payload))
+  // The worker's `openPanel` with an argument, told to the panel it names while it is open.
+  main?.onPanelOpen((opened) => {
+    if (opened.args === undefined) return
+    // One tab shows each panel in each workspace: the one named, or the person's window's (the first).
+    const workspaceId = opened.workspaceId ?? fake.services.workspaces.all()[0]?.id
+    fake.open(opened.args, {
+      ...(opened.panel ? { panel: opened.panel } : {}),
+      ...(workspaceId ? { workspaceId } : {}),
+    })
+  })
   return fake
 }
 

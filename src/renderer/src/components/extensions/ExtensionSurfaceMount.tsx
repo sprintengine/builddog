@@ -22,6 +22,7 @@ import {
   subscribeExtensionSurfaces,
 } from '../../modules/extension-surfaces'
 import { extensionsApi } from '../../studio/extensions'
+import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
 import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
 import { EmptyState } from '../ui/EmptyState'
@@ -64,6 +65,12 @@ type ExtensionSurfaceMountProps = {
   id: string
   /** The workspace a panel or custom editor was opened in. */
   workspaceId?: string
+  /**
+   * The pane tab a panel is drawn in: what it was opened with is kept for
+   * that tab (extension-panel-args.ts) until the panel takes it, in `hello`
+   * when its frame starts or as `open` while it runs, once for each open.
+   */
+  paneTabId?: string
   /** A custom editor's document session. */
   editor?: ExtensionEditorLink
   className?: string
@@ -123,6 +130,7 @@ export function ExtensionSurfaceMount({
   point,
   id,
   workspaceId,
+  paneTabId,
   editor,
   className,
   title,
@@ -257,6 +265,7 @@ export function ExtensionSurfaceMount({
       source: surfaceWindow,
       post: (message) => surfaceWindow()?.postMessage(message, '*'),
       ...(workspaceId ? { workspaceId } : {}),
+      ...(point === 'panels' && paneTabId ? { args: () => takePanelOpenArgs(paneTabId) } : {}),
       ...(link ? { document: link.document, onFrameReady: () => link.frameReady() } : {}),
       ...(componentsSession ? { components: componentsSession } : {}),
       clientKind: window.api?.stageExtensionFrame ? 'desktop' : 'web',
@@ -320,6 +329,8 @@ export function ExtensionSurfaceMount({
       attributeFilter: ['data-theme', 'data-mode', 'class'],
     })
     const stopEvents = extensionsApi.onExtensionEvents(extensionKey, (event) => bridge.push(event.topic, event.payload))
+    // Opened again while it runs, by the worker or an agent: the panel hears what with.
+    const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null
     const theme = document.documentElement.getAttribute('data-theme') ?? undefined
     void extensionsApi
       .extensionFrame({ moduleId: extensionKey, point, id, ...(theme ? { theme } : {}) })
@@ -392,8 +403,9 @@ export function ExtensionSurfaceMount({
         window.removeEventListener('message', receive)
       }
       stopEvents()
+      stopOpens?.()
     }
-  }, [loaded, extensionKey, point, id, workspaceId, generation, components])
+  }, [loaded, extensionKey, point, id, workspaceId, paneTabId, generation, components])
 
   if (!loaded) {
     return (

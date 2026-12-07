@@ -14,7 +14,12 @@ import {
   type McpToolRegistration,
   type McpToolResult,
 } from '../../shared/modules/mcp-tools'
-import { currentInvoker, runAsInvoker, type ExtensionInvoker } from '../module-host/extension-invocation'
+import {
+  currentInvoker,
+  narrowerThanThePerson,
+  runAsInvoker,
+  type ExtensionInvoker,
+} from '../module-host/extension-invocation'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import type { ModuleMethodCallOutcome, ModuleMethodCallRequest } from '../module-host/main-host'
 import type { ModuleLifecycle } from '../modules/module-lifecycle'
@@ -189,12 +194,46 @@ const REFUSED_TO_CAPPED: ReadonlyMap<string, (ceiling: string) => string> = new 
 ])
 
 /**
+ * `extension.open` of a panel is not refused to a capped agent. Opening a
+ * panel only shows the extension's own surface, as when the person opens it.
+ * What a caller narrower than the person must not do is feed that surface
+ * data of its choosing, which then runs as the person: so its `args` are
+ * refused, and the panel can still be opened without them. A file in a custom
+ * editor stays refused to a capped agent (`REFUSED_TO_CAPPED`).
+ */
+function heldOpen(
+  tool: McpToolRegistration,
+  callerInvoker: (context: McpConnectionContext | undefined) => ExtensionInvoker,
+): McpToolRegistration {
+  const refusal = REFUSED_TO_CAPPED.get(tool.name)!
+  return {
+    ...tool,
+    handler: (args, context) => {
+      const invoker = callerInvoker(context)
+      const ceiling = invoker.permissionCeiling
+      if (args.editor !== undefined && ceiling !== null && !isMostPermissiveCliPermissionPreset(ceiling))
+        return Promise.resolve(toolError('not_permitted', refusal(ceiling)))
+      const narrower = args.args === undefined ? null : narrowerThanThePerson(invoker)
+      if (narrower)
+        return Promise.resolve(
+          toolError(
+            'not_permitted',
+            `${narrower.charAt(0).toUpperCase()}${narrower.slice(1)}. A panel runs as the person, so this caller cannot hand it an argument: open it without "args".`,
+          ),
+        )
+      return tool.handler(args, context)
+    },
+  }
+}
+
+/**
  * The gateway's tools with the dev loop's held to who calls them: a request
  * or a hook runs as its caller (an agent here is the person under its own
  * launch ceiling), so a chat the worker starts for a `manual` agent runs on
  * `manual`. A shot's surface calls, and an opened panel's or editor's, are
  * answered over the shell's own connection, which cannot carry a ceiling, so
- * a capped agent is refused both.
+ * a capped agent is refused a shot and an editor. It may open a panel, but
+ * not hand it an argument (`heldOpen`).
  */
 export function bindDevToolsToCaller(
   tools: McpToolRegistration[],
@@ -206,6 +245,7 @@ export function bindDevToolsToCaller(
         ...tool,
         handler: (args, context) => runAsInvoker(callerInvoker(context), () => tool.handler(args, context)),
       }
+    if (tool.name === 'extension.open') return heldOpen(tool, callerInvoker)
     const refusal = REFUSED_TO_CAPPED.get(tool.name)
     if (refusal)
       return {

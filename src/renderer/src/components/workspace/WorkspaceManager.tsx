@@ -67,6 +67,7 @@ import {
 } from '../../hooks/useTerminalSessions'
 import { useAgentEditorReveal } from '../../hooks/useAgentEditorReveal'
 import { useExtensionOpenRequests } from '../../hooks/useExtensionOpenRequests'
+import { extensionOpenScope } from '../../modules/extension-open-plan'
 import { useAppTheme } from '../../hooks/useAppTheme'
 import { useAgentWorktreeCleanup } from '../../hooks/useAgentWorktreeCleanup'
 import {
@@ -770,8 +771,6 @@ export default function WorkspaceManager() {
   // An agent's editor.open / open_diff: this window opens it when the
   // workspace is the one it shows, and claims what waited for it otherwise.
   useAgentEditorReveal(windowActiveWorkspaceId)
-  // `extension.open`: an extension's panel or custom editor, shown in this window's workspace.
-  useExtensionOpenRequests(windowActiveWorkspaceId)
   // Whether the workspace pane column stands at the window's right edge. On
   // win/linux the floating caption buttons sit over whichever top strip owns
   // that corner, and that strip leaves them room (WindowCaptionReserve): the
@@ -1112,6 +1111,23 @@ export default function WorkspaceManager() {
       (target) => openExtensionsSurface(target),
     )
   }, [activeGlobalSurface, moduleEnablement, moduleRegistryGeneration, openExtensionsSurface])
+
+  // `extension.open` and an extension's `openPanel`: a panel or custom editor,
+  // in the workspace the ask names when this window holds it, else in the one it shows.
+  // Only workspaces recorded here and listed on the rail: another machine's chat held by address has no pane
+  // for this machine's panels, and a workspace hidden from the rail is no place for one to wait.
+  const extensionOpenWhere = useMemo(
+    () =>
+      extensionOpenScope({
+        activeId: windowActiveWorkspaceId,
+        recordIds: new Set(visibleWorkspaces.map((workspace) => workspace.id)),
+        railIds: new Set(railWorkspaces.map((workspace) => workspace.id)),
+        // Settings, a door or New chat over the workspace: it is held, not shown.
+        covered: activeGlobalSurfaceEntry !== null || newChatPanelOpen,
+      }),
+    [windowActiveWorkspaceId, visibleWorkspaces, railWorkspaces, activeGlobalSurfaceEntry, newChatPanelOpen],
+  )
+  useExtensionOpenRequests(extensionOpenWhere.activeWorkspaceId, extensionOpenWhere.heldWorkspaceIds)
 
   // Per-window visit history backing mouse and title-bar Back/Forward
   // (windowNavigationHistory.ts). Transient shell state kept in a ref, not the
