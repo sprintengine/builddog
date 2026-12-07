@@ -269,11 +269,12 @@ export async function openSurface(
 
   function deliver(down: SurfaceDown): void {
     surfaceId = down.surface
-    const listed = (down.message as { updateComponents?: { components?: unknown } } | undefined)?.updateComponents
-      ?.components
-    if (Array.isArray(listed))
-      for (const each of listed as Array<Record<string, unknown>>)
-        if (typeof each?.id === 'string') sentComponents.set(each.id, each)
+    for (const message of down.messages ?? []) {
+      const listed = (message as { updateComponents?: { components?: unknown } }).updateComponents?.components
+      if (Array.isArray(listed))
+        for (const each of listed as Array<Record<string, unknown>>)
+          if (typeof each?.id === 'string') sentComponents.set(each.id, each)
+    }
     const result = reader.receive(down)
     if (!result.ok) {
       errors.push(result.error)

@@ -65,6 +65,13 @@ const up = (
   ...extra,
 })
 
+/** The data updates that an envelope carries, in order. */
+function updatesOf(down: SurfaceDown): Array<{ surfaceId: string; path: string; value: unknown }> {
+  return (down.messages ?? []).map(
+    (message) => (message as { updateDataModel: { surfaceId: string; path: string; value: unknown } }).updateDataModel,
+  )
+}
+
 test('a viewer that subscribes gets the shared model with its own view, then the layout', async () => {
   const panel = definePanel<Model>({
     id: 'tasks',
@@ -74,21 +81,24 @@ test('a viewer that subscribes gets the shared model with its own view, then the
   })
   const one = viewer('v1')
   await panel.server.subscribe({ ...one.info, args: 't-7' })
+  // Two envelopes, since one holds at most one createSurface or updateComponents.
   assert.equal(one.got.length, 2)
   assert.deepEqual(one.got[0], {
     surface: 'tasks@ws-1',
     revision: 0,
     appliedEdit: 0,
-    message: {
-      version: '1.0',
-      createSurface: {
-        surfaceId: 'tasks@ws-1',
-        catalogId: 'builddog/catalog/7',
-        dataModel: { title: 'Tasks of ws-1', tasks: [], view: { open: 't-7' } },
+    messages: [
+      {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'tasks@ws-1',
+          catalogId: 'builddog/catalog/7',
+          dataModel: { title: 'Tasks of ws-1', tasks: [], view: { open: 't-7' } },
+        },
       },
-    },
+    ],
   })
-  const components = (one.got[1]!.message as { updateComponents: { components: unknown[] } }).updateComponents
+  const components = (one.got[1]!.messages![0] as { updateComponents: { components: unknown[] } }).updateComponents
     .components
   assert.equal(components.length, 5)
 })
@@ -129,17 +139,22 @@ test('changes go out to every viewer of the workspace, with the revision growing
   })
   await panel.settled()
   for (const each of [one, two]) {
-    const sent = each.got.slice(2)
+    // One envelope, applied together, and one revision for the change.
     assert.deepEqual(
-      sent.map((down) => [down.revision, (down.message as { updateDataModel: unknown }).updateDataModel]),
+      each.got.slice(2).map((down) => [down.revision, updatesOf(down)]),
       [
-        [1, { surfaceId: 'tasks@ws-1', path: '/title', value: 'Renamed' }],
-        [2, { surfaceId: 'tasks@ws-1', path: '/tasks', value: [{ id: 't1', title: 'One' }] }],
+        [
+          1,
+          [
+            { surfaceId: 'tasks@ws-1', path: '/title', value: 'Renamed' },
+            { surfaceId: 'tasks@ws-1', path: '/tasks', value: [{ id: 't1', title: 'One' }] },
+          ],
+        ],
       ],
     )
   }
   assert.equal(elsewhere.got.length, 2, 'another workspace has its own model')
-  assert.equal(panel.model('ws-1').revision, 2)
+  assert.equal(panel.model('ws-1').revision, 1)
   assert.equal(panel.model('ws-1').read('/tasks/0/title'), 'One')
 })
 
@@ -152,9 +167,7 @@ test('changes made close together go out together, at most once every flush inte
   await panel.settled()
   panel.model('ws-1').write('/title', 'Later')
   await panel.settled()
-  const titles = one.got
-    .slice(2)
-    .map((down) => (down.message as { updateDataModel: { value: unknown } }).updateDataModel.value)
+  const titles = one.got.slice(2).flatMap((down) => updatesOf(down).map((update) => update.value))
   assert.deepEqual(titles, ['Title 19', 'Later'])
   assert.ok(
     Date.now() - started >= SURFACE_PANEL_LIMITS.flushIntervalMs - 5,
@@ -186,16 +199,13 @@ test('an action reaches its handler with the viewer, and writes only that viewer
   await panel.settled()
   assert.deepEqual(heard, [{ id: 't1', viewer: 'v1', workspaceId: 'ws-1', source: 'root_2', edit: 1 }])
   assert.deepEqual(
-    one.got.slice(2).map((down) => [down.appliedEdit, down.message]),
-    [[1, { version: '1.0', updateDataModel: { surfaceId: 'tasks@ws-1', path: '/view/open', value: 't1' } }]],
+    one.got.slice(2).map((down) => [down.appliedEdit, updatesOf(down)]),
+    [[1, [{ surfaceId: 'tasks@ws-1', path: '/view/open', value: 't1' }]]],
   )
   assert.equal(two.got.length, 2, 'the other viewer keeps its own view')
   later!()
   await panel.settled()
-  assert.deepEqual(one.got.at(-1)!.message, {
-    version: '1.0',
-    updateDataModel: { surfaceId: 'tasks@ws-1', path: '/view/open', value: null },
-  })
+  assert.deepEqual(updatesOf(one.got.at(-1)!), [{ surfaceId: 'tasks@ws-1', path: '/view/open', value: null }])
   assert.throws(() => panel.model('ws-1').write('/view/open', 'x'), /each viewer's own data/u)
 })
 
@@ -205,8 +215,7 @@ test('the worker writes one viewer’s view, or every view in a workspace, at an
   const two = viewer('v2')
   const elsewhere = viewer('v3', 'ws-2')
   for (const each of [one, two, elsewhere]) await panel.server.subscribe(each.info)
-  const updates = (got: SurfaceDown[]) =>
-    got.slice(2).map((down) => (down.message as { updateDataModel: { path: string; value: unknown } }).updateDataModel)
+  const updates = (got: SurfaceDown[]) => got.slice(2).flatMap(updatesOf)
 
   panel.view('v2').set('/view/banner', 'Your turn')
   panel.views('ws-1').set('/view/banner', 'Synced')
@@ -262,14 +271,14 @@ test('every action is answered: applied with the change it made, or refused with
   await panel.server.receive('v1', up(surface, 'task.rename', {}, { title: 'Unnumbered' }))
   await panel.settled()
   assert.deepEqual(
-    one.got.slice(2).map(({ appliedEdit, refused, revision, message }) => ({
-      appliedEdit,
-      revision,
-      ...(refused ? { refused } : {}),
-      ...(message ? { path: (message as { updateDataModel: { path: string } }).updateDataModel.path } : {}),
+    one.got.slice(2).map((down) => ({
+      appliedEdit: down.appliedEdit,
+      revision: down.revision,
+      ...(down.refused ? { refused: down.refused } : {}),
+      ...(down.messages ? { paths: updatesOf(down).map((update) => update.path) } : {}),
     })),
     [
-      { appliedEdit: 1, revision: 1, path: '/tasks/0/title' },
+      { appliedEdit: 1, revision: 1, paths: ['/tasks/0/title'] },
       { appliedEdit: 2, revision: 1, refused: 'A task needs a title.' },
       { appliedEdit: 3, revision: 1, refused: 'The extension could not do this.' },
       { appliedEdit: 4, revision: 1, refused: 'This panel cannot do that.' },
@@ -281,6 +290,56 @@ test('every action is answered: applied with the change it made, or refused with
     [{ appliedEdit: 0, revision: 1 }],
   )
   assert.equal(panel.model('ws-1').read('/tasks/0/title'), 'Uno')
+})
+
+test('a flush is one envelope a viewer: a refusal ends it, and past 256 messages the model goes whole', async () => {
+  const panel = definePanel<Model & Record<string, unknown>>({
+    id: 'tasks',
+    layout,
+    load: () => ({ title: 'T', tasks: [] }),
+    view: () => ({ open: null }),
+    actions: {
+      'task.rename': ({ context, model, view, edit }) => {
+        if (context.title === '') return edit.refuse('A task needs a title.')
+        model.write('/title', context.title as string)
+        view.set('/view/open', context.title as string)
+      },
+    },
+  })
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  const surface = 'tasks@ws-1'
+  // Three actions in one flush: applied, refused, applied. A number may be skipped.
+  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'A' }))
+  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 2 }, { title: '' }))
+  void panel.server.receive('v1', up(surface, 'task.rename', { edit: 4 }, { title: 'B' }))
+  await panel.settled()
+  assert.deepEqual(
+    one.got.slice(2).map((down) => ({
+      appliedEdit: down.appliedEdit,
+      revision: down.revision,
+      ...(down.refused ? { refused: down.refused } : {}),
+      paths: updatesOf(down).map((update) => `${update.path}=${String(update.value)}`),
+    })),
+    [
+      { appliedEdit: 1, revision: 1, paths: ['/title=B', '/view/open=A'] },
+      { appliedEdit: 2, revision: 1, refused: 'A task needs a title.', paths: [] },
+      { appliedEdit: 4, revision: 1, paths: ['/view/open=B'] },
+    ],
+  )
+
+  // A change of more than 256 paths goes as one update of the whole model, which leaves the view alone.
+  panel.model('ws-1').update((draft) => {
+    for (let n = 0; n < 300; n++) draft[`k${n}`] = n
+  })
+  await panel.settled()
+  const last = one.got.at(-1)!
+  assert.equal(last.revision, 2)
+  assert.deepEqual(
+    updatesOf(last).map((update) => update.path),
+    ['/'],
+  )
+  assert.equal((updatesOf(last)[0]!.value as Record<string, unknown>).k299, 299)
 })
 
 test("a viewer that subscribes again starts its count of actions again, as the reader's snapshot does", async () => {
@@ -330,7 +389,7 @@ test('a shared model is held to its limits, and the snapshot always fits one mes
   const one = viewer('v1')
   const big = definePanel({ id: 'big', layout, view: () => view, load: () => shared })
   await big.server.subscribe(one.info)
-  const size = measureSurfaceValue(one.got[0]!.message).size
+  const size = measureSurfaceValue(one.got[0]!.messages![0]).size
   assert.ok(size <= SURFACE_MESSAGE_LIMITS.maxSize, `${size} fits`)
 })
 
@@ -340,10 +399,7 @@ test('reopening a viewer starts its view again from the new argument, and a new 
   await panel.server.subscribe(one.info)
   await panel.server.reopen('v1', 't-9')
   await panel.settled()
-  assert.deepEqual(one.got.at(-1)!.message, {
-    version: '1.0',
-    updateDataModel: { surfaceId: 'tasks@ws-1', path: '/view', value: { open: 't-9' } },
-  })
+  assert.deepEqual(updatesOf(one.got.at(-1)!), [{ surfaceId: 'tasks@ws-1', path: '/view', value: { open: 't-9' } }])
   panel.setLayout(
     Stack({
       children: [
@@ -360,7 +416,7 @@ test('reopening a viewer starts its view again from the new argument, and a new 
       ],
     }),
   )
-  const changed = (one.got.at(-1)!.message as { updateComponents: { components: Array<{ id: string }> } })
+  const changed = (one.got.at(-1)!.messages![0] as { updateComponents: { components: Array<{ id: string }> } })
     .updateComponents.components
   assert.deepEqual(
     changed.map((each) => each.id),

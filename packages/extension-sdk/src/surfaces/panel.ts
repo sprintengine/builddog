@@ -53,7 +53,8 @@ import {
  * 32 KiB, measured as the reader measures, which leaves room for the
  * message around them. Changes to a shared model go out at most once every
  * 50 milliseconds for each panel and workspace: changes in between are sent
- * together, as the difference since the last that went out.
+ * together, as the difference since the last that went out, in one envelope
+ * to each viewer. The reader takes at most 256 messages in one envelope.
  */
 export const SURFACE_PANEL_LIMITS = {
   maxSharedSize: 448 * 1024,
@@ -61,6 +62,8 @@ export const SURFACE_PANEL_LIMITS = {
   maxObjects: 40_000,
   maxDepth: 100,
   flushIntervalMs: 50,
+  /** The most A2UI messages in one envelope, which the reader applies together or not at all. */
+  maxMessages: 256,
 } as const
 
 // ── The seam that the host implements against ───────────────────────────────
@@ -400,12 +403,18 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     room.timer = setTimeout(() => flush(room), wait)
   }
 
-  function down(room: Room, viewer: Viewer, message?: SurfaceMessage, extra: Partial<SurfaceDown> = {}): SurfaceDown {
+  /** One envelope to a viewer: its messages, applied together, and the answer to its actions so far. */
+  function down(
+    room: Room,
+    viewer: Viewer,
+    messages: SurfaceMessage[] = [],
+    extra: Partial<SurfaceDown> = {},
+  ): SurfaceDown {
     return {
       surface: room.surfaceId,
       revision: room.revision,
       appliedEdit: viewer.sentAnswer,
-      ...(message ? { message } : {}),
+      ...(messages.length > 0 ? { messages } : {}),
       ...extra,
     }
   }
@@ -415,7 +424,14 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     updateDataModel: { surfaceId: room.surfaceId, path: patch.path, value: patch.value },
   })
 
-  /** Send what changed since the last flush to every viewer, with each viewer's answers and view writes. */
+  /**
+   * Send what changed since the last flush to every viewer, one envelope each:
+   * the shared model's updates, then that viewer's view writes, answered up
+   * to its newest action. A refusal ends the envelope before it and goes on
+   * its own, so the answers stay in order and an applied action's data never
+   * arrives after its answer. The revision grows by one for a flush that
+   * changes the shared model.
+   */
   function flush(room: Room): void {
     if (room.timer) {
       clearTimeout(room.timer)
@@ -424,26 +440,39 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     const release = room.release
     room.release = null
     room.lastFlush = Date.now()
-    const patches = diffModel(room.sent, room.current)
+    let patches = diffModel(room.sent, room.current)
     room.sent = room.current
-    const base = room.revision
-    room.revision += patches.length
+    if (patches.length > 0) room.revision += 1
+    // Past the cap of one envelope, the whole model goes as one update, which leaves each viewer's view alone.
+    if (patches.length > SURFACE_PANEL_LIMITS.maxMessages) patches = [{ path: '/', value: room.current }]
     for (const viewer of room.viewers.values()) {
-      const out: SurfaceDown[] = patches.map((patch, index) => ({
-        ...down(room, viewer, update(room, patch)),
-        revision: base + index + 1,
-      }))
-      for (const entry of viewer.outbox) {
-        if (entry.kind === 'patch') {
-          out.push(down(room, viewer, update(room, entry.patch)))
-          continue
+      const out: SurfaceDown[] = []
+      let messages = patches.map((patch) => update(room, patch))
+      let viewWrites: SurfacePatch[] = []
+      let answered = viewer.sentAnswer
+      const close = () => {
+        // Too many view writes go as one write of the view that the worker holds for this viewer.
+        if (messages.length + viewWrites.length > SURFACE_PANEL_LIMITS.maxMessages)
+          viewWrites = [{ path: '/view', value: viewer.view }]
+        messages.push(...viewWrites.map((patch) => update(room, patch)))
+        if (messages.length > 0 || answered !== viewer.sentAnswer) {
+          viewer.sentAnswer = answered
+          out.push(down(room, viewer, messages))
         }
-        viewer.sentAnswer = entry.edit
-        const last = out.at(-1)
-        // An applied edit rides on the last message before it; a refusal is a message of its own.
-        if (entry.refused === undefined && last && last.refused === undefined) last.appliedEdit = entry.edit
-        else out.push(down(room, viewer, undefined, entry.refused === undefined ? {} : { refused: entry.refused }))
+        messages = []
+        viewWrites = []
       }
+      for (const entry of viewer.outbox) {
+        if (entry.kind === 'patch') viewWrites.push(entry.patch)
+        else if (entry.refused === undefined) answered = entry.edit
+        else {
+          close()
+          answered = entry.edit
+          viewer.sentAnswer = entry.edit
+          out.push(down(room, viewer, [], { refused: entry.refused }))
+        }
+      }
+      close()
       viewer.outbox = []
       for (const each of out) viewer.info.send(each)
     }
@@ -458,20 +487,26 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     return cloneJson(made)
   }
 
-  function createMessages(room: Room, viewer: Viewer): SurfaceDown[] {
+  /**
+   * The snapshot: an envelope with the surface, its data and this viewer's
+   * view, then one with the layout. An envelope holds at most one
+   * `createSurface` or `updateComponents`.
+   */
+  function snapshot(room: Room, viewer: Viewer): SurfaceDown[] {
     return [
-      down(room, viewer, {
-        version: SURFACE_PROTOCOL_VERSION,
-        createSurface: {
-          surfaceId: room.surfaceId,
-          catalogId: COMPONENT_CATALOG_ID,
-          dataModel: { ...room.current, view: viewer.view },
+      down(room, viewer, [
+        {
+          version: SURFACE_PROTOCOL_VERSION,
+          createSurface: {
+            surfaceId: room.surfaceId,
+            catalogId: COMPONENT_CATALOG_ID,
+            dataModel: { ...room.current, view: viewer.view },
+          },
         },
-      }),
-      down(room, viewer, {
-        version: SURFACE_PROTOCOL_VERSION,
-        updateComponents: { surfaceId: room.surfaceId, components },
-      }),
+      ]),
+      down(room, viewer, [
+        { version: SURFACE_PROTOCOL_VERSION, updateComponents: { surfaceId: room.surfaceId, components } },
+      ]),
     ]
   }
 
@@ -611,7 +646,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       }
       viewers.set(info.id, viewer)
       room.viewers.set(info.id, viewer)
-      for (const each of createMessages(room, viewer)) info.send(each)
+      for (const each of snapshot(room, viewer)) info.send(each)
     },
     async reopen(viewerId, args) {
       const viewer = viewers.get(viewerId)
@@ -656,18 +691,16 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         for (const viewer of room.viewers.values()) {
           // A reader holds at most 5,000 components, the ones no longer drawn
           // included, so a layout that would pass that starts the surface again.
-          const messages =
-            ids.size > 5000
-              ? createMessages(room, viewer)
-              : changed.length === 0
-                ? []
-                : [
-                    down(room, viewer, {
-                      version: SURFACE_PROTOCOL_VERSION,
-                      updateComponents: { surfaceId: room.surfaceId, components: changed },
-                    }),
-                  ]
-          for (const each of messages) viewer.info.send(each)
+          if (ids.size > 5000) for (const each of snapshot(room, viewer)) viewer.info.send(each)
+          else if (changed.length > 0)
+            viewer.info.send(
+              down(room, viewer, [
+                {
+                  version: SURFACE_PROTOCOL_VERSION,
+                  updateComponents: { surfaceId: room.surfaceId, components: changed },
+                },
+              ]),
+            )
         }
       }
     },

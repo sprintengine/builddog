@@ -392,3 +392,21 @@ test('a panel opened with an argument starts its view from it, and opening it ag
   assert.equal(view.find({ type: 'Text' })?.text, 't2')
   await view.close()
 })
+
+test('the reader takes a change of the whole model, and the viewer keeps its own view', async () => {
+  const { fake, panel } = await setUp()
+  const view = await openSurface(fake)
+  await view.type({ type: 'Input', label: 'New task' }, 'Half typed')
+  // More paths than one envelope holds: the worker sends the whole model.
+  panel.model('ws-app').update((draft) => {
+    const wide = draft as BoardModel & Record<string, unknown>
+    for (let n = 0; n < 300; n++) wide[`k${n}`] = n
+    draft.lanes[1]!.cards.push({ key: 'w', title: 'Wide', notes: '' })
+  })
+  await view.settled()
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(lanes(view).Done, ['Wide'])
+  assert.equal(view.read('/k299'), 299)
+  assert.equal(view.read('/view/draft'), 'Half typed')
+  await view.close()
+})
