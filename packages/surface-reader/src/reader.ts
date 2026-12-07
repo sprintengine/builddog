@@ -524,6 +524,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       return cached
     },
     dispatch(id, args, extra) {
+      // A handler's scope is the index its item had when it was drawn. After a message, the items may have moved,
+      // so the handlers are built again first: a callback is named by its item's key, so it finds its item.
+      cached ??= build()
+      if (!cached.ok) return
       const handler = handlers.get(id)
       if (!handler || !surface) return
       if (handler.writes) {

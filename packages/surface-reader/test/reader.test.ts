@@ -775,3 +775,17 @@ test('an edit that cannot be written, or an action that resolves to nothing, war
   assert.match(view.warnings.join('\n'), /could not be written to \/n\/deep/u)
   assert.match(view.warnings.join('\n'), /The action of Button go could not be resolved/u)
 })
+
+test('a keystroke that arrives after a reorder, before the next draw, lands on its own item', () => {
+  const { reader } = open(
+    create({ tasks: [{ id: 'a' }, { id: 'b' }] }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: 'id' } },
+      { id: 'row', component: 'Input', label: 'Draft', value: { '@path': 'draft' } },
+    ),
+  )
+  const beta = callback(find(tree(reader), 'Input', 'b'), 'onChange')
+  assert.ok(reader.apply(data('/tasks', [{ id: 'b' }, { id: 'a' }])).ok)
+  reader.dispatch(beta, ['for beta'], { edit: 1 })
+  assert.deepEqual(reader.read('/tasks'), [{ id: 'b', draft: 'for beta' }, { id: 'a' }])
+})
