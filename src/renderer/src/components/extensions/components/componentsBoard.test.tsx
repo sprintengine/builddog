@@ -22,10 +22,11 @@ afterEach(() => {
 const card = (id: string, extra: Record<string, unknown> = {}, footer: unknown[] = []) =>
   n('BoardCard', { id, title: `Task ${id}`, draggable: true, ...extra }, footer, id)
 
-function board(lanes: Array<[string, string[], Record<string, unknown>?]>) {
+/** A board as the runtime renders it; `handled` is the newest move the panel had handled (`$edit`). */
+function board(lanes: Array<[string, string[], Record<string, unknown>?]>, handled?: number) {
   return n(
     'Board',
-    { label: 'Sprint', onMove: cb('move') },
+    { label: 'Sprint', onMove: cb('move'), ...(handled === undefined ? {} : { $edit: handled }) },
     lanes.map(([id, cards, extra]) =>
       n(
         'Lane',
@@ -105,77 +106,142 @@ test('a press on a card sends its onPress and grants no gesture', () => {
   expect(drawn.grants).toBe(0)
 })
 
-const moveOf = (cardId: string, fromLaneId: string, toLaneId: string, index: number) => ({
+const moveOf = (edit: number, cardId: string, fromLaneId: string, toLaneId: string, index: number) => ({
   callback: 'move',
   args: [{ cardId, fromLaneId, toLaneId, index }],
+  edit,
 })
 
-test('each keyboard move is drawn and sent at once; a repeating key and a lane that refuses drops send nothing', () => {
+test('each keyboard move is drawn and sent at once, numbered; a repeating key and a lane that refuses drops send nothing', () => {
   drawn = draw(
-    board([
-      ['triage', ['1', '2']],
-      ['ready', ['3']],
-      ['done', [], { acceptsDrop: false }],
-    ]),
+    board(
+      [
+        ['triage', ['1', '2']],
+        ['ready', ['3']],
+        ['done', [], { acceptsDrop: false }],
+      ],
+      0,
+    ),
   )
   cardEl('1').focus()
   key(cardEl('1'), 'ArrowDown', { altKey: true })
   expect(titles('triage')).toEqual(['2', '1'])
-  expect(drawn.sent).toEqual([moveOf('1', 'triage', 'triage', 1)])
+  expect(drawn.sent).toEqual([moveOf(1, '1', 'triage', 'triage', 1)])
   expect(document.activeElement).toBe(cardEl('1'))
   // A held key repeats: its repeats move nothing.
   key(cardEl('1'), 'ArrowUp', { altKey: true, repeat: true })
   expect(titles('triage')).toEqual(['2', '1'])
   key(cardEl('1'), 'ArrowRight', { altKey: true })
   expect(titles('ready')).toEqual(['3', '1'])
-  expect(drawn.sent[1]).toEqual(moveOf('1', 'triage', 'ready', 1))
+  expect(drawn.sent[1]).toEqual(moveOf(2, '1', 'triage', 'ready', 1))
   expect(document.activeElement).toBe(cardEl('1'))
   expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 moved to Ready, 2 of 2')
   // Done refuses drops: the move to the right goes nowhere.
   key(cardEl('1'), 'ArrowRight', { altKey: true })
   expect(titles('done')).toEqual([])
   expect(drawn.sent).toHaveLength(2)
-  // The panel's own tree takes over; until then the card stays where it was put.
+  // The panel's tree has handled both moves: it is drawn as it is, and nothing is said.
   drawn.draw(
-    board([
-      ['triage', ['2']],
-      ['ready', ['3', '1']],
-      ['done', [], { acceptsDrop: false }],
-    ]),
+    board(
+      [
+        ['triage', ['2']],
+        ['ready', ['3', '1']],
+        ['done', [], { acceptsDrop: false }],
+      ],
+      2,
+    ),
   )
   expect(titles('ready')).toEqual(['3', '1'])
+  expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 moved to Ready, 2 of 2')
 })
 
 test('a move back before the panel has drawn the first is sent, and the first echo does not undo it', () => {
-  drawn = draw(
-    board([
-      ['triage', ['1', '2']],
-      ['ready', ['3']],
-    ]),
-  )
+  const lanes = (triage: string[], ready: string[]): Array<[string, string[]]> => [
+    ['triage', triage],
+    ['ready', ready],
+  ]
+  drawn = draw(board(lanes(['1', '2'], ['3']), 0))
   key(cardEl('1'), 'ArrowRight', { altKey: true })
   key(cardEl('1'), 'ArrowLeft', { altKey: true })
-  expect(drawn.sent).toEqual([moveOf('1', 'triage', 'ready', 0), moveOf('1', 'ready', 'triage', 0)])
+  expect(drawn.sent).toEqual([moveOf(1, '1', 'triage', 'ready', 0), moveOf(2, '1', 'ready', 'triage', 0)])
   expect(titles('triage')).toEqual(['1', '2'])
-  // The panel draws its first move: the card stays where the person put it last.
-  drawn.draw(
-    board([
-      ['triage', ['2']],
-      ['ready', ['1', '3']],
-    ]),
-  )
+  // The panel draws its first move only: the second is replayed on it.
+  drawn.draw(board(lanes(['2'], ['1', '3']), 1))
   expect(titles('triage')).toEqual(['1', '2'])
-  drawn.draw(
-    board([
-      ['triage', ['1', '2']],
-      ['ready', ['3']],
-    ]),
-  )
+  drawn.draw(board(lanes(['1', '2'], ['3']), 2))
   expect(titles('triage')).toEqual(['1', '2'])
   expect(titles('ready')).toEqual(['3'])
 })
 
-test('moving a second card right after the first sends both moves', () => {
+test('two cards moved into an empty lane at its top are drawn as the panel draws them', () => {
+  drawn = draw(
+    board(
+      [
+        ['triage', ['1', '2']],
+        ['ready', []],
+      ],
+      0,
+    ),
+  )
+  key(cardEl('1'), 'ArrowRight', { altKey: true })
+  key(cardEl('2'), 'ArrowRight', { altKey: true })
+  expect(drawn.sent).toEqual([moveOf(1, '1', 'triage', 'ready', 0), moveOf(2, '2', 'triage', 'ready', 0)])
+  expect(titles('ready')).toEqual(['2', '1'])
+  drawn.draw(
+    board(
+      [
+        ['triage', []],
+        ['ready', ['2', '1']],
+      ],
+      2,
+    ),
+  )
+  expect(titles('ready')).toEqual(['2', '1'])
+})
+
+test('moves that depend on each other are replayed in order until the panel has handled them', () => {
+  drawn = draw(board([['lane', ['A', 'B', 'C', 'D']]], 0))
+  // A to the bottom, B down once, A up once, before the panel draws any of them.
+  key(cardEl('A'), 'ArrowDown', { altKey: true })
+  key(cardEl('A'), 'ArrowDown', { altKey: true })
+  key(cardEl('A'), 'ArrowDown', { altKey: true })
+  expect(titles('lane')).toEqual(['B', 'C', 'D', 'A'])
+  key(cardEl('B'), 'ArrowDown', { altKey: true })
+  key(cardEl('A'), 'ArrowUp', { altKey: true })
+  expect(titles('lane')).toEqual(['C', 'B', 'A', 'D'])
+  // The panel has handled the first three moves: the last two are replayed on its tree.
+  drawn.draw(board([['lane', ['B', 'C', 'D', 'A']]], 3))
+  expect(titles('lane')).toEqual(['C', 'B', 'A', 'D'])
+  drawn.draw(board([['lane', ['C', 'B', 'A', 'D']]], 5))
+  expect(titles('lane')).toEqual(['C', 'B', 'A', 'D'])
+})
+
+test('a card moved to the end, then another to the top, is drawn where the panel puts both, and nothing is said', () => {
+  drawn = draw(board([['lane', ['A', 'B', 'C', 'D']]], 0))
+  act(() => {
+    cardEl('A').dispatchEvent(dragEvent('dragstart'))
+  })
+  // jsdom lays nothing out: the pointer below every card is the end of the lane.
+  act(() => {
+    lane('lane').dispatchEvent(dragEvent('dragover', 50))
+  })
+  act(() => {
+    lane('lane').dispatchEvent(dragEvent('drop', 50))
+  })
+  expect(titles('lane')).toEqual(['B', 'C', 'D', 'A'])
+  key(cardEl('D'), 'ArrowUp', { altKey: true })
+  key(cardEl('D'), 'ArrowUp', { altKey: true })
+  key(cardEl('D'), 'ArrowUp', { altKey: true })
+  expect(titles('lane')).toEqual(['D', 'B', 'C', 'A'])
+  const before = drawn.host.querySelector('[role="status"]')?.textContent
+  drawn.draw(board([['lane', ['D', 'B', 'C', 'A']]], 4))
+  expect(titles('lane')).toEqual(['D', 'B', 'C', 'A'])
+  act(() => vi.advanceTimersByTime(BOARD_MOVE_HOLD_MS))
+  expect(titles('lane')).toEqual(['D', 'B', 'C', 'A'])
+  expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe(before)
+})
+
+test('a tree that does not count moves lets go of every move sent before it arrived', () => {
   drawn = draw(
     board([
       ['triage', ['1', '2']],
@@ -183,17 +249,51 @@ test('moving a second card right after the first sends both moves', () => {
     ]),
   )
   key(cardEl('1'), 'ArrowRight', { altKey: true })
-  key(cardEl('2'), 'ArrowRight', { altKey: true })
-  expect(drawn.sent).toEqual([moveOf('1', 'triage', 'ready', 0), moveOf('2', 'triage', 'ready', 0)])
-  expect(titles('ready')).toEqual(['2', '1'])
+  expect(titles('ready')).toEqual(['1'])
+  drawn.draw(
+    board([
+      ['triage', ['2']],
+      ['ready', ['1']],
+    ]),
+  )
+  expect(titles('ready')).toEqual(['1'])
 })
 
-test('when the panel does not put the card where it was moved, the board says where it is', () => {
+test('when the panel handles a move and puts the card elsewhere, the board says where it is', () => {
   drawn = draw(
-    board([
-      ['triage', ['1', '2']],
-      ['ready', []],
-    ]),
+    board(
+      [
+        ['triage', ['1', '2']],
+        ['ready', []],
+      ],
+      0,
+    ),
+  )
+  key(cardEl('1'), 'ArrowRight', { altKey: true })
+  expect(titles('ready')).toEqual(['1'])
+  // The panel refused the move: its render has handled it and left the card in Triage.
+  drawn.draw(
+    board(
+      [
+        ['triage', ['1', '2']],
+        ['ready', []],
+      ],
+      1,
+    ),
+  )
+  expect(titles('triage')).toEqual(['1', '2'])
+  expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 is in Triage, 1 of 2')
+})
+
+test('a panel that never renders again: the move is let go after a moment, and the board says where the card is', () => {
+  drawn = draw(
+    board(
+      [
+        ['triage', ['1', '2']],
+        ['ready', []],
+      ],
+      0,
+    ),
   )
   key(cardEl('1'), 'ArrowRight', { altKey: true })
   expect(titles('ready')).toEqual(['1'])
@@ -285,9 +385,7 @@ test('a drag shows the drop states and indicator, and sends one move on the drop
     lane('ready').dispatchEvent(dragEvent('dragover', 50))
     lane('ready').dispatchEvent(dragEvent('drop', 50))
   })
-  expect(drawn.sent).toEqual([
-    { callback: 'move', args: [{ cardId: '1', fromLaneId: 'triage', toLaneId: 'ready', index: 1 }] },
-  ])
+  expect(drawn.sent).toEqual([moveOf(1, '1', 'triage', 'ready', 1)])
   expect(titles('ready')).toEqual(['3', '1'])
   expect(drawn.host.querySelectorAll('[data-board-lane-drop]')).toHaveLength(0)
 })
