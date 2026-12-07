@@ -148,7 +148,9 @@ export async function buildWslServerTree({ outDir = DEFAULT_WSL_SERVER_DIR } = {
  * The extension SDK that a server lends a worker which does not carry it.
  * A server without it would start and fail every such worker, so it is never
  * left out: built here when this checkout has not built it, and the build
- * stops if it cannot be. Resolves to the package's folder.
+ * stops if it cannot be. Resolves to the package's folder. A test run builds
+ * it once before its workers start (tests/global-setup.ts), because two of
+ * these builds at once would write one folder together.
  */
 function ensureExtensionSdk() {
   const sdk = join(ROOT, 'packages', 'extension-sdk')
