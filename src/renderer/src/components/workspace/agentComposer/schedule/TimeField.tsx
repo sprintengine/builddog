@@ -13,11 +13,18 @@ import { copy } from '../../../../../../shared/copy'
 export function TimeField({
   time,
   removable = false,
+  disabled = false,
+  invalid = false,
+  ariaLabel,
   onChange,
   onRemove,
 }: {
   time: ScheduleTime
   removable?: boolean
+  disabled?: boolean
+  invalid?: boolean
+  /** Its name, when "Time of day" alone would not say which time it is. */
+  ariaLabel?: string
   onChange: (time: ScheduleTime) => void
   onRemove?: () => void
 }) {
@@ -35,6 +42,8 @@ export function TimeField({
         size="sm"
         fullWidth={false}
         value={text}
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
         onChange={(event) => setText(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(event) => {
@@ -44,7 +53,7 @@ export function TimeField({
             commit()
           }
         }}
-        aria-label={copy.workspace.agentComposer.schedule.timeField.timeOfDay}
+        aria-label={ariaLabel ?? copy.workspace.agentComposer.schedule.timeField.timeOfDay}
         className="w-[10ch] tabular-nums"
       />
       {removable && onRemove ? (

@@ -281,6 +281,7 @@ Code and Codex, both installed). It resolves once the panel has drawn. One panel
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
 | `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
 | `dismiss(overlay)`, `confirm(dialog)` | An open Dialog or Drawer closed as the person closes it (Escape, its close or cancel button, the scrim), or a Dialog's confirm button pressed (see Dialogs and Drawers) |
+| `setDateTime(input, at)` | A DateTimeInput set to a moment on a whole minute, or null, as its day and time fields set it (see Moments) |
 | `choose(menu, item)` | A Menu's item, by its label: the target is the Menu, its button, or the BoardCard or ListItem whose context menu it is (see Menus) |
 | `pick(picker, { cli, model?, effort? })` | An AgentPicker, chosen as the person chooses in BuildDog's picker (see Choosing an agent) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
@@ -343,8 +344,8 @@ reaches the live panel or its worker.
 ## Inputs: BuildDog owns what is typed
 
 A value control (`Input`, `Textarea`, `Switch`, `Checkbox`, `Select`,
-`RadioGroup`, `Slider`, `Tabs`, `Collapsible`, a Table's selection, a Tree's
-selected item) is either:
+`RadioGroup`, `Slider`, `Tabs`, `Collapsible`, `DateTimeInput`, a Table's
+selection, a Tree's selected item) is either:
 
 - **controlled**: `value` (or `checked`, `open`, `selected`) and its change
   handler. The panel holds the value in an atom and sets it in the handler.
@@ -444,6 +445,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
 | `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose?: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
 | `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
+| `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: (at: number \| null) => void` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
@@ -733,6 +735,43 @@ the window keeps working and scrolling.
 
 The testing kit closes a drawer with `await view.dismiss({ role: 'dialog' })`.
 A closed drawer's body is not drawn, and `valueOf` answers whether it is open.
+
+## Moments
+
+`DateTimeInput` takes a moment with the day and time fields of BuildDog's own
+schedule editor, never a calendar of the panel's making.
+
+```tsx
+const startAt = atom<number | null>(null)
+
+<DateTimeInput
+  label="Start at"
+  value={read(startAt)}
+  min={Date.now()}
+  onChange={(at) => set(startAt, at)}
+/>
+```
+
+The value is an instant: milliseconds since 1970 UTC, the number that
+`Date.now()` returns and that `RelativeTime`'s `at` takes, or null for none. An
+instant was chosen over a local date and time with a zone because it means one
+moment wherever it is read. The panel draws in the window, but its worker may
+run on another machine or in another zone, and a schedule, a deadline or a
+"start at" is a moment, not a reading on one clock. The fields show it in the
+zone of the person's machine, which is the clock that the person reads.
+
+The fields set a day and a minute, so a moment that the person makes is on a
+whole minute. With no value the day field is empty, and choosing a day uses the
+time of day that the time field shows. Clearing the day sends null. `min` and
+`max` are instants too: the date field offers only the days between them, and a
+moment outside them is brought to the nearer end. The time field reads what was
+typed ("9", "9:30", "9pm", "21:00") when Enter is pressed or focus leaves it, as
+in the schedule editor.
+
+The testing kit sets one as the person does: `await view.setDateTime({ label:
+'Start at' }, at)`. It refuses a moment that is not on a whole minute in the
+zone that the test runs in, brings one outside `min` and `max` to the nearer
+end, and takes null to clear it. `valueOf` answers the moment, or null.
 
 ## Choosing an agent
 

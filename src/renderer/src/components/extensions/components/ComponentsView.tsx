@@ -67,6 +67,7 @@ import {
 import { AgentIconView, BoardView, IconView, StackedProgressView } from './componentsBoard'
 import { AgentPickerView } from './componentsAgentPicker'
 import { MenuView } from './componentsMenu'
+import { DateTimeInputView } from './componentsDateTime'
 import { DialogView, DrawerView } from './componentsOverlays'
 import { TableView } from './componentsTable'
 import { TreeView } from './componentsTree'
@@ -123,6 +124,7 @@ const VIEWS: Record<string, NodeView> = {
   Menu: MenuView,
   Dialog: DialogView,
   Drawer: DrawerView,
+  DateTimeInput: DateTimeInputView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */

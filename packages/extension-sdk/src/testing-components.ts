@@ -143,6 +143,12 @@ export type MountedPanel = {
   dismiss(overlay: PanelTarget): Promise<void>
   /** Press an open Dialog's confirm button: its `onConfirm`, drawn when it has a `confirmLabel`. */
   confirm(dialog: PanelTarget): Promise<void>
+  /**
+   * Set a DateTimeInput as the person does with its day and time fields: a
+   * moment on a whole minute, or null to clear the day. One outside `min` and
+   * `max` is brought to the nearer, as BuildDog does.
+   */
+  setDateTime(input: PanelTarget, at: number | null): Promise<void>
   /** Choose a runtime, a model and an effort in an AgentPicker, as the person does in BuildDog's picker. */
   pick(picker: PanelTarget, choice: { cli: string; model?: string; effort?: string }): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
@@ -237,6 +243,7 @@ const ROLES: Record<string, string> = {
   MenuItem: 'menuitem',
   Dialog: 'dialog',
   Drawer: 'dialog',
+  DateTimeInput: 'group',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -280,6 +287,7 @@ function fallbackValue(node: ComponentNode): unknown {
     case 'Tabs':
       return firstEnabledTab(node)
     case 'AgentPicker':
+    case 'DateTimeInput':
       return null
     default:
       return ''
@@ -820,6 +828,25 @@ export async function mountPanel(
           throw new Error('This Dialog draws no confirm button: it needs a confirmLabel and an onConfirm.')
         // The panel words the dialog's buttons, so BuildDog grants no gesture for a confirm.
         dispatch(callback, [])
+      }),
+    setDateTime: (target, at) =>
+      act(() => {
+        const located = resolve(target)
+        need(located, ['DateTimeInput'], 'setDateTime')
+        if (at !== null) {
+          if (!Number.isInteger(at)) throw new Error('setDateTime takes a moment in whole milliseconds, or null.')
+          const date = new Date(at)
+          if (Number.isNaN(date.getTime())) throw new Error('setDateTime takes a moment that a Date can hold.')
+          // The day and time fields set a day and a minute, in the zone of the person's machine.
+          if (date.getSeconds() !== 0 || date.getMilliseconds() !== 0)
+            throw new Error("BuildDog's fields set a day and a minute: this moment is not on a whole minute.")
+        }
+        const { min, max } = located.node.props
+        let next = at
+        if (next !== null && typeof min === 'number' && next < min) next = min
+        if (next !== null && typeof max === 'number' && next > max) next = max
+        if (controlState(located.node, located.path)?.local === next) return
+        change(located, next, [next])
       }),
     move: (target, to) =>
       act(() => {

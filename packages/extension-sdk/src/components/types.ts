@@ -390,6 +390,22 @@ export type DialogProps = Children & {
  * controlled: Escape, the scrim and the close button all call `onClose`, after
  * which the panel sets `open` to false. Focus goes back to what opened it.
  */
+/**
+ * A moment, typed as a day and a time of day with BuildDog's own date field
+ * and time field, in the time zone of the person's machine. The value is the
+ * instant in milliseconds since 1970 UTC (what `Date.now()` and RelativeTime's
+ * `at` use), or null for none, so it means the same moment wherever the worker
+ * reads it. The fields set a day and a minute, so a value is on a whole minute.
+ */
+export type DateTimeInputProps = FieldBase & {
+  value?: number | null
+  defaultValue?: number | null
+  /** The earliest and latest moments the person may choose; one outside them is brought to the nearer. */
+  min?: number
+  max?: number
+  invalid?: boolean
+  onChange?: (at: number | null) => void
+}
 export type DrawerProps = Children & {
   title: string
   open?: boolean

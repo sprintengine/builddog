@@ -331,6 +331,8 @@ const boardId = str({ min: 1, max: 128, pattern: /^[A-Za-z0-9_.:@/#-]+$/u })
 /** An agent runtime's id, as BuildDog names its runtimes (`claude-code`, `codex`). */
 const runtimeId = str({ min: 1, max: 64, pattern: /^[a-z0-9][a-z0-9-]{0,63}$/u })
 const count = opt(num({ int: true, min: 0, max: 1_000_000 }))
+/** A moment, in milliseconds since 1970 UTC: one meaning in every time zone. Any moment a Date can hold. */
+const instant = num({ int: true, min: -8.64e15, max: 8.64e15 })
 
 type Entry = { props: Record<string, PropSpec>; children: ComponentChildPolicy; since: number }
 const entry = (props: Record<string, PropSpec>, children: ComponentChildPolicy, since = 1): Entry => ({
@@ -779,6 +781,25 @@ export const COMPONENT_CATALOG = {
   // (Escape, the scrim, the close button) are always there, so `onClose` is
   // required: one the person could not close would be a trap in the panel.
   Drawer: entry({ title: req(requiredLabel), open: flag, onClose: req(callback.parse), ...editAck }, 'any', 6),
+  // A moment, typed as a day and a time of day in the zone of the person's
+  // machine, with the controls of the app's own schedule editor. The value is
+  // the instant, or null for none.
+  DateTimeInput: entry(
+    {
+      label: req(requiredLabel),
+      labelHidden: flag,
+      value: opt(anyOf(instant, nul)),
+      defaultValue: opt(anyOf(instant, nul)),
+      min: opt(instant),
+      max: opt(instant),
+      invalid: flag,
+      disabled: flag,
+      onChange: callback,
+      ...editAck,
+    },
+    'none',
+    6,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -827,6 +848,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'AgentPicker',
   'Dialog',
   'Drawer',
+  'DateTimeInput',
 ])
 
 /** The child types a slot holds; each of them lives only in a parent with that slot. */
@@ -875,6 +897,7 @@ export const COMPONENT_VALUE_CONTROLS = {
   Collapsible: { value: 'open', change: 'onChange' },
   Table: { value: 'selected', change: 'onSelectionChange' },
   Tree: { value: 'selected', change: 'onSelect' },
+  DateTimeInput: { value: 'value', change: 'onChange' },
 } as const satisfies Partial<Record<ComponentName, { value: string; change: string }>>
 
 export function componentValueControl(type: string): { value: string; change: string } | null {

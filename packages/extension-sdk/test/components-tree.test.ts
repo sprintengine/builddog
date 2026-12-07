@@ -304,3 +304,19 @@ test('a Drawer needs a title and an onClose, since the person can always close i
     /takes only text/,
   )
 })
+
+test('a DateTimeInput takes an instant or null, and drops anything else', () => {
+  const at = Date.UTC(2026, 11, 9, 14, 30)
+  assert.deepEqual((drawn(node('DateTimeInput', { label: 'Start', value: at, min: at })).tree as ComponentNode).props, {
+    label: 'Start',
+    value: at,
+    min: at,
+  })
+  assert.deepEqual((drawn(node('DateTimeInput', { label: 'Start', value: null })).tree as ComponentNode).props, {
+    label: 'Start',
+    value: null,
+  })
+  const odd = drawn(node('DateTimeInput', { label: 'Start', value: '2026-12-09T14:30', max: 1.5 }))
+  assert.deepEqual((odd.tree as ComponentNode).props, { label: 'Start' })
+  assert.equal(odd.warnings.length, 2)
+})

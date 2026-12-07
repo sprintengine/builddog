@@ -731,6 +731,11 @@ export const en = {
       componentsAgentPicker: {
         noneHere: 'No agent can run here',
       },
+      // src/renderer/src/components/extensions/components/componentsDateTime.tsx
+      componentsDateTime: {
+        day: (label: unknown) => `${label}, day`,
+        time: (label: unknown) => `${label}, time`,
+      },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {
         hitAnError: (name: unknown) => `${name} hit an error`,

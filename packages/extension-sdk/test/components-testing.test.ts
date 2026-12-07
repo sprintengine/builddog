@@ -597,3 +597,26 @@ test('a Drawer: its body is drawn while it is open, and the person dismisses it'
   await assert.rejects(view.dismiss({ role: 'dialog' }), /not open/)
   await view.unmount()
 })
+
+test('a DateTimeInput: a moment on a whole minute is set as the person sets it, and one outside the bounds is brought in', async () => {
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime()
+  const start = atom<number | null>(at(9, 14, 30))
+  const Panel = () =>
+    jsx('DateTimeInput', {
+      label: 'Start at',
+      value: read(start),
+      min: at(9, 12),
+      max: at(31, 18),
+      onChange: (next: number | null) => set(start, next),
+    })
+  const view = await mountPanel({ default: Panel })
+  assert.equal(view.valueOf({ role: 'group', label: 'Start at' }), at(9, 14, 30))
+  await view.setDateTime({ label: 'Start at' }, at(11, 9, 15))
+  assert.equal(read(start), at(11, 9, 15))
+  await view.setDateTime({ label: 'Start at' }, at(1, 9))
+  assert.equal(read(start), at(9, 12))
+  await view.setDateTime({ label: 'Start at' }, null)
+  assert.equal(read(start), null)
+  await assert.rejects(view.setDateTime({ label: 'Start at' }, at(11, 9) + 1500), /whole minute/)
+  await view.unmount()
+})
