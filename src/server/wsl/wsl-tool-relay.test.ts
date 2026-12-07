@@ -236,6 +236,27 @@ test('the Windows side’s own families go too, but not its extensions, nor what
   assert.equal(backlog.tools.find((tool) => tool.name === 'list')?.mutates, false)
 })
 
+test('an extension tool named in a family that the relay offers is not offered with the core’s', async () => {
+  // Named as the core's are, so that relayedToolName would carry them: only
+  // the gateway's list of its core tools keeps them on Windows.
+  const extension = (name: string): McpToolRegistration => ({
+    name,
+    description: name,
+    inputSchema: { type: 'object' },
+    handler: async () => ({ content: [{ type: 'text', text: 'from Windows' }] }),
+  })
+  const parts = desktopToolParts()
+  const { offers } = await relayed(
+    [],
+    [...parts.core, ...parts.automation],
+    [extension('backlog.extra'), extension('marketplace.peek')],
+  )
+  const wire = offers.flatMap((offer) => offer.tools.map((tool) => `${offer.name}.${tool.name}`))
+  assert.ok(wire.includes('backlog.list'), `the core's backlog is offered; offered: ${wire.join(', ')}`)
+  assert.ok(!wire.includes('backlog.extra'), 'an extension tool in the backlog family stays on Windows')
+  assert.ok(!wire.includes('marketplace.peek'), 'an extension tool in the marketplace family stays on Windows')
+})
+
 test("a call to one of the Windows side's own tools runs its handler as the WSL agent, its paths respelled", async () => {
   const seen: Array<{ name: string; args: Record<string, unknown>; metadata: unknown }> = []
   const own = (name: string): McpToolRegistration => ({
