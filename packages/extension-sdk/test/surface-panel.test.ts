@@ -392,6 +392,36 @@ test('a viewer whose connection throws is let go, and the others of the flush st
   assert.equal(updatesOf(after.got.at(-1)!)[0]!.value, 'Again')
 })
 
+/** A layout of `count` texts whose ids start with `prefix`. */
+const manyTexts = (prefix: string, count: number) =>
+  Stack({ children: Array.from({ length: count }, (_, index) => Text({ id: `${prefix}${index}`, text: 'x' })) })
+
+const kinds = (got: SurfaceDown[]) =>
+  got.map((down) => (down.messages ?? []).map((message) => Object.keys(message).find((key) => key !== 'version')))
+
+test('a snapshot sent again starts the viewer’s numbers again, as the reader does', async () => {
+  const panel = definePanel({ id: 'tasks', layout: manyTexts('a', 3000), actions: { go: () => undefined } })
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 2 }))
+  await panel.settled()
+  assert.equal(one.got.at(-1)!.appliedEdit, 2)
+  const before = one.got.length
+  // 6,000 ids would pass what a reader holds, so the surface starts again.
+  panel.setLayout(manyTexts('b', 3000))
+  const again = one.got.slice(before)
+  assert.deepEqual(kinds(again), [['createSurface'], ['updateComponents']])
+  assert.deepEqual(
+    again.map((down) => down.appliedEdit),
+    [0, 0],
+  )
+  // The viewer's first action after it is numbered one, and it is answered.
+  await panel.server.receive('v1', up('tasks@ws-1', 'go', { edit: 1 }))
+  await panel.settled()
+  assert.equal(one.got.at(-1)!.appliedEdit, 1)
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })

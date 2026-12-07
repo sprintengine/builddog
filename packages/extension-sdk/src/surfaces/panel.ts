@@ -66,6 +66,9 @@ export const SURFACE_PANEL_LIMITS = {
   maxMessages: 256,
 } as const
 
+/** The most component ids that a reader holds for one surface. */
+const COMPONENT_LIMITS_IN_READER = 5000
+
 // ── The seam that the host implements against ───────────────────────────────
 
 /**
@@ -258,6 +261,8 @@ type Viewer = {
   /** The newest edit answered in a message that went out. */
   sentAnswer: number
   outbox: Outgoing[]
+  /** Grows with each snapshot, which starts the viewer's numbers again: an answer from before it is not sent. */
+  epoch: number
   /** The viewer's actions, one after another. */
   queue: Promise<void>
   gone: boolean
@@ -529,6 +534,11 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
    * `createSurface` or `updateComponents`.
    */
   function snapshot(room: Room, viewer: Viewer): SurfaceDown[] {
+    // The reader starts its numbers again with a createSurface, so the worker does too.
+    viewer.epoch += 1
+    viewer.lastEdit = 0
+    viewer.sentAnswer = 0
+    viewer.outbox = []
     return [
       down(room, viewer, [
         {
@@ -582,8 +592,9 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       return
     }
     viewer.lastEdit = edit
+    const epoch = viewer.epoch
     const answer = (refused?: string) => {
-      if (viewer.gone) return
+      if (viewer.gone || viewer.epoch !== epoch) return
       viewer.outbox.push({ kind: 'answer', edit, ...(refused === undefined ? {} : { refused }) })
       schedule(room)
     }
@@ -677,6 +688,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         lastEdit: 0,
         sentAnswer: 0,
         outbox: [],
+        epoch: 0,
         queue: Promise.resolve(),
         gone: false,
       }
@@ -724,7 +736,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         for (const viewer of [...room.viewers.values()]) {
           // A reader holds at most 5,000 components, the ones no longer drawn
           // included, so a layout that would pass that starts the surface again.
-          if (ids.size > 5000) deliver(viewer, snapshot(room, viewer))
+          if (ids.size > COMPONENT_LIMITS_IN_READER) deliver(viewer, snapshot(room, viewer))
           else if (changed.length > 0)
             deliver(viewer, [
               down(room, viewer, [
