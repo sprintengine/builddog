@@ -90,7 +90,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * costs no more than the limit to refuse: the queue holds only objects and
  * lists, and never more of them than the limit allows.
  */
-function fitsSurfaceLimits(value: unknown): boolean {
+export function fitsSurfaceLimits(value: unknown): boolean {
   let size = 0
   let objects = 0
   const pending: { item: object; depth: number }[] = []

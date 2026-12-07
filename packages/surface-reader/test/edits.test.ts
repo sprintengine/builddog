@@ -571,3 +571,35 @@ test('a write inside a moved card reaches the worker’s copy, so the next updat
   assert.deepEqual(drawn(reader).doing!.cards, ['a', 'c'])
   assert.equal(reader.read('/lanes/1/cards/0/flagged'), true)
 })
+
+test('while a move waits, an update copies only what changed into what is drawn, not the whole model', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: BOARD,
+    data: {
+      lanes: lanes(),
+      archive: Array.from({ length: 2000 }, (_, index) => ({ id: index, title: `Old ${index}` })),
+    },
+    onAction: applyMove,
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  const archive = reader.read('/archive')
+  worker.update('/lanes/0/title', 'Backlog')
+  viewer.deliverDown()
+  assert.deepEqual(drawn(reader).doing!.cards, ['a', 'c'])
+  assert.equal(reader.read('/archive'), archive, 'the archive was not copied again')
+})
+
+test('an envelope that would make the surface’s data larger than the limit is refused, and nothing changes', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  const big = 'x'.repeat(300 * 1024)
+  assert.ok(reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 0, messages: [update('/one', big)] }).ok)
+  const result = reader.receive({ surface: 'sprint', revision: 3, appliedEdit: 0, messages: [update('/two', big)] })
+  assert.equal(result.ok, false)
+  assert.match((result as { error: string }).error, /larger than BuildDog holds: at most 512 KiB/u)
+  assert.equal(reader.read('/two'), undefined)
+  assert.equal(reader.revision, 2)
+})

@@ -57,9 +57,11 @@ import type { SurfaceDown, SurfaceUp } from '../../extension-sdk/src/surfaces/en
 import { createSurfaceFunctions, type FunctionHost, type FunctionScope, type SurfaceFileTarget } from './functions.js'
 import {
   POSITION_KEY,
+  fitsSurfaceLimits,
   isActingFunction,
   pathSegments,
   readSurfaceMessage,
+  SURFACE_MESSAGE_LIMITS,
   type SurfaceActionMessage,
   type SurfaceApplied,
   type SurfaceMessageKind,
@@ -164,8 +166,11 @@ type Owner = { board?: BoardRecord; lane?: { id: string; record: LaneRecord }; i
 /** A change to shared data that this viewer made at once and the worker has not answered yet. */
 type PendingEdit = {
   number: number
-  /** Makes the change in a copy of the data; false when what it changes is gone. */
-  run(model: DataModel): boolean
+  /**
+   * Makes the change in what is drawn, and answers the paths that it changed:
+   * the lists, and the counts. False when what it changes is gone.
+   */
+  run(model: DataModel): readonly string[] | false
 }
 
 /** At most this many edits wait for the worker; a change past it is sent without being drawn ahead. */
@@ -389,12 +394,14 @@ function locate(steps: readonly Step[], model: DataModel, start = ''): string | 
   return pointer || '/'
 }
 
-/** Adds to a lane's count that is bound to a number, never below zero. */
-function addToCount(model: DataModel, count: readonly Step[] | null, delta: number): void {
+/** Adds to a lane's count that is bound to a number, never below zero, and answers where it is when it did. */
+function addToCount(model: DataModel, count: readonly Step[] | null, delta: number): string | null {
   const at = count && locate(count, model)
-  if (!at) return
+  if (!at) return null
   const value: unknown = model.get(at)
-  if (typeof value === 'number' && Number.isFinite(value)) model.set(at, Math.max(0, value + delta))
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  model.set(at, Math.max(0, value + delta))
+  return at
 }
 
 /**
@@ -469,13 +476,19 @@ function boardMoveEdit(board: BoardRecord, move: unknown): PendingEdit['run'] | 
     const into = found.pointer === entered ? rest : [...enteredList]
     const at = beforeKey === null ? -1 : into.findIndex((each: unknown) => asKey(readAt(each, keyPath)) === beforeKey)
     into.splice(at < 0 ? into.length : at, 0, item)
+    const changed = [found.pointer]
     model.set(found.pointer, rest)
-    if (found.pointer !== entered) model.set(entered, into)
-    if (found.lane !== toLaneId) {
-      addToCount(model, found.record.count, -1)
-      addToCount(model, to.count, 1)
+    if (found.pointer !== entered) {
+      model.set(entered, into)
+      changed.push(entered)
     }
-    return true
+    if (found.lane !== toLaneId) {
+      const left = addToCount(model, found.record.count, -1)
+      const added = addToCount(model, to.count, 1)
+      if (left) changed.push(left)
+      if (added) changed.push(added)
+    }
+    return changed
   }
 }
 
@@ -545,6 +558,11 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   let confirmed: DataModel | null = null
   /** The edits sent and not yet answered, oldest first. */
   let pending: PendingEdit[] = []
+  /**
+   * Where what is drawn differs from `confirmed`: the paths that the pending
+   * edits changed, as they last ran. Everywhere else the two hold the same.
+   */
+  let touched = new Set<string>()
   /** The number of the last edit sent; the next is one more. */
   let lastEdit = 0
   let revision = 0
@@ -565,22 +583,16 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     for (const listener of [...listeners]) listener()
   }
 
-  /** Draws `confirmed` with the pending edits replayed over it. An edit whose target has gone is dropped. */
-  function replay(): void {
-    if (!surface || !confirmed) return
-    if (pending.length === 0) {
-      surface.dataModel.set('/', confirmed.get('/'))
-      return
-    }
-    const model = new DataModel(confirmed.get('/'))
-    pending = pending.filter((edit) => {
-      try {
-        return edit.run(model)
-      } catch {
-        return false
-      }
-    })
-    surface.dataModel.set('/', model.get('/'))
+  /**
+   * Makes a pending edit in what is drawn, and notes the paths that it
+   * changed. False when what it changes is gone, so the edit is dropped.
+   */
+  function drawEdit(edit: PendingEdit): boolean {
+    if (!surface) return false
+    const changed = edit.run(surface.dataModel)
+    if (!changed) return false
+    for (const path of changed) touched.add(path)
+    return true
   }
 
   /**
@@ -736,6 +748,15 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         return refused(kind, error)
       }
     }
+    // The model that the worker builds up is held to the limits of one message, so that copying and measuring
+    // it is bounded. An envelope that would pass them is refused, and its writes are taken back.
+    if ((written.length > 0 || candidate) && target && !fitsSurfaceLimits(target.get('/'))) {
+      takeBack()
+      return {
+        ok: false,
+        error: `The surface's data would be larger than BuildDog holds: at most ${SURFACE_MESSAGE_LIMITS.maxSize / 1024} KiB, ${SURFACE_MESSAGE_LIMITS.maxObjects} objects and lists, and ${SURFACE_MESSAGE_LIMITS.maxDepth} deep.`,
+      }
+    }
     const update = read.find((each) => each.kind === 'updateComponents')
     if (update)
       try {
@@ -752,6 +773,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       // A fresh snapshot: the edits sent before it will not be answered, and the numbers start again.
       confirmed = surface ? target : null
       pending = []
+      touched = new Set()
       lastEdit = 0
       if (surface && confirmed) surface.dataModel.set('/', confirmed.get('/'))
     }
@@ -765,6 +787,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       surface = null
       confirmed = null
       pending = []
+      touched = new Set()
       ids = new Map()
       handlers = new Map()
       edits.clear()
@@ -773,22 +796,35 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   }
 
   /**
-   * Makes what is drawn again after the worker's layer changed at `written`.
-   * With no pending edit the two layers have one shape, so each path is copied
-   * across; with one, the pending edits are replayed.
+   * Makes what is drawn again after the worker's layer changed at `written`,
+   * or after edits were dropped. What is drawn differs from `confirmed` only
+   * where the pending edits changed it, so those paths and the written ones
+   * are copied across, and the pending edits are made again over them. Only
+   * what changed is copied, never the whole model, unless something cannot be
+   * written where it was: then the whole model is copied once.
    */
   function redraw(written: readonly string[]): void {
     if (!surface || !confirmed) return
-    if (pending.length > 0) return replay()
-    for (const path of written) {
-      const value: unknown = confirmed.get(path)
-      try {
-        if (value === undefined) surface.dataModel.delete(path)
-        else surface.dataModel.set(path, value, true)
-      } catch {
-        surface.dataModel.set('/', confirmed.get('/'))
-        return
+    const drawn = surface.dataModel
+    const across = [...touched, ...written]
+    touched = new Set()
+    try {
+      for (const path of across) {
+        const value: unknown = confirmed.get(path)
+        if (value === undefined) drawn.delete(path)
+        else drawn.set(path, value, true)
       }
+      pending = pending.filter(drawEdit)
+    } catch {
+      touched = new Set()
+      drawn.set('/', confirmed.get('/'))
+      pending = pending.filter((edit) => {
+        try {
+          return drawEdit(edit)
+        } catch {
+          return false
+        }
+      })
     }
   }
 
@@ -1164,8 +1200,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       const before = pending.length
       pending = pending.filter((edit) => edit.number > (envelope.appliedEdit as number))
       // What is drawn is made again once for the whole envelope.
-      if (pending.length !== before) replay()
-      else redraw(written)
+      redraw(pending.length !== before ? [] : written)
       changed()
       const refused = envelope.refused
       return typeof refused === 'string' && refused.length > 0
@@ -1216,15 +1251,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           handler.board && isPlainObject(handler.action) && isPlainObject(handler.action.event)
             ? boardMoveEdit(handler.board, reported[0])
             : null
-        const ahead = move !== null && pending.length < MAX_PENDING_EDITS
-        if (ahead) {
-          pending.push({ number, run: move })
-          replay()
-        }
+        // The new move is made over what is drawn, where the moves before it already are.
+        const edit = move && { number, run: move }
+        const ahead = edit !== null && pending.length < MAX_PENDING_EDITS && drawEdit(edit)
+        if (ahead) pending.push(edit)
         if (runAction(handler, reported, number)) lastEdit = number
         else if (ahead) {
-          pending = pending.filter((edit) => edit.number !== number)
-          replay()
+          pending = pending.filter((each) => each.number !== number)
+          redraw([])
         }
         // A Dialog's confirm goes to the worker and closes the dialog here at once.
         if (handler.closes && surface)
@@ -1270,6 +1304,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       surface = null
       confirmed = null
       pending = []
+      touched = new Set()
     },
   }
 }

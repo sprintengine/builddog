@@ -453,9 +453,19 @@ How the reader keeps it (`reader.ts`):
 
 - It keeps two layers. The first is the data as the worker last sent it, with
   the viewer's own writes on it (section 6). The second is the list of pending
-  edits, each a number and a function that makes the change in a copy of the
-  data. What is drawn is the first layer with the pending edits replayed over
-  it, in order.
+  edits, each a number and a function that makes the change in what is drawn.
+  What is drawn is the first layer with the pending edits replayed over it, in
+  order.
+- **The work is bounded.** What is drawn differs from the first layer only at
+  the paths that the pending edits changed: the lists of the lanes and their
+  counts. So after an envelope, only those paths and the paths that the
+  envelope wrote are copied across, and the edits are made again over them;
+  the whole model is never copied for a small update. The first layer itself
+  is held to the limits of one message: 512 KiB measured, 50,000 objects and
+  lists, and 128 deep. An envelope that would pass them is refused, and its
+  writes are taken back. So an envelope costs at most one walk of the model to
+  measure it, and copies of what it wrote and of the lists that the moves
+  change.
 - A pending edit names what it changes by keys, not by positions: a board's
   move finds its card by the template's key in whichever lane of the board
   holds it, and each lane's list is found by the lane's key. So it replays
@@ -590,6 +600,7 @@ Limits:
 | A `regex` pattern: at most 256 code points, written out, with no group and no `|`, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
 | 50 levels deep | the A2UI package's own limit | Built |
 | The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB) | `parseComponentTree` | Built |
+| The data that a viewer holds: 512 KiB measured, 50,000 objects and lists, 128 deep | `reader.ts`, after each envelope | Built |
 | 512 KiB for a shared model, and a rate limit on updates | the worker API | Not yet built |
 | At most 64 pending edits | `reader.ts` | Built |
 | Capped lists, with a lane stating its real count | the worker API caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is not yet built |
