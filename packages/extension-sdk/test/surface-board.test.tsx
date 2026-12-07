@@ -155,8 +155,8 @@ function boardPanel() {
         model.update((draft) => {
           draft.lanes[0]!.cards.push({ key: `n${(made += 1)}`, title, notes: '' })
         })
-        // The one write to the draft: it empties the box for the next task.
-        view.write('/view/draft', '')
+        // The draft is the person's: removing it empties the box, and the worker holds nothing of it.
+        view.remove('/view/draft')
       },
       'task.move': ({ context, model, edit }) => {
         // The card goes in front of the card that it was dropped before, or at the end of the lane: `index` is
@@ -295,6 +295,7 @@ test('the form adds a card, which every viewer sees, and each keeps its own draw
   assert.deepEqual(lanes(one)['To do'], ['Write the guide', 'Blocked on review', 'Ship it'])
   assert.deepEqual(lanes(two)['To do'], ['Write the guide', 'Blocked on review', 'Ship it'])
   assert.equal(one.valueOf({ type: 'Input' }), '')
+  assert.equal(one.read('/view/draft'), undefined, 'the worker removed the draft, and holds none')
 
   await one.press({ type: 'BoardCard', label: 'Write the guide' })
   await two.press({ type: 'BoardCard', label: 'Ship it' })

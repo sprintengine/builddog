@@ -153,7 +153,7 @@ export function activate(studio: MainHost): void {
       const stored = await storage.get({ key: keyOf(workspaceId) })
       return stored.ok && stored.found ? (stored.value as TasksModel) : emptyTasks()
     },
-    // What the worker writes. The draft is the person's, so it is not here: the worker only empties it after an add.
+    // What the worker writes. The draft is the person's, so it is not here: the worker only removes it after an add.
     view: () => ({ drawer: false, selected: '', confirm: false, deleting: { key: '', title: '' } }),
     actions: {
       'task.open': ({ context, view }) => {
@@ -178,8 +178,8 @@ export function activate(studio: MainHost): void {
         model.update((draft) => {
           draft.lanes[0]!.cards.push({ key: `t${Date.now().toString(36)}${(made += 1)}`, title, notes: '' })
         })
-        // The one write to the draft: it empties the box for the next task.
-        view.write('/view/draft', '')
+        // Removing the draft empties the box for the next task, and the worker holds nothing of what is typed.
+        view.remove('/view/draft')
         await storage.set({ key: keyOf(workspaceId), value: model.read() })
       },
       // A card was dropped: before the card with the key beforeCardId, or at the end of the lane when that is null.

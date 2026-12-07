@@ -1026,7 +1026,11 @@ viewer say so in a sentence when they see it.
 - **Keep drafts in paths that the worker does not write.** A write to a path
   under `/view` replaces what the viewer had there, including what the person
   typed. The viewer keeps its own value at every path that the worker does not
-  write, through any update and a dropped connection.
+  write, through any update and a dropped connection. To empty a form after
+  an action, remove its path (`view.remove('/view/draft')`): an Input, a
+  Textarea and the other value controls show empty when their path holds
+  nothing, and the worker holds nothing that a reconnect could write over
+  what the person is typing.
 
 ### Actions
 

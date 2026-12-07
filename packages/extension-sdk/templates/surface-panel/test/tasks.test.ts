@@ -44,6 +44,7 @@ test('a task typed and added is on the board, for every viewer', async () => {
   await one.press({ role: 'button', text: 'Add' })
   await two.settled()
   assert.equal(one.valueOf({ label: 'New task' }), '', 'the box is cleared for the next one')
+  assert.equal(one.read('/view/draft'), undefined)
   for (const view of [one, two]) {
     assert.deepEqual(cardsIn(view, 'todo'), ['Water the plants'])
     assert.deepEqual(view.errors, [])
