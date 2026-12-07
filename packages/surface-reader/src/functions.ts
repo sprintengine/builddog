@@ -27,9 +27,9 @@ export type FunctionHost = {
   timeZone?: string
   /** Asks the client to open an https, http or mailto address. */
   openUrl(url: string): void
-  /** Whether a pattern from a surface is safe to run against a value. */
-  isSafePattern(pattern: string): boolean
 }
+
+import { PATTERN_LIMITS, patternCost, readPattern } from './patterns.js'
 
 type Args = Record<string, unknown>
 export type SurfaceFunction = (args: Args, scope: FunctionScope) => unknown
@@ -155,8 +155,23 @@ function formatDate(value: unknown, pattern: string, formatters: DateFormatters,
 }
 
 /** The catalogue's functions, bound to one viewer's host. */
+/** The patterns that a reader has compiled, each one read once; a pattern outside the subset is null. */
+function compiledPatterns(): (pattern: string) => { expression: RegExp; bounds: number[] } | null {
+  const compiled = new Map<string, { expression: RegExp; bounds: number[] } | null>()
+  return (pattern) => {
+    if (compiled.has(pattern)) return compiled.get(pattern)!
+    const reading = readPattern(pattern)
+    const entry = reading.ok ? { expression: new RegExp(`^(?:${pattern})$`, 'u'), bounds: reading.bounds } : null
+    // A surface writes its patterns in its components, so there are few; the map is kept small all the same.
+    if (compiled.size >= 256) compiled.clear()
+    compiled.set(pattern, entry)
+    return entry
+  }
+}
+
 export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<string, SurfaceFunction>> {
   const formatters = dateFormatters(host)
+  const patterns = compiledPatterns()
   return {
     set: (args, scope) => scope.write(String(args.path), args.value),
     toggle: (args, scope) => {
@@ -165,14 +180,12 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
     },
     clear: (args, scope) => scope.remove(String(args.path)),
     required: (args) => pass(isPresent(args.value)),
-    regex: (args) => {
-      const pattern = String(args.pattern)
-      if (typeof args.value !== 'string' || !host.isSafePattern(pattern)) return pass(false)
-      try {
-        return pass(new RegExp(`^(?:${pattern})$`, 'u').test(args.value))
-      } catch {
-        return pass(false)
-      }
+    regex: (args, scope) => {
+      if (typeof args.value !== 'string' || typeof args.pattern !== 'string') return pass(false)
+      if (args.value.length > PATTERN_LIMITS.maxText) return pass(false)
+      const compiled = patterns(args.pattern)
+      if (!compiled || !scope.spend(patternCost(compiled.bounds, args.value.length))) return pass(false)
+      return pass(compiled.expression.test(args.value))
     },
     length: (args) => {
       const length = lengthOf(args.value) ?? 0

@@ -11,6 +11,7 @@ import {
   SURFACE_PROTOCOL_VERSION,
   treePropName,
 } from '../../extension-sdk/src/components/surface-catalog.js'
+import { readPattern } from './patterns.js'
 
 /** A message from the worker to every viewer of a surface. */
 export type SurfaceServerMessage =
@@ -223,12 +224,21 @@ function expressionProblem(components: unknown): string | null {
   if (!Array.isArray(components)) return null
   for (const component of components as Record<string, unknown>[]) {
     const type = component.component as string
+    const named = JSON.stringify((component.id as string).slice(0, 64))
     for (const [prop, value] of Object.entries(component)) {
-      if (prop === 'children' || isActionProp(type, prop)) continue
+      if (prop === 'children') continue
+      const action = isActionProp(type, prop)
       for (const call of callsIn(value)) {
         const name = call['@call'] as string
-        if (isActingFunction(name))
-          return `The ${prop.slice(0, 64)} of component ${JSON.stringify((component.id as string).slice(0, 64))} calls ${name}, which changes something, so it may run only from an action such as a press.`
+        if (!action && isActingFunction(name))
+          return `The ${prop.slice(0, 64)} of component ${named} calls ${name}, which changes something, so it may run only from an action such as a press.`
+        if (name === 'regex') {
+          const pattern = isPlainObject(call.args) ? call.args.pattern : undefined
+          if (typeof pattern !== 'string')
+            return `A regex check of component ${named} has a pattern that is not written out; it cannot be bound or computed.`
+          const reading = readPattern(pattern)
+          if (!reading.ok) return `A regex check of component ${named} is refused, because ${reading.why}.`
+        }
       }
     }
   }

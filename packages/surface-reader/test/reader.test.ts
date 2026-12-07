@@ -936,3 +936,38 @@ test('and and or take at most 64 values, and a date pattern at most 64 character
   )
   assert.ok(!pattern.ok && /at most 64/u.test(pattern.error))
 })
+
+test('a regex check takes only patterns whose matching cannot run away, and caps the text it tests', () => {
+  const { reader } = open(create({ v: '' }), components({ id: 'root', component: 'Text', text: 'Kept' }))
+  const check = (pattern: unknown) =>
+    reader.apply(
+      components({
+        id: 'root',
+        component: 'Input',
+        label: 'Code',
+        value: { '@path': '/v' },
+        '@checks': [{ condition: { '@call': 'regex', args: { value: { '@path': '/v' }, pattern } }, message: 'No' }],
+      }),
+    )
+  for (const pattern of [
+    '(a|aa){1,30}b',
+    '(a+)+b',
+    '(?:x*y)*',
+    '(a)\\1',
+    '(?=a)a',
+    '(?<!a)b',
+    'a*a*a*b',
+    'x'.repeat(257),
+  ]) {
+    const result = check(pattern)
+    assert.ok(!result.ok && /A regex check of component "root" is refused/u.test(result.error), pattern)
+  }
+  assert.equal(check({ '@path': '/p' }).ok, false, 'a pattern is written out')
+  for (const pattern of ['[A-Z]{2}-\\d{4}', '\\S+@\\S+', '(?:ab|cd)', '(?:ab)+', '.*done.*'])
+    assert.ok(check(pattern).ok, pattern)
+  assert.ok(check('[a-z]+').ok)
+  assert.ok(reader.apply(data('/v', 'abc')).ok)
+  assert.equal(find(tree(reader), 'Input')!.props.invalid, undefined)
+  assert.ok(reader.apply(data('/v', 'a'.repeat(2001))).ok)
+  assert.equal(find(tree(reader), 'Input')!.props.invalid, true, 'a text longer than 2,000 characters fails the check')
+})

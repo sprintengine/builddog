@@ -19,14 +19,7 @@
 // - Overlays' open state as the view's own data: a Dialog's or a Drawer's
 //   `open` and `onClose` are drawn as any bound prop and action are.
 
-import {
-  Catalog,
-  DataContext,
-  MessageProcessor,
-  RELAXED_VALIDATION,
-  isSafeRegex,
-  type SurfaceModel,
-} from '@a2ui/web_core'
+import { Catalog, DataContext, MessageProcessor, RELAXED_VALIDATION, type SurfaceModel } from '@a2ui/web_core'
 
 import {
   COMPONENT_CATALOG,
@@ -197,7 +190,6 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     openUrl: (url) => {
       if (activated) options.openUrl?.(url)
     },
-    isSafePattern: (pattern) => isSafeRegex(pattern),
   }
   const implementations = createSurfaceFunctions(host)
   const schemas = catalogSchemas()
