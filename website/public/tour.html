@@ -102,6 +102,36 @@
     .grid8 { grid-template-columns: repeat(2, 1fr); }
     .top nav a:not(.pill) { display: none; }
   }
+
+  /* A phone. Nothing may run wider than the screen, even when the phone is
+     set to draw text larger than usual. */
+  @media (max-width: 700px) {
+    .intro { padding: 32px 24px; }
+    .intro .brandline { max-width: 100%; gap: 14px; }
+    .intro .appicon { width: 56px; height: 56px; flex: none; }
+    /* The wordmark shrinks to the room that is left beside the icon. */
+    .intro .wordmark { min-width: 0; flex: 0 1 auto; height: 24px; object-fit: contain; object-position: left center; }
+    .intro .row { flex-wrap: wrap; }
+
+    .machines { width: min(440px, calc(100% - 40px)); }
+    .two .card .words { padding: 28px 24px 32px; }
+
+    .grid8 { padding: 48px 20px; column-gap: 16px; }
+
+    /* The banner's hound sits under the words and not behind them. The
+       banner is drawn wide enough for the hound to fill the card's width,
+       and the card's bottom padding leaves it room. The background matches
+       the banner's own dark edge, so there is no seam where the banner
+       starts. */
+    .nightly { padding: 40px 24px 58vw; background-color: #1c1628; background-size: 260% auto; background-position: 95% 100%; }
+
+    /* The closing row stacks: the icon, the words, then the two buttons,
+       with Download first. */
+    .end { flex-wrap: wrap; padding: 48px 24px; gap: 20px 10px; }
+    .end .say { flex: 1 1 100%; }
+    .end .pill.brand { order: 1; }
+    .end .pill.quiet { order: 2; }
+  }
 </style>
 </head>
 <body>
