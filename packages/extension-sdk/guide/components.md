@@ -490,12 +490,28 @@ import {
   Input,
 } from '@builddog/extension-sdk/components'
 
-const lanes = atom('lanes', { todo: ['Write the tests'], doing: [], done: [] } as Record<string, string[]>, {
+type Task = { id: string; title: string }
+
+// Each task has an id of its own; its title is only for show.
+const tasks = atom('tasks', { 't1': { id: 't1', title: 'Write the tests' } } as Record<string, Task>, {
   persist: 'workspace',
 })
+// Each lane holds its tasks' ids, in order.
+const lanes = atom('lanes', { todo: ['t1'], doing: [], done: [] } as Record<string, string[]>, {
+  persist: 'workspace',
+})
+const draft = atom('draft', '')
+
+function add(title: string) {
+  const id = `t${Object.keys(read(tasks)).length + 1}`
+  update(tasks, (old) => ({ ...old, [id]: { id, title } }))
+  update(lanes, (old) => ({ ...old, todo: [...old.todo, id] }))
+  set(draft, '')
+}
 
 export default function Panel() {
   const now = read(lanes)
+  const all = read(tasks)
   return (
     <Board
       label="Tasks"
@@ -506,8 +522,8 @@ export default function Panel() {
       }}
     >
       <Lane id="todo" title="To do" icon="lifecycle-todo" emptyText="Nothing to start">
-        {now.todo.map((title) => (
-          <BoardCard key={title} id={title} title={title} draggable>
+        {now.todo.map((id) => (
+          <BoardCard key={id} id={id} title={all[id].title} draggable>
             <AgentIcon cli="claude-code" model="opus" />
             <Text>opus</Text>
             <Icon name="pull-request" label="Pull request open" />
@@ -518,7 +534,9 @@ export default function Panel() {
             label="New task"
             labelHidden
             placeholder="Add a task"
-            onSubmit={(title) => update(lanes, (old) => ({ ...old, todo: [...old.todo, title] }))}
+            value={read(draft)}
+            onChange={(text) => set(draft, text)}
+            onSubmit={add}
           />
         </LaneFoot>
       </Lane>
@@ -546,24 +564,35 @@ A card with `draggable` moves. The person drags it to another lane, or to
 another place in its own lane, and a line shows where it will land. A lane
 with `acceptsDrop={false}` refuses cards, and it dims while a card is in
 flight. From the keyboard, Option and an arrow key (Alt off macOS) move the
-focused card: up and down within its lane, and left and right to the next lane
-that accepts it. Focus stays on the card, and the move is announced.
+focused card one step: up and down within its lane, and left and right to the
+next lane that accepts it. A key that is held down moves the card once, not
+again for each repeat. Focus stays on the card, and the move is announced.
 
 Either way, the panel hears one `onMove({ cardId, fromLaneId, toLaneId, index
 })`, where `index` is the card's place in the lane it lands in, counted
-without the card. A drag sends it on the drop. A run of key presses is drawn
-at once and sent as a single move when the keys rest for 400 ms or focus
-leaves the board, so a board never comes near the message budget. BuildDog
-draws the card where it was moved until the panel's next render shows it
-there, or for 1.5 seconds, so the panel should apply the move to its state in
-the handler. A board with no `onMove` does not move its cards. Card ids are
-the panel's own and should be unique on the board. A press on a card does not
-grant a gesture, because a press that lands at the end of a drag is not one.
+without the card. A drag sends it on the drop, and each key press sends its
+own move at once, so a board stays far inside the message budget. Moves reach
+the panel in the order that the person made them, so a move that takes a card
+back is sent too, even before the panel has drawn the move that it undoes.
+BuildDog draws the card where it was moved until the panel's next render shows
+it there, or for 1.5 seconds, so the panel should apply the move to its state
+in the handler. If the panel puts the card somewhere else, the card goes there
+and its place is announced. A board with no `onMove` does not move its cards.
+A press on a card does not grant a gesture, because a press that lands at the
+end of a drag is not one.
+
+Lane ids must be unique on the board, and card ids must be unique across all
+of its lanes, because a move names a card and two lanes by id. A board whose
+ids repeat is drawn as a placeholder, with a warning. An id is up to 128
+letters, digits or `_ . : @ / # -`, so give each card an id of its own and keep
+its title for show.
 
 The testing kit moves a card as the person would: `await view.move({ label:
-'Write the tests' }, { toLaneId: 'doing', index: 0 })`. It refuses what BuildDog would
-refuse: a card without `draggable`, a lane that refuses drops, an index out of
-range, or a board with no `onMove`.
+'Write the tests' }, { toLaneId: 'doing', index: 0 })`. It refuses what
+BuildDog would refuse: a card without `draggable`, a lane that refuses drops,
+an index out of range, or a board with no `onMove`. A move to where the card
+already is sends nothing, as in BuildDog. A card has the role `button` only
+when it has an `onPress`.
 
 `StackedProgress` is the board's progress: the share of work that is `done`,
 `inReview`, `inProgress` and `remaining`, in one bar. Its `label` names it, and

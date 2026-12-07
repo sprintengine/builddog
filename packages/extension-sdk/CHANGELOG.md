@@ -138,8 +138,11 @@
 - A card with `draggable` moves by drag, or by Option and an arrow key (Alt
   off macOS), and the board's `onMove` hears one
   `{ cardId, fromLaneId, toLaneId, index }` for each move. A drag sends it on
-  the drop, and a run of key presses sends one move once the keys rest. A
-  press on a card grants no gesture.
+  the drop, and each key press sends its own move at once. A held key moves
+  the card once, not again for each repeat. A press on a card grants no
+  gesture.
+- Lane ids, and card ids across a board's lanes, must be unique. A board
+  whose ids repeat is drawn as a placeholder, with a warning.
 - `AgentIcon` draws a coding agent's mark, with the model in its tooltip.
   `Icon` draws a named glyph, with an optional `label` and `tone`.
   `StackedProgress` draws one bar of `done`, `inReview`, `inProgress` and
@@ -148,7 +151,9 @@
   `pull-request-closed`, and the lifecycle glyphs from `lifecycle-todo` to
   `lifecycle-archived`.
 - The testing kit's `move(card, { toLaneId?, index })` moves a card as the
-  person would, and refuses what BuildDog would refuse.
+  person would, and refuses what BuildDog would refuse. A move to where the
+  card already is sends nothing, and a card has the role `button` only when
+  it has an `onPress`.
 
 ### The extension catalogue
 
