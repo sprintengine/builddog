@@ -574,11 +574,14 @@ shared model's updates, then that viewer's view writes, and carries the
 highest action of that viewer that the flush answered as `appliedEdit`. A
 refusal ends the envelope before it, and goes as an envelope of its own with
 `refused` and no messages, so that the answers stay in order and the data of
-an action that was applied always arrives with its answer or before it. When
-a flush would hold more than 256 messages, the shared model goes as one
-update of the whole model, which the reader takes key by key and which leaves
-each viewer's `/view` alone, and a viewer's view writes go as one write of
-the `/view` that the worker holds for it. A snapshot is two envelopes, since
+an action that was applied always arrives with its answer or before it. An
+envelope holds at most 256 messages. When a flush has 256 updates of the
+shared model or more, the shared model goes as one update of the whole model,
+which the reader takes key by key and which leaves each viewer's `/view`
+alone. When a viewer's view writes would take its envelope past 256, they go
+as one write of the `/view` that the worker holds for it. If the removals
+before that write still pass 256, the messages go in several envelopes, and
+only the last carries the answer. A snapshot is two envelopes, since
 an envelope holds at most one `createSurface` or `updateComponents`: the
 `createSurface` with the data, and then the layout.
 

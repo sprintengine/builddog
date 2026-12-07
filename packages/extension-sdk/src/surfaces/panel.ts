@@ -570,7 +570,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     room.sent = room.current
     if (patches.length > 0) room.revision += 1
     // Past the cap of one envelope, the whole model goes as one update, which leaves each viewer's view alone.
-    if (patches.length > SURFACE_PANEL_LIMITS.maxMessages) patches = [{ path: '/', value: room.current }]
+    if (patches.length >= SURFACE_PANEL_LIMITS.maxMessages) patches = [{ path: '/', value: room.current }]
     try {
       for (const viewer of [...room.viewers.values()]) sendFlush(room, viewer, patches)
     } finally {
@@ -589,6 +589,10 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       if (messages.length + viewWrites.length > SURFACE_PANEL_LIMITS.maxMessages)
         viewWrites = [{ path: '/view', value: viewer.view }]
       messages.push(...viewWrites.flatMap((patch) => viewPatches(viewer, patch)).map((patch) => update(room, patch)))
+      // The removals before a whole view can still pass the cap: then the
+      // messages go in several envelopes, and only the last carries the answer.
+      while (messages.length > SURFACE_PANEL_LIMITS.maxMessages)
+        out.push(down(room, viewer, messages.splice(0, SURFACE_PANEL_LIMITS.maxMessages)))
       if (messages.length > 0 || answered !== viewer.sentAnswer) {
         viewer.sentAnswer = answered
         out.push(down(room, viewer, messages))

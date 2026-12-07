@@ -689,6 +689,44 @@ test('forget drops the model of a workspace that nobody views, and only then', a
   assert.equal(panel.forget('ws-never'), true)
 })
 
+test('no envelope holds more than 256 messages, whatever the mix of shared updates and view writes', async () => {
+  const keys = (count: number, prefix: string) =>
+    Object.fromEntries(Array.from({ length: count }, (_, index) => [`${prefix}${index}`, index]))
+  const panel = definePanel({
+    id: 'tasks',
+    layout,
+    actions: quiet,
+    view: ({ args }) => (args === 'empty' ? {} : keys(300, 'v')),
+  })
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  const model = panel.model('ws-1')
+  // 256 updates of the shared model go as one update of the whole model.
+  model.replace(keys(256, 's'))
+  await panel.settled()
+  assert.deepEqual(
+    updatesOf(one.got.at(-1)!).map((each) => each.path),
+    ['/'],
+  )
+  // 255 shared updates, then a reopen whose view drops the 300 keys that the worker held.
+  const before = one.got.length
+  model.update((draft) => {
+    for (let index = 0; index < 255; index += 1) draft[`s${index}`] = -index - 1
+  })
+  await panel.server.reopen('v1', 'empty')
+  await panel.settled()
+  const sent = one.got.slice(before)
+  for (const down of sent) assert.ok((down.messages ?? []).length <= SURFACE_PANEL_LIMITS.maxMessages)
+  const paths = sent.flatMap((down) => updatesOf(down).map((each) => each.path))
+  assert.equal(paths.filter((path) => path.startsWith('/view/')).length, 300)
+  assert.equal(paths.filter((path) => /^\/s\d+$/u.test(path)).length, 255)
+  assert.equal(paths.at(-1), '/view')
+  assert.deepEqual(
+    sent.map((down) => (down.messages ?? []).length),
+    [256, 256, 44],
+  )
+})
+
 test('each action is checked against the invoker that it came with, which its handler is handed', async () => {
   const ran: SurfaceInvoker[] = []
   const panel = definePanel({
