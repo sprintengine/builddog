@@ -57,7 +57,7 @@ import {
 import type { ConversationPeekServer } from './ConversationPeekCard'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { openUrlInPane } from './pane/browser/openInPane'
-import { cancelOpenIntent, intendToOpenWorkspace } from './sidebarChatPrefetch'
+import { cancelOpenIntent, intendToOpenWorkspace, openingWorkspace } from './sidebarChatPrefetch'
 import { changelistOwnerId } from '../../../../shared/git/changelists'
 import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRepositoryIdentities'
 import { FolderIdentityIcon } from './FolderIdentityIcon'
@@ -5456,6 +5456,11 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       // A pointer resting on the row reads its chat ahead of the click.
       onPointerEnter={() => intendToOpenWorkspace(workspace.id)}
       onPointerLeave={() => cancelOpenIntent(workspace.id)}
+      // A press reads it without waiting for the pointer to rest: the click
+      // that opens the chat follows when the button is let go.
+      onPointerDown={(event) => {
+        if (event.button === 0) openingWorkspace(workspace.id)
+      }}
       onKeyDown={(event) => handleTreeRowKeyDown(event, workspace.id)}
       // Drag-to-reorder is the tree's: it rewrites the stored order of a
       // folder's chats, and the flat stream is ordered by the clock, so a
