@@ -72,8 +72,8 @@ export function ApprovalReviewDialog({
       <ModalHeader
         title={
           growth
-            ? t.approveAgain(module.manifest.displayName, machine)
-            : t.approve(module.manifest.displayName, machine)
+            ? t.approveAgain(module.manifest.displayName)
+            : t.approve(module.manifest.displayName)
         }
         titleId={titleId}
         subtitle={meta}

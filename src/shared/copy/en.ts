@@ -4920,10 +4920,8 @@ export const en = {
     },
     // src/renderer/src/components/settings/ApprovalReviewDialog.tsx
     approvalReviewDialog: {
-      approve: (displayName: unknown, machine: string) =>
-        machine ? `Approve ${displayName} on ${machine}?` : `Approve ${displayName}?`,
-      approveAgain: (displayName: unknown, machine: string) =>
-        machine ? `Approve ${displayName} on ${machine} again?` : `Approve ${displayName} again?`,
+      approve: (displayName: unknown) => `Approve ${displayName}?`,
+      approveAgain: (displayName: unknown) => `Approve ${displayName} again?`,
       newInThisVersion: 'New in this version',
       opensFiles: 'Opens your files in its own editor',
       editorOpens: (editor: unknown, files: unknown) => `${editor}: ${files}`,

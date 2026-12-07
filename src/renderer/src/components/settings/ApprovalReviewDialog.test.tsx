@@ -129,13 +129,13 @@ test('hooks are approved as applying to chats on the machine that it is installe
   expect(text).toContain('Applies only to chats on build-box')
 })
 
-test('the question names the machine that the extension would run on', () => {
+test('the machine is named in the body, which the extension cannot shape, and not after its name in the title', () => {
   const text = shown(view('worker', []))
-  expect(text).toContain('Approve Deck on build-box?')
+  expect(text).toContain('Approve Deck?')
+  expect(text).not.toContain('Approve Deck on')
+  expect(text).toContain('runs on build-box with full access')
   // A machine that does not say its name is still the one that runs it.
-  const unnamed = shown(view('worker', []), '')
-  expect(unnamed).toContain('Approve Deck?')
-  expect(unnamed).toContain('Its code runs on this machine with full access')
+  expect(shown(view('worker', []), '')).toContain('Its code runs on this machine with full access')
 })
 
 test('a command that takes over one of Studio’s actions is named beside the action it replaces', () => {
