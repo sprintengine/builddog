@@ -670,7 +670,7 @@
   "src/server/rpc/studio-phone-reads.ts": 1,
   "src/server/rpc/studio-rpc-connection.ts": 5,
   "src/server/rpc/studio-rpc-listener.ts": 6,
-  "src/server/rpc/studio-rpc-router.ts": 3,
+  "src/server/rpc/studio-rpc-router.ts": 1,
   "src/server/rpc/studio-schedules.ts": 2,
   "src/server/rpc/studio-tailnet.ts": 1,
   "src/server/rpc/studio-uploads.ts": 10,

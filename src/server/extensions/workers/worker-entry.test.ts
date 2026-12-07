@@ -18,18 +18,21 @@ const runtimeImports = (source: string) =>
     .map(([, , specifier]) => specifier!)
 
 const SOURCE_HOOKS = '../../../../packages/extension-sdk/src/source-hooks'
+// How a host reads a worker's registerPanels, shared with the testing kit's fake host so an author sees the same words.
+const PANEL_REGISTRATION = '../../../../packages/extension-sdk/src/surfaces/registration'
 
-test('the worker entry imports nothing at run time but Node’s own modules and the SDK’s TypeScript loader', () => {
+test('the worker entry imports nothing at run time but Node’s own modules, the SDK’s TypeScript loader and its reader of panel registrations', () => {
   const imports = runtimeImports(readFileSync(join(__dirname, 'worker-entry.ts'), 'utf8'))
   assert.ok(imports.length > 0)
   for (const specifier of imports)
     assert.ok(
-      specifier.startsWith('node:') || specifier === SOURCE_HOOKS,
+      specifier.startsWith('node:') || specifier === SOURCE_HOOKS || specifier === PANEL_REGISTRATION,
       `worker-entry.ts imports ${specifier} at run time`,
     )
   const hooks = runtimeImports(readFileSync(join(__dirname, `${SOURCE_HOOKS}.ts`), 'utf8'))
   for (const specifier of hooks)
     assert.ok(specifier.startsWith('node:'), `source-hooks.ts imports ${specifier} at run time`)
+  assert.deepEqual(runtimeImports(readFileSync(join(__dirname, `${PANEL_REGISTRATION}.ts`), 'utf8')), [])
 })
 
 test('nothing else Studio bundles imports the TypeScript loader, so it shares no chunk with main', () => {

@@ -5488,6 +5488,11 @@ export const en = {
         unreadable: 'The panel sent something that BuildDog could not read, so it stopped here.',
         restartingTooOften: 'The panel kept starting again, so it stopped here.',
       },
+      // src/server/rpc/extension-invokers.ts: who a client is, as an extension's host and its panels name it.
+      invokers: {
+        yourBrowser: 'your browser',
+        aBrowser: (name: string) => `the browser "${name}"`,
+      },
     },
   },
   studioServer: {

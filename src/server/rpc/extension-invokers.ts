@@ -1,4 +1,5 @@
 import { studioGrantPrincipal, type StudioGrant } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 import type { ExtensionInvoker } from '../../main/module-host/extension-invocation'
 import type { AgentStarter } from '../../shared/agent-state'
 import type { WorkerSurfaceInvoker } from '../extensions/workers/worker-protocol'
@@ -24,8 +25,8 @@ export function extensionInvokerOfGrant(
     permissionCeiling: grant.ceiling,
     label: context.browser
       ? grant.owner
-        ? 'your browser'
-        : `the browser "${grant.name}"`
+        ? copy.server.extensions.invokers.yourBrowser
+        : copy.server.extensions.invokers.aBrowser(grant.name)
       : grant.owner
         ? 'you'
         : `"${grant.name}"`,
@@ -49,7 +50,7 @@ export function surfaceInvokerOfGrant(
   if (grant.owner && !context.browser) return { clientId: 'owner', grants }
   return {
     clientId: grant.clientId,
-    deviceName: context.browser && grant.owner ? 'your browser' : grant.name,
+    deviceName: context.browser && grant.owner ? copy.server.extensions.invokers.yourBrowser : grant.name,
     grants,
   }
 }

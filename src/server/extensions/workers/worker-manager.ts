@@ -878,9 +878,8 @@ export class ExtensionWorkers implements KernelWorkerPort {
   private registerPanels(entry: Entry, ids: unknown): void {
     const extensionId = entry.spec.extensionId
     if (!this.options.surfaces) throw new Error(copy.server.extensions.surfaces.notServed(extensionId))
-    if (!Array.isArray(ids)) throw new Error('registerPanels takes the ids of the panels it serves.')
     const batch = new Set<string>()
-    for (const id of ids) {
+    for (const id of Array.isArray(ids) ? (ids as unknown[]) : [ids]) {
       if (typeof id !== 'string' || !(entry.spec.declaredSurfacePanels ?? []).includes(id))
         throw new Error(copy.server.extensions.surfaces.undeclared(extensionId, String(id)))
       if (entry.panels.has(id) || batch.has(id))

@@ -25,6 +25,7 @@ import { createRequire } from 'node:module'
 import { isAbsolute, relative, resolve } from 'node:path'
 
 import { installTypeScriptHooks, placeInFolder } from '../../../../packages/extension-sdk/src/source-hooks'
+import { readPanelRegistrations, unregisteredPanel } from '../../../../packages/extension-sdk/src/surfaces/registration'
 
 import type {
   ServerToWorkerMessage,
@@ -329,24 +330,9 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
     // Its surface panels (`definePanel`): Studio subscribes every client that
     // shows one, and carries each envelope down and each action up.
     registerPanels: (list: unknown) => {
-      if (start.supports['surface-panels'] !== true)
-        throw new Error(
-          `This BuildDog does not serve surface panels, so extension "${start.extensionId}" cannot register them. Check studio.supports('surface-panels') first.`,
-        )
-      if (!Array.isArray(list)) throw new Error('registerPanels takes a list of panels made with definePanel.')
-      const batch = new Map<string, PanelServer>()
-      for (const panel of list as Array<{ id?: unknown; server?: Partial<PanelServer> } | null>) {
-        const id = panel?.id
-        const server = panel?.server
-        if (typeof id !== 'string' || !server || server.id !== id)
-          throw new Error('registerPanels takes panels made with definePanel, each with its id and its server.')
-        for (const member of ['subscribe', 'reopen', 'receive', 'unsubscribe'] as const)
-          if (typeof server[member] !== 'function')
-            throw new Error(`Panel "${id}" has no ${member}: register the panel that definePanel made.`)
-        if (panels.has(id) || batch.has(id))
-          throw new Error(`Extension "${start.extensionId}" registers panel "${id}" twice.`)
-        batch.set(id, server as PanelServer)
-      }
+      // Studio refuses a panel that extension.json does not declare as a surface, and refuses every panel when
+      // it serves none (worker-manager.ts); the worker checks here what only it can see, the panels' servers.
+      const batch = readPanelRegistrations<PanelServer>(start.extensionId, list, panels)
       const accepted = hostCall({ host: 'registerPanels' }, [[...batch.keys()]]).then(() => {
         for (const [id, server] of batch) panels.set(id, server)
       })
@@ -462,7 +448,8 @@ async function runHooks(hooks: readonly Hook[], label: string): Promise<void> {
 // The names a worker imports the SDK by: its own, and the one it had before
 // BuildDog, which extensions written then still import. Both reach the copy
 // the app lends. The SDK lists the same two (sdk-package.ts), but this entry
-// bundles nothing but Node's own modules and the loader, so it names them here.
+// bundles nothing but Node's own modules, the loader and the SDK's reader of panel
+// registrations, so it names them here.
 const LENT_SDK_PACKAGES = ['@builddog/extension-sdk', '@sprintengine/extension-sdk'] as const
 
 async function activate(start: WorkerInitMessage): Promise<void> {
@@ -537,7 +524,8 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
     case 'surface-subscribe': {
       const panel = panelFor(call.panel)
       const { id } = call.viewer
-      if (openViewers.has(id)) throw new Error(`The viewer "${id}" already views a panel.`)
+      // The server never uses a viewer id twice; if one came again, the panel lets the old viewer go first.
+      if (openViewers.delete(id)) panel.unsubscribe(id)
       openViewers.add(id)
       const viewer = {
         ...call.viewer,
@@ -573,7 +561,7 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
 
 function panelFor(id: string): PanelServer {
   const panel = panels.get(id)
-  if (!panel) throw new Error(`The worker serves no panel "${id}".`)
+  if (!panel) throw new Error(unregisteredPanel(id))
   return panel
 }
 
