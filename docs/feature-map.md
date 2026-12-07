@@ -532,7 +532,7 @@ Tests: `src/server/extensions/agent-contributions/projection.test.ts`, `packages
 the events, their permissions and payloads in `packages/extension-sdk/src/events.ts` (the manifest field in
 `packages/extension-sdk/src/extension-manifest.ts`); read off BuildDog's workspaces, terminals and agents by
 `src/server/extensions/events/studio-events.ts` and carried by `src/server/extensions/events/extension-events.ts`
-(wired in `src/server/core/studio-core.ts`, bound to the workers in `src/server/desktop/server-modules.ts` and
+(wired in `src/server/core/studio-core.ts`, bound to the workers in `src/server/extensions/server-modules.ts` and
 `src/main/app-main.ts`); delivered to a worker by `src/server/extensions/workers/worker-manager.ts` (`deliverEvent`)
 and `worker-entry.ts`; to a surface through the frame method `events.subscribe`
 (`src/main/module-host/extension-frame-calls.ts`), the window's `src/renderer/src/modules/extension-frame-host.ts`
