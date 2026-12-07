@@ -35,6 +35,11 @@ export type ComponentsContextValue = {
    * shot): an overlay then covers the window.
    */
   overlayRoot: HTMLElement | null
+  /**
+   * Whether the person pressed or typed in the panel a moment ago. A contained
+   * overlay that opens then was opened by the person, so it may take focus.
+   */
+  pressedRecently(): boolean
   /** Draw one node's children. */
   renderChildren(children: ComponentChild[], path: string): ReactNode
 }

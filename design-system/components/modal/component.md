@@ -109,9 +109,13 @@ pixel count.
   2026-12-07) — a modal bounded by the panel it sits in rather than by the
   window, for a dialog that an extension's panel opens. The scrim covers that
   panel alone, so the rest of the window stays live, and the shell takes at
-  most the panel's width and height and scrolls inside it. Everything else is
-  the ordinary modal: the focus trap, Escape, the scrim's pointer-down, and
-  focus handed back once to whatever opened it.
+  most the panel's width and height and scrolls inside it. It is modal for
+  that panel only, because the panel, not the person, decides when it opens:
+  it pauses nothing app-wide, carries no `aria-modal`, and takes focus only
+  when the person was working in that panel. Its focus trap holds only while
+  focus is inside it, so the person can always click or move to the rest of
+  the window. It gives focus back to what opened it only when it holds focus
+  as it closes.
 - **Pending** — while the confirmed action runs: both buttons disabled, the
   confirm label swapped for its pending form ("Deleting…"), and every close
   path (Escape, scrim, close button) suppressed, because half-done destruction

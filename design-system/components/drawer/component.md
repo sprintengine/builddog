@@ -54,8 +54,10 @@ change something else (2026-12-07):
 - **Contained** (`.ds-drawer-root--contained`). A drawer bounded by the panel
   it sits in rather than by the window, for a drawer that an extension's panel
   opens. The root, its scrim and the panel cover that panel alone, so the rest
-  of the window stays live, and the page's scroll is not locked. The lifecycle,
-  the focus contract and the three ways out are unchanged.
+  of the window stays live, and the page's scroll is not locked. It is modal
+  for that panel only: it carries no `aria-modal`, takes focus only when the
+  person was working in that panel, and gives focus back only when it holds
+  focus as it closes. The lifecycle and the three ways out are unchanged.
 
 **Rejected: side pane as a drawer variant.** The shipped `SidePane` shares
 nothing that matters with this component — no portal, no scrim, no shadow, no

@@ -15,7 +15,7 @@
 // panel's word, so the panel can open it again. Focus goes into the overlay as
 // it opens and back to what opened it as it closes, once: the modal does both.
 
-import { useEffect, useId, type JSX, type ReactNode } from 'react'
+import { useEffect, useId, useState, type JSX, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
@@ -45,6 +45,27 @@ function useOverlayOpen(node: ComponentNode): { open: boolean; close: (() => voi
   return { open: host.value, close }
 }
 
+/**
+ * Whether an overlay takes focus as it opens. One over the window always does.
+ * One bounded by the panel is modal for that panel only, so it takes focus
+ * only when the person was working there: focus already in the panel's host,
+ * or a press in the panel a moment before it opened. It never pulls focus out
+ * of the rest of the window. Decided once, as it opens.
+ */
+function useTakesFocus(open: boolean): boolean {
+  const view = useComponents()
+  const [decided, setDecided] = useState<boolean | null>(null)
+  if (!open) {
+    if (decided !== null) setDecided(null)
+    return false
+  }
+  if (decided !== null) return decided
+  const scope = view.overlayRoot?.parentElement ?? null
+  const takes = scope === null || scope.contains(document.activeElement) || view.pressedRecently()
+  setDecided(takes)
+  return takes
+}
+
 /** In the panel's overlay layer when there is one; the layer is inert while the view is. */
 function inOverlayLayer(root: HTMLElement | null, inert: boolean, overlay: ReactNode): ReactNode {
   if (!root) return overlay
@@ -60,6 +81,7 @@ export function DialogView({ node, path }: Props): JSX.Element {
   const view = useComponents()
   const titleId = useId()
   const { open, close } = useOverlayOpen(node)
+  const takeFocus = useTakesFocus(open)
   const onConfirm = callbackOf(node.props.onConfirm)
   const confirmLabel = text(node.props.confirmLabel)
   const cancelLabel = text(node.props.cancelLabel)
@@ -69,8 +91,8 @@ export function DialogView({ node, path }: Props): JSX.Element {
   // The confirm button takes focus as the dialog opens, so Enter answers it.
   // This runs after the modal's own effect has noted what opened it.
   useEffect(() => {
-    if (open && confirmShown) document.getElementById(confirmId)?.focus()
-  }, [open, confirmShown, confirmId])
+    if (open && confirmShown && takeFocus) document.getElementById(confirmId)?.focus()
+  }, [open, confirmShown, confirmId, takeFocus])
 
   if (!open) return <></>
   const confirm =
@@ -97,7 +119,14 @@ export function DialogView({ node, path }: Props): JSX.Element {
       </ModalButton>
     ) : null
   const dialog = (
-    <Modal open onClose={() => close?.()} labelledBy={titleId} size="standard" contained={view.overlayRoot !== null}>
+    <Modal
+      open
+      onClose={() => close?.()}
+      labelledBy={titleId}
+      size="standard"
+      contained={view.overlayRoot !== null}
+      takeFocus={takeFocus}
+    >
       <ModalHeader title={String(node.props.title ?? '')} titleId={titleId} {...(close ? { onClose: close } : {})} />
       {node.children.length > 0 ? (
         <ModalBody>
@@ -120,6 +149,7 @@ export function DialogView({ node, path }: Props): JSX.Element {
 export function DrawerView({ node, path }: Props): JSX.Element {
   const view = useComponents()
   const { open, close } = useOverlayOpen(node)
+  const takeFocus = useTakesFocus(open)
   const title = String(node.props.title ?? '')
   // The drawer keeps itself mounted while it slides shut, and gives focus back
   // to what opened it once the slide ends.
@@ -131,6 +161,7 @@ export function DrawerView({ node, path }: Props): JSX.Element {
       ariaLabel={title}
       titleWraps
       contained={view.overlayRoot !== null}
+      takeFocus={takeFocus}
     >
       <Drawer.Body>
         <ColumnContext.Provider value={true}>

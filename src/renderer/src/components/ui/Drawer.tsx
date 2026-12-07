@@ -52,9 +52,16 @@ type DrawerProps = {
   /**
    * Bounded by the nearest positioned ancestor (an extension's panel) instead
    * of the window, and the page's scroll is not locked (the drawer spec's
-   * contained variant).
+   * contained variant). It is modal for that panel only: it does not claim
+   * `aria-modal` for the window and is not a `MODAL_SURFACE_SELECTOR` surface.
    */
   contained?: boolean
+  /**
+   * Whether the drawer moves focus into itself as it lands open. A window-wide
+   * drawer always does. A contained one is told by its host, which knows
+   * whether the person was working in that panel.
+   */
+  takeFocus?: boolean
   children: React.ReactNode
 }
 
@@ -67,6 +74,7 @@ function DrawerRoot({
   width = 360,
   titleWraps = false,
   contained = false,
+  takeFocus = true,
   children,
 }: DrawerProps) {
   const [lifecycle, setLifecycle] = useState<DrawerLifecycle>('closed')
@@ -123,13 +131,16 @@ function DrawerRoot({
   useEffect(() => {
     if (lifecycle !== 'closing') return undefined
     const reduced = prefersReducedMotion()
+    // A contained drawer gives focus back only when it holds focus as it
+    // closes: the person may have moved on to the rest of the window.
+    const holdsFocus = !contained || panelRef.current?.contains(document.activeElement) === true
     const finish = () => {
       setLifecycle('closed')
       setRetained(null)
       exitTimerRef.current = null
       const target = restoreFocusRef.current
       restoreFocusRef.current = null
-      if (target && document.contains(target)) {
+      if (holdsFocus && target && document.contains(target)) {
         target.focus()
       }
     }
@@ -144,11 +155,12 @@ function DrawerRoot({
         exitTimerRef.current = null
       }
     }
-  }, [lifecycle])
+  }, [lifecycle, contained])
 
-  // Move focus into the panel when it lands open.
+  // Move focus into the panel when it lands open; a contained drawer only when
+  // its host says the person was working in that panel.
   useEffect(() => {
-    if (lifecycle !== 'open') return undefined
+    if (lifecycle !== 'open' || (contained && !takeFocus)) return undefined
     const handle = window.requestAnimationFrame(() => {
       const node = panelRef.current
       if (!node) return
@@ -156,6 +168,8 @@ function DrawerRoot({
       node.focus()
     })
     return () => window.cancelAnimationFrame(handle)
+    // Read as it lands open, not again while it is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifecycle])
 
   // Body scroll-lock while the drawer is mounted. A contained drawer covers
@@ -225,7 +239,8 @@ function DrawerRoot({
         <div
           ref={panelRef}
           role="dialog"
-          aria-modal="true"
+          // Modal for the window only when it covers the window.
+          aria-modal={contained ? undefined : 'true'}
           aria-label={ariaLabel}
           aria-labelledby={titleId}
           tabIndex={-1}

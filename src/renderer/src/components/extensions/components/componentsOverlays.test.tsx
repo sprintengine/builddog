@@ -6,6 +6,7 @@
 import { act } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { MODAL_SURFACE_SELECTOR } from '../../ui/Modal'
 import { cb, click, draw, key, n, settle, type Drawn } from './componentsTestKit'
 
 let drawn: Drawn | null = null
@@ -162,4 +163,86 @@ test('in the panel’s overlay layer it covers the panel alone and leaves the wi
   const surface = layer.querySelector('[role="dialog"]')!
   expect(surface.parentElement?.closest('.absolute.inset-0')).not.toBeNull()
   expect(document.body.style.overflow).toBe('')
+})
+
+/** A panel's host as ComponentsPanelHost lays it out: the overlay layer inside it, and a control of the panel's. */
+function panelHost() {
+  const host = document.createElement('div')
+  const inPanel = document.createElement('button')
+  inPanel.textContent = 'In the panel'
+  const layer = document.createElement('div')
+  host.append(inPanel, layer)
+  const elsewhere = document.createElement('button')
+  elsewhere.textContent = 'Elsewhere in the app'
+  document.body.append(host, elsewhere)
+  return { layer, inPanel, elsewhere }
+}
+
+test('a contained dialog is modal for its panel only: no aria-modal, and not a window-wide modal surface', async () => {
+  const { layer } = panelHost()
+  drawn = draw(dialog({ open: true, $edit: 0 }), { overlayRoot: layer })
+  const surface = layer.querySelector('[role="dialog"]')!
+  expect(surface.hasAttribute('aria-modal')).toBe(false)
+  expect(document.querySelector(MODAL_SURFACE_SELECTOR)).toBeNull()
+})
+
+test('a contained dialog never takes focus from elsewhere in the window, and gives none back when it does not hold it', async () => {
+  const { layer, elsewhere } = panelHost()
+  elsewhere.focus()
+  drawn = draw(dialog({ open: false, $edit: 0 }), { overlayRoot: layer })
+  drawn.draw(dialog({ open: true, $edit: 0, confirmLabel: 'Delete', onConfirm: cb('confirm') }))
+  await frame()
+  expect(document.activeElement).toBe(elsewhere)
+  drawn.draw(dialog({ open: false, $edit: 0 }))
+  expect(document.activeElement).toBe(elsewhere)
+})
+
+test('it takes focus when the person was in the panel, and the trap holds only while focus is inside it', async () => {
+  const { layer, inPanel, elsewhere } = panelHost()
+  inPanel.focus()
+  drawn = draw(dialog({ open: false, $edit: 0 }), { overlayRoot: layer })
+  drawn.draw(dialog({ open: true, $edit: 0, confirmLabel: 'Delete', onConfirm: cb('confirm') }))
+  await frame()
+  expect(document.activeElement).toBe(buttonNamed('Delete'))
+  // The rest of the window stays reachable: nothing pulls focus back into the dialog.
+  elsewhere.focus()
+  await frame()
+  expect(document.activeElement).toBe(elsewhere)
+  // Back inside, closing it hands focus back to what opened it, once.
+  buttonNamed('Delete').focus()
+  drawn.draw(dialog({ open: false, $edit: 0 }))
+  expect(document.activeElement).toBe(inPanel)
+})
+
+test('it takes focus when it opens right after a press in the panel', async () => {
+  const { layer, elsewhere } = panelHost()
+  elsewhere.focus()
+  drawn = draw(n('Stack', {}, [n('Button', { onPress: cb('open') }, ['Delete…']), dialog({ open: false, $edit: 0 })]), {
+    overlayRoot: layer,
+  })
+  act(() => {
+    drawn!.host.querySelector('button')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  })
+  drawn.draw(
+    n('Stack', {}, [
+      n('Button', { onPress: cb('open') }, ['Delete…']),
+      dialog({ open: true, $edit: 0, confirmLabel: 'Delete', onConfirm: cb('confirm') }),
+    ]),
+  )
+  await frame()
+  expect(document.activeElement).toBe(buttonNamed('Delete'))
+})
+
+test('a contained drawer claims no window-wide modality and takes no focus from elsewhere', async () => {
+  const { layer, elsewhere } = panelHost()
+  elsewhere.focus()
+  drawn = draw(drawer({ open: false, $edit: 0 }), { overlayRoot: layer })
+  drawn.draw(drawer({ open: true, $edit: 0 }))
+  await frame()
+  await frame()
+  await frame()
+  const surface = layer.querySelector('[role="dialog"]')!
+  expect(surface.hasAttribute('aria-modal')).toBe(false)
+  expect(document.querySelector(MODAL_SURFACE_SELECTOR)).toBeNull()
+  expect(document.activeElement).toBe(elsewhere)
 })

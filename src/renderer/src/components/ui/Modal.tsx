@@ -21,7 +21,7 @@
 // painted UNDER its own scrim. Modal beats the page and the drawer; the
 // transient family beats modal; toast beats everything. Consuming the token
 // removes the second ladder this file used to carry.
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { backdropHasNoTerminal } from '../palette/paletteBackdrop'
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
@@ -55,7 +55,20 @@ type ModalProps = {
    */
   layout?: 'scroll' | 'panel'
   children: React.ReactNode
+  /**
+   * Bounded by the panel it sits in, not the window (the modal spec's
+   * contained variant). It is modal for that panel only: it pauses nothing
+   * app-wide, does not claim `aria-modal` for the window, and is not a
+   * `MODAL_SURFACE_SELECTOR` surface.
+   */
   contained?: boolean
+  /**
+   * Whether the dialog moves focus into itself as it opens. A window-wide
+   * modal always does. A contained one is told by its host, which knows
+   * whether the person was working in that panel; it must never take focus
+   * from elsewhere in the window.
+   */
+  takeFocus?: boolean
   /**
    * `plain` (default) is the flat darkening scrim. `glass` also blurs what is
    * behind it (owner ruling 2026-11-03) — the workbench modals, Settings and
@@ -90,9 +103,11 @@ export function Modal({
   layout = 'scroll',
   children,
   contained = false,
+  takeFocus = true,
   backdrop = 'plain',
 }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null)
+  const openedFrom = useRef<HTMLElement | null>(null)
   // Read once, as the dialog opens: nothing under a modal changes while it is
   // up, and the terminal repaint pause below holds it still.
   const [blurBackdrop] = useState(() => backdrop === 'glass' && !contained && backdropHasNoTerminal())
@@ -100,17 +115,36 @@ export function Modal({
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const handle = window.requestAnimationFrame(() => {
-      const node = ref.current
-      if (!node) return
-      if (node.contains(document.activeElement)) return
-      node.focus()
-    })
+    openedFrom.current = previous
+    const moveIn = !contained || takeFocus
+    const handle = moveIn
+      ? window.requestAnimationFrame(() => {
+          const node = ref.current
+          if (!node) return
+          if (node.contains(document.activeElement)) return
+          node.focus()
+        })
+      : null
     return () => {
-      window.cancelAnimationFrame(handle)
-      previous?.focus()
+      if (handle !== null) window.cancelAnimationFrame(handle)
+      // A contained dialog gives focus back below, and only when it holds it.
+      if (!contained) previous?.focus()
     }
+    // Read as it opens: a dialog does not change how it took focus while it is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // A contained dialog hands focus back to what opened it only when focus is
+  // inside it as it closes: the person may have moved on to the rest of the
+  // window, which keeps working beside the panel. The layout cleanup runs
+  // before the dialog leaves the document, so it can still see where focus is.
+  useLayoutEffect(() => {
+    if (!open || !contained) return
+    const node = ref.current
+    return () => {
+      if (node?.contains(document.activeElement)) openedFrom.current?.focus()
+    }
+  }, [open, contained])
 
   // While this dialog covers the app, terminal panes stop writing. A streaming
   // pane under an overlay re-invalidates the covered region on every PTY chunk,
@@ -192,7 +226,10 @@ export function Modal({
         <div
           ref={ref}
           role="dialog"
-          aria-modal="true"
+          // Modal for the window only when it covers the window. A contained
+          // dialog leaves the rest of the app reachable, so claiming
+          // `aria-modal` would tell a screen reader the opposite of the truth.
+          aria-modal={contained ? undefined : 'true'}
           aria-labelledby={labelledBy}
           aria-label={label}
           tabIndex={-1}
