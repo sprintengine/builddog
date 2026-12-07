@@ -237,9 +237,10 @@
   `send` to the chat runs at the effort that the chat keeps: the one that
   `create` was given, or the one that the person picked since. Check
   `supports('conversation-effort')`: an older host ignores it. The testing
-  kit's fake checks it against `DEFAULT_FAKE_EFFORT_LEVELS` for Claude Code
-  and Codex, and `services.conversations.setEffortLevels(cli, levels)`
-  changes a CLI's levels.
+  kit's fake checks it against `FAKE_EFFORT_LEVELS`, the levels that a chat
+  of Claude Code and of Codex runs, and
+  `services.conversations.setEffortLevels(cli, levels)` changes a CLI's
+  levels.
 - `tabs.focus` takes `line` and `column` for `kind: 'file'`, both counted from
   1, and the file's editor puts the caret there, so a finding opens at its
   line rather than at the top of its file. Each is refused with

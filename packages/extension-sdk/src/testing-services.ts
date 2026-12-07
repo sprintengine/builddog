@@ -537,15 +537,24 @@ export type FakeConversations = {
   /** Make the next `create` fail with this code, once. */
   failNextCreate(code: ModuleConversationErrorCode, message?: string): void
   /**
-   * The effort levels that a CLI offers, which `create`'s `effort` must be one
-   * of. Claude Code and Codex offer `DEFAULT_FAKE_EFFORT_LEVELS` unless a test
-   * says otherwise; any other CLI offers none, so an effort for it is refused.
+   * The effort levels that a CLI's chat runs, which `create`'s `effort` must
+   * be one of. Claude Code and Codex run their lists in `FAKE_EFFORT_LEVELS`
+   * unless a test says otherwise. Any other CLI runs none, so an effort for
+   * it is refused.
    */
   setEffortLevels(cli: string, levels: readonly string[]): void
 }
 
-/** The effort levels that Claude Code and Codex offer in BuildDog, which the fake checks `create`'s `effort` against. */
-export const DEFAULT_FAKE_EFFORT_LEVELS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max']
+/**
+ * The effort levels that a chat of each CLI runs in BuildDog, which the fake
+ * checks `create`'s `effort` against. They are the levels that the CLI offers
+ * and its chat runs, so Codex has no `max` or `ultra` here: those run only in
+ * its terminal, and BuildDog refuses them for a chat.
+ */
+export const FAKE_EFFORT_LEVELS: Readonly<Record<'claude-code' | 'codex', readonly string[]>> = {
+  'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
+  codex: ['low', 'medium', 'high', 'xhigh'],
+}
 
 const PRESET_ORDER: ModuleConversationPermissionPreset[] = ['manual', 'none', 'auto', 'bypass']
 const MAX_WORKTREE_NAME_CHARS = 80
@@ -575,8 +584,8 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
   let nextWorktree = 1
   let pendingFailure: Failure<string> | null = null
   const effortLevels = new Map<string, readonly string[]>([
-    ['claude-code', DEFAULT_FAKE_EFFORT_LEVELS],
-    ['codex', DEFAULT_FAKE_EFFORT_LEVELS],
+    ['claude-code', FAKE_EFFORT_LEVELS['claude-code']],
+    ['codex', FAKE_EFFORT_LEVELS.codex],
   ])
 
   const refKey = (ref: ModuleConversationRef): string => `${ref?.workspaceId}\u0000${ref?.agentId}`

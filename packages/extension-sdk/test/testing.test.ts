@@ -465,19 +465,24 @@ describe('createFakeMainHost', () => {
     assert.ok(created.ok)
     assert.equal(fake.services.conversations.get(created.conversation)?.input.effort, 'high', 'the fake records it')
 
-    const unknown = await chats.create({ workspaceId: 'ws-app', cli: 'codex', effort: 'ultra' })
+    const unknown = await chats.create({ workspaceId: 'ws-app', cli: 'codex', effort: 'turbo' })
     assert.deepEqual(unknown, {
       ok: false,
       code: 'invalid_input',
-      message: '"codex" has no effort level "ultra". Its levels are low, medium, high, xhigh, max.',
+      message: '"codex" has no effort level "turbo". Its levels are low, medium, high, xhigh.',
     })
+    // Codex runs max only in its terminal, so a chat at max is refused, as BuildDog refuses it.
+    const terminalOnly = await chats.create({ workspaceId: 'ws-app', cli: 'codex', effort: 'max' })
+    assert.equal(!terminalOnly.ok && terminalOnly.code, 'invalid_input')
+    const claude = await chats.create({ workspaceId: 'ws-app', cli: 'claude-code', effort: 'max' })
+    assert.ok(claude.ok, 'a Claude Code chat runs at max')
     const none = await chats.create({ workspaceId: 'ws-app', cli: 'cursor', effort: 'high' })
     assert.equal(!none.ok && none.code, 'invalid_input', 'a CLI that offers no levels refuses an effort')
 
     fake.services.conversations.setEffortLevels('cursor', ['fast', 'deep'])
     const scripted = await chats.create({ workspaceId: 'ws-app', cli: 'cursor', effort: 'deep' })
     assert.ok(scripted.ok)
-    assert.equal(fake.services.conversations.all().length, 2, 'a refused effort starts nothing')
+    assert.equal(fake.services.conversations.all().length, 3, 'a refused effort starts nothing')
     assert.equal(fake.host.supports('conversation-effort'), true)
   })
 

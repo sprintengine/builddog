@@ -71,6 +71,7 @@ import { VISUALS_INSTRUCTION } from './visuals-guidance'
 import { studioPlatform } from '../../server/platform/platform'
 import { usageLimitsStore } from '../usage-limits/store'
 import { codexBillingOf, codexRateLimitUpdates, isCodexUsageLimitError } from '../usage-limits/sources'
+import { CODEX_CHAT_REASONING_EFFORTS } from './provider-reasoning-efforts'
 
 export const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
 type RecordValue = Record<string, unknown>
@@ -1546,7 +1547,7 @@ export function createCodexConversationProvider(
       askMode: true,
       images: true,
       skills: 'context',
-      reasoningEfforts: ['low', 'medium', 'high', 'xhigh'],
+      reasoningEfforts: [...CODEX_CHAT_REASONING_EFFORTS],
       interrupt: true,
       resume: true,
       subagents: false,

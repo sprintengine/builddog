@@ -140,11 +140,7 @@ export type {
   FakeWorkspaceGitInfo,
   FakeWorkspaces,
 } from './testing-services.js'
-export {
-  DEFAULT_FAKE_EFFORT_LEVELS,
-  FAKE_PULL_REQUEST_LIMITS,
-  MODULE_STORAGE_VALUE_LIMIT_BYTES,
-} from './testing-services.js'
+export { FAKE_EFFORT_LEVELS, FAKE_PULL_REQUEST_LIMITS, MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
 // A components panel under test: mounted on the real runtime, drawn as Studio draws it.
 export { defineCheck, mountPanel, stored } from './testing-components.js'
 export type {

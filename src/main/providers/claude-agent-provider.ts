@@ -163,6 +163,7 @@ import type {
   ConversationToolHooks,
   ConversationKnowledgeBaseInput,
 } from './conversation-provider-adapter'
+import { CLAUDE_AGENT_REASONING_EFFORTS } from './provider-reasoning-efforts'
 
 /** How long Claude Code waits on Studio's PreToolUse hook, in seconds: four times the hooks' whole budget. */
 export const CLAUDE_PRE_TOOL_HOOK_TIMEOUT_S = (EXTENSION_HOOK_TOOL_BUDGET_MS / 1000) * 4
@@ -1828,7 +1829,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       planMode: true,
       images: true,
       skills: 'native',
-      reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+      reasoningEfforts: [...CLAUDE_AGENT_REASONING_EFFORTS],
       interrupt: true,
       resume: true,
       subagents: true,
