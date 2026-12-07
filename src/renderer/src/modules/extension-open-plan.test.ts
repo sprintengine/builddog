@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import { planExtensionOpen, type ExtensionOpenContext } from './extension-open-plan'
+import { extensionOpenScope, planExtensionOpen, type ExtensionOpenContext } from './extension-open-plan'
 
 // What a window does with an `extension.open` ask, decided from what the
 // window has: the workspace it shows, the panels and custom editors loaded.
@@ -134,4 +134,14 @@ test('an ask naming a workspace this window does not hold is no_workspace', () =
     )
     assert.equal(plan.kind === 'refuse' && plan.outcome.code, 'no_workspace')
   }
+})
+
+test('another machine’s chat that the window shows by its address is no workspace for an open', () => {
+  const recordIds = new Set(['ws-1', 'ws-2'])
+  const far = extensionOpenScope({ activeId: 'far-layer', recordIds })
+  assert.equal(far.activeWorkspaceId, null)
+  assert.equal(far.heldWorkspaceIds.has('far-layer'), false)
+  const plan = planExtensionOpen({ moduleId: KEY }, context({ activeWorkspaceId: far.activeWorkspaceId }))
+  assert.equal(plan.kind === 'refuse' && plan.outcome.code, 'no_workspace')
+  assert.equal(extensionOpenScope({ activeId: 'ws-2', recordIds }).activeWorkspaceId, 'ws-2')
 })

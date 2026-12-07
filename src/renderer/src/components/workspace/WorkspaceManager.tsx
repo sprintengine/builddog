@@ -67,6 +67,7 @@ import {
 } from '../../hooks/useTerminalSessions'
 import { useAgentEditorReveal } from '../../hooks/useAgentEditorReveal'
 import { useExtensionOpenRequests } from '../../hooks/useExtensionOpenRequests'
+import { extensionOpenScope } from '../../modules/extension-open-plan'
 import { useAppTheme } from '../../hooks/useAppTheme'
 import { useAgentWorktreeCleanup } from '../../hooks/useAgentWorktreeCleanup'
 import {
@@ -772,7 +773,16 @@ export default function WorkspaceManager() {
   useAgentEditorReveal(windowActiveWorkspaceId)
   // `extension.open` and an extension's `openPanel`: a panel or custom editor,
   // in the workspace the ask names when this window holds it, else in the one it shows.
-  useExtensionOpenRequests(windowActiveWorkspaceId, visibleWorkspaceIdSet)
+  // Only workspaces recorded here: another machine's chat held by address has no pane for this machine's panels.
+  const extensionOpenWhere = useMemo(
+    () =>
+      extensionOpenScope({
+        activeId: windowActiveWorkspaceId,
+        recordIds: new Set(visibleWorkspaces.map((workspace) => workspace.id)),
+      }),
+    [windowActiveWorkspaceId, visibleWorkspaces],
+  )
+  useExtensionOpenRequests(extensionOpenWhere.activeWorkspaceId, extensionOpenWhere.heldWorkspaceIds)
   // Whether the workspace pane column stands at the window's right edge. On
   // win/linux the floating caption buttons sit over whichever top strip owns
   // that corner, and that strip leaves them room (WindowCaptionReserve): the

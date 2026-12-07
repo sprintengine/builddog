@@ -49,6 +49,21 @@ export type ExtensionOpenPlan =
     }
   | { kind: 'file'; workspaceId: string; file: string; name: string; viewId: string; revealed: boolean }
 
+/**
+ * What a window offers `extension.open`, from what it holds: the workspace it
+ * shows, when that is a workspace recorded on this machine, and the recorded
+ * workspaces it holds. Another machine's chat, held by its address, is no
+ * workspace here: a panel cannot open in it, since this window draws only this
+ * machine's extensions.
+ */
+export function extensionOpenScope(window: { activeId: string | null; recordIds: ReadonlySet<string> }): {
+  activeWorkspaceId: string | null
+  heldWorkspaceIds: ReadonlySet<string>
+} {
+  const activeWorkspaceId = window.activeId !== null && window.recordIds.has(window.activeId) ? window.activeId : null
+  return { activeWorkspaceId, heldWorkspaceIds: window.recordIds }
+}
+
 export function planExtensionOpen(
   request: ExtensionOpenRequest & { place?: ExtensionOpenPlace },
   context: ExtensionOpenContext,
