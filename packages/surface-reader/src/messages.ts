@@ -1,0 +1,153 @@
+// The messages a surface is made of, as they arrive: A2UI 1.0 envelopes from
+// the extension's worker, and the one envelope a client sends back. What is
+// checked here comes before any of it reaches the A2UI reader: the protocol
+// version, the catalogue, which surface a message is for, and its size.
+
+import type { SurfaceComponent } from '../../extension-sdk/src/components/types.js'
+import { COMPONENT_LIMITS } from '../../extension-sdk/src/components/catalog.js'
+import { COMPONENT_CATALOG_ID, SURFACE_PROTOCOL_VERSION } from '../../extension-sdk/src/components/surface-catalog.js'
+
+/** A message from the worker to every viewer of a surface. */
+export type SurfaceServerMessage =
+  | {
+      version: '1.0'
+      createSurface: {
+        surfaceId: string
+        catalogId: string
+        components?: SurfaceComponent[]
+        dataModel?: Record<string, unknown>
+      }
+    }
+  | { version: '1.0'; updateComponents: { surfaceId: string; components: SurfaceComponent[] } }
+  | { version: '1.0'; updateDataModel: { surfaceId: string; path?: string; value?: unknown } }
+  | { version: '1.0'; deleteSurface: { surfaceId: string } }
+
+/** What a press sends to the worker: the action's name and its context, resolved against the viewer's data. */
+export type SurfaceActionMessage = {
+  version: '1.0'
+  action: {
+    name: string
+    surfaceId: string
+    sourceComponentId: string
+    /** ISO 8601. */
+    timestamp: string
+    context: Record<string, unknown>
+    userMessage?: string
+  }
+}
+
+/**
+ * The one template key that is not a path: it keys the items by their
+ * position. Only A2UI translated from the basic catalogue, which names no key,
+ * uses it; an item keyed so does not keep its state when the list is reordered.
+ */
+export const POSITION_KEY = '@index'
+
+/** Whether a message was applied, or the sentence that says why it was refused. The surface is unchanged by a refusal. */
+export type SurfaceApplied = { ok: true } | { ok: false; error: string }
+
+const KINDS = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface'] as const
+type Kind = (typeof KINDS)[number]
+
+/**
+ * The most that one message may measure: its strings' lengths plus a fixed
+ * cost for each value, and how many objects and arrays it holds. A message is
+ * measured before the A2UI reader validates it, because that validation is
+ * not bounded by size of its own.
+ */
+export const SURFACE_MESSAGE_LIMITS = {
+  maxSize: COMPONENT_LIMITS.maxTreeBytes,
+  maxObjects: 50_000,
+  maxDepth: 128,
+} as const
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/** Whether a value fits the limits, walked iteratively and stopped at the first excess. */
+function fitsSurfaceLimits(value: unknown): boolean {
+  let size = 0
+  let objects = 0
+  const pending: { item: unknown; depth: number }[] = [{ item: value, depth: 0 }]
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const { item, depth } = next
+    size += typeof item === 'string' ? 8 + item.length : 8
+    if (size > SURFACE_MESSAGE_LIMITS.maxSize) return false
+    if (item === null || typeof item !== 'object') continue
+    if (++objects > SURFACE_MESSAGE_LIMITS.maxObjects || depth >= SURFACE_MESSAGE_LIMITS.maxDepth) return false
+    if (Array.isArray(item)) {
+      for (const each of item) pending.push({ item: each, depth: depth + 1 })
+      continue
+    }
+    if (!isPlainObject(item)) return false
+    for (const [key, each] of Object.entries(item)) {
+      size += key.length
+      pending.push({ item: each, depth: depth + 1 })
+    }
+  }
+  return true
+}
+
+/**
+ * What is wrong with the templates among a message's components, or null.
+ * The A2UI reader checks a child list by its own rules, which know no key, so
+ * the catalogue's template is checked here: its component, its path and its
+ * key, and nothing else.
+ */
+function templateProblem(components: unknown): string | null {
+  if (!Array.isArray(components)) return null
+  for (const component of components) {
+    if (!isPlainObject(component) || !isPlainObject(component.children)) continue
+    const template = component.children
+    const name = JSON.stringify(String(component.id).slice(0, 64))
+    if (typeof template.key !== 'string' || template.key.length === 0)
+      return `The template of component ${name} names no key: a template names the path, relative to each item, whose value identifies the item.`
+    const extra = Object.keys(template).find((field) => !['componentId', 'path', 'key'].includes(field))
+    if (extra !== undefined)
+      return `The template of component ${name} has a field ${JSON.stringify(extra.slice(0, 64))}; a template has only componentId, path and key.`
+  }
+  return null
+}
+
+/** A message's kind and its body, or why it cannot be read at all. */
+export function readSurfaceMessage(
+  raw: unknown,
+): { ok: true; kind: Kind; body: Record<string, unknown> } | { ok: false; error: string } {
+  if (!isPlainObject(raw)) return { ok: false, error: 'A surface message is a JSON object.' }
+  if (raw.version !== SURFACE_PROTOCOL_VERSION) {
+    const named = typeof raw.version === 'string' ? `version ${JSON.stringify(raw.version.slice(0, 32))}` : 'no version'
+    return {
+      ok: false,
+      error: `This surface message has ${named}, and BuildDog reads A2UI version ${SURFACE_PROTOCOL_VERSION} only.`,
+    }
+  }
+  const kinds = KINDS.filter((kind) => Object.hasOwn(raw, kind))
+  if (kinds.length !== 1 || Object.keys(raw).length !== 2)
+    return {
+      ok: false,
+      error:
+        'A surface message holds its version and exactly one of createSurface, updateComponents, updateDataModel and deleteSurface.',
+    }
+  const kind = kinds[0]!
+  const body = raw[kind]
+  if (!isPlainObject(body) || typeof body.surfaceId !== 'string' || body.surfaceId.length === 0)
+    return { ok: false, error: `A ${kind} message names its surface.` }
+  if (kind === 'createSurface' && body.catalogId !== COMPONENT_CATALOG_ID) {
+    const named = typeof body.catalogId === 'string' ? JSON.stringify(body.catalogId.slice(0, 200)) : 'no catalogue'
+    return {
+      ok: false,
+      error: `This surface is written for ${named}, and BuildDog draws the catalogue ${COMPONENT_CATALOG_ID} only.`,
+    }
+  }
+  const template = templateProblem(body.components)
+  if (template) return { ok: false, error: template }
+  if (!fitsSurfaceLimits(raw))
+    return {
+      ok: false,
+      error: `This ${kind} message is larger than BuildDog reads: at most ${SURFACE_MESSAGE_LIMITS.maxSize / 1024} KiB and ${SURFACE_MESSAGE_LIMITS.maxObjects} objects and lists.`,
+    }
+  return { ok: true, kind, body }
+}

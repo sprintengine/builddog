@@ -4,10 +4,17 @@
 // browser and Node all provide. A `window`, `document`, `Buffer`, `process` or
 // Node module reached from the client runtime, the conversation timeline or
 // the protocols they speak fails `npm run typecheck` here, not on the phone.
+// The surface reader, and the parts of the components catalogue it reads, are
+// held to the same rule, since the phone will draw extensions' panels too.
 {
   "include": [
     "packages/client-runtime/portable/globals.d.ts",
     "packages/client-runtime/src/**/*.ts",
+    "packages/surface-reader/src/**/*.ts",
+    "packages/extension-sdk/src/components/catalog.ts",
+    "packages/extension-sdk/src/components/tree.ts",
+    "packages/extension-sdk/src/components/surface-catalog.ts",
+    "packages/extension-sdk/src/components/types.ts",
     "packages/conversation-timeline/src/**/*.ts",
     "packages/studio-protocol/src/**/*.ts",
     "packages/conversation-protocol/src/**/*.ts"

@@ -1,0 +1,482 @@
+// The reader holds one surface in the client: it applies the worker's A2UI 1.0
+// messages, gives the tree the catalogue's checker and the window draw, writes
+// a person's edits into its own copy of the data at once, and turns a press on
+// an event into one action message for the worker.
+
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import type { ComponentChild, ComponentNode } from '../../extension-sdk/src/components/tree.js'
+import { createSurfaceReader, type SurfaceActionMessage, type SurfaceReader } from '../src/index.js'
+
+const CATALOG = 'builddog/catalog/7'
+const create = (dataModel: Record<string, unknown> = {}, components: unknown[] = []) => ({
+  version: '1.0',
+  createSurface: {
+    surfaceId: 'board',
+    catalogId: CATALOG,
+    dataModel,
+    ...(components.length > 0 ? { components } : {}),
+  },
+})
+const components = (...list: unknown[]) => ({
+  version: '1.0',
+  updateComponents: { surfaceId: 'board', components: list },
+})
+const data = (path: string, value: unknown) => ({
+  version: '1.0',
+  updateDataModel: { surfaceId: 'board', path, value },
+})
+
+function open(...messages: unknown[]): { reader: SurfaceReader; sent: SurfaceActionMessage[] } {
+  const sent: SurfaceActionMessage[] = []
+  const reader = createSurfaceReader({ onAction: (message) => sent.push(message), now: () => Date.UTC(2026, 11, 7) })
+  const applied = reader.apply(messages)
+  assert.ok(applied.ok, applied.ok ? '' : applied.error)
+  return { reader, sent }
+}
+
+function tree(reader: SurfaceReader): ComponentNode {
+  const view = reader.view()
+  assert.ok(view.ok, view.ok ? '' : view.error)
+  assert.ok(view.ok && view.tree && view.tree.type !== 'Unsupported', 'a tree is drawn')
+  return view.tree as ComponentNode
+}
+
+/** The first node of a type, found depth first. */
+function find(root: ComponentChild, type: string, key?: string): ComponentNode | undefined {
+  const pending: ComponentChild[] = [root]
+  for (let next = pending.shift(); next !== undefined; next = pending.shift()) {
+    if (typeof next === 'string') continue
+    if (next.type === type && (key === undefined || next.key === key)) return next as ComponentNode
+    pending.push(...next.children)
+  }
+  return undefined
+}
+
+const callback = (node: ComponentNode | undefined, prop: string): string =>
+  (node?.props[prop] as { $callback: string }).$callback
+
+const texts = (node: ComponentNode): string[] =>
+  node.children.flatMap((child) => (typeof child === 'string' ? [child] : texts(child as ComponentNode)))
+
+test('a surface becomes the tree the checker draws: text, children by id, and props resolved against the data', () => {
+  const { reader } = open(
+    create({ title: 'Sprint', count: 3 }),
+    components(
+      { id: 'root', component: 'Stack', gap: 'sm', children: ['heading', 'count'] },
+      { id: 'heading', component: 'Heading', level: 2, text: { '@path': '/title' } },
+      {
+        id: 'count',
+        component: 'Badge',
+        tone: 'accent',
+        text: { '@call': 'formatString', args: { value: '${/count} open' } },
+      },
+    ),
+  )
+  assert.deepEqual(tree(reader), {
+    type: 'Stack',
+    key: 'root',
+    props: { gap: 'sm' },
+    children: [
+      { type: 'Heading', key: 'heading', props: { level: 2 }, children: ['Sprint'] },
+      { type: 'Badge', key: 'count', props: { tone: 'accent' }, children: ['3 open'] },
+    ],
+  })
+  assert.equal(reader.surfaceId, 'board')
+})
+
+test('a keyed template keeps each item by its key, through an insert and a reorder', () => {
+  const { reader } = open(
+    create({
+      tasks: [
+        { id: 'a', title: 'Alpha' },
+        { id: 'b', title: 'Beta' },
+      ],
+    }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: 'id' } },
+      { id: 'row', component: 'Input', label: { '@path': 'title' }, value: { '@path': 'draft' } },
+    ),
+  )
+  const before = tree(reader)
+  assert.deepEqual(
+    before.children.map((child) => (child as ComponentNode).key),
+    ['a', 'b'],
+  )
+  const beta = callback(find(before, 'Input', 'b'), 'onChange')
+  reader.apply([
+    data('/tasks', [
+      { id: 'c', title: 'Gamma' },
+      { id: 'b', title: 'Beta' },
+      { id: 'a', title: 'Alpha' },
+    ]),
+  ])
+  const after = tree(reader)
+  assert.deepEqual(
+    after.children.map((child) => (child as ComponentNode).key),
+    ['c', 'b', 'a'],
+  )
+  assert.equal(callback(find(after, 'Input', 'b'), 'onChange'), beta, "Beta's control is the same one after it moved")
+  // An edit through Beta's callback lands on Beta, wherever it is now.
+  reader.dispatch(beta, ['typed into Beta'], { edit: 1 })
+  assert.equal(reader.read('/tasks/1/draft'), 'typed into Beta')
+  assert.equal(reader.read('/tasks/0/draft'), undefined)
+  assert.equal(find(tree(reader), 'Input', 'b')!.props.value, 'typed into Beta')
+})
+
+test('an item with no key, or a key that repeats, is left out with a warning', () => {
+  const { reader } = open(
+    create({ tasks: [{ id: 'a' }, { title: 'no id' }, { id: 'a' }] }),
+    components(
+      { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: 'id' } },
+      { id: 'row', component: 'Text', text: { '@path': 'id' } },
+    ),
+  )
+  const view = reader.view()
+  assert.ok(view.ok)
+  assert.equal((view.tree as ComponentNode).children.length, 1)
+  assert.match(view.warnings.join('\n'), /has no id/)
+  assert.match(view.warnings.join('\n'), /share the key "a"/)
+})
+
+test('a template without a key is refused, since the catalogue requires one', () => {
+  const { reader } = open(create({ tasks: [] }))
+  const result = reader.apply(
+    components({ id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks' } }),
+  )
+  assert.deepEqual(result, {
+    ok: false,
+    error:
+      'The template of component "root" names no key: a template names the path, relative to each item, whose value identifies the item.',
+  })
+  const extra = reader.apply(
+    components({
+      id: 'root',
+      component: 'Stack',
+      children: { componentId: 'row', path: '/tasks', key: 'id', sort: 'title' },
+    }),
+  )
+  assert.equal(extra.ok, false)
+})
+
+test('a partial data update changes one path, and null removes a key', () => {
+  const { reader } = open(
+    create({ task: { title: 'Alpha', note: 'keep' }, owner: 'Ada' }),
+    components(
+      { id: 'root', component: 'Stack', children: ['title', 'owner'] },
+      { id: 'title', component: 'Text', text: { '@path': '/task/title' } },
+      { id: 'owner', component: 'Text', text: { '@path': '/owner' } },
+    ),
+  )
+  let changes = 0
+  reader.subscribe(() => (changes += 1))
+  assert.ok(reader.apply(data('/task/title', 'Renamed')).ok)
+  assert.deepEqual(reader.read('/task'), { title: 'Renamed', note: 'keep' })
+  assert.deepEqual(texts(tree(reader)), ['Renamed', 'Ada'])
+  assert.ok(reader.apply(data('/owner', null)).ok)
+  assert.equal(reader.read('/owner'), undefined)
+  assert.ok(!Object.hasOwn(reader.read('/') as object, 'owner'), 'the key is gone, not set to null')
+  assert.deepEqual(texts(tree(reader)), ['Renamed'])
+  assert.equal(changes, 2)
+})
+
+test('a two-way write updates the local data at once, sends nothing, and acknowledges the edit', () => {
+  const { reader, sent } = open(
+    create({ form: { title: '' } }),
+    components({ id: 'root', component: 'Input', label: 'Title', value: { '@path': '/form/title' } }),
+  )
+  const input = tree(reader)
+  assert.equal(input.props.value, '')
+  assert.equal(input.props.$edit, 0)
+  reader.dispatch(callback(input, 'onChange'), ['Ship it'], { edit: 4 })
+  assert.equal(reader.read('/form/title'), 'Ship it')
+  assert.deepEqual(sent, [], 'an edit is local')
+  const after = tree(reader)
+  assert.equal(after.props.value, 'Ship it')
+  assert.equal(after.props.$edit, 4, 'the edit is applied, so the window takes the value as the reader’s word')
+})
+
+test('an edit with an action of its own writes first, and the event carries the new value', () => {
+  const { reader, sent } = open(
+    create({ filter: 'all' }),
+    components({
+      id: 'root',
+      component: 'Select',
+      label: 'Show',
+      options: [
+        { value: 'all', label: 'All' },
+        { value: 'mine', label: 'Mine' },
+      ],
+      value: { '@path': '/filter' },
+      onChange: { event: { name: 'filter.changed', context: { filter: { '@path': '/filter' } } } },
+    }),
+  )
+  reader.dispatch(callback(tree(reader), 'onChange'), ['mine'], { edit: 1 })
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent[0]!.action.context, { filter: 'mine', $event: 'mine' })
+})
+
+test('a press on an event sends one action, with its context resolved against the item it was pressed in', () => {
+  const { reader, sent } = open(
+    create({
+      tasks: [
+        { id: 't1', title: 'One' },
+        { id: 't2', title: 'Two' },
+      ],
+      user: 'ada',
+    }),
+    components(
+      { id: 'root', component: 'List', children: { componentId: 'item', path: '/tasks', key: 'id' } },
+      {
+        id: 'item',
+        component: 'ListItem',
+        title: { '@path': 'title' },
+        onPress: {
+          event: { name: 'task.open', context: { id: { '@path': 'id' }, by: { '@path': '/user' }, from: 'list' } },
+        },
+      },
+    ),
+  )
+  reader.dispatch(callback(find(tree(reader), 'ListItem', 't2'), 'onPress'), [])
+  assert.deepEqual(sent, [
+    {
+      version: '1.0',
+      action: {
+        name: 'task.open',
+        surfaceId: 'board',
+        sourceComponentId: 'item',
+        timestamp: '2026-12-07T00:00:00.000Z',
+        context: { id: 't2', by: 'ada', from: 'list' },
+      },
+    },
+  ])
+})
+
+test('set and toggle change only the local data, from the root and relative to an item', () => {
+  const { reader, sent } = open(
+    create({ view: { drawer: false }, tasks: [{ id: 'a', done: false }] }),
+    components(
+      { id: 'root', component: 'Stack', children: ['open', 'list'] },
+      {
+        id: 'open',
+        component: 'Button',
+        text: 'Details',
+        onPress: { functionCall: { '@call': 'set', args: { path: '/view/drawer', value: true } } },
+      },
+      { id: 'list', component: 'List', children: { componentId: 'item', path: '/tasks', key: 'id' } },
+      {
+        id: 'item',
+        component: 'ListItem',
+        title: 'Task',
+        current: { '@path': 'done' },
+        onPress: { functionCall: { '@call': 'toggle', args: { path: 'done' } } },
+      },
+    ),
+  )
+  reader.dispatch(callback(find(tree(reader), 'Button'), 'onPress'), [])
+  assert.equal(reader.read('/view/drawer'), true)
+  reader.dispatch(callback(find(tree(reader), 'ListItem', 'a'), 'onPress'), [])
+  assert.equal(reader.read('/tasks/0/done'), true)
+  assert.equal(find(tree(reader), 'ListItem', 'a')!.props.current, true)
+  reader.dispatch(callback(find(tree(reader), 'ListItem', 'a'), 'onPress'), [])
+  assert.equal(reader.read('/tasks/0/done'), false)
+  assert.deepEqual(sent, [], 'a client function sends nothing')
+})
+
+test('clear removes a value, and visible shows and hides a component and what it holds', () => {
+  const { reader } = open(
+    create({ view: { details: true }, draft: 'x' }),
+    components(
+      { id: 'root', component: 'Stack', children: ['toggle', 'details', 'reset'] },
+      {
+        id: 'toggle',
+        component: 'Button',
+        text: 'Details',
+        onPress: { functionCall: { '@call': 'toggle', args: { path: '/view/details' } } },
+      },
+      { id: 'details', component: 'Card', title: 'Details', visible: { '@path': '/view/details' }, children: ['body'] },
+      { id: 'body', component: 'Text', text: 'Inside' },
+      {
+        id: 'reset',
+        component: 'Button',
+        text: 'Reset',
+        visible: { '@call': 'required', args: { value: { '@path': '/draft' } } },
+        onPress: { functionCall: { '@call': 'clear', args: { path: '/draft' } } },
+      },
+    ),
+  )
+  assert.ok(find(tree(reader), 'Card'))
+  reader.dispatch(callback(find(tree(reader), 'Button', 'toggle'), 'onPress'), [])
+  assert.equal(find(tree(reader), 'Card'), undefined)
+  assert.ok(!texts(tree(reader)).includes('Inside'))
+  reader.dispatch(callback(find(tree(reader), 'Button', 'reset'), 'onPress'), [])
+  assert.equal(reader.read('/draft'), undefined)
+  assert.equal(find(tree(reader), 'Button', 'reset'), undefined, 'a check can drive visible too')
+})
+
+test('a failing check disables a button and says why; it passes once the data does', () => {
+  const { reader, sent } = open(
+    create({ email: '' }),
+    components(
+      { id: 'root', component: 'Stack', children: ['email', 'send'] },
+      {
+        id: 'email',
+        component: 'Input',
+        label: 'Email',
+        value: { '@path': '/email' },
+        '@checks': [{ condition: { '@call': 'email', args: { value: { '@path': '/email' } } }, message: 'An email' }],
+      },
+      {
+        id: 'send',
+        component: 'Button',
+        text: 'Send',
+        '@checks': [
+          {
+            condition: {
+              '@call': 'and',
+              args: { values: [{ '@call': 'required', args: { value: { '@path': '/email' } } }] },
+            },
+            message: 'Fill in the email first',
+          },
+        ],
+        onPress: { event: { name: 'send', context: { email: { '@path': '/email' } } } },
+      },
+    ),
+  )
+  let button = find(tree(reader), 'Button')!
+  assert.equal(button.props.disabled, true)
+  assert.equal(button.props.tooltip, 'Fill in the email first')
+  assert.equal(find(tree(reader), 'Input')!.props.invalid, true)
+  reader.dispatch(callback(find(tree(reader), 'Input'), 'onChange'), ['dev@example.com'], { edit: 1 })
+  button = find(tree(reader), 'Button')!
+  assert.equal(button.props.disabled, undefined)
+  assert.equal(find(tree(reader), 'Input')!.props.invalid, undefined)
+  reader.dispatch(callback(button, 'onPress'), [])
+  assert.deepEqual(sent[0]!.action.context, { email: 'dev@example.com' })
+})
+
+test('only protocol 1.0 and this catalogue are read; anything else is refused with a sentence', () => {
+  const reader = createSurfaceReader({ onAction: () => {} })
+  const older = reader.apply({ version: 'v0.9', createSurface: { surfaceId: 's', catalogId: CATALOG } })
+  assert.deepEqual(older, {
+    ok: false,
+    error: 'This surface message has version "v0.9", and BuildDog reads A2UI version 1.0 only.',
+  })
+  const other = reader.apply({ version: '1.0', createSurface: { surfaceId: 's', catalogId: 'builddog/catalog/6' } })
+  assert.deepEqual(other, {
+    ok: false,
+    error:
+      'This surface is written for "builddog/catalog/6", and BuildDog draws the catalogue builddog/catalog/7 only.',
+  })
+  assert.equal(reader.surfaceId, null)
+  assert.deepEqual(reader.view(), { ok: true, tree: null, nodes: 0, warnings: [] })
+})
+
+test('a message the catalogue refuses leaves the surface as it was', () => {
+  const { reader } = open(create({}), components({ id: 'root', component: 'Text', text: 'Before' }))
+  const refused = reader.apply(components({ id: 'root', component: 'Text', text: 'After', colour: 'red' }))
+  assert.equal(refused.ok, false)
+  assert.deepEqual(texts(tree(reader)), ['Before'])
+  const tone = reader.apply(components({ id: 'root', component: 'Text', text: 'After', tone: 'purple' }))
+  assert.equal(tone.ok, false)
+  assert.equal(reader.apply(components({ id: 'root', component: 'Carousel' })).ok, false)
+  assert.equal(reader.apply(data('/x', 1) as never).ok, true)
+  const elsewhere = reader.apply({ version: '1.0', updateDataModel: { surfaceId: 'other', path: '/x', value: 1 } })
+  assert.deepEqual(elsewhere, {
+    ok: false,
+    error: 'There is no surface "other" to apply a updateDataModel message to.',
+  })
+})
+
+test('a message over the size limit is refused before it is validated', () => {
+  const { reader } = open(create({}))
+  const big = 'x'.repeat(600 * 1024)
+  const result = reader.apply(data('/note', big))
+  assert.equal(result.ok, false)
+  assert.ok(!result.ok && /larger than BuildDog reads/.test(result.error))
+  assert.equal(reader.read('/note'), undefined)
+})
+
+test('a surface that loops back on itself is refused, and so is one deeper than 50', () => {
+  const { reader } = open(create({}))
+  const loop = reader.apply(
+    components(
+      { id: 'root', component: 'Stack', children: ['a'] },
+      { id: 'a', component: 'Stack', children: ['root'] },
+    ),
+  )
+  assert.equal(loop.ok, false)
+  const chain = (length: number) =>
+    Array.from({ length }, (_, index) => ({
+      id: index === 0 ? 'root' : `n${index}`,
+      component: 'Stack',
+      children: index === length - 1 ? [] : [`n${index + 1}`],
+    }))
+  // The A2UI reader's own limit, under the tree's 64.
+  const deep = reader.apply(components(...chain(55)))
+  assert.ok(!deep.ok && /depth > 50/.test(deep.error))
+  assert.ok(reader.apply(components(...chain(40))).ok)
+  assert.ok(reader.view().ok)
+})
+
+test('deleting the surface draws nothing, and a press on a stale callback does nothing', () => {
+  const { reader, sent } = open(
+    create({}),
+    components({ id: 'root', component: 'Button', text: 'Go', onPress: { event: { name: 'go' } } }),
+  )
+  const stale = callback(tree(reader), 'onPress')
+  assert.ok(reader.apply({ version: '1.0', deleteSurface: { surfaceId: 'board' } }).ok)
+  assert.equal(reader.surfaceId, null)
+  assert.deepEqual(reader.view(), { ok: true, tree: null, nodes: 0, warnings: [] })
+  reader.dispatch(stale, [])
+  assert.deepEqual(sent, [])
+})
+
+test('an AgentPicker writes the three values of a choice to their bindings', () => {
+  const { reader } = open(
+    create({ agent: { cli: 'claude-code' } }),
+    components({
+      id: 'root',
+      component: 'AgentPicker',
+      label: 'Agent',
+      cli: { '@path': '/agent/cli' },
+      model: { '@path': '/agent/model' },
+      effort: { '@path': '/agent/effort' },
+    }),
+  )
+  reader.dispatch(callback(tree(reader), 'onChange'), [{ cli: 'codex', model: 'gpt-6' }], { edit: 1 })
+  assert.deepEqual(reader.read('/agent'), { cli: 'codex', model: 'gpt-6' })
+})
+
+test('the format functions write numbers, amounts, dates and plurals in the viewer’s language', () => {
+  const reader = createSurfaceReader({ onAction: () => {}, locale: 'en-US', timeZone: 'UTC' })
+  const applied = reader.apply([
+    create({ n: 1234.5, at: Date.UTC(2026, 11, 7, 15, 4), count: 1 }),
+    components(
+      { id: 'root', component: 'Stack', children: ['n', 'money', 'date', 'plural'] },
+      {
+        id: 'n',
+        component: 'Text',
+        text: { '@call': 'formatNumber', args: { value: { '@path': '/n' }, decimals: 1 } },
+      },
+      {
+        id: 'money',
+        component: 'Text',
+        text: { '@call': 'formatCurrency', args: { value: { '@path': '/n' }, currency: 'EUR' } },
+      },
+      {
+        id: 'date',
+        component: 'Text',
+        text: { '@call': 'formatDate', args: { value: { '@path': '/at' }, format: "EEEE, MMM d 'at' h:mm a" } },
+      },
+      {
+        id: 'plural',
+        component: 'Text',
+        text: { '@call': 'pluralize', args: { value: { '@path': '/count' }, one: 'one task', other: 'tasks' } },
+      },
+    ),
+  ])
+  assert.ok(applied.ok)
+  assert.deepEqual(texts(tree(reader)), ['1,234.5', '€1,234.50', 'Monday, Dec 7 at 3:04 PM', 'one task'])
+})

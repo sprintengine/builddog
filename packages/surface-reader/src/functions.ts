@@ -1,0 +1,187 @@
+// What the catalogue's functions do (packages/extension-sdk/src/components/
+// surface-catalog.ts says what they take). They run in the client that draws
+// the surface. `set`, `toggle` and `clear` change only this viewer's copy of
+// the data model; nothing here sends anything, and `openUrl` only asks the
+// client to open a link, which it does only after a press.
+//
+// The functions see the data model through `FunctionScope`, so that this
+// module does not depend on the A2UI reader.
+
+/** The data model, as a function sees it from where it is called (a template's item, or the root). */
+export type FunctionScope = {
+  /** The absolute JSON Pointer of a path, which may be relative to the item. */
+  resolvePath(path: string): string
+  read(path: string): unknown
+  write(path: string, value: unknown): void
+  remove(path: string): void
+  /** Resolves a binding or a call inside a text (formatString's `${path}`). */
+  resolve(value: unknown): unknown
+}
+
+export type FunctionHost = {
+  /** The viewer's language, for numbers, amounts, dates and plurals. */
+  locale: string
+  /** The time zone dates are shown in; the machine's own when absent. */
+  timeZone?: string
+  /** Asks the client to open an https, http or mailto address. */
+  openUrl(url: string): void
+  /** Whether a pattern from a surface is safe to run against a value. */
+  isSafePattern(pattern: string): boolean
+}
+
+type Args = Record<string, unknown>
+export type SurfaceFunction = (args: Args, scope: FunctionScope) => unknown
+
+const pass = (valid: boolean) => ({ valid })
+
+function isPresent(value: unknown): boolean {
+  if (value === undefined || value === null) return false
+  if (typeof value === 'string') return value.length > 0
+  if (Array.isArray(value)) return value.length > 0
+  return true
+}
+
+function asBoolean(value: unknown): boolean {
+  if (typeof value === 'object' && value !== null && 'valid' in value)
+    return (value as { valid: unknown }).valid === true
+  return value === true
+}
+
+function lengthOf(value: unknown): number | null {
+  if (typeof value === 'string') return [...value].length
+  if (Array.isArray(value)) return value.length
+  return null
+}
+
+function asNumber(value: unknown): number | null {
+  const number =
+    typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN
+  return Number.isFinite(number) ? number : null
+}
+
+/** `${path}` in a text, replaced by the value at the path; `\${` is a literal. A nested call is left empty. */
+function formatString(text: string, scope: FunctionScope): string {
+  return text.replace(/\\\$\{|\$\{([^}]*)\}/gu, (_match, expression: string | undefined) => {
+    if (expression === undefined) return '${'
+    const path = expression.trim()
+    if (!/^[^()\s]+$/u.test(path)) return ''
+    const value = scope.resolve({ '@path': path })
+    if (value === undefined || value === null) return ''
+    return typeof value === 'object' ? JSON.stringify(value) : String(value)
+  })
+}
+
+function numberFormat(locale: string, args: Args, extra: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
+  const decimals = asNumber(args.decimals)
+  const digits = decimals === null ? {} : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+  return new Intl.NumberFormat(locale, { ...extra, ...digits, useGrouping: args.grouping !== false })
+}
+
+const DATE_TOKEN = /'(?:[^']|'')*'|y+|M+|d+|E+|H+|h+|m+|s+|a+|[\s\S]/gu
+
+function formatDate(value: unknown, pattern: string, host: FunctionHost): string {
+  const date = typeof value === 'number' || typeof value === 'string' ? new Date(value) : null
+  if (!date || Number.isNaN(date.getTime())) return ''
+  const part = (options: Intl.DateTimeFormatOptions, type: Intl.DateTimeFormatPartTypes): string =>
+    new Intl.DateTimeFormat(host.locale, { ...options, ...(host.timeZone ? { timeZone: host.timeZone } : {}) })
+      .formatToParts(date)
+      .find((each) => each.type === type)?.value ?? ''
+  return (pattern.match(DATE_TOKEN) ?? [])
+    .map((token) => {
+      const letter = token[0]
+      const width = token.length
+      switch (letter) {
+        case "'":
+          return width === 2 ? "'" : token.slice(1, -1).replace(/''/gu, "'")
+        case 'y':
+          return part({ year: width === 2 ? '2-digit' : 'numeric' }, 'year')
+        case 'M':
+          return width >= 4
+            ? part({ month: 'long' }, 'month')
+            : width === 3
+              ? part({ month: 'short' }, 'month')
+              : part({ month: width === 2 ? '2-digit' : 'numeric' }, 'month')
+        case 'd':
+          return part({ day: width === 2 ? '2-digit' : 'numeric' }, 'day')
+        case 'E':
+          return part({ weekday: width >= 4 ? 'long' : 'short' }, 'weekday')
+        case 'H':
+          return part({ hour: width === 2 ? '2-digit' : 'numeric', hourCycle: 'h23' }, 'hour')
+        case 'h':
+          return part({ hour: width === 2 ? '2-digit' : 'numeric', hourCycle: 'h12' }, 'hour')
+        case 'm':
+          return part({ minute: '2-digit' }, 'minute').padStart(2, '0')
+        case 's':
+          return part({ second: '2-digit' }, 'second').padStart(2, '0')
+        case 'a':
+          return part({ hour: 'numeric', hourCycle: 'h12' }, 'dayPeriod')
+        default:
+          return token
+      }
+    })
+    .join('')
+}
+
+/** The catalogue's functions, bound to one viewer's host. */
+export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<string, SurfaceFunction>> {
+  return {
+    set: (args, scope) => scope.write(String(args.path), args.value),
+    toggle: (args, scope) => {
+      const path = String(args.path)
+      scope.write(path, !asBoolean(scope.read(scope.resolvePath(path))))
+    },
+    clear: (args, scope) => scope.remove(String(args.path)),
+    required: (args) => pass(isPresent(args.value)),
+    regex: (args) => {
+      const pattern = String(args.pattern)
+      if (typeof args.value !== 'string' || !host.isSafePattern(pattern)) return pass(false)
+      try {
+        return pass(new RegExp(`^(?:${pattern})$`, 'u').test(args.value))
+      } catch {
+        return pass(false)
+      }
+    },
+    length: (args) => {
+      const length = lengthOf(args.value) ?? 0
+      const min = asNumber(args.min)
+      const max = asNumber(args.max)
+      return pass((min === null || length >= min) && (max === null || length <= max))
+    },
+    numeric: (args) => {
+      const value = asNumber(args.value)
+      const min = asNumber(args.min)
+      const max = asNumber(args.max)
+      return pass(value !== null && (min === null || value >= min) && (max === null || value <= max))
+    },
+    email: (args) => pass(typeof args.value === 'string' && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(args.value)),
+    and: (args) => Array.isArray(args.values) && args.values.every(asBoolean),
+    or: (args) => Array.isArray(args.values) && args.values.some(asBoolean),
+    not: (args) => !asBoolean(args.value),
+    formatString: (args, scope) => (typeof args.value === 'string' ? formatString(args.value, scope) : ''),
+    formatNumber: (args) => {
+      const value = asNumber(args.value)
+      return value === null ? '' : numberFormat(host.locale, args).format(value)
+    },
+    formatCurrency: (args) => {
+      const value = asNumber(args.value)
+      if (value === null || typeof args.currency !== 'string') return ''
+      try {
+        return numberFormat(host.locale, args, { style: 'currency', currency: args.currency }).format(value)
+      } catch {
+        return ''
+      }
+    },
+    formatDate: (args) => (typeof args.format === 'string' ? formatDate(args.value, args.format, host) : ''),
+    pluralize: (args) => {
+      const value = asNumber(args.value)
+      if (value === null) return String(args.other ?? '')
+      if (value === 0 && typeof args.zero === 'string') return args.zero
+      const category = new Intl.PluralRules(host.locale).select(value)
+      const text = args[category]
+      return typeof text === 'string' ? text : String(args.other ?? '')
+    },
+    openUrl: (args) => {
+      if (typeof args.url === 'string' && /^(?:https?:\/\/|mailto:)/iu.test(args.url)) host.openUrl(args.url)
+    },
+  }
+}

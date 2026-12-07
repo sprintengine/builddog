@@ -1,0 +1,461 @@
+// The reader: one surface, held in the client that draws it. It takes the
+// worker's A2UI 1.0 messages, keeps the surface's components and its data
+// model, and gives the tree that the catalogue's checker (tree.ts) and each
+// client's own controls draw. Presses and edits come back into it: an edit of
+// a bound value is written to the local data model at once, a client function
+// runs at once, and an event becomes one `action` message for the worker,
+// with its context resolved against the data.
+//
+// This is the only module that imports `@a2ui/web_core`, and only its root
+// entry: the package's zod 3 stays behind it, and its renderers, web
+// components and styles are never loaded.
+//
+// Not built yet, with the seam for each:
+// - Revisions and numbered edits: a server update is applied as it comes
+//   (`applyOne`), so a late one overwrites a local edit; a pending edit would
+//   be replayed there.
+// - A board's local move: `onMove` goes to the worker as an event, and the
+//   card is drawn where the data says (`dispatch`).
+// - Overlays' open state as the view's own data: a Dialog's or a Drawer's
+//   `open` and `onClose` are drawn as any bound prop and action are.
+
+import {
+  Catalog,
+  DataContext,
+  MessageProcessor,
+  RELAXED_VALIDATION,
+  isSafeRegex,
+  type SurfaceModel,
+} from '@a2ui/web_core'
+
+import {
+  COMPONENT_CATALOG,
+  COMPONENT_LIMITS,
+  componentEditCallback,
+  componentValueControl,
+  isComponentName,
+  type PropSpec,
+} from '../../extension-sdk/src/components/catalog.js'
+import {
+  componentsCatalogDocument,
+  surfaceCheckEffect,
+  surfaceContent,
+} from '../../extension-sdk/src/components/surface-catalog.js'
+import { parseComponentTree, type ComponentTreeResult } from '../../extension-sdk/src/components/tree.js'
+import { createSurfaceFunctions, type FunctionHost, type FunctionScope } from './functions.js'
+import { POSITION_KEY, readSurfaceMessage, type SurfaceActionMessage, type SurfaceApplied } from './messages.js'
+
+export type SurfaceReaderOptions = {
+  /** Where an event goes: to the extension's worker. */
+  onAction(message: SurfaceActionMessage): void
+  /** Opens an https, http or mailto address, after a press (`openUrl`). */
+  openUrl?(url: string): void
+  /** The viewer's language, for the format functions. English by default. */
+  locale?: string
+  /** The time zone that `formatDate` shows; the machine's own when absent. */
+  timeZone?: string
+  /** The clock that stamps an action; `Date.now` by default. */
+  now?(): number
+}
+
+/** The tree to draw, checked by the catalogue's checker, with what the reader itself warns of. */
+export type SurfaceView = ComponentTreeResult
+
+export type SurfaceReader = {
+  /** Applies one message from the worker, or a list of them in order, stopping at the first that is refused. */
+  apply(messages: unknown): SurfaceApplied
+  /** The surface as a checked tree; a null tree while there is no surface or no root. */
+  view(): SurfaceView
+  /** A press or an edit from the drawn tree: its callback id, its arguments, and a value control's edit number. */
+  dispatch(callback: string, args: readonly unknown[], options?: { edit?: number }): void
+  /** The value at a path of the viewer's copy of the data model. */
+  read(path?: string): unknown
+  /** The surface the reader holds, if any. */
+  readonly surfaceId: string | null
+  /** Called after anything that changes the view. Answers a function that stops it. */
+  subscribe(listener: () => void): () => void
+  dispose(): void
+}
+
+type Scope = { path: string; index?: number }
+
+/** What a callback id in the drawn tree runs. */
+type Handler = {
+  componentId: string
+  type: string
+  scope: Scope
+  /** The value props that are bound, and their bindings, written when the person edits them. */
+  writes?: Record<string, string>
+  /** The A2UI action of the prop, if the author gave one. */
+  action?: unknown
+}
+
+type DataBinding = { '@path': string }
+type ChildTemplate = { componentId: string; path: string; key: string }
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function isBinding(value: unknown): value is DataBinding {
+  return isPlainObject(value) && typeof value['@path'] === 'string' && Object.keys(value).length === 1
+}
+
+/** A boolean as A2UI reads one: a check's result counts as its `valid`. */
+function isTrue(value: unknown): boolean {
+  return value === true || (isPlainObject(value) && value.valid === true)
+}
+
+function isTemplate(value: unknown): value is ChildTemplate {
+  return isPlainObject(value) && typeof value.componentId === 'string' && typeof value.path === 'string'
+}
+
+/** Props of a component that the reader handles itself, not as one of its component's props. */
+const STRUCTURE = new Set(['text', 'children', 'visible', '@checks', '@accessibility', '@metadata', '@catalogId'])
+
+let schemaCatalog: Catalog<never> | null = null
+/** The catalogue's document, loaded once: its components and the schemas of its functions. */
+function catalogSchemas(): Catalog<never> {
+  schemaCatalog ??= Catalog.fromJson(componentsCatalogDocument()) as Catalog<never>
+  return schemaCatalog
+}
+
+/** A function's view of the data from where it is called. */
+function functionScope(context: DataContext): FunctionScope {
+  return {
+    resolvePath: (path) => context.resolvePath(path),
+    read: (path) => context.dataModel.get(path),
+    write: (path, value) => {
+      context.dataModel.set(context.resolvePath(path), value, true)
+    },
+    remove: (path) => {
+      context.dataModel.delete(context.resolvePath(path))
+    },
+    resolve: (value) => context.resolveDynamicValue(value),
+  }
+}
+
+/** The value that an edit callback carries, as the bound value prop holds it. */
+function editedValue(type: string, arg: unknown): unknown {
+  if (type === 'Table') return isPlainObject(arg) ? arg.keys : undefined
+  if (type === 'Tree') return isPlainObject(arg) ? arg.key : undefined
+  return arg
+}
+
+export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReader {
+  const listeners = new Set<() => void>()
+  const host: FunctionHost = {
+    locale: options.locale ?? 'en',
+    ...(options.timeZone ? { timeZone: options.timeZone } : {}),
+    openUrl: (url) => options.openUrl?.(url),
+    isSafePattern: (pattern) => isSafeRegex(pattern),
+  }
+  const implementations = createSurfaceFunctions(host)
+  const schemas = catalogSchemas()
+  const functions = [...schemas.functions.values()].map((api) => ({
+    name: api.name,
+    returnType: api.returnType,
+    ...(api.allowedCallers ? { allowedCallers: api.allowedCallers } : {}),
+    ...(api.requiresUserActivation ? { requiresUserActivation: api.requiresUserActivation } : {}),
+    get schema() {
+      return api.schema
+    },
+    execute: (args: Record<string, unknown>, context: DataContext) =>
+      implementations[api.name]!(args, functionScope(context)),
+  }))
+  const catalog = schemas.withEntries([...schemas.components.values()], functions)
+  // A surface may be built in several messages, so a reference to a component
+  // that has not arrived yet is allowed; a component the catalogue lacks is not.
+  const processor = new MessageProcessor([catalog], undefined, {
+    validationConfig: { ...RELAXED_VALIDATION, allowUnknownElements: false },
+  })
+
+  let surface: SurfaceModel | null = null
+  let cached: SurfaceView | null = null
+  /** Callback ids by the component instance and prop they stand for, kept while they are drawn. */
+  let ids = new Map<string, string>()
+  let handlers = new Map<string, Handler>()
+  let counter = 0
+  /** The newest edit applied for each callback: the reader applies an edit at once, so it is the ack. */
+  const edits = new Map<string, number>()
+
+  const changed = () => {
+    cached = null
+    for (const listener of [...listeners]) listener()
+  }
+
+  function applyOne(raw: unknown): SurfaceApplied {
+    const read = readSurfaceMessage(raw)
+    if (!read.ok) return read
+    const { kind, body } = read
+    const id = body.surfaceId as string
+    if (kind !== 'createSurface' && surface?.id !== id)
+      return {
+        ok: false,
+        error: `There is no surface ${JSON.stringify(id.slice(0, 200))} to apply a ${kind} message to.`,
+      }
+    if (kind === 'createSurface' && surface && surface.id !== id)
+      return { ok: false, error: 'This reader already holds another surface; one reader holds one surface.' }
+    if (kind === 'updateComponents' && surface && Array.isArray(body.components)) {
+      const added = body.components.filter(
+        (each) => isPlainObject(each) && typeof each.id === 'string' && !surface!.componentsModel.has(each.id),
+      ).length
+      if (surface.componentsModel.size + added > COMPONENT_LIMITS.maxNodes)
+        return { ok: false, error: `A surface holds at most ${COMPONENT_LIMITS.maxNodes} components.` }
+    }
+    // A surface that is created again (a viewer that subscribes anew) starts over.
+    if (kind === 'createSurface' && surface)
+      processor.processMessages({ version: '1.0', deleteSurface: { surfaceId: id } })
+    try {
+      // Revisions and numbered edits will be applied here: a pending local edit replayed over the server's update.
+      processor.processMessages(raw as never)
+    } catch (error) {
+      if (kind === 'createSurface') surface = null
+      return { ok: false, error: `The ${kind} message was refused: ${(error as Error).message}` }
+    }
+    if (kind === 'deleteSurface') {
+      surface = null
+      ids = new Map()
+      handlers = new Map()
+      edits.clear()
+    } else surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
+    return { ok: true }
+  }
+
+  function build(): SurfaceView {
+    const current = surface
+    if (!current || !current.componentsModel.has('root')) return { ok: true, tree: null, nodes: 0, warnings: [] }
+    const warnings = new Set<string>()
+    const nextIds = new Map<string, string>()
+    const nextHandlers = new Map<string, Handler>()
+    let built = 0
+
+    const context = (scope: Scope) => new DataContext(current, scope.path, scope.index)
+    const resolve = (ctx: DataContext, value: unknown, what: string): unknown => {
+      try {
+        return ctx.resolveDynamicValue(value)
+      } catch (error) {
+        warnings.add(`${what}: ${(error as Error).message}`)
+        return undefined
+      }
+    }
+    const callback = (instance: string, prop: string, handler: Handler) => {
+      const slot = `${instance}#${prop}`
+      const id = ids.get(slot) ?? nextIds.get(slot) ?? `s${(counter += 1)}`
+      nextIds.set(slot, id)
+      nextHandlers.set(id, handler)
+      return { $callback: id }
+    }
+
+    const node = (componentId: string, scope: Scope, instance: string, key: string, depth: number): unknown => {
+      if (depth > COMPONENT_LIMITS.maxDepth)
+        throw new Refusal(`the surface is deeper than ${COMPONENT_LIMITS.maxDepth}`)
+      if (++built > COMPONENT_LIMITS.maxNodes)
+        throw new Refusal(`the surface draws more than ${COMPONENT_LIMITS.maxNodes} components`)
+      const model = current.componentsModel.get(componentId)
+      if (!model) {
+        warnings.add(`component ${JSON.stringify(componentId.slice(0, 64))} has not arrived; it is left out`)
+        return null
+      }
+      const type = model.type
+      if (!isComponentName(type)) return { type, key, props: {}, children: [] }
+      const entry = COMPONENT_CATALOG[type]
+      const raw = model.properties as Record<string, unknown>
+      const ctx = context(scope)
+      const what = `${type} ${componentId}`
+      const props: Record<string, unknown> = {}
+      const specs = entry.props as Record<string, PropSpec>
+
+      if (raw.visible !== undefined) {
+        const visible = resolve(ctx, raw.visible, what)
+        // A hidden component is not drawn, and neither is what it holds, so none of it is built.
+        if (!isTrue(visible)) return null
+      }
+      const control = componentValueControl(type)
+      const bound: Record<string, string> = {}
+      for (const [prop, value] of Object.entries(raw)) {
+        if (STRUCTURE.has(prop) || !Object.hasOwn(specs, prop)) continue
+        if (specs[prop]!.action) continue
+        if (isBinding(value) && ((control && prop === control.value) || (type === 'AgentPicker' && prop !== 'label')))
+          bound[prop] = value['@path']
+        const resolved = resolve(ctx, value, what)
+        if (resolved !== undefined) props[prop] = resolved
+      }
+      const change = control?.change ?? (type === 'AgentPicker' ? 'onChange' : null)
+      for (const [prop, spec] of Object.entries(specs)) {
+        const writes = prop === change && Object.keys(bound).length > 0 ? bound : undefined
+        if (!spec.action || (raw[prop] === undefined && !writes)) continue
+        props[prop] = callback(instance, prop, {
+          componentId,
+          type,
+          scope,
+          ...(writes ? { writes } : {}),
+          ...(raw[prop] === undefined ? {} : { action: raw[prop] }),
+        })
+      }
+      const edit = componentEditCallback(type)
+      if (edit && isPlainObject(props[edit]))
+        props.$edit = edits.get((props[edit] as { $callback: string }).$callback) ?? 0
+
+      const effect = surfaceCheckEffect(type)
+      if (effect && Array.isArray(raw['@checks'])) {
+        const failing = raw['@checks'].find(
+          (check) => isPlainObject(check) && !isTrue(resolve(ctx, check.condition, what)),
+        ) as { message?: unknown } | undefined
+        if (failing && effect === 'disabled') {
+          props.disabled = true
+          if (typeof failing.message === 'string' && Object.hasOwn(specs, 'tooltip') && props.tooltip === undefined)
+            props.tooltip = failing.message
+        }
+        if (failing && effect === 'invalid') props.invalid = true
+      }
+
+      const children: unknown[] = []
+      const content = surfaceContent(entry.children)
+      if (content.text && raw.text !== undefined) {
+        const text = resolve(ctx, raw.text, what)
+        if (typeof text === 'string' || typeof text === 'number') children.push(String(text))
+        else if (typeof text === 'boolean') children.push(String(text))
+      }
+      if (content.children && raw.children !== undefined) {
+        const list = raw.children
+        if (Array.isArray(list)) {
+          for (const child of list)
+            if (typeof child === 'string') {
+              const built = node(child, scope, child, child, depth + 1)
+              if (built) children.push(built)
+            }
+        } else if (isTemplate(list)) {
+          const base = ctx.resolvePath(list.path)
+          const items = current.dataModel.get(base)
+          if (items !== undefined && !Array.isArray(items)) warnings.add(`${what}: ${list.path} is not a list`)
+          const seen = new Set<string>()
+          ;(Array.isArray(items) ? items : []).forEach((_, index) => {
+            const itemScope = { path: `${base === '/' ? '' : base}/${index}`, index }
+            // `@index` keys by position: only A2UI translated from the basic catalogue, which names no key, uses it.
+            const itemKey = list.key === POSITION_KEY ? index : resolve(context(itemScope), { '@path': list.key }, what)
+            if (typeof itemKey !== 'string' && typeof itemKey !== 'number') {
+              warnings.add(`${what}: an item of ${list.path} has no ${list.key}, so it is left out`)
+              return
+            }
+            const keyText = String(itemKey)
+            if (seen.has(keyText)) {
+              warnings.add(
+                `${what}: two items of ${list.path} share the key ${JSON.stringify(keyText.slice(0, 64))}; the second is left out`,
+              )
+              return
+            }
+            seen.add(keyText)
+            // The item is named by its key, so its callbacks and its edits follow it when the list is reordered.
+            const built = node(list.componentId, itemScope, `${instance}[${keyText}]`, keyText, depth + 1)
+            if (built) children.push(built)
+          })
+        }
+      }
+      return { type, key, props, children }
+    }
+
+    let raw: unknown
+    try {
+      raw = node('root', { path: '/' }, 'root', 'root', 1)
+    } catch (error) {
+      if (error instanceof Refusal) return { ok: false, error: error.message }
+      throw error
+    }
+    ids = nextIds
+    handlers = nextHandlers
+    for (const id of [...edits.keys()]) if (!handlers.has(id)) edits.delete(id)
+    const checked = parseComponentTree(raw ?? null)
+    if (!checked.ok) return checked
+    return { ...checked, warnings: [...warnings, ...checked.warnings] }
+  }
+
+  function runAction(handler: Handler, args: readonly unknown[]): void {
+    const action = handler.action
+    if (!surface || !isPlainObject(action)) return
+    const ctx = new DataContext(surface, handler.scope.path, handler.scope.index)
+    if (isPlainObject(action.functionCall)) {
+      ctx.resolveAction(action, { userActivation: true })
+      return
+    }
+    if (!isPlainObject(action.event)) return
+    const resolved = ctx.resolveAction(action, { userActivation: true }) as {
+      event: { name: string; context?: Record<string, unknown>; userMessage?: unknown }
+    }
+    const context = { ...resolved.event.context }
+    // What the control itself reports (a Board's move, a Table's sort) arrives in the context as `$event`.
+    if (args.length > 0) context.$event = args.length === 1 ? args[0] : [...args]
+    options.onAction({
+      version: '1.0',
+      action: {
+        name: resolved.event.name,
+        surfaceId: surface.id,
+        sourceComponentId: handler.componentId,
+        timestamp: new Date((options.now ?? Date.now)()).toISOString(),
+        context,
+        ...(typeof resolved.event.userMessage === 'string' ? { userMessage: resolved.event.userMessage } : {}),
+      },
+    })
+  }
+
+  return {
+    apply(messages) {
+      const list = Array.isArray(messages) ? messages : [messages]
+      let applied = 0
+      for (const message of list) {
+        const result = applyOne(message)
+        if (!result.ok) {
+          if (applied > 0) changed()
+          return result
+        }
+        applied += 1
+      }
+      if (applied > 0) changed()
+      return { ok: true }
+    },
+    view() {
+      cached ??= build()
+      return cached
+    },
+    dispatch(id, args, extra) {
+      const handler = handlers.get(id)
+      if (!handler || !surface) return
+      if (handler.writes) {
+        const ctx = new DataContext(surface, handler.scope.path, handler.scope.index)
+        const value = editedValue(handler.type, args[0])
+        for (const [prop, path] of Object.entries(handler.writes)) {
+          // An AgentPicker's choice is three values; any other control's edit is its one value.
+          const next = handler.type === 'AgentPicker' ? (isPlainObject(value) ? value[prop] : undefined) : value
+          const target = ctx.resolvePath(path)
+          if (next === undefined) surface.dataModel.delete(target)
+          else surface.dataModel.set(target, next, true)
+        }
+      }
+      if (extra?.edit !== undefined) edits.set(id, Math.max(edits.get(id) ?? 0, extra.edit))
+      try {
+        runAction(handler, args)
+      } finally {
+        changed()
+      }
+    },
+    read(path = '/') {
+      return surface?.dataModel.get(path)
+    },
+    get surfaceId() {
+      return surface?.id ?? null
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    dispose() {
+      listeners.clear()
+      processor.dispose()
+      surface = null
+    },
+  }
+}
+
+class Refusal extends Error {}

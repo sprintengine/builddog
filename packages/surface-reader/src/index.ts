@@ -1,0 +1,10 @@
+// `@builddog/surface-reader`: what every BuildDog client runs to draw an
+// extension's panel. A panel is a surface in A2UI 1.0 that the extension's
+// worker owns; the reader holds it in the client, with its data model, and
+// gives the tree that the client's own controls draw (see
+// docs/design/extension-surfaces.md).
+
+export { createSurfaceReader } from './reader.js'
+export type { SurfaceReader, SurfaceReaderOptions, SurfaceView } from './reader.js'
+export { SURFACE_MESSAGE_LIMITS } from './messages.js'
+export type { SurfaceActionMessage, SurfaceApplied, SurfaceServerMessage } from './messages.js'
