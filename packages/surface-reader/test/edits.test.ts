@@ -539,3 +539,35 @@ test('a move lands before the card drawn at its place, which hidden items in the
   )
   assert.deepEqual(drawn(reader).doing!.cards, ['a'])
 })
+
+test('a write inside a moved card reaches the worker’s copy, so the next update does not erase it', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: [
+      ...BOARD.slice(0, 2),
+      { ...BOARD[2], children: ['actions'] },
+      { id: 'actions', component: 'Menu', label: 'Actions', children: ['flag'] },
+      {
+        id: 'flag',
+        component: 'MenuItem',
+        label: 'Flag',
+        onSelect: { functionCall: { '@call': 'set', args: { path: 'flagged', value: true } } },
+      },
+    ],
+    data: { lanes: lanes() },
+    onAction: applyMove,
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  const card = (board(reader).children[1] as ComponentNode).children[0] as ComponentNode
+  assert.equal(card.props.id, 'a')
+  const item = (card.children[0] as ComponentNode).children[0] as ComponentNode
+  reader.dispatch((item.props.onSelect as { $callback: string }).$callback, [])
+  assert.equal(reader.read('/lanes/1/cards/0/flagged'), true)
+  // The worker renames a lane before it has seen the move: the replay keeps the flag.
+  worker.update('/lanes/0/title', 'Backlog')
+  viewer.deliverDown()
+  assert.deepEqual(drawn(reader).doing!.cards, ['a', 'c'])
+  assert.equal(reader.read('/lanes/1/cards/0/flagged'), true)
+})

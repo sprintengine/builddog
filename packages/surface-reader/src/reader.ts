@@ -129,8 +129,16 @@ export type SurfaceReader = {
  */
 type Step = { path: string } | { keyPath: string; key: string }
 
-/** Where a component is drawn: its item's path and index, and the same as steps by key (null when it has none). */
-type Scope = { path: string; index?: number; keyed: readonly Step[] | null }
+/**
+ * Where a component is drawn: its item's path and index, and the same as
+ * steps by key (null when it has none). Inside a card of a board, `card` says
+ * which step is the card's, so that the card is found in whichever lane holds
+ * it.
+ */
+type Scope = { path: string; index?: number; keyed: readonly Step[] | null; card?: CardStep }
+
+/** The step of a scope's keyed steps that is a board's card. */
+type CardStep = { board: BoardRecord; at: number }
 
 /**
  * A lane of a board: where its cards' list is, when it is drawn from data, its
@@ -355,9 +363,12 @@ function keyedPath(path: string, scope: Scope): readonly Step[] | null {
   return scope.keyed && [...scope.keyed, { path }]
 }
 
-/** Where a keyed location is in this data, as a JSON Pointer, or null when an item on the way is gone. */
-function locate(steps: readonly Step[], model: DataModel): string | null {
-  let pointer = ''
+/**
+ * Where a keyed location is in this data, as a JSON Pointer, or null when an
+ * item on the way is gone. It starts at the root, or at `start`.
+ */
+function locate(steps: readonly Step[], model: DataModel, start = ''): string | null {
+  let pointer = start
   for (const step of steps) {
     if ('path' in step) {
       const path = step.path.replace(/\/+$/u, '')
@@ -580,9 +591,21 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   function confirmedPath(target: string, scope: Scope | null): string | null {
     if (!scope || !confirmed || pending.length === 0 || scope.path === '/') return target
     if (target !== scope.path && !target.startsWith(`${scope.path}/`)) return target
-    const own = scope.keyed && locate(scope.keyed, confirmed)
+    const own = scope.keyed && (locate(scope.keyed, confirmed) ?? locateCard(scope, confirmed))
     if (own === null) return null
     return `${own === '/' ? '' : own}${target.slice(scope.path.length)}` || '/'
+  }
+
+  /**
+   * Where the item of a scope inside a card is in this data, when the card is
+   * in another lane than the one it is drawn in: a pending move put it there.
+   */
+  function locateCard(scope: Scope, model: DataModel): string | null {
+    if (!scope.card || !scope.keyed) return null
+    const step = scope.keyed[scope.card.at]
+    if (!step || !('keyPath' in step)) return null
+    const found = findCard(scope.card.board, step.key, model)
+    return found && locate(scope.keyed.slice(scope.card.at + 1), model, `${found.pointer}/${found.index}`)
   }
 
   /**
@@ -976,12 +999,17 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             }
             seen.add(keyText)
             // A key that is an absolute path names no item, so such an item cannot be found again by its key.
-            const itemScope: Scope = {
-              path: itemPath,
-              index,
-              keyed:
-                listKeyed && !list.key.startsWith('/') ? [...listKeyed, { keyPath: list.key, key: keyText }] : null,
-            }
+            const keyed =
+              listKeyed && !list.key.startsWith('/') ? [...listKeyed, { keyPath: list.key, key: keyText }] : null
+            // An item of a lane is a card, which a move may put in another lane: its step is noted, so that a write
+            // inside it finds it wherever the worker's copy holds it. A list inside a card keeps the card's step.
+            const card: CardStep | undefined =
+              inner.lane && inner.board && keyed
+                ? { board: inner.board, at: keyed.length - 1 }
+                : list.path.startsWith('/')
+                  ? undefined
+                  : scope.card
+            const itemScope: Scope = { path: itemPath, index, keyed, ...(card ? { card } : {}) }
             // The item is named by its key, so its callbacks and its edits follow it when the list is reordered.
             const built = node(
               list.componentId,

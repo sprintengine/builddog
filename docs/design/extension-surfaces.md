@@ -475,6 +475,9 @@ How the reader keeps it (`reader.ts`):
   there is at most one `createSurface` or `updateComponents`, and an update of
   the whole model gives it as an object. An envelope that breaks one of these
   is refused with a sentence.
+- A write of the viewer's own inside a moved card (a `set` from its menu)
+  goes to the first layer too, where the card is found by its key in
+  whichever lane holds it there. So the next replay keeps it.
 - An edit whose target has gone (the card is in no lane, or the lane that it
   entered was removed) is dropped while it is replayed, without an error. One that throws is
   dropped too.
