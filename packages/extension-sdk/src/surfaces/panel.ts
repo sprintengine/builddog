@@ -455,38 +455,64 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     if (patches.length > 0) room.revision += 1
     // Past the cap of one envelope, the whole model goes as one update, which leaves each viewer's view alone.
     if (patches.length > SURFACE_PANEL_LIMITS.maxMessages) patches = [{ path: '/', value: room.current }]
-    for (const viewer of room.viewers.values()) {
-      const out: SurfaceDown[] = []
-      let messages = patches.map((patch) => update(room, patch))
-      let viewWrites: SurfacePatch[] = []
-      let answered = viewer.sentAnswer
-      const close = () => {
-        // Too many view writes go as one write of the view that the worker holds for this viewer.
-        if (messages.length + viewWrites.length > SURFACE_PANEL_LIMITS.maxMessages)
-          viewWrites = [{ path: '/view', value: viewer.view }]
-        messages.push(...viewWrites.map((patch) => update(room, patch)))
-        if (messages.length > 0 || answered !== viewer.sentAnswer) {
-          viewer.sentAnswer = answered
-          out.push(down(room, viewer, messages))
-        }
-        messages = []
-        viewWrites = []
-      }
-      for (const entry of viewer.outbox) {
-        if (entry.kind === 'patch') viewWrites.push(entry.patch)
-        else if (entry.refused === undefined) answered = entry.edit
-        else {
-          close()
-          answered = entry.edit
-          viewer.sentAnswer = entry.edit
-          out.push(down(room, viewer, [], { refused: entry.refused }))
-        }
-      }
-      close()
-      viewer.outbox = []
-      for (const each of out) viewer.info.send(each)
+    try {
+      for (const viewer of [...room.viewers.values()]) sendFlush(room, viewer, patches)
+    } finally {
+      release?.()
     }
-    release?.()
+  }
+
+  /** A viewer's part of a flush. A viewer whose connection throws is gone, and the others still get theirs. */
+  function sendFlush(room: Room, viewer: Viewer, patches: SurfacePatch[]): void {
+    const out: SurfaceDown[] = []
+    let messages = patches.map((patch) => update(room, patch))
+    let viewWrites: SurfacePatch[] = []
+    let answered = viewer.sentAnswer
+    const close = () => {
+      // Too many view writes go as one write of the view that the worker holds for this viewer.
+      if (messages.length + viewWrites.length > SURFACE_PANEL_LIMITS.maxMessages)
+        viewWrites = [{ path: '/view', value: viewer.view }]
+      messages.push(...viewWrites.map((patch) => update(room, patch)))
+      if (messages.length > 0 || answered !== viewer.sentAnswer) {
+        viewer.sentAnswer = answered
+        out.push(down(room, viewer, messages))
+      }
+      messages = []
+      viewWrites = []
+    }
+    for (const entry of viewer.outbox) {
+      if (entry.kind === 'patch') viewWrites.push(entry.patch)
+      else if (entry.refused === undefined) answered = entry.edit
+      else {
+        close()
+        answered = entry.edit
+        viewer.sentAnswer = entry.edit
+        out.push(down(room, viewer, [], { refused: entry.refused }))
+      }
+    }
+    close()
+    viewer.outbox = []
+    deliver(viewer, out)
+  }
+
+  /** Sends envelopes to one viewer, in order. One that throws ends that viewer: it is unsubscribed, and the rest are not sent. */
+  function deliver(viewer: Viewer, envelopes: readonly SurfaceDown[]): boolean {
+    try {
+      for (const each of envelopes) viewer.info.send(each)
+      return true
+    } catch (error) {
+      console.error(`[panel ${panelId}] the connection to viewer "${viewer.info.id}" failed, so it was let go:`, error)
+      drop(viewer)
+      return false
+    }
+  }
+
+  /** A viewer goes: nothing more is sent to it, and its actions are no longer answered. */
+  function drop(viewer: Viewer): void {
+    viewer.gone = true
+    viewer.outbox = []
+    if (viewers.get(viewer.info.id) === viewer) viewers.delete(viewer.info.id)
+    if (viewer.room.viewers.get(viewer.info.id) === viewer) viewer.room.viewers.delete(viewer.info.id)
   }
 
   function viewOf(opening: SurfaceOpening): JsonObject {
@@ -678,10 +704,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     },
     unsubscribe(viewerId) {
       const viewer = viewers.get(viewerId)
-      if (!viewer) return
-      viewer.gone = true
-      viewers.delete(viewerId)
-      viewer.room.viewers.delete(viewerId)
+      if (viewer) drop(viewer)
     },
   }
 
@@ -698,19 +721,19 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       for (const room of rooms.values()) {
         if (room.viewers.size === 0) continue
         flush(room)
-        for (const viewer of room.viewers.values()) {
+        for (const viewer of [...room.viewers.values()]) {
           // A reader holds at most 5,000 components, the ones no longer drawn
           // included, so a layout that would pass that starts the surface again.
-          if (ids.size > 5000) for (const each of snapshot(room, viewer)) viewer.info.send(each)
+          if (ids.size > 5000) deliver(viewer, snapshot(room, viewer))
           else if (changed.length > 0)
-            viewer.info.send(
+            deliver(viewer, [
               down(room, viewer, [
                 {
                   version: SURFACE_PROTOCOL_VERSION,
                   updateComponents: { surfaceId: room.surfaceId, components: changed },
                 },
               ]),
-            )
+            ])
         }
       }
     },

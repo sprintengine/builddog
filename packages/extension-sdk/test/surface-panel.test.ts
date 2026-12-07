@@ -363,6 +363,35 @@ test("a viewer that subscribes again starts its count of actions again, as the r
   assert.equal(again.got.at(-1)!.appliedEdit, 1)
 })
 
+test('a viewer whose connection throws is let go, and the others of the flush still get theirs', async () => {
+  const panel = definePanel<Model>({ id: 'tasks', layout, load: () => ({ title: 'T', tasks: [] }) })
+  const broken = viewer('v1')
+  const after = viewer('v2')
+  await panel.server.subscribe(broken.info)
+  await panel.server.subscribe(after.info)
+  broken.info.send = () => {
+    throw new Error('the socket closed')
+  }
+  const errors = console.error
+  console.error = () => undefined
+  try {
+    panel.model('ws-1').write('/title', 'Renamed')
+    // settled() resolves: the flush let its waiters go even though one send threw.
+    await panel.settled()
+  } finally {
+    console.error = errors
+  }
+  assert.deepEqual(updatesOf(after.got.at(-1)!), [{ surfaceId: 'tasks@ws-1', path: '/title', value: 'Renamed' }])
+  assert.deepEqual(
+    panel.viewers().map((each) => each.id),
+    ['v2'],
+  )
+  // Later flushes reach the viewer that is left.
+  panel.model('ws-1').write('/title', 'Again')
+  await panel.settled()
+  assert.equal(updatesOf(after.got.at(-1)!)[0]!.value, 'Again')
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
@@ -380,7 +409,10 @@ test('a shared model is held to its limits, and the snapshot always fits one mes
     () => panel.model('ws-1').write('/blob', 'x'.repeat(SURFACE_PANEL_LIMITS.maxSharedSize)),
     /larger than a panel's data may be/u,
   )
-  assert.throws(() => panel.model('ws-1').replace({ view: {} } as never), /"view" of a panel's data is each viewer's own/u)
+  assert.throws(
+    () => panel.model('ws-1').replace({ view: {} } as never),
+    /"view" of a panel's data is each viewer's own/u,
+  )
   assert.throws(() => panel.model('ws-1').write('/when', new Date() as never), /not a plain object/u)
   // The largest model and view that the limits allow still fit one createSurface message.
   const shared = { blob: 'x'.repeat(SURFACE_PANEL_LIMITS.maxSharedSize - 64) }
