@@ -181,7 +181,7 @@ function common() {
     platform: 'node',
     format: 'cjs',
     // Electron's own Node is 24; the floor is what the repository supports.
-    target: 'node22.13',
+    target: 'node22.15',
     plugins: [shellOnlyGuard],
     logLevel: 'warning',
   }

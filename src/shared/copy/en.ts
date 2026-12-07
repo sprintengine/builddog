@@ -5434,6 +5434,9 @@ export const en = {
     // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.
     // src/server/studio-server.ts: why a server that shares the desktop's data directory runs no extensions.
     extensions: {
+      // src/server/extensions/workers/worker-manager.ts: why a worker is refused on a Node without the module hooks.
+      nodeTooOld: (version: string) =>
+        `Extensions need Node 22.15 or later, and this BuildDog server runs on Node ${version}. Start the server with a newer Node.`,
       sharedDataDir:
         'This server shares the desktop app’s data directory, so it runs no extensions: the ones kept there are the desktop’s, and they run in the desktop app.',
       noWindowToReport:
