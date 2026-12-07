@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import {
   createPanelOpenBudgets,
@@ -157,8 +157,17 @@ test('for a paired device, another app or a browser tab, nothing opens; an agent
     label: 'the device "build-box"',
   }
   const tab: ExtensionInvoker = { ...ownerInvoker(null, 'your browser'), noTerminals: true, connectionId: 'tab-1' }
-  assert.deepEqual(await runAsInvoker(device, () => host.openPanel({ args: 1 })), { revealed: false })
-  assert.deepEqual(await runAsInvoker(tab, () => host.openPanel({ args: 1 })), { revealed: false })
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  try {
+    assert.deepEqual(await runAsInvoker(device, () => host.openPanel({ args: 1 })), { revealed: false })
+    assert.deepEqual(await runAsInvoker(tab, () => host.openPanel({ args: 1 })), { revealed: false })
+    // The log says why nothing opened, naming who the call was held to.
+    const lines = warn.mock.calls.map((call) => String(call[0]))
+    assert.match(lines[0] ?? '', /local\.notes openPanel opened nothing: the device "build-box" is not the person/u)
+    assert.match(lines[1] ?? '', /your browser is a browser tab/u)
+  } finally {
+    warn.mockRestore()
+  }
   assert.equal(orders.length, 0)
   const agent: ExtensionInvoker = { ...ownerInvoker('manual', 'the agent'), fromToolCall: true }
   assert.deepEqual(await runAsInvoker(agent, () => host.openPanel({ args: { card: 'c-7' } })), { revealed: true })

@@ -61,7 +61,13 @@ import {
   extensionHostService,
   type ExtensionHostRequirement,
 } from '../../../packages/extension-sdk/src/services'
-import { boundToRegistrant, currentInvoker, runAsInvoker, type ExtensionInvoker } from './extension-invocation'
+import {
+  boundToRegistrant,
+  currentInvoker,
+  narrowerThanThePerson,
+  runAsInvoker,
+  type ExtensionInvoker,
+} from './extension-invocation'
 import {
   ExtensionHostRefusal,
   gateExtensionHostCall,
@@ -1543,7 +1549,15 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         // A paired device, another app or a browser tab does not open the person's panels,
         // nor hand them data: nothing happens. An agent on this machine may, on any preset,
         // since the extension's own tool built the argument.
-        if (!invoker.principal.owner || invoker.noTerminals === true) return { revealed: false }
+        if (!invoker.principal.owner || invoker.noTerminals === true) {
+          // This also happens to an agent's call when the worker is serving a paired device or a
+          // browser tab at the same time. The answer looks the same as a panel held behind, so the
+          // log says why nothing opened.
+          console.warn(
+            `[modules] ${moduleId} openPanel opened nothing: ${narrowerThanThePerson(invoker) ?? invoker.label}, and a panel runs as the person.`,
+          )
+          return { revealed: false }
+        }
         // An agent's tool call opens the panel in the agent's own workspace, and in no other.
         const bound = invoker.workspaceId
         if (bound && shape.request.workspaceId && shape.request.workspaceId !== bound)
