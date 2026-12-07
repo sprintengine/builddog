@@ -254,7 +254,10 @@
   window cannot see a press inside such a frame, so it admits one call there
   and then none for a second. A timer that fires within a few seconds of a
   press can still get one call a second through, and a call at any other
-  time is refused with `not_permitted`. The fake frame host
+  time is refused with `not_permitted`. The `chat-companion` template no
+  longer brings its new chat forward once the worker has started it, by
+  which time the press may be gone: the chat joins the list, the person
+  presses its row to open it, and a refusal is shown. The fake frame host
   spends a gesture for it too, so a test presses first or calls
   `grantGesture()`.
 - Breaking: `Dialog.onClose` is required, as `Drawer.onClose` is. A dialog
