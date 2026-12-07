@@ -52,16 +52,21 @@ export type ExtensionOpenPlan =
 /**
  * What a window offers `extension.open`, from what it holds: the workspace it
  * shows, when that is a workspace recorded on this machine, and the recorded
- * workspaces it holds. Another machine's chat, held by its address, is no
- * workspace here: a panel cannot open in it, since this window draws only this
- * machine's extensions.
+ * workspaces it holds that its rail lists. Another machine's chat, held by its
+ * address, is no workspace here: a panel cannot open in it, since this window
+ * draws only this machine's extensions. A workspace hidden from the rail (the
+ * one that hosts scheduled runs) is held only while the window shows it, so a
+ * panel never waits where the person cannot go.
  */
-export function extensionOpenScope(window: { activeId: string | null; recordIds: ReadonlySet<string> }): {
-  activeWorkspaceId: string | null
-  heldWorkspaceIds: ReadonlySet<string>
-} {
+export function extensionOpenScope(window: {
+  activeId: string | null
+  recordIds: ReadonlySet<string>
+  railIds: ReadonlySet<string>
+}): { activeWorkspaceId: string | null; heldWorkspaceIds: ReadonlySet<string> } {
   const activeWorkspaceId = window.activeId !== null && window.recordIds.has(window.activeId) ? window.activeId : null
-  return { activeWorkspaceId, heldWorkspaceIds: window.recordIds }
+  const held = new Set([...window.railIds].filter((id) => window.recordIds.has(id)))
+  if (activeWorkspaceId !== null) held.add(activeWorkspaceId)
+  return { activeWorkspaceId, heldWorkspaceIds: held }
 }
 
 export function planExtensionOpen(

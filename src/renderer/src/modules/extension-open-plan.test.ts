@@ -138,10 +138,25 @@ test('an ask naming a workspace this window does not hold is no_workspace', () =
 
 test('another machine’s chat that the window shows by its address is no workspace for an open', () => {
   const recordIds = new Set(['ws-1', 'ws-2'])
-  const far = extensionOpenScope({ activeId: 'far-layer', recordIds })
+  const far = extensionOpenScope({ activeId: 'far-layer', recordIds, railIds: recordIds })
   assert.equal(far.activeWorkspaceId, null)
   assert.equal(far.heldWorkspaceIds.has('far-layer'), false)
   const plan = planExtensionOpen({ moduleId: KEY }, context({ activeWorkspaceId: far.activeWorkspaceId }))
   assert.equal(plan.kind === 'refuse' && plan.outcome.code, 'no_workspace')
-  assert.equal(extensionOpenScope({ activeId: 'ws-2', recordIds }).activeWorkspaceId, 'ws-2')
+  assert.equal(extensionOpenScope({ activeId: 'ws-2', recordIds, railIds: recordIds }).activeWorkspaceId, 'ws-2')
+})
+
+test('a workspace hidden from the rail is held only while the window shows it', () => {
+  const recordIds = new Set(['ws-1', 'automations'])
+  const railIds = new Set(['ws-1'])
+  const elsewhere = extensionOpenScope({ activeId: 'ws-1', recordIds, railIds })
+  assert.deepEqual([...elsewhere.heldWorkspaceIds], ['ws-1'])
+  // The agent's own workspace is that hidden one: no window holds it, so nothing waits there.
+  const plan = planExtensionOpen(
+    { moduleId: KEY, workspaceId: 'automations', place: 'held' },
+    context({ activeWorkspaceId: elsewhere.activeWorkspaceId, holds: (id) => elsewhere.heldWorkspaceIds.has(id) }),
+  )
+  assert.equal(plan.kind === 'refuse' && plan.outcome.code, 'no_workspace')
+  const shown = extensionOpenScope({ activeId: 'automations', recordIds, railIds })
+  assert.equal(shown.heldWorkspaceIds.has('automations'), true)
 })

@@ -773,14 +773,16 @@ export default function WorkspaceManager() {
   useAgentEditorReveal(windowActiveWorkspaceId)
   // `extension.open` and an extension's `openPanel`: a panel or custom editor,
   // in the workspace the ask names when this window holds it, else in the one it shows.
-  // Only workspaces recorded here: another machine's chat held by address has no pane for this machine's panels.
+  // Only workspaces recorded here and listed on the rail: another machine's chat held by address has no pane
+  // for this machine's panels, and a workspace hidden from the rail is no place for one to wait.
   const extensionOpenWhere = useMemo(
     () =>
       extensionOpenScope({
         activeId: windowActiveWorkspaceId,
         recordIds: new Set(visibleWorkspaces.map((workspace) => workspace.id)),
+        railIds: new Set(railWorkspaces.map((workspace) => workspace.id)),
       }),
-    [windowActiveWorkspaceId, visibleWorkspaces],
+    [windowActiveWorkspaceId, visibleWorkspaces, railWorkspaces],
   )
   useExtensionOpenRequests(extensionOpenWhere.activeWorkspaceId, extensionOpenWhere.heldWorkspaceIds)
   // Whether the workspace pane column stands at the window's right edge. On
