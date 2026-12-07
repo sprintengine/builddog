@@ -19,7 +19,11 @@ import { extensionHookReference } from '../src/hooks.js'
 import { extensionEventReference } from '../src/events.js'
 import { catalogueJsonSchema, catalogueReference } from '../src/catalogue.js'
 import { componentsCatalogDocument } from '../src/components/surface-catalog.js'
-import { surfaceBuildersSource } from './surface-builders.codegen.js'
+import {
+  SURFACE_BUILDERS_EXPORT_MARKERS,
+  surfaceBuildersExportBlock,
+  surfaceBuildersSource,
+} from './surface-builders.codegen.js'
 import {
   EXTENSION_MANIFEST_SINCE,
   extensionManifestJsonSchema,
@@ -75,6 +79,20 @@ test('src/surfaces/components.ts holds the builders that the catalogue document 
   const expected = await format(surfaceBuildersSource(), { ...options, filepath: path })
   if (UPDATE) writeFileSync(path, expected)
   assert.ok(readFileSync(path, 'utf8') === expected, `src/surfaces/components.ts is out of date. ${HOW}`)
+})
+
+test('src/surfaces/index.ts lists every builder and type that components.ts exports', async () => {
+  const path = join(SDK, 'src/surfaces/index.ts')
+  const { open, close } = SURFACE_BUILDERS_EXPORT_MARKERS
+  const source = readFileSync(path, 'utf8')
+  const start = source.indexOf(open)
+  const end = source.indexOf(close)
+  assert.ok(start >= 0 && end > start, `src/surfaces/index.ts has lost its markers (${open}).`)
+  const replaced = `${source.slice(0, start + open.length)}\n${surfaceBuildersExportBlock()}\n${source.slice(end)}`
+  const options = (await resolveConfig(path)) ?? {}
+  const expected = await format(replaced, { ...options, filepath: path })
+  if (UPDATE) writeFileSync(path, expected)
+  assert.ok(readFileSync(path, 'utf8') === expected, `src/surfaces/index.ts is out of date. ${HOW}`)
 })
 
 test('guide/catalogue.md carries the reference the catalogue field tables produce', () => {

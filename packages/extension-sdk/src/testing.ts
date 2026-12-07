@@ -157,6 +157,18 @@ export type {
   PersistedSeed,
   StoredAtomValue,
 } from './testing-components.js'
+export type { PanelControls } from './testing-window.js'
+// A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
+export { openSurface } from './testing-surfaces.js'
+export type {
+  HeadlessSurfaceActionMessage,
+  HeadlessSurfaceReader,
+  HeadlessSurfaceReaderModule,
+  OpenSurfaceOptions,
+  OpenedSurface,
+  SurfacePanelUnderTest,
+  SurfaceRefusal,
+} from './testing-surfaces.js'
 
 // ── Shared pieces ────────────────────────────────────────────────────────────
 
@@ -427,6 +439,8 @@ export type FakeMainHost = {
      * subscribes through it. An id the worker did not register throws.
      */
     server(id: string): SurfacePanelServer
+    /** Resolves once every registered panel has sent what it changed and handled every action it was given. */
+    settled(): Promise<void>
   }
   /** Studio's side of the worker's hooks (`registerHooks`). */
   hooks: {
@@ -630,7 +644,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     )
   }
   const tools = new Map<string, McpToolRegistration>()
-  const surfacePanels = new Map<string, SurfacePanelServer>()
+  const surfacePanels = new Map<string, { server: SurfacePanelServer; settled?: () => Promise<void> }>()
   // Each point's handlers, in the order registered.
   const hookHandlers = new Map<ExtensionHookPoint, Array<(event: unknown) => unknown>>()
   // One registration each, as Studio keeps them: the same function twice is called twice.
@@ -721,12 +735,15 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     panels: {
       registered: () => [...surfacePanels.keys()],
       server(id) {
-        const server = surfacePanels.get(id)
-        if (!server)
+        const entry = surfacePanels.get(id)
+        if (!entry)
           throw new Error(
             `The worker registered no surface panel "${id}"${surfacePanels.size > 0 ? `; it registered ${[...surfacePanels.keys()].join(', ')}` : ''}.`,
           )
-        return server
+        return entry.server
+      },
+      async settled() {
+        for (const entry of surfacePanels.values()) await entry.settled?.()
       },
     },
     emitted: [],
@@ -960,7 +977,14 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
             `Panel "${panel.id}" is not declared in extension.json as a surface (contributes.panels, with "ui": "surface").`,
           )
       }
-      for (const panel of batch) surfacePanels.set(panel.id, panel.server)
+      for (const panel of batch) {
+        // A panel made with definePanel can say when it has sent everything; the headless viewer waits on it.
+        const settled = (panel as { settled?: unknown }).settled
+        surfacePanels.set(panel.id, {
+          server: panel.server,
+          ...(typeof settled === 'function' ? { settled: () => (settled as () => Promise<void>).call(panel) } : {}),
+        })
+      }
     },
     registerHooks(handlers) {
       use('registerHooks')

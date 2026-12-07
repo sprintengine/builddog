@@ -165,3 +165,30 @@ export function surfaceBuildersSource(): string {
     used.length > 0 ? `import type { ${used.join(', ')} } from '../components/types.js'` : '',
   )
 }
+
+/** The markers between which `src/surfaces/index.ts` lists what `components.ts` exports. */
+export const SURFACE_BUILDERS_EXPORT_MARKERS = {
+  open: '// generated:surface-builders-exports:start',
+  close: '// generated:surface-builders-exports:end',
+} as const
+
+/**
+ * The export list of `src/surfaces/index.ts` for `components.ts`, by name,
+ * since the packed SDK's check reads names and refuses `export *`.
+ */
+export function surfaceBuildersExportBlock(): string {
+  const document = componentsCatalogDocument() as {
+    components: Record<string, Schema>
+    $defs: Record<string, Schema>
+  }
+  const values = Object.keys(document.components)
+  const types = [
+    ...Object.keys(document.$defs).filter((name) => !['anyComponent', 'anyFunction', 'ChildList'].includes(name)),
+    ...values.map((name) => `${name}Props`),
+    'SurfaceFunctionArgs',
+  ]
+  const names = [...values.map((name) => name), ...types.map((name) => `type ${name}`)].sort((a, b) =>
+    a.replace(/^type /u, '').localeCompare(b.replace(/^type /u, '')),
+  )
+  return `export { ${names.join(', ')} } from './components.js'`
+}
