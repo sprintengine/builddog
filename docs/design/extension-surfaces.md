@@ -185,7 +185,7 @@ const reader = createSurfaceReader({
   timeZone: undefined, // the machine's own
   now: Date.now, // stamps each action
 })
-reader.receive(down) // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence }
+reader.receive(down) // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence, refused? }
 reader.apply(messages) // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
 reader.view() // the tree for ComponentsView, already checked by parseComponentTree
 reader.dispatch(callback, args, { edit, gesture }) // ComponentsView's dispatch, and the window's grant
@@ -487,6 +487,11 @@ How the reader keeps it (`reader.ts`):
   nothing. A snapshot starts the tracking again. `refused` is given back only
   by the envelope that answers its action for the first time, so a sentence is
   shown once.
+- An envelope whose messages are refused still answers the viewer's actions,
+  when its revision is not older: its edits up to `appliedEdit` are dropped,
+  and its `refused` is given back beside the error. Otherwise a refused move
+  would stay drawn and its sentence would be lost. Its revision is not taken,
+  since its messages were not.
 - In one envelope, a `createSurface` comes first and a `deleteSurface` last,
   there is at most one `createSurface` or `updateComponents`, and an update of
   the whole model gives it as an object. An envelope that breaks one of these

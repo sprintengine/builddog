@@ -631,3 +631,21 @@ test('a refusal is given back only by the envelope that answers its action first
   })
   assert.deepEqual(reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 1, refused: 'No.' }), { ok: true })
 })
+
+test('an envelope whose messages are refused still answers the action, so a refused move goes back with its sentence', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  const result = reader.receive({
+    surface: 'sprint',
+    revision: 2,
+    appliedEdit: 1,
+    refused: 'Only a lead moves cards.',
+    messages: [{ version: '0.9' }],
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.refused, 'Only a lead moves cards.')
+  assert.deepEqual(reader.pendingEdits, [])
+  assert.deepEqual(drawn(reader).todo!.cards, ['a', 'b'])
+  assert.equal(reader.revision, 1, 'the revision of messages that were not applied is not taken')
+})

@@ -87,8 +87,12 @@ export type SurfaceReaderOptions = {
 /** The tree to draw, checked by the catalogue's checker, with what the reader itself warns of. */
 export type SurfaceView = ComponentTreeResult
 
-/** What became of a message from the worker: applied, with the sentence of a refused edit, or refused itself. */
-export type SurfaceReceived = { ok: true; refused?: string } | { ok: false; error: string }
+/**
+ * What became of an envelope from the worker: applied, or refused itself, and
+ * either way the sentence of an action of this viewer's that the worker
+ * refused. An envelope whose messages are refused still answers the actions.
+ */
+export type SurfaceReceived = { ok: true; refused?: string } | { ok: false; error: string; refused?: string }
 
 export type SurfaceReader = {
   /** Applies one message with no envelope, or a list of them in order, stopping at the first that is refused. */
@@ -1196,6 +1200,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
               : `This message answers action ${applied}, and the worker has already answered actions up to ${floor}.`,
         }
       let written: readonly string[] = []
+      let failure: string | null = null
       if (list.length > 0) {
         noted.clear()
         let result: Transaction
@@ -1205,13 +1210,17 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           // Every message is the worker's, so nothing in one may throw into the window: a fault is a refusal.
           result = { ok: false, error: `The message could not be read: ${faultText(error)}` }
         }
-        if (!result.ok) {
-          changed()
-          return result
-        }
-        written = result.written
+        if (result.ok) written = result.written
+        else failure = result.error
       }
-      revision = envelope.revision as number
+      // A refused snapshot started nothing over, so its answer, which counts from a fresh start, is not taken.
+      if (failure !== null && creates) {
+        changed()
+        return { ok: false, error: failure }
+      }
+      // A refused envelope still answers this viewer's actions: otherwise a refused move would stay drawn, and
+      // its sentence would be lost. Its revision is not taken, since its messages were not.
+      if (failure === null) revision = envelope.revision as number
       // A refusal is shown once: only by the envelope that answers its action first.
       const first = applied > answered
       answered = applied
@@ -1221,9 +1230,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       if (written.length > 0 || pending.length !== before) redraw(written)
       changed()
       const refused = envelope.refused
-      return first && typeof refused === 'string' && refused.length > 0
-        ? { ok: true, refused: refused.slice(0, 1000) }
-        : { ok: true }
+      const sentence = first && typeof refused === 'string' && refused.length > 0 ? refused.slice(0, 1000) : null
+      const answer = sentence === null ? {} : { refused: sentence }
+      return failure === null ? { ok: true, ...answer } : { ok: false, error: failure, ...answer }
     },
     view() {
       cached ??= build()

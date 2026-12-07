@@ -222,7 +222,7 @@ export function createFakeWorker(options: FakeWorkerOptions): FakeWorker {
       const give = (envelope: SurfaceDown) => {
         const result = reader.receive(envelope)
         received.push(result)
-        if (result.ok && result.refused !== undefined) refusals.push(result.refused)
+        if (result.refused !== undefined) refusals.push(result.refused)
       }
       const viewer: FakeViewer = {
         reader,
