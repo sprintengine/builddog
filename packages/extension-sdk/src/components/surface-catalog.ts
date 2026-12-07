@@ -125,6 +125,12 @@ const dynamicString = { $ref: `${COMMON}DynamicString` }
 const dynamicNumber = { $ref: `${COMMON}DynamicNumber` }
 const dynamicBoolean = { $ref: `${COMMON}DynamicBoolean` }
 const dynamicValue = { $ref: `${COMMON}DynamicValue` }
+/** A value that may be bound or computed, whose own form is `schema`: a cap that a bound value is held to as well. */
+const dynamicCapped = (schema: JsonSchema): JsonSchema => ({
+  oneOf: [schema, { $ref: `${COMMON}DataBinding` }, { $ref: `${COMMON}FunctionCall` }],
+})
+/** The most values that `and` and `or` take. */
+const MAX_LOGIC_VALUES = 64
 const dataPath = {
   type: 'string',
   description: 'A JSON Pointer into the data model; without a leading `/` it is relative to the template item.',
@@ -190,13 +196,13 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
   },
   and: {
     description: 'True when every value is true.',
-    args: { values: { type: 'array', items: dynamicBoolean, minItems: 1 } },
+    args: { values: { type: 'array', items: dynamicBoolean, minItems: 1, maxItems: MAX_LOGIC_VALUES } },
     required: ['values'],
     returnType: 'boolean',
   },
   or: {
     description: 'True when any value is true.',
-    args: { values: { type: 'array', items: dynamicBoolean, minItems: 1 } },
+    args: { values: { type: 'array', items: dynamicBoolean, minItems: 1, maxItems: MAX_LOGIC_VALUES } },
     required: ['values'],
     returnType: 'boolean',
   },
@@ -227,8 +233,9 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
   formatDate: {
     description:
       "A moment (milliseconds since 1970 UTC, or an ISO 8601 text) in the viewer's time zone, by a pattern of " +
-      'the letters y, M, d, E, H, h, m, s and a, with literal text in single quotes.',
-    args: { value: dynamicValue, format: dynamicString },
+      'the letters y, M, d, E, H, h, m, s and a, with literal text in single quotes. A pattern is at most 64 ' +
+      'characters long and has at most 32 parts; a longer one formats nothing.',
+    args: { value: dynamicValue, format: dynamicCapped({ type: 'string', maxLength: 64 }) },
     required: ['value', 'format'],
     returnType: 'string',
   },

@@ -4979,7 +4979,8 @@
               "items": {
                 "$ref": "common_types.json#/$defs/DynamicBoolean"
               },
-              "minItems": 1
+              "minItems": 1,
+              "maxItems": 64
             }
           },
           "required": [
@@ -5011,7 +5012,8 @@
               "items": {
                 "$ref": "common_types.json#/$defs/DynamicBoolean"
               },
-              "minItems": 1
+              "minItems": 1,
+              "maxItems": 64
             }
           },
           "required": [
@@ -5156,7 +5158,7 @@
     },
     "formatDate": {
       "type": "object",
-      "description": "A moment (milliseconds since 1970 UTC, or an ISO 8601 text) in the viewer's time zone, by a pattern of the letters y, M, d, E, H, h, m, s and a, with literal text in single quotes.",
+      "description": "A moment (milliseconds since 1970 UTC, or an ISO 8601 text) in the viewer's time zone, by a pattern of the letters y, M, d, E, H, h, m, s and a, with literal text in single quotes. A pattern is at most 64 characters long and has at most 32 parts; a longer one formats nothing.",
       "returnType": "string",
       "allowedCallers": "rendererOnly",
       "properties": {
@@ -5170,7 +5172,18 @@
               "$ref": "common_types.json#/$defs/DynamicValue"
             },
             "format": {
-              "$ref": "common_types.json#/$defs/DynamicString"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
             }
           },
           "required": [

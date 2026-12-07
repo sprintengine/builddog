@@ -86,14 +86,39 @@ function numberFormat(locale: string, args: Args, extra: Intl.NumberFormatOption
 
 const DATE_TOKEN = /'(?:[^']|'')*'|y+|M+|d+|E+|H+|h+|m+|s+|a+|[\s\S]/gu
 
-function formatDate(value: unknown, pattern: string, host: FunctionHost): string {
+/** The longest date pattern, in code units, and the most tokens in one, given or bound. */
+export const DATE_PATTERN_LIMITS = { maxLength: 64, maxTokens: 32 } as const
+
+/** One formatter for each set of options: a pattern's tokens share them, and so does every item. */
+type DateFormatters = (options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat
+
+function dateFormatters(host: FunctionHost): DateFormatters {
+  const made = new Map<string, Intl.DateTimeFormat>()
+  return (options) => {
+    const key = JSON.stringify(options)
+    let formatter = made.get(key)
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat(host.locale, {
+        ...options,
+        ...(host.timeZone ? { timeZone: host.timeZone } : {}),
+      })
+      made.set(key, formatter)
+    }
+    return formatter
+  }
+}
+
+function formatDate(value: unknown, pattern: string, formatters: DateFormatters, scope: FunctionScope): string {
   const date = typeof value === 'number' || typeof value === 'string' ? new Date(value) : null
   if (!date || Number.isNaN(date.getTime())) return ''
+  if (pattern.length > DATE_PATTERN_LIMITS.maxLength) return ''
+  const tokens = pattern.match(DATE_TOKEN) ?? []
+  if (tokens.length > DATE_PATTERN_LIMITS.maxTokens || !scope.spend(tokens.length)) return ''
   const part = (options: Intl.DateTimeFormatOptions, type: Intl.DateTimeFormatPartTypes): string =>
-    new Intl.DateTimeFormat(host.locale, { ...options, ...(host.timeZone ? { timeZone: host.timeZone } : {}) })
+    formatters(options)
       .formatToParts(date)
       .find((each) => each.type === type)?.value ?? ''
-  return (pattern.match(DATE_TOKEN) ?? [])
+  return tokens
     .map((token) => {
       const letter = token[0]
       const width = token.length
@@ -131,6 +156,7 @@ function formatDate(value: unknown, pattern: string, host: FunctionHost): string
 
 /** The catalogue's functions, bound to one viewer's host. */
 export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<string, SurfaceFunction>> {
+  const formatters = dateFormatters(host)
   return {
     set: (args, scope) => scope.write(String(args.path), args.value),
     toggle: (args, scope) => {
@@ -178,7 +204,8 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
         return ''
       }
     },
-    formatDate: (args) => (typeof args.format === 'string' ? formatDate(args.value, args.format, host) : ''),
+    formatDate: (args, scope) =>
+      typeof args.format === 'string' ? formatDate(args.value, args.format, formatters, scope) : '',
     pluralize: (args) => {
       const value = asNumber(args.value)
       if (value === null) return String(args.other ?? '')

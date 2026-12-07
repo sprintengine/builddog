@@ -841,7 +841,13 @@ test('a view that needs more work than the budget is refused: a long call in eve
         id: 'row',
         component: 'Text',
         text: 'x',
-        visible: { '@call': 'and', args: { values: new Array(2000).fill({ '@path': 'id' }) } },
+        // `and` takes at most 64 values, so the long call nests: 64 of 64 bindings each.
+        visible: {
+          '@call': 'and',
+          args: {
+            values: new Array(64).fill({ '@call': 'and', args: { values: new Array(64).fill({ '@path': 'id' }) } }),
+          },
+        },
       },
     ),
   )
@@ -865,4 +871,68 @@ test('formatString puts in text and numbers, not whole structures, so ${/} in ev
   assert.ok(ms < 3000, `took ${Math.round(ms)} ms`)
   assert.ok(view.ok && view.tree !== null, JSON.stringify(view).slice(0, 300))
   assert.deepEqual(texts((view.tree as ComponentNode).children[0] as ComponentNode), [' i0'])
+})
+
+test('formatDate reuses its formatters, and a pattern longer than the cap formats nothing', () => {
+  const Original = Intl.DateTimeFormat
+  let made = 0
+  const counting = function (this: unknown, ...args: ConstructorParameters<typeof Intl.DateTimeFormat>) {
+    made += 1
+    return new Original(...args)
+  } as unknown as typeof Intl.DateTimeFormat
+  Object.assign(counting, Original)
+  Intl.DateTimeFormat = counting
+  try {
+    const reader = createSurfaceReader({ onAction: () => {}, locale: 'en-US', timeZone: 'UTC' })
+    const at = Date.UTC(2026, 11, 7, 15, 4)
+    assert.ok(
+      reader.apply([
+        create({
+          long: 'd'.repeat(65),
+          items: Array.from({ length: 50 }, (_, index) => ({ id: `i${index}`, at })),
+        }),
+        components(
+          { id: 'root', component: 'Stack', children: ['long', 'list'] },
+          {
+            id: 'long',
+            component: 'Text',
+            text: { '@call': 'formatDate', args: { value: at, format: { '@path': '/long' } } },
+          },
+          { id: 'list', component: 'Stack', children: { componentId: 'row', path: '/items', key: 'id' } },
+          {
+            id: 'row',
+            component: 'Text',
+            text: { '@call': 'formatDate', args: { value: { '@path': 'at' }, format: 'yyyy-MM-dd HH:mm d d d' } },
+          },
+        ),
+      ]).ok,
+    )
+    const drawn = tree(reader)
+    assert.deepEqual(texts(find(drawn, 'Text', 'long')!), [])
+    assert.deepEqual(texts(find(drawn, 'Text', 'i0')!), ['2026-12-07 15:04 7 7 7'])
+    assert.ok(made <= 6, `made ${made} formatters`)
+  } finally {
+    Intl.DateTimeFormat = Original
+  }
+})
+
+test('and and or take at most 64 values, and a date pattern at most 64 characters', () => {
+  const { reader } = open(create({}), components({ id: 'root', component: 'Text', text: 'Kept' }))
+  const long = reader.apply(
+    components({
+      id: 'root',
+      component: 'Text',
+      text: 'x',
+      visible: { '@call': 'or', args: { values: new Array(65).fill(true) } },
+    }),
+  )
+  assert.ok(!long.ok && /at most 64/u.test(long.error))
+  const pattern = reader.apply(
+    components({
+      id: 'root',
+      component: 'Text',
+      text: { '@call': 'formatDate', args: { value: 0, format: 'y'.repeat(65) } },
+    }),
+  )
+  assert.ok(!pattern.ok && /at most 64/u.test(pattern.error))
 })
