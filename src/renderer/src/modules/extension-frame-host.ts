@@ -26,6 +26,7 @@
 // says about itself.
 
 import { copy } from '../../../shared/copy'
+import type { ModuleFocusTabInput } from './workspace-tabs'
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/services'
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
@@ -51,7 +52,7 @@ export type ExtensionFrameClient = {
   toast(params: Record<string, unknown>): void
   chatDraft(params: Record<string, unknown>): Promise<unknown>
   openDoor(id: string): boolean
-  focusTab(input: { workspaceId: string; kind: 'chat' | 'file'; id: string }): boolean
+  focusTab(input: ModuleFocusTabInput): boolean
   /**
    * Follow one of Studio's events for the frame, once the Studio admitted it:
    * its Studio's stream, held there to the extension and this window's grant,
@@ -251,15 +252,30 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       return { ok: true }
     }
     if (method === 'tabs.focus') {
-      const { workspaceId, kind, id } = given
+      const { workspaceId, kind, id, line, column } = given
       if (typeof workspaceId !== 'string' || (kind !== 'chat' && kind !== 'file') || typeof id !== 'string')
         throw new Error('"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.')
+      const position = (value: unknown) =>
+        value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1)
+      if (!position(line) || !position(column)) throw new Error(copy.modules.extensionFrameHost.focusPositionNotWhole)
+      if (kind === 'chat' && (line !== undefined || column !== undefined))
+        throw new Error(copy.modules.extensionFrameHost.focusPositionForChat)
+      if (column !== undefined && line === undefined)
+        throw new Error(copy.modules.extensionFrameHost.focusColumnWithoutLine)
       // Bringing a chat forward closes an open door or Settings, so only a
       // surface the person is looking at may do it. A panel in a hidden tab,
       // a door that is not open, or a minimized window answers false
       // and moves nothing.
       if (options.shown?.() !== true) return { focused: false }
-      return { focused: options.client.focusTab({ workspaceId, kind, id }) }
+      return {
+        focused: options.client.focusTab({
+          workspaceId,
+          kind,
+          id,
+          ...(line === undefined ? {} : { line: line as number }),
+          ...(column === undefined ? {} : { column: column as number }),
+        }),
+      }
     }
     throw new Error(`"${method}" is not carried out in a window.`)
   }

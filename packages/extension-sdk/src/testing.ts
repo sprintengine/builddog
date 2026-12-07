@@ -1223,8 +1223,8 @@ export type FakeFrameHost = {
   drafts: Array<{ workspaceId: string; prompt: string; name?: string }>
   /** Doors opened, by id. */
   openedDoors: string[]
-  /** Chats and files brought to the front. */
-  focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string }>
+  /** Chats and files brought to the front, with the line and column that a file was opened at. */
+  focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string; line?: number; column?: number }>
   /** Log rows raised with `notify` (Settings ▸ Log). */
   notifications: ModuleNotifyInput[]
   /** Lines written to its log (`log.write`), in order. */
@@ -1678,7 +1678,21 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
     'tabs.focus': (p) => {
       if (p.kind !== 'chat' && p.kind !== 'file') throw frameError('invalid_params', '"kind" is chat or file.')
-      fake.focusedTabs.push({ workspaceId: String(p.workspaceId), kind: p.kind, id: String(p.id) })
+      const position = (value: unknown) =>
+        value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1)
+      if (!position(p.line) || !position(p.column))
+        throw frameError('invalid_params', '"tabs.focus" takes a line and a column as whole numbers from 1.')
+      if (p.kind === 'chat' && (p.line !== undefined || p.column !== undefined))
+        throw frameError('invalid_params', '"tabs.focus" takes a line and a column only for a file.')
+      if (p.column !== undefined && p.line === undefined)
+        throw frameError('invalid_params', '"tabs.focus" takes a column only beside a line.')
+      fake.focusedTabs.push({
+        workspaceId: String(p.workspaceId),
+        kind: p.kind,
+        id: String(p.id),
+        ...(p.line === undefined ? {} : { line: p.line as number }),
+        ...(p.column === undefined ? {} : { column: p.column as number }),
+      })
       return { focused: true }
     },
     'doors.open': (p) => {

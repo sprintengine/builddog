@@ -134,6 +134,7 @@ if (typeof window !== 'undefined') {
     import('../hooks/useAppTheme'),
     import('./workspace-opener'),
     import('../components/workspace/otherMachines/listedChatAgents'),
+    import('../utils/agentEditorReveal'),
   ])
     .then(
       ([
@@ -150,6 +151,7 @@ if (typeof window !== 'undefined') {
         appTheme,
         { createWorkspaceOpener },
         { listedAgentsOfChat },
+        { queueEditorLanding },
       ]) => {
         rendererHost.setModuleEnablementResolver((moduleId) =>
           selectModuleEnabled(useWorkspaceStore.getState().appSettings.modules, moduleId),
@@ -406,6 +408,15 @@ if (typeof window !== 'undefined') {
             revealAgentTab: (layerId, agentId, name, viewKey) =>
               modelRegistry.revealAgentTabOnMount(layerId, agentId, name, viewKey),
             selectFileTab: (layerId, absolutePath) => modelRegistry.focusFileTab(layerId, absolutePath),
+            // A surface's open of a file at a line lands as the person's own
+            // open of a search hit does: the caret goes there, and the
+            // keyboard follows it.
+            landFileAt: (layerId, absolutePath, at) =>
+              queueEditorLanding(layerId, absolutePath, {
+                range: { startLine: at.line, ...(at.column === undefined ? {} : { startColumn: at.column }) },
+                takeFocus: true,
+                highlight: false,
+              }),
           }),
         )
         // A module opens its own surfaces through the store actions its door

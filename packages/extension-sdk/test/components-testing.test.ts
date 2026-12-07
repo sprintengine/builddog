@@ -359,6 +359,35 @@ test('a press grants one gesture: openExternal works after it, not before', asyn
   await view.unmount()
 })
 
+test('a press opens a file at a line and a column, which the kit refuses unless they are whole numbers from 1', async () => {
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Link', {
+          onPress: () =>
+            void host.call('tabs.focus', {
+              workspaceId: 'ws-app',
+              kind: 'file',
+              id: 'src/app.ts',
+              line: 42,
+              column: 7,
+            }),
+          children: 'src/app.ts:42',
+        }),
+      ],
+    })
+  const view = await mountPanel(Panel, { manifest })
+  await view.press({ text: 'src/app.ts:42' })
+  assert.deepEqual(view.studio.focusedTabs, [
+    { workspaceId: 'ws-app', kind: 'file', id: 'src/app.ts', line: 42, column: 7 },
+  ])
+  await assert.rejects(
+    host.call('tabs.focus', { workspaceId: 'ws-app', kind: 'file', id: 'src/app.ts', line: 0 }) as Promise<unknown>,
+    /whole numbers from 1/,
+  )
+  await view.unmount()
+})
+
 test('a scenario: stubbed results, storage and events, summarized', async () => {
   const scenarios = defineCheck({
     empty: {},

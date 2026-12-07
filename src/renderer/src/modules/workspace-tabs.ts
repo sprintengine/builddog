@@ -25,7 +25,14 @@ export type ModuleFocusTabInput = {
    * started, or one of the person's own), or a workspace-relative file path.
    */
   id: string
+  /** For a file: the 1-based line that its editor scrolls to and puts the caret on. */
+  line?: number
+  /** For a file, beside `line`: the 1-based column on that line. */
+  column?: number
 }
+
+/** Where in a file its editor lands: 1-based, as the editor counts. */
+export type FileTabPosition = { line: number; column?: number }
 
 /** A chat that this window holds, as `tabs.focus` reaches it. */
 export type HeldChat = {
@@ -49,9 +56,10 @@ export type WorkspaceTabPorts = {
   revealAgentTab: (chat: HeldChat, agentId: string, name: string) => boolean
   /**
    * Focus the file's tab in the chat's layout, and only then bring the chat to
-   * the front. False, with nothing switched, when no tab shows the file.
+   * the front, with its editor at `at` when one is given. False, with nothing
+   * switched, when no tab shows the file.
    */
-  focusFileTab: (chat: HeldChat, absolutePath: string) => boolean
+  focusFileTab: (chat: HeldChat, absolutePath: string, at?: FileTabPosition) => boolean
 }
 
 export type ModuleTabFocuser = (input: ModuleFocusTabInput) => boolean
@@ -74,7 +82,11 @@ export function createModuleTabFocuser(ports: WorkspaceTabPorts): ModuleTabFocus
     }
     const root = chat.workingRoot
     const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
-    return ports.focusFileTab(chat, `${root.replace(/[\\/]+$/, '')}${separator}${input.id}`)
+    const at =
+      input.line === undefined
+        ? undefined
+        : { line: input.line, ...(input.column === undefined ? {} : { column: input.column }) }
+    return ports.focusFileTab(chat, `${root.replace(/[\\/]+$/, '')}${separator}${input.id}`, at)
   }
 }
 
@@ -153,6 +165,11 @@ export type WindowTabFocusDeps = {
   revealAgentTab: (layerId: string, agentId: string, name: string, viewKey: string) => void
   /** Select the tab that shows a file in a layer whose layout is mounted; false when there is none. */
   selectFileTab: (layerId: string, absolutePath: string) => boolean
+  /**
+   * Put a file's editor at a line once it shows the file, as the editor's
+   * reveal does: at once when it is mounted, or when the selected tab mounts.
+   */
+  landFileAt: (layerId: string, absolutePath: string, at: FileTabPosition) => void
 }
 
 /**
@@ -169,8 +186,10 @@ export function createWindowTabFocuser(deps: WindowTabFocusDeps): ModuleTabFocus
       deps.revealAgentTab(chat.layerId, agentId, name, chat.viewKey)
       return true
     },
-    focusFileTab: (chat, absolutePath) => {
+    focusFileTab: (chat, absolutePath, at) => {
       if (!deps.selectFileTab(chat.layerId, absolutePath)) return false
+      // After the tab is known to be there, so a refused focus queues nothing.
+      if (at) deps.landFileAt(chat.layerId, absolutePath, at)
       deps.bringForward(chat.layerId)
       return true
     },

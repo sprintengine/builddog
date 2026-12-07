@@ -461,8 +461,9 @@ const opened = await studio.host.call('chat.draft', {
 `chat.draft` opens a chat in the window that drew the surface, with the prompt
 in its composer as a **draft** the person reads and sends. Declare
 `chat:draft`. A chat the extension drives itself is the worker's (above).
-`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id }`) brings a chat or a
-file to the front.
+`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column? }`)
+brings a chat or a file to the front, and a file's editor to a 1-based line
+and column.
 
 A runtime's `id` (`claude-code`, `codex`, `cursor`, `opencode`, `grok`) is the
 one id every API takes for it: a conversation's and a scheduled agent's

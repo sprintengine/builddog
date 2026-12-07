@@ -105,6 +105,8 @@ function harness(options: { fileTabs?: string[] } = {}) {
       if (there) moves.push(`select ${layerId} ${absolutePath}`)
       return there
     },
+    landFileAt: (layerId, absolutePath, at) =>
+      void moves.push(`land ${layerId} ${absolutePath} ${at.line}:${at.column ?? '-'}`),
   })
   return { focus, moves }
 }
@@ -177,4 +179,20 @@ test('a file comes forward only when its tab is there, and its tab is selected b
   assert.deepEqual(moves, [], 'an unknown tab changes no workspace')
   assert.equal(focus({ workspaceId: 'c-1', kind: 'file', id: 'notes/plan.md' }), true)
   assert.deepEqual(moves, ['select c-1 /repo/c-1/notes/plan.md', 'forward c-1'])
+})
+
+test('a file opened at a line lands there once its tab is selected, and a missing tab lands nowhere', () => {
+  const { focus, moves } = harness({ fileTabs: ['/repo/c-1/src/app.ts'] })
+  assert.equal(focus({ workspaceId: 'c-1', kind: 'file', id: 'src/gone.ts', line: 9 }), false)
+  assert.deepEqual(moves, [], 'no landing waits for a file that has no tab')
+  assert.equal(focus({ workspaceId: 'c-1', kind: 'file', id: 'src/app.ts', line: 42, column: 7 }), true)
+  assert.equal(focus({ workspaceId: 'c-1', kind: 'file', id: 'src/app.ts', line: 3 }), true)
+  assert.deepEqual(moves, [
+    'select c-1 /repo/c-1/src/app.ts',
+    'land c-1 /repo/c-1/src/app.ts 42:7',
+    'forward c-1',
+    'select c-1 /repo/c-1/src/app.ts',
+    'land c-1 /repo/c-1/src/app.ts 3:-',
+    'forward c-1',
+  ])
 })

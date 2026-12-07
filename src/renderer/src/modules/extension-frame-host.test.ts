@@ -187,6 +187,37 @@ test('only a surface that the person can see brings a chat or a file to the fron
   assert.deepEqual(unknown.posted.at(-1), { se: 1, kind: 'res', id: 1, result: { focused: false } })
 })
 
+test('a file is brought to the front at a line and a column, which are whole numbers from 1', async () => {
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  const seen = harness(answers, undefined, () => true)
+  const focus = (id: number, params: Record<string, unknown>) =>
+    seen.send({ se: 1, kind: 'req', id, method: 'tabs.focus', params: { workspaceId: 'ws-1', ...params } })
+
+  focus(1, { kind: 'file', id: 'src/app.ts', line: 42, column: 7 })
+  focus(2, { kind: 'file', id: 'src/app.ts', line: 3 })
+  await seen.settle()
+  assert.deepEqual(seen.focusedTabs, [
+    { workspaceId: 'ws-1', kind: 'file', id: 'src/app.ts', line: 42, column: 7 },
+    { workspaceId: 'ws-1', kind: 'file', id: 'src/app.ts', line: 3 },
+  ])
+
+  const refused = [
+    { kind: 'file', id: 'src/app.ts', line: 0 },
+    { kind: 'file', id: 'src/app.ts', line: 2.5 },
+    { kind: 'file', id: 'src/app.ts', line: '4' },
+    { kind: 'file', id: 'src/app.ts', line: 4, column: -1 },
+    { kind: 'file', id: 'src/app.ts', column: 4 },
+    { kind: 'chat', id: 'agent-1', line: 4 },
+  ]
+  refused.forEach((params, index) => focus(10 + index, params))
+  await seen.settle()
+  assert.equal(seen.focusedTabs.length, 2, 'a refused position moves nothing')
+  for (const index of refused.keys()) {
+    const answer = seen.posted.find((message) => message.id === 10 + index) as { error?: { code: string } }
+    assert.equal(answer.error?.code, 'invalid_params')
+  }
+})
+
 test('a surface is seen only when its window is on screen and its box is drawn, in a layer that is not hidden or inert', () => {
   const element = (overrides: Partial<ShownElement> & { hiddenAbove?: boolean; size?: number } = {}) => {
     const { hiddenAbove = false, size = 100, ...rest } = overrides

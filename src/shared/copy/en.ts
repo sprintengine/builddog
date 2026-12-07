@@ -882,6 +882,9 @@ export const en = {
       messageTooLarge: 'A message from a frame is at most 64 KiB.',
       tooManyMessages: 'This frame sent too many messages; try again shortly.',
       onlyCustomEditor: 'Only a custom editor has a document.',
+      focusPositionNotWhole: '"tabs.focus" takes a line and a column as whole numbers from 1.',
+      focusPositionForChat: '"tabs.focus" takes a line and a column only for a file.',
+      focusColumnWithoutLine: '"tabs.focus" takes a column only beside a line.',
     },
     // src/renderer/src/modules/extension-editor-session.ts
     extensionEditorSession: {

@@ -52,6 +52,15 @@ person's own window moving, and the extension learns nothing about the chat
 from it, so it is not limited to the extension's own chats. There is no
 separate `chat.open`.
 
+A file comes forward the same way, with `kind: 'file'` and its path in the
+workspace as `id`, when the window already has a tab that shows it; the call
+does not open a new one. Give `line`, and optionally `column`, both counted
+from 1, and its editor puts the caret there and takes the keyboard, as the
+person's own open of a search result does:
+`studio.host.call('tabs.focus', { workspaceId, kind: 'file', id: 'src/app.ts', line: 42 })`.
+A line or a column that is not a whole number from 1, a column without a line,
+or either one for a chat is refused with `invalid_params`.
+
 ## Runtime ids
 
 One id space names an agent runtime everywhere a extension picks one: the id

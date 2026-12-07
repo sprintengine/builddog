@@ -238,6 +238,12 @@
   kit's fake checks it against `DEFAULT_FAKE_EFFORT_LEVELS` for Claude Code
   and Codex, and `services.conversations.setEffortLevels(cli, levels)`
   changes a CLI's levels.
+- `tabs.focus` takes `line` and `column` for `kind: 'file'`, both counted from
+  1, and the file's editor puts the caret there, so a finding opens at its
+  line rather than at the top of its file. Each is refused with
+  `invalid_params` unless it is a whole number from 1, and so is a column
+  without a line, or either one for a chat. The fake frame host checks them
+  the same way and records them in `focusedTabs`.
 
 ### The extension catalogue
 
