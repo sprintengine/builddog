@@ -283,6 +283,27 @@ test('every action is answered: applied with the change it made, or refused with
   assert.equal(panel.model('ws-1').read('/tasks/0/title'), 'Uno')
 })
 
+test("a viewer that subscribes again starts its count of actions again, as the reader's snapshot does", async () => {
+  const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => undefined } })
+  const first = viewer('v1')
+  await panel.server.subscribe(first.info)
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 2 }))
+  await panel.settled()
+  assert.equal(first.got.at(-1)!.appliedEdit, 2)
+  panel.server.unsubscribe('v1')
+  const again = viewer('v1')
+  await panel.server.subscribe(again.info)
+  assert.deepEqual(
+    again.got.map((down) => down.appliedEdit),
+    [0, 0],
+  )
+  // Its first action is numbered one again, and it is handled.
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 1 }))
+  await panel.settled()
+  assert.equal(again.got.at(-1)!.appliedEdit, 1)
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
