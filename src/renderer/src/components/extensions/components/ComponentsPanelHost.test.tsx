@@ -120,6 +120,46 @@ test('the element that holds the overlay layer clips it and isolates it, so an o
   host.remove()
 })
 
+test('a first tree that already holds an open dialog draws it in the panel and takes no focus from elsewhere', async () => {
+  const drawn = session()
+  drawn.receive(M.ready, { document: 'one' })
+  drawn.receive(M.render, {
+    document: 'one',
+    revision: 1,
+    tree: {
+      type: 'Dialog',
+      key: '#0',
+      props: { title: 'Delete this task?', open: true, onClose: { $callback: 'close' }, $edit: 0 },
+      children: [{ type: 'Text', key: '#0', props: {}, children: ['The branch is deleted too.'] }],
+    },
+  })
+  const elsewhere = document.createElement('button')
+  document.body.append(elsewhere)
+  elsewhere.focus()
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(
+      <ComponentsPanelHost
+        session={drawn}
+        extensionName="Todos"
+        openLink={() => undefined}
+        readImage={async () => null}
+        locale="en"
+      />,
+    )
+  })
+  await act(async () => new Promise((done) => requestAnimationFrame(() => done(undefined))))
+  const dialog = document.querySelector('[role="dialog"]')
+  assert.ok(dialog?.closest('[data-components-overlay]'), 'the dialog is drawn in the panel’s overlay layer')
+  assert.equal(document.querySelector('[aria-modal]'), null)
+  assert.equal(document.activeElement, elsewhere)
+  await act(async () => root.unmount())
+  host.remove()
+  elsewhere.remove()
+})
+
 test('an error before the first tree is shown at once, not a wait', async () => {
   const drawn = session(false)
   drawn.receive(M.ready, { document: 'one' })

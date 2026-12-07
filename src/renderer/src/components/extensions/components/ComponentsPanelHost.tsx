@@ -115,19 +115,25 @@ export function ComponentsPanelHost({
         // The panel's content under its overlays: inert while one is open (containedOverlay.ts).
         data-overlay-covered=""
       >
-        <ComponentsView
-          tree={state.tree}
-          revision={state.revision}
-          dispatch={session.dispatch}
-          grantGesture={session.grantGesture}
-          openLink={openLink}
-          readImage={readImage}
-          inert={inert}
-          locale={locale}
-          run={state.run}
-          agentRuntimes={agentRuntimes}
-          overlayRoot={overlayRoot}
-        />
+        {/* Drawn once the overlay layer is known, in the same commit, so a first
+            tree that already holds an open Dialog or Drawer is drawn in the layer
+            from the start. With no layer it would be drawn over the whole window
+            and decide to take focus from wherever focus is. */}
+        {overlayRoot ? (
+          <ComponentsView
+            tree={state.tree}
+            revision={state.revision}
+            dispatch={session.dispatch}
+            grantGesture={session.grantGesture}
+            openLink={openLink}
+            readImage={readImage}
+            inert={inert}
+            locale={locale}
+            run={state.run}
+            agentRuntimes={agentRuntimes}
+            overlayRoot={overlayRoot}
+          />
+        ) : null}
       </div>
       <div ref={setOverlayRoot} data-components-overlay="" className="contents" />
       {reloadedShown ? (
