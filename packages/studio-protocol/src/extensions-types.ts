@@ -85,8 +85,14 @@ export type ExtensionTopBarItemContributionView = {
   door?: string
 }
 export type ExtensionSurfaceContributionView = { id: string; title: string; icon?: string; entry: string }
-/** A panel: drawn by its own page in a frame (`html`, the default), or by Studio from the tree it renders (`components`). */
-export type ExtensionPanelContributionView = ExtensionSurfaceContributionView & { ui?: 'html' | 'components' }
+/**
+ * A panel: drawn by its own page in a frame (`html`, the default), by Studio
+ * from the tree it renders (`components`), or by Studio from the layout and
+ * data that the extension's worker sends (`surface`), which has no entry.
+ */
+export type ExtensionPanelContributionView =
+  | (ExtensionSurfaceContributionView & { ui?: 'html' | 'components' })
+  | (Omit<ExtensionSurfaceContributionView, 'entry'> & { ui: 'surface'; entry?: undefined })
 export type ExtensionMcpToolContributionView = { name: string; description: string; access: 'read' | 'operate' }
 export type ExtensionSyntaxContributionView = {
   id: string

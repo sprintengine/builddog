@@ -889,6 +889,11 @@ export const en = {
       openPanelOtherWorkspace: (moduleId: unknown) =>
         `Extension "${moduleId}" named a workspace other than the one its caller is bound to. Leave out "workspaceId" and the panel opens in the caller's own workspace.`,
     },
+    // src/main/modules/extension-surface-entries.ts
+    extensionSurfaceEntries: {
+      drawnByWorker: (point: unknown, id: unknown, key: unknown) =>
+        `The ${point} "${id}" of "${key}" is drawn by its worker, not in a frame.`,
+    },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
       openingNeedsAPress: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',

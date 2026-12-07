@@ -14,6 +14,7 @@ import type {
   StudioExtensionSurfacePoint,
   ThirdPartyRendererEntryView,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 import { EXTENSION_SURFACE_POINTS } from '../../shared/modules/third-party-manifest'
 import { resolveContainedEntry, sanitizeEntryMessage } from './entry-containment'
 import { isExtensionRunnable } from './module-signature'
@@ -43,7 +44,9 @@ type RendererEntriesResolution =
 function declaredEntries(installed: InstalledModule): string[] {
   const entries = new Set<string>()
   for (const point of EXTENSION_SURFACE_POINTS) {
-    for (const surface of installed.extension.contributes[point]) entries.add(surface.entry)
+    for (const surface of installed.extension.contributes[point])
+      // A surface panel has no entry: its worker draws it.
+      if (surface.entry !== undefined) entries.add(surface.entry)
   }
   return [...entries].sort()
 }
@@ -150,6 +153,8 @@ export async function readSurfaceModules(
 ): Promise<SurfaceModulesAnswer> {
   const contribution = installed.extension.contributes[point].find((surface) => surface.id === id)
   if (!contribution) return { ok: false, message: `Extension "${installed.key}" has no ${point} "${id}".` }
+  if (contribution.entry === undefined)
+    return { ok: false, message: copy.modules.extensionSurfaceEntries.drawnByWorker(point, id, installed.key) }
   const resolution = resolveRendererEntries(installed)
   if (!resolution.servable)
     return { ok: false, message: resolution.view.message ?? `Extension "${installed.key}" draws nothing now.` }

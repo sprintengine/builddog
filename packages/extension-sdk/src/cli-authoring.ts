@@ -58,9 +58,10 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
   const files: Array<{ path: string; file: string }> = []
   if (manifest.main) files.push({ path: 'main', file: manifest.main })
   for (const point of EXTENSION_SURFACE_POINTS)
-    manifest.contributes[point].forEach((surface, index) =>
-      files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry }),
-    )
+    manifest.contributes[point].forEach((surface, index) => {
+      // A surface panel has no entry: its worker draws it.
+      if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
+    })
   manifest.contributes.syntaxes.forEach((syntax, index) => {
     files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
     if (syntax.configuration)
@@ -113,6 +114,8 @@ export function checkSurfaces(root: string, manifest: ExtensionManifest): Surfac
   const checks: SurfaceCheck[] = []
   for (const point of EXTENSION_SURFACE_POINTS) {
     for (const surface of manifest.contributes[point]) {
+      // A surface panel has no module to build: `check` runs its worker's layout instead.
+      if (surface.entry === undefined) continue
       const components = point === 'panels' && (surface as { ui?: string }).ui === 'components'
       const graph = buildSurfaceModules(surface.entry, read, components ? { jsx: 'components' } : {})
       const base = { point, id: surface.id, entry: surface.entry, ...(components ? { ui: 'components' as const } : {}) }

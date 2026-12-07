@@ -266,6 +266,9 @@ function registerContributions(
     : { ...contributes, panels: [], doors: [], settingsSections: [], customEditors: [] }
   for (const point of EXTENSION_SURFACE_POINTS) {
     for (const contribution of surfaces[point]) {
+      // A surface panel is drawn from what its worker sends, not in a frame;
+      // its tab is not drawn here.
+      if (contribution.entry === undefined) continue
       registerExtensionSurface({
         key,
         point,
