@@ -1038,3 +1038,48 @@ test('a template reads its key path once, and charges each item by the path’s 
   const view = reader.view()
   assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error))
 })
+
+test('the number and plural formats reuse their formatters', () => {
+  const OriginalNumber = Intl.NumberFormat
+  const OriginalPlural = Intl.PluralRules
+  let made = 0
+  const counting = <T extends new (...args: never[]) => object>(Original: T): T => {
+    const wrapped = function (...args: ConstructorParameters<T>) {
+      made += 1
+      return new Original(...args)
+    } as unknown as T
+    Object.assign(wrapped, Original)
+    return wrapped
+  }
+  Intl.NumberFormat = counting(OriginalNumber)
+  ;(Intl as { PluralRules: typeof Intl.PluralRules }).PluralRules = counting(OriginalPlural)
+  try {
+    const reader = createSurfaceReader({ onAction: () => {}, locale: 'en-US' })
+    assert.ok(
+      reader.apply([
+        create({ items: Array.from({ length: 50 }, (_, index) => ({ id: `i${index}`, n: index })) }),
+        components(
+          { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: 'id' } },
+          { id: 'row', component: 'Row', children: ['number', 'money', 'plural'] },
+          { id: 'number', component: 'Text', text: { '@call': 'formatNumber', args: { value: { '@path': 'n' } } } },
+          {
+            id: 'money',
+            component: 'Text',
+            text: { '@call': 'formatCurrency', args: { value: { '@path': 'n' }, currency: 'EUR' } },
+          },
+          {
+            id: 'plural',
+            component: 'Text',
+            text: { '@call': 'pluralize', args: { value: { '@path': 'n' }, one: 'one', other: 'many' } },
+          },
+        ),
+      ]).ok,
+    )
+    const drawn = tree(reader)
+    assert.deepEqual(texts(drawn.children[1] as ComponentNode), ['1', '€1.00', 'one'])
+    assert.ok(made <= 3, `made ${made} formatters`)
+  } finally {
+    Intl.NumberFormat = OriginalNumber
+    ;(Intl as { PluralRules: typeof Intl.PluralRules }).PluralRules = OriginalPlural
+  }
+})

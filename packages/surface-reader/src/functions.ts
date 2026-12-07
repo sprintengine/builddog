@@ -78,10 +78,33 @@ function formatString(text: string, scope: FunctionScope): string {
   })
 }
 
-function numberFormat(locale: string, args: Args, extra: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
+/** The most formatters of one kind that a reader keeps; past it, the cache starts again. */
+const MAX_FORMATTERS = 64
+
+/**
+ * One formatter for each set of options, made once and reused: building an
+ * `Intl` object costs far more than using one. The cache is bounded, because
+ * a surface can bind the options (a currency, a number of decimals).
+ */
+function cachedBy<O, T>(make: (options: O) => T): (options: O) => T {
+  const made = new Map<string, T>()
+  return (options) => {
+    const key = JSON.stringify(options)
+    let formatter = made.get(key)
+    if (formatter === undefined) {
+      formatter = make(options)
+      if (made.size >= MAX_FORMATTERS) made.clear()
+      made.set(key, formatter)
+    }
+    return formatter
+  }
+}
+
+/** The number format options that a call's `decimals` and `grouping` ask for. */
+function numberOptions(args: Args, extra: Intl.NumberFormatOptions = {}): Intl.NumberFormatOptions {
   const decimals = asNumber(args.decimals)
   const digits = decimals === null ? {} : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
-  return new Intl.NumberFormat(locale, { ...extra, ...digits, useGrouping: args.grouping !== false })
+  return { ...extra, ...digits, useGrouping: args.grouping !== false }
 }
 
 const DATE_TOKEN = /'(?:[^']|'')*'|y+|M+|d+|E+|H+|h+|m+|s+|a+|[\s\S]/gu
@@ -93,19 +116,10 @@ const DATE_PATTERN_LIMITS = { maxLength: 64, maxTokens: 32 } as const
 type DateFormatters = (options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat
 
 function dateFormatters(host: FunctionHost): DateFormatters {
-  const made = new Map<string, Intl.DateTimeFormat>()
-  return (options) => {
-    const key = JSON.stringify(options)
-    let formatter = made.get(key)
-    if (!formatter) {
-      formatter = new Intl.DateTimeFormat(host.locale, {
-        ...options,
-        ...(host.timeZone ? { timeZone: host.timeZone } : {}),
-      })
-      made.set(key, formatter)
-    }
-    return formatter
-  }
+  return cachedBy(
+    (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(host.locale, { ...options, ...(host.timeZone ? { timeZone: host.timeZone } : {}) }),
+  )
 }
 
 function formatDate(value: unknown, pattern: string, formatters: DateFormatters, scope: FunctionScope): string {
@@ -171,6 +185,8 @@ function compiledPatterns(): (pattern: string) => { expression: RegExp; bounds: 
 
 export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<string, SurfaceFunction>> {
   const formatters = dateFormatters(host)
+  const numberFormat = cachedBy((options: Intl.NumberFormatOptions) => new Intl.NumberFormat(host.locale, options))
+  let pluralRules: Intl.PluralRules | null = null
   const patterns = compiledPatterns()
   return {
     set: (args, scope) => scope.write(String(args.path), args.value),
@@ -206,13 +222,13 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
     formatString: (args, scope) => (typeof args.value === 'string' ? formatString(args.value, scope) : ''),
     formatNumber: (args) => {
       const value = asNumber(args.value)
-      return value === null ? '' : numberFormat(host.locale, args).format(value)
+      return value === null ? '' : numberFormat(numberOptions(args)).format(value)
     },
     formatCurrency: (args) => {
       const value = asNumber(args.value)
       if (value === null || typeof args.currency !== 'string') return ''
       try {
-        return numberFormat(host.locale, args, { style: 'currency', currency: args.currency }).format(value)
+        return numberFormat(numberOptions(args, { style: 'currency', currency: args.currency })).format(value)
       } catch {
         return ''
       }
@@ -223,7 +239,8 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
       const value = asNumber(args.value)
       if (value === null) return String(args.other ?? '')
       if (value === 0 && typeof args.zero === 'string') return args.zero
-      const category = new Intl.PluralRules(host.locale).select(value)
+      pluralRules ??= new Intl.PluralRules(host.locale)
+      const category = pluralRules.select(value)
       const text = args[category]
       return typeof text === 'string' ? text : String(args.other ?? '')
     },
