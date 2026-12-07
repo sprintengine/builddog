@@ -13,7 +13,7 @@
 
 import { COMPONENT_CATALOG_ID } from '../../extension-sdk/src/components/surface-catalog.js'
 import type { ComponentIconName } from '../../extension-sdk/src/components/catalog.js'
-import { POSITION_KEY } from './messages.js'
+import { POSITION_KEY, POSITIONAL } from './messages.js'
 
 /** The basic catalogue's id in A2UI 1.0. */
 export const BASIC_CATALOG_ID = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json'
@@ -178,7 +178,7 @@ export function translateBasicComponent(component: Component, known: ReadonlyMap
     if (component[from] !== undefined) out[to] = component[from]
   // The basic catalogue's templates name no key, so their items are keyed by position.
   if (isPlainObject(out.children) && out.children.key === undefined)
-    out.children = { ...out.children, key: POSITION_KEY }
+    out.children = { ...out.children, key: POSITION_KEY, [POSITIONAL]: true }
   for (const [prop, table] of Object.entries(rule.values ?? {})) {
     const value = component[prop]
     if (typeof value === 'string' && Object.hasOwn(table, value)) Object.assign(out, table[value])

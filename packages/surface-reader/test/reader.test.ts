@@ -971,3 +971,11 @@ test('a regex check takes only patterns whose matching cannot run away, and caps
   assert.ok(reader.apply(data('/v', 'a'.repeat(2001))).ok)
   assert.equal(find(tree(reader), 'Input')!.props.invalid, true, 'a text longer than 2,000 characters fails the check')
 })
+
+test('only the basic catalogue’s translator may key a template by position', () => {
+  const { reader } = open(create({ tasks: [] }))
+  const result = reader.apply(
+    components({ id: 'root', component: 'Stack', children: { componentId: 'row', path: '/tasks', key: '@index' } }),
+  )
+  assert.ok(!result.ok && /keys its items by position/u.test(result.error))
+})
