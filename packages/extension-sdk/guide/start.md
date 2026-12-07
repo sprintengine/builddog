@@ -195,7 +195,13 @@ watch hears), `github.respond(...)` / `respondGraphql(...)` /
 `conversations.restore(...)` (a saved chat appearing after launch),
 `companions.requestApproval(...)` (an agent asking for a tool mid-run),
 `scheduledAgents.fire(id)` (a run, with its chat and `onRun`),
-`main.setChatRuntimes(...)`. On a surface's side: `frame.toasts`,
+`main.setChatRuntimes(...)`, `pullRequests.set(...)` and
+`usageLimits.limit(...)`. The fakes keep BuildDog's limits too: the pull
+request fake answers `limit_reached` past thirty reads of GitHub in ten minutes
+of the fake clock, or five waiting at once, and reuses a reading for a minute,
+so a worker that polls is refused in its tests as it would be in BuildDog
+(`FAKE_PULL_REQUEST_LIMITS`, and `pullRequests.asked` lists each read). On a
+surface's side: `frame.toasts`,
 `frame.drafts`, `frame.openedDoors`, `frame.focusedTabs`, `frame.readied`
 (the surfaces that called `ready()`), `frame.logs` (its `log.write` lines),
 `frame.settings()`, `frame.file(...)`, `frame.emit(topic, payload)` (a worker

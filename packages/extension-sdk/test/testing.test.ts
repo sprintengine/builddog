@@ -675,7 +675,7 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
 
   test('pull requests answer what the world holds, behind pull-requests:read, and a watch hears them move', async () => {
     const url = 'https://github.com/acme/app/pull/42'
-    const at = Date.parse('2026-12-01T10:00:00Z')
+    let at = Date.parse('2026-12-01T10:00:00Z')
     const main = createFakeMainHost({
       moduleId: 'board',
       permissions: [],
@@ -687,7 +687,7 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     assert.throws(() => pullRequests.watch({ url }, () => {}), /approved for "pull-requests:read"/)
     main.permissions.add('pull-requests:read')
 
-    const unknown = await pullRequests.get({ url })
+    const unknown = await pullRequests.get({ url: 'https://github.com/acme/app/pull/41' })
     assert.equal(!unknown.ok && unknown.code, 'unavailable')
     const notGitHub = await pullRequests.get({ url: 'https://gitlab.com/acme/app/-/merge_requests/3' })
     assert.equal(!notGitHub.ok && notGitHub.code, 'not_github')
@@ -708,18 +708,81 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     assert.deepEqual(got.pullRequest.checks, { passed: 2, failed: 0, pending: 0 })
     stop()
     assert.deepEqual(main.services.pullRequests.watched(), [])
+    // What BuildDog read of a merged pull request stands, though gh cannot read it now.
     main.services.pullRequests.setUnreadable(url)
-    const unreadable = await pullRequests.get({ url })
+    const kept = await pullRequests.get({ url })
+    assert.equal(kept.ok && kept.pullRequest.state, 'merged')
+    // One never read, that cannot be read, is unavailable.
+    main.services.pullRequests.set({ url: 'https://github.com/acme/app/pull/43' })
+    main.services.pullRequests.setUnreadable('https://github.com/acme/app/pull/43')
+    const unreadable = await pullRequests.get({ url: 'https://github.com/acme/app/pull/43' })
     assert.equal(!unreadable.ok && unreadable.code, 'unavailable')
 
-    const stops = Array.from({ length: 50 }, (_, n) =>
-      pullRequests.watch({ url: `https://github.com/acme/app/pull/${n + 100}` }, () => {}),
-    )
+    // Fifty different pull requests on the watch at most. Each first read
+    // spends one of the thirty reads in ten minutes, so the clock moves on.
+    const stops: Array<() => void> = []
+    for (let n = 0; n < 50; n++) {
+      if (n === 25) at += 10 * 60_000
+      main.services.pullRequests.set({ url: `https://github.com/acme/app/pull/${n + 100}` })
+      stops.push(pullRequests.watch({ url: `https://github.com/acme/app/pull/${n + 100}` }, () => {}))
+    }
     assert.throws(
       () => pullRequests.watch({ url: 'https://github.com/acme/app/pull/999' }, () => {}),
-      (error: { code?: string }) => error.code === 'limit_reached',
+      (error: { code?: string; message?: string }) =>
+        error.code === 'limit_reached' && /50 pull requests/.test(error.message!),
     )
     for (const stopOne of stops) stopOne()
+  })
+
+  test('pull request reads keep BuildDog’s budget: thirty in ten minutes, five waiting, a minute’s reading reused', async () => {
+    let at = Date.parse('2026-12-01T10:00:00Z')
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['pull-requests:read'], now: () => at })
+    const pullRequests = getPullRequestService(main.host)
+    const pr = (n: number) => `https://github.com/acme/app/pull/${n}`
+    for (let n = 1; n <= 40; n++) main.services.pullRequests.set({ url: pr(n) })
+
+    // A reading less than a minute old is answered as it stands, and asks nothing.
+    assert.ok((await pullRequests.get({ url: pr(1) })).ok)
+    main.services.pullRequests.set({ url: pr(1), title: 'renamed' })
+    const cached = await pullRequests.get({ url: pr(1) })
+    assert.equal(cached.ok && cached.pullRequest.title, '', 'what BuildDog read a moment ago')
+    assert.deepEqual(main.services.pullRequests.asked, [pr(1)])
+    at += 61_000
+    const fresh = await pullRequests.get({ url: pr(1) })
+    assert.equal(fresh.ok && fresh.pullRequest.title, 'renamed', 'an open one is read again after a minute')
+
+    // Five reads may wait at once: a burst of eight leaves three refused.
+    const burst = await Promise.all([2, 3, 4, 5, 6, 7, 8, 9].map((n) => pullRequests.get({ url: pr(n) })))
+    assert.deepEqual(
+      burst.map((answer) => (answer.ok ? 'ok' : answer.code)),
+      ['ok', 'ok', 'ok', 'ok', 'ok', 'limit_reached', 'limit_reached', 'limit_reached'],
+    )
+
+    // Thirty reads in ten minutes, the refused ones of the burst among them,
+    // as BuildDog spends them: the next is refused, and so is a watch of a
+    // pull request that BuildDog has not read.
+    for (let n = 10; n <= 29; n++) assert.ok((await pullRequests.get({ url: pr(n) })).ok)
+    const spent = await pullRequests.get({ url: pr(30) })
+    assert.deepEqual(spent, {
+      ok: false,
+      code: 'limit_reached',
+      message:
+        'This extension has asked GitHub for many pull requests in the last few minutes. Try again later, or watch the pull request instead.',
+    })
+    assert.throws(
+      () => pullRequests.watch({ url: pr(31) }, () => {}),
+      (error: { code?: string }) => error.code === 'limit_reached',
+    )
+    // A stale reading is answered as it stands when no read is left, and a
+    // watch of one already read pays nothing.
+    at += 61_000
+    const stale = await pullRequests.get({ url: pr(2) })
+    assert.ok(stale.ok, 'an older reading rather than a refusal')
+    const stop = pullRequests.watch({ url: pr(2) }, () => {})
+    stop()
+    // Ten minutes after the first reads, the budget has room again.
+    at += 10 * 60_000
+    assert.ok((await pullRequests.get({ url: pr(30) })).ok)
   })
 
   test('usage sums what was recorded over the window and the dimensions asked for, behind usage:read', async () => {
@@ -810,6 +873,27 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     stop()
     main.services.usageLimits.clear('codex')
     assert.equal(heard.length, 4, 'nothing after the unsubscriber')
+  })
+
+  test('usage limits tell a listener only what changed, as BuildDog does', async () => {
+    let now = Date.parse('2026-12-06T10:00:00Z')
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['limits:read'], now: () => now })
+    const limits = getUsageLimitsService(main.host)
+    const first: UsageLimits[] = []
+    const second: UsageLimits[] = []
+    limits.onChanged((next) => first.push(next))
+    const plan = { cli: 'codex', plan: 'plus', windows: [{ id: 'codex:primary', usedPercent: 40 }] }
+    main.services.usageLimits.set(plan)
+    limits.onChanged((next) => second.push(next))
+    // The same reading again, later: only when it was observed moved, so nobody hears it.
+    now += 60_000
+    main.services.usageLimits.set(plan)
+    main.services.usageLimits.clear('claude-code')
+    assert.equal(first.length, 1)
+    assert.equal(second.length, 0, 'a listener starts from the limits as they stand')
+    main.services.usageLimits.set({ ...plan, windows: [{ id: 'codex:primary', usedPercent: 60 }] })
+    assert.equal(first.length, 2)
+    assert.equal(second.length, 1)
   })
 
   test('a chat a usage limit stopped says so in its summary, as the fake host sets it', async () => {

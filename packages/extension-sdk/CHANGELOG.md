@@ -260,6 +260,19 @@
   which refuses them once the extension's approval is gone or narrowed, so a
   revoked worker's usage-limit listener stayed for the rest of the run.
   Nothing changes for an extension.
+- The testing kit's fake pull request service keeps BuildDog's read budget
+  on the fake clock: thirty reads of GitHub in ten minutes and five waiting
+  at once, with `limit_reached` past them. A `get` reuses what was read for a
+  minute (an open pull request on no watch is read again after that), and
+  answers an older reading rather than a refusal where it has one. A watch
+  of a pull request that was not read yet spends a read. A pull request
+  whose first read failed is not asked for again for ten minutes. A test
+  that changed an unwatched pull request with `set` and read it back at once
+  now moves the fake clock on a minute first. `pullRequests.asked` lists the
+  reads, and `FAKE_PULL_REQUEST_LIMITS` holds the numbers.
+- The fake `usageLimits.onChanged` tells a listener only when what the limits
+  say moved, as BuildDog does, and not when a reading changed only in when
+  it was observed.
 
 ### The extension catalogue
 

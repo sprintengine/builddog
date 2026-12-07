@@ -502,7 +502,9 @@ export function activate(studio: MainHost): void {
   older reading where BuildDog has one, and `limit_reached` where it has
   none, and `watch` throws `limit_reached`. Watching is still the cheaper way
   to follow a pull request, because after its first read a watched one is
-  read with every other in one batched question.
+  read with every other in one batched question. The testing kit's fake keeps
+  the same limits on its fake clock, so a test of a worker that polls `get`
+  sees the same refusals.
 - A watch lasts as long as its listener. An on-demand worker is stopped after
   five idle minutes, and its watches stop with it. An extension that must
   hear a merge whenever it happens sets `background: true`, so that its worker
