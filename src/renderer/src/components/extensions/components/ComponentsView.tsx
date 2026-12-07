@@ -64,6 +64,7 @@ import {
   TabsView,
   ToolbarView,
 } from './componentsLayout'
+import { AgentIconView, BoardView, IconView, StackedProgressView } from './componentsBoard'
 import { TableView } from './componentsTable'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
@@ -109,6 +110,11 @@ const VIEWS: Record<string, NodeView> = {
   Skeleton: SkeletonView,
   RelativeTime: RelativeTimeView,
   Box: BoxView,
+  // A Board draws its own Lanes, and a Lane its BoardCards and LaneFoot.
+  Board: BoardView,
+  Icon: IconView,
+  AgentIcon: AgentIconView,
+  StackedProgress: StackedProgressView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */

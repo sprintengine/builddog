@@ -179,7 +179,7 @@ panel.
 | `host.call(method, params, { signal?, timeoutMs? })`, `host.has(method)` | Any frame host method (the `api-renderer` topic): `workspace.list`, `files.read`, `chat.draft`, `toast`, … typed as a frame's `studio.host.call` is. A refusal rejects with its `code` |
 | `api.version` | The version of this module's shape (now 1), as a frame's `studio.api.version` |
 | `env.locale`, `env.theme`, `env.client` | BuildDog's language; `{ colorScheme }` (reading it while rendering draws again when the person switches light and dark); `'desktop'` (a local or paired desktop window) or `'web'` |
-| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 4), and whether it draws a component or takes a prop on it |
+| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 5), and whether it draws a component or takes a prop on it |
 | `storage.get(key)`, `.set(key, value)`, `.delete(key)`, `.keys({ prefix })` | The extension's storage, each taking `{ workspaceId }` for a workspace's (`storage:own`) |
 | `settings.get(key?)`, `settings.set(key, value)`, `settings.onDidChange(handler)` | Its Settings values (`settings:own`). `onDidChange` hears them change, in BuildDog's Settings or by any other writer, and is handed the values as they are now; whoever opened the panel must be able to read them |
 | `secrets.has(key)`, `secrets.set(key, value, { allowedOrigins })`, `secrets.delete(key)` | Its secrets (`secrets:own`). The value goes in and never comes back to a panel: only whether one is set does. The worker sends it, with `fetchWithSecret`, to the origins given |
@@ -379,17 +379,21 @@ pixels from 0 to 4096 or a whole percent (`'50%'`), `RelativeTimeFormat`
 `settings`, `check`, `close`, `info`, `warning`, `error`, `open-external`,
 `copy`, `download`, `play`, `stop`, `more`, `filter`, `branch`, `file`,
 `folder`, `terminal`, `agent`, `link`, `rocket`, `database`, `extension`,
-`chat`, `schedule`, `spark`, `lock`, `notes`; `search`, `close`, `info`,
-`download`, `filter`, `link`, `rocket` and `database` have no glyph in the app
-yet and draw the neutral extension mark, as any other name does (with a
-warning).
+`chat`, `schedule`, `spark`, `lock`, `notes`, and from catalogue 5 `mockup`
+(a design preview), `pull-request`, `pull-request-merged`,
+`pull-request-closed`, and the lifecycle glyphs `lifecycle-todo`,
+`lifecycle-idea`, `lifecycle-ready`, `lifecycle-in-progress`,
+`lifecycle-needs-input`, `lifecycle-blocked`, `lifecycle-paused`,
+`lifecycle-done`, `lifecycle-failed` and `lifecycle-archived`. The pull request
+and lifecycle glyphs draw in their state's colour unless a `tone` says
+otherwise. Any other name draws the neutral extension mark, with a warning.
 
 | Component | Catalogue | Holds | Props |
 | --- | --- | --- | --- |
 | `Stack` | 1 | any component | `gap?: Gap` · `align?: Align` |
 | `Row` | 1 | any component | `gap?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` |
-| `Text` | 1 | text, Text, Link, Code, Badge, RelativeTime | `tone?: Tone` · `muted?: boolean` · `size?: Size` · `weight?: 'regular' \| 'medium' \| 'semibold'` · `truncate?: boolean` |
-| `Heading` | 1 | text, Text, Link, Code, Badge, RelativeTime | `level?: 1 \| 2 \| 3` |
+| `Text` | 1 | text, Text, Link, Code, Badge, RelativeTime, Icon, AgentIcon | `tone?: Tone` · `muted?: boolean` · `size?: Size` · `weight?: 'regular' \| 'medium' \| 'semibold'` · `truncate?: boolean` |
+| `Heading` | 1 | text, Text, Link, Code, Badge, RelativeTime, Icon, AgentIcon | `level?: 1 \| 2 \| 3` |
 | `Button` | 1 | text | `variant?: Variant` · `tone?: Tone` · `size?: Size` · `icon?: IconName` · `tooltip?: string` · `disabled?: boolean` · `onPress?: () => void \| Promise<void>` |
 | `IconButton` | 1 | nothing | `icon: IconName` · `label: string` · `tooltip?: string` · `variant?: Variant` · `tone?: Tone` · `size?: Size` · `disabled?: boolean` · `onPress?: () => void \| Promise<void>` |
 | `Badge` | 1 | text | `tone?: Tone` |
@@ -425,6 +429,13 @@ warning).
 | `Skeleton` | 2 | nothing | `shape?: 'text' \| 'block' \| 'circle'` · `lines?: number` · `label?: string` |
 | `RelativeTime` | 3 | nothing | `at: number` · `format?: RelativeTimeFormat` · `tone?: Tone` · `muted?: boolean` |
 | `Box` | 4 | any component | `direction?: 'row' \| 'column'` · `gap?: Gap` · `padding?: Gap` · `paddingX?: Gap` · `paddingY?: Gap` · `margin?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` · `grow?: boolean` · `shrink?: boolean` · `width?: BoxLength` · `height?: BoxLength` · `minWidth?: BoxLength` · `minHeight?: BoxLength` · `maxWidth?: BoxLength` · `maxHeight?: BoxLength` · `columns?: number` · `scroll?: 'x' \| 'y' \| 'both'` · `border?: boolean \| Tone` · `radius?: 'none' \| 'sm' \| 'md' \| 'lg' \| 'full'` · `background?: 'none' \| 'muted' \| 'card' \| Tone` |
+| `Board` | 5 | Lane only | `label: string` · `onMove?: (move: BoardMove) => void` |
+| `Lane` | 5 | BoardCard and LaneFoot only | `id: string` · `title: string` · `count?: number` · `icon?: IconName` · `emptyText?: string` · `acceptsDrop?: boolean` |
+| `LaneFoot` | 5 | any component | none |
+| `BoardCard` | 5 | text, Text, Code, Badge, RelativeTime, Icon, AgentIcon | `id: string` · `title: string` · `description?: string` · `selected?: boolean` · `draggable?: boolean` · `onPress?: () => void \| Promise<void>` |
+| `AgentIcon` | 5 | nothing | `cli: string` · `model?: string` |
+| `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
+| `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 
 More of the shapes, as BuildDog checks them:
 

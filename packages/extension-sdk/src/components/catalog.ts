@@ -38,7 +38,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 4
+export const COMPONENT_CATALOG_VERSION = 5
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -81,6 +81,22 @@ export const COMPONENT_ICONS = [
   'spark',
   'lock',
   'notes',
+  // Catalogue 5: the marks a board's lanes and cards carry. A lifecycle glyph
+  // and a pull request mark ink themselves in their state's tone.
+  'mockup',
+  'pull-request',
+  'pull-request-merged',
+  'pull-request-closed',
+  'lifecycle-todo',
+  'lifecycle-idea',
+  'lifecycle-ready',
+  'lifecycle-in-progress',
+  'lifecycle-needs-input',
+  'lifecycle-blocked',
+  'lifecycle-paused',
+  'lifecycle-done',
+  'lifecycle-failed',
+  'lifecycle-archived',
 ] as const
 export type ComponentIconName = (typeof COMPONENT_ICONS)[number]
 const ICON_SET: ReadonlySet<string> = new Set(COMPONENT_ICONS)
@@ -303,10 +319,17 @@ const treeItems: Parser = (raw) => {
 const boxLength = opt(anyOf(num({ min: 0, max: 4096 }), str({ max: 4, pattern: /^(100|[1-9]?[0-9])%$/u })))
 
 /**
- * What a component holds: `inline` is text plus Text, Link, Code, Badge and
- * RelativeTime; `items` and `tabs` hold only ListItem and Tab.
+ * What a component holds: `inline` is text plus Text, Link, Code, Badge,
+ * RelativeTime, Icon and AgentIcon; `items` and `tabs` hold only ListItem and
+ * Tab; `lanes` holds only Lane, and `lane` only BoardCard and LaneFoot.
  */
-export type ComponentChildPolicy = 'none' | 'text' | 'inline' | 'items' | 'tabs' | 'any'
+export type ComponentChildPolicy = 'none' | 'text' | 'inline' | 'items' | 'tabs' | 'lanes' | 'lane' | 'any'
+
+/** A board's card ids and lane ids: short, and safe to name in a move. */
+const boardId = str({ min: 1, max: 128, pattern: /^[A-Za-z0-9_.:@/#-]+$/u })
+/** An agent runtime's id, as BuildDog names its runtimes (`claude-code`, `codex`). */
+const runtimeId = str({ min: 1, max: 64, pattern: /^[a-z0-9][a-z0-9-]{0,63}$/u })
+const count = opt(num({ int: true, min: 0, max: 1_000_000 }))
 
 type Entry = { props: Record<string, PropSpec>; children: ComponentChildPolicy; since: number }
 const entry = (props: Record<string, PropSpec>, children: ComponentChildPolicy, since = 1): Entry => ({
@@ -664,6 +687,47 @@ export const COMPONENT_CATALOG = {
     'any',
     4,
   ),
+  // ── Catalogue 5 ──
+  Board: entry({ label: req(requiredLabel), onMove: callback }, 'lanes', 5),
+  Lane: entry(
+    {
+      id: req(boardId),
+      title: req(requiredLabel),
+      count,
+      icon: opt(icon),
+      emptyText: opt(label),
+      acceptsDrop: flag,
+    },
+    'lane',
+    5,
+  ),
+  LaneFoot: entry({}, 'any', 5),
+  BoardCard: entry(
+    {
+      id: req(boardId),
+      title: req(requiredLabel),
+      description: opt(label),
+      selected: flag,
+      draggable: flag,
+      onPress: callback,
+    },
+    'inline',
+    5,
+  ),
+  AgentIcon: entry({ cli: req(runtimeId), model: opt(str({ min: 1, max: 128 })) }, 'none', 5),
+  Icon: entry({ name: req(icon), label: opt(label), tone }, 'none', 5),
+  StackedProgress: entry(
+    {
+      label: req(requiredLabel),
+      labelHidden: flag,
+      done: req(num({ int: true, min: 0, max: 1_000_000 })),
+      inReview: count,
+      inProgress: count,
+      remaining: count,
+    },
+    'none',
+    5,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -685,9 +749,11 @@ export const COMPONENT_INLINE: ReadonlySet<string> = new Set<ComponentName>([
   'Code',
   'Badge',
   'RelativeTime',
+  'Icon',
+  'AgentIcon',
 ])
 
-/** Controls a pressable ListItem may not hold: one row, one press target. */
+/** Controls a pressable ListItem, or any BoardCard, may not hold: one row or card, one press target. */
 export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>([
   'Button',
   'IconButton',
@@ -705,10 +771,29 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Table',
   'Tree',
   'Markdown',
+  'Board',
+  'BoardCard',
 ])
 
-/** The one child type a slot holds, and that child's one parent. */
-export const COMPONENT_SLOT_CHILDREN = { items: 'ListItem', tabs: 'Tab' } as const
+/** The child types a slot holds; each of them lives only in a parent with that slot. */
+export const COMPONENT_SLOT_CHILDREN = {
+  items: ['ListItem'],
+  tabs: ['Tab'],
+  lanes: ['Lane'],
+  lane: ['BoardCard', 'LaneFoot'],
+} as const satisfies Partial<Record<ComponentChildPolicy, readonly ComponentName[]>>
+
+/** The one parent each slot child lives in. */
+export const COMPONENT_SLOT_PARENT = {
+  ListItem: 'List',
+  Tab: 'Tabs',
+  Lane: 'Board',
+  BoardCard: 'Lane',
+  LaneFoot: 'Lane',
+} as const satisfies Partial<Record<ComponentName, ComponentName>>
+
+/** What a Board's `onMove` is handed: a card moved by a drag or by the keyboard. */
+export type ComponentBoardMove = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
 
 /**
  * Controls whose value Studio owns while the person edits: the prop holding

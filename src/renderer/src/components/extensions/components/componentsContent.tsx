@@ -2,7 +2,7 @@
 // shows rather than what a person operates (Link and Markdown links aside,
 // which open only once they have stood still).
 
-import { useEffect, useState, type JSX } from 'react'
+import { useContext, useEffect, useState, type JSX } from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
@@ -20,7 +20,15 @@ import { Spinner } from '../../ui/Spinner'
 import { componentGestureId, isComponentControlSettled, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
 import { formatRelativeTime, relativeTimeTickMs } from './componentRelativeTime'
-import { appTone, callbackOf, MAX_HEIGHT_PX, textOf, toneInk, useComponents } from './componentsContext'
+import {
+  appTone,
+  callbackOf,
+  MAX_HEIGHT_PX,
+  QuietTextContext,
+  textOf,
+  toneInk,
+  useComponents,
+} from './componentsContext'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -31,6 +39,7 @@ const WEIGHT: Record<string, string> = { regular: 'font-normal', medium: 'font-m
 
 export function TextView({ node, path }: Props): JSX.Element {
   const view = useComponents()
+  const quiet = useContext(QuietTextContext)
   const { tone, muted, size, weight, truncate } = node.props
   const ink = toneInk(tone) ?? (muted ? 'var(--text-muted)' : undefined)
   return (
@@ -40,7 +49,7 @@ export function TextView({ node, path }: Props): JSX.Element {
         TEXT_SIZE[String(size)] ?? '',
         WEIGHT[String(weight)] ?? '',
         truncate ? 'block truncate' : 'break-words',
-        ink ? '' : 'text-[color:var(--text-default)]',
+        ink || quiet ? '' : 'text-[color:var(--text-default)]',
       ].join(' ')}
       style={ink ? { color: ink } : undefined}
     >

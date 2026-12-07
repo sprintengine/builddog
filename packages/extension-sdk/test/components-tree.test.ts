@@ -33,7 +33,7 @@ test('every catalogue component is exported by the module, named as itself', () 
   for (const name of Object.keys(COMPONENT_CATALOG)) {
     assert.equal((module as Record<string, unknown>)[name], name, name)
   }
-  assert.equal(module.ui.catalog, 4)
+  assert.equal(module.ui.catalog, 5)
   assert.ok(module.ui.has('Table', 'onLoadMore'))
   assert.ok(!module.ui.has('Table', '$edit'))
   assert.ok(!module.ui.has('Carousel'))
@@ -157,4 +157,49 @@ test('a Link only takes web and mail addresses; an Image only the extension’s 
   for (const src of ['https://example.com/a.png', '../a.png', '/a.png', 'a.gif', 'assets/../a.png'])
     assert.equal(drawn(node('Image', { src, alt: '' })).tree?.type, 'Unsupported', src)
   assert.equal(drawn(node('Image', { src: 'assets/logo.png', alt: '' })).tree?.type, 'Image')
+})
+
+test('a Board holds Lanes, a Lane holds BoardCards and a LaneFoot, and each lives only there', () => {
+  const card = (id: string, children: unknown[] = []) => node('BoardCard', { id, title: `Task ${id}` }, children, id)
+  const board = drawn(
+    node('Board', { label: 'Sprint', onMove: { $callback: 'm' } }, [
+      node(
+        'Lane',
+        { id: 'triage', title: 'Triage', emptyText: 'Nothing to sort', acceptsDrop: true, icon: 'lifecycle-idea' },
+        [
+          card('1', ['3h ', node('AgentIcon', { cli: 'claude-code', model: 'Opus 5.5' })]),
+          node('LaneFoot', {}, [node('Input', { label: 'Add' })]),
+        ],
+        'triage',
+      ),
+    ]),
+  )
+  assert.deepEqual(board.warnings, [])
+  refused(node('Board', { label: 'B' }, [node('Text', {}, ['x'])]), /holds only Lane/)
+  refused(
+    node('Board', { label: 'B' }, [node('Lane', { id: 'a', title: 'A' }, [node('Text', {}, ['x'])])]),
+    /holds only BoardCard and LaneFoot/,
+  )
+  refused(node('Stack', {}, [card('1')]), /BoardCard must be a direct child of Lane/)
+  refused(node('Stack', {}, [node('LaneFoot')]), /LaneFoot must be a direct child of Lane/)
+  // A card is one target, pressed or not: no control inside it.
+  refused(
+    node('Board', { label: 'B' }, [
+      node('Lane', { id: 'a', title: 'A' }, [card('1', [node('Link', { href: 'https://example.com' }, ['x'])])]),
+    ]),
+    /a BoardCard cannot hold a Link/,
+  )
+  refused(
+    node('Board', { label: 'B' }, [node('Lane', { id: 'a', title: 'A' }, [card('1', [node('Stack')])])]),
+    /takes only text, Text, Link, Code, Badge, RelativeTime, Icon and AgentIcon/,
+  )
+  // Ids are short and plain; an agent runtime is named as BuildDog names it.
+  assert.equal(drawn(node('Board', { label: 'B' }, [node('Lane', { id: 'a b', title: 'A' })])).tree?.type, 'Board')
+  const laneWithBadId = (
+    drawn(node('Board', { label: 'B' }, [node('Lane', { id: 'a b', title: 'A' })])).tree as ComponentNode
+  ).children[0] as ComponentNode
+  assert.equal(laneWithBadId.type, 'Unsupported')
+  assert.equal(drawn(node('AgentIcon', { cli: 'Claude Code' })).tree?.type, 'Unsupported')
+  const icon = drawn(node('Icon', { name: 'not-a-glyph' }))
+  assert.ok(icon.warnings.some((warning) => /unknown icon "not-a-glyph"/.test(warning)))
 })
