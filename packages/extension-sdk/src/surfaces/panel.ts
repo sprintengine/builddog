@@ -34,7 +34,7 @@ import {
   cloneJson,
   deepFreeze,
   diffModel,
-  forbiddenKeyIn,
+  unholdableIn,
   pointerProblem,
   parsePointer,
   pointerOf,
@@ -302,9 +302,8 @@ function isObject(value: unknown): value is JsonObject {
 function modelProblem(value: JsonValue, what: string, maxSize: number): string | null {
   const problem = jsonValueProblem(value, what)
   if (problem) return `${problem}.`
-  const forbidden = forbiddenKeyIn(value)
-  if (forbidden)
-    return `${what} holds the key at ${forbidden.slice(0, 80)}: __proto__, constructor and prototype are keys that a panel's data cannot hold.`
+  const unholdable = unholdableIn(value, what)
+  if (unholdable) return unholdable
   const measured = measureSurfaceValue(value, {
     maxSize,
     maxObjects: SURFACE_PANEL_LIMITS.maxObjects,
@@ -379,6 +378,14 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     schedule(room)
   }
 
+  /** Null on the wire removes a key, so a panel's data never holds it: removing is said with `remove`. */
+  function refuseNull(value: unknown, path: string): void {
+    if (value === null)
+      throw new TypeError(
+        `${path} cannot be written as null, which removes a key on the way to a viewer: use remove("${path}").`,
+      )
+  }
+
   /** A pointer into the shared model, which never names `/view`. */
   function sharedKeys(path: string): string[] {
     const keys = parsePointer(path)
@@ -404,6 +411,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       },
       read,
       write(path, value) {
+        refuseNull(value, path)
         keep(room, writePointer(room.current, sharedKeys(path), cloneJson(value)), `write ${path}`)
       },
       remove(path) {
@@ -415,7 +423,8 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       update(recipe) {
         const draft = cloneJson(room.current)
         const answered = recipe(draft)
-        keep(room, (answered ?? draft) as JsonObject, 'update')
+        // What the recipe answers may be shared with the worker's own state, so the model keeps a copy.
+        keep(room, answered === undefined ? draft : cloneJson(answered as JsonObject), 'update')
       },
     }
   }
@@ -577,6 +586,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       if (!keys || keys[0] !== 'view') throw new Error(`"${path}" is not under "/view", the viewer's own data.`)
       const problem = pointerProblem(keys, path)
       if (problem) throw new Error(problem)
+      if (value !== undefined) refuseNull(value, path)
       const inside = keys.slice(1)
       if (inside.length === 0 && !isObject(value)) throw new TypeError('"/view" is an object.')
       const given = value === undefined ? undefined : cloneJson(value)

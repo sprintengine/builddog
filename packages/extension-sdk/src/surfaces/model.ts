@@ -30,15 +30,22 @@ export const SURFACE_DATA_LIMITS = {
   maxIndex: 10_000,
 } as const
 
-/** The first key of `value` that a surface's data cannot hold, as a pointer below `base`, or null. Iterative. */
-export function forbiddenKeyIn(value: JsonValue | undefined, base: readonly string[] = []): string | null {
-  const pending: Array<{ at: JsonValue | undefined; keys: readonly string[] }> = [{ at: value, keys: base }]
+/**
+ * Why a surface's data cannot hold `value`, naming where, or null. A key
+ * `__proto__`, `constructor` or `prototype` cannot be held, and neither can
+ * null, which on the wire removes a key. Iterative.
+ */
+export function unholdableIn(value: JsonValue | undefined, what: string): string | null {
+  const pending: Array<{ at: JsonValue | undefined; keys: readonly string[] }> = [{ at: value, keys: [] }]
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const { at, keys } = next
+    if (at === null)
+      return `${what} holds null at ${pointerOf(keys).slice(0, 80)}, and null removes a key on the way to a viewer: remove the key instead.`
     if (Array.isArray(at)) at.forEach((each, index) => pending.push({ at: each, keys: [...keys, String(index)] }))
     else if (isObject(at))
       for (const key of Object.keys(at)) {
-        if (SURFACE_DATA_LIMITS.forbiddenKeys.has(key)) return pointerOf([...keys, key])
+        if (SURFACE_DATA_LIMITS.forbiddenKeys.has(key))
+          return `${what} holds the key at ${pointerOf([...keys, key]).slice(0, 80)}: __proto__, constructor and prototype are keys that a panel's data cannot hold.`
         pending.push({ at: at[key], keys: [...keys, key] })
       }
   }

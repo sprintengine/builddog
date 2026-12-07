@@ -77,7 +77,7 @@ test('a viewer that subscribes gets the shared model with its own view, then the
     id: 'tasks',
     layout,
     load: (workspaceId) => ({ title: `Tasks of ${workspaceId}`, tasks: [] }),
-    view: ({ args }) => ({ open: (args as string | undefined) ?? null }),
+    view: ({ args }) => (args === undefined ? {} : { open: args as string }),
   })
   const one = viewer('v1')
   await panel.server.subscribe({ ...one.info, args: 't-7' })
@@ -297,7 +297,7 @@ test('a flush is one envelope a viewer: a refusal ends it, and past 256 messages
     id: 'tasks',
     layout,
     load: () => ({ title: 'T', tasks: [] }),
-    view: () => ({ open: null }),
+    view: () => ({ open: '' }),
     actions: {
       'task.rename': ({ context, model, view, edit }) => {
         if (context.title === '') return edit.refuse('A task needs a title.')
@@ -457,6 +457,24 @@ test('data that the reader cannot hold is refused at the write, with a sentence'
   )
 })
 
+test('null, which removes a key on the way to a viewer, is refused in a model or a view with a sentence', async () => {
+  const panel = definePanel({ id: 'tasks', layout, view: ({ args }) => (args === 'bad' ? { open: null } : {}) })
+  const model = panel.model('ws-1')
+  assert.throws(() => model.write('/title', null as never), /cannot be written as null.*use remove\("\/title"\)/u)
+  assert.throws(() => model.replace({ a: { b: [1, null] } } as never), /holds null at \/a\/b\/1/u)
+  assert.throws(() => model.update(() => ({ a: null }) as never), /holds null at \/a/u)
+  await assert.rejects(panel.server.subscribe({ ...viewer('v0').info, args: 'bad' }), /holds null at \/open/u)
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  assert.throws(() => panel.view('v1').write('/view/open', null as never), /cannot be written as null/u)
+  assert.throws(() => panel.view('v1').write('/view/a', { b: null } as never), /holds null at \/a\/b/u)
+  // What a recipe answers is copied, so the worker's own object stays its own to change.
+  const mine = { list: [1] }
+  model.update(() => mine)
+  mine.list.push(2)
+  assert.deepEqual(model.read(), { list: [1] })
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
@@ -491,7 +509,11 @@ test('a shared model is held to its limits, and the snapshot always fits one mes
 })
 
 test('reopening a viewer starts its view again from the new argument, and a new layout replaces what changed', async () => {
-  const panel = definePanel({ id: 'tasks', layout, view: ({ args }) => ({ open: (args as string) ?? null }) })
+  const panel = definePanel({
+    id: 'tasks',
+    layout,
+    view: ({ args }) => (args === undefined ? {} : { open: args as string }),
+  })
   const one = viewer('v1')
   await panel.server.subscribe(one.info)
   await panel.server.reopen('v1', 't-9')
