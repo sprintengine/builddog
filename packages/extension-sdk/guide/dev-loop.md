@@ -351,6 +351,10 @@ same results; a failure is the tool's error with the same codes. A paired
 device cannot use them: a development folder is a path on this machine.
 `extension.install` (`source`), `extension.update` (`moduleId`, or `all:
 true`) and `extension.open` (`moduleId`, `panel` or `editor`) are `install`,
-`update` and `open`, with the same rules: an install answers its
+`update` and `open`, with the same rules. `extension.open` also takes
+`workspaceId`, which defaults to the calling agent's own workspace, and
+`args`, the JSON of at most 8 KiB that a panel reads as `surface.args` or
+`ctx.args`. It answers `revealed`, which is false when the tab opened in a
+window that holds the workspace but shows another one. An install answers its
 `approval`, `pending` until the person approves it in BuildDog's window, and
 an agent, whatever its preset, never approves one.

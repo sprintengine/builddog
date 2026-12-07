@@ -585,6 +585,17 @@ process (`src/server/extensions/extension-open-bridge.ts`), and in the window by
 `src/renderer/src/modules/extension-open-plan.test.ts`, `packages/extension-sdk/test/cli-install.test.ts`,
 `packages/extension-sdk/test/install-source.test.ts`, `src/main/automation/extension-install-tools.test.ts`,
 `src/server/extensions/catalogue/extension-catalogue.test.ts`.
+A worker opening one of its own panels with an argument (`studio.openPanel`): the request, its 8 KiB bound and the
+budget of opens for each extension in `packages/extension-sdk/src/panels.ts`, checked and stamped with the
+extension's id in `src/main/module-host/main-host.ts`, and the extension and its panel checked by
+`src/main/modules/extension-panel-open.ts` before the broker above asks the windows. A named workspace is shown in
+the window that shows it, or else held as a tab behind in a window that holds it. The window keeps each tab's
+argument in memory only (`src/renderer/src/modules/extension-panel-args.ts`), sends it in a frame's `hello` and
+as an `open` event (`src/renderer/src/modules/extension-frame-host.ts`,
+`src/server/extensions/frames/frame-bootstrap.ts`), and a components panel reads it as `ctx.args`. Tests:
+`packages/extension-sdk/test/panels.test.ts`, `src/main/module-host/main-host.open-panel.test.ts`,
+`src/main/modules/extension-panel-open.test.ts`, `src/renderer/src/modules/extension-panel-args.test.ts`,
+`src/server/extensions/frames/frame-open-args.test.ts`.
 Agents' tools: `src/main/automation/extension-dev-tools.ts` (`extension.dev.*`, held to their caller by
 `bindDevToolsToCaller`, bound in `src/server/core/studio-gateway.ts`) and
 `src/main/automation/extension-shot-tool.ts` (`visual.extension_shot`), drawn by

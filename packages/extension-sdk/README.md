@@ -610,6 +610,17 @@ unsubscriber answers it at once.
   10 s, or more than 20 in 10 s, is dropped). A row sent before any window is
   open is kept and filed when one opens. Check `supports('notifications')`.
 - `emit(topic, payload?)` — an event to your surfaces (below).
+- `openPanel({ panel?, workspaceId?, args? })` — show one of your own panels
+  as a tab of a workspace's pane, with an argument that the panel reads. It
+  answers `{ revealed }`, which says whether the panel is on screen now. It
+  never brings a window forward or takes the keyboard. Your first panel opens
+  when none is named. An MCP tool passes its `context.metadata.workspaceId`,
+  so the panel opens beside the agent that called it. The argument is JSON of
+  at most 8 KiB. Each extension may open a burst of 4, then one more every
+  10 seconds, and past that the call is refused with `rate_limited` and a
+  `retryAfterMs`. It needs no permission of its own, and whoever set the call
+  off must be able to read your extension's surfaces
+  (`supports('open-panel')`).
 - `ensureSkillInstalled(workspaceRoot, skillId)` / `getSkillStatus(…)` — put
   one of BuildDog's own skills in a workspace, or ask without writing. An
   extension's own skills are `contributes.skills` in its extension.json.
@@ -644,8 +655,10 @@ A panel, door or settings section runs in a sandboxed frame of its own, on
 every client: no Node, no network, and nothing of BuildDog's window. Its
 `mount(root, studio)` is handed the frame's root and an `ExtensionMountContext`:
 
-- **`surface`**: `{ point, id, workspaceId? }`, which contribution this is, and
-  a panel's workspace.
+- **`surface`**: `{ point, id, workspaceId?, args? }`, which contribution this
+  is, a panel's workspace, and the argument that a panel was opened with by
+  `openPanel` or an agent's `extension.open`. A tab that was restored when
+  BuildDog started again has no argument.
 - **`host.call(method, params, { signal }?)`**: ask BuildDog to do one thing.
   BuildDog checks each call against the extension's approved permissions and
   against what the person, device or browser that opened the surface may do;
@@ -661,6 +674,9 @@ every client: no Node, no network, and nothing of BuildDog's window. Its
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the
   person's theme.
+- **`on('open', fn)`**: a panel that is already open was opened again with a
+  new argument, `{ args }`. One tab shows each panel, so the second open
+  reaches the same frame.
 - **`ready()`**: say the surface has drawn its content.
 
 A frame sends at most 120 messages in 10 seconds, each at most 64 KiB. The

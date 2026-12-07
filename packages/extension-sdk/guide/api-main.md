@@ -157,6 +157,7 @@ does not run it a second time.
 | `listChatRuntimes()` | `Promise<[{ id, label, available, models, lastSelected }]>`: the agent runtimes a chat can run on, with missing ones `available: false`. `id` is the runtime id every `cli` takes. May probe (cached a minute). `supports('chat-runtimes')`. `providers:read`. |
 | `registerMethods<Contract>(methods)` | Methods the surfaces call with `studio.methods<Contract>()`, and the methods your commands run: each `{ access: 'read' \| 'operate', params, handler }`. `params` validates what was sent (`{ ok: true, params }` or `{ ok: false, message }`, answered `invalid_params`); the handler gets `(params, { clientId, commandId? })` and answers `{ ok: true, result }` (JSON) or `{ ok: false, code, message }`. Names: a lower-case letter, then letters, digits, dots, dashes. Needs no permission. |
 | `emit(topic, payload?)` | Push a signal to every open surface (`studio.on('push', cb)`). No replay. |
+| `openPanel({ panel?, workspaceId?, args? })` | Show one of your own panels, with an argument that it reads, in a workspace's pane. Answers `{ revealed }`. Below, under Opening your panel. `supports('open-panel')`. |
 | `events.on(event, handler)` | Hear one of the BuildDog events extension.json lists (`contributes.events`): `{ dispose() }`. A worker that is not running is started to hear one. Each needs its permission; the `events` topic has the table. `supports('events')`. |
 | `registerMcpTools(tools)` | Serve the MCP tools extension.json declares (`contributes.mcpTools`). A tool not declared there is refused; the declaration's `description` and `access` are what agents see. Needs `tools:contribute`. |
 | `ensureSkillInstalled(root, id)` / `getSkillStatus(root, id)` | Put one of BuildDog's own skills in a workspace, or check without writing (below). `workspace:operate` / `workspace:read`. |
@@ -262,6 +263,61 @@ studio.registerMcpTools([
   with a sentence the agent can act on rather than throwing.
 - While the extension is off its tools stay listed and answer with an
   "enable the extension" error.
+
+## Opening your panel
+
+`studio.openPanel({ panel?, workspaceId?, args? })` shows one of your own
+panels as a tab of a workspace's pane, and hands it an argument. An MCP tool
+uses it to show the person the thing that an agent just made or found:
+
+```ts
+handler: async (args, context) => {
+  const note = await saveNote(String(args.text))
+  const { revealed } = await studio.openPanel({
+    panel: 'notes',
+    ...(context?.metadata.workspaceId ? { workspaceId: context.metadata.workspaceId } : {}),
+    args: { noteId: note.id },
+  })
+  return { content: [{ type: 'text', text: revealed ? 'Saved, and shown in the Notes panel.' : 'Saved.' }] }
+}
+```
+
+- An extension opens only its own panels: BuildDog stamps your extension's id
+  on the request. `panel` is one of the ids in `contributes.panels`, and your
+  first panel opens when it is left out. A panel that extension.json does not
+  list is refused with `invalid_params`.
+- `workspaceId` names the workspace whose pane shows the panel. A window that
+  shows that workspace opens it in front, and the answer is
+  `revealed: true`. When no window shows it, a window that holds it opens the
+  tab behind, where the person finds it when they get there, and the answer is
+  `revealed: false`. Without a workspace, the panel opens in the workspace
+  that the person's window shows. With no window to show it in, nothing opens
+  and the answer is `revealed: false`, which is not an error.
+- It never brings a window forward, never moves the person to another
+  workspace, and never takes the keyboard from what they are typing in.
+- One tab shows each panel. Opening a panel that is already open hands the
+  open panel the new argument (`on('open')` in a frame and in a components
+  panel), and does not open a second tab.
+- `args` is JSON of at most 8 KiB (`PANEL_OPEN_ARGS_MAX_BYTES`): pass an id
+  and let the panel read the rest. A larger one, or one that is not JSON, is
+  refused with `invalid_params`. The argument lasts as long as the tab, and a
+  tab that is restored when BuildDog starts again opens with none.
+- The panel reads the argument as `studio.surface.args` in a frame and as
+  `ctx.args` in a components panel. Treat it as a request from an agent or
+  from your own worker: show what it names, and never act on it, by writing,
+  sending or deleting anything, without the person.
+- Each extension opens a burst of 4 panels, then one more every 10 seconds
+  (`PANEL_OPEN_RATE_LIMIT`). Past that, the call is refused with
+  `rate_limited`, and the error's `retryAfterMs` says when to try again.
+- It needs no permission of its own. Your extension must be switched on and
+  approved, and whoever set the call off (an agent, a person or a paired
+  device) must be able to read your extension's surfaces.
+- The panel opens in a window of the machine your extension is installed on.
+  A paired machine's window draws its own extensions, and a browser tab that
+  BuildDog serves does not hear an open request.
+- In tests, the fake main host records each open in `panelOpens`, and
+  `revealPanels` sets what it answers. A fake frame host given that main host
+  hands the argument to its open panels.
 
 ## Scheduled agents
 

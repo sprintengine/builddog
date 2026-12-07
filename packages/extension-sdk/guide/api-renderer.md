@@ -49,12 +49,13 @@ seconds, each at most 64 KiB.
 
 | Member | Notes |
 | --- | --- |
-| `surface` | `{ point, id, workspaceId? }`: which contribution this is (`panels`, `doors`, `settingsSections` or `customEditors`, and its id in extension.json), and for a panel or a custom editor, the workspace it was opened in. |
+| `surface` | `{ point, id, workspaceId?, args? }`: which contribution this is (`panels`, `doors`, `settingsSections` or `customEditors`, and its id in extension.json), and for a panel or a custom editor, the workspace it was opened in. A panel that the worker's `studio.openPanel` or an agent's `extension.open` opened has `args`, the JSON that it was opened with. It is frozen, and it is absent when the person opened the panel or when the tab was restored after BuildDog started again. |
 | `document` | A custom editor's file (below); absent in every other surface. |
 | `host.call(method, params, { signal }?)` | Ask BuildDog to do one thing (the table below). Resolves with the method's result; rejects with an `Error` whose `code` says why (`not_permitted`, `approval_required`, `unknown_method`, `invalid_params`, `rate_limited`, `too_large`, `unavailable`, `timeout`, `cancelled`, `action_failed`, `conflict`, `missing`) and `retryable`. |
 | `host.has(method)` | Whether this BuildDog offers a method. |
 | `methods<Contract>()` | The worker's declared methods (`registerMethods`): `.read(name, params)`, `.operate(name, params)`. Never throws: a refusal, the worker's or BuildDog's, is an answer. |
 | `on('push', fn)` | The worker's events (`MainHost.emit`): `{ topic, payload? }`. Nothing is replayed: read the state again when an event says so. |
+| `on('open', fn)` | A panel that is already open was opened again with a new argument: `{ args }`. `surface.args` is the new argument by then. One tab shows each panel, so a second open reaches the same frame rather than a new one. |
 | `on('theme', fn)`, `theme` | The person's theme changed: `{ colorScheme }`. The CSS variables are already updated. |
 | `on(event, fn)` for a BuildDog event | `workspace.created`, `.removed`, `.changed`, `agent.status.changed` and the window's `editor.typography.changed`: the first listener subscribes (`events.subscribe`), held to the extension's approval and to whoever opened the surface; a refusal goes to the frame's console. The `events` topic has the payloads. |
 | `ready()` | Say the surface has drawn its content. BuildDog measures the time from opening to this call. Call it once, after the first meaningful paint. |

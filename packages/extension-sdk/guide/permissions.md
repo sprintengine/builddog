@@ -86,7 +86,8 @@ Rules:
 
 Your own methods (`registerMethods`, which your surfaces call with
 `studio.methods()` and your commands without an `action` run), your own events
-(`emit`) and your own files (`getAssetPath`) need no permission. Contributions
+(`emit`), your own files (`getAssetPath`) and opening your own panels
+(`openPanel`) need no permission. Contributions
 themselves need none either: commands, menu items, top bar items, panels,
 doors and settings sections are covered by the tier. Declaring
 `contributes.mcpTools` is the exception: it needs `tools:contribute`.
