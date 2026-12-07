@@ -34,8 +34,8 @@ it.
     from `scripts/brand/dawn-mountains.js`.
   - `fonts/` holds Inter and JetBrains Mono, served from the site itself,
     with their licences.
-  - `404.html` is the page for anything that isn't found. `styles.css` is
-    its stylesheet.
+  - `404.html` is the page for anything that isn't found, in the homepage's
+    look.
   - `brand/` holds the brand kit's SVGs.
 - `worker.js` answers the download routes, and sends `/tour` to the homepage,
   which took that page's place. Every other request is served from the
