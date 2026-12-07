@@ -342,6 +342,7 @@ export type AgentPickerProps = {
   model?: string
   effort?: string
   disabled?: boolean
+  /** The person's choice. Without it the picker is disabled, since the panel would hear nothing. */
   onChange?: (choice: AgentChoice) => void
 }
 /**

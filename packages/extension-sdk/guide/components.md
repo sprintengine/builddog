@@ -832,14 +832,16 @@ The picker is a value control. With `cli` and `onChange` it is controlled: each
 choice goes to the panel numbered, and BuildDog keeps the person's choice on
 screen until a render of the panel's has handled it. With no `cli` the trigger
 stands on the first runtime offered and nothing is sent until the person
-chooses. A `cli` with no `onChange` shows the choice and cannot be changed. With
-no runtime at all on the machine, the trigger is disabled and says so.
+chooses. A picker with no `onChange` is disabled, since the panel would hear
+nothing: with a `cli` it shows that choice, and without one it shows the first
+runtime. With no runtime at all on the machine, the trigger is disabled and says
+so.
 
 The testing kit chooses as the person does: `await view.pick({ label: 'Agent
 for new tasks' }, { cli: 'codex' })`. It lists `chatRuntimes` (a `mountPanel`
 option) and refuses a runtime that is not installed there, unless it is the one
 already chosen, a model that the runtime does not list, a disabled picker, and
-a picker with a `cli` but no `onChange`. `valueOf` answers the choice, or null
+a picker with no `onChange`. `valueOf` answers the choice, or null
 when the panel gave none.
 
 ## Limits

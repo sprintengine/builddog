@@ -98,3 +98,9 @@ test('with no runtime here it says so, and a value with no handler cannot be cha
   drawn = draw(n('AgentPicker', { label: 'Agent', cli: 'codex' }), { agentRuntimes: RUNTIMES })
   expect(trigger().disabled).toBe(true)
 })
+
+test('with no onChange it is disabled even with no choice of the panel’s, since the panel would hear nothing', () => {
+  drawn = draw(n('AgentPicker', { label: 'Agent' }), { agentRuntimes: RUNTIMES })
+  expect(trigger().textContent).toBe('Claude Code')
+  expect(trigger().disabled).toBe(true)
+})

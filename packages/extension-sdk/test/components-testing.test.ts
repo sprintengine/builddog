@@ -487,8 +487,15 @@ test('an AgentPicker: a choice is picked from what BuildDog lists here, and the 
 
   // A value with no handler shows the panel's choice and takes none, as in BuildDog.
   const shown = await mountPanel({ default: () => jsx('AgentPicker', { label: 'Agent', cli: 'codex' }) })
-  await assert.rejects(shown.pick({ label: 'Agent' }, { cli: 'claude-code' }), /takes none/)
+  await assert.rejects(shown.pick({ label: 'Agent' }, { cli: 'claude-code' }), /no onChange/)
   await shown.unmount()
+  // With no handler and no value it is disabled too, and the kit says why.
+  const bare = await mountPanel({ default: () => jsx('AgentPicker', { label: 'Agent' }) })
+  await assert.rejects(
+    bare.pick({ label: 'Agent' }, { cli: 'claude-code' }),
+    /no onChange, so BuildDog draws it disabled/,
+  )
+  await bare.unmount()
 })
 
 test('an AgentPicker: a runtime that is no longer available can be picked again while it is the one selected', async () => {

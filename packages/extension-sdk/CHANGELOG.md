@@ -170,7 +170,8 @@
   that the panel's machine can start a chat on, and needs no permission: the
   window draws the list, and the panel hears only the choice that the person
   makes. Stars and recent models stay in BuildDog. A choice of another
-  runtime carries no effort from the old one.
+  runtime carries no effort from the old one. A picker with no `onChange` is
+  disabled.
 - `Menu` and `MenuItem` draw BuildDog's menu. A Menu opens from the one
   `Button` or `IconButton` that it holds, whose own `onPress` is dropped with
   a warning. A Menu with no button is the context menu of the `BoardCard` or

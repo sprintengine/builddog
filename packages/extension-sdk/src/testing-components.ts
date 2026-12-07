@@ -889,8 +889,8 @@ export async function mountPanel(
         need(at, ['AgentPicker'], 'pick')
         const state = controlState(at.node, at.path)!
         const callback = callbackOf(at.node, 'onChange')
-        if (at.node.props.cli !== undefined && !callback)
-          throw new Error("This AgentPicker shows the panel's choice and takes none (it has no onChange).")
+        if (!callback)
+          throw new Error('This AgentPicker has no onChange, so BuildDog draws it disabled and it takes no choice.')
         // The choice is stored as one string, so it is decoded before its runtime is read.
         const current = typeof state.local === 'string' ? (JSON.parse(state.local) as { cli?: string }).cli : undefined
         const runtime = chatRuntimes.find((each) => each.id === choice.cli)

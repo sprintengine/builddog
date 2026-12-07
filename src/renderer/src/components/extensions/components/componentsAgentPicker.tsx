@@ -67,7 +67,8 @@ export function AgentPickerView({ node }: Props): JSX.Element {
   // With no choice of the panel's yet, the trigger stands on the first runtime
   // offered, as the composer's does, and nothing is sent until the person picks.
   const choice = decode(host.value) ?? (options[0] ? { cli: options[0].value } : null)
-  const disabled = node.props.disabled === true || view.inert || host.readOnly
+  // With no onChange the panel takes no choice, so the person is not offered one.
+  const disabled = node.props.disabled === true || view.inert || host.readOnly || !callback
 
   if (!choice) {
     return (
