@@ -688,7 +688,7 @@ export const COMPONENT_CATALOG = {
     4,
   ),
   // ── Catalogue 5 ──
-  Board: entry({ label: req(requiredLabel), onMove: callback }, 'lanes', 5),
+  Board: entry({ label: req(requiredLabel), onMove: callback, ...editAck }, 'lanes', 5),
   Lane: entry(
     {
       id: req(boardId),
@@ -819,6 +819,17 @@ export function componentValueControl(type: string): { value: string; change: st
   return Object.hasOwn(COMPONENT_VALUE_CONTROLS, type)
     ? COMPONENT_VALUE_CONTROLS[type as keyof typeof COMPONENT_VALUE_CONTROLS]
     : null
+}
+
+/**
+ * The callback whose events the runtime counts and reports back as `$edit`:
+ * a value control's change, and a Board's `onMove`. A board draws each move
+ * ahead of the panel until a render says that the panel has handled it, so the
+ * window lets a move go by its number, never by where the card is drawn.
+ */
+export function componentEditCallback(type: string): string | null {
+  if (type === 'Board') return 'onMove'
+  return componentValueControl(type)?.change ?? null
 }
 
 /** Controls whose press may grant one gesture-gated call (the stationary rule). */
