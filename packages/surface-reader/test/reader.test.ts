@@ -736,3 +736,23 @@ test('a function that needs a press runs only from a press on a pressable contro
   reader.dispatch(callback(find(tree(reader), 'MenuItem'), 'onSelect'), [], { gesture: true })
   assert.deepEqual(opened, ['https://example.com', 'https://example.com'])
 })
+
+test('a path through __proto__, constructor or prototype is refused when the message is applied', () => {
+  const { reader } = open(create({ a: { b: 1 } }), components({ id: 'root', component: 'Text', text: 'Kept' }))
+  for (const component of [
+    { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/__proto__', key: 'id' } },
+    { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/a', key: 'constructor/name' } },
+    { id: 'root', component: 'Text', text: { '@path': '/a/constructor' } },
+    {
+      id: 'root',
+      component: 'Button',
+      text: 'Go',
+      onPress: { functionCall: { '@call': 'set', args: { path: 'prototype/x', value: 1 } } },
+    },
+  ]) {
+    const result = reader.apply(components(component))
+    assert.ok(!result.ok && /__proto__, constructor or prototype/u.test(result.error), JSON.stringify(component))
+  }
+  assert.doesNotThrow(() => reader.view())
+  assert.deepEqual(texts(tree(reader)), ['Kept'])
+})

@@ -171,6 +171,48 @@ function* callsIn(value: unknown): Generator<Record<string, unknown>> {
   }
 }
 
+/** The segments that a path may not pass through, as the A2UI reader's data model refuses them. */
+const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function isForbiddenPath(path: unknown): boolean {
+  return (
+    typeof path === 'string' &&
+    path.split('/').some((segment) => FORBIDDEN_SEGMENTS.has(segment.replace(/~1/gu, '/').replace(/~0/gu, '~')))
+  )
+}
+
+/** Every path that a component names: its template's path and key, its bindings, and the paths of its calls. */
+function* pathsIn(component: Record<string, unknown>): Generator<unknown> {
+  if (isPlainObject(component.children)) {
+    yield component.children.path
+    yield component.children.key
+  }
+  for (const [prop, value] of Object.entries(component)) {
+    if (prop === 'children') continue
+    const pending: unknown[] = [value]
+    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+      if (Array.isArray(next)) for (const each of next) pending.push(each)
+      else if (isPlainObject(next)) {
+        if (Object.hasOwn(next, '@path')) yield next['@path']
+        if (typeof next['@call'] === 'string' && isPlainObject(next.args)) yield next.args.path
+        for (const each of Object.values(next)) pending.push(each)
+      }
+    }
+  }
+}
+
+/** A component that names a path through a forbidden segment, refused before the path is ever read. */
+function pathProblem(components: unknown, path: unknown): string | null {
+  const sentence = (where: string) =>
+    `${where} names a path through __proto__, constructor or prototype, which a surface's data cannot hold.`
+  if (isForbiddenPath(path)) return sentence('This message')
+  if (!Array.isArray(components)) return null
+  for (const component of components as Record<string, unknown>[])
+    for (const each of pathsIn(component))
+      if (isForbiddenPath(each)) return sentence(`Component ${JSON.stringify((component.id as string).slice(0, 64))}`)
+  return null
+}
+
 /**
  * What is wrong with the expressions of a message's components, or null. A
  * function that changes something (`set`, `toggle`, `clear`, `openUrl`) runs
@@ -233,6 +275,8 @@ export function readSurfaceMessage(
   if (shape) return { ok: false, error: shape }
   const template = templateProblem(body.components)
   if (template) return { ok: false, error: template }
+  const path = pathProblem(body.components, body.path)
+  if (path) return { ok: false, error: path }
   const expression = expressionProblem(body.components)
   if (expression) return { ok: false, error: expression }
   return { ok: true, kind, body }

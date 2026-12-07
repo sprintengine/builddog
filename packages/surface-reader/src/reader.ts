@@ -394,8 +394,16 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
               if (built) children.push(built)
             }
         } else if (isTemplate(list)) {
-          const base = ctx.resolvePath(list.path)
-          const items = current.dataModel.get(base)
+          let base = '/'
+          let items: unknown
+          try {
+            base = ctx.resolvePath(list.path)
+            items = current.dataModel.get(base)
+          } catch (error) {
+            // Paths are checked when a message is applied, so this only holds the line behind that check.
+            warnings.add(`${what}: ${list.path} cannot be read (${faultText(error)}), so its items are left out`)
+            items = undefined
+          }
           if (items !== undefined && !Array.isArray(items)) warnings.add(`${what}: ${list.path} is not a list`)
           const seen = new Set<string>()
           ;(Array.isArray(items) ? items : []).forEach((_, index) => {
