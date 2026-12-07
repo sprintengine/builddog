@@ -29,7 +29,7 @@ import {
 
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { COMPONENT_MENU_TRIGGERS } from '../../../../../../packages/extension-sdk/src/components/catalog'
-import { ContextMenu, MenuItem, roveMenuFocus } from '../../ui/ContextMenu'
+import { ContextMenu, MenuDivider, MenuItem, roveMenuFocus } from '../../ui/ContextMenu'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { Popover } from '../../ui/Popover'
 import { componentGestureId, isComponentControlSettled, useGestureRef } from './componentGestures'
@@ -169,29 +169,39 @@ export const CONTEXT_MENU_SHORTCUT = 'Shift+F10'
 
 /** What a card does to offer its context menu, and the menu while it is open. */
 export type ContextMenuHandlers = {
-  menu: ComponentNode | null
+  /** Whether the card offers a context menu at all. */
+  offered: boolean
   onContextMenu?: (event: MouseEvent<HTMLElement>) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   surface: ReactNode
 }
 
+/** An item that the window adds after the panel's own, such as a board card's moves. */
+export type ContextMenuExtra = { key: string; label: string; choose: () => void }
+
 /**
  * A BoardCard's or ListItem's context menu: opened by a right-click at the
- * pointer, or by Shift+F10 or the context menu key at the card's corner.
+ * pointer, or by Shift+F10 or the context menu key at the card's corner. It
+ * holds the panel's own items, then the window's extra ones.
  */
-export function useContextMenu(node: ComponentNode, disabled = false): ContextMenuHandlers {
+export function useContextMenu(
+  node: ComponentNode,
+  disabled = false,
+  extra: readonly ContextMenuExtra[] = [],
+): ContextMenuHandlers {
   const view = useComponents()
   const menu = contextMenuOf(node)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const closeMenu = useCallback(() => setAt(null), [])
-  const offered = menu !== null && !disabled && itemsOf(menu).length > 0
+  const own = menu !== null && itemsOf(menu).length > 0
+  const offered = !disabled && (own || extra.length > 0)
   // A menu that is open when the view turns inert, the card is disabled or the
   // items run out is closed, not hidden, so it does not open again by itself later.
   if (at && (view.inert || !offered)) setAt(null)
-  if (!menu || !offered) return { menu: null, surface: null }
-  const label = String(menu.props.label ?? '')
+  if (!offered) return { offered: false, surface: null }
+  const label = String(menu?.props.label ?? node.props.title ?? '')
   return {
-    menu,
+    offered: true,
     onContextMenu: (event) => {
       if (view.inert) return
       event.preventDefault()
@@ -207,7 +217,20 @@ export function useContextMenu(node: ComponentNode, disabled = false): ContextMe
     surface:
       at && !view.inert ? (
         <ContextMenu x={at.x} y={at.y} ariaLabel={label} onClose={closeMenu} surfaceClassName="min-w-[200px]">
-          <MenuItems menu={menu} onChosen={closeMenu} />
+          {own && menu ? <MenuItems menu={menu} onChosen={closeMenu} /> : null}
+          {own && extra.length > 0 ? <MenuDivider /> : null}
+          {extra.map((item) => (
+            <MenuItem
+              key={item.key}
+              onKeyDown={(event) => roveMenuFocus(event, event.currentTarget.closest<HTMLElement>('[role="menu"]'))}
+              onClick={() => {
+                closeMenu()
+                item.choose()
+              }}
+            >
+              {item.label}
+            </MenuItem>
+          ))}
         </ContextMenu>
       ) : null,
   }

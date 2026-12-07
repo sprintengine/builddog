@@ -180,11 +180,11 @@ export function ListItemView({ node, path }: Props): JSX.Element {
   // Shift+F10 as its key shortcut. It does not claim aria-haspopup, which
   // would say that pressing the row opens the menu.
   const context = useContextMenu(node, disabled === true)
-  const menuKey = context.menu ? { 'aria-keyshortcuts': CONTEXT_MENU_SHORTCUT } : {}
+  const menuKey = context.offered ? { 'aria-keyshortcuts': CONTEXT_MENU_SHORTCUT } : {}
   // A row with only a context menu takes focus so that the keyboard can open
   // it. A focusable element needs a role of its own, so the row is the list
   // item, and the li around it steps aside.
-  const focusableRow = !onPress && context.menu !== null
+  const focusableRow = !onPress && context.offered
   const shown = withoutContextMenu(node)
   const body = (
     <>
@@ -224,7 +224,7 @@ export function ListItemView({ node, path }: Props): JSX.Element {
             'flex w-full items-center gap-2 rounded-md px-2 py-1.5',
             current === true ? 'bg-[color:var(--bg-selected)]' : '',
             disabled === true ? 'opacity-45' : '',
-            context.menu ? FOCUS_RING_CLASS : '',
+            context.offered ? FOCUS_RING_CLASS : '',
           ].join(' ')}
         >
           {body}

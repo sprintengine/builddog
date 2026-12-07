@@ -6,7 +6,6 @@
 import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { BOARD_MOVE_HOLD_MS } from './componentsBoard'
 import { cb, click, draw, key, n, typeInto, type Drawn } from './componentsTestKit'
 
 let drawn: Drawn | null = null
@@ -236,8 +235,6 @@ test('a card moved to the end, then another to the top, is drawn where the panel
   const before = drawn.host.querySelector('[role="status"]')?.textContent
   drawn.draw(board([['lane', ['D', 'B', 'C', 'A']]], 4))
   expect(titles('lane')).toEqual(['D', 'B', 'C', 'A'])
-  act(() => vi.advanceTimersByTime(BOARD_MOVE_HOLD_MS))
-  expect(titles('lane')).toEqual(['D', 'B', 'C', 'A'])
   expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe(before)
 })
 
@@ -285,7 +282,7 @@ test('when the panel handles a move and puts the card elsewhere, the board says 
   expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 is in Triage, 1 of 2')
 })
 
-test('a panel that never renders again: the move is let go after a moment, and the board says where the card is', () => {
+test('no timer lets a move go: it is drawn until a render says that the panel has handled it', () => {
   drawn = draw(
     board(
       [
@@ -297,10 +294,30 @@ test('a panel that never renders again: the move is let go after a moment, and t
   )
   key(cardEl('1'), 'ArrowRight', { altKey: true })
   expect(titles('ready')).toEqual(['1'])
-  act(() => vi.advanceTimersByTime(BOARD_MOVE_HOLD_MS))
-  expect(titles('ready')).toEqual([])
-  expect(titles('triage')).toEqual(['1', '2'])
-  expect(drawn.host.querySelector('[role="status"]')?.textContent).toBe('Task 1 is in Triage, 1 of 2')
+  act(() => vi.advanceTimersByTime(60_000))
+  expect(titles('ready')).toEqual(['1'])
+  expect(titles('triage')).toEqual(['2'])
+})
+
+test('a card offers "Move to" each other lane that takes cards in its context menu, and the move is sent once', () => {
+  drawn = draw(
+    board(
+      [
+        ['triage', ['1', '2']],
+        ['ready', ['3']],
+        ['done', [], { acceptsDrop: false }],
+      ],
+      0,
+    ),
+  )
+  key(cardEl('1'), 'F10', { shiftKey: true })
+  const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+  expect(items.map((item) => item.textContent)).toEqual(['Move to Ready'])
+  click(items[0]!)
+  expect(titles('ready')).toEqual(['3', '1'])
+  expect(titles('triage')).toEqual(['2'])
+  expect(drawn.sent).toEqual([moveOf(1, '1', 'triage', 'ready', 1)])
+  expect(document.querySelector('[role="menu"]')).toBeNull()
 })
 
 function boardWithFoot() {

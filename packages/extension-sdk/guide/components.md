@@ -595,7 +595,10 @@ with `acceptsDrop={false}` refuses cards, and it dims while a card is in
 flight. From the keyboard, Option and an arrow key (Alt off macOS) move the
 focused card one step: up and down within its lane, and left and right to the
 next lane that accepts it. A key that is held down moves the card once, not
-again for each repeat. Focus stays on the card, and the move is announced.
+again for each repeat. Focus stays on the card, and the move is announced. A
+draggable card's context menu also offers "Move to" each other lane that
+accepts it, after the panel's own items, and that moves the card to the end of
+the lane.
 
 Either way, the panel hears one `onMove({ cardId, fromLaneId, toLaneId, index
 })`, where `index` is the card's place in the lane it lands in, counted
@@ -604,8 +607,8 @@ own move at once, so a board stays far inside the message budget. Moves reach
 the panel in the order that the person made them, so a move that takes a card
 back is sent too, even before the panel has drawn the move that it undoes.
 BuildDog draws each card where it was moved until a render of the panel's has
-handled the move, or for 1.5 seconds if the panel does not render again, so the
-panel should apply the move to its state in the handler. If the panel puts the card somewhere else, the card goes there and
+handled the move, so the panel should apply the move to its state in the
+handler. If the panel puts the card somewhere else, the card goes there and
 its place is announced. A board with no `onMove` does not move its cards.
 
 Two rules keep a board's state whole. Apply each move to fresh state, with
