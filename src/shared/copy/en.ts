@@ -727,6 +727,10 @@ export const en = {
         agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
         outsideBoard: 'A Lane is drawn outside its Board.',
       },
+      // src/renderer/src/components/extensions/components/componentsAgentPicker.tsx
+      componentsAgentPicker: {
+        noneHere: 'No agent can run here',
+      },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {
         hitAnError: (name: unknown) => `${name} hit an error`,

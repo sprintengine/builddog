@@ -6,6 +6,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { GhostButton } from '../../ui/Buttons'
 import { InlineNotice } from '../../ui/InlineNotice'
 import { Spinner } from '../../ui/Spinner'
+import { useLaunchableCliOptions } from '../../workspace/agentComposer/useAgentComposer'
 import { ComponentsView } from './ComponentsView'
 import type { ComponentsPanelSession } from './componentsPanelSession'
 
@@ -36,6 +37,9 @@ export function ComponentsPanelHost({
   const state = useSyncExternalStore(session.subscribe, session.state, session.state)
   const [reloadedShown, setReloadedShown] = useState(false)
   const [waited, setWaited] = useState(false)
+  // The chat runtimes an AgentPicker lists: the ones the composer offers a chat,
+  // on the BuildDog this window and the panel's extension both run on.
+  const { chats: agentRuntimes } = useLaunchableCliOptions()
 
   useEffect(() => {
     if (state.reloadedAt === null) return
@@ -106,6 +110,7 @@ export function ComponentsPanelHost({
           inert={inert}
           locale={locale}
           run={state.run}
+          agentRuntimes={agentRuntimes}
         />
       </div>
       {reloadedShown ? (

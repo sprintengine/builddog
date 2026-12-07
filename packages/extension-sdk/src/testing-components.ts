@@ -21,7 +21,13 @@ import type { ComponentsRuntime, PanelModule } from './components/runtime/render
 import { parseComponentTree, type ComponentChild, type ComponentNode } from './components/tree.js'
 import type { ExtensionFrameEventName } from './events.js'
 import type { ExtensionFrameMethod } from './frame.js'
-import { createFakeFrameHost, type FakeFrameHost, type FakeFrameHostOptions } from './testing.js'
+import type { ModuleChatRuntimeOption } from './conversation.js'
+import {
+  createFakeFrameHost,
+  DEFAULT_FAKE_CHAT_RUNTIMES,
+  type FakeFrameHost,
+  type FakeFrameHostOptions,
+} from './testing.js'
 
 // ── Inputs ──────────────────────────────────────────────────────────────────
 
@@ -61,6 +67,13 @@ export type MountPanelOptions = Partial<FakeFrameHostOptions> & {
   /** Whether the person can see it (`ctx.visible`). Default: true. */
   visible?: boolean
   persisted?: PersistedSeed
+  /**
+   * The chat runtimes an AgentPicker lists, as BuildDog's window would: its
+   * own list, which the panel never reads. `pick` refuses a runtime that is not
+   * available here (unless it is the one already chosen) and a model it does
+   * not list. Default: Claude Code and Codex, both installed.
+   */
+  chatRuntimes?: readonly ModuleChatRuntimeOption[]
 }
 
 // ── What a test reads ───────────────────────────────────────────────────────
@@ -116,6 +129,8 @@ export type MountedPanel = {
    * unless the card is already there: BuildDog sends nothing for that.
    */
   move(card: PanelTarget, to: { toLaneId?: string; index: number }): Promise<void>
+  /** Choose a runtime, a model and an effort in an AgentPicker, as the person does in BuildDog's picker. */
+  pick(picker: PanelTarget, choice: { cli: string; model?: string; effort?: string }): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
   type(target: PanelTarget, text: string, options?: { replace?: boolean; submit?: boolean }): Promise<void>
   submit(target: PanelTarget): Promise<void>
@@ -203,6 +218,7 @@ const ROLES: Record<string, string> = {
   StackedProgress: 'progressbar',
   Icon: 'img',
   AgentIcon: 'img',
+  AgentPicker: 'button',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -245,9 +261,22 @@ function fallbackValue(node: ComponentNode): unknown {
       return []
     case 'Tabs':
       return firstEnabledTab(node)
+    case 'AgentPicker':
+      return null
     default:
       return ''
   }
+}
+
+/** An AgentPicker's choice as one comparable string, or undefined when the panel gave none. */
+function agentChoiceOf(node: ComponentNode): string | undefined {
+  const { cli, model, effort } = node.props
+  if (typeof cli !== 'string') return undefined
+  return JSON.stringify({
+    cli,
+    ...(typeof model === 'string' ? { model } : {}),
+    ...(typeof effort === 'string' ? { effort } : {}),
+  })
 }
 
 function describeQuery(query: PanelQuery): string {
@@ -318,6 +347,7 @@ export async function mountPanel(
   let revision = 0
   let ended = false
   const controls = new Map<string, ControlState>()
+  const chatRuntimes = structuredClone([...(options.chatRuntimes ?? DEFAULT_FAKE_CHAT_RUNTIMES)])
   // A Tree's open items that the panel does not hold itself.
   const ownExpanded = new Map<string, Set<string>>()
 
@@ -438,29 +468,32 @@ export async function mountPanel(
   function syncControls(): void {
     const seen = new Set<string>()
     walk((node, path) => {
+      if (node.type === 'AgentPicker') return syncControl(seen, node, path, agentChoiceOf(node), undefined)
       const control = componentValueControl(node.type)
       if (!control) return
-      const id = `${node.type}${path}`
-      seen.add(id)
-      const value = node.props[control.value]
-      const acked =
-        typeof node.props[COMPONENT_EDIT_PROP] === 'number' ? (node.props[COMPONENT_EDIT_PROP] as number) : 0
-      const state = controls.get(id)
-      if (!state) {
-        const fallback = node.props[DEFAULT_PROP[control.value]!]
-        controls.set(id, { local: value ?? fallback ?? fallbackValue(node), remote: value, acked, sent: 0 })
-        return
-      }
-      if (!Object.is(state.remote, value) || state.acked !== acked) {
-        const caughtUp = acked >= state.sent
-        state.local = value !== undefined && caughtUp ? value : state.local
-        state.remote = value
-        state.acked = acked
-      }
+      syncControl(seen, node, path, node.props[control.value], node.props[DEFAULT_PROP[control.value]!])
     })
     // A control the window no longer draws (gone from the tree, or in a tab or
     // Collapsible now hidden) is unmounted there, and what was typed in it with it.
     for (const id of [...controls.keys()]) if (!seen.has(id)) controls.delete(id)
+  }
+
+  /** One control's state, by the edit protocol: a render that lags the person's edits leaves the value alone. */
+  function syncControl(seen: Set<string>, node: ComponentNode, path: string, value: unknown, fallback: unknown): void {
+    const id = `${node.type}${path}`
+    seen.add(id)
+    const acked = typeof node.props[COMPONENT_EDIT_PROP] === 'number' ? (node.props[COMPONENT_EDIT_PROP] as number) : 0
+    const state = controls.get(id)
+    if (!state) {
+      controls.set(id, { local: value ?? fallback ?? fallbackValue(node), remote: value, acked, sent: 0 })
+      return
+    }
+    if (!Object.is(state.remote, value) || state.acked !== acked) {
+      const caughtUp = acked >= state.sent
+      state.local = value !== undefined && caughtUp ? value : state.local
+      state.remote = value
+      state.acked = acked
+    }
   }
 
   // ── Finding what is drawn ──
@@ -710,6 +743,30 @@ export async function mountPanel(
         if (toLaneId === fromLaneId && to.index === here) return
         dispatch(callback, [{ cardId, fromLaneId, toLaneId, index: to.index }])
       }),
+    pick: (target, choice) =>
+      act(() => {
+        const at = resolve(target)
+        need(at, ['AgentPicker'], 'pick')
+        const state = controlState(at.node, at.path)!
+        const callback = callbackOf(at.node, 'onChange')
+        if (at.node.props.cli !== undefined && !callback)
+          throw new Error("This AgentPicker shows the panel's choice and takes none (it has no onChange).")
+        const current = (state.local as { cli?: string } | null)?.cli
+        const runtime = chatRuntimes.find((each) => each.id === choice.cli)
+        if (!runtime || (!runtime.available && runtime.id !== current))
+          throw new Error(`BuildDog's picker does not list "${choice.cli}" here.`)
+        if (choice.model !== undefined && !runtime.models.some((model) => model.id === choice.model))
+          throw new Error(`BuildDog's picker lists no model "${choice.model}" for ${runtime.label}.`)
+        const next = {
+          cli: choice.cli,
+          ...(choice.model === undefined ? {} : { model: choice.model }),
+          ...(choice.effort === undefined ? {} : { effort: choice.effort }),
+        }
+        // The window compares a choice by its value, as one string.
+        state.local = JSON.stringify(next)
+        state.sent += 1
+        dispatch(callback, [next], state.sent)
+      }),
     type: (target, text, typing = {}) =>
       act(() => {
         const at = resolve(target)
@@ -822,6 +879,7 @@ export async function mountPanel(
       const at = resolve(target)
       const state = controlState(at.node, at.path)
       if (!state) throw new Error(`A ${at.node.type} holds no value.`)
+      if (at.node.type === 'AgentPicker') return typeof state.local === 'string' ? JSON.parse(state.local) : null
       return structuredClone(state.local)
     },
     rowsOf(table) {

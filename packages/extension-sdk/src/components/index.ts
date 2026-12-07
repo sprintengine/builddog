@@ -152,6 +152,8 @@ export const BoardCard = tag<T.BoardCardProps>('BoardCard')
 export const AgentIcon = tag<T.AgentIconProps>('AgentIcon')
 export const Icon = tag<T.IconProps>('Icon')
 export const StackedProgress = tag<T.StackedProgressProps>('StackedProgress')
+// Catalogue 6.
+export const AgentPicker = tag<T.AgentPickerProps>('AgentPicker')
 
 /** The JSX namespace TypeScript checks a panel's JSX with (`jsxImportSource`). */
 export declare namespace JSX {

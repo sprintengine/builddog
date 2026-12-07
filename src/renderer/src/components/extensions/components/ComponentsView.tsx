@@ -65,9 +65,11 @@ import {
   ToolbarView,
 } from './componentsLayout'
 import { AgentIconView, BoardView, IconView, StackedProgressView } from './componentsBoard'
+import { AgentPickerView } from './componentsAgentPicker'
 import { TableView } from './componentsTable'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
+import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 
 type NodeView = (props: { node: ComponentNode; path: string }) => JSX.Element
 
@@ -115,6 +117,7 @@ const VIEWS: Record<string, NodeView> = {
   Icon: IconView,
   AgentIcon: AgentIconView,
   StackedProgress: StackedProgressView,
+  AgentPicker: AgentPickerView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */
@@ -130,6 +133,9 @@ function NodeView({
   if (!View) return <UnsupportedView name={node.type} />
   return <View node={node} path={path} />
 }
+
+// A view drawn without a host's list (a test, a shot) offers no runtime.
+const NO_RUNTIMES: ReadonlyArray<CliRuntimeOption> = []
 
 function renderChildren(children: ComponentChild[], path: string): ReactNode {
   return children.map((child, index) => {
@@ -149,6 +155,7 @@ export function ComponentsView({
   inert,
   locale,
   run = '',
+  agentRuntimes = NO_RUNTIMES,
 }: ComponentsViewProps): JSX.Element {
   const container = useRef<HTMLDivElement | null>(null)
   const gestures = useMemo<ComponentGestures>(() => {
@@ -188,9 +195,10 @@ export function ComponentsView({
       locale,
       run,
       gestures,
+      agentRuntimes,
       renderChildren,
     }),
-    [dispatch, grantGesture, openLink, readImage, inert, locale, run, gestures],
+    [dispatch, grantGesture, openLink, readImage, inert, locale, run, gestures, agentRuntimes],
   )
 
   return (

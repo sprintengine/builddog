@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 import { COMPONENT_EDIT_PROP } from '../../../../../../packages/extension-sdk/src/components/catalog'
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 import { TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from '../../ui/tokens'
 import {
   ComponentGesturesContext,
@@ -26,6 +27,8 @@ export type ComponentsContextValue = {
   /** The run that drew the tree: the edit protocol's count starts over with a new one. */
   run: string
   gestures: ComponentGestures
+  /** The chat runtimes an AgentPicker offers: the window's own list, never the panel's. */
+  agentRuntimes: ReadonlyArray<CliRuntimeOption>
   /** Draw one node's children. */
   renderChildren(children: ComponentChild[], path: string): ReactNode
 }

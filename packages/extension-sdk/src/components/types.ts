@@ -317,3 +317,29 @@ export type StackedProgressProps = {
   inProgress?: number
   remaining?: number
 }
+
+// Catalogue 6: the agent and model picker, menus, dialogs, drawers and a date and time input.
+
+/** The choice an AgentPicker reports: a runtime, a model on it, and an effort level. */
+export type AgentChoice = {
+  /** The runtime's id, as BuildDog names it: `claude-code`, `codex`, `opencode`. */
+  cli: string
+  /** The model's id on that runtime; absent is the runtime's own default. */
+  model?: string
+  /** The effort level's id (`high`), when the runtime offers levels and one is set. */
+  effort?: string
+}
+/**
+ * BuildDog's own agent and model picker, the one its composer uses. BuildDog
+ * lists the runtimes the machine can start a chat on and their models; the
+ * panel gives the choice in force and hears the person's choice.
+ */
+export type AgentPickerProps = {
+  /** Its accessible name ("Agent for this task"); the trigger shows the model. */
+  label: string
+  cli?: string
+  model?: string
+  effort?: string
+  disabled?: boolean
+  onChange?: (choice: AgentChoice) => void
+}

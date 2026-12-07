@@ -16,6 +16,7 @@ import {
   settings,
   shell,
   update,
+  type AgentChoice,
   type Atom,
   type BoardMove,
 } from '../src/components/index.js'
@@ -449,4 +450,43 @@ test('a board: a card is moved as a drag or the keyboard moves it, and a lane th
   assert.ok(view.find({ type: 'BoardCard', label: 'Task 1' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
+})
+
+test('an AgentPicker: a choice is picked from what BuildDog lists here, and the kit refuses what the picker would not offer', async () => {
+  const choice = atom<AgentChoice>({ cli: 'claude-code', model: 'opus' })
+  const Panel = () =>
+    jsx('AgentPicker', { label: 'Agent', ...read(choice), onChange: (next: AgentChoice) => set(choice, next) })
+  const view = await mountPanel(
+    { default: Panel },
+    {
+      chatRuntimes: [
+        {
+          id: 'claude-code',
+          label: 'Claude Code',
+          available: true,
+          models: [
+            { id: 'opus', label: 'Opus' },
+            { id: 'sonnet', label: 'Sonnet' },
+          ],
+          lastSelected: true,
+        },
+        { id: 'codex', label: 'Codex', available: true, models: [], lastSelected: false },
+        { id: 'cursor', label: 'Cursor', available: false, models: [], lastSelected: false },
+      ],
+    },
+  )
+  assert.deepEqual(view.valueOf({ role: 'button', label: 'Agent' }), { cli: 'claude-code', model: 'opus' })
+  await view.pick({ label: 'Agent' }, { cli: 'claude-code', model: 'sonnet', effort: 'high' })
+  assert.deepEqual(read(choice), { cli: 'claude-code', model: 'sonnet', effort: 'high' })
+  assert.deepEqual(view.valueOf({ label: 'Agent' }), { cli: 'claude-code', model: 'sonnet', effort: 'high' })
+  await view.pick({ label: 'Agent' }, { cli: 'codex' })
+  assert.deepEqual(read(choice), { cli: 'codex' })
+  await assert.rejects(view.pick({ label: 'Agent' }, { cli: 'cursor' }), /does not list "cursor"/)
+  await assert.rejects(view.pick({ label: 'Agent' }, { cli: 'codex', model: 'gpt-5.5' }), /no model "gpt-5.5"/)
+  await view.unmount()
+
+  // A value with no handler shows the panel's choice and takes none, as in BuildDog.
+  const shown = await mountPanel({ default: () => jsx('AgentPicker', { label: 'Agent', cli: 'codex' }) })
+  await assert.rejects(shown.pick({ label: 'Agent' }, { cli: 'claude-code' }), /takes none/)
+  await shown.unmount()
 })

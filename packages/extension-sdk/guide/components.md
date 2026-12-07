@@ -179,7 +179,7 @@ panel.
 | `host.call(method, params, { signal?, timeoutMs? })`, `host.has(method)` | Any frame host method (the `api-renderer` topic): `workspace.list`, `files.read`, `chat.draft`, `toast`, … typed as a frame's `studio.host.call` is. A refusal rejects with its `code` |
 | `api.version` | The version of this module's shape (now 1), as a frame's `studio.api.version` |
 | `env.locale`, `env.theme`, `env.client` | BuildDog's language; `{ colorScheme }` (reading it while rendering draws again when the person switches light and dark); `'desktop'` (a local or paired desktop window) or `'web'` |
-| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 5), and whether it draws a component or takes a prop on it |
+| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 6), and whether it draws a component or takes a prop on it |
 | `storage.get(key)`, `.set(key, value)`, `.delete(key)`, `.keys({ prefix })` | The extension's storage, each taking `{ workspaceId }` for a workspace's (`storage:own`) |
 | `settings.get(key?)`, `settings.set(key, value)`, `settings.onDidChange(handler)` | Its Settings values (`settings:own`). `onDidChange` hears them change, in BuildDog's Settings or by any other writer, and is handed the values as they are now; whoever opened the panel must be able to read them |
 | `secrets.has(key)`, `secrets.set(key, value, { allowedOrigins })`, `secrets.delete(key)` | Its secrets (`secrets:own`). The value goes in and never comes back to a panel: only whether one is set does. The worker sends it, with `fetchWithSecret`, to the origins given |
@@ -269,9 +269,10 @@ test('an item typed and added is kept for the workspace', async () => {
 `files`, `backlogItems`, `invoker`, `main` for a worker from
 `createFakeMainHost`), or `studio` (one made beforehand), and `panelId`
 (default `panel`), `workspaceId` (null for none), `theme`, `locale`, `client`,
-`visible` and `persisted` (`{ plugin, workspace }`: values an earlier run
+`visible`, `persisted` (`{ plugin, workspace }`: values an earlier run
 stored; `stored(value, version)` stores one as an older version did, to test
-`migrate`). It resolves once the panel has drawn. One panel runs at a time.
+`migrate`), and `chatRuntimes` (what an `AgentPicker` lists, by default Claude
+Code and Codex, both installed). It resolves once the panel has drawn. One panel runs at a time.
 
 | On the view | What it does |
 | --- | --- |
@@ -279,6 +280,7 @@ stored; `stored(value, version)` stores one as an older version did, to test
 | `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link, ListItem or BoardCard; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
 | `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
+| `pick(picker, { cli, model?, effort? })` | An AgentPicker, chosen as the person chooses in BuildDog's picker (see Choosing an agent) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
 | `valueOf(target)`, `rowsOf(table)`, `expandedOf(tree)`, `tree()` | What BuildDog shows: a control's value by the edit protocol, a Table's rows in the order drawn, a Tree's open items, the whole tree with handlers as `'[handler]'` |
 | `errors`, `warnings`, `refusals` | What the panel threw and the renders BuildDog would refuse; the props and components it would drop; every call it refused, even one the panel caught |
@@ -437,6 +439,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `AgentIcon` | 5 | nothing | `cli: string` · `model?: string` |
 | `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
 | `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
+| `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -610,6 +613,52 @@ when it has an `onPress`.
 `StackedProgress` is the board's progress: the share of work that is `done`,
 `inReview`, `inProgress` and `remaining`, in one bar. Its `label` names it, and
 a screen reader hears the counts.
+
+## Choosing an agent
+
+`AgentPicker` is BuildDog's own agent and model picker, the one that the
+composer opens, never a copy of it. Its trigger is a 26px button with the
+runtime's mark and the model's name. It opens the picker that a person already
+knows: the runtimes down the side, a search across all of them, their starred
+models, and the effort for the model chosen.
+
+```tsx
+import { atom, read, set, AgentPicker, type AgentChoice } from '@builddog/extension-sdk/components'
+
+const agent = atom<AgentChoice>('agent', { cli: 'claude-code' }, { persist: 'workspace' })
+
+export function AgentRow() {
+  return <AgentPicker label="Agent for new tasks" {...read(agent)} onChange={(choice) => set(agent, choice)} />
+}
+```
+
+The choice is `{ cli, model?, effort? }`: the runtime's id, the model's id, and
+the effort level's id. The `cli` and `model` are the ids that `openChat` takes,
+so they can be handed straight to it. `openChat` does not take an effort yet, so
+a panel keeps the effort for its own use. A choice of another runtime carries no
+effort from the old one, because each runtime has levels of its own.
+
+BuildDog lists the chat runtimes that the panel's own machine can start a chat
+on, the same ones that the composer offers. The panel never sees the list, and
+it needs no permission to show the picker: it hears only the choice that the
+person makes. Its extension runs on that same machine, so a chat that it starts
+with the choice runs where the list was read. A worker that wants the list
+itself calls `listChatRuntimes`, which needs `providers:read`. Stars and recent
+models are the person's own, kept by BuildDog, and a panel never reads them.
+
+The picker is a value control. With `cli` and `onChange` it is controlled: each
+choice goes to the panel numbered, and BuildDog keeps the person's choice on
+screen until a render of the panel's has handled it. With no `cli` the trigger
+stands on the first runtime offered and nothing is sent until the person
+chooses. A `cli` with no `onChange` shows the choice and cannot be changed. With
+no runtime at all on the machine, the trigger is disabled and says so.
+
+The testing kit chooses as the person does: `await view.pick({ label: 'Agent
+for new tasks' }, { cli: 'codex' })`. It lists `chatRuntimes` (a `mountPanel`
+option) and refuses a runtime that is not installed there, unless it is the one
+already chosen, a model that the runtime does not list, a disabled picker, and
+a picker with a `cli` but no `onChange`. `valueOf` answers the choice, or null
+when the panel gave none.
 
 ## Limits
 

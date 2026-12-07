@@ -38,7 +38,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 5
+export const COMPONENT_CATALOG_VERSION = 6
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -728,6 +728,22 @@ export const COMPONENT_CATALOG = {
     'none',
     5,
   ),
+  // ── Catalogue 6 ──
+  // The app's own agent and model picker: the window lists the runtimes and
+  // their models, and the panel hears only the choice the person makes.
+  AgentPicker: entry(
+    {
+      label: req(requiredLabel),
+      cli: opt(runtimeId),
+      model: opt(str({ min: 1, max: 128 })),
+      effort: opt(str({ min: 1, max: 64, pattern: /^[A-Za-z0-9_.:-]+$/u })),
+      disabled: flag,
+      onChange: callback,
+      ...editAck,
+    },
+    'none',
+    6,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -773,6 +789,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Markdown',
   'Board',
   'BoardCard',
+  'AgentPicker',
 ])
 
 /** The child types a slot holds; each of them lives only in a parent with that slot. */
@@ -823,12 +840,15 @@ export function componentValueControl(type: string): { value: string; change: st
 
 /**
  * The callback whose events the runtime counts and reports back as `$edit`:
- * a value control's change, and a Board's `onMove`. A board draws each move
+ * a value control's change, an AgentPicker's choice, and a Board's `onMove`. A board draws each move
  * ahead of the panel until a render says that the panel has handled it, so the
  * window lets a move go by its number, never by where the card is drawn.
  */
 export function componentEditCallback(type: string): string | null {
   if (type === 'Board') return 'onMove'
+  // An AgentPicker's value is three props (cli, model, effort), so it is not a
+  // one-prop value control, but its choices are counted the same way.
+  if (type === 'AgentPicker') return 'onChange'
   return componentValueControl(type)?.change ?? null
 }
 

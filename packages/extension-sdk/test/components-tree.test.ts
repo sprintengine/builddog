@@ -33,7 +33,7 @@ test('every catalogue component is exported by the module, named as itself', () 
   for (const name of Object.keys(COMPONENT_CATALOG)) {
     assert.equal((module as Record<string, unknown>)[name], name, name)
   }
-  assert.equal(module.ui.catalog, 5)
+  assert.equal(module.ui.catalog, 6)
   assert.ok(module.ui.has('Table', 'onLoadMore'))
   assert.ok(!module.ui.has('Table', '$edit'))
   assert.ok(!module.ui.has('Carousel'))
@@ -233,4 +233,15 @@ test('a Board whose lane ids repeat, or whose card ids repeat across its lanes, 
   )
   assert.equal(fine.tree?.type, 'Board')
   assert.deepEqual(fine.warnings, [])
+})
+
+test('an AgentPicker takes a runtime id, a model and an effort, and holds no children', () => {
+  const props = (
+    drawn(node('AgentPicker', { label: 'Agent', cli: 'codex', model: 'gpt-5.5', effort: 'high' })).tree as ComponentNode
+  ).props
+  assert.deepEqual(props, { label: 'Agent', cli: 'codex', model: 'gpt-5.5', effort: 'high' })
+  const odd = drawn(node('AgentPicker', { label: 'Agent', cli: 'Not a runtime!', effort: 'very high' }))
+  assert.deepEqual((odd.tree as ComponentNode).props, { label: 'Agent' })
+  assert.equal(odd.warnings.length, 2)
+  refused(node('AgentPicker', { label: 'Agent' }, ['text']), /AgentPicker/)
 })
