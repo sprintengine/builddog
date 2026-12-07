@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+// A surface panel drawn through the code that every client shares: the
+// session subscribes to `surfaces.panel`, its reader takes what comes down,
+// and the window's own controls draw it. A real panel (definePanel) stands in
+// for the worker behind a client that carries its envelopes as the Studio
+// does, so a press goes up as an action, its refusal is shown where the panel
+// is, a sentence says why the panel cannot be drawn, and a new viewer's
+// snapshot starts it again.
+
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, expect, test } from 'vitest'
+
+import {
+  Board,
+  BoardCard,
+  Button,
+  Lane,
+  Stack,
+  action,
+  bind,
+  definePanel,
+  each,
+  type SurfaceInvoker,
+} from '../../../../../../packages/extension-sdk/src/surfaces/index'
+import type { StudioSurfacePush } from '../../../../../../packages/studio-protocol/src/public'
+import { click } from '../components/componentsTestKit'
+import { createSurfacePanelSession, type SurfacePanelClient } from './surfacePanelSession'
+import { SurfacePanelView } from './SurfacePanelView'
+
+let cleanup: (() => void) | null = null
+afterEach(() => {
+  cleanup?.()
+  cleanup = null
+})
+
+type Tasks = { lanes: Array<{ key: string; title: string; cards: Array<{ key: string; title: string }> }> }
+
+function tasksPanel() {
+  return definePanel<Tasks>({
+    id: 'tasks',
+    layout: Stack({
+      children: [
+        Board({
+          label: 'Tasks',
+          onMove: action('task.move'),
+          children: each(
+            '/lanes',
+            'key',
+            Lane({
+              laneId: bind('key'),
+              title: bind('title'),
+              children: each('cards', 'key', BoardCard({ cardId: bind('key'), title: bind('title'), draggable: true })),
+            }),
+          ),
+        }),
+        Button({ text: 'Archive', onPress: action('task.archive') }),
+      ],
+    }),
+    load: () => ({
+      lanes: [
+        { key: 'todo', title: 'To do', cards: [{ key: 'a', title: 'Alpha' }] },
+        { key: 'done', title: 'Done', cards: [] },
+      ],
+    }),
+    actions: {
+      'task.archive': ({ edit }) => edit.refuse('Nothing is done yet.'),
+      'task.move': ({ edit }) => edit.refuse('That task or its lane is gone.'),
+    },
+  })
+}
+
+/** A client that carries a panel's envelopes as a Studio does: a viewer per subscription, under an id of its own. */
+function studioOver(panel: ReturnType<typeof tasksPanel>) {
+  const owner: SurfaceInvoker = { clientId: 'owner', grants: ['extension:read', 'extension:operate'] }
+  let listener: ((payload: StudioSurfacePush) => void) | null = null
+  let made = 0
+  let current = ''
+  const subscribeViewer = (workspaceId: string | null) => {
+    const id = `viewer-${(made += 1)}`
+    current = id
+    void panel.server.subscribe({
+      id,
+      workspaceId,
+      invoker: owner,
+      send: (down) => listener?.({ type: 'down', viewer: id, down }),
+      close: () => undefined,
+    })
+  }
+  const client = {
+    subscribe(_topic: string, params: { workspaceId: string | null }, heard: { onPayload(payload: never): void }) {
+      listener = heard.onPayload as (payload: StudioSurfacePush) => void
+      subscribeViewer(params.workspaceId)
+      return () => panel.server.unsubscribe(current)
+    },
+    async request(method: string, params: { viewer: string; up: never }) {
+      if (method === 'surfaces.act' && params.viewer === current)
+        await panel.server.receive(params.viewer, params.up, owner)
+      return {}
+    },
+  } as unknown as SurfacePanelClient
+  return {
+    client,
+    /** The Studio says the panel cannot be drawn now. */
+    unavailable: (message: string) => {
+      panel.server.unsubscribe(current)
+      listener?.({ type: 'unavailable', message })
+    },
+    /** The worker runs again: a new viewer, which is sent a fresh snapshot. */
+    again: () => subscribeViewer(null),
+  }
+}
+
+async function settle(panel: ReturnType<typeof tasksPanel>): Promise<void> {
+  await act(async () => {
+    await panel.settled()
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+}
+
+test('a surface panel is drawn, refused and started again through the code that every client shares', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const panel = tasksPanel()
+  const studio = studioOver(panel)
+  const session = createSurfacePanelSession({
+    client: studio.client,
+    panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
+    openUrl: () => undefined,
+    openChat: () => undefined,
+    openFile: () => undefined,
+  })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root: Root = createRoot(host)
+  act(() => root.render(<SurfacePanelView session={session} openLink={() => undefined} locale="en" />))
+  cleanup = () => {
+    act(() => root.unmount())
+    session.close()
+    host.remove()
+  }
+  await settle(panel)
+  expect(host.textContent).toContain('Alpha')
+  expect(host.textContent).toContain('Done')
+
+  // A press goes up as an action, and the panel's refusal is shown where the panel is.
+  const archive = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Archive')!
+  act(() => click(archive))
+  await settle(panel)
+  expect(host.textContent).toContain('Nothing is done yet.')
+
+  // The worker stopped: one sentence says so, over the panel as it was, which answers nothing.
+  act(() => studio.unavailable('Extension "local.tasks" was switched off, so its worker stopped.'))
+  expect(host.textContent).toContain('was switched off, so its worker stopped.')
+  expect(host.textContent).not.toContain('Nothing is done yet.')
+
+  // It runs again: the new viewer's snapshot draws the panel afresh.
+  act(() => studio.again())
+  await settle(panel)
+  expect(host.textContent).toContain('Alpha')
+  expect(host.textContent).not.toContain('switched off')
+})

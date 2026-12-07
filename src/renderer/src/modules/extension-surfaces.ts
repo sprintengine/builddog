@@ -1,11 +1,13 @@
 // The surfaces approved extensions declare (panels, doors, settings
 // sections, custom editors), each drawn in a sandboxed frame (ExtensionFrame) from a document
-// the Studio builds.
+// the Studio builds, except a surface panel (`ui: "surface"`), which has no
+// entry and is drawn from what its worker sends (SurfacePanelView.tsx).
 //
 // The surfaces are registered from the extensions' extension.json
 // (extension-contributions.tsx); the pane, the door shell and Settings read
 // them from here.
 
+import type { ExtensionPanelContribution } from '../../../../packages/extension-sdk/src/extension-manifest'
 import type { ExtensionSurfaceContribution, ExtensionSurfacePoint } from '../../../shared/modules/third-party-manifest'
 import type { InternalRendererHost } from './renderer-host'
 
@@ -13,7 +15,8 @@ export type LoadedExtensionSurface = {
   /** The extension's install key. */
   key: string
   point: ExtensionSurfacePoint
-  contribution: ExtensionSurfaceContribution
+  /** What extension.json declares: a surface panel has no `entry`. */
+  contribution: ExtensionSurfaceContribution | ExtensionPanelContribution
   /** The extension's scoped host, for what a frame's admitted client calls do in this window. */
   host: InternalRendererHost
   /** Whether it may be offered now: the extension is switched on and still served. Absent: always. */

@@ -780,6 +780,14 @@ export const en = {
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
     },
+    // src/renderer/src/components/extensions/surfaces: a surface panel, drawn from what its extension's worker sends.
+    surfacePanel: {
+      actionTooLarge: 'That was too much to send to the panel at once.',
+      tooLarge: 'The panel sent more than this window draws at once.',
+      ended: 'This panel is no longer served here.',
+      loading: 'Opening the panel',
+      noStudio: 'This window does not reach the machine that this panel belongs to.',
+    },
     // src/renderer/src/components/extensions/extensionOpener.ts
     extensionOpener: {
       wantsToOpen: (name: unknown, host: unknown) => `${name} wants to open ${host}`,

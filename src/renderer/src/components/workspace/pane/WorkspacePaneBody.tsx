@@ -20,6 +20,7 @@ import { useAgentPresentTabIds } from './agentPresence'
 import { createPairedDiffSource } from '../../auxWindows/diffViewerSource'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { ExtensionSurfaceMount } from '../../extensions/ExtensionSurfaceMount'
+import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { usePaneFolder } from '../../panels/agentChat/paneFolder'
 import { useRemoteChat } from '../../panels/agentChat/remoteChatRegistry'
 import { defaultDiffSource } from './defaultDiffSource'
@@ -82,6 +83,31 @@ export function hiddenBrowserLayerStyle(recording: boolean): React.CSSProperties
 
 // The explicit, labelled unavailable state (never a silently blank surface) —
 // the same copy WorkspaceLayout shows for a disabled or stale FlexLayout tab.
+/** An extension's panel in a pane: one whose chat is on another machine asks that machine for a panel this window lacks. */
+function PaneExtensionPanel({
+  extensionKey,
+  panel,
+  workspaceId,
+  paneTabId,
+}: {
+  extensionKey: string
+  panel: string
+  workspaceId: string
+  paneTabId: string
+}) {
+  const chat = usePaneChat(workspaceId)
+  return (
+    <ExtensionSurfaceMount
+      extensionKey={extensionKey}
+      point="panels"
+      id={panel}
+      workspaceId={workspaceId}
+      paneTabId={paneTabId}
+      remotePane={chat.environment !== null}
+    />
+  )
+}
+
 function PaneUnavailable() {
   return (
     <div
@@ -410,10 +436,9 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
       return <LibraryTab workspaceId={workspaceId} active={active} />
     case 'extension':
       return tab.extension && selectModuleEnabled(moduleOverrides, tab.extension.key) ? (
-        <ExtensionSurfaceMount
+        <PaneExtensionPanel
           extensionKey={tab.extension.key}
-          point="panels"
-          id={tab.extension.panel}
+          panel={tab.extension.panel}
           workspaceId={workspaceId}
           paneTabId={tab.id}
         />

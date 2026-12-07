@@ -28,6 +28,7 @@ import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focu
 import { EmptyState } from '../ui/EmptyState'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { ComponentsPanelHost } from './components/ComponentsPanelHost'
+import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
 import { createExtensionOpener, forgetAllowedHosts } from './extensionOpener'
 import {
   createComponentsPanelSession,
@@ -76,6 +77,8 @@ type ExtensionSurfaceMountProps = {
   className?: string
   /** Drawn under the frame's title for assistive tech: a custom editor names its file. */
   title?: string
+  /** The pane's chat is on another machine: a panel this window does not run is asked of that machine. */
+  remotePane?: boolean
 }
 
 const DRAW_FAILED = 'The extension could not draw this.'
@@ -125,7 +128,35 @@ async function readOwnImage(extensionKey: string, frame: string, src: string): P
   })
 }
 
-export function ExtensionSurfaceMount({
+/**
+ * A surface panel (`ui: "surface"`) is drawn from what its worker sends,
+ * through the surface reader, and never in a frame. So is a panel in a pane
+ * whose chat is on another machine when this window's Studio does not run its
+ * extension: that machine's Studio says whether it serves the panel.
+ */
+export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactElement {
+  useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
+  const loaded = getExtensionSurface(props.extensionKey, props.point, props.id)
+  const surface =
+    props.point === 'panels' &&
+    props.workspaceId !== undefined &&
+    (loaded?.contribution.ui === 'surface' || (loaded === undefined && props.remotePane === true))
+  if (surface)
+    return (
+      <div className={['relative h-full min-h-0 w-full', props.className ?? ''].join(' ')}>
+        <SurfacePanelPane
+          extensionKey={props.extensionKey}
+          panelId={props.id}
+          workspaceId={props.workspaceId!}
+          {...(props.paneTabId ? { paneTabId: props.paneTabId } : {})}
+          {...(loaded ? { host: loaded.host } : {})}
+        />
+      </div>
+    )
+  return <FrameSurfaceMount {...props} />
+}
+
+function FrameSurfaceMount({
   extensionKey,
   point,
   id,
