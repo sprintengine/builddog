@@ -643,14 +643,16 @@ unsubscriber answers it at once.
   ships, for a worker thread or a data file; only verified files whose bytes
   still match resolve.
 
-MCP tool names are lower-case letters, digits and underscores. A name that
-matches a core gateway tool, falls in one of the shell's families (`browser`,
-`canvas`, `editor`, `tour`, `terminal`) or matches another extension's tool is
-a registration error naming the conflict. The core families (`agent`,
-`backlog`, `cli`, `conversation`, `extension`, `local_server`, `marketplace`,
-`module`, `pull_request`, `schedule`, `tailnet`, `workspace`, `worktree`, and
-`studio`, `sprintengine`, `app`) are reserved for core tools; name yours in a
-family of your own (`decisions_record`). The gateway does not rename or prefix
+MCP tool names are lower-case letters, digits and underscores. A name is a
+registration error, which names the conflict, when it matches a core gateway
+tool or another extension's tool. It is one too when its family, the part
+before its first dot or underscore, is one that BuildDog keeps for its own tools
+on any server: the shell's (`browser`, `canvas`, `editor`, `tour`, `terminal`)
+and the core's (`agent`, `artifacts`, `backlog`, `cli`, `conversation`,
+`extension`, `file`, `marketplace`, `module`, `plugin`, `schedule`,
+`subagent`, `tailnet`, `visual`, `workspace`, `worktree`, `studio`,
+`sprintengine` and `app`). Name yours in a family of your own
+(`decisions_record`). The gateway does not rename or prefix
 extension tools. A tool's handler receives `context.metadata.verified`: true
 when a launch token or the tailnet proved who is calling
 (`supports('mcp-verified-identity')`).

@@ -597,7 +597,9 @@ the tools that it hands agents run on that machine. A hook guards the chats
 of the server that it is installed on, and no other. The approval review names
 the machine (`extension.installed` says its name as `machine`), and an
 extension's row says that a hook applies to chats on the machine that it is
-installed on only.
+installed on only. A server in a WSL distribution names its machine by the
+distribution ("WSL: Ubuntu"), since the host name that it sees is usually the
+Windows computer's. Any other server names its machine by its host name.
 
 The desktop app keeps its extensions in the person's BuildDog folder. Any
 other server keeps them in its data directory (`installed-extensions`), so a
@@ -608,9 +610,12 @@ setting and storage folder that an extension keeps there is the desktop's.
 Its chats and launches are handed none of the MCP servers, skills and
 providers that the directory keeps projected for the desktop's chats.
 A server with no window of its own refuses
-`extension.reportRegistry`. The desktop still relays the tools of its own
-extensions to the agents in its WSL distributions, until a distribution's
-server serves its own. A desktop window paired with the desktop draws that
+`extension.reportRegistry`. The desktop relays none of its extensions to the
+agents in its WSL distributions: not the tools that its extensions add, and
+not its `extension.list` and `extension.status`, which describe the
+extensions that run on Windows (`src/server/wsl/wsl-tool-relay.ts`). A
+distribution's agents get the tools of the extensions installed in that
+distribution, from its own server. A desktop window paired with the desktop draws that
 desktop's extensions. A browser tab is not granted `extensions:operate`, so a
 web tab draws no extension surfaces. A browser tab, an owner's included, may
 list the extensions on its server, and is refused every method that changes
@@ -618,6 +623,11 @@ which run there: install, approve, switch, update, uninstall and the
 development folders (`src/server/rpc/studio-browser-reach.ts`).
 
 Not built in this platform, and not offered by the SDK:
+
+- the app's own `extension.*` agent tools (list, status, install and the
+  development loop) on any server but the desktop app's own: an agent on a
+  standalone, WSL or SSH server gets the tools that the extensions installed
+  there add, and none of the tools that list, inspect or develop extensions;
 
 - the components runtime (host-drawn controls an extension declares);
 - `install`, `update` and `open` of a published extension from the CLI or an

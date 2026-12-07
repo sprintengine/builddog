@@ -31,6 +31,7 @@ import {
 import { createConnection } from 'node:net'
 import { desktopToolParts } from '../../main/automation/gateway-tools-parity.test-helper'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
+import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import {
   createWslEnvironmentManager,
   wsl1Refusal,
@@ -85,6 +86,11 @@ const cleanups: Array<() => unknown> = []
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
+
+/** A gateway that serves `tools` as its core's own. */
+function coreOnly(tools: McpToolRegistration[]) {
+  return { ownTools: () => tools, coreToolNames: () => new Set(tools.map((tool) => tool.name)) }
+}
 
 /** A distribution's home, with the pinned Node already there (this machine's own node, marked ready). */
 function fakeHome(name: string): string {
@@ -421,13 +427,13 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   const relay = relayShellToolsets({
     onConnected: (listener) => listeners.push(listener),
     registry,
-    gatewayTools: () => [
+    gateway: coreOnly([
       ...parts.editor,
       ...parts.tour,
       ...parts.core,
       ...parts.automation.map((tool) => (tool.name === 'schedule.list' ? scheduleList : tool)),
       ...parts.tailnet,
-    ],
+    ]),
   })
   cleanups.push(() => relay.close())
   const { manager: wsl } = manager({
@@ -441,7 +447,7 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
 
   // The offers land one toolset after another; a new connection lists what is offered by then.
   const wanted = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent']
-  wanted.push('backlog', 'schedule', 'extension', 'marketplace')
+  wanted.push('backlog', 'schedule', 'marketplace')
   let names: string[] = []
   await waitFor(
     () => wanted.every((toolset) => names.some((name) => name.startsWith(`${toolset}.`))),
@@ -456,8 +462,11 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   )
   for (const name of ['editor.open', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
     assert.ok(names.includes(name), `${name} is listed; listed: ${names.join(', ')}`)
-  for (const name of ['backlog.work', 'schedule.list', 'extension.list'])
-    assert.ok(names.includes(name), `${name} is listed`)
+  for (const name of ['backlog.work', 'schedule.list']) assert.ok(names.includes(name), `${name} is listed`)
+  assert.ok(
+    !names.some((name) => name.startsWith('extension.')),
+    'the extensions that run on Windows are not described to an agent in WSL',
+  )
   // Its workspaces and CLIs are the distribution's own Studio's, not relayed from Windows.
   for (const name of ['workspace.list', 'workspace.checkout', 'cli.runtime.list'])
     assert.ok(names.includes(name), `${name} is the WSL server's own`)

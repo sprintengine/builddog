@@ -450,21 +450,25 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
   finds the server's `automation.sock` (0600, in an 0700 directory) through
   its discovery file. No channel token is needed: the file mode is the boundary,
   as it is on macOS.
-  - Tools the WSL server does not own (`browser.*` and `canvas.*`, which the
-    desktop offers; `terminal.*`, `agent.launch`, `backlog.*`, `editor.*`,
-    `tour.*`; and module tools still wired on the Windows side) are
-    **forwarded** to the front door as client tool calls (parent 6.3, phase
-    5). The front door is an owner client of the WSL server with
+  - Tools that the WSL server does not own are **forwarded** to the front
+    door as client tool calls (parent 6.3, phase 5). They are `browser.*` and
+    `canvas.*`, which the desktop offers, and `terminal.*`, `agent.launch`,
+    `editor.*` and `tour.*`. They are also the Windows side's core tools of
+    the backlog, scheduled agents and the marketplace index. No extension's
+    tools are forwarded: every server hosts its own extensions, and the
+    desktop's stay on Windows (`docs/compatibility.md`, "Where extensions
+    run"). The front door is an owner client of the WSL server with
     `kind: 'desktop'`, so it holds the shell role there (phase 5, 7.2). It
     offers, with `tools.offer`, the toolsets it can serve: those its own shell
-    offers it, and the Windows-side tools. Each `call` it receives is relayed
-    into its own client-tool registry or gateway, and the `reply` comes back
-    the same way.
+    offers it, and the Windows side's core tools. Each `call` it receives is
+    relayed into its own client-tool registry or gateway, and the `reply`
+    comes back the same way.
   - With no front door attached, these tools are absent from a new
     connection's `tools/list`; one already shown them keeps them listed, and
     they answer `client_unavailable` (phase 5, 5.3).
-  - The result: a chat agent in WSL sees the same tool set it would see on
-    Windows.
+  - The result: a chat agent in WSL sees the core tools that it would see on
+    Windows, and the tools of the extensions that are installed on its own
+    server.
 - **Hooks and agent state.** The server builds the Claude plugin copy and hook
   commands natively (`agent-integration-home.ts` on Linux). They report to the
   server's own agent-state socket. For the desktop's WSL terminals the same
