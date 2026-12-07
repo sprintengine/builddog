@@ -297,50 +297,56 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   // The extensions installed on this machine: their workers, their storage
   // and the tools that they hand this server's agents. No window of this
   // server's reports a registry, and an extension's panels are drawn by the
-  // clients that reach this server.
-  const modules = createServerModules({
-    platform,
-    core,
-    log: (message) => options.log?.(message),
-    moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
-    machine: () => hostname().trim(),
-  })
-  const started = createStudioGateway(core, {
-    ...(options.tailnetBindAddress === undefined ? {} : { tailnetBindAddress: options.tailnetBindAddress }),
-    resolveModuleTools: () => modules.mcpTools(),
-    isModuleEnabled: (moduleId) => modules.isEnabled(moduleId),
-  })
-  gateway = started
-  const rpc = createStudioRpc(core, started, {
-    modules: modules.hub,
-    ...(options.hostKind ? { hostKind: options.hostKind } : {}),
-    ...(options.updates ? { updates: options.updates } : {}),
-    ...(options.signIns ? { signIns: options.signIns } : {}),
-    ...(options.terminalHost ? { terminalHost: options.terminalHost } : {}),
-    ...(options.machine ? { machine: options.machine } : {}),
-  })
-  // The chat surface over this core's chats (`session.*`): what a window that
-  // follows and drives a chat here reaches it by, the desktop's window over
-  // its loopback route to an SSH machine included.
-  // No terminal handoff: a machine's terminals are not reached from
-  // another computer (owner ruling).
-  const conversationCommands = core.conversationCommands()
-  rpc.provideChat(
-    createStudioChatBackend({
-      conversation: createConversationService(core.conversations),
-      commandReceipt: (sessionId, commandId) => core.conversations.commandReceipt(sessionId, commandId),
-      readableRoots: () => knownFolders(core.workspaceRegistry, options.dataDir),
-      writableRoots: () => workspaceFolders(core.workspaceRegistry),
-      commands: (input) => conversationCommands.list(input),
-      onCommandsChanged: (listener) => conversationCommands.onChanged(listener),
-      onListChanged: (listener) => started.onListChanged(listener),
-    }),
-  )
+  // clients that reach this server. Built inside the guard with the gateway
+  // and the RPC, so that a throw in any of them lets go of the core's run lock.
+  let modules: ReturnType<typeof createServerModules> | null = null
+  let started: StudioGateway
+  let rpc: StudioRpcService
   let status: Awaited<ReturnType<StudioGateway['initialize']>>
   try {
+    const hosted = createServerModules({
+      platform,
+      core,
+      log: (message) => options.log?.(message),
+      moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
+      machine: () => hostname().trim(),
+    })
+    modules = hosted
+    started = createStudioGateway(core, {
+      ...(options.tailnetBindAddress === undefined ? {} : { tailnetBindAddress: options.tailnetBindAddress }),
+      resolveModuleTools: () => hosted.mcpTools(),
+      isModuleEnabled: (moduleId) => hosted.isEnabled(moduleId),
+    })
+    gateway = started
+    rpc = createStudioRpc(core, started, {
+      modules: hosted.hub,
+      ...(options.hostKind ? { hostKind: options.hostKind } : {}),
+      ...(options.updates ? { updates: options.updates } : {}),
+      ...(options.signIns ? { signIns: options.signIns } : {}),
+      ...(options.terminalHost ? { terminalHost: options.terminalHost } : {}),
+      ...(options.machine ? { machine: options.machine } : {}),
+    })
+    // The chat surface over this core's chats (`session.*`): what a window that
+    // follows and drives a chat here reaches it by, the desktop's window over
+    // its loopback route to an SSH machine included.
+    // No terminal handoff: a machine's terminals are not reached from
+    // another computer (owner ruling).
+    const conversationCommands = core.conversationCommands()
+    const gatewayStarted = started
+    rpc.provideChat(
+      createStudioChatBackend({
+        conversation: createConversationService(core.conversations),
+        commandReceipt: (sessionId, commandId) => core.conversations.commandReceipt(sessionId, commandId),
+        readableRoots: () => knownFolders(core.workspaceRegistry, options.dataDir),
+        writableRoots: () => workspaceFolders(core.workspaceRegistry),
+        commands: (input) => conversationCommands.list(input),
+        onCommandsChanged: (listener) => conversationCommands.onChanged(listener),
+        onListChanged: (listener) => gatewayStarted.onListChanged(listener),
+      }),
+    )
     // Every installed extension's server half, its tools among the gateway's
     // before an agent's first list.
-    modules.load(started)
+    hosted.load(started)
     if (options.listen === false) {
       status = started.getStatus()
     } else {
@@ -350,11 +356,16 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       await rpc.start().catch(() => undefined)
     }
   } catch (error) {
-    await rpc.stop().catch(() => undefined)
-    await started.shutdown().catch(() => undefined)
-    await modules.shutdown().catch(() => undefined)
-    await core.shutdown()
+    await abandon()
     throw error
+  }
+
+  /** Let go of what was started, the core's run lock last, after a start that failed. */
+  async function abandon(): Promise<void> {
+    await rpc?.stop().catch(() => undefined)
+    await gateway?.shutdown().catch(() => undefined)
+    await modules?.shutdown().catch(() => undefined)
+    await core.shutdown()
   }
 
   let web: WebFrontDoor | null = null
@@ -372,10 +383,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
         log: options.log,
       })
     } catch (error) {
-      await rpc.stop().catch(() => undefined)
-      await started.shutdown().catch(() => undefined)
-      await modules.shutdown().catch(() => undefined)
-      await core.shutdown()
+      await abandon()
       throw new StudioServerStartError(
         `The web listener did not start: ${error instanceof Error ? error.message : String(error)}`,
         EXIT_FAILED,
