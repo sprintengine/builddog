@@ -9,10 +9,10 @@ it.
     black JetBrains Mono type on the brand's orange, over a cream page with
     a dot grid and hard black rules. `base.css` holds its reset and the type
     families.
-  - The hero is a laptop on a desk, with the app's clone running on its
-    screen. The view holds on the whole laptop for a moment, so that the
-    words over it can be read, and then zooms in on the screen by itself.
-    Nothing waits on a scroll. `mb-scene.js` and `mb-scene.css` draw the
+  - Under the words stands a laptop on a desk, with the app's clone running
+    on its screen. When the visitor scrolls the laptop into view, the view
+    zooms in on the screen by itself, once. The zoom never follows the
+    scroll, and the page never holds still for it. `mb-scene.js` and `mb-scene.css` draw the
     laptop, run the zoom and play five scenes in a loop: agents on several
     models, an HTML visual in a reply, a forwarded port from a container,
     a terminal, and an extension board that an agent drives. With reduced

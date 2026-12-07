@@ -13,7 +13,6 @@
 }
 .mb-stage { position: relative; height: 100svh; overflow: hidden; background: var(--mb-wall); }
 .mb-view { position: absolute; inset: 0; overflow: hidden; }
-.mb-intro { position: absolute; left: 0; right: 0; top: 0; z-index: 3; will-change: opacity, transform; }
 .mb-cam { position: absolute; inset: 0; }
 .mb { position: absolute; left: 0; top: 0; width: 1460px; height: 850px; transform-origin: 0 0; }
 .mb-zoomed .mb { transition: transform 0.9s cubic-bezier(0.65, 0, 0.25, 1); }
@@ -137,7 +136,6 @@
 @media (prefers-reduced-motion: reduce) {
   .mb-track { height: auto; }
   .mb-stage { position: relative; height: auto; overflow: visible; }
-  .mb-intro { position: relative; opacity: 1 !important; transform: none !important; visibility: visible !important; }
   .mb-view { position: relative; inset: auto; height: 100svh; }
   .mb-zoomed .mb { transition: none; }
   .mb-caps p { transition: none; }
