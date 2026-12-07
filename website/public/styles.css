@@ -98,6 +98,13 @@ a { color: inherit; text-decoration: none; }
 .foot .rule { flex: 1; height: 1px; background: var(--line); }
 .foot nav { display: flex; gap: 20px; }
 .foot nav a:hover { color: var(--ink); }
+/* On a narrow screen the links drop under the wordmark and wrap, so the page
+   never runs wider than the screen. */
+@media (max-width: 960px) {
+  .foot { flex-wrap: wrap; }
+  .foot .rule { display: none; }
+  .foot nav { flex-wrap: wrap; gap: 10px 20px; }
+}
 
 /* Top bar: the black lockup on the light ground. */
 .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; background: rgba(244, 238, 228, 0.82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
