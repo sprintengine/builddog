@@ -67,25 +67,37 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
-/** Whether a value fits the limits, walked iteratively and stopped at the first excess. */
+/**
+ * Whether a value fits the limits. Each value is charged when it is reached,
+ * before it is queued, and the walk stops at the first excess, so a long list
+ * costs no more than the limit to refuse: the queue holds only objects and
+ * lists, and never more of them than the limit allows.
+ */
 function fitsSurfaceLimits(value: unknown): boolean {
   let size = 0
   let objects = 0
-  const pending: { item: unknown; depth: number }[] = [{ item: value, depth: 0 }]
-  for (let next = pending.pop(); next; next = pending.pop()) {
-    const { item, depth } = next
+  const pending: { item: object; depth: number }[] = []
+  /** Charges one value; false once a limit is passed. */
+  const charge = (item: unknown, depth: number): boolean => {
     size += typeof item === 'string' ? 8 + item.length : 8
     if (size > SURFACE_MESSAGE_LIMITS.maxSize) return false
-    if (item === null || typeof item !== 'object') continue
+    if (item === null || typeof item !== 'object') return true
     if (++objects > SURFACE_MESSAGE_LIMITS.maxObjects || depth >= SURFACE_MESSAGE_LIMITS.maxDepth) return false
+    if (!Array.isArray(item) && !isPlainObject(item)) return false
+    pending.push({ item, depth })
+    return true
+  }
+  if (!charge(value, 0)) return false
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const { item, depth } = next
     if (Array.isArray(item)) {
-      for (const each of item) pending.push({ item: each, depth: depth + 1 })
+      for (let index = 0; index < item.length; index += 1) if (!charge(item[index], depth + 1)) return false
       continue
     }
-    if (!isPlainObject(item)) return false
-    for (const [key, each] of Object.entries(item)) {
+    for (const key in item) {
+      if (!Object.hasOwn(item, key)) continue
       size += key.length
-      pending.push({ item: each, depth: depth + 1 })
+      if (!charge((item as Record<string, unknown>)[key], depth + 1)) return false
     }
   }
   return true
@@ -159,14 +171,15 @@ export function readSurfaceMessage(
       error: `This surface is written for ${named}, and BuildDog draws the catalogue ${COMPONENT_CATALOG_ID} only.`,
     }
   }
-  const shape = componentShapeProblem(body.components)
-  if (shape) return { ok: false, error: shape }
-  const template = templateProblem(body.components)
-  if (template) return { ok: false, error: template }
+  // The size comes first, so that nothing after it walks more than the limit allows.
   if (!fitsSurfaceLimits(raw))
     return {
       ok: false,
       error: `This ${kind} message is larger than BuildDog reads: at most ${SURFACE_MESSAGE_LIMITS.maxSize / 1024} KiB and ${SURFACE_MESSAGE_LIMITS.maxObjects} objects and lists.`,
     }
+  const shape = componentShapeProblem(body.components)
+  if (shape) return { ok: false, error: shape }
+  const template = templateProblem(body.components)
+  if (template) return { ok: false, error: template }
   return { ok: true, kind, body }
 }

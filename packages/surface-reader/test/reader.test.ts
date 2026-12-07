@@ -621,3 +621,17 @@ test('a component whose id or type is not a text is refused with a sentence, and
   }
   assert.deepEqual(texts(tree(reader)), ['Kept'])
 })
+
+test('the size gate stops at the first excess, without reading the rest of a long list', () => {
+  const { reader } = open(create({}))
+  let reads = 0
+  const nulls = new Proxy(new Array<null>(3_000_000).fill(null), {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/u.test(key)) reads += 1
+      return Reflect.get(target, key, receiver) as unknown
+    },
+  })
+  const result = reader.apply(data('/many', nulls))
+  assert.ok(!result.ok && /larger than BuildDog reads/u.test(result.error))
+  assert.ok(reads < 100_000, `read ${reads} items of the list`)
+})
