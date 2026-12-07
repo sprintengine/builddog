@@ -42,14 +42,15 @@
    and the lower page is cream, with a dot grid under it and hard rules. */
 :root { --orange: #f84924; --hi: #ff6b32; --deep: #d82d1c; --ink: #190d08; --cream: #f6efdf; --soft: rgba(25, 13, 8, 0.68); }
 body { background: var(--cream); color: var(--ink); }
-.mb-track { --mb-wall: radial-gradient(110% 90% at 26% 8%, #ff8246, #f84924 48%, #dc3219); --mb-desk: linear-gradient(#d2361a, #b02410 45%, #9a1e0d); --mb-desk-edge: rgba(255, 190, 150, 0.5); --mb-shadow: rgba(80, 10, 0, 0.6); --mb-cap-bg: #170b07; --mb-cap-ink: var(--cream); }
+.top { background: radial-gradient(120% 60% at 22% 0%, #ff8246, #f84924 46%, #dc3219); }
+.mb-track { --mb-wall: transparent; --mb-desk: linear-gradient(#d2361a, #b02410 45%, #9a1e0d); --mb-desk-edge: rgba(255, 190, 150, 0.5); --mb-shadow: rgba(80, 10, 0, 0.6); --mb-cap-bg: #170b07; --mb-cap-ink: var(--cream); }
 .hero { padding: clamp(8px, 3vh, 36px) clamp(20px, 5vw, 56px) 0; max-width: 1200px; margin: 0 auto; }
 h1, h2, h3, .btn, .nav nav { font-family: 'Clone JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
 h1 { font-weight: 500; font-size: clamp(1.75rem, 0.9rem + 4.2vw, 4.3rem); line-height: 1.04; letter-spacing: -0.06em; max-width: 19ch; }
 h1 em { font-style: normal; color: var(--cream); }
 .hero p { margin-top: 14px; max-width: 35rem; font-size: clamp(1rem, 0.92rem + 0.35vw, 1.2rem); line-height: 1.45; color: rgba(25, 13, 8, 0.8); }
 .hero .actions { margin-top: 18px; }
-@media (min-width: 1000px) { .hero { max-width: none; padding-top: clamp(40px, 12vh, 150px); padding-left: clamp(20px, 5vw, 110px); } .hero h1, .hero p { max-width: 38vw; } .hero h1 { font-size: min(4.3rem, 3.5vw); } }
+@media (min-width: 1000px) { .hero { padding-top: clamp(24px, 6vh, 72px); } .hero h1 { max-width: 24ch; } }
 .free { font-size: 0.95rem; color: rgba(25, 13, 8, 0.8); }
 .btn { border-radius: 10px; background: var(--ink); color: var(--cream); box-shadow: 4px 4px 0 rgba(25, 13, 8, 0.28); }
 .nav nav { font-size: 0.85rem; }
@@ -65,7 +66,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-rad
 .nav nav a:hover, .foot a:hover, .link:hover, .end .others a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 @media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }
 
-main > section:not(.mb-track), .foot { background-image: radial-gradient(rgba(25, 13, 8, 0.15) 1px, transparent 1.2px); background-size: 22px 22px; }
+/* The light sections are plain cream. Each has a soft wash of a lighter or
+   a warmer tone, so the page has depth without a pattern on it. */
+.story { background: radial-gradient(90% 55% at 0% 0%, #fffbf3, transparent 70%), linear-gradient(180deg, #f7f0e2, #f2e8d5); }
+.features { background: radial-gradient(80% 60% at 100% 0%, #fffdf8, transparent 70%), linear-gradient(180deg, #f2e8d5, #f7f1e5); }
+.foot { background: linear-gradient(180deg, #f3eadb, #efe5d2); }
 h2 { font-weight: 500; font-size: clamp(1.5rem, 0.95rem + 2.6vw, 3rem); line-height: 1.08; letter-spacing: -0.055em; }
 h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-height: 1.2; letter-spacing: -0.04em; }
 .story { padding: clamp(40px, 8vw, 110px) 0 clamp(32px, 6vw, 80px); border-top: 3px solid var(--ink); }
@@ -107,10 +112,8 @@ h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-
 </head>
 <body>
 <main>
-  <section class="mb-track" id="top" data-mb="side">
-    <div class="mb-stage">
-      
-      <div class="mb-intro">
+  <div class="top" id="top">
+      <div class="intro">
         <header class="nav">
           <a class="brand" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></a>
           <nav><a href="#extensions">Extensions</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav>
@@ -121,9 +124,12 @@ h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-
           <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><span class="free">It’s free and open source.</span></div>
         </div>
       </div>
+  <section class="mb-track">
+    <div class="mb-stage">
       <div class="mb-view"><div class="mb-cam"></div><div class="mb-caption"><img src="brand/hound-color.svg" alt="" /><a class="btn" href="/download" aria-label="Download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a></div></div>
     </div>
   </section>
+  </div>
 
   <section class="story" id="extensions">
     <div class="wrap">
