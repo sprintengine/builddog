@@ -170,6 +170,9 @@ test('a call is held to every invoker the worker serves then: their common permi
   const narrowed = heldToAll(replacing, [replacing, capped])
   assert.equal(narrowed.connectionId, 'window-a')
   assert.equal(narrowed.replacementCall, 'call-1')
+  // And an agent's call keeps the workspace it is bound to: a panel it opens lands there.
+  const bound = { ...ownerInvoker('auto', 'the agent'), workspaceId: 'ws-agent' }
+  assert.equal(heldToAll(bound, [bound, capped]).workspaceId, 'ws-agent')
 })
 
 const POLLER = `

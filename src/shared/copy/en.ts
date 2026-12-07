@@ -871,6 +871,8 @@ export const en = {
       openPanelRefused: (moduleId: unknown, why: unknown) => `Extension "${moduleId}" openPanel: ${why}.`,
       openedPanelsTooOften: (moduleId: unknown, seconds: unknown) =>
         `Extension "${moduleId}" opened its panels too often. It may open one again in ${seconds} s.`,
+      openPanelOtherWorkspace: (moduleId: unknown) =>
+        `Extension "${moduleId}" named a workspace other than the one its caller is bound to. Leave out "workspaceId" and the panel opens in the caller's own workspace.`,
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {

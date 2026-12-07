@@ -90,6 +90,21 @@ test('each extension opens at most its budget, and then one more each refill', a
   assert.equal(orders.length, PANEL_OPEN_RATE_LIMIT.burst + 1)
 })
 
+test('a caller bound to a workspace opens the panel there, and may not name another', async () => {
+  const { host, orders } = setup()
+  const agent: ExtensionInvoker = { ...ownerInvoker(null, 'the agent'), workspaceId: 'ws-agent' }
+  await runAsInvoker(agent, () => host.openPanel({ args: 1 }))
+  await runAsInvoker(agent, () => host.openPanel({ workspaceId: 'ws-agent' }))
+  await assert.rejects(
+    runAsInvoker(agent, () => host.openPanel({ workspaceId: 'ws-other' })),
+    (error: Error & { code?: string }) => error.code === 'forbidden',
+  )
+  assert.deepEqual(orders, [
+    { moduleId: 'local.notes', args: 1, workspaceId: 'ws-agent' },
+    { moduleId: 'local.notes', workspaceId: 'ws-agent' },
+  ])
+})
+
 test('a refusal from the windows’ side is thrown with its code', async () => {
   const { host } = setup({ answer: { ok: false, code: 'approval_required', message: 'waits for approval' } })
   await assert.rejects(host.openPanel({}), (error: Error & { code?: string }) => error.code === 'approval_required')

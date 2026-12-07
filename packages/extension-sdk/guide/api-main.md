@@ -293,6 +293,10 @@ handler: async (args, context) => {
   `revealed: false`. Without a workspace, the panel opens in the workspace
   that the person's window shows. With no window to show it in, nothing opens
   and the answer is `revealed: false`, which is not an error.
+- When an agent's tool call set the open off and the agent's connection is
+  bound to a workspace, the panel opens in that workspace even when you leave
+  `workspaceId` out, and naming another workspace is refused with
+  `forbidden`.
 - It never brings a window forward, never moves the person to another
   workspace, and never takes the keyboard from what they are typing in.
 - One tab shows each panel. Opening a panel that is already open hands the

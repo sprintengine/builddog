@@ -288,8 +288,13 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
 
   const callerInvoker = (context: McpConnectionContext | undefined): ExtensionInvoker => {
     const starter = gatewayCallerStarter(context, core.resolveAgentPermissionPreset, core.agentStarterOf)
+    // The workspace the connection is bound to: a panel an extension opens for it lands there.
+    const bound = context?.metadata.workspaceId ? { workspaceId: context.metadata.workspaceId } : {}
     if (context?.metadata.kind !== 'remote-tailnet')
-      return ownerInvoker(launchPermissionCeiling(context, core.resolveAgentPermissionPreset), 'the agent', starter)
+      return {
+        ...ownerInvoker(launchPermissionCeiling(context, core.resolveAgentPermissionPreset), 'the agent', starter),
+        ...bound,
+      }
     const deviceId = context.metadata.deviceId
     const device = automation?.getTailnetStatus().devices.find((candidate) => candidate.id === deviceId)
     const grant = device ? tailnetDeviceGrant(device) : null
@@ -298,6 +303,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       permissionCeiling: grant?.ceiling ?? 'manual',
       label: `the device "${context.metadata.deviceName ?? deviceId ?? 'unknown'}"`,
       starter,
+      ...bound,
     }
   }
   // The gateway's own tools: what no client may offer under the same family.

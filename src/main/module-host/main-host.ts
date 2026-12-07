@@ -1534,7 +1534,12 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           )
       },
       async openPanel(request) {
-        const order = readPanelOpenOrder(moduleId, request)
+        const read = readPanelOpenOrder(moduleId, request)
+        // An agent's tool call opens the panel in the agent's own workspace, and in no other.
+        const bound = currentInvoker().workspaceId
+        if (bound && read.workspaceId && read.workspaceId !== bound)
+          throw Object.assign(new Error(copy.modules.mainHost.openPanelOtherWorkspace(moduleId)), { code: 'forbidden' })
+        const order = bound ? { ...read, workspaceId: bound } : read
         const budget = panelOpenBudgets.get(moduleId) ?? createPanelOpenBudget(now)
         panelOpenBudgets.set(moduleId, budget)
         const spent = budget.take()
