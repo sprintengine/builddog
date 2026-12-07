@@ -125,13 +125,17 @@ export function Modal({
   // whose dialog is no longer in the document is reclaimed by the store's
   // watchdog, so no abnormal unmount can leave every terminal in the product
   // frozen. See `terminalRepaintPause.ts`.
+  //
+  // A contained modal covers one panel, not the app, and the panel (an
+  // extension's, untrusted) decides when it opens. It takes nothing app-wide,
+  // so it leaves the terminals writing.
   useEffect(() => {
-    if (!open) return
+    if (!open || contained) return
     return acquireTerminalRepaintPause({
       label: copy.ui.modal.modal,
       isAlive: () => ref.current?.isConnected === true,
     })
-  }, [open])
+  }, [open, contained])
 
   useEffect(() => {
     if (!open) return
