@@ -256,6 +256,34 @@ test('a press on an event sends one action, with its context resolved against th
   ])
 })
 
+test('a component held by a template item presses for its own item, not for the last one built', () => {
+  const { reader, sent } = open(
+    create({
+      tasks: [
+        { id: 't1', title: 'One' },
+        { id: 't2', title: 'Two' },
+      ],
+    }),
+    components(
+      { id: 'root', component: 'List', children: { componentId: 'item', path: '/tasks', key: 'id' } },
+      { id: 'item', component: 'ListItem', title: { '@path': 'title' }, children: ['menu'] },
+      { id: 'menu', component: 'Menu', label: 'Actions', children: ['remove'] },
+      {
+        id: 'remove',
+        component: 'MenuItem',
+        label: 'Remove',
+        onSelect: { event: { name: 'task.remove', context: { id: { '@path': 'id' } } } },
+      },
+    ),
+  )
+  const first = find(find(tree(reader), 'ListItem', 't1')!, 'MenuItem')
+  reader.dispatch(callback(first, 'onSelect'), [])
+  assert.deepEqual(
+    sent.map((message) => message.action.context),
+    [{ id: 't1' }],
+  )
+})
+
 test('set and toggle change only the local data, from the root and relative to an item', () => {
   const { reader, sent } = open(
     create({ view: { drawer: false }, tasks: [{ id: 'a', done: false }] }),
