@@ -418,6 +418,34 @@ function checkAction(place: Place, value: unknown, prop: string): SurfaceAction 
   )
 }
 
+/**
+ * An overlay whose open state is the viewer's own: `open` is bound under
+ * `/view`; what hears it close is an event for the worker or nothing, since
+ * the component writes the path itself; and one with a bound `open` is never
+ * drawn for each item of a template, where every item would share the path.
+ */
+function checkOverlay(place: Place, name: keyof typeof SURFACE_VIEW_STATE, given: Record<string, unknown>): void {
+  const change = SURFACE_VIEW_STATE[name].change
+  const heard = given[change]
+  if (heard !== undefined && !(isPlainObject(heard) && isPlainObject(heard.event)))
+    fail(
+      place,
+      `its ${change} is an action('name') for the worker, or left out: the ${name} writes its open path itself as the person closes it.`,
+    )
+  if (given.open === undefined) return
+  const open = given.open
+  if (!isBinding(open) || !open['@path'].startsWith(`${SURFACE_VIEW_PATH}/`))
+    fail(
+      place,
+      `its open is bound to a path under ${SURFACE_VIEW_PATH}, the viewer's own data, such as bind('${SURFACE_VIEW_PATH}/details').`,
+    )
+  if (place.inTemplate)
+    fail(
+      place,
+      `a ${name} whose open is bound is not drawn for each item of a template. Put one ${name} outside the list, and keep the chosen item under ${SURFACE_VIEW_PATH}, such as ${SURFACE_VIEW_PATH}/selected.`,
+    )
+}
+
 function checkLiteral(place: Place, prop: string, spec: PropSpec | undefined, value: unknown): void {
   if (!spec) return
   if (!spec.parse(value).ok)
@@ -561,14 +589,7 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
     }
     for (const [prop, propForm] of form.props)
       if (propForm.required && given[prop] === undefined) fail(place, `a ${name} needs ${prop}.`)
-    if (Object.hasOwn(SURFACE_VIEW_STATE, name) && given.open !== undefined) {
-      const open = given.open
-      if (!isBinding(open) || !open['@path'].startsWith(`${SURFACE_VIEW_PATH}/`))
-        fail(
-          place,
-          `its open is bound to a path under ${SURFACE_VIEW_PATH}, the viewer's own data, such as bind('${SURFACE_VIEW_PATH}/details').`,
-        )
-    }
+    if (Object.hasOwn(SURFACE_VIEW_STATE, name)) checkOverlay(place, name as keyof typeof SURFACE_VIEW_STATE, given)
 
     const flat: Flat = { text: [], children: [] }
     flatten(place, given.text, flat)

@@ -259,6 +259,55 @@ test("an overlay's open is bound under /view, the viewer's own data", () => {
   refused(() => Drawer({ title: 'Task', open: bind('/drawer') }), /its open is bound to a path under \/view/u)
   refused(() => Drawer({ title: 'Task', open: true as never }), /its open is bound to a path under \/view/u)
   refused(() => Drawer({ title: 'Task' } as never), /a Drawer needs open/u)
+  // Closing writes the open path itself: the worker may hear it, and a client function may not.
+  compileLayout(Drawer({ title: 'Task', open: bind('/view/drawer'), onClose: action('task.closed') }))
+  refused(
+    () => Drawer({ title: 'Task', open: bind('/view/drawer'), onClose: set('/view/drawer', false) }),
+    /its onClose is an action\('name'\) for the worker, or left out/u,
+  )
+  refused(
+    () =>
+      Menu({
+        label: 'More',
+        open: bind('/view/menu'),
+        onOpenChange: toggle('/view/menu'),
+        children: [Button({ text: 'More' })],
+      }),
+    /its onOpenChange is an action\('name'\) for the worker/u,
+  )
+})
+
+test('an overlay with a bound open is never drawn for each item of a template', () => {
+  refused(
+    () =>
+      List({
+        label: 'Tasks',
+        children: each(
+          '/tasks',
+          'id',
+          ListItem({
+            title: bind('title'),
+            children: [Menu({ label: 'More', open: bind('/view/menu'), children: [MenuItem({ label: 'Done' })] })],
+          }),
+        ),
+      }),
+    /a Menu whose open is bound is not drawn for each item of a template. Put one Menu outside the list/u,
+    'root_item_0',
+  )
+  // A menu that keeps its open state in the window may be on every item.
+  compileLayout(
+    List({
+      label: 'Tasks',
+      children: each(
+        '/tasks',
+        'id',
+        ListItem({
+          title: bind('title'),
+          children: [Menu({ label: 'More', children: [MenuItem({ label: 'Done' })] })],
+        }),
+      ),
+    }),
+  )
 })
 
 test('ids are unique and the root is root', () => {
