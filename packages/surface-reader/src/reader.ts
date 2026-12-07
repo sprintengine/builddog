@@ -14,16 +14,26 @@
 // entry: the package's zod 3 stays behind it, and its renderers, web
 // components and styles are never loaded.
 //
-// Not built yet, with the seam for each:
-// - Revisions and numbered edits: a server update is applied as it comes
-//   (`applyOne`), so a late one overwrites a local edit; a pending edit would
-//   be replayed there.
-// - A board's local move: `onMove` goes to the worker as an event, and the
-//   card is drawn where the data says (`dispatch`).
-// - Overlays' open state as the view's own data: a Dialog's or a Drawer's
-//   `open` and `onClose` are drawn as any bound prop and action are.
+// The data is kept in two layers. The first is the data as the worker last
+// sent it, with this viewer's own writes on it (a two-way binding, `set`,
+// `toggle` and `clear`), which are local and stay local. The second is the
+// viewer's pending edits: a change to shared data that the viewer made at
+// once (a card moved on a board), numbered, and sent to the worker. What is
+// drawn is the first layer with the pending edits replayed over it, so an
+// update that the worker sent before it saw an edit cannot undo it. Each
+// message from the worker says which edits it has dealt with
+// (`SurfaceDown.appliedEdit`), and those edits are dropped: their effect is
+// in the worker's data by then, or the worker refused them and the change
+// goes back. No timer lets an edit go.
 
-import { Catalog, DataContext, MessageProcessor, RELAXED_VALIDATION, type SurfaceModel } from '@a2ui/web_core'
+import {
+  Catalog,
+  DataContext,
+  DataModel,
+  MessageProcessor,
+  RELAXED_VALIDATION,
+  type SurfaceModel,
+} from '@a2ui/web_core'
 
 import {
   COMPONENT_CATALOG,
@@ -40,6 +50,7 @@ import {
   treePropName,
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { parseComponentTree, type ComponentTreeResult } from '../../extension-sdk/src/components/tree.js'
+import type { SurfaceDown, SurfaceUp } from '../../extension-sdk/src/surfaces/envelope.js'
 import { createSurfaceFunctions, type FunctionHost, type FunctionScope } from './functions.js'
 import {
   POSITION_KEY,
@@ -50,8 +61,8 @@ import {
 } from './messages.js'
 
 export type SurfaceReaderOptions = {
-  /** Where an event goes: to the extension's worker. */
-  onAction(message: SurfaceActionMessage): void
+  /** Where an action goes: to the extension's worker, in the envelope that numbers a local change. */
+  send(up: SurfaceUp): void
   /** Opens an https, http or mailto address, after a press (`openUrl`). */
   openUrl?(url: string): void
   /** The viewer's language, for the format functions. English by default. */
@@ -65,9 +76,18 @@ export type SurfaceReaderOptions = {
 /** The tree to draw, checked by the catalogue's checker, with what the reader itself warns of. */
 export type SurfaceView = ComponentTreeResult
 
+/** What became of a message from the worker: applied, with the sentence of a refused edit, or refused itself. */
+export type SurfaceReceived = { ok: true; refused?: string } | { ok: false; error: string }
+
 export type SurfaceReader = {
-  /** Applies one message from the worker, or a list of them in order, stopping at the first that is refused. */
+  /** Applies one message with no envelope, or a list of them in order, stopping at the first that is refused. */
   apply(messages: unknown): SurfaceApplied
+  /**
+   * Applies one envelope from the worker: its message, if it carries one, then
+   * the answer to this viewer's edits. The edits up to `appliedEdit` are
+   * dropped, and a refused one comes back as `refused`, the sentence to show.
+   */
+  receive(down: SurfaceDown): SurfaceReceived
   /** The surface as a checked tree; a null tree while there is no surface or no root. */
   view(): SurfaceView
   /**
@@ -78,16 +98,51 @@ export type SurfaceReader = {
    * press; the reader never grants one itself.
    */
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
-  /** The value at a path of the viewer's copy of the data model. */
+  /** The value at a path of the data as it is drawn: the worker's, with this viewer's writes and pending edits. */
   read(path?: string): unknown
   /** The surface the reader holds, if any. */
   readonly surfaceId: string | null
+  /** The revision of the shared model that the last envelope carried; zero before any. */
+  readonly revision: number
+  /** The numbers of the edits sent and not yet answered, oldest first. */
+  readonly pendingEdits: readonly number[]
   /** Called after anything that changes the view. Answers a function that stops it. */
   subscribe(listener: () => void): () => void
   dispose(): void
 }
 
-type Scope = { path: string; index?: number }
+/**
+ * Where a value lives, named so that it is found again in data that has
+ * changed: a path, or the item of the list at the path so far whose key is
+ * `key`. A pending edit is kept in these terms, since the worker's next
+ * update may have reordered the lists it touches.
+ */
+type Step = { path: string } | { keyPath: string; key: string }
+
+/** Where a component is drawn: its item's path and index, and the same as steps by key (null when it has none). */
+type Scope = { path: string; index?: number; keyed: readonly Step[] | null }
+
+/** A lane of a board drawn from data: where its cards' list is, and its count when that is bound. */
+type LaneRecord = { list: readonly Step[] | null; keyPath: string | null; count: readonly Step[] | null }
+
+/** A board's lanes by their ids, and the lane and item key of each card, as last drawn. */
+type BoardRecord = {
+  lanes: Map<string, LaneRecord>
+  cards: Map<string, { lane: string; key: string | null }>
+}
+
+/** What a node is built inside: a board, a lane of it, and the key of the template item it is. */
+type Owner = { board?: BoardRecord; lane?: { id: string; record: LaneRecord }; item?: string }
+
+/** A change to shared data that this viewer made at once and the worker has not answered yet. */
+type PendingEdit = {
+  number: number
+  /** Makes the change in a copy of the data; false when what it changes is gone. */
+  run(model: DataModel): boolean
+}
+
+/** At most this many edits wait for the worker; a change past it is sent without being drawn ahead. */
+const MAX_PENDING_EDITS = 64
 
 /** What a callback id in the drawn tree runs. */
 type Handler = {
@@ -100,6 +155,8 @@ type Handler = {
   writes?: Record<string, string>
   /** The A2UI action of the prop, if the author gave one. */
   action?: unknown
+  /** A Board's lanes and cards, for its move. */
+  board?: BoardRecord
 }
 
 type DataBinding = { '@path': string }
@@ -150,18 +207,18 @@ function catalogSchemas(): Catalog<never> {
   return schemaCatalog
 }
 
-/** A function's view of the data from where it is called. */
-function functionScope(context: DataContext, spend: (cost: number) => boolean): FunctionScope {
+/** A function's view of the data from where it is called. Its writes go through `write`, which keeps both layers. */
+function functionScope(
+  context: DataContext,
+  spend: (cost: number) => boolean,
+  write: (target: string, value: unknown) => void,
+): FunctionScope {
   return {
     spend,
     resolvePath: (path) => context.resolvePath(path),
     read: (path) => context.dataModel.get(path),
-    write: (path, value) => {
-      context.dataModel.set(context.resolvePath(path), value, true)
-    },
-    remove: (path) => {
-      context.dataModel.delete(context.resolvePath(path))
-    },
+    write: (path, value) => write(context.resolvePath(path), value),
+    remove: (path) => write(context.resolvePath(path), undefined),
     resolve: (value) => context.resolveDynamicValue(value),
   }
 }
@@ -171,6 +228,106 @@ function editedValue(type: string, arg: unknown): unknown {
   if (type === 'Table') return isPlainObject(arg) ? arg.keys : undefined
   if (type === 'Tree') return isPlainObject(arg) ? arg.key : undefined
   return arg
+}
+
+/** The text of a key, or null for a value that cannot be one. */
+const asKey = (value: unknown): string | null =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : null
+
+/** The value at a path relative to a value, read without the A2UI package. */
+function readAt(value: unknown, path: string): unknown {
+  let current = value
+  for (const raw of path.split('/')) {
+    if (raw === '') continue
+    const segment = raw.replace(/~1/gu, '/').replace(/~0/gu, '~')
+    if (Array.isArray(current)) {
+      if (!/^(?:0|[1-9]\d*)$/u.test(segment)) return undefined
+      current = current[Number(segment)]
+    } else if (isPlainObject(current) && Object.hasOwn(current, segment)) current = current[segment]
+    else return undefined
+  }
+  return current
+}
+
+/** A binding's path as steps: an absolute one starts afresh, a relative one goes on from the scope. */
+function keyedPath(path: string, scope: Scope): readonly Step[] | null {
+  if (path.startsWith('/')) return [{ path }]
+  return scope.keyed && [...scope.keyed, { path }]
+}
+
+/** Where a keyed location is in this data, as a JSON Pointer, or null when an item on the way is gone. */
+function locate(steps: readonly Step[], model: DataModel): string | null {
+  let pointer = ''
+  for (const step of steps) {
+    if ('path' in step) {
+      const path = step.path.replace(/\/+$/u, '')
+      pointer = step.path.startsWith('/') ? path : path === '' ? pointer : `${pointer}/${path}`
+      continue
+    }
+    const list: unknown = model.get(pointer || '/')
+    if (!Array.isArray(list)) return null
+    const index =
+      step.keyPath === POSITION_KEY
+        ? Number(step.key) < list.length
+          ? Number(step.key)
+          : -1
+        : list.findIndex((item) => asKey(readAt(item, step.keyPath)) === step.key)
+    if (index < 0) return null
+    pointer = `${pointer}/${index}`
+  }
+  return pointer || '/'
+}
+
+/** Adds to a lane's count that is bound to a number, never below zero. */
+function addToCount(model: DataModel, count: readonly Step[] | null, delta: number): void {
+  const at = count && locate(count, model)
+  if (!at) return
+  const value: unknown = model.get(at)
+  if (typeof value === 'number' && Number.isFinite(value)) model.set(at, Math.max(0, value + delta))
+}
+
+/**
+ * A Board's move (`$event` of its `onMove`) as a pending edit: the card is
+ * found by its key in the list that its lane is drawn from, taken out, and put
+ * at its new index in the list of the lane that it entered, and each lane's
+ * count, when it is bound, follows. Null when the board's lanes or the card
+ * are not drawn from data through keyed templates: such a move goes to the
+ * worker and the card is drawn where the data says.
+ */
+function boardMoveEdit(board: BoardRecord, move: unknown): PendingEdit['run'] | null {
+  if (!isPlainObject(move)) return null
+  const { cardId, toLaneId, index } = move
+  if (typeof cardId !== 'string' || typeof toLaneId !== 'string') return null
+  if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0) return null
+  const card = board.cards.get(cardId)
+  const from = card ? board.lanes.get(card.lane) : undefined
+  const to = board.lanes.get(toLaneId)
+  if (!card || card.key === null || !from?.list || !from.keyPath || !to?.list) return null
+  const { key, lane } = card
+  const keyPath = from.keyPath
+  const source = from.list
+  const target = to.list
+  return (model) => {
+    const left = locate(source, model)
+    const entered = locate(target, model)
+    if (left === null || entered === null) return false
+    const leftList: unknown = model.get(left)
+    const enteredList: unknown = model.get(entered)
+    if (!Array.isArray(leftList) || !Array.isArray(enteredList)) return false
+    const at = leftList.findIndex((item) => asKey(readAt(item, keyPath)) === key)
+    if (at < 0) return false
+    const rest = [...leftList]
+    const [item] = rest.splice(at, 1)
+    const into = left === entered ? rest : [...enteredList]
+    into.splice(Math.min(index, into.length), 0, item)
+    model.set(left, rest)
+    if (left !== entered) model.set(entered, into)
+    if (lane !== toLaneId) {
+      addToCount(model, from.count, -1)
+      addToCount(model, to.count, 1)
+    }
+    return true
+  }
 }
 
 export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReader {
@@ -212,7 +369,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       // Each call is charged for itself and for the items of its arguments. The A2UI reader catches what a
       // function throws, so a spent budget is also remembered, and whoever set it refuses the work.
       if (!spend(callCost(args))) throw new Error('the budget for drawing is spent')
-      return implementations[api.name]!(args, functionScope(context, spend))
+      return implementations[api.name]!(
+        args,
+        functionScope(context, spend, (target, value) => writeLocal(target, value, actingScope)),
+      )
     },
   }))
   const catalog = schemas.withEntries([...schemas.components.values()], functions)
@@ -224,7 +384,17 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     })
   let processor = makeProcessor()
 
+  /** The surface as drawn: its data model is `confirmed` with the pending edits replayed over it. */
   let surface: SurfaceModel | null = null
+  /** The data as the worker last sent it, with this viewer's own writes on it. */
+  let confirmed: DataModel | null = null
+  /** The edits sent and not yet answered, oldest first. */
+  let pending: PendingEdit[] = []
+  /** The number of the last edit sent; the next is one more. */
+  let lastEdit = 0
+  let revision = 0
+  /** Where the press being dispatched was drawn, so that a function's write finds its item in both layers. */
+  let actingScope: Scope | null = null
   let cached: SurfaceView | null = null
   /** Callback ids by the component instance and prop they stand for, kept while they are drawn. */
   let ids = new Map<string, string>()
@@ -238,6 +408,52 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   const changed = () => {
     cached = null
     for (const listener of [...listeners]) listener()
+  }
+
+  /** Draws `confirmed` with the pending edits replayed over it. An edit whose target has gone is dropped. */
+  function replay(): void {
+    if (!surface || !confirmed) return
+    if (pending.length === 0) {
+      surface.dataModel.set('/', confirmed.get('/'))
+      return
+    }
+    const model = new DataModel(confirmed.get('/'))
+    pending = pending.filter((edit) => {
+      try {
+        return edit.run(model)
+      } catch {
+        return false
+      }
+    })
+    surface.dataModel.set('/', model.get('/'))
+  }
+
+  /**
+   * Where a path that is drawn is in `confirmed`. With no pending edit the two
+   * have one shape. With one, an item may be elsewhere in the drawn lists, so a
+   * path inside the item that was pressed is found again by its keys.
+   */
+  function confirmedPath(target: string, scope: Scope | null): string | null {
+    if (!scope || !confirmed || pending.length === 0 || scope.path === '/') return target
+    if (target !== scope.path && !target.startsWith(`${scope.path}/`)) return target
+    const own = scope.keyed && locate(scope.keyed, confirmed)
+    if (own === null) return null
+    return `${own === '/' ? '' : own}${target.slice(scope.path.length)}` || '/'
+  }
+
+  /**
+   * A write of this viewer's own: to what is drawn and to `confirmed`, so no
+   * update or replay undoes it. A path that the data cannot hold throws, and
+   * the caller says so.
+   */
+  function writeLocal(target: string, value: unknown, scope: Scope | null): void {
+    if (!surface || !confirmed) return
+    const own = confirmedPath(target, scope)
+    if (value === undefined) surface.dataModel.delete(target)
+    else surface.dataModel.set(target, value, true)
+    if (own === null) return
+    if (value === undefined) confirmed.delete(own)
+    else confirmed.set(own, value, true)
   }
 
   function applyOne(raw: unknown): SurfaceApplied {
@@ -278,20 +494,39 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       processor.dispose()
       processor = candidate
       surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
+      // A fresh snapshot: the edits sent before it will not be answered, and the numbers start again.
+      confirmed = surface ? new DataModel(surface.dataModel.get('/')) : null
+      pending = []
+      lastEdit = 0
       return { ok: true }
     }
     try {
-      // Revisions and numbered edits will be applied here: a pending local edit replayed over the server's update.
       processor.processMessages(raw as never)
     } catch (error) {
+      // What is drawn may have taken part of the update; it is drawn again from the layers, which did not.
+      if (kind === 'updateDataModel') replay()
       return refused(error)
     }
     if (kind === 'deleteSurface') {
       surface = null
+      confirmed = null
+      pending = []
       ids = new Map()
       handlers = new Map()
       edits.clear()
-    } else surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
+      return { ok: true }
+    }
+    surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
+    if (kind === 'updateDataModel' && confirmed) {
+      // The update is applied to the worker's layer too, then the pending edits are replayed over it.
+      const path = typeof body.path === 'string' && body.path !== '' ? body.path : '/'
+      try {
+        confirmed.set(path, body.value)
+      } catch {
+        // The drawn copy took it, and the two have the same shape where the worker writes.
+      }
+      if (pending.length > 0) replay()
+    }
     return { ok: true }
   }
 
@@ -338,7 +573,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       return { $callback: id }
     }
 
-    const node = (componentId: string, scope: Scope, instance: string, key: string, depth: number): unknown => {
+    const node = (
+      componentId: string,
+      scope: Scope,
+      instance: string,
+      key: string,
+      depth: number,
+      owner: Owner,
+    ): unknown => {
       if (depth > COMPONENT_LIMITS.maxDepth)
         throw new Refusal(`the surface is deeper than ${COMPONENT_LIMITS.maxDepth}`)
       charge(1)
@@ -381,6 +623,25 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         const resolved = resolve(ctx, value, what)
         if (resolved !== undefined) props[prop] = resolved
       }
+
+      // What the children are built inside: a board records its lanes, and a lane its cards.
+      let inner: Owner = {}
+      if (type === 'Board') inner = { board: { lanes: new Map(), cards: new Map() } }
+      else if (type === 'Lane' && owner.board && typeof props.id === 'string') {
+        const list = raw.children
+        const record: LaneRecord = {
+          list:
+            isTemplate(list) && list.key !== POSITION_KEY && !list.key.startsWith('/')
+              ? keyedPath(list.path, scope)
+              : null,
+          keyPath: isTemplate(list) ? list.key : null,
+          count: isBinding(raw.count) ? keyedPath(raw.count['@path'], scope) : null,
+        }
+        owner.board.lanes.set(props.id, record)
+        inner = { board: owner.board, lane: { id: props.id, record } }
+      } else if (type === 'BoardCard' && owner.board && owner.lane && typeof props.id === 'string')
+        owner.board.cards.set(props.id, { lane: owner.lane.id, key: owner.item ?? null })
+
       const change = control?.change ?? (type === 'AgentPicker' ? 'onChange' : null)
       for (const [prop, spec] of Object.entries(specs)) {
         const writes = prop === change && Object.keys(bound).length > 0 ? bound : undefined
@@ -392,6 +653,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           scope,
           ...(writes ? { writes } : {}),
           ...(raw[prop] === undefined ? {} : { action: raw[prop] }),
+          ...(type === 'Board' && prop === 'onMove' && inner.board ? { board: inner.board } : {}),
         })
       }
       const edit = componentEditCallback(type)
@@ -425,11 +687,12 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             if (typeof child === 'string') {
               // An instance is the path of ids and item keys from the root, each one quoted, so that the
               // same component drawn in two items, or under two parents, is two instances.
-              const built = node(child, scope, `${instance}/${JSON.stringify(child)}`, child, depth + 1)
+              const built = node(child, scope, `${instance}/${JSON.stringify(child)}`, child, depth + 1, inner)
               if (built) children.push(built)
             }
         } else if (isTemplate(list)) {
           let base = '/'
+          const listKeyed = keyedPath(list.path, scope)
           let items: unknown
           try {
             base = ctx.resolvePath(list.path)
@@ -445,13 +708,13 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           ;(Array.isArray(items) ? items : []).forEach((_, index) => {
             // Every item is charged, a skipped one too, so many references to one long list are refused.
             charge(1)
-            const itemScope = { path: `${base === '/' ? '' : base}/${index}`, index }
+            const itemPath = `${base === '/' ? '' : base}/${index}`
             // `@index` keys by position: only A2UI translated from the basic catalogue, which names no key, uses it.
             // Any other key is a path in the item, read straight from the data: it is the cheapest read there is.
             let itemKey: unknown = index
             if (list.key !== POSITION_KEY)
               try {
-                itemKey = current.dataModel.get(list.key.startsWith('/') ? list.key : `${itemScope.path}/${list.key}`)
+                itemKey = current.dataModel.get(list.key.startsWith('/') ? list.key : `${itemPath}/${list.key}`)
               } catch {
                 itemKey = undefined
               }
@@ -467,6 +730,13 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
               return
             }
             seen.add(keyText)
+            // A key that is an absolute path names no item, so such an item cannot be found again by its key.
+            const itemScope: Scope = {
+              path: itemPath,
+              index,
+              keyed:
+                listKeyed && !list.key.startsWith('/') ? [...listKeyed, { keyPath: list.key, key: keyText }] : null,
+            }
             // The item is named by its key, so its callbacks and its edits follow it when the list is reordered.
             const built = node(
               list.componentId,
@@ -474,6 +744,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
               `${instance}[${JSON.stringify(keyText)}]`,
               keyText,
               depth + 1,
+              { ...inner, item: keyText },
             )
             if (built) children.push(built)
           })
@@ -485,7 +756,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 
     let raw: unknown
     try {
-      raw = node('root', { path: '/' }, JSON.stringify('root'), 'root', 1)
+      raw = node('root', { path: '/', keyed: [] }, JSON.stringify('root'), 'root', 1, {})
     } catch (error) {
       // Nothing in a surface may throw into the window: a fault while drawing refuses the view.
       return {
@@ -507,28 +778,29 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     if (noted.size > MAX_NOTED) noted.delete(noted.values().next().value as string)
   }
 
-  function runAction(handler: Handler, args: readonly unknown[]): void {
+  /** Runs a callback's action. An event goes to the worker, with `edit` when it was drawn ahead; true when it went. */
+  function runAction(handler: Handler, args: readonly unknown[], edit?: number): boolean {
     const action = handler.action
-    if (!surface || !isPlainObject(action)) return
+    if (!surface || !isPlainObject(action)) return false
     const ctx = new DataContext(surface, handler.scope.path, handler.scope.index)
     // Activation is the window's to give, never the reader's: without it, a function that needs a press is refused.
     const userActivation = activated
     if (isPlainObject(action.functionCall)) {
       ctx.resolveAction(action, { userActivation })
-      return
+      return false
     }
-    if (!isPlainObject(action.event)) return
+    if (!isPlainObject(action.event)) return false
     const resolved = ctx.resolveAction(action, { userActivation }) as unknown
     // An event that is invalid, or whose context failed, resolves to nothing; the A2UI reader has said why.
     if (!isPlainObject(resolved) || !isPlainObject(resolved.event) || typeof resolved.event.name !== 'string') {
       note(`The action of ${handler.type} ${handler.componentId} could not be resolved, so nothing was sent.`)
-      return
+      return false
     }
     const event = resolved.event as { name: string; context?: Record<string, unknown>; userMessage?: unknown }
     const context = { ...event.context }
     // What the control itself reports (a Board's move, a Table's sort) arrives in the context as `$event`.
     if (args.length > 0) context.$event = args.length === 1 ? args[0] : [...args]
-    options.onAction({
+    const message: SurfaceActionMessage = {
       version: '1.0',
       action: {
         name: event.name,
@@ -538,7 +810,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         context,
         ...(typeof event.userMessage === 'string' ? { userMessage: event.userMessage } : {}),
       },
-    })
+    }
+    options.send({ surface: surface.id, revision, ...(edit === undefined ? {} : { edit }), message })
+    return true
   }
 
   return {
@@ -563,6 +837,55 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       if (applied > 0) changed()
       return { ok: true }
     },
+    receive(down) {
+      const envelope: unknown = down
+      if (
+        !isPlainObject(envelope) ||
+        typeof envelope.surface !== 'string' ||
+        !Number.isSafeInteger(envelope.revision) ||
+        !Number.isSafeInteger(envelope.appliedEdit)
+      )
+        return {
+          ok: false,
+          error: 'A message for a surface names its surface, its revision and the last edit that the worker answered.',
+        }
+      const message = envelope.message
+      const creates = isPlainObject(message) && isPlainObject(message.createSurface)
+      const named = creates ? (message.createSurface as Record<string, unknown>).surfaceId : surface?.id
+      if (named !== envelope.surface)
+        return {
+          ok: false,
+          error: `This message is for the surface ${JSON.stringify(envelope.surface.slice(0, 200))}, which this reader does not hold.`,
+        }
+      if (!creates && (envelope.revision as number) < revision)
+        return {
+          ok: false,
+          error: `This message is for revision ${envelope.revision as number}, older than the surface's ${revision}: it arrived out of order.`,
+        }
+      if (message !== undefined) {
+        noted.clear()
+        let result: SurfaceApplied
+        try {
+          result = applyOne(message)
+        } catch (error) {
+          // Every message is the worker's, so nothing in one may throw into the window: a fault is a refusal.
+          result = { ok: false, error: `The message could not be read: ${faultText(error)}` }
+        }
+        if (!result.ok) {
+          changed()
+          return result
+        }
+      }
+      revision = envelope.revision as number
+      const before = pending.length
+      pending = pending.filter((edit) => edit.number > (envelope.appliedEdit as number))
+      if (pending.length !== before) replay()
+      changed()
+      const refused = envelope.refused
+      return typeof refused === 'string' && refused.length > 0
+        ? { ok: true, refused: refused.slice(0, 1000) }
+        : { ok: true }
+    },
     view() {
       cached ??= build()
       return cached
@@ -581,9 +904,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           // An AgentPicker's choice is three values; any other control's edit is its one value.
           const next = handler.type === 'AgentPicker' ? (isPlainObject(value) ? value[prop] : undefined) : value
           try {
-            const target = ctx.resolvePath(path)
-            if (next === undefined) surface.dataModel.delete(target)
-            else surface.dataModel.set(target, next, true)
+            writeLocal(ctx.resolvePath(path), next, handler.scope)
           } catch (error) {
             note(
               `The edit of ${handler.type} ${handler.componentId} could not be written to ${path}: ${faultText(error)}`,
@@ -594,25 +915,51 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       // The edit is answered even when it could not be written, so the window does not wait on it.
       if (extra?.edit !== undefined) edits.set(id, Math.max(edits.get(id) ?? 0, extra.edit))
       acting = true
+      actingScope = handler.scope
       activated = extra?.gesture === true && isGesturePress(handler)
       budget = { left: SURFACE_DRAW_BUDGET }
       try {
-        runAction(handler, args)
+        // A board's move is drawn at once, as a pending edit, and goes to the worker with its number.
+        const move =
+          handler.board && isPlainObject(handler.action) && isPlainObject(handler.action.event)
+            ? boardMoveEdit(handler.board, args[0])
+            : null
+        if (move && pending.length < MAX_PENDING_EDITS) {
+          const number = lastEdit + 1
+          pending.push({ number, run: move })
+          replay()
+          if (runAction(handler, args, number)) lastEdit = number
+          else {
+            pending = pending.filter((edit) => edit.number !== number)
+            replay()
+          }
+        } else runAction(handler, args)
         if (budget.left < 0) note(`The action of ${handler.type} ${handler.componentId} ${OVER_BUDGET}.`)
       } catch (error) {
         note(`The action of ${handler.type} ${handler.componentId} failed: ${faultText(error)}`)
       } finally {
         acting = false
+        actingScope = null
         activated = false
         budget = null
         changed()
       }
     },
     read(path = '/') {
-      return surface?.dataModel.get(path)
+      try {
+        return surface?.dataModel.get(path)
+      } catch {
+        return undefined
+      }
     },
     get surfaceId() {
       return surface?.id ?? null
+    },
+    get revision() {
+      return revision
+    },
+    get pendingEdits() {
+      return pending.map((edit) => edit.number)
     },
     subscribe(listener) {
       listeners.add(listener)
@@ -622,6 +969,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       listeners.clear()
       processor.dispose()
       surface = null
+      confirmed = null
+      pending = []
     },
   }
 }

@@ -229,6 +229,9 @@
 - The types gain `CommonProps` and the shapes of the data form
   (`SurfaceComponent`, `SurfaceTemplate`, `SurfaceAction` and the rest). The
   worker's side of the data form is not built yet.
+- The types gain the envelope between a worker and a viewer, `SurfaceDown`,
+  `SurfaceUp` and `SurfaceMessage`, which carries the revision of the shared
+  model and the viewer's edit numbers beside each message.
 
 ### Opening your own panel with an argument
 

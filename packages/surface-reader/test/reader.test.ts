@@ -30,7 +30,10 @@ const data = (path: string, value: unknown) => ({
 
 function open(...messages: unknown[]): { reader: SurfaceReader; sent: SurfaceActionMessage[] } {
   const sent: SurfaceActionMessage[] = []
-  const reader = createSurfaceReader({ onAction: (message) => sent.push(message), now: () => Date.UTC(2026, 11, 7) })
+  const reader = createSurfaceReader({
+    send: (up) => sent.push(up.message as SurfaceActionMessage),
+    now: () => Date.UTC(2026, 11, 7),
+  })
   const applied = reader.apply(messages)
   assert.ok(applied.ok, applied.ok ? '' : applied.error)
   return { reader, sent }
@@ -357,7 +360,7 @@ test('a failing check disables a button and says why; it passes once the data do
 })
 
 test('only protocol 1.0 and this catalogue are read; anything else is refused with a sentence', () => {
-  const reader = createSurfaceReader({ onAction: () => {} })
+  const reader = createSurfaceReader({ send: () => {} })
   const older = reader.apply({ version: 'v0.9', createSurface: { surfaceId: 's', catalogId: CATALOG } })
   assert.deepEqual(older, {
     ok: false,
@@ -450,7 +453,7 @@ test('an AgentPicker writes the three values of a choice to their bindings', () 
 })
 
 test('the format functions write numbers, amounts, dates and plurals in the viewer’s language', () => {
-  const reader = createSurfaceReader({ onAction: () => {}, locale: 'en-US', timeZone: 'UTC' })
+  const reader = createSurfaceReader({ send: () => {}, locale: 'en-US', timeZone: 'UTC' })
   const applied = reader.apply([
     create({ n: 1234.5, at: Date.UTC(2026, 11, 7, 15, 4), count: 1 }),
     components(
@@ -572,7 +575,7 @@ test('a surface created again replaces the one held only once the replacement is
 })
 
 test('a surface created with more components than the limit is refused', () => {
-  const reader = createSurfaceReader({ onAction: () => {} })
+  const reader = createSurfaceReader({ send: () => {} })
   const many = Array.from({ length: 5001 }, (_, index) => ({
     id: index === 0 ? 'root' : `t${index}`,
     component: 'Text',
@@ -669,7 +672,7 @@ test('a function that changes something is refused anywhere but an action', () =
 
 test('drawing never opens a link and never changes the data', () => {
   const opened: string[] = []
-  const reader = createSurfaceReader({ onAction: () => {}, openUrl: (url) => opened.push(url), locale: 'en-US' })
+  const reader = createSurfaceReader({ send: () => {}, openUrl: (url) => opened.push(url), locale: 'en-US' })
   const applied = reader.apply([
     create({ name: 'Ada', n: 3, flag: true, items: [{ id: 'a' }] }),
     components(
@@ -711,7 +714,7 @@ test('drawing never opens a link and never changes the data', () => {
 
 test('a function that needs a press runs only from a press on a pressable control that the window granted', () => {
   const opened: string[] = []
-  const reader = createSurfaceReader({ onAction: () => {}, openUrl: (url) => opened.push(url) })
+  const reader = createSurfaceReader({ send: () => {}, openUrl: (url) => opened.push(url) })
   const open = { functionCall: { '@call': 'openUrl', args: { url: 'https://example.com' } } }
   assert.ok(
     reader.apply([
@@ -886,7 +889,7 @@ test('formatDate reuses its formatters, and a pattern longer than the cap format
   Object.assign(counting, Original)
   Intl.DateTimeFormat = counting
   try {
-    const reader = createSurfaceReader({ onAction: () => {}, locale: 'en-US', timeZone: 'UTC' })
+    const reader = createSurfaceReader({ send: () => {}, locale: 'en-US', timeZone: 'UTC' })
     const at = Date.UTC(2026, 11, 7, 15, 4)
     assert.ok(
       reader.apply([

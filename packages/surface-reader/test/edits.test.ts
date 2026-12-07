@@ -1,0 +1,283 @@
+// Numbered edits: a board's move is drawn at once as a pending edit, sent once
+// with its number, and replayed over every update from the worker until the
+// worker answers it. A late update cannot undo it, a refusal takes it back,
+// and an update that removes what it moves drops it without an error.
+
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import type { ComponentNode } from '../../extension-sdk/src/components/tree.js'
+import type { SurfaceActionMessage, SurfaceReader } from '../src/index.js'
+import { createFakeWorker, type FakeModel } from './fakeWorker.js'
+
+/** The props that name a lane and a card in the surface form. */
+const LANE_NAME = 'laneId'
+const CARD_NAME = 'cardId'
+
+const BOARD = [
+  {
+    id: 'root',
+    component: 'Board',
+    label: 'Sprint',
+    onMove: { event: { name: 'card.move' } },
+    children: { componentId: 'lane', path: '/lanes', key: 'id' },
+  },
+  {
+    id: 'lane',
+    component: 'Lane',
+    [LANE_NAME]: { '@path': 'id' },
+    title: { '@path': 'title' },
+    count: { '@path': 'total' },
+    children: { componentId: 'card', path: 'cards', key: 'id' },
+  },
+  {
+    id: 'card',
+    component: 'BoardCard',
+    [CARD_NAME]: { '@path': 'id' },
+    title: { '@path': 'title' },
+    draggable: true,
+  },
+]
+
+const lanes = () => [
+  {
+    id: 'todo',
+    title: 'To do',
+    total: 12,
+    cards: [
+      { id: 'a', title: 'Alpha' },
+      { id: 'b', title: 'Beta' },
+    ],
+  },
+  { id: 'doing', title: 'Doing', total: 1, cards: [{ id: 'c', title: 'Gamma' }] },
+]
+
+/** The worker's move: the card out of the lane it left and into the lane it entered, and the counts. */
+function applyMove(action: SurfaceActionMessage['action'], model: FakeModel): string | void {
+  const move = action.context.$event as { cardId: string; fromLaneId: string; toLaneId: string; index: number }
+  if (move.toLaneId === 'done') return 'Only a merged pull request moves a card to Done.'
+  const all = model.read('/lanes') as ReturnType<typeof lanes>
+  const from = all.findIndex((lane) => lane.id === move.fromLaneId)
+  const to = all.findIndex((lane) => lane.id === move.toLaneId)
+  const card = all[from]!.cards.find((each) => each.id === move.cardId)
+  if (!card) return 'That card is gone.'
+  all[from]!.cards = all[from]!.cards.filter((each) => each.id !== move.cardId)
+  all[to]!.cards.splice(move.index, 0, card)
+  if (from !== to) {
+    all[from]!.total -= 1
+    all[to]!.total += 1
+  }
+  model.write('/lanes', all)
+}
+
+function board(reader: SurfaceReader): ComponentNode {
+  const view = reader.view()
+  assert.ok(view.ok, view.ok ? '' : view.error)
+  assert.deepEqual(view.warnings, [])
+  return view.tree as ComponentNode
+}
+
+/** Each lane's id, count and cards, as drawn. */
+function drawn(reader: SurfaceReader): Record<string, { count: unknown; cards: string[] }> {
+  return Object.fromEntries(
+    board(reader).children.map((child) => {
+      const lane = child as ComponentNode
+      return [
+        String(lane.props.id),
+        {
+          count: lane.props.count,
+          cards: lane.children.map((card) => String((card as ComponentNode).props.id)),
+        },
+      ]
+    }),
+  )
+}
+
+function move(reader: SurfaceReader, cardId: string, toLaneId: string, index: number): void {
+  const onMove = (board(reader).props.onMove as { $callback: string }).$callback
+  const at = Object.entries(drawn(reader)).find(([, lane]) => lane.cards.includes(cardId))!
+  reader.dispatch(onMove, [{ cardId, fromLaneId: at[0], toLaneId, index }])
+}
+
+const setup = () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: BOARD,
+    data: { lanes: lanes() },
+    onAction: applyMove,
+  })
+  return { worker, viewer: worker.connect() }
+}
+
+test('a move is drawn at once, counts and all, and one action goes with its number and the revision', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  assert.deepEqual(drawn(reader), {
+    todo: { count: 11, cards: ['b'] },
+    doing: { count: 2, cards: ['a', 'c'] },
+  })
+  assert.equal(viewer.up.length, 1)
+  const up = viewer.up[0]!
+  assert.equal(up.edit, 1)
+  assert.equal(up.revision, 1)
+  assert.deepEqual((up.message as SurfaceActionMessage).action.context, {
+    $event: { cardId: 'a', fromLaneId: 'todo', toLaneId: 'doing', index: 0 },
+  })
+  assert.deepEqual(reader.pendingEdits, [1])
+  viewer.settle()
+  assert.deepEqual(reader.pendingEdits, [])
+  assert.deepEqual(drawn(reader), {
+    todo: { count: 11, cards: ['b'] },
+    doing: { count: 2, cards: ['a', 'c'] },
+  })
+})
+
+test('an update that the worker sent before it saw the move does not undo it', () => {
+  const { worker, viewer } = setup()
+  const { reader } = viewer
+  // The worker renames a card; the update is on its way when the person moves another card.
+  worker.update('/lanes/0/cards/1/title', 'Beta, renamed')
+  move(reader, 'a', 'doing', 1)
+  viewer.deliverDown()
+  assert.deepEqual(drawn(reader).doing!.cards, ['c', 'a'], 'the late update did not undo the move')
+  assert.equal(
+    (board(reader).children[0] as ComponentNode).children.map((card) => (card as ComponentNode).props.title)[0],
+    'Beta, renamed',
+    'and its own change is drawn',
+  )
+  assert.deepEqual(reader.pendingEdits, [1])
+  viewer.settle()
+  assert.deepEqual(reader.pendingEdits, [])
+  assert.deepEqual(drawn(reader).doing!.cards, ['c', 'a'])
+  assert.deepEqual(worker.read('/lanes/1/cards'), [
+    { id: 'c', title: 'Gamma' },
+    { id: 'a', title: 'Alpha' },
+  ])
+})
+
+test('a refused move goes back, and the reader gives the sentence to show', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: BOARD,
+    data: { lanes: [...lanes(), { id: 'done', title: 'Done', total: 0, cards: [] }] },
+    onAction: applyMove,
+  })
+  const viewer = worker.connect()
+  move(viewer.reader, 'a', 'done', 0)
+  assert.deepEqual(drawn(viewer.reader).done!.cards, ['a'])
+  viewer.settle()
+  assert.deepEqual(viewer.refusals, ['Only a merged pull request moves a card to Done.'])
+  assert.deepEqual(drawn(viewer.reader).done!.cards, [])
+  assert.deepEqual(drawn(viewer.reader).todo, { count: 12, cards: ['a', 'b'] })
+})
+
+test('two moves in flight: the first is refused, and the second stays drawn until it is applied', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: BOARD,
+    data: { lanes: [...lanes(), { id: 'done', title: 'Done', total: 0, cards: [] }] },
+    onAction: applyMove,
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  move(reader, 'a', 'done', 0)
+  move(reader, 'b', 'doing', 0)
+  assert.deepEqual(
+    viewer.up.map((up) => up.edit),
+    [1, 2],
+  )
+  assert.deepEqual(drawn(reader), {
+    todo: { count: 10, cards: [] },
+    doing: { count: 2, cards: ['b', 'c'] },
+    done: { count: 1, cards: ['a'] },
+  })
+  viewer.deliverUp(1)
+  viewer.deliverDown()
+  assert.deepEqual(viewer.refusals, ['Only a merged pull request moves a card to Done.'])
+  assert.deepEqual(reader.pendingEdits, [2])
+  assert.deepEqual(drawn(reader), {
+    todo: { count: 11, cards: ['a'] },
+    doing: { count: 2, cards: ['b', 'c'] },
+    done: { count: 0, cards: [] },
+  })
+  viewer.settle()
+  assert.deepEqual(reader.pendingEdits, [])
+  assert.deepEqual(drawn(reader), {
+    todo: { count: 11, cards: ['a'] },
+    doing: { count: 2, cards: ['b', 'c'] },
+    done: { count: 0, cards: [] },
+  })
+})
+
+test('an update that removes the card that a pending move moves drops the move without an error', () => {
+  const { worker, viewer } = setup()
+  const { reader } = viewer
+  move(reader, 'a', 'doing', 0)
+  // Someone else deleted the card before the worker saw this viewer's move.
+  worker.update('/lanes/0/cards', [{ id: 'b', title: 'Beta' }])
+  viewer.deliverDown()
+  assert.ok(viewer.received.every((result) => result.ok))
+  assert.deepEqual(reader.pendingEdits, [])
+  assert.deepEqual(drawn(reader).doing!.cards, ['c'])
+  assert.deepEqual(drawn(reader).todo!.cards, ['b'])
+  viewer.settle()
+  assert.deepEqual(viewer.refusals, ['That card is gone.'])
+  assert.deepEqual(drawn(reader).doing!.cards, ['c'])
+})
+
+test('a reconnect starts from a fresh snapshot: the moves on their way are dropped and the numbers start again', () => {
+  const { worker, viewer } = setup()
+  const { reader } = viewer
+  reader.dispatch((board(reader).props.onMove as { $callback: string }).$callback, [
+    { cardId: 'a', fromLaneId: 'todo', toLaneId: 'doing', index: 0 },
+  ])
+  // The connection drops with the move unsent; another viewer moves a card meanwhile.
+  worker.update('/lanes/0/cards', [{ id: 'a', title: 'Alpha' }])
+  worker.update('/lanes/1/cards', [
+    { id: 'c', title: 'Gamma' },
+    { id: 'b', title: 'Beta' },
+  ])
+  viewer.reconnect()
+  assert.deepEqual(reader.pendingEdits, [])
+  assert.deepEqual(drawn(reader).todo!.cards, ['a'])
+  assert.deepEqual(drawn(reader).doing!.cards, ['c', 'b'])
+  move(reader, 'a', 'doing', 2)
+  assert.equal(viewer.up.at(-1)!.edit, 1)
+  assert.equal(viewer.up.at(-1)!.revision, worker.revision)
+})
+
+test('a message older than the surface’s revision is refused, and the surface stays as it was', () => {
+  const { worker, viewer } = setup()
+  worker.update('/lanes/0/title', 'Backlog')
+  worker.update('/lanes/0/title', 'Inbox')
+  viewer.deliverDownAt(1)
+  viewer.deliverDown()
+  assert.equal(viewer.received.at(-1)!.ok, false)
+  assert.equal((board(viewer.reader).children[0] as ComponentNode).props.title, 'Inbox')
+})
+
+test('a move that the reader cannot draw ahead (a static card) is sent without a number, and nothing waits', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: [
+      {
+        id: 'root',
+        component: 'Board',
+        label: 'Sprint',
+        onMove: { event: { name: 'card.move' } },
+        children: ['todo', 'doing'],
+      },
+      { id: 'todo', component: 'Lane', [LANE_NAME]: 'todo', title: 'To do', children: ['only'] },
+      { id: 'doing', component: 'Lane', [LANE_NAME]: 'doing', title: 'Doing', children: [] },
+      { id: 'only', component: 'BoardCard', [CARD_NAME]: 'only', title: 'Only', draggable: true },
+    ],
+    data: {},
+  })
+  const viewer = worker.connect()
+  move(viewer.reader, 'only', 'doing', 0)
+  assert.equal(viewer.up.length, 1)
+  assert.equal(viewer.up[0]!.edit, undefined)
+  assert.deepEqual(viewer.reader.pendingEdits, [])
+  assert.deepEqual(drawn(viewer.reader).todo!.cards, ['only'])
+})
