@@ -135,6 +135,14 @@ export type MountedPanel = {
    * by its label. The target is the Menu, its button, or the card.
    */
   choose(menu: PanelTarget, item: string | RegExp): Promise<void>
+  /**
+   * Close an open Dialog as the person does: Escape, the close button, the
+   * scrim and the cancel button all call its `onClose`, numbered by the edit
+   * protocol. It stays closed until a render of the panel's has handled it.
+   */
+  dismiss(overlay: PanelTarget): Promise<void>
+  /** Press an open Dialog's confirm button: its `onConfirm`, drawn when it has a `confirmLabel`. */
+  confirm(dialog: PanelTarget): Promise<void>
   /** Choose a runtime, a model and an effort in an AgentPicker, as the person does in BuildDog's picker. */
   pick(picker: PanelTarget, choice: { cli: string; model?: string; effort?: string }): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
@@ -227,6 +235,7 @@ const ROLES: Record<string, string> = {
   AgentPicker: 'button',
   Menu: 'menu',
   MenuItem: 'menuitem',
+  Dialog: 'dialog',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -445,6 +454,8 @@ export async function mountPanel(
    * Collapsible's only while open.
    */
   function shownChildren(node: ComponentNode, path: string): ComponentChild[] {
+    // An overlay's body is drawn only while it is open.
+    if (node.type === 'Dialog') return controlState(node, path)?.local === true ? node.children : []
     // A menu's items are drawn only while it is open: `choose` reaches them.
     if (node.type === 'Menu')
       return node.children.filter((child) => typeof child !== 'object' || child.type !== 'MenuItem')
@@ -480,6 +491,7 @@ export async function mountPanel(
     const seen = new Set<string>()
     walk((node, path) => {
       if (node.type === 'AgentPicker') return syncControl(seen, node, path, agentChoiceOf(node), undefined)
+      if (node.type === 'Dialog') return syncControl(seen, node, path, node.props.open === true, undefined)
       const control = componentValueControl(node.type)
       if (!control) return
       syncControl(seen, node, path, node.props[control.value], node.props[DEFAULT_PROP[control.value]!])
@@ -779,6 +791,30 @@ export async function mountPanel(
         const callback = callbackOf(item, 'onSelect')
         if (!callback) throw new Error(`The item "${String(item.props.label)}" has no onSelect, so it is disabled.`)
         studio.grantGesture()
+        dispatch(callback, [])
+      }),
+    dismiss: (target) =>
+      act(() => {
+        const at = resolve(target)
+        if (at.node.type !== 'Dialog') throw new Error(`dismiss takes a Dialog; this is a ${at.node.type}.`)
+        const state = controlState(at.node, at.path)!
+        if (state.local !== true) throw new Error(`This ${at.node.type} is not open.`)
+        const callback = callbackOf(at.node, 'onClose')
+        if (!callback) throw new Error(`This ${at.node.type} has no onClose, so the person cannot dismiss it.`)
+        state.local = false
+        state.sent += 1
+        dispatch(callback, [], state.sent)
+        syncControls()
+      }),
+    confirm: (target) =>
+      act(() => {
+        const at = resolve(target)
+        need(at, ['Dialog'], 'confirm')
+        if (controlState(at.node, at.path)?.local !== true) throw new Error('This Dialog is not open.')
+        const callback = callbackOf(at.node, 'onConfirm')
+        if (!callback || typeof at.node.props.confirmLabel !== 'string')
+          throw new Error('This Dialog draws no confirm button: it needs a confirmLabel and an onConfirm.')
+        // The panel words the dialog's buttons, so BuildDog grants no gesture for a confirm.
         dispatch(callback, [])
       }),
     move: (target, to) =>

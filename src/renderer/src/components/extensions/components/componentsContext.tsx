@@ -29,6 +29,12 @@ export type ComponentsContextValue = {
   gestures: ComponentGestures
   /** The chat runtimes an AgentPicker offers: the window's own list, never the panel's. */
   agentRuntimes: ReadonlyArray<CliRuntimeOption>
+  /**
+   * Where a Dialog or a Drawer is drawn: a layer over the panel's frame, outside
+   * its scroll, that the panel's host provides. Null without a host (a test, a
+   * shot): an overlay then covers the window.
+   */
+  overlayRoot: HTMLElement | null
   /** Draw one node's children. */
   renderChildren(children: ComponentChild[], path: string): ReactNode
 }

@@ -40,6 +40,9 @@ export function ComponentsPanelHost({
   // The chat runtimes an AgentPicker lists: the ones the composer offers a chat,
   // on the BuildDog this window and the panel's extension both run on.
   const { chats: agentRuntimes } = useLaunchableCliOptions()
+  // The layer a panel's Dialog or Drawer is drawn in: over the panel's frame and
+  // outside its scroll, so an overlay covers what the person sees of the panel.
+  const [overlayRoot, setOverlayRoot] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
     if (state.reloadedAt === null) return
@@ -111,8 +114,10 @@ export function ComponentsPanelHost({
           locale={locale}
           run={state.run}
           agentRuntimes={agentRuntimes}
+          overlayRoot={overlayRoot}
         />
       </div>
+      <div ref={setOverlayRoot} data-components-overlay="" className="contents" />
       {reloadedShown ? (
         <div className="pointer-events-none absolute right-[var(--sem-space-sm)] top-[var(--sem-space-sm)]">
           <Badge tone="accent">{copy.extensions.components.componentsPanelHost.reloaded}</Badge>

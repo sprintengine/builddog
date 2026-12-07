@@ -79,6 +79,7 @@ export const MODAL_SURFACE_SELECTOR = '[role="dialog"][aria-modal="true"]'
 
 const PANEL_LAYOUT_CLASS = 'flex h-[min(760px,85vh)] flex-col overflow-hidden'
 const SCROLL_LAYOUT_CLASS = 'max-h-[92vh] overflow-y-auto'
+const CONTAINED_LAYOUT_CLASS = 'max-h-full overflow-y-auto'
 
 export function Modal({
   open,
@@ -191,7 +192,10 @@ export function Modal({
           aria-labelledby={labelledBy}
           aria-label={label}
           tabIndex={-1}
-          style={overlayWidthStyle(size)}
+          // A contained shell is bounded by its panel, not the window: at most the
+          // panel's width and height, scrolling inside it (the modal spec's
+          // contained variant), so a narrow panel never clips its own dialog.
+          style={contained ? { ...overlayWidthStyle(size), maxWidth: '100%' } : overlayWidthStyle(size)}
           // Geometry from the scale, not from here: `OVERLAY_SHELL_CLASS` is the
           // same chrome the Command Palette and every migrated shell draw.
           // This primitive used to spell its own `rounded-[8px]` and
@@ -202,7 +206,7 @@ export function Modal({
           // does because the indicator sits at the edge of the surface. The
           // `outline-none` this replaced left a keyboard user with no sign of
           // where focus was until the first Tab.
-          className={`overlay-shell-enter ${OVERLAY_SHELL_CLASS} ${layout === 'panel' ? PANEL_LAYOUT_CLASS : SCROLL_LAYOUT_CLASS} ${FOCUS_RING_INSET_CLASS}`}
+          className={`overlay-shell-enter ${OVERLAY_SHELL_CLASS} ${layout === 'panel' ? PANEL_LAYOUT_CLASS : contained ? CONTAINED_LAYOUT_CLASS : SCROLL_LAYOUT_CLASS} ${FOCUS_RING_INSET_CLASS}`}
         >
           <OverlaySurfaceContext.Provider value={true}>{children}</OverlaySurfaceContext.Provider>
         </div>

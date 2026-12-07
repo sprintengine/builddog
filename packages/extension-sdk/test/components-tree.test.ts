@@ -281,3 +281,13 @@ test('a Menu holds MenuItems and one button, or with none is the context menu of
   assert.deepEqual(((result.tree as ComponentNode).children[0] as ComponentNode).props, {})
   assert.match(result.warnings.join('\n'), /onPress is ignored/)
 })
+
+test('a Dialog holds any component, and a pressable row or card cannot hold one', () => {
+  const dialog = node('Dialog', { title: 'Delete?', open: true, confirmTone: 'danger' }, [node('Text', {}, ['Sure?'])])
+  assert.deepEqual((drawn(dialog).tree as ComponentNode).props, { title: 'Delete?', open: true, confirmTone: 'danger' })
+  assert.equal(drawn(node('Dialog', { open: true })).tree?.type, 'Unsupported')
+  refused(
+    node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [dialog])]),
+    /cannot hold a Dialog/,
+  )
+})

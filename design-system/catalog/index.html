@@ -7129,6 +7129,19 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   overflow: hidden;
 }
 
+/* The contained variant (2026-12-07): a modal bounded by the panel it sits in,
+ * such as an extension's panel, rather than by the window. The scrim covers
+ * the panel alone, and the shell takes at most the panel's width and height
+ * and scrolls inside it, so a narrow panel never clips its own dialog. */
+.ds-modal-scrim--contained {
+  position: absolute;
+}
+
+.ds-modal--contained {
+  max-width: 100%;
+  max-height: 100%;
+}
+
 .ds-modal-header {
   display: flex;
   align-items: flex-start;
@@ -38692,7 +38705,7 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
 <p>| Step | Width | For | |---|---|---| | <code>confirm</code> | 460px | A question with two buttons — it should read in one line | | <code>standard</code> | 560px | The default: a short form, a list of options, a prompt | | <code>palette</code> | 600px | The command palette: a query over a long result list | | <code>wide</code> | 720px | A form needing two columns, or a list beside an editor | | <code>workbench</code> | 1040px | Panes, a rail, a flow the person works inside |</p>
 <p>A dialog that wants a sixth width wants one of these five and a shorter sentence. The shipped scale is <code>OVERLAY_WIDTH_PX</code> in <code>src/renderer/src/components/ui/tokens.ts</code>, beside <code>OVERLAY_SHELL_CLASS</code> — the shell chrome above, spelled once — and <code>Modal</code> takes a step by name, never a pixel count.</p>
 <h4>Variants</h4>
-<ul><li><code>.ds-modal--workbench</code> — the widest step, <code>1040px</code>, and the one variant that changes the shell's own behaviour: it takes a fixed height and lets its interior panes scroll instead of scrolling as one piece. Everything else — radius, border, elevation — is unchanged, because a wide surface is not a different kind of surface.</li><li><code>.ds-modal--confirm</code> — the two-button question, <code>460px</code>. Title, optional one or two sentences of body, then exactly <strong>cancel</strong> (<code>ds-button--ghost</code>) and <strong>confirm</strong> (<code>ds-button--primary</code>). The confirm button takes initial focus: Enter answers the question the dialog asked.</li><li><strong>Danger tone</strong> — a destructive confirm swaps the confirm fill to <code>status.danger</code> with <code>text.on-accent</code> ink (the swap <code>button/component.md</code> already prescribes). The scrim, shell, and title do not turn red: the tone lives on the one control that does the damage.</li><li><strong>Pending</strong> — while the confirmed action runs: both buttons disabled, the confirm label swapped for its pending form (&quot;Deleting…&quot;), and every close path (Escape, scrim, close button) suppressed, because half-done destruction is worse than a short wait.</li></ul>
+<ul><li><code>.ds-modal--workbench</code> — the widest step, <code>1040px</code>, and the one variant that changes the shell's own behaviour: it takes a fixed height and lets its interior panes scroll instead of scrolling as one piece. Everything else — radius, border, elevation — is unchanged, because a wide surface is not a different kind of surface.</li><li><code>.ds-modal--confirm</code> — the two-button question, <code>460px</code>. Title, optional one or two sentences of body, then exactly <strong>cancel</strong> (<code>ds-button--ghost</code>) and <strong>confirm</strong> (<code>ds-button--primary</code>). The confirm button takes initial focus: Enter answers the question the dialog asked.</li><li><strong>Danger tone</strong> — a destructive confirm swaps the confirm fill to <code>status.danger</code> with <code>text.on-accent</code> ink (the swap <code>button/component.md</code> already prescribes). The scrim, shell, and title do not turn red: the tone lives on the one control that does the damage.</li><li><strong>Contained</strong> (<code>.ds-modal-scrim--contained</code> and <code>.ds-modal--contained</code>, 2026-12-07) — a modal bounded by the panel it sits in rather than by the window, for a dialog that an extension's panel opens. The scrim covers that panel alone, so the rest of the window stays live, and the shell takes at most the panel's width and height and scrolls inside it. Everything else is the ordinary modal: the focus trap, Escape, the scrim's pointer-down, and focus handed back once to whatever opened it.</li><li><strong>Pending</strong> — while the confirmed action runs: both buttons disabled, the confirm label swapped for its pending form (&quot;Deleting…&quot;), and every close path (Escape, scrim, close button) suppressed, because half-done destruction is worse than a short wait.</li></ul>
 <p>A prompt (one text field under the title) is a confirm with an input: the dialog title names what is being asked for, so the field carries <strong>no visible label</strong> — its accessible name repeats the ask for screen readers — and an empty required field shows no error; the disabled confirm button already says &quot;not yet&quot;. Validation appears after the first keystroke, never before.</p>
 <h4>States</h4>
 <p>| State | Treatment | |---|---| | Closed | Not in the document | | Open | Scrim plus shell, immediately — a modal has <strong>no entrance animation</strong>: the three sanctioned motions are the switch thumb, hover/press, and a popover's entrance, and an interruption should not also perform one | | Scrolled | The shell scrolls as one piece at <code>max-height: 92vh</code>; header and footer scroll with it | | Pending (confirm) | Actions disabled, close paths suppressed |</p>
@@ -38787,6 +38800,19 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* The contained variant (2026-12-07): a modal bounded by the panel it sits in,
+ * such as an extension's panel, rather than by the window. The scrim covers
+ * the panel alone, and the shell takes at most the panel's width and height
+ * and scrolls inside it, so a narrow panel never clips its own dialog. */
+.ds-modal-scrim--contained {
+  position: absolute;
+}
+
+.ds-modal--contained {
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .ds-modal-header {

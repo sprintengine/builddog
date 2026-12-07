@@ -77,6 +77,19 @@
   overflow: hidden;
 }
 
+/* The contained variant (2026-12-07): a modal bounded by the panel it sits in,
+ * such as an extension's panel, rather than by the window. The scrim covers
+ * the panel alone, and the shell takes at most the panel's width and height
+ * and scrolls inside it, so a narrow panel never clips its own dialog. */
+.ds-modal-scrim--contained {
+  position: absolute;
+}
+
+.ds-modal--contained {
+  max-width: 100%;
+  max-height: 100%;
+}
+
 .ds-modal-header {
   display: flex;
   align-items: flex-start;

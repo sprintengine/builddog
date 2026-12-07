@@ -46,4 +46,6 @@ export type ComponentsViewProps = {
    * (`useLaunchableCliOptions`). Never sent to the panel. None by default.
    */
   agentRuntimes?: ReadonlyArray<CliRuntimeOption>
+  /** The layer over the panel's frame that a Dialog or a Drawer is drawn in; none covers the window. */
+  overlayRoot?: HTMLElement | null
 }

@@ -532,3 +532,49 @@ test('a Menu: an item is chosen from its button or from a card’s context menu,
   await assert.rejects(view.press({ role: 'button', text: 'More' }), /opens a menu/)
   await view.unmount()
 })
+
+test('a Dialog: its body is drawn while it is open, and the person dismisses or confirms it', async () => {
+  const open = atom(false)
+  const done: string[] = []
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Button', { onPress: () => set(open, true), children: 'Delete…' }),
+        jsx('Dialog', {
+          title: 'Delete this task?',
+          open: read(open),
+          onClose: () => set(open, false),
+          confirmLabel: 'Delete',
+          confirmTone: 'danger',
+          onConfirm: () => {
+            done.push('deleted')
+            set(open, false)
+          },
+          cancelLabel: 'Keep it',
+          children: jsx('Text', { children: 'The branch is deleted too.' }),
+        }),
+      ],
+    })
+  const view = await mountPanel({ default: Panel })
+  assert.equal(view.find({ text: 'The branch is deleted too.' }), null)
+  await assert.rejects(view.dismiss({ role: 'dialog' }), /not open/)
+  await view.press({ role: 'button', text: 'Delete…' })
+  assert.ok(view.find({ text: 'The branch is deleted too.' }))
+  assert.equal(view.valueOf({ role: 'dialog' }), true)
+  await view.dismiss({ label: 'Delete this task?' })
+  assert.equal(read(open), false)
+  assert.equal(view.find({ text: 'The branch is deleted too.' }), null)
+  await view.press({ role: 'button', text: 'Delete…' })
+  await view.confirm({ role: 'dialog' })
+  assert.deepEqual(done, ['deleted'])
+  assert.equal(view.valueOf({ role: 'dialog' }), false)
+  await view.unmount()
+
+  // With no onClose the person cannot dismiss it; with no confirmLabel there is no confirm button.
+  const stuck = await mountPanel({
+    default: () => jsx('Dialog', { title: 'Working', open: true, onConfirm: () => {} }),
+  })
+  await assert.rejects(stuck.dismiss({ role: 'dialog' }), /cannot dismiss/)
+  await assert.rejects(stuck.confirm({ role: 'dialog' }), /no confirm button/)
+  await stuck.unmount()
+})

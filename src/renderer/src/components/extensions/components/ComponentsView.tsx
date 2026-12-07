@@ -67,6 +67,7 @@ import {
 import { AgentIconView, BoardView, IconView, StackedProgressView } from './componentsBoard'
 import { AgentPickerView } from './componentsAgentPicker'
 import { MenuView } from './componentsMenu'
+import { DialogView } from './componentsOverlays'
 import { TableView } from './componentsTable'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
@@ -120,6 +121,7 @@ const VIEWS: Record<string, NodeView> = {
   StackedProgress: StackedProgressView,
   AgentPicker: AgentPickerView,
   Menu: MenuView,
+  Dialog: DialogView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */
@@ -158,6 +160,7 @@ export function ComponentsView({
   locale,
   run = '',
   agentRuntimes = NO_RUNTIMES,
+  overlayRoot = null,
 }: ComponentsViewProps): JSX.Element {
   const container = useRef<HTMLDivElement | null>(null)
   const gestures = useMemo<ComponentGestures>(() => {
@@ -198,9 +201,10 @@ export function ComponentsView({
       run,
       gestures,
       agentRuntimes,
+      overlayRoot,
       renderChildren,
     }),
-    [dispatch, grantGesture, openLink, readImage, inert, locale, run, gestures, agentRuntimes],
+    [dispatch, grantGesture, openLink, readImage, inert, locale, run, gestures, agentRuntimes, overlayRoot],
   )
 
   return (

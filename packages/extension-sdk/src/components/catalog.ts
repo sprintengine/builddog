@@ -759,6 +759,22 @@ export const COMPONENT_CATALOG = {
     'none',
     6,
   ),
+  // A dialog over the panel, drawn with the app's modal. `open` is a value the
+  // window owns while the person closes it: a close goes out numbered.
+  Dialog: entry(
+    {
+      title: req(requiredLabel),
+      open: flag,
+      onClose: callback,
+      confirmLabel: opt(label),
+      confirmTone: opt(oneOf(['accent', 'danger'])),
+      onConfirm: callback,
+      cancelLabel: opt(label),
+      ...editAck,
+    },
+    'any',
+    6,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -805,6 +821,7 @@ export const COMPONENT_INTERACTIVE: ReadonlySet<string> = new Set<ComponentName>
   'Board',
   'BoardCard',
   'AgentPicker',
+  'Dialog',
 ])
 
 /** The child types a slot holds; each of them lives only in a parent with that slot. */
@@ -872,6 +889,8 @@ export function componentEditCallback(type: string): string | null {
   // An AgentPicker's value is three props (cli, model, effort), so it is not a
   // one-prop value control, but its choices are counted the same way.
   if (type === 'AgentPicker') return 'onChange'
+  // A Dialog's `open` is its value and its close is the change, with no argument.
+  if (type === 'Dialog') return 'onClose'
   return componentValueControl(type)?.change ?? null
 }
 

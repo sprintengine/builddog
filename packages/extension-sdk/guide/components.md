@@ -280,6 +280,7 @@ Code and Codex, both installed). It resolves once the panel has drawn. One panel
 | `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link, ListItem or BoardCard; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
 | `move(card, { toLaneId?, index })` | A BoardCard, moved as a drag or the keyboard moves it (see Boards) |
+| `dismiss(overlay)`, `confirm(dialog)` | An open Dialog closed as the person closes it (Escape, its close or cancel button, the scrim), or its confirm button pressed (see Dialogs) |
 | `choose(menu, item)` | A Menu's item, by its label: the target is the Menu, its button, or the BoardCard or ListItem whose context menu it is (see Menus) |
 | `pick(picker, { cli, model?, effort? })` | An AgentPicker, chosen as the person chooses in BuildDog's picker (see Choosing an agent) |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
@@ -441,6 +442,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
 | `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 | `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
+| `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose?: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
@@ -654,6 +656,55 @@ does not reach them. `choose` refuses a disabled item, an item with no
 `onSelect`, a disabled button, and a label that the menu does not hold, and it
 names the items that the menu does hold. A `press` on a menu's button is
 refused, because the button opens the menu.
+
+## Dialogs
+
+A `Dialog` is BuildDog's own modal, drawn over the panel and bounded by it: its
+scrim covers the panel and nothing else of the window, and a dialog wider or
+taller than the panel scrolls inside it. Its children are its body.
+
+```tsx
+const confirming = atom(false)
+
+<Button tone="danger" onPress={() => set(confirming, true)}>Delete…</Button>
+<Dialog
+  title="Delete this task?"
+  open={read(confirming)}
+  onClose={() => set(confirming, false)}
+  confirmLabel="Delete"
+  confirmTone="danger"
+  onConfirm={async () => {
+    await remove()
+    set(confirming, false)
+  }}
+  cancelLabel="Keep it"
+>
+  <Text>Its branch is deleted too.</Text>
+</Dialog>
+```
+
+A dialog is controlled. BuildDog shows it while `open` is true. Escape, the
+close button, a click on the scrim and the cancel button all close it at once
+and call `onClose`, numbered by the edit protocol, so a render that has not
+handled the close leaves it closed. A render that has handled it is the panel's
+word, so the panel can open it again. Confirming does not close it: the panel
+sets `open` to false when the work is done, and can keep it open while the work
+runs. With no `onClose`, the person cannot dismiss the dialog.
+
+It has up to two actions. The confirm button is drawn when the dialog has both
+a `confirmLabel` and an `onConfirm`, and `confirmTone="danger"` draws it as a
+destructive button. The cancel button is drawn when it has both a
+`cancelLabel` and an `onClose`. The confirm button takes focus as the dialog
+opens, so Enter answers it, and focus goes back to what opened the dialog when
+it closes. A confirm grants no gesture: the panel words the dialog's buttons,
+and could change them while the person reads. A pressable `ListItem` or a
+`BoardCard` cannot hold a dialog.
+
+The testing kit closes a dialog with `await view.dismiss({ role: 'dialog' })`
+and confirms it with `view.confirm({ role: 'dialog' })`. A closed dialog's body
+is not drawn, so `find` does not reach it, and `valueOf` answers whether it is
+open. `dismiss` refuses a dialog that is closed or has no `onClose`, and
+`confirm` refuses one that is closed or draws no confirm button.
 
 ## Choosing an agent
 

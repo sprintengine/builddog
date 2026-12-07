@@ -364,3 +364,22 @@ export type MenuItemProps = {
   disabled?: boolean
   onSelect?: () => void | Promise<void>
 }
+/**
+ * A dialog over the panel, drawn with BuildDog's own modal and bounded by the
+ * panel. Its children are its body. It is controlled: BuildDog shows it while
+ * `open` is true, and Escape, the close button, a click on the scrim and the
+ * cancel button all call `onClose`, after which the panel sets `open` to false.
+ * With no `onClose` the person cannot dismiss it.
+ */
+export type DialogProps = Children & {
+  title: string
+  open?: boolean
+  onClose?: () => void
+  /** The confirm button, drawn when there is both a label and an `onConfirm`. */
+  confirmLabel?: string
+  /** `danger` for a destructive confirm. */
+  confirmTone?: 'accent' | 'danger'
+  onConfirm?: () => void | Promise<void>
+  /** The cancel button, drawn when there is both a label and an `onClose`. */
+  cancelLabel?: string
+}
