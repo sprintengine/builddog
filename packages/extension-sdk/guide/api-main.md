@@ -299,6 +299,13 @@ handler: async (args, context) => {
   `forbidden`.
 - It never brings a window forward, never moves the person to another
   workspace, and never takes the keyboard from what they are typing in.
+- While the person is typing in the workspace, or has the keyboard in its
+  pane, the panel's tab opens behind the tab in front. The pane stays open or
+  closed as it was, and the answer is `revealed: false`.
+- Only an open that an agent's tool call or a call from one of your surfaces
+  set off may bring the tab to the front. An open from your worker's own work,
+  such as a timer or one of BuildDog's events, always opens the tab behind and
+  answers `revealed: false`.
 - One tab shows each panel. Opening a panel that is already open hands the
   open panel the new argument (`on('open')` in a frame and in a components
   panel), and does not open a second tab.

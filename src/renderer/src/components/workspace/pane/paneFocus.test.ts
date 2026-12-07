@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
-import { keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './paneFocus'
+import { isWorkspacePaneFocusedIn, keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './paneFocus'
 
 // A header with the pane switch, and a pane column holding a focusable row.
 function mount(): { inPane: HTMLButtonElement; outside: HTMLButtonElement; paneSwitch: HTMLButtonElement } {
@@ -54,4 +54,15 @@ test('focus elsewhere, or a pane left open, stays where it is', () => {
   )
   flushFrame()
   expect(document.activeElement).toBe(inPane)
+})
+
+test('focus inside one workspace’s pane is in that pane, and in no other workspace’s', () => {
+  document.body.innerHTML = `
+    <aside ${WORKSPACE_PANE_DATA_ATTRIBUTE}="ws-1"><button id="row">Row</button></aside>
+    <button id="outside">Other</button>`
+  ;(document.getElementById('row') as HTMLButtonElement).focus()
+  expect(isWorkspacePaneFocusedIn('ws-1')).toBe(true)
+  expect(isWorkspacePaneFocusedIn('ws-2')).toBe(false)
+  ;(document.getElementById('outside') as HTMLButtonElement).focus()
+  expect(isWorkspacePaneFocusedIn('ws-1')).toBe(false)
 })

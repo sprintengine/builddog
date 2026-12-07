@@ -54,10 +54,16 @@ test('its first panel, or the one named, is shown in the workspace it named, wit
     revealed: true,
     panel: 'board',
   })
-  await openExtensionPanel(deps, { moduleId: 'acme.notes', panel: 'archive', workspaceId: 'ws-2', args: [1] })
+  await openExtensionPanel(deps, {
+    moduleId: 'acme.notes',
+    panel: 'archive',
+    workspaceId: 'ws-2',
+    args: [1],
+    background: true,
+  })
   assert.deepEqual(windows.asked, [
     { moduleId: 'acme.notes', panel: 'board', title: 'Board' },
-    { moduleId: 'acme.notes', panel: 'archive', title: 'Archive', workspaceId: 'ws-2', args: [1] },
+    { moduleId: 'acme.notes', panel: 'archive', title: 'Archive', workspaceId: 'ws-2', args: [1], background: true },
   ])
 })
 

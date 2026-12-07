@@ -53,9 +53,10 @@ test('the extension’s own id is stamped on the request, and the answer says wh
     revealed: true,
   })
   assert.deepEqual(await host.openPanel(), { revealed: true })
+  // The extension's own work (no tool call, no window's call): behind.
   assert.deepEqual(orders, [
-    { moduleId: 'local.notes', panel: 'board', workspaceId: 'ws-1', args: { card: 'c-7' } },
-    { moduleId: 'local.notes' },
+    { moduleId: 'local.notes', panel: 'board', workspaceId: 'ws-1', args: { card: 'c-7' }, background: true },
+    { moduleId: 'local.notes', background: true },
   ])
   assert.equal(host.supports('open-panel'), true)
 })
@@ -92,7 +93,7 @@ test('each extension opens at most its budget, and then one more each refill', a
 
 test('a caller bound to a workspace opens the panel there, and may not name another', async () => {
   const { host, orders } = setup()
-  const agent: ExtensionInvoker = { ...ownerInvoker(null, 'the agent'), workspaceId: 'ws-agent' }
+  const agent: ExtensionInvoker = { ...ownerInvoker(null, 'the agent'), workspaceId: 'ws-agent', fromToolCall: true }
   await runAsInvoker(agent, () => host.openPanel({ args: 1 }))
   await runAsInvoker(agent, () => host.openPanel({ workspaceId: 'ws-agent' }))
   await assert.rejects(
@@ -103,6 +104,17 @@ test('a caller bound to a workspace opens the panel there, and may not name anot
     { moduleId: 'local.notes', args: 1, workspaceId: 'ws-agent' },
     { moduleId: 'local.notes', workspaceId: 'ws-agent' },
   ])
+})
+
+test('only an agent’s tool call or a window’s call may bring the panel to the front', async () => {
+  const { host, orders } = setup()
+  await runAsInvoker({ ...ownerInvoker(null, 'the agent'), fromToolCall: true }, () => host.openPanel({}))
+  await runAsInvoker({ ...ownerInvoker(), connectionId: 'window-a' }, () => host.openPanel({}))
+  await runAsInvoker(ownerInvoker(null, 'its own work'), () => host.openPanel({}))
+  assert.deepEqual(
+    orders.map((order) => order.background ?? false),
+    [false, false, true],
+  )
 })
 
 test('a refusal from the windows’ side is thrown with its code', async () => {

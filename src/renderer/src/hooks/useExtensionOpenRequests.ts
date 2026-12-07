@@ -8,6 +8,7 @@ import { setPanelOpenArgs } from '../modules/extension-panel-args'
 import { getExtensionSurfacesOf } from '../modules/extension-surfaces'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { isOwnerTyping } from '../utils/agentEditorReveal'
+import { isWorkspacePaneFocusedIn } from '../components/workspace/pane/paneFocus'
 import { openRevealedFile } from './useAgentEditorReveal'
 
 // The window's half of `extension.open` (src/main/extension-open-broker.ts).
@@ -16,9 +17,11 @@ import { openRevealedFile } from './useAgentEditorReveal'
 // extension's panel, or the file in its custom editor, in the workspace the
 // ask names (or else the one it shows), and says so, or says why not, so main
 // can ask the next window. Like an agent's editor reveal, it never raises the
-// window or takes the keyboard: a panel comes to the front of the pane, and a
-// file opens behind the person's tab while they are typing in the editor. A
-// panel's argument is kept for the tab it opened (extension-panel-args.ts).
+// window or takes the keyboard: a panel comes to the front of the pane unless
+// the person is typing in the workspace or working in its pane, or the
+// extension's own work asked (extension-open-plan.ts), and a file opens behind
+// the person's tab while they are typing in the editor. A panel's argument is
+// kept for the tab it opened (extension-panel-args.ts).
 
 /** Carry out one ask in this window, and say what came of it. */
 function performExtensionOpen(
@@ -34,6 +37,7 @@ function performExtensionOpen(
         .filter((surface) => surface.key === moduleId)
         .map((surface) => ({ id: surface.contribution.id, title: surface.contribution.title })),
     editorViewsFor: (file) => extensionEditorsFor(file).map(extensionEditorViewId),
+    busyIn: (workspaceId) => isOwnerTyping(workspaceId) || isWorkspacePaneFocusedIn(workspaceId),
   })
   if (plan.kind === 'refuse') return plan.outcome
 
@@ -42,6 +46,7 @@ function performExtensionOpen(
       kind: 'extension',
       extension: { key: plan.moduleId, panel: plan.panel },
       title: plan.title,
+      activate: plan.activate,
     })
     if (!opened) {
       return {

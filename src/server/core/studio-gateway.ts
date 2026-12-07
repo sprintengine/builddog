@@ -288,8 +288,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
 
   const callerInvoker = (context: McpConnectionContext | undefined): ExtensionInvoker => {
     const starter = gatewayCallerStarter(context, core.resolveAgentPermissionPreset, core.agentStarterOf)
-    // The workspace the connection is bound to: a panel an extension opens for it lands there.
-    const bound = context?.metadata.workspaceId ? { workspaceId: context.metadata.workspaceId } : {}
+    // A tool call, and the workspace its connection is bound to: a panel an extension opens for it lands there.
+    const bound = {
+      fromToolCall: true as const,
+      ...(context?.metadata.workspaceId ? { workspaceId: context.metadata.workspaceId } : {}),
+    }
     if (context?.metadata.kind !== 'remote-tailnet')
       return {
         ...ownerInvoker(launchPermissionCeiling(context, core.resolveAgentPermissionPreset), 'the agent', starter),

@@ -153,6 +153,7 @@ export function heldToAll(own: ExtensionInvoker, others: readonly ExtensionInvok
     // Narrowed or not, its window is still the one whose call this is, and its workspace the one it is bound to.
     ...(own.connectionId ? { connectionId: own.connectionId } : {}),
     ...(own.workspaceId ? { workspaceId: own.workspaceId } : {}),
+    ...(own.fromToolCall ? { fromToolCall: true as const } : {}),
     ...(own.replacementCall ? { replacementCall: own.replacementCall } : {}),
   }
 }

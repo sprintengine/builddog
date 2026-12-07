@@ -627,6 +627,8 @@ export type ExtensionPanelOpenOrder = {
   panel?: string
   workspaceId?: string
   args?: JsonValue
+  /** Open it behind, never in front: neither an agent's tool call nor a window's call set it off. */
+  background?: true
 }
 
 /** What showing a panel came to: whether it is on screen, or why it was refused. */
@@ -1536,10 +1538,18 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       async openPanel(request) {
         const read = readPanelOpenOrder(moduleId, request)
         // An agent's tool call opens the panel in the agent's own workspace, and in no other.
-        const bound = currentInvoker().workspaceId
+        const invoker = currentInvoker()
+        const bound = invoker.workspaceId
         if (bound && read.workspaceId && read.workspaceId !== bound)
           throw Object.assign(new Error(copy.modules.mainHost.openPanelOtherWorkspace(moduleId)), { code: 'forbidden' })
-        const order = bound ? { ...read, workspaceId: bound } : read
+        // Only an agent's tool call, or a call from one of the person's windows,
+        // may bring the panel to the front; the extension's own work opens it behind.
+        const foreground = invoker.fromToolCall === true || invoker.connectionId !== undefined
+        const order: ExtensionPanelOpenOrder = {
+          ...read,
+          ...(bound ? { workspaceId: bound } : {}),
+          ...(foreground ? {} : { background: true as const }),
+        }
         const budget = panelOpenBudgets.get(moduleId) ?? createPanelOpenBudget(now)
         panelOpenBudgets.set(moduleId, budget)
         const spent = budget.take()

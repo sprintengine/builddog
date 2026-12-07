@@ -59,11 +59,18 @@ test('only the fields a window acts on cross, and a malformed request is refused
     panel: 'forecast',
     workspaceId: 'ws-9',
     args: { card: 'c-12' },
+    background: true,
     requestId: 'forged',
   } as ExtensionOpenRequest
   assert.deepEqual(await open(extra), { ok: true, workspaceId: 'ws-1', revealed: false })
   assert.deepEqual(asked, [
-    { moduleId: 'local.weather-deck', panel: 'forecast', workspaceId: 'ws-9', args: { card: 'c-12' } },
+    {
+      moduleId: 'local.weather-deck',
+      panel: 'forecast',
+      workspaceId: 'ws-9',
+      args: { card: 'c-12' },
+      background: true,
+    },
   ])
 
   // An argument past the panel's limit, or one with a file, is no request either.

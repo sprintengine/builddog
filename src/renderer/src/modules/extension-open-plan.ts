@@ -7,6 +7,11 @@
 // An ask that names a workspace opens in that workspace's pane and no other:
 // at once when the window shows it (`shown`), and when main asks again
 // (`held`), in the pane of a workspace the window holds but does not show.
+//
+// A panel's tab comes to the front of its pane unless the person is busy
+// there (typing in the workspace, or with the keyboard in its pane), or the
+// extension's own work asked (`background`). Then it opens behind the tab in
+// front, the pane stays open or closed as it was, and it is not revealed.
 
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import type { ExtensionOpenRequest } from '../../../shared/extension-open'
@@ -24,6 +29,8 @@ export type ExtensionOpenContext = {
   panelsOf: (moduleId: string) => readonly PlannedPanel[]
   /** The custom editor view ids (`<key>/<editor id>`) that open `file` here, best match first. */
   editorViewsFor: (file: string) => readonly string[]
+  /** Whether the person is typing in the workspace, or has the keyboard in its pane. Absent, never. */
+  busyIn?: (workspaceId: string) => boolean
 }
 
 export type ExtensionOpenPlan =
@@ -34,8 +41,10 @@ export type ExtensionOpenPlan =
       moduleId: string
       panel: string
       title: string
-      /** Whether the window shows the workspace, so the tab is in front where the person can see it. */
+      /** Whether the window shows the workspace and the tab comes to the front, where the person can see it. */
       revealed: boolean
+      /** Whether the tab comes to the front of its pane (and the pane opens), or waits behind the one in front. */
+      activate: boolean
       args?: JsonValue
     }
   | { kind: 'file'; workspaceId: string; file: string; name: string; viewId: string; revealed: boolean }
@@ -79,13 +88,15 @@ export function planExtensionOpen(
         : `${moduleId} has no panel loaded in this BuildDog window.`,
     )
   }
+  const behind = request.background === true || (context.busyIn?.(workspaceId) ?? false)
   return {
     kind: 'panel',
     workspaceId,
     moduleId,
     panel: panel.id,
     title: request.title ?? panel.title,
-    revealed,
+    revealed: revealed && !behind,
+    activate: !behind,
     ...(request.args !== undefined ? { args: request.args } : {}),
   }
 }
