@@ -62,7 +62,9 @@ export const POSITIONAL = Symbol('a template keyed by position')
 export type SurfaceApplied = { ok: true } | { ok: false; error: string }
 
 const KINDS = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface'] as const
-type Kind = (typeof KINDS)[number]
+/** The kind of a message from the worker. */
+export type SurfaceMessageKind = (typeof KINDS)[number]
+type Kind = SurfaceMessageKind
 
 /**
  * The most that one message may measure: its strings' lengths plus a fixed

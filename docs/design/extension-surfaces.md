@@ -433,15 +433,21 @@ Not yet built: nothing scopes an update to one viewer (the worker API).
 - When an update arrives, the client applies it to the server's copy and then
   replays its pending edits that the server has not answered yet. So a late
   update cannot undo a move.
+- One envelope from the server is one transaction. It carries a list of A2UI
+  messages, and the client applies all of them or none of them, and draws
+  once. A move changes two lanes' lists, and with one message at a time
+  another viewer would see the card vanish after the first, or doubled the
+  other way round.
 - A refused action's sentence is shown. When it had a pending edit, the edit
   is dropped and the card goes back.
 
-**The revision and the action's number travel beside the A2UI message, not
-inside it.** The A2UI package validates each envelope strictly: an `updateDataModel`
+**The revision and the action's number travel beside the A2UI messages, not
+inside them.** The A2UI package validates each message strictly: an `updateDataModel`
 or an `action` with a field that the protocol does not define is refused. So
 the envelope (`packages/extension-sdk/src/surfaces/envelope.ts`) carries
-`SurfaceDown { surface, revision, appliedEdit, message?, refused? }` from the
-worker, and `SurfaceUp { surface, edit, revision, message }` from a viewer.
+`SurfaceDown { surface, revision, appliedEdit, messages?, refused? }` from the
+worker, with at most 256 messages, and `SurfaceUp { surface, edit, revision,
+message }` from a viewer.
 
 How the reader keeps it (`reader.ts`):
 
@@ -454,10 +460,19 @@ How the reader keeps it (`reader.ts`):
   move finds its card by the template's key, in the list that its lane is
   drawn from, which is itself found by its lane's key. So it replays correctly
   over an update that reordered the lists.
-- `receive` applies the message to the first layer, then drops every edit up
-  to `appliedEdit`, and gives back `refused` for any refused action, with or
-  without a pending edit. A dropped edit that the worker applied is in the
-  worker's data by then; one that it refused is gone, so the card goes back.
+- The worker's updates are written to the first layer, never to what is
+  drawn, and what is drawn is made again from it. Where a move waits, a path
+  of the worker's can hold another item in what is drawn, so an update written
+  there would land on the wrong card, or be refused.
+- `receive` applies the envelope's messages to the first layer as one
+  transaction, then drops every edit up to `appliedEdit`, and gives back
+  `refused` for any refused action, with or without a pending edit. A dropped
+  edit that the worker applied is in the worker's data by then; one that it
+  refused is gone, so the card goes back.
+- In one envelope, a `createSurface` comes first and a `deleteSurface` last,
+  there is at most one `createSurface` or `updateComponents`, and an update of
+  the whole model gives it as an object. An envelope that breaks one of these
+  is refused with a sentence.
 - An edit whose target has gone (the card was removed, the lane was removed)
   is dropped while it is replayed, without an error. One that throws is
   dropped too.
@@ -476,12 +491,9 @@ How the reader keeps it (`reader.ts`):
 
 **Two rules for the worker API.** First, it answers every action, with an
 envelope that carries no message when the action changed nothing. Second, an
-action that changes several paths reaches the viewer as several updates, and
-only the last of them may say that the action is answered (`appliedEdit`);
-the ones before carry the answer as it was. If an earlier one said so, the
-viewer would drop its edit before the rest of the worker's change had
-arrived, and the card would jump back for a moment. The fake worker keeps
-both rules.
+action that changes several paths reaches each viewer as one envelope that
+holds all of its updates, and the acting viewer's envelope also carries the
+answer (`appliedEdit`). The fake worker keeps both rules.
 
 ## 8. Local behaviour belongs to the component (built in the reader and the window)
 

@@ -20,11 +20,13 @@
 // viewer's pending edits: a change to shared data that the viewer made at
 // once (a card moved on a board), numbered, and sent to the worker. What is
 // drawn is the first layer with the pending edits replayed over it, so an
-// update that the worker sent before it saw an edit cannot undo it. Each
-// message from the worker says which edits it has dealt with
-// (`SurfaceDown.appliedEdit`), and those edits are dropped: their effect is
-// in the worker's data by then, or the worker refused them and the change
-// goes back. No timer lets an edit go.
+// update that the worker sent before it saw an edit cannot undo it. The
+// worker's updates are written to the first layer, never to what is drawn,
+// and what is drawn is made again from it. Each envelope from the worker is
+// one transaction: all of its messages are applied, or none of them. It says
+// which actions the worker has dealt with (`SurfaceDown.appliedEdit`), and
+// their edits are dropped: their effect is in the worker's data by then, or
+// the worker refused them and the change goes back. No timer lets an edit go.
 
 import {
   Catalog,
@@ -60,6 +62,7 @@ import {
   readSurfaceMessage,
   type SurfaceActionMessage,
   type SurfaceApplied,
+  type SurfaceMessageKind,
 } from './messages.js'
 
 export type SurfaceReaderOptions = {
@@ -89,9 +92,10 @@ export type SurfaceReader = {
   /** Applies one message with no envelope, or a list of them in order, stopping at the first that is refused. */
   apply(messages: unknown): SurfaceApplied
   /**
-   * Applies one envelope from the worker: its message, if it carries one, then
-   * the answer to this viewer's edits. The edits up to `appliedEdit` are
-   * dropped, and a refused one comes back as `refused`, the sentence to show.
+   * Applies one envelope from the worker: its messages, all of them or none,
+   * then the answer to this viewer's actions. The edits up to `appliedEdit`
+   * are dropped, and a refused action comes back as `refused`, the sentence to
+   * show.
    */
   receive(down: SurfaceDown): SurfaceReceived
   /** The surface as a checked tree; a null tree while there is no surface or no root. */
@@ -149,6 +153,57 @@ type PendingEdit = {
 
 /** At most this many edits wait for the worker; a change past it is sent without being drawn ahead. */
 const MAX_PENDING_EDITS = 64
+
+/** The most messages that one envelope from the worker may carry. */
+const MAX_ENVELOPE_MESSAGES = 256
+
+/** What a write of the worker's replaced, so that a refused envelope can be taken back. */
+type Undo = { path: string; value: unknown }
+
+/** One message of an envelope, read. */
+type ReadMessage = { kind: SurfaceMessageKind; body: Record<string, unknown>; raw: unknown }
+
+/** What an envelope's messages did: the paths that they wrote, or why they were refused. */
+type Transaction = { ok: true; written: readonly string[] } | { ok: false; error: string }
+
+/** The fields of an `updateDataModel`. */
+const UPDATE_FIELDS = new Set(['surfaceId', 'path', 'value'])
+
+/**
+ * Writes a value at a path, and notes what it replaced in `log`: the old
+ * value, or the shallowest container on the way that the write makes.
+ */
+function loggedSet(model: DataModel, path: string, value: unknown, log: Undo[] | null): void {
+  if (log) {
+    let restore: Undo = { path, value: model.get(path) as unknown }
+    if (path !== '/') {
+      const parts = path.split('/')
+      for (let end = 2; end < parts.length; end += 1) {
+        const at = parts.slice(0, end).join('/')
+        const held: unknown = model.get(at)
+        if (held === undefined || held === null) {
+          restore = { path: at, value: held }
+          break
+        }
+      }
+    }
+    log.push(restore)
+  }
+  model.set(path, value)
+}
+
+/** Takes back the writes in `log`, newest first. */
+function undoWrites(model: DataModel, log: readonly Undo[]): void {
+  for (let index = log.length - 1; index >= 0; index -= 1) {
+    const { path, value } = log[index]!
+    try {
+      if (value === undefined) model.delete(path)
+      else model.set(path, value, true)
+    } catch {
+      // A write that could not be made left nothing to take back.
+    }
+  }
+}
 
 /**
  * Overlays whose `open` is the viewer's own data (SURFACE_VIEW_STATE): the
@@ -498,98 +553,173 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     else confirmed.set(own, value, true)
   }
 
-  function applyOne(raw: unknown): SurfaceApplied {
-    const read = readSurfaceMessage(raw)
-    if (!read.ok) return read
-    const { kind, body } = read
-    const id = body.surfaceId as string
-    if (kind !== 'createSurface' && surface?.id !== id)
-      return {
-        ok: false,
-        error: `There is no surface ${JSON.stringify(id.slice(0, 200))} to apply a ${kind} message to.`,
+  /** What is wrong with an envelope's messages taken together, or null. */
+  function transactionProblem(read: readonly ReadMessage[]): string | null {
+    const creates = read[0]?.kind === 'createSurface'
+    const id = creates ? (read[0]!.body.surfaceId as string) : (surface?.id ?? null)
+    let components = 0
+    for (const [index, { kind, body }] of read.entries()) {
+      if (kind === 'createSurface' && index !== 0)
+        return 'A createSurface starts the surface over, so it comes first in its envelope.'
+      if (kind === 'deleteSurface' && index !== read.length - 1)
+        return 'A deleteSurface ends the surface, so it comes last in its envelope.'
+      if (kind === 'createSurface' || kind === 'updateComponents') components += 1
+      const named = body.surfaceId as string
+      if (kind === 'createSurface' && surface && surface.id !== named)
+        return 'This reader already holds another surface; one reader holds one surface.'
+      if (kind !== 'createSurface' && named !== id)
+        return `There is no surface ${JSON.stringify(named.slice(0, 200))} to apply a ${kind} message to.`
+      if (kind === 'updateDataModel') {
+        const extra = Object.keys(body).find((field) => !UPDATE_FIELDS.has(field))
+        if (extra !== undefined)
+          return `An updateDataModel has a field ${JSON.stringify(extra.slice(0, 64))}; it has only surfaceId, path and value.`
+        const path = body.path
+        if (path !== undefined && (typeof path !== 'string' || (path !== '' && !path.startsWith('/'))))
+          return 'An updateDataModel names its path as a JSON Pointer that starts with /.'
+        if ((path === undefined || path === '' || path === '/') && !isPlainObject(body.value))
+          return 'An updateDataModel that replaces the whole model gives it as an object.'
       }
-    if (kind === 'createSurface' && surface && surface.id !== id)
-      return { ok: false, error: 'This reader already holds another surface; one reader holds one surface.' }
-    // A new surface counts only its own components; an update counts those it adds to the ones held.
-    if ((kind === 'createSurface' || kind === 'updateComponents') && Array.isArray(body.components)) {
-      const held = kind === 'updateComponents' && surface ? surface.componentsModel : null
-      const added = new Set<string>()
-      for (const each of body.components)
-        if (isPlainObject(each) && typeof each.id === 'string' && !held?.has(each.id)) added.add(each.id)
-      if ((held?.size ?? 0) + added.size > COMPONENT_LIMITS.maxNodes)
-        return { ok: false, error: `A surface holds at most ${COMPONENT_LIMITS.maxNodes} components.` }
+      // A new surface counts only its own components; an update counts those it adds to the ones held.
+      if ((kind === 'createSurface' || kind === 'updateComponents') && Array.isArray(body.components)) {
+        const held = kind === 'updateComponents' && surface ? surface.componentsModel : null
+        const added = new Set<string>()
+        for (const each of body.components)
+          if (isPlainObject(each) && typeof each.id === 'string' && !held?.has(each.id)) added.add(each.id)
+        if ((held?.size ?? 0) + added.size > COMPONENT_LIMITS.maxNodes)
+          return `A surface holds at most ${COMPONENT_LIMITS.maxNodes} components.`
+      }
     }
-    const refused = (error: unknown): SurfaceApplied => ({
+    if (components > 1)
+      return 'An envelope carries at most one createSurface or updateComponents; put its components in one message.'
+    return null
+  }
+
+  /**
+   * A write of the worker's to its layer. The worker may write the viewer's own
+   * view, and wins at the paths that it writes: a write below `/view` touches
+   * that path only, and a write of `/view` as a whole, or of the whole model,
+   * is taken key by key. Answers the paths that it changed.
+   */
+  function writeWorker(model: DataModel, path: string, value: unknown, log: Undo[] | null): string[] {
+    const ownView: unknown = path === '/' || path === '/view' ? model.get('/view') : undefined
+    loggedSet(model, path, value, log)
+    if (ownView === undefined || (path !== '/' && value === undefined)) return [path]
+    const written: unknown = path === '/' ? (isPlainObject(value) ? value.view : undefined) : value
+    loggedSet(model, '/view', mergedView(ownView, written), log)
+    return [path, '/view']
+  }
+
+  /**
+   * Applies an envelope's messages as one transaction: each is read and
+   * checked, the data is written to the worker's layer, and the components to
+   * the surface, and if anything is refused, nothing is kept. What is drawn is
+   * left to the caller, which makes it again once.
+   */
+  function applyTransaction(list: readonly unknown[]): Transaction {
+    const read: ReadMessage[] = []
+    for (const raw of list) {
+      const one = readSurfaceMessage(raw)
+      if (!one.ok) return one
+      read.push({ kind: one.kind, body: one.body, raw })
+    }
+    const problem = transactionProblem(read)
+    if (problem) return { ok: false, error: problem }
+    const refused = (kind: SurfaceMessageKind, error: unknown): Transaction => ({
       ok: false,
       error: `The ${kind} message was refused: ${faultText(error)}`,
     })
-    if (kind === 'createSurface') {
-      // A surface created again (a viewer that subscribes anew) starts over, but only once the new one is
-      // accepted: it is built apart, and a refusal leaves the surface on screen and its local writes as they were.
-      const candidate = makeProcessor()
+
+    const first = read[0]
+    // A surface created again (a viewer that subscribes anew) starts over, but only once the new one is
+    // accepted: it is built apart, and a refusal leaves the surface on screen and its local writes as they were.
+    let candidate: ReturnType<typeof makeProcessor> | null = null
+    let target = confirmed
+    if (first?.kind === 'createSurface') {
+      candidate = makeProcessor()
       try {
-        candidate.processMessages(raw as never)
+        candidate.processMessages(first.raw as never)
       } catch (error) {
         candidate.dispose()
-        return refused(error)
+        return refused(first.kind, error)
       }
+      const made = candidate.model.getSurface(first.body.surfaceId as string) as SurfaceModel | undefined
+      target = new DataModel(made?.dataModel.get('/') ?? {})
       // A viewer that subscribes again keeps its own view, but for the keys that the worker holds for it.
       const ownView: unknown = confirmed?.get('/view')
+      if (ownView !== undefined) target.set('/view', mergedView(ownView, target.get('/view')))
+    }
+    // The data goes to the worker's layer only; what is drawn is made from it afterwards.
+    const log: Undo[] | null = candidate ? null : []
+    const written: string[] = []
+    const takeBack = () => {
+      if (log && target) undoWrites(target, log)
+      candidate?.dispose()
+    }
+    for (const { kind, body } of read) {
+      if (kind !== 'updateDataModel') continue
+      const path = typeof body.path === 'string' && body.path !== '' ? body.path : '/'
+      try {
+        if (!target) throw new Error('there is no surface')
+        written.push(...writeWorker(target, path, body.value, log))
+      } catch (error) {
+        takeBack()
+        return refused(kind, error)
+      }
+    }
+    const update = read.find((each) => each.kind === 'updateComponents')
+    if (update)
+      try {
+        processor.processMessages(update.raw as never)
+      } catch (error) {
+        takeBack()
+        return refused(update.kind, error)
+      }
+
+    if (candidate && first) {
       processor.dispose()
       processor = candidate
-      surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
+      surface = (processor.model.getSurface(first.body.surfaceId as string) as SurfaceModel | undefined) ?? null
       // A fresh snapshot: the edits sent before it will not be answered, and the numbers start again.
-      confirmed = surface ? new DataModel(surface.dataModel.get('/')) : null
+      confirmed = surface ? target : null
       pending = []
       lastEdit = 0
-      if (surface && confirmed && ownView !== undefined) {
-        const view = mergedView(ownView, confirmed.get('/view'))
-        confirmed.set('/view', view)
-        surface.dataModel.set('/view', view)
+      if (surface && confirmed) surface.dataModel.set('/', confirmed.get('/'))
+    }
+    const last = read.at(-1)
+    if (last?.kind === 'deleteSurface') {
+      try {
+        processor.processMessages(last.raw as never)
+      } catch {
+        // The surface is let go here whatever the A2UI reader says.
       }
-      return { ok: true }
-    }
-    try {
-      processor.processMessages(raw as never)
-    } catch (error) {
-      // What is drawn may have taken part of the update; it is drawn again from the layers, which did not.
-      if (kind === 'updateDataModel') replay()
-      return refused(error)
-    }
-    if (kind === 'deleteSurface') {
       surface = null
       confirmed = null
       pending = []
       ids = new Map()
       handlers = new Map()
       edits.clear()
-      return { ok: true }
     }
-    surface = (processor.model.getSurface(id) as SurfaceModel | undefined) ?? null
-    if (kind === 'updateDataModel' && confirmed) {
-      // The update is applied to the worker's layer too, then the pending edits are replayed over it.
-      const path = typeof body.path === 'string' && body.path !== '' ? body.path : '/'
-      // The worker may write the viewer's own view, and wins at the paths that it writes. A write below `/view`
-      // touches that path only; a write of `/view` as a whole, or of the whole model, is taken key by key.
-      const ownView: unknown = path === '/' || path === '/view' ? confirmed.get('/view') : undefined
+    return { ok: true, written: candidate ? [] : written }
+  }
+
+  /**
+   * Makes what is drawn again after the worker's layer changed at `written`.
+   * With no pending edit the two layers have one shape, so each path is copied
+   * across; with one, the pending edits are replayed.
+   */
+  function redraw(written: readonly string[]): void {
+    if (!surface || !confirmed) return
+    if (pending.length > 0) return replay()
+    for (const path of written) {
+      const value: unknown = confirmed.get(path)
       try {
-        confirmed.set(path, body.value)
+        if (value === undefined) surface.dataModel.delete(path)
+        else surface.dataModel.set(path, value, true)
       } catch {
-        // The drawn copy took it, and the two have the same shape where the worker writes.
+        surface.dataModel.set('/', confirmed.get('/'))
+        return
       }
-      let keepsView = false
-      if (ownView !== undefined && (path === '/' || body.value !== undefined)) {
-        const written: unknown = path === '/' ? (isPlainObject(body.value) ? body.value.view : undefined) : body.value
-        try {
-          confirmed.set('/view', mergedView(ownView, written))
-          keepsView = true
-        } catch {
-          // A model that is not an object holds no view.
-        }
-      }
-      if (pending.length > 0 || keepsView) replay()
     }
-    return { ok: true }
   }
 
   function build(): SurfaceView {
@@ -886,9 +1016,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       let applied = 0
       for (const message of list) {
         noted.clear()
-        let result: SurfaceApplied
+        let result: Transaction
         try {
-          result = applyOne(message)
+          result = applyTransaction([message])
+          if (result.ok) redraw(result.written)
         } catch (error) {
           // Every message is the worker's, so nothing in one may throw into the window: a fault is a refusal.
           result = { ok: false, error: `The message could not be read: ${faultText(error)}` }
@@ -915,9 +1046,16 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           error:
             'A message for a surface names its surface, its revision and the last action that the worker answered.',
         }
-      const message = envelope.message
-      const creates = isPlainObject(message) && isPlainObject(message.createSurface)
-      const named = creates ? (message.createSurface as Record<string, unknown>).surfaceId : surface?.id
+      const messages = envelope.messages
+      if (messages !== undefined && (!Array.isArray(messages) || messages.length > MAX_ENVELOPE_MESSAGES))
+        return {
+          ok: false,
+          error: `An envelope carries its messages in a list of at most ${MAX_ENVELOPE_MESSAGES}.`,
+        }
+      const list: readonly unknown[] = messages ?? []
+      const opening: unknown = list[0]
+      const creates = isPlainObject(opening) && isPlainObject(opening.createSurface)
+      const named = creates ? (opening.createSurface as Record<string, unknown>).surfaceId : surface?.id
       if (named !== envelope.surface)
         return {
           ok: false,
@@ -928,11 +1066,12 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           ok: false,
           error: `This message is for revision ${envelope.revision as number}, older than the surface's ${revision}: it arrived out of order.`,
         }
-      if (message !== undefined) {
+      let written: readonly string[] = []
+      if (list.length > 0) {
         noted.clear()
-        let result: SurfaceApplied
+        let result: Transaction
         try {
-          result = applyOne(message)
+          result = applyTransaction(list)
         } catch (error) {
           // Every message is the worker's, so nothing in one may throw into the window: a fault is a refusal.
           result = { ok: false, error: `The message could not be read: ${faultText(error)}` }
@@ -941,11 +1080,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           changed()
           return result
         }
+        written = result.written
       }
       revision = envelope.revision as number
       const before = pending.length
       pending = pending.filter((edit) => edit.number > (envelope.appliedEdit as number))
+      // What is drawn is made again once for the whole envelope.
       if (pending.length !== before) replay()
+      else redraw(written)
       changed()
       const refused = envelope.refused
       return typeof refused === 'string' && refused.length > 0

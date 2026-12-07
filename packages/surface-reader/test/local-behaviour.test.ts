@@ -30,7 +30,7 @@ function open(
     surface: 'panel',
     revision: 1,
     appliedEdit: 0,
-    message: { version: '1.0', createSurface: { surfaceId: 'panel', catalogId: CATALOG, dataModel, components } },
+    messages: [{ version: '1.0', createSurface: { surfaceId: 'panel', catalogId: CATALOG, dataModel, components } }],
   })
   assert.ok(created.ok, created.ok ? '' : created.error)
   return { reader, sent, opened }

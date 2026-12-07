@@ -331,3 +331,108 @@ test('every action is numbered, and a refused one that changed nothing here give
     'The panel could not do that: the handler fell over',
   ])
 })
+
+const update = (path: string, value?: unknown) => ({
+  version: '1.0',
+  updateDataModel: { surfaceId: 'sprint', path, ...(value === undefined ? {} : { value }) },
+})
+
+test('a move that the worker applies reaches another viewer as one envelope, so the card neither vanishes nor doubles', () => {
+  const { worker, viewer } = setup()
+  const other = worker.connect()
+  move(viewer.reader, 'a', 'doing', 0)
+  viewer.deliverUp()
+  assert.equal(other.down.length, 1, 'both lanes change in one envelope')
+  other.deliverDown(1)
+  assert.deepEqual(drawn(other.reader), {
+    todo: { count: 11, cards: ['b'] },
+    doing: { count: 2, cards: ['a', 'c'] },
+  })
+})
+
+test('an envelope is one transaction: when one of its messages is refused, none of them is applied', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  const result = reader.receive({
+    surface: 'sprint',
+    revision: 2,
+    appliedEdit: 0,
+    messages: [update('/lanes/0/title', 'Backlog'), update('/lanes/1/title', 'Now'), { version: '0.9' }],
+  })
+  assert.equal(result.ok, false)
+  assert.deepEqual(
+    board(reader).children.map((lane) => (lane as ComponentNode).props.title),
+    ['To do', 'Doing'],
+  )
+  assert.equal(reader.revision, 1)
+  const many = reader.receive({
+    surface: 'sprint',
+    revision: 2,
+    appliedEdit: 0,
+    messages: Array.from({ length: 257 }, () => update('/lanes/0/title', 'Backlog')),
+  })
+  assert.deepEqual(many, { ok: false, error: 'An envelope carries its messages in a list of at most 256.' })
+})
+
+test('an update that replaces the whole model with something that is not an object is refused, and nothing changes', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  const result = reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 0, messages: [update('/', 5)] })
+  assert.deepEqual(result, {
+    ok: false,
+    error: 'An updateDataModel that replaces the whole model gives it as an object.',
+  })
+  assert.deepEqual(drawn(reader).todo!.cards, ['a', 'b'])
+})
+
+test('an envelope carries one components message at most, a createSurface first and a deleteSurface last', () => {
+  const { viewer } = setup()
+  const { reader } = viewer
+  const components = { version: '1.0', updateComponents: { surfaceId: 'sprint', components: [] } }
+  assert.equal(
+    reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 0, messages: [components, components] }).ok,
+    false,
+  )
+  const ends = { version: '1.0', deleteSurface: { surfaceId: 'sprint' } }
+  assert.equal(
+    reader.receive({ surface: 'sprint', revision: 2, appliedEdit: 0, messages: [ends, update('/x', 1)] }).ok,
+    false,
+  )
+  assert.equal(reader.surfaceId, 'sprint')
+})
+
+test('the worker’s update goes to its own copy first, so a path that holds another item in what is drawn still applies', () => {
+  const worker = createFakeWorker({
+    surface: 'sprint',
+    components: BOARD,
+    data: {
+      lanes: [
+        {
+          id: 'todo',
+          title: 'To do',
+          total: 2,
+          cards: [
+            { id: 'x', title: 'Ex', meta: { estimate: 1 } },
+            { id: 'b', title: 'Beta', meta: { estimate: 1 } },
+          ],
+        },
+        { id: 'doing', title: 'Doing', total: 1, cards: [{ id: 'a', title: 'Alpha', meta: 'none' }] },
+      ],
+    },
+    onAction: applyMove,
+  })
+  const viewer = worker.connect()
+  const { reader } = viewer
+  // Drawn, todo is now x, a, b: the worker's /lanes/0/cards/1 is b, but what is drawn there is a, whose meta is text.
+  move(reader, 'a', 'todo', 1)
+  worker.update('/lanes/0/cards/1/meta/estimate', 3)
+  viewer.deliverDown()
+  assert.ok(
+    viewer.received.every((each) => each.ok),
+    JSON.stringify(viewer.received),
+  )
+  assert.deepEqual(drawn(reader).todo!.cards, ['x', 'a', 'b'])
+  assert.deepEqual(reader.read('/lanes/0/cards/2/meta'), { estimate: 3 })
+  viewer.settle()
+  assert.deepEqual(reader.read('/lanes/0/cards'), worker.read('/lanes/0/cards'))
+})

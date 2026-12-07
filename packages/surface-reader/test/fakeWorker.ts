@@ -7,11 +7,10 @@
 // or a viewer reconnect while its actions are on their way.
 //
 // It answers every action, by its number: applied, or refused with a
-// sentence, which is also what a handler that throws gets. The rule that it
-// keeps for its answers is the one that the worker API must keep: an action
-// that changes several paths sends one update for each, and only the last of
-// them says that the viewer's action has been applied, so the viewer keeps
-// drawing its local change until all of the worker's change has arrived.
+// sentence, which is also what a handler that throws gets. An action that
+// changes several paths reaches each viewer as one envelope that holds one
+// update for each, which the viewer applies together, and the acting
+// viewer's envelope also answers its action.
 //
 // Plain TypeScript with timers only, as the reader is, so that a test of the
 // phone's renderer can use it too.
@@ -30,7 +29,7 @@ const CATALOG = 'builddog/catalog/7'
 /** The shared model as an action handler sees it. */
 export type FakeModel = {
   read(path?: string): unknown
-  /** Writes a value at a path; null or undefined removes it. Each write reaches every viewer as one update. */
+  /** Writes a value at a path; null or undefined removes it. Each write is one update of the action's envelope. */
   write(path: string, value: unknown): void
 }
 
@@ -140,42 +139,37 @@ export function createFakeWorker(options: FakeWorkerOptions): FakeWorker {
       surface: options.surface,
       revision,
       appliedEdit: 0,
-      message: {
-        version: '1.0',
-        createSurface: {
-          surfaceId: options.surface,
-          catalogId: CATALOG,
-          components: clone(options.components),
-          dataModel: clone(model),
+      messages: [
+        {
+          version: '1.0',
+          createSurface: {
+            surfaceId: options.surface,
+            catalogId: CATALOG,
+            components: clone(options.components),
+            dataModel: clone(model),
+          },
         },
-      },
+      ],
     }
   }
 
   /**
-   * Sends the model's changes to every viewer, one update for each path. The
-   * viewer that acted hears its action answered on the last of them only, and on
-   * the ones before with the answer that it had before.
+   * Sends the model's changes to every viewer as one envelope each, with one
+   * update for each path. The viewer that acted hears its action answered in
+   * the same envelope.
    */
-  function sendWrites(writes: { path: string; value: unknown }[], from?: { state: ViewerState; before: number }): void {
-    writes.forEach((write, index) => {
-      revision += 1
-      const last = index === writes.length - 1
-      for (const each of viewers)
-        post(each, {
-          surface: options.surface,
-          revision,
-          appliedEdit: from && each === from.state && !last ? from.before : each.answered,
-          message: {
-            version: '1.0',
-            updateDataModel: {
-              surfaceId: options.surface,
-              path: write.path,
-              ...(write.value === undefined ? {} : { value: clone(write.value) }),
-            },
-          },
-        })
-    })
+  function sendWrites(writes: { path: string; value: unknown }[]): void {
+    revision += 1
+    const messages = writes.map((write) => ({
+      version: '1.0',
+      updateDataModel: {
+        surfaceId: options.surface,
+        path: write.path,
+        ...(write.value === undefined ? {} : { value: clone(write.value) }),
+      },
+    }))
+    for (const each of viewers)
+      post(each, { surface: options.surface, revision, appliedEdit: each.answered, messages: clone(messages) })
   }
 
   function handle(state: ViewerState, up: SurfaceUp): void {
@@ -194,14 +188,13 @@ export function createFakeWorker(options: FakeWorkerOptions): FakeWorker {
     } catch (error) {
       refused = `The panel could not do that: ${error instanceof Error ? error.message : String(error)}`
     }
-    const before = state.answered
     state.answered = Math.max(state.answered, up.edit)
     if (typeof refused === 'string') {
       post(state, { surface: options.surface, revision, appliedEdit: state.answered, refused })
       return
     }
     model = working
-    if (writes.length > 0) sendWrites(writes, { state, before })
+    if (writes.length > 0) sendWrites(writes)
     else post(state, { surface: options.surface, revision, appliedEdit: state.answered })
   }
 
