@@ -1,13 +1,14 @@
-// The homepage's hero: a laptop on a desk, with the BuildDog window from the
-// app clone running on its screen. The view starts on the whole laptop, holds
-// there for a moment so the words can be read, and then zooms in on the
-// screen by itself. Nothing waits on a scroll. The window then plays five scenes in a loop: agents on several
+// The homepage's laptop: a laptop on a desk, with the BuildDog window from
+// the app clone running on its screen. The view starts on the whole laptop.
+// When the visitor scrolls the laptop up into view, the view zooms in on the
+// screen by itself, once. The zoom never follows the scroll, and the page
+// never holds still for it. The window then plays five scenes in a loop: agents on several
 // models, an HTML visual in a reply, a forwarded port, a terminal, and an
 // extension panel that an agent drives.
 //
 // It reuses the clone's icons, rail, chat list, chart, terminal, dock and
 // clock (app-clone-*.js). The page supplies .mb-track > .mb-stage, with
-// .mb-intro, .mb-view > .mb-cam and .mb-caption inside it.
+// .mb-view > .mb-cam and .mb-caption inside it.
 
 ICON.codex = '<svg viewBox="0 0 158.7128 157.296" fill="currentColor" aria-hidden="true"><path d="M60.8734,57.2556v-14.9432c0-1.2586.4722-2.2029,1.5728-2.8314l30.0443-17.3023c4.0899-2.3593,8.9662-3.4599,13.9988-3.4599,18.8759,0,30.8307,14.6289,30.8307,30.2006,0,1.1007,0,2.3593-.158,3.6178l-31.1446-18.2467c-1.8872-1.1006-3.7754-1.1006-5.6629,0l-39.4812,22.9651ZM131.0276,115.4561v-35.7074c0-2.2028-.9446-3.7756-2.8318-4.8763l-39.481-22.9651,12.8982-7.3934c1.1007-.6285,2.0453-.6285,3.1458,0l30.0441,17.3024c8.6523,5.0341,14.4708,15.7296,14.4708,26.1107,0,11.9539-7.0769,22.965-18.2461,27.527v.0021ZM51.593,83.9964l-12.8982-7.5497c-1.1007-.6285-1.5728-1.5728-1.5728-2.8314v-34.6048c0-16.8303,12.8982-29.5722,30.3585-29.5722,6.607,0,12.7403,2.2029,17.9324,6.1349l-30.987,17.9324c-1.8871,1.1007-2.8314,2.6735-2.8314,4.8764v45.6159l-.0014-.0015ZM79.3562,100.0403l-18.4829-10.3811v-22.0209l18.4829-10.3811,18.4812,10.3811v22.0209l-18.4812,10.3811ZM91.2319,147.8591c-6.607,0-12.7403-2.2031-17.9324-6.1344l30.9866-17.9333c1.8872-1.1005,2.8318-2.6728,2.8318-4.8759v-45.616l13.0564,7.5498c1.1005.6285,1.5723,1.5728,1.5723,2.8314v34.6051c0,16.8297-13.0564,29.5723-30.5147,29.5723v.001ZM53.9522,112.7822l-30.0443-17.3024c-8.652-5.0343-14.471-15.7296-14.471-26.1107,0-12.1119,7.2356-22.9652,18.403-27.5272v35.8634c0,2.2028.9443,3.7756,2.8314,4.8763l39.3248,22.8068-12.8982,7.3938c-1.1007.6287-2.045.6287-3.1456,0ZM52.2229,138.5791c-17.7745,0-30.8306-13.3713-30.8306-29.8871,0-1.2585.1578-2.5169.3143-3.7754l30.987,17.9323c1.8871,1.1005,3.7757,1.1005,5.6628,0l39.4811-22.807v14.9435c0,1.2585-.4721,2.2021-1.5728,2.8308l-30.0443,17.3025c-4.0898,2.359-8.9662,3.4605-13.9989,3.4605h.0014ZM91.2319,157.296c19.0327,0,34.9188-13.5272,38.5383-31.4594,17.6164-4.562,28.9425-21.0779,28.9425-37.908,0-11.0112-4.719-21.7066-13.2133-29.4143.7867-3.3035,1.2595-6.607,1.2595-9.909,0-22.4929-18.2471-39.3247-39.3251-39.3247-4.2461,0-8.3363.6285-12.4262,2.045-7.0792-6.9213-16.8318-11.3254-27.5271-11.3254-19.0331,0-34.9191,13.5268-38.5384,31.4591C11.3255,36.0212,0,52.5373,0,69.3675c0,11.0112,4.7184,21.7065,13.2125,29.4142-.7865,3.3035-1.2586,6.6067-1.2586,9.9092,0,22.4923,18.2466,39.3241,39.3248,39.3241,4.2462,0,8.3362-.6277,12.426-2.0441,7.0776,6.921,16.8302,11.3251,27.5271,11.3251Z"/></svg>'
 ICON.container = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.6 13.6 4.8 8 8 2.4 4.8Z" fill="currentColor" fill-opacity=".45"/><path d="M13.6 4.8V11.2L8 14.4V8Z" fill="currentColor" fill-opacity=".18"/><path d="M8 1.6 13.6 4.8V11.2L8 14.4 2.4 11.2V4.8ZM2.4 4.8 8 8 13.6 4.8M8 8V14.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -18,7 +19,7 @@ ICON.check = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-
 const CAPTIONS = {
   agents: 'One agent hands work to others, each on a different model. You can watch them all at once.',
   visual: 'Agents can answer with charts, tables and diagrams, drawn right in the chat.',
-  ports: 'Start a dev server in a container on another machine, and open it right here.',
+  ports: 'Run a dev server in a container on another machine, and open it right here.',
   term: 'Any chat can be a terminal that runs the coding agent that you already use.',
   board: 'An extension draws this board, and the agent moves its cards while you watch.',
 }
@@ -150,6 +151,7 @@ const BOARD_CARDS = [
   { id: 'retry', title: 'Retry uploads when the connection drops', tag: '#212' },
   { id: 'notes', title: 'Write the release notes', tag: 'docs' },
   { id: 'soak', title: 'Run the overnight soak', tag: 'perf' },
+  { id: 'freeze', title: 'Freeze the feature list', tag: 'plan' },
 ]
 function boardScene() {
   return `
@@ -255,7 +257,6 @@ function mbWindowHtml() {
   const stage = track.querySelector('.mb-stage')
   const view = stage.querySelector('.mb-view')
   const cam = stage.querySelector('.mb-cam')
-  const intro = stage.querySelector('.mb-intro')
   const caption = stage.querySelector('.mb-caption')
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -312,20 +313,12 @@ function mbWindowHtml() {
     const winW = 244 + W + A
     const winL = Math.round((SW - winW) / 2)
     win.style.left = `${winL}px`
-    // The laptop stands under the words, or beside them on a wide screen when
-    // the page asks for that with data-mb="side".
-    const introB = intro.offsetTop + intro.offsetHeight
-    let s0, tx0, ty0
-    if (!narrow && track.dataset.mb === 'side' && vw >= 1000) {
-      s0 = Math.min((vw * 0.5) / LW, (vh - 200) / LH)
-      tx0 = vw * 0.47
-      ty0 = Math.max(96, (vh - LH * s0) * 0.56)
-    } else {
-      const gap = narrow ? 24 : 40
-      s0 = Math.max(0.16, Math.min((vw * (narrow ? 1.12 : 0.8)) / LW, (vh - introB - gap * 2) / LH))
-      tx0 = (vw - LW * s0) / 2
-      ty0 = Math.max(introB + gap * 0.6, vh - LH * s0 - Math.max(gap, (vh - introB - LH * s0) * 0.5))
-    }
+    // Before the zoom the whole laptop stands at the top of its section, so
+    // that it shows under the words on the first screen.
+    const gap = narrow ? 24 : 40
+    const s0 = Math.max(0.16, Math.min((vw * (narrow ? 1.12 : 0.8)) / LW, (vh * 0.72) / LH))
+    const tx0 = (vw - LW * s0) / 2
+    const ty0 = gap
     const ty1 = capH + Math.max(0, (availH - SH * s1) / 2) - SY * s1
     geo = { vw, vh, s0, s1, tx0, ty0, ty1, W, A, winL }
   }
@@ -349,16 +342,13 @@ function mbWindowHtml() {
     const ty = ty0 + (ty1 - ty0) * q
     mb.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${s.toFixed(4)})`
     stage.style.setProperty('--p', e.toFixed(3))
-    intro.style.opacity = Math.max(0, 1 - p * 2.6).toFixed(3)
-    intro.style.transform = `translateY(${(-p * 60).toFixed(1)}px)`
-    intro.style.visibility = p > 0.45 ? 'hidden' : ''
     caption.style.opacity = Math.max(0, Math.min(1, (p - 0.78) * 5)).toFixed(3)
     stage.classList.toggle('mb-zoomed', p >= 0.999)
   }
 
-  // The zoom runs on the clock. It starts once the page is in view, after a
-  // hold that leaves time to read the words over the laptop.
-  const HOLD = 3200, ZOOM = 1800
+  // The zoom runs on the clock, once. It starts when the laptop's section
+  // has been scrolled up near the top of the window.
+  const ZOOM = 1600
   let zoomFrom = null
   function progress() {
     if (reduce.matches) return 1
@@ -370,11 +360,15 @@ function mbWindowHtml() {
     const step = () => { p = progress(); draw(); if (p < 1) requestAnimationFrame(step) }
     requestAnimationFrame(step)
   }
-  function startWhenSeen() {
-    if (document.hidden) { document.addEventListener('visibilitychange', startWhenSeen, { once: true }); return }
-    setTimeout(zoomIn, HOLD)
+  function zoomWhenReached() {
+    if (zoomFrom !== null || document.hidden) return
+    if (stage.getBoundingClientRect().top > innerHeight * 0.3) return
+    removeEventListener('scroll', zoomWhenReached)
+    zoomIn()
   }
-  startWhenSeen()
+  addEventListener('scroll', zoomWhenReached, { passive: true })
+  document.addEventListener('visibilitychange', zoomWhenReached)
+  zoomWhenReached()
   const relayout = () => { measure(); p = progress(); draw(); follow() }
   addEventListener('resize', relayout)
   reduce.addEventListener('change', relayout)
@@ -534,12 +528,12 @@ function mbWindowHtml() {
     boardPaneEl.querySelector('.mb-progress i').style.width = `${total ? ((total - open) / total) * 100 : 0}%`
   }
   async function playBoard(pass, wait) {
-    reset('board'); board({}); ci('board', 'ok')
+    reset('board'); board({ done: ['freeze'] }); ci('board', 'ok')
     await wait(600, pass); show('board', 1)
-    await wait(1100, pass); show('board', 2); board({ next: ['retry'] })
-    await wait(1000, pass); look('aside'); show('board', 3); board({ next: ['retry', 'notes', 'soak'] })
-    await wait(1700, pass); show('board', 4); board({ next: ['notes', 'soak'], doing: ['retry'] })
-    await wait(1700, pass); show('board', 5); board({ next: ['notes'], doing: ['retry'], done: ['soak'] })
+    await wait(1100, pass); show('board', 2); board({ next: ['retry'], done: ['freeze'] })
+    await wait(1000, pass); look('aside'); show('board', 3); board({ next: ['retry', 'notes', 'soak'], done: ['freeze'] })
+    await wait(1700, pass); show('board', 4); board({ next: ['notes', 'soak'], doing: ['retry'], done: ['freeze'] })
+    await wait(1700, pass); show('board', 5); board({ next: ['notes'], doing: ['retry'], done: ['soak', 'freeze'] })
     await wait(2600, pass); look('work'); show('board', 6)
     await wait(2800, pass)
   }
@@ -549,7 +543,7 @@ function mbWindowHtml() {
     for (const id of ['visual', 'ports', 'board']) for (let n = 1; n <= 6; n++) show(id, n)
     sceneEl('visual').classList.add('ac-drawn')
     browser(true)
-    board({ next: ['notes'], doing: ['retry'], done: ['soak'] })
+    board({ next: ['notes'], doing: ['retry'], done: ['soak', 'freeze'] })
     setScene('agents')
     finishAgents()
     follow()
