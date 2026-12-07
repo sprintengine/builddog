@@ -9,7 +9,14 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { describe, test } from 'vitest'
 
-import { getActivityService, getUsageService } from '../src/activity.js'
+import {
+  getActivityService,
+  getUsageLimitsService,
+  getUsageService,
+  usageLimitFor,
+  type UsageLimits,
+} from '../src/activity.js'
+import { getPullRequestService } from '../src/pull-requests.js'
 import { getBacklogService } from '../src/backlog.js'
 import { getConversationService, getTextGenerationService } from '../src/conversation.js'
 import { getGitHubService, getSecretsService } from '../src/brokers.js'
@@ -642,6 +649,55 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     await assert.rejects(studio.host.call('backlog.list', { workspaceId: 'ws-app' }), /approved for "backlog:read"/)
   })
 
+  test('pull requests answer what the world holds, behind pull-requests:read, and a watch hears them move', async () => {
+    const url = 'https://github.com/acme/app/pull/42'
+    const at = Date.parse('2026-12-01T10:00:00Z')
+    const main = createFakeMainHost({
+      moduleId: 'board',
+      permissions: [],
+      now: () => at,
+    })
+    const pullRequests = getPullRequestService(main.host)
+    const refused = await pullRequests.get({ url })
+    assert.equal(!refused.ok && refused.code, 'not_permitted')
+    assert.throws(() => pullRequests.watch({ url }, () => {}), /approved for "pull-requests:read"/)
+    main.permissions.add('pull-requests:read')
+
+    const unknown = await pullRequests.get({ url })
+    assert.equal(!unknown.ok && unknown.code, 'unavailable')
+    const notGitHub = await pullRequests.get({ url: 'https://gitlab.com/acme/app/-/merge_requests/3' })
+    assert.equal(!notGitHub.ok && notGitHub.code, 'not_github')
+    main.services.pullRequests.set({ url, title: 'feat: cards' })
+
+    const heard: string[] = []
+    const stop = pullRequests.watch({ url: `${url}/files` }, (pullRequest) => heard.push(pullRequest.state))
+    await Promise.resolve()
+    assert.deepEqual(heard, ['open'], 'a watch starts from where it stands')
+    assert.deepEqual(main.services.pullRequests.watched(), [url])
+
+    main.services.pullRequests.set({ url, checks: { passed: 2, failed: 0, pending: 0 } })
+    main.services.pullRequests.set({ url, state: 'merged' })
+    assert.deepEqual(heard, ['open', 'open', 'merged'])
+
+    const got = await pullRequests.get({ url })
+    assert.ok(got.ok)
+    assert.deepEqual(got.pullRequest.checks, { passed: 2, failed: 0, pending: 0 })
+    stop()
+    assert.deepEqual(main.services.pullRequests.watched(), [])
+    main.services.pullRequests.setUnreadable(url)
+    const unreadable = await pullRequests.get({ url })
+    assert.equal(!unreadable.ok && unreadable.code, 'unavailable')
+
+    const stops = Array.from({ length: 50 }, (_, n) =>
+      pullRequests.watch({ url: `https://github.com/acme/app/pull/${n + 100}` }, () => {}),
+    )
+    assert.throws(
+      () => pullRequests.watch({ url: 'https://github.com/acme/app/pull/999' }, () => {}),
+      (error: { code?: string }) => error.code === 'limit_reached',
+    )
+    for (const stopOne of stops) stopOne()
+  })
+
   test('usage sums what was recorded over the window and the dimensions asked for, behind usage:read', async () => {
     const hour = Date.parse('2026-10-09T09:00:00Z')
     const main = createFakeMainHost({ moduleId: 'meter', permissions: [] })
@@ -674,6 +730,94 @@ describe('createFakeMainHost: Backlog, usage and activity', () => {
     const studio = createFakeFrameHost({ main }).studio({ point: 'doors', id: 'meter' })
     const total = await studio.host.call('usage.query', { query: { from: hour, to: hour + 10_800_000 } })
     assert.ok(total.ok && total.rows.length === 1 && total.rows[0]?.tokens.input === 111)
+  })
+
+  test('usage limits say a CLI is held back until its reset, behind limits:read', async () => {
+    const now = Date.parse('2026-12-06T10:00:00Z')
+    const main = createFakeMainHost({ moduleId: 'board', permissions: [], now: () => now })
+    const limits = getUsageLimitsService(main.host)
+    await assert.rejects(limits.get(), /approved for "limits:read"/)
+    assert.throws(() => limits.onChanged(() => {}), /approved for "limits:read"/)
+    main.permissions.add('limits:read')
+    assert.deepEqual(await limits.get(), { snapshots: [] })
+
+    const heard: UsageLimits[] = []
+    const stop = limits.onChanged((next) => heard.push(next))
+    main.services.usageLimits.limit('claude-code', now + 3_600_000)
+    assert.equal(heard.length, 1)
+    const [claude] = heard[0]!.snapshots
+    assert.equal(claude?.cli, 'claude-code')
+    assert.equal(claude?.limited, true)
+    assert.equal(claude?.resetsAt, now + 3_600_000)
+    assert.deepEqual(usageLimitFor(heard[0]!, { cli: 'claude-code', model: 'claude-sonnet-4-5', now }), {
+      limited: true,
+      resetsAt: now + 3_600_000,
+      windowIds: ['five_hour'],
+    })
+    assert.equal(usageLimitFor(heard[0]!, { cli: 'codex', now }).limited, false, 'a CLI with no snapshot')
+    assert.equal(usageLimitFor(heard[0]!, { cli: 'claude-code', now: now + 3_600_000 }).limited, false, 'reset')
+
+    // A model's own window holds back only the chats on that model.
+    main.services.usageLimits.clear()
+    main.services.usageLimits.limit('claude-code', now + 7_200_000, { model: 'opus' })
+    const latest = await limits.get()
+    assert.equal(latest.snapshots[0]?.limited, false)
+    assert.deepEqual(usageLimitFor(latest, { cli: 'claude-code', model: 'claude-opus-4-1', now }), {
+      limited: true,
+      resetsAt: now + 7_200_000,
+      windowIds: ['seven_day_opus'],
+    })
+    assert.equal(usageLimitFor(latest, { cli: 'claude-code', model: 'claude-sonnet-4-5', now }).limited, false)
+    assert.equal(usageLimitFor(latest, { cli: 'claude-code', now }).limited, false, 'no model names no family')
+
+    // A plan set whole: a limit that said no time holds until it is cleared.
+    main.services.usageLimits.set({
+      cli: 'codex',
+      plan: 'plus',
+      windows: [{ id: 'codex:primary', status: 'rejected' }],
+    })
+    const codex = (await limits.get()).snapshots.find((snapshot) => snapshot.cli === 'codex')
+    assert.equal(codex?.plan, 'plus')
+    assert.deepEqual(usageLimitFor({ snapshots: [codex!] }, { cli: 'codex', now }), {
+      limited: true,
+      resetsAt: null,
+      windowIds: ['codex:primary'],
+    })
+    stop()
+    main.services.usageLimits.clear('codex')
+    assert.equal(heard.length, 4, 'nothing after the unsubscriber')
+  })
+
+  test('a chat a usage limit stopped says so in its summary, as the fake host sets it', async () => {
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['conversation:own', 'limits:read'] })
+    const chats = getConversationService(main.host)
+    const created = await chats.create({ workspaceId: 'ws-app', prompt: 'Go.' })
+    assert.ok(created.ok)
+    const ref = { workspaceId: created.conversation.workspaceId, agentId: created.conversation.agentId }
+    const lists: number[] = []
+    chats.watch({}, (list) => lists.push(list.filter((chat) => chat.usageLimit).length))
+    const usageLimit = { cli: 'claude-code', limit: 'session' as const, resetsAt: 5_000, hitAt: 1_000, resumeAt: null }
+    main.services.conversations.setUsageLimit(ref, usageLimit)
+    assert.deepEqual((await chats.list())[0]?.usageLimit, usageLimit)
+    main.services.conversations.setUsageLimit(ref, null)
+    assert.equal((await chats.list())[0]?.usageLimit, undefined)
+    assert.deepEqual(lists, [0, 1, 0])
+  })
+
+  test('an extension that was not approved for limits:read reads no usageLimit on its chats', async () => {
+    const main = createFakeMainHost({ moduleId: 'board', permissions: ['conversation:own'] })
+    const chats = getConversationService(main.host)
+    const created = await chats.create({ workspaceId: 'ws-app', prompt: 'Go.' })
+    assert.ok(created.ok)
+    const ref = { workspaceId: created.conversation.workspaceId, agentId: created.conversation.agentId }
+    main.services.conversations.setUsageLimit(ref, {
+      cli: 'claude-code',
+      limit: 'session',
+      resetsAt: 5_000,
+      hitAt: 1_000,
+      resumeAt: null,
+    })
+    assert.equal((await chats.list())[0]?.usageLimit, undefined)
   })
 
   test('activity lists the chats of open workspaces and the prompts in a window, newest kept', async () => {

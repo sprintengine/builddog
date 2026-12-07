@@ -1,7 +1,9 @@
 // The person's own agent activity, read-only: token usage across every agent
 // session on this machine (`usage:read`), and the chats and prompts of their
 // Studio chats (`conversation:read`). Both are broad reads the person
-// consents to at install; neither lets a module change anything.
+// consents to at install; neither lets a module change anything. Beside them
+// are the usage limits of the person's plans (`limits:read`), which say
+// whether an agent can run now rather than what anyone did.
 
 import type { ModuleConversationStatus } from './conversation.js'
 import type { MainHost, ServiceToken } from './index.js'
@@ -117,6 +119,140 @@ export function getUsageService(host: MainHost): ModuleUsageService {
     query: (query) => registry.query(moduleId, query),
     onChanged: (listener) => registry.onChanged(moduleId, listener),
   }
+}
+
+// ── Usage limits (permission `limits:read`) ─────────────────────────────────
+
+/** Where a window stands, in the provider's own word: `rejected` is a limit reached. */
+export type UsageLimitStatus = 'allowed' | 'warning' | 'rejected'
+
+/** One of a plan's usage windows, as the CLI last reported it. */
+export type UsageLimitWindow = {
+  /** Stable across readings: `five_hour`, `seven_day`, `seven_day_opus`, `codex:primary`… */
+  id: string
+  /** What BuildDog calls it: "Session (5h)", "Weekly", "Weekly · Opus". */
+  label: string
+  /** 0..100, or null when the CLI said where the window stands but not how full it is. */
+  usedPercent: number | null
+  /** When the window resets (epoch ms), or null when the CLI did not say. */
+  resetsAt: number | null
+  /** How long the window is, when known. */
+  durationMs?: number
+  /**
+   * `model` for a window that meters one model's use rather than the whole
+   * plan's. It holds back only the chats on that model. Absent for a window
+   * of the plan, which holds back every chat on the CLI.
+   */
+  scope?: 'model'
+  /**
+   * For a `model` window, the model family it meters in lower case (`opus`,
+   * `sonnet`), when the CLI names it. A model id of that family contains it
+   * (`claude-opus-4-1`). Absent when the CLI does not say which model.
+   */
+  model?: string
+  status: UsageLimitStatus
+  /** When this window was last reported (epoch ms). */
+  observedAt: number
+}
+
+/** One CLI's plan limits on this machine. */
+export type UsageLimitSnapshot = {
+  /** The runtime id the plan belongs to, as `listChatRuntimes` and `create`'s `cli` name it: `claude-code` or `codex`. */
+  cli: string
+  /** The plan the CLI named (`max`, `plus`…), when it did. */
+  plan?: string
+  /**
+   * Whether every chat on this CLI is held back as BuildDog read it: a window
+   * of the plan is at its limit, or a turn was refused on one. A window that
+   * meters one model does not count here.
+   */
+  limited: boolean
+  /** When that lifts (epoch ms); null when not limited or the CLI did not say. Compare it with the clock: nothing is sent when it passes. */
+  resetsAt: number | null
+  windows: UsageLimitWindow[]
+  /** The newest of the windows' readings (epoch ms). */
+  observedAt: number
+}
+
+/** One snapshot for each CLI with plan limits to show. A CLI with none here has no snapshot. */
+export type UsageLimits = { snapshots: UsageLimitSnapshot[] }
+
+/**
+ * The usage limits of the person's plans as the agent CLIs on this machine
+ * report them to BuildDog while they run, obtained via
+ * `getUsageLimitsService(host)`. BuildDog reads them from Claude Code and Codex
+ * only, and only for a subscription: a CLI on an API key, and every other CLI,
+ * has no snapshot. Declare `limits:read`.
+ */
+export type ModuleUsageLimitsService = {
+  /** The limits as BuildDog last heard them. */
+  get(): Promise<UsageLimits>
+  /** Called with the new limits when a reading changes them. Returns the unsubscriber; call it in `onShutdown`. */
+  onChanged(listener: (limits: UsageLimits) => void): () => void
+}
+
+type ModuleUsageLimitsRegistry = {
+  [K in keyof ModuleUsageLimitsService]: (
+    moduleId: string,
+    ...args: Parameters<ModuleUsageLimitsService[K]>
+  ) => ReturnType<ModuleUsageLimitsService[K]>
+}
+
+const usageLimitsModuleServiceToken: ServiceToken<ModuleUsageLimitsRegistry> = { key: 'usage-limits.module-service' }
+
+/**
+ * The scoped usage-limits service for `host`'s module. `host.supports('usage-limits')`
+ * says whether this host has it.
+ */
+export function getUsageLimitsService(host: MainHost): ModuleUsageLimitsService {
+  const registry = host.requireService(usageLimitsModuleServiceToken)
+  const moduleId = host.moduleId
+  return {
+    get: () => registry.get(moduleId),
+    onChanged: (listener) => registry.onChanged(moduleId, listener),
+  }
+}
+
+/** Whether a chat on a CLI and model would be held back by a usage limit now, and until when. */
+export type UsageLimitAnswer = {
+  limited: boolean
+  /** When the last of the limits holding it back lifts (epoch ms); null when not limited or when one of them did not say. */
+  resetsAt: number | null
+  /** The windows holding it back. Empty when the CLI refused a turn without naming one. */
+  windowIds: string[]
+}
+
+/**
+ * Answers "is this CLI and model limited now, and until when?" from what
+ * `get` or `onChanged` gave you. A chat is held back when its CLI is
+ * `limited`, or when a window that meters its model (one whose `model` the id
+ * contains) is at its limit; it runs again once every one of them has reset.
+ * Pass the chat's concrete model id: `default` names no family. A model window
+ * whose `model` the CLI did not name is not counted, because nothing says
+ * which chats it holds back. A CLI with no snapshot is never limited here.
+ */
+export function usageLimitFor(
+  limits: UsageLimits,
+  input: { cli: string; model?: string; now?: number },
+): UsageLimitAnswer {
+  const now = input.now ?? Date.now()
+  const snapshot = limits.snapshots.find((candidate) => candidate.cli === input.cli)
+  if (!snapshot) return { limited: false, resetsAt: null, windowIds: [] }
+  const model = (input.model ?? '').toLowerCase()
+  const holds = (window: UsageLimitWindow): boolean => {
+    if (window.status !== 'rejected') return false
+    if (window.resetsAt !== null && window.resetsAt <= now) return false
+    if (window.scope !== 'model') return true
+    if (!window.model || !model) return false
+    return new RegExp(`(^|[^a-z])${window.model.replace(/[^a-z0-9]/gu, '')}($|[^a-z])`, 'u').test(model)
+  }
+  const holding = snapshot.windows.filter(holds)
+  const cliLimited = snapshot.limited && (snapshot.resetsAt === null || snapshot.resetsAt > now)
+  if (!cliLimited && holding.length === 0) return { limited: false, resetsAt: null, windowIds: [] }
+  const resets = holding.map((window) => window.resetsAt)
+  if (cliLimited) resets.push(snapshot.resetsAt)
+  const resetsAt = resets.some((reset) => reset === null) ? null : Math.max(...(resets as number[]))
+  return { limited: true, resetsAt, windowIds: holding.map((window) => window.id) }
 }
 
 // ── Activity (permission `conversation:read`) ────────────────────────────

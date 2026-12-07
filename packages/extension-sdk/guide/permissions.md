@@ -64,9 +64,11 @@ Rules:
 | `backlog:read` | Read Backlog items | `getBacklogService` reads, a surface's `backlog.list`, `backlog.location` | `backlog:read` |
 | `backlog:operate` | Create Backlog items and change their status, triage, links and metadata | `getBacklogService` writes, a surface's `backlog.create`, `.updateStatus`, `.updateTriage`, `.addLink`, `.updateModuleMetadata` | `backlog:operate` |
 | `providers:read` | See which agents a chat can run on | `listChatRuntimes` | `providers:read` |
+| `limits:read` | See your plans’ limits and when they reset | `getUsageLimitsService`, a chat summary's `usageLimit` | `providers:read` |
 | `workspace-files:read` | Read the files in your workspaces’ folders | a surface's `files.read`, `files.stat`, `files.search`; a custom editor's file (`customEditors` needs it) | `filesystem:read` |
 | `workspace-files:write` | Change and create files in your workspaces’ folders | a surface's `files.write`; saving a custom editor's file | `filesystem:write` |
 | `usage:read` | See token usage and cost of every agent session on this machine | `getUsageService`, a surface's `usage.query` | `workspace:read` |
+| `pull-requests:read` | See the state, title and checks of any GitHub pull request that your GitHub sign-in on this machine can see, including private repositories, and have BuildDog keep reading the ones it names | `getPullRequestService` | `workspace:read` |
 | `storage:own` | Save its own data | `getModuleStorage`, `getModuleDataDir`, a surface's `storage.*` | `extension:read` / `extension:operate` |
 | `settings:own` | Read the values of its own Settings section | `getModuleAppState`, `watchModuleAppState`, a surface's `settings.get`, `settings.set` | `extension:read` to read; `settings:write` to change one, as BuildDog's own settings need |
 | `secrets:own` | Store API keys and send them to the sites it names | `getSecretsService` | `extension:operate` |

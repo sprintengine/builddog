@@ -47,6 +47,9 @@ import type {
   ActivityPrompt,
   ActivityPromptsInput,
   UsageGroupBy,
+  UsageLimits,
+  UsageLimitSnapshot,
+  UsageLimitWindow,
   UsageQuery,
   UsageQueryResult,
   UsageRow,
@@ -72,10 +75,17 @@ import type {
   ModuleConversationStreamFrame,
   ModuleConversationSummary,
   ModuleConversationTurnUsage,
+  ModuleConversationUsageLimit,
   ModuleTextGenerationErrorCode,
   ModuleTextGenerationInput,
   ModuleTextGenerationResult,
 } from './conversation.js'
+import type {
+  ModulePullRequest,
+  ModulePullRequestErrorCode,
+  ModulePullRequestResult,
+  ModulePullRequestState,
+} from './pull-requests.js'
 import type {
   ModuleGitHubDownloadRequest,
   ModuleGitHubDownloadResponse,
@@ -507,6 +517,12 @@ export type FakeConversations = {
   /** Put a chat in a status directly, notifying watchers. */
   setStatus(ref: ModuleConversationRef, status: ModuleConversationStatus | 'absent'): void
   /**
+   * Say that a usage limit stopped a chat, as the host's notice does
+   * (`summary.usageLimit`), or null once it lifted or the resume went out.
+   * Only an extension approved for `limits:read` reads it. Notifies watchers.
+   */
+  setUsageLimit(ref: ModuleConversationRef, usageLimit: ModuleConversationUsageLimit | null): void
+  /**
    * Make a chat of the module's known, as the host finds a saved chat once its
    * workspace loads after launch: a `subscribe` or `follow` already attached
    * to its ref hears it from now (a follow gets its snapshot then). Scheduled
@@ -568,10 +584,17 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
     }
   }
   const owned = (ref: ModuleConversationRef): FakeConversationRecord | undefined => records.get(refKey(ref))
+  // A chat's usage-limit notice tells when the person's plan resets, so only
+  // an extension approved for `limits:read` reads it, as in BuildDog.
+  const seen = (summary: ModuleConversationSummary): ModuleConversationSummary => {
+    if (context.permissions.has('limits:read') || !summary.usageLimit) return { ...summary }
+    const { usageLimit: _hidden, ...rest } = summary
+    return rest
+  }
   const list = (filter?: { workspaceId?: string }): ModuleConversationSummary[] =>
     [...records.values()]
       .filter((record) => !filter?.workspaceId || record.summary.workspaceId === filter.workspaceId)
-      .map((record) => ({ ...record.summary }))
+      .map((record) => seen(record.summary))
   const notifyWatchers = (): void => {
     for (const watcher of watchers) watcher.cb(list(watcher.filter))
   }
@@ -791,7 +814,7 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
         adopt(record)
         emit(record, { type: 'session_started' })
         if (input.prompt) emit(record, { type: 'user_message', payload: { text: input.prompt } })
-        return { ok: true as const, conversation: { ...record.summary } }
+        return { ok: true as const, conversation: seen(record.summary) }
       })
     },
     send: (_m: string, ref: ModuleConversationRef, input: { message: string; commandId?: string }) =>
@@ -969,6 +992,13 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
       const record = owned(ref)
       if (!record) throw new Error(`No conversation "${ref.agentId}" in workspace "${ref.workspaceId}".`)
       record.summary.status = status
+      notifyWatchers()
+    },
+    setUsageLimit(ref, usageLimit) {
+      const record = owned(ref)
+      if (!record) throw new Error(`No conversation "${ref.agentId}" in workspace "${ref.workspaceId}".`)
+      if (usageLimit) record.summary.usageLimit = structuredClone(usageLimit)
+      else delete record.summary.usageLimit
       notifyWatchers()
     },
     restore(chat) {
@@ -2403,6 +2433,261 @@ function usageRegistry(context: FakeServiceContext): { registry: object; handle:
   return { registry, handle }
 }
 
+// ── Pull requests ────────────────────────────────────────────────────────────
+
+/** A pull request as a test puts it in the world: its URL, and whatever else it sets. */
+export type FakePullRequestInput = { url: string } & Partial<Omit<ModulePullRequest, 'url'>>
+
+/** The pull requests BuildDog has read from GitHub, and the levers that change them. */
+export type FakePullRequests = {
+  /**
+   * Put a pull request in the world, or change one, as BuildDog's next read
+   * of it would find it. Unset fields keep what it was (number from the URL,
+   * an empty title, `open`, no checks); `readAt` is the fake clock's now, and
+   * `mergedAt` is now when it merges without one. The extension's watch
+   * listeners hear it when it moved.
+   */
+  set(input: FakePullRequestInput): void
+  /** Make reads of a pull request fail as they do where `gh` cannot read it (`unavailable`), or work again. */
+  setUnreadable(url: string, unreadable?: boolean): void
+  /** The pull requests the extension holds on the watch now, each once, canonical. */
+  watched(): string[]
+  /** Every URL `get` was asked for, in order. */
+  readonly reads: string[]
+}
+
+/** A URL's canonical GitHub pull request URL, or why it is not one. */
+function fakePullRequestTarget(
+  url: unknown,
+): { ok: true; url: string; number: number } | { ok: false; code: ModulePullRequestErrorCode; message: string } {
+  const text = typeof url === 'string' ? url.trim() : ''
+  const github = /^https?:\/\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)(?:[/?#].*)?$/i.exec(text)
+  if (github && !/gitlab|bitbucket|gitea|dev\.azure/i.test(github[1]!)) {
+    const number = Number(github[4])
+    return { ok: true, url: `https://${github[1]!.toLowerCase()}/${github[2]}/${github[3]}/pull/${number}`, number }
+  }
+  if (/^https?:\/\/\S+\/(?:-\/merge_requests|pulls|pull-requests|pullrequest)\/\d+/i.test(text) || github)
+    return {
+      ok: false,
+      code: 'not_github',
+      message: 'BuildDog reads pull requests on GitHub only, so it cannot read one on another forge.',
+    }
+  return { ok: false, code: 'invalid_input', message: 'That is not a pull request URL this app can read.' }
+}
+
+function pullRequestsRegistry(context: FakeServiceContext): { registry: object; handle: FakePullRequests } {
+  const pullRequests = new Map<string, ModulePullRequest>()
+  const unreadable = new Set<string>()
+  const watchers = new Map<string, Set<(pullRequest: ModulePullRequest) => void>>()
+  const reads: string[] = []
+  const tell = (pullRequest: ModulePullRequest) => {
+    for (const listener of [...(watchers.get(pullRequest.url) ?? [])]) listener(structuredClone(pullRequest))
+  }
+  const registry = {
+    async get(_moduleId: string, input: { url: string }): Promise<ModulePullRequestResult> {
+      reads.push(String(input?.url))
+      const target = fakePullRequestTarget(input?.url)
+      if (!target.ok) return target
+      const found = pullRequests.get(target.url)
+      if (!found || unreadable.has(target.url))
+        return {
+          ok: false,
+          code: 'unavailable',
+          message: found
+            ? 'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.'
+            : `The fake host has no pull request ${target.url}: put one there with services.pullRequests.set.`,
+        }
+      return { ok: true, pullRequest: structuredClone(found) }
+    },
+    watch(_moduleId: string, input: { url: string }, listener: (pullRequest: ModulePullRequest) => void): () => void {
+      const target = fakePullRequestTarget(input?.url)
+      if (!target.ok) throw Object.assign(new Error(target.message), { code: target.code })
+      if (typeof listener !== 'function')
+        throw Object.assign(new Error('A listener is required.'), { code: 'invalid_input' })
+      // BuildDog's limits: 50 different pull requests, and 100 watches in all.
+      const total = [...watchers.values()].reduce((sum, each) => sum + each.size, 0)
+      if (total >= 100 || (!watchers.has(target.url) && watchers.size >= 50))
+        throw Object.assign(
+          new Error('This extension already watches 50 pull requests, the most one extension may watch at once.'),
+          { code: 'limit_reached' },
+        )
+      const set = watchers.get(target.url) ?? new Set()
+      // Each watch is its own, even with the same listener.
+      const own = (pullRequest: ModulePullRequest) => listener(pullRequest)
+      set.add(own)
+      watchers.set(target.url, set)
+      // It starts from where the pull request stands, as the host's does.
+      queueMicrotask(() => {
+        const found = pullRequests.get(target.url)
+        if (found && set.has(own) && !unreadable.has(target.url)) own(structuredClone(found))
+      })
+      return () => {
+        set.delete(own)
+        if (set.size === 0) watchers.delete(target.url)
+      }
+    },
+  }
+  const handle: FakePullRequests = {
+    set(input) {
+      const target = fakePullRequestTarget(input?.url)
+      if (!target.ok) throw new Error(`services.pullRequests.set: ${target.message}`)
+      const before = pullRequests.get(target.url)
+      const state: ModulePullRequestState = input.state ?? before?.state ?? 'open'
+      const next: ModulePullRequest = {
+        url: target.url,
+        number: input.number ?? before?.number ?? target.number,
+        title: input.title ?? before?.title ?? '',
+        state,
+        isDraft: state === 'open' && (input.isDraft ?? before?.isDraft ?? false),
+        checks: input.checks !== undefined ? input.checks : (before?.checks ?? null),
+        mergedAt:
+          state !== 'merged'
+            ? null
+            : input.mergedAt !== undefined
+              ? input.mergedAt
+              : (before?.mergedAt ?? context.now()),
+        readAt: input.readAt ?? context.now(),
+      }
+      pullRequests.set(target.url, next)
+      const { readAt: _was, ...seenBefore } = before ?? ({} as Partial<ModulePullRequest>)
+      const { readAt: _now, ...seenNow } = next
+      if (!before || JSON.stringify(seenBefore) !== JSON.stringify(seenNow)) tell(next)
+    },
+    setUnreadable(url, value = true) {
+      const target = fakePullRequestTarget(url)
+      if (!target.ok) throw new Error(`services.pullRequests.setUnreadable: ${target.message}`)
+      if (value) unreadable.add(target.url)
+      else unreadable.delete(target.url)
+    },
+    watched: () => [...watchers.keys()],
+    reads,
+  }
+  return { registry, handle }
+}
+
+// ── Usage limits ─────────────────────────────────────────────────────────────
+
+/** A window as a test gives it: only `id` is required. */
+export type FakeUsageLimitWindow = Partial<UsageLimitWindow> & { id: string }
+
+/** One CLI's plan as a test gives it: only `cli` is required. */
+export type FakeUsageLimitSnapshot = {
+  /** The runtime id: `claude-code` or `codex`. */
+  cli: string
+  plan?: string
+  /**
+   * Default: whether a window of the plan (one with no `scope`) is at its
+   * limit and has not reset, with `resetsAt` the last of their resets.
+   */
+  limited?: boolean
+  resetsAt?: number | null
+  windows?: FakeUsageLimitWindow[]
+}
+
+/** The plan limits the host has heard from the CLIs, and the levers that change them. */
+export type FakeUsageLimits = {
+  /** Put a CLI's plan, replacing what it held, as a reading would; `onChanged` listeners hear it. */
+  set(snapshot: FakeUsageLimitSnapshot): void
+  /**
+   * Hold a CLI back until `resetsAt` (null: the CLI did not say until when).
+   * Without `model` it is the plan's session window at its limit, which holds
+   * back every chat on the CLI; with `model` (a family, `opus`) it is the
+   * weekly window of that model, which holds back only the chats on it.
+   */
+  limit(cli: string, resetsAt: number | null, options?: { model?: string }): void
+  /** Forget a CLI's plan, or every CLI's, as when nothing has reported. */
+  clear(cli?: string): void
+}
+
+function usageLimitsRegistry(context: FakeServiceContext): { registry: object; handle: FakeUsageLimits } {
+  const snapshots = new Map<string, FakeUsageLimitSnapshot>()
+  const listeners = new Set<(limits: UsageLimits) => void>()
+  const windowOf = (window: FakeUsageLimitWindow): UsageLimitWindow => ({
+    id: window.id,
+    label: window.label ?? window.id,
+    usedPercent: window.usedPercent ?? (window.status === 'rejected' ? 100 : 0),
+    resetsAt: window.resetsAt ?? null,
+    ...(window.durationMs ? { durationMs: window.durationMs } : {}),
+    ...(window.scope ? { scope: window.scope } : {}),
+    ...(window.model ? { model: window.model } : {}),
+    status: window.status ?? 'allowed',
+    observedAt: window.observedAt ?? context.now(),
+  })
+  // As the host reads its store: limited while a window of the plan is at its
+  // limit and has not reset, until the last of them does.
+  const snapshotOf = (input: FakeUsageLimitSnapshot): UsageLimitSnapshot => {
+    const now = context.now()
+    const windows = (input.windows ?? []).map(windowOf)
+    const holding = windows.filter(
+      (window) => window.status === 'rejected' && !window.scope && (window.resetsAt === null || window.resetsAt > now),
+    )
+    const limited = input.limited ?? holding.length > 0
+    const resets = holding.map((window) => window.resetsAt)
+    const resetsAt =
+      input.resetsAt !== undefined
+        ? input.resetsAt
+        : !limited || resets.length === 0 || resets.includes(null)
+          ? null
+          : Math.max(...(resets as number[]))
+    return {
+      cli: input.cli,
+      ...(input.plan ? { plan: input.plan } : {}),
+      limited,
+      resetsAt: limited ? resetsAt : null,
+      windows,
+      observedAt: Math.max(0, ...windows.map((window) => window.observedAt)) || now,
+    }
+  }
+  const read = (): UsageLimits => ({ snapshots: [...snapshots.values()].map(snapshotOf) })
+  const changed = (): void => {
+    for (const listener of [...listeners]) listener(read())
+  }
+  const registry = {
+    async get(_moduleId: string): Promise<UsageLimits> {
+      return read()
+    },
+    onChanged(_moduleId: string, listener: (limits: UsageLimits) => void): () => void {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+  const handle: FakeUsageLimits = {
+    set(snapshot) {
+      snapshots.set(snapshot.cli, structuredClone(snapshot))
+      changed()
+    },
+    limit(cli, resetsAt, options = {}) {
+      const previous = snapshots.get(cli) ?? { cli }
+      const family = options.model?.toLowerCase()
+      const window: FakeUsageLimitWindow = family
+        ? {
+            id: `seven_day_${family}`,
+            label: `Weekly · ${family.charAt(0).toUpperCase()}${family.slice(1)}`,
+            scope: 'model',
+            model: family,
+            status: 'rejected',
+            resetsAt,
+          }
+        : { id: 'five_hour', label: 'Session (5h)', status: 'rejected', resetsAt }
+      // Whether the CLI is limited follows from its windows again.
+      snapshots.set(cli, {
+        cli,
+        ...(previous.plan ? { plan: previous.plan } : {}),
+        windows: [...(previous.windows ?? []).filter((entry) => entry.id !== window.id), window],
+      })
+      changed()
+    },
+    clear(cli) {
+      if (cli === undefined) snapshots.clear()
+      else snapshots.delete(cli)
+      changed()
+    },
+  }
+  return { registry, handle }
+}
+
 // ── Terminals ────────────────────────────────────────────────────────────────
 
 /** A terminal the fake host holds: its workspace, what it shows, and what was typed into it. */
@@ -2842,6 +3127,8 @@ export type FakeServices = {
   github: FakeGitHub
   backlog: FakeBacklog
   usage: FakeUsage
+  pullRequests: FakePullRequests
+  usageLimits: FakeUsageLimits
   activity: FakeActivity
   textGeneration: FakeTextGeneration
 }
@@ -2874,6 +3161,8 @@ export const SERVICE_FAKES: Readonly<Record<string, FakeServiceDefinition>> = {
   'github.module-service': { name: 'github', create: githubRegistry },
   'backlog.module-service': { name: 'backlog', create: backlogRegistry },
   'usage.module-service': { name: 'usage', create: usageRegistry },
+  'pull-requests.module-service': { name: 'pullRequests', create: pullRequestsRegistry },
+  'usage-limits.module-service': { name: 'usageLimits', create: usageLimitsRegistry },
   'activity.module-service': { name: 'activity', create: activityRegistry },
   'text-generation.module-service': { name: 'textGeneration', create: textGenerationRegistry },
   'terminals.module-service': { name: 'terminals', create: terminalsRegistry },

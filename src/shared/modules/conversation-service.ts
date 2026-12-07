@@ -65,6 +65,19 @@ export type ModuleConversationSummary = ModuleConversationRef & {
   // gave it; absent on every other chat.
   scheduledAgentId?: string
   scheduledAgentTag?: string
+  // The usage-limit notice the chat shows, while it has one (usage-limits/resume.ts).
+  usageLimit?: ModuleConversationUsageLimit
+}
+
+// A chat a usage limit stopped, as its notice says it, with the runtime id
+// whose plan ran out in place of the store's provider.
+export type ModuleConversationUsageLimit = {
+  cli: string
+  limit: 'session' | 'weekly' | null
+  resetsAt: number | null
+  hitAt: number
+  resumeAt: number | null
+  failure?: string
 }
 
 export type ModuleConversationErrorCode =

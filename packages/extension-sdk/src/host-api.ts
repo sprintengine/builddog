@@ -53,12 +53,19 @@ export type HostCapability =
   | 'backlog-write'
   // `getUsageService` (permission `usage:read`).
   | 'usage'
+  // `getUsageLimitsService` (permission `limits:read`), and a chat
+  // summary's `usageLimit`.
+  | 'usage-limits'
   // `getActivityService` (permission `conversation:read`).
   | 'activity'
+  // `getPullRequestService` (permission `pull-requests:read`).
+  | 'pull-requests'
   // `MainHost.moduleId`.
   | 'module-id'
   // `--chart-1` … `--chart-8` and `--chart-other` in THEME_TOKENS.
   | 'chart-tokens'
+  // `--radius-xs` … `--radius-lg` and `--shadow-popover` in THEME_TOKENS.
+  | 'shape-tokens'
   // ── Worker plumbing: settings, workspaces, storage, GitHub, skills, MCP ──
   // `MainHost.getSkillStatus`: is a skill present, without writing it.
   | 'skill-status'

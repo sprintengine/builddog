@@ -320,7 +320,7 @@ export type ExtensionEditorDocumentApi = {
   session<T = string>(options?: ExtensionEditorSessionOptions<T>): Promise<ExtensionEditorSession<T>>
 }
 
-/** The theme the frame is drawn in; its colours are the `THEME_TOKENS` custom properties. */
+/** The theme the frame is drawn in; its colours, radii, popover shadow and motion are the `THEME_TOKENS` custom properties. */
 export type ExtensionFrameTheme = { colorScheme: 'light' | 'dark' }
 
 /** A worker event (`MainHost.emit`), as the frame hears it. */
