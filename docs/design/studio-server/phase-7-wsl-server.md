@@ -460,6 +460,9 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
     offers it, and the Windows-side tools. Each `call` it receives is relayed
     into its own client-tool registry or gateway, and the `reply` comes back
     the same way.
+    Superseded for module tools: every server now hosts its own extensions,
+    so the front door relays only the Windows side's core tools, and no
+    extension's tools (`docs/compatibility.md`, "Where extensions run").
   - With no front door attached, these tools are absent from a new
     connection's `tools/list`; one already shown them keeps them listed, and
     they answer `client_unavailable` (phase 5, 5.3).

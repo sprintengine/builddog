@@ -495,14 +495,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   tailnetFrontDoor = gateway
   // A chat agent in WSL reaches its own server's gateway: the shell's six
   // toolsets are offered there too, and run through this registry, and so
-  // are this server's own tools of the families the WSL server cannot serve
-  // (phase 7).
+  // are this server's own core tools of the families that the WSL server
+  // cannot serve (phase 7). The tools of this desktop's extensions are not:
+  // the WSL server runs its own.
   const wslServers = core.wslServers
   if (wslServers)
     relayShellToolsets({
       onConnected: (listener) => wslServers.onConnected(listener),
       registry: gateway.clientTools,
-      gatewayTools: gateway.ownTools,
+      gateway,
       log: (message) => {
         void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'WSL server', message })
       },

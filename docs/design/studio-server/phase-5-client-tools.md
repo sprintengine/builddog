@@ -749,7 +749,9 @@ The shell role may also offer a reserved family that the server does not
 serve itself: the WSL front door forwards `backlog.*` and the module tools
 still wired on the Windows side to a WSL server this way (phase 7 §3.7). A
 name the server registers itself is refused `reserved_name` to every client,
-the shell included, so no offer can shadow a core or module tool.
+the shell included, so no offer can shadow a core or module tool. The module
+tools are no longer forwarded: every server hosts its own extensions
+(`docs/compatibility.md`, "Where extensions run").
 
 ### 7.3 Approval
 
