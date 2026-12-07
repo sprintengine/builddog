@@ -54,6 +54,16 @@ h1 em { font-style: normal; color: var(--cream); }
 .btn { border-radius: 10px; background: var(--ink); color: var(--cream); box-shadow: 4px 4px 0 rgba(25, 13, 8, 0.28); }
 .nav nav { font-size: 0.85rem; }
 .mb-caption .btn { background: var(--orange); color: var(--ink); box-shadow: none; }
+/* Buttons lift on hover and press flat, and every link shows a clear ring
+   when it is reached with the keyboard. */
+.btn { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 rgba(25, 13, 8, 0.3); }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(25, 13, 8, 0.3); }
+.mb-caption .btn:hover, .mb-caption .btn:active { box-shadow: none; }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.mb-caption a:focus-visible { outline-color: var(--cream); }
+.nav nav a:hover, .foot a:hover, .link:hover, .end .others a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+@media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }
 
 main > section:not(.mb-track), .foot { background-image: radial-gradient(rgba(25, 13, 8, 0.15) 1px, transparent 1.2px); background-size: 22px 22px; }
 h2 { font-weight: 500; font-size: clamp(1.5rem, 0.95rem + 2.6vw, 3rem); line-height: 1.08; letter-spacing: -0.055em; }
@@ -78,9 +88,18 @@ h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-
 .end { padding: clamp(56px, 10vw, 130px) 0; background: linear-gradient(120deg, var(--hi), var(--orange) 45%, var(--deep)) !important; border-top: 3px solid var(--ink); }
 .end img { width: clamp(96px, 14vw, 170px); height: auto; margin-bottom: 26px; }
 .end h2 { max-width: 20ch; }
+/* On a wide screen the dog stands large on the right, and the words take the
+   left. */
+@media (min-width: 900px) {
+  .end .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(40px, 6vw, 120px); align-items: center; }
+  .end .wrap > * { grid-column: 1; }
+  .end .wrap > img { grid-column: 2; grid-row: 1 / span 5; width: clamp(220px, 24vw, 360px); margin: 0; }
+  .feat-vig .fv { zoom: 1.2; }
+}
 .end p { margin: 16px 0 26px; max-width: 34rem; line-height: 1.5; color: rgba(25, 13, 8, 0.82); font-size: 1.05rem; }
 .link { font-size: 0.95rem; color: var(--ink); }
-.end .others { margin: 28px 0 0; font-size: 0.95rem; }
+.end .others { margin: 32px 0 0; padding-top: 20px; border-top: 2px solid var(--ink); max-width: 34rem; font-size: 0.95rem; line-height: 1.5; }
+.end .others p { margin: 0 0 8px; font-size: inherit; color: rgba(25, 13, 8, 0.82); }
 .end .others a { color: var(--ink); text-underline-offset: 3px; }
 .foot { border-top: 3px solid var(--ink); color: var(--soft); }
 
@@ -94,12 +113,12 @@ h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-
       <div class="mb-intro">
         <header class="nav">
           <a class="brand" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></a>
-          <nav><a href="#extensions">Extensions</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav>
+          <nav><a href="#extensions">Extensions</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav>
         </header>
         <div class="hero">
-          <h1>Agents at full speed, <em>on every machine you own.</em></h1>
+          <h1>Agents at full speed, <em>on every machine that you own.</em></h1>
           <p>BuildDog is an open-source desktop app for running coding agents. It works across your machines and your phone, and you can build extensions for it.</p>
-          <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><span class="free">It is free and open source.</span></div>
+          <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><span class="free">It’s free and open source.</span></div>
         </div>
       </div>
       <div class="mb-view"><div class="mb-cam"></div><div class="mb-caption"><img src="brand/hound-color.svg" alt="" /><a class="btn" href="/download" aria-label="Download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a></div></div>
@@ -109,10 +128,10 @@ h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-
   <section class="story" id="extensions">
     <div class="wrap">
       <div class="panel">
-        <h2 class="reveal">Write an extension once. It runs on the server, and every device draws it.</h2>
-        <p class="lede reveal">An extension streams A2UI, an open protocol that describes an interface as data. Each client draws that data with its own controls, so one panel shows up in the desktop window, in a browser tab and on the phone. Press a box in any of the three below.</p>
+        <h2 class="reveal">Build an extension once, and use it on every device.</h2>
+        <p class="lede reveal">An extension describes its screens as data, in A2UI, an open format for agent interfaces. The desktop app, a browser tab and the phone each draw that data with their own controls. Tick a box in any of the three below, and the other two follow.</p>
         <div id="a2ui"></div>
-        <ul class="points"><li class="reveal"><h3>It runs on the server.</h3><p>An extension’s worker, its storage and its tools for agents live on the machine that runs your chats. No extension code runs in a client.</p></li><li class="reveal"><h3>It is drawn from the app’s own catalogue.</h3><p>Boards, tables, trees, dialogs and dozens more are the same components that BuildDog itself is built from, so a panel looks and behaves like the app.</p></li><li class="reveal"><h3>Agents can use it too.</h3><p>An extension can give agents tools of its own, so the agent in your chat can read the panel and change it while you watch.</p></li><li class="reveal"><h3>It follows you to every device.</h3><p>Open the panel on another machine, in a browser tab or on your phone. It is already there and already up to date.</p></li></ul>
+        <ul class="points"><li class="reveal"><h3>It runs on your server.</h3><p>Its code, its data and the tools that it gives agents live on the machine that runs your chats. Nothing runs on the device that you’re looking at.</p></li><li class="reveal"><h3>It looks like the rest of the app.</h3><p>Extensions use the same boards, tables, lists and dialogs that BuildDog is built from, so they fit right in.</p></li><li class="reveal"><h3>Agents can use it too.</h3><p>An extension can give agents its own tools, so the agent in your chat can read the panel and change it while you watch.</p></li><li class="reveal"><h3>It follows you to every device.</h3><p>Open it on another computer, in a browser or on your phone, and it’s already up to date.</p></li></ul>
       </div>
     </div>
   </section>
@@ -121,8 +140,8 @@ h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-
 
   <section class="features">
     <div class="wrap">
-      <h2 class="reveal">The window on that laptop is the real thing.</h2>
-      <div class="feats"><article class="feat reveal"><div class="feat-words"><h3>Agents on several models, working at once.</h3><p>A main agent hands work to subagents on other models, such as an Opus review beside a Codex build. Each one is a card that says what it is doing now.</p></div><div class="feat-vig" data-vig="agents"></div></article><article class="feat reveal"><div class="feat-words"><h3>Answers that you can see.</h3><p>An agent can reply with a live chart, a sortable table or a diagram. It is drawn as HTML right inside the chat, not pasted in as an image.</p></div><div class="feat-vig" data-vig="visual"></div></article><article class="feat reveal"><div class="feat-words"><h3>Containers and remote ports.</h3><p>Run a chat in a container on any paired machine. When it starts a dev server, the port is forwarded and the page opens in the built-in browser.</p></div><div class="feat-vig" data-vig="ports"></div></article><article class="feat reveal"><div class="feat-words"><h3>Pull requests that report back.</h3><p>A pill on the chat follows its pull request, and shows the checks as they run and as they pass.</p></div><div class="feat-vig" data-vig="pr"></div></article></div>
+      <h2 class="reveal">A closer look at what you just watched.</h2>
+      <div class="feats"><article class="feat reveal"><div class="feat-words"><h3>Several agents, several models, all at once.</h3><p>Your agent can hand work to helpers on other models, like an Opus review next to a Codex build. Each helper gets a card that shows what it’s doing right now.</p></div><div class="feat-vig" data-vig="agents"></div></article><article class="feat reveal"><div class="feat-words"><h3>Charts, tables and diagrams in the chat.</h3><p>An agent can answer with a live chart, a table that you can sort, or a diagram. It’s drawn right in the chat, not pasted in as a picture.</p></div><div class="feat-vig" data-vig="visual"></div></article><article class="feat reveal"><div class="feat-words"><h3>Containers on any of your machines.</h3><p>Run a chat in a container on any computer that you’ve paired. When it starts a dev server, BuildDog forwards the port and opens the page in its built-in browser.</p></div><div class="feat-vig" data-vig="ports"></div></article><article class="feat reveal"><div class="feat-words"><h3>Pull requests that report back.</h3><p>A pill on the chat follows its pull request and shows each check as it runs and passes.</p></div><div class="feat-vig" data-vig="pr"></div></article></div>
     </div>
   </section>
 
@@ -132,7 +151,7 @@ h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-
       <h2 class="reveal">Free and open source. Take it apart.</h2>
       <p class="reveal">It drives the coding agents that you already pay for, on the machines that you already own.</p>
       <div class="actions reveal"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><a class="link" href="https://github.com/sprintengine/builddog">Read the source on GitHub</a></div>
-      <p class="others reveal">Also for <a href="/download/mac-x64">Intel Macs</a>, <a href="/download/windows">Windows</a> and <a href="/download/linux">Linux</a>. Want every change the day it lands? <a href="/download/nightly">Get the nightly build</a>, which installs beside the stable one. <a href="https://github.com/sprintengine/builddog/releases">Every release</a></p>
+      <div class="others reveal"><p>Also for <a href="/download/mac-x64">Intel Macs</a>, <a href="/download/windows">Windows</a> and <a href="/download/linux">Linux</a>.</p><p>Want new features first? The <a href="/download/nightly">nightly build</a> gets every change the day it lands, and it installs beside the regular app.</p><p><a href="https://github.com/sprintengine/builddog/releases">See every release</a></p></div>
     </div>
   </section>
 </main>
