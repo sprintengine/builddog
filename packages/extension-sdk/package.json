@@ -64,7 +64,8 @@
       "default": "./dist/release-entry.js"
     },
     "./extension.schema.json": "./extension.schema.json",
-    "./catalogue.schema.json": "./catalogue.schema.json"
+    "./catalogue.schema.json": "./catalogue.schema.json",
+    "./components.catalog.json": "./components.catalog.json"
   },
   "bin": {
     "builddog-extension": "./dist/cli.js",
@@ -76,6 +77,7 @@
     "templates",
     "extension.schema.json",
     "catalogue.schema.json",
+    "components.catalog.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

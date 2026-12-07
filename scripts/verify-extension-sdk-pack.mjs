@@ -62,7 +62,9 @@ const installedDir = join(fixtureDir, 'node_modules', '@builddog', 'extension-sd
 const installedManifest = JSON.parse(readFileSync(join(installedDir, 'package.json'), 'utf8'))
 const SCHEMA_SUBPATH = './extension.schema.json'
 const CATALOGUE_SCHEMA_SUBPATH = './catalogue.schema.json'
-const SCHEMAS = [SCHEMA_SUBPATH, CATALOGUE_SCHEMA_SUBPATH]
+// The components catalogue's A2UI document: a plain JSON file, as the schemas are.
+const COMPONENTS_CATALOG_SUBPATH = './components.catalog.json'
+const SCHEMAS = [SCHEMA_SUBPATH, CATALOGUE_SCHEMA_SUBPATH, COMPONENTS_CATALOG_SUBPATH]
 for (const subpath of [
   '.',
   './signing',

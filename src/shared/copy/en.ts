@@ -605,6 +605,18 @@ export const en = {
     },
   },
   extensions: {
+    // packages/surface-reader/src/basic-catalog.ts: what a surface written for the
+    // basic A2UI catalogue shows in place of a component that BuildDog cannot draw.
+    // The host passes these to the translator.
+    basicCatalog: {
+      image: 'An image from an address is not shown here.',
+      video: 'A video is not shown here.',
+      audioPlayer: 'An audio player is not shown here.',
+      modal: 'A dialog that opens from a button is not shown here yet.',
+      dateTimeInput: 'A date and time field written as text is not shown here.',
+      severalChoices: 'A choice of several options at once is not shown here.',
+      unknown: (type: unknown) => `A ${type} is not shown here.`,
+    },
     // src/renderer/src/components/extensions/buildExtensionPaletteProvider.ts
     buildExtensionPaletteProvider: {
       buildYourOwnExtension: 'Build your own extension',
@@ -724,6 +736,7 @@ export const en = {
           `${title} moved to ${lane}, ${position} of ${total}`,
         isAt: (title: unknown, lane: unknown, position: number, total: number) =>
           `${title} is in ${lane}, ${position} of ${total}`,
+        moveTo: (lane: unknown) => `Move to ${lane}`,
         agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
         outsideBoard: 'A Lane is drawn outside its Board.',
       },

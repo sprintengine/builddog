@@ -4,6 +4,9 @@
 // A Menu opens from the one Button or IconButton it holds. That button is drawn
 // by its own view, which finds the menu's trigger props in MenuTriggerContext,
 // so it looks exactly as it would anywhere else and only its press changes.
+// Whether it is open is the window's, or the panel's when the Menu has `open`
+// (a surface binds it to the viewer's own data): the change then shows at once
+// and goes to the panel numbered, as a value control's edit does.
 //
 // A Menu with no button is the context menu of the BoardCard or ListItem that
 // holds it. The card draws it (`useContextMenu`): a right-click, Shift+F10 or
@@ -29,12 +32,13 @@ import {
 
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { COMPONENT_MENU_TRIGGERS } from '../../../../../../packages/extension-sdk/src/components/catalog'
-import { ContextMenu, MenuItem, roveMenuFocus } from '../../ui/ContextMenu'
+import { ContextMenu, MenuDivider, MenuItem, roveMenuFocus } from '../../ui/ContextMenu'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { Popover } from '../../ui/Popover'
 import { componentGestureId, isComponentControlSettled, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
-import { callbackOf, useComponents } from './componentsContext'
+import { callbackOf, editAckOf, useComponents } from './componentsContext'
+import { useHostValue } from './componentValue'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -95,9 +99,11 @@ function MenuItemView({ node, onChosen }: { node: ComponentNode; onChosen: () =>
         onKeyDown={(event) => roveMenuFocus(event, event.currentTarget.closest<HTMLElement>('[role="menu"]'))}
         onClick={() => {
           if (!callback || view.inert) return
-          // Judged before the menu closes, while the item is still on screen.
-          view.grantGesture(isComponentControlSettled(view.gestures, componentGestureId.callback(callback)))
+          // Judged before the menu closes, while the item is still on screen, and granted just before the item's own
+          // press: closing a menu that the panel holds sends its change first, which must not spend the grant.
+          const stood = isComponentControlSettled(view.gestures, componentGestureId.callback(callback))
           onChosen()
+          view.grantGesture(stood)
           view.send(callback, [])
         }}
       >
@@ -117,16 +123,46 @@ const focusFirstItem = (surface: HTMLElement): void => {
   surface.querySelector<HTMLElement>('[data-menu-item="true"]:not([disabled])')?.focus()
 }
 
+/**
+ * Whether a Menu with a button is open. The window keeps it, unless the panel
+ * holds it (`open`, or `onOpenChange`): then each change shows at once and is
+ * reported numbered, by the edit protocol, as a value control's edit is.
+ */
+function useMenuOpen(node: ComponentNode): { open: boolean; setOpen: (next: boolean) => void; held: boolean } {
+  const view = useComponents()
+  const onOpenChange = callbackOf(node.props.onOpenChange)
+  const held = node.props.open !== undefined || onOpenChange !== undefined
+  const [own, setOwn] = useState(false)
+  const host = useHostValue<boolean>({
+    value: typeof node.props.open === 'boolean' ? node.props.open : undefined,
+    defaultValue: undefined,
+    fallback: false,
+    acked: editAckOf(node),
+    callback: onOpenChange,
+    send: (callback, next, edit) => view.send(callback, [next], edit),
+  })
+  if (!held) return { open: own, setOpen: setOwn, held }
+  return {
+    open: host.value,
+    setOpen: (next) => {
+      if (next !== host.value && !view.inert) host.change(next)
+    },
+    held,
+  }
+}
+
 /** A Menu with its button: the button opens the app's menu under it. */
 export function MenuView({ node, path }: Props): JSX.Element {
   const view = useComponents()
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, held } = useMenuOpen(node)
   const close = useRef<(restoreFocus?: boolean) => void>(() => setOpen(false))
   const trigger = triggerOf(node)
   const empty = itemsOf(node).length === 0
-  // A menu that is open when the view turns inert or its items run out is
-  // closed, not hidden, so it does not open again by itself later.
-  if (open && (view.inert || empty || !trigger)) setOpen(false)
+  // A menu that the window keeps, and that is open when the view turns inert
+  // or its items run out, is closed, not hidden, so it does not open again by
+  // itself later. One that the panel holds is only hidden: closing it would
+  // write the panel's data while the window draws.
+  if (!held && open && (view.inert || empty || !trigger)) setOpen(false)
   // With no button, the card that holds it draws it.
   if (!trigger) return <></>
   const label = String(node.props.label ?? '')
@@ -169,29 +205,39 @@ export const CONTEXT_MENU_SHORTCUT = 'Shift+F10'
 
 /** What a card does to offer its context menu, and the menu while it is open. */
 export type ContextMenuHandlers = {
-  menu: ComponentNode | null
+  /** Whether the card offers a context menu at all. */
+  offered: boolean
   onContextMenu?: (event: MouseEvent<HTMLElement>) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   surface: ReactNode
 }
 
+/** An item that the window adds after the panel's own, such as a board card's moves. */
+export type ContextMenuExtra = { key: string; label: string; choose: () => void }
+
 /**
  * A BoardCard's or ListItem's context menu: opened by a right-click at the
- * pointer, or by Shift+F10 or the context menu key at the card's corner.
+ * pointer, or by Shift+F10 or the context menu key at the card's corner. It
+ * holds the panel's own items, then the window's extra ones.
  */
-export function useContextMenu(node: ComponentNode, disabled = false): ContextMenuHandlers {
+export function useContextMenu(
+  node: ComponentNode,
+  disabled = false,
+  extra: readonly ContextMenuExtra[] = [],
+): ContextMenuHandlers {
   const view = useComponents()
   const menu = contextMenuOf(node)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const closeMenu = useCallback(() => setAt(null), [])
-  const offered = menu !== null && !disabled && itemsOf(menu).length > 0
+  const own = menu !== null && itemsOf(menu).length > 0
+  const offered = !disabled && (own || extra.length > 0)
   // A menu that is open when the view turns inert, the card is disabled or the
   // items run out is closed, not hidden, so it does not open again by itself later.
   if (at && (view.inert || !offered)) setAt(null)
-  if (!menu || !offered) return { menu: null, surface: null }
-  const label = String(menu.props.label ?? '')
+  if (!offered) return { offered: false, surface: null }
+  const label = String(menu?.props.label ?? node.props.title ?? '')
   return {
-    menu,
+    offered: true,
     onContextMenu: (event) => {
       if (view.inert) return
       event.preventDefault()
@@ -207,7 +253,20 @@ export function useContextMenu(node: ComponentNode, disabled = false): ContextMe
     surface:
       at && !view.inert ? (
         <ContextMenu x={at.x} y={at.y} ariaLabel={label} onClose={closeMenu} surfaceClassName="min-w-[200px]">
-          <MenuItems menu={menu} onChosen={closeMenu} />
+          {own && menu ? <MenuItems menu={menu} onChosen={closeMenu} /> : null}
+          {own && extra.length > 0 ? <MenuDivider /> : null}
+          {extra.map((item) => (
+            <MenuItem
+              key={item.key}
+              onKeyDown={(event) => roveMenuFocus(event, event.currentTarget.closest<HTMLElement>('[role="menu"]'))}
+              onClick={() => {
+                closeMenu()
+                item.choose()
+              }}
+            >
+              {item.label}
+            </MenuItem>
+          ))}
         </ContextMenu>
       ) : null,
   }

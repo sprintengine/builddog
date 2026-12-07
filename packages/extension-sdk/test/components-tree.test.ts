@@ -33,11 +33,34 @@ test('every catalogue component is exported by the module, named as itself', () 
   for (const name of Object.keys(COMPONENT_CATALOG)) {
     assert.equal((module as Record<string, unknown>)[name], name, name)
   }
-  assert.equal(module.ui.catalog, 6)
+  assert.equal(module.ui.catalog, 7)
   assert.ok(module.ui.has('Table', 'onLoadMore'))
+  assert.ok(module.ui.has('Table', 'visible'))
   assert.ok(!module.ui.has('Table', '$edit'))
   assert.ok(!module.ui.has('Carousel'))
-  assert.deepEqual(componentPropNames('Badge'), ['tone'])
+  assert.deepEqual(componentPropNames('Badge'), ['tone', 'visible'])
+})
+
+test('a component that is not visible is checked, and then neither it nor what it holds is drawn', () => {
+  const result = drawn(
+    node('Stack', {}, [
+      node('Text', {}, ['shown'], 'a'),
+      node('Card', { visible: false }, [node('Text', {}, ['inside'], 'c')], 'b'),
+      node('Text', { visible: true }, ['also shown'], 'd'),
+      node('Carousel', { visible: false }, [], 'e'),
+    ]),
+  )
+  const stack = result.tree as ComponentNode
+  assert.deepEqual(
+    stack.children.map((child) => (typeof child === 'string' ? child : child.key)),
+    ['a', 'd'],
+  )
+  assert.equal((stack.children[1] as ComponentNode).props.visible, undefined, 'visible is not drawn as a prop')
+  // Hidden is not exempt: its structure is still held to the catalogue.
+  refused(node('Stack', {}, [node('Button', { visible: false }, [node('Text', {}, ['x'])])]), /takes only text/)
+  // A hidden root draws nothing, as a null tree does.
+  assert.equal(drawn(node('Stack', { visible: false })).tree, null)
+  assert.match(drawn(node('Text', { visible: 'no' }, ['x'])).warnings.join('\n'), /ignored invalid visible/)
 })
 
 test('the node, depth, size, text, label, props and Select caps refuse the render', () => {

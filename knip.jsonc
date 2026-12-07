@@ -49,6 +49,10 @@
     // The conversation timeline's and view's published entries.
     "packages/conversation-timeline/src/public.ts",
     "packages/conversation-view/src/public.ts",
+    // The surface reader's entry: what every client will run to draw an
+    // extension's panel. The window's pane tab and the phone import it when
+    // panels move to surfaces.
+    "packages/surface-reader/src/index.ts",
   ],
   "project": [
     "src/**/*.{ts,tsx}",

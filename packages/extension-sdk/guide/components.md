@@ -180,7 +180,7 @@ panel.
 | `host.call(method, params, { signal?, timeoutMs? })`, `host.has(method)` | Any frame host method (the `api-renderer` topic): `workspace.list`, `files.read`, `chat.draft`, `toast`, … typed as a frame's `studio.host.call` is. A refusal rejects with its `code` |
 | `api.version` | The version of this module's shape (now 1), as a frame's `studio.api.version` |
 | `env.locale`, `env.theme`, `env.client` | BuildDog's language; `{ colorScheme }` (reading it while rendering draws again when the person switches light and dark); `'desktop'` (a local or paired desktop window) or `'web'` |
-| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 6), and whether it draws a component or takes a prop on it |
+| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this BuildDog draws (now 7), and whether it draws a component or takes a prop on it |
 | `storage.get(key)`, `.set(key, value)`, `.delete(key)`, `.keys({ prefix })` | The extension's storage, each taking `{ workspaceId }` for a workspace's (`storage:own`) |
 | `settings.get(key?)`, `settings.set(key, value)`, `settings.onDidChange(handler)` | Its Settings values (`settings:own`). `onDidChange` hears them change, in BuildDog's Settings or by any other writer, and is handed the values as they are now; whoever opened the panel must be able to read them |
 | `secrets.has(key)`, `secrets.set(key, value, { allowedOrigins })`, `secrets.delete(key)` | Its secrets (`secrets:own`). The value goes in and never comes back to a panel: only whether one is set does. The worker sends it, with `fetchWithSecret`, to the origins given |
@@ -381,6 +381,11 @@ it refuses, is dropped with a warning; a component it does not know, or one
 missing a required prop, is drawn as a neutral placeholder. The types in
 `@builddog/extension-sdk/components` are the authority on each prop.
 
+Every component also takes `visible` (catalogue 7). A component with
+`visible={false}` is checked like any other, and then neither it nor anything
+it holds is drawn. It is the way to show and hide a part of a panel by a value,
+and in the data form below it is the only way.
+
 The shared vocabulary: `Gap` is `'none' | 'xs' | 'sm' | 'md' | 'lg'`, `Align`
 `'start' | 'center' | 'end' | 'stretch'`, `Justify` `'start' | 'center' |
 'end' | 'between'`, `Size` `'xs' | 'sm' | 'md'`, `Variant` `'solid' |
@@ -453,7 +458,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
 | `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: (at: number \| null) => void` |
-| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
+| `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` · `open?: boolean` · `onOpenChange?: (open: boolean) => void \| Promise<void>` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: () => void \| Promise<void>` |
 
 More of the shapes, as BuildDog checks them:
@@ -590,7 +595,10 @@ with `acceptsDrop={false}` refuses cards, and it dims while a card is in
 flight. From the keyboard, Option and an arrow key (Alt off macOS) move the
 focused card one step: up and down within its lane, and left and right to the
 next lane that accepts it. A key that is held down moves the card once, not
-again for each repeat. Focus stays on the card, and the move is announced.
+again for each repeat. Focus stays on the card, and the move is announced. A
+draggable card's context menu also offers "Move to" each other lane that
+accepts it, after the panel's own items, and that moves the card to the end of
+the lane.
 
 Either way, the panel hears one `onMove({ cardId, fromLaneId, toLaneId, index
 })`, where `index` is the card's place in the lane it lands in, counted
@@ -599,8 +607,8 @@ own move at once, so a board stays far inside the message budget. Moves reach
 the panel in the order that the person made them, so a move that takes a card
 back is sent too, even before the panel has drawn the move that it undoes.
 BuildDog draws each card where it was moved until a render of the panel's has
-handled the move, or for 1.5 seconds if the panel does not render again, so the
-panel should apply the move to its state in the handler. If the panel puts the card somewhere else, the card goes there and
+handled the move, so the panel should apply the move to its state in the
+handler. If the panel puts the card somewhere else, the card goes there and
 its place is announced. A board with no `onMove` does not move its cards.
 
 Two rules keep a board's state whole. Apply each move to fresh state, with
@@ -644,7 +652,10 @@ A `Menu` is BuildDog's own menu. It opens from the one `Button` or
 ```
 
 The button opens the menu, so its own `onPress` is never called and is dropped
-with a warning. The button is drawn as it would be anywhere else. It is
+with a warning. BuildDog keeps whether the menu is open, unless you give it
+`open`: then the person's opening and closing show at once and call
+`onOpenChange(open)`, and the panel's `open` is what it draws next, as a
+controlled Collapsible's is. The button is drawn as it would be anywhere else. It is
 disabled when the menu holds no items. An item with `tone="danger"` is drawn in
 the destructive ink. A disabled item is shown and skipped by the keyboard, and
 an item with no `onSelect` is disabled too. Choosing an item closes the menu and
@@ -748,6 +759,12 @@ the window keeps working and scrolling.
 
 The testing kit closes a drawer with `await view.dismiss({ role: 'dialog' })`.
 A closed drawer's body is not drawn, and `valueOf` answers whether it is open.
+
+In a surface that a worker writes as data, a Drawer's, a Dialog's or a
+Menu's `open` is one path under `/view`, the viewer's own data. So keep one
+drawer outside a list, as above, and keep which item it shows under `/view`.
+A drawer with a bound `open` in each item of a list would open on every item
+at once, and the message that holds one is refused.
 
 ## Moments
 
@@ -853,6 +870,68 @@ option) and refuses a runtime that is not installed there, unless it is the one
 already chosen, a model that the runtime does not list, a disabled picker, and
 a picker with no `onChange`. `valueOf` answers the choice, or null
 when the panel gave none.
+
+## The data form
+
+Catalogue 7 also has a second form, for the panels that an extension's worker
+will own: a surface in A2UI 1.0, which every BuildDog client draws with its
+own controls and in which no extension code runs in the window. The worker's
+side of it is not built yet; this section is the catalogue's part of it, so
+that what a worker writes and what a client draws come from one table.
+
+The catalogue's A2UI document ships in the package as
+`@builddog/extension-sdk/components.catalog.json`, and its id is
+`builddog/catalog/7`. The id carries the version, because A2UI matches a
+catalogue by its id alone. A client that is asked to draw a surface written
+for another id says so in a sentence and draws nothing.
+
+A surface is a flat list of components by id, with one whose id is `root`, and
+a data model. The rules that differ from the JSX form:
+
+- A component that holds text takes it as `text`. A component that holds
+  other components takes their ids as `children`, in order.
+- A Lane's and a BoardCard's `id` names your lane or card, and A2UI keeps
+  `id` for the component itself, so in a surface they are `laneId` and
+  `cardId`. Like any prop, they may be bound to the item of a template.
+- A callback prop (`onPress`, `onChange`, `onClose`) is an action: an event
+  for the worker, `{"event": {"name": "task.open", "context": {"id": {"@path":
+  "id"}}}}`, whose context is resolved against the data when it is pressed; or
+  a call of one of the catalogue's functions on the client.
+- Any prop may be bound to the data model, `{"@path": "/tasks/0/title"}`, or
+  computed by a function, `{"@call": "formatNumber", "args": {...}}`.
+- A value control whose value prop is bound (an Input's `value`, a Switch's
+  `checked`) writes what the person types into the viewer's own copy of the
+  data at once. Nothing is sent: the worker reads the value with the next
+  event whose context names it.
+- A list drawn from data is a template, `{"componentId": "row", "path":
+  "/tasks", "key": "id"}`, with paths inside it relative to each item. `key`
+  is required: it is a path, relative to the item, whose value identifies the
+  item. A row keeps what the person typed into it, and its own controls, when
+  the list is reordered or an item is added before it.
+- `set(path, value)`, `toggle(path)` and `clear(path)` are functions that
+  change the viewer's own data and send nothing. Use them for what belongs to
+  one viewer, under `/view`: which drawer is open, which tab is shown.
+- `@checks` on a Button, IconButton or MenuItem disables it while a check
+  fails, and the first failing check's message is its tooltip. On an Input,
+  Textarea or DateTimeInput a failing check marks it as invalid. The checks
+  are `required`, `regex`, `length`, `numeric` and `email`, combined with
+  `and`, `or` and `not`. `and` and `or` take at most 64 values. A `regex`
+  pattern is written out and is at most 256 characters. It may hold literals,
+  escapes, character classes such as `[A-Z]`, anchors, and quantifiers on one
+  of these, with at most two long quantifiers. It has no groups and no `|`:
+  write `[A-Z]{2}-\d{4}`, not `(AB|CD)-\d{4}`. It is tested against at most
+  2,000 characters.
+- `formatString`, `formatNumber`, `formatCurrency`, `formatDate` and
+  `pluralize` compute text in the viewer's language, and `openUrl` opens a
+  link, only from a press. `formatString` puts in text, numbers and booleans,
+  never a whole object or list, and a `formatDate` pattern is at most 64
+  characters.
+- `set`, `toggle`, `clear` and `openUrl` change something, so they may be
+  called only inside an action. A surface that calls one in a prop, a text, a
+  `visible` or a check is refused.
+
+A message that the catalogue refuses (an unknown prop, a value of the wrong
+kind) is refused whole, with a sentence, and the surface stays as it was.
 
 ## Limits
 

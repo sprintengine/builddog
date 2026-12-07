@@ -205,6 +205,43 @@
   does not reach them.
 - The components sample has a fifth panel, a planner, that uses all of them.
 
+### The catalogue's data form (catalogue 7)
+
+`ui.catalog` is now 7.
+
+- Every component takes `visible`. A component with `visible={false}` is
+  checked like any other, and then neither it nor what it holds is drawn.
+- The catalogue is published as an A2UI 1.0 catalogue document,
+  `@builddog/extension-sdk/components.catalog.json`, with the id
+  `builddog/catalog/7`. It is written from the same table that checks a tree.
+  In it, a component's text is `text`, its children are ids or one template,
+  its callbacks are A2UI actions, and any prop may be bound to the data model.
+  A Lane's and a BoardCard's `id` is `laneId` and `cardId` there, because
+  A2UI keeps `id` for the component itself.
+- The data form adds three functions that run only on the client and send
+  nothing, `set(path, value)`, `toggle(path)` and `clear(path)`, and a
+  required `key` on every template: a path, relative to the item, whose
+  value identifies the item. A function that changes something (`set`,
+  `toggle`, `clear`, `openUrl`) may be called only inside an action. `and`
+  and `or` take at most 64 values, a `formatDate` pattern is at most 64
+  characters, and a `regex` pattern is written out and kept to a subset that
+  cannot run away: literals, escapes, character classes, anchors and
+  quantifiers on one of these, with no groups and no `|`.
+- The types gain `CommonProps` and the shapes of the data form
+  (`SurfaceComponent`, `SurfaceTemplate`, `SurfaceAction` and the rest). The
+  worker's side of the data form is not built yet.
+- A Dialog's and a Drawer's `open` is the viewer's own data in the data
+  form: it is required, bound to a path under `/view`, and their `onClose` is
+  optional there. A Menu takes `open` and `onOpenChange`; in the data form its
+  `open` is bound under `/view` too.
+- The data form adds `openChat(id)` and `openFile(path, line?, column?)`,
+  which bring a chat or a file of the surface's workspace to the front, and
+  which only a press can run, as `openUrl`.
+- The types gain the envelope between a worker and a viewer, `SurfaceDown`,
+  `SurfaceUp` and `SurfaceMessage`. It carries the revision of the shared
+  model and the viewer's action numbers beside the A2UI messages, and a
+  viewer applies one envelope's messages all together or not at all.
+
 ### Opening your own panel with an argument
 
 - The worker's `studio.openPanel({ panel?, workspaceId?, args? })` shows one

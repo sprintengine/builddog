@@ -7,25 +7,26 @@
 // flight and the drop line here, and sends one `onMove` on the drop. A
 // keyboard move (Alt and an arrow key) sends one `onMove` for each press,
 // worked out against the lanes as drawn then; a key that auto-repeats sends
-// nothing. So a move never floods the frame's message budget, and nothing is
-// left unsent to lose.
+// nothing. A card's context menu offers "Move to" each other lane that takes
+// cards, and sends one `onMove` too. So a move never floods the panel, and
+// nothing is left unsent to lose.
 //
-// The moves sent and not yet handled are one ordered list, and the board draws
-// the panel's newest tree with that list replayed on it, in order. A move is
-// let go by its number, never by where the card is drawn: each move goes out
-// counted (the edit protocol's `edit`), and each render says the newest one
-// that the panel had handled (`$edit` on the Board), so every move up to that
-// number is let go. A tree with no count (a runtime that does not count
-// moves) lets go of every move sent before it arrived. A move is let go after
-// a moment in any case, for a panel that never renders again. When moves are
-// let go and the panel has a card somewhere other than where the person put
-// it, the board says where the card is.
+// A surface's reader draws a move at once, as a pending edit, so its tree
+// already shows the card where the person put it. A code panel draws it only
+// once its module has run, so the board draws the moves sent and not yet
+// handled, in order, over the panel's newest tree. A move is let go by its
+// number, never by where the card is drawn: each move goes out counted (the
+// edit protocol's `edit`), and each render says the newest one that the panel
+// had handled (`$edit` on the Board), so every move up to that number is let
+// go. A tree with no count lets go of every move sent before it arrived. No
+// timer lets a move go: the panel answers every move it is sent. When moves
+// are let go and the panel has a card somewhere other than where the person
+// put it, the board says where the card is.
 
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -60,9 +61,6 @@ import {
 type Props = { node: ComponentNode; path: string }
 
 const t = copy.extensions.components.componentsBoard
-
-/** How long a sent move is drawn at most, for a panel that never renders again. */
-export const BOARD_MOVE_HOLD_MS = 1500
 
 /** A move as `onMove` hears it: `index` is the card's place in its new lane, the card left out. */
 export type BoardMoveArgs = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
@@ -142,6 +140,10 @@ type BoardContextValue = {
   drop(lane: string): void
   endDrag(): void
   keyMove(card: string, event: KeyboardEvent<HTMLLIElement>): void
+  /** The lanes that a card may be moved to from its context menu: every other lane that takes cards. */
+  moveTargets(card: string): { id: string; title: string }[]
+  /** Moves a card to the end of a lane, as its context menu's "Move to" does. */
+  moveTo(card: string, lane: string): void
 }
 
 const BoardContext = createContext<BoardContextValue | null>(null)
@@ -164,7 +166,6 @@ export function BoardView({ node, path }: Props): JSX.Element {
   // The card that a keyboard move just moved, focused again once, on the render that moves it.
   const focusCard = useRef<string | null>(null)
   const seq = useRef(0)
-  const holdTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
   const onMove = callbackOf(node.props.onMove)
   const run = view.run
 
@@ -200,17 +201,6 @@ export function BoardView({ node, path }: Props): JSX.Element {
     }
     shown.current = lanes
   }, [outstanding, sent, lanes, sayWhereMoved])
-  useEffect(() => {
-    const timers = holdTimers.current
-    return () => {
-      for (const timer of timers) clearTimeout(timer)
-      timers.clear()
-    }
-  }, [])
-  // The newest tree and moves, for a hold that runs out after a later render.
-  const latest = useRef({ treeLanes, outstanding })
-  latest.current = { treeLanes, outstanding }
-
   // Focus follows a card that the keyboard moved. Moving its element in the
   // lane, or drawing it afresh in another lane, drops its focus, so the render
   // that moves it gives the focus back. Only that render: focus that the person
@@ -245,20 +235,9 @@ export function BoardView({ node, path }: Props): JSX.Element {
       const number = ++seq.current
       setSent([...outstanding, { ...args, seq: number, run, tree: node }])
       view.send(onMove, [args], number)
-      // A safety net for a panel that never renders again: this move, and every one before it, is let go.
-      const timer = setTimeout(() => {
-        holdTimers.current.delete(timer)
-        const { outstanding: still, treeLanes: tree } = latest.current
-        if (!still.some((each) => each.seq === number)) return
-        const released = still.filter((each) => each.seq <= number)
-        const rest = still.filter((each) => each.seq > number)
-        setSent(rest)
-        sayWhereMoved(released, still.reduce(applyBoardMove, tree), rest.reduce(applyBoardMove, tree))
-      }, BOARD_MOVE_HOLD_MS)
-      holdTimers.current.add(timer)
       return true
     },
-    [lanes, outstanding, node, run, onMove, view, sayWhereMoved],
+    [lanes, outstanding, node, run, onMove, view],
   )
 
   const value = useMemo<BoardContextValue>(
@@ -316,6 +295,24 @@ export function BoardView({ node, path }: Props): JSX.Element {
         }
         if (!move || !send(move)) return
         // The moved card's element is moved or drawn afresh, which drops its focus: give it back once.
+        focusCard.current = card
+        say(applyBoardMove(lanes, move), card, t.moved)
+      },
+      moveTargets: (card) => {
+        const at = locate(lanes, card)
+        if (!at || !onMove) return []
+        return lanes
+          .filter((lane) => lane !== at.lane && accepts(lane))
+          .map((lane) => ({ id: laneId(lane), title: String(lane.props.title ?? '') }))
+      },
+      moveTo: (card, lane) => {
+        if (view.inert) return
+        const at = locate(lanes, card)
+        const target = lanes.find((each) => laneId(each) === lane)
+        if (!at || !target || !accepts(target)) return
+        const move = { cardId: card, fromLaneId: laneId(at.lane), toLaneId: lane, index: cardsOf(target).length }
+        if (!send(move)) return
+        // The menu gives focus back to the card as it closes; the card is drawn afresh in its new lane.
         focusCard.current = card
         say(applyBoardMove(lanes, move), card, t.moved)
       },
@@ -435,7 +432,15 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
   const callback = callbackOf(node.props.onPress)
   const draggable = node.props.draggable === true && board.movable && !view.inert
   // The card's context menu is reached through the card, never a mark inside it.
-  const context = useContextMenu(node)
+  // It holds the panel's own items, then a move to each other lane that takes cards.
+  const moves = draggable
+    ? board.moveTargets(id).map((target) => ({
+        key: `move:${target.id}`,
+        label: t.moveTo(target.title),
+        choose: () => board.moveTo(id, target.id),
+      }))
+    : []
+  const context = useContextMenu(node, false, moves)
   const shown = withoutContextMenu(node)
   const footer = shown.length ? (
     <QuietTextContext.Provider value={true}>
@@ -466,9 +471,9 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
               },
             }
           : {})}
-        focusable={draggable || context.menu !== null}
-        {...(context.menu ? { keyShortcuts: CONTEXT_MENU_SHORTCUT } : {})}
-        {...(context.menu ? { onContextMenu: context.onContextMenu, onKeyDown: context.onKeyDown } : {})}
+        focusable={draggable || context.offered}
+        {...(context.offered ? { keyShortcuts: CONTEXT_MENU_SHORTCUT } : {})}
+        {...(context.offered ? { onContextMenu: context.onContextMenu, onKeyDown: context.onKeyDown } : {})}
         {...(draggable
           ? {
               draggable: true,
@@ -486,7 +491,7 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
             }
           : {})}
         flipKey={id}
-        data={{ 'data-board-card': id, ...(context.menu ? { 'data-context-menu': '' } : {}) }}
+        data={{ 'data-board-card': id, ...(context.offered ? { 'data-context-menu': '' } : {}) }}
       />
       {context.surface}
     </>

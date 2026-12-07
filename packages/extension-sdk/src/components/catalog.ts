@@ -10,6 +10,10 @@
 // drawn as a neutral placeholder. Only structure and the limits refuse a
 // render, and then the last good one stays on screen.
 //
+// Each prop's parser also carries the JSON Schema of what it accepts, so the
+// same table writes the catalogue's A2UI document (surface-catalog.ts) and the
+// document cannot disagree with the checker.
+//
 // Plain TypeScript with no dependencies: the guest runtime bundles parts of it.
 
 /** Caps on one render. Generous for a panel, small enough to check on every render. */
@@ -38,7 +42,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 6
+export const COMPONENT_CATALOG_VERSION = 7
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -113,9 +117,18 @@ export type ComponentCallback = { $callback: string }
 
 // ── Props, checked without a schema library ─────────────────────────────────
 
+/** A JSON Schema fragment, as the catalogue's A2UI document writes it. */
+export type JsonSchema = { readonly [keyword: string]: unknown }
 type Parsed = { ok: true; value: unknown } | { ok: false }
-type Parser = (value: unknown) => Parsed
-export type PropSpec = { required: boolean; parse: Parser }
+/** A prop's check, and the JSON Schema of the values it accepts. */
+export type Parser = ((value: unknown) => Parsed) & { readonly schema: JsonSchema }
+/**
+ * One prop: whether it is required, its check, and whether it is an action
+ * (a callback in a panel's tree, an A2UI `Action` in a surface).
+ */
+export type PropSpec = { required: boolean; parse: Parser; action?: true }
+
+const parser = (schema: JsonSchema, parse: (value: unknown) => Parsed): Parser => Object.assign(parse, { schema })
 
 const ok = (value: unknown): Parsed => ({ ok: true, value })
 const no: Parsed = { ok: false }
@@ -126,70 +139,116 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
-const str =
-  (options: { min?: number; max: number; pattern?: RegExp; check?: (value: string) => boolean }): Parser =>
-  (value) =>
-    typeof value === 'string' &&
-    value.length >= (options.min ?? 0) &&
-    value.length <= options.max &&
-    (!options.pattern || options.pattern.test(value)) &&
-    (!options.check || options.check(value))
-      ? ok(value)
-      : no
+const str = (options: {
+  min?: number
+  max: number
+  pattern?: RegExp
+  check?: (value: string) => boolean
+  /** What `check` asks, in words, since a schema cannot say it. */
+  checkSays?: string
+}): Parser => {
+  // A JSON Schema pattern has no flags, and it is read with Unicode semantics, so a pattern here has only `u`:
+  // with any other flag the document would not say what the checker does.
+  if (options.pattern && options.pattern.flags !== 'u')
+    throw new Error(`The pattern ${options.pattern.source} has flags that a schema cannot carry.`)
+  return parser(
+    {
+      type: 'string',
+      ...(options.min ? { minLength: options.min } : {}),
+      maxLength: options.max,
+      ...(options.pattern ? { pattern: options.pattern.source } : {}),
+      ...(options.checkSays ? { description: options.checkSays } : {}),
+    },
+    (value) =>
+      typeof value === 'string' &&
+      value.length >= (options.min ?? 0) &&
+      value.length <= options.max &&
+      (!options.pattern || options.pattern.test(value)) &&
+      (!options.check || options.check(value))
+        ? ok(value)
+        : no,
+  )
+}
 
-const num =
-  (options: { int?: boolean; min?: number; max?: number; positive?: boolean } = {}): Parser =>
-  (value) =>
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    (!options.int || Number.isInteger(value)) &&
-    (options.min === undefined || value >= options.min) &&
-    (options.max === undefined || value <= options.max) &&
-    (!options.positive || value > 0)
-      ? ok(value)
-      : no
+const num = (options: { int?: boolean; min?: number; max?: number; positive?: boolean } = {}): Parser =>
+  parser(
+    {
+      type: options.int ? 'integer' : 'number',
+      ...(options.min === undefined ? {} : { minimum: options.min }),
+      ...(options.max === undefined ? {} : { maximum: options.max }),
+      ...(options.positive ? { exclusiveMinimum: 0 } : {}),
+    },
+    (value) =>
+      typeof value === 'number' &&
+      Number.isFinite(value) &&
+      (!options.int || Number.isInteger(value)) &&
+      (options.min === undefined || value >= options.min) &&
+      (options.max === undefined || value <= options.max) &&
+      (!options.positive || value > 0)
+        ? ok(value)
+        : no,
+  )
 
-const bool: Parser = (value) => (typeof value === 'boolean' ? ok(value) : no)
-const nul: Parser = (value) => (value === null ? ok(null) : no)
+const bool: Parser = parser({ type: 'boolean' }, (value) => (typeof value === 'boolean' ? ok(value) : no))
+const nul: Parser = parser({ type: 'null' }, (value) => (value === null ? ok(null) : no))
 
-const oneOf =
-  (values: readonly (string | number)[]): Parser =>
-  (value) =>
-    (typeof value === 'string' || typeof value === 'number') && values.includes(value) ? ok(value) : no
+const oneOf = (values: readonly (string | number)[]): Parser =>
+  parser({ enum: [...values] }, (value) =>
+    (typeof value === 'string' || typeof value === 'number') && values.includes(value) ? ok(value) : no,
+  )
 
-const anyOf =
-  (...parsers: Parser[]): Parser =>
-  (value) => {
-    for (const parser of parsers) {
-      const parsed = parser(value)
+const anyOf = (...parsers: Parser[]): Parser =>
+  parser({ anyOf: parsers.map((each) => each.schema) }, (value) => {
+    for (const each of parsers) {
+      const parsed = each(value)
       if (parsed.ok) return parsed
     }
     return no
-  }
+  })
 
-const arr =
-  (item: Parser, options: { min?: number; max: number; uniqueBy?: string }): Parser =>
-  (value) => {
-    if (!Array.isArray(value) || value.length < (options.min ?? 0) || value.length > options.max) return no
-    const out: unknown[] = []
-    const seen = new Set<unknown>()
-    for (const each of value) {
-      const parsed = item(each)
-      if (!parsed.ok) return no
-      if (options.uniqueBy !== undefined) {
-        const key = (parsed.value as Record<string, unknown>)[options.uniqueBy]
-        if (seen.has(key)) return no
-        seen.add(key)
+const arr = (item: Parser, options: { min?: number; max: number; uniqueBy?: string }): Parser =>
+  parser(
+    {
+      type: 'array',
+      items: item.schema,
+      ...(options.min ? { minItems: options.min } : {}),
+      // Select's options have no cap of their own: the whole render's cap applies (tree.ts).
+      ...(options.max === Number.MAX_SAFE_INTEGER ? {} : { maxItems: options.max }),
+      ...(options.uniqueBy === undefined ? {} : { description: `Each item's \`${options.uniqueBy}\` is unique.` }),
+    },
+    (value) => {
+      if (!Array.isArray(value) || value.length < (options.min ?? 0) || value.length > options.max) return no
+      const out: unknown[] = []
+      const seen = new Set<unknown>()
+      for (const each of value) {
+        const parsed = item(each)
+        if (!parsed.ok) return no
+        if (options.uniqueBy !== undefined) {
+          const key = (parsed.value as Record<string, unknown>)[options.uniqueBy]
+          if (seen.has(key)) return no
+          seen.add(key)
+        }
+        out.push(parsed.value)
       }
-      out.push(parsed.value)
-    }
-    return ok(out)
+      return ok(out)
+    },
+  )
+
+function objectSchema(fields: Record<string, PropSpec>): JsonSchema {
+  const required = Object.entries(fields)
+    .filter(([, field]) => field.required)
+    .map(([name]) => name)
+  return {
+    type: 'object',
+    properties: Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.parse.schema])),
+    ...(required.length > 0 ? { required } : {}),
+    additionalProperties: false,
   }
+}
 
 /** A strict object: an unknown field, or a field its parser refuses, refuses it whole. */
-const obj =
-  (fields: Record<string, PropSpec>): Parser =>
-  (value) => {
+const obj = (fields: Record<string, PropSpec>): Parser =>
+  parser(objectSchema(fields), (value) => {
     if (!isPlainObject(value)) return no
     const out: Record<string, unknown> = {}
     for (const [name, item] of Object.entries(value)) {
@@ -202,23 +261,25 @@ const obj =
     }
     for (const [name, field] of Object.entries(fields)) if (field.required && !Object.hasOwn(out, name)) return no
     return ok(out)
-  }
+  })
 
-const record =
-  (key: Parser, item: Parser, max: number): Parser =>
-  (value) => {
-    if (!isPlainObject(value)) return no
-    const entries = Object.entries(value)
-    if (entries.length > max) return no
-    const out: Record<string, unknown> = {}
-    for (const [name, each] of entries) {
-      if (!key(name).ok) return no
-      const parsed = item(each)
-      if (!parsed.ok) return no
-      out[name] = parsed.value
-    }
-    return ok(out)
-  }
+const record = (key: Parser, item: Parser, max: number): Parser =>
+  parser(
+    { type: 'object', propertyNames: key.schema, additionalProperties: item.schema, maxProperties: max },
+    (value) => {
+      if (!isPlainObject(value)) return no
+      const entries = Object.entries(value)
+      if (entries.length > max) return no
+      const out: Record<string, unknown> = {}
+      for (const [name, each] of entries) {
+        if (!key(name).ok) return no
+        const parsed = item(each)
+        if (!parsed.ok) return no
+        out[name] = parsed.value
+      }
+      return ok(out)
+    },
+  )
 
 const opt = (parse: Parser): PropSpec => ({ required: false, parse })
 const req = (parse: Parser): PropSpec => ({ required: true, parse })
@@ -228,11 +289,10 @@ const label = str({ max: L.maxLabelLength })
 const requiredLabel = str({ min: 1, max: L.maxLabelLength })
 const text = str({ max: L.maxTextLength })
 const icon = str({ max: 64, pattern: /^[a-z0-9-]{1,64}$/u })
-const callback = opt(
-  obj({
-    $callback: req(str({ min: 1, max: L.maxCallbackIdLength, pattern: COMPONENT_CALLBACK_ID })),
-  }),
-)
+const callback: PropSpec = {
+  ...opt(obj({ $callback: req(str({ min: 1, max: L.maxCallbackIdLength, pattern: COMPONENT_CALLBACK_ID })) })),
+  action: true,
+}
 const flag = opt(bool)
 const gap = opt(oneOf(['none', 'xs', 'sm', 'md', 'lg']))
 const align = opt(oneOf(['start', 'center', 'end', 'stretch']))
@@ -284,36 +344,53 @@ const treeItemFields: Record<string, PropSpec> = {
   icon: opt(icon),
   disabled: flag,
   hasChildren: flag,
-  children: opt((value) => (Array.isArray(value) ? ok(value) : no)),
+  children: opt(
+    parser({ type: 'array', items: { $ref: '#/$defs/TreeItem' } }, (value) => (Array.isArray(value) ? ok(value) : no)),
+  ),
+}
+
+/**
+ * Schemas that the catalogue's props name by reference, for the A2UI
+ * document's `$defs`: a Tree's item holds items of its own.
+ */
+export const COMPONENT_SCHEMA_DEFS: Readonly<Record<string, JsonSchema>> = {
+  TreeItem: objectSchema(treeItemFields),
 }
 
 /** A Tree's items, iteratively: no stack for a deep list; over its caps or keys repeated, refused. */
-const treeItems: Parser = (raw) => {
-  if (!Array.isArray(raw)) return no
-  const root: TreeItemData[] = []
-  const keys = new Set<string>()
-  const pending: { raw: unknown[]; out: TreeItemData[]; depth: number }[] = [{ raw, out: root, depth: 1 }]
-  let count = 0
-  const parseItem = obj(treeItemFields)
-  for (let level = pending.pop(); level; level = pending.pop()) {
-    if (level.depth > L.maxTreeItemDepth) return no
-    for (const entry of level.raw) {
-      if (++count > L.maxTreeItems) return no
-      const parsed = parseItem(entry)
-      if (!parsed.ok) return no
-      const { children, ...fields } = parsed.value as TreeItemData & { children?: unknown[] }
-      if (keys.has(fields.key)) return no
-      keys.add(fields.key)
-      const item: TreeItemData = fields
-      level.out.push(item)
-      if (children) {
-        item.children = []
-        pending.push({ raw: children, out: item.children, depth: level.depth + 1 })
+const treeItems: Parser = parser(
+  {
+    type: 'array',
+    items: { $ref: '#/$defs/TreeItem' },
+    description: `At most ${L.maxTreeItems} items across every level, ${L.maxTreeItemDepth} levels deep, and each key once.`,
+  },
+  (raw) => {
+    if (!Array.isArray(raw)) return no
+    const root: TreeItemData[] = []
+    const keys = new Set<string>()
+    const pending: { raw: unknown[]; out: TreeItemData[]; depth: number }[] = [{ raw, out: root, depth: 1 }]
+    let count = 0
+    const parseItem = obj(treeItemFields)
+    for (let level = pending.pop(); level; level = pending.pop()) {
+      if (level.depth > L.maxTreeItemDepth) return no
+      for (const entry of level.raw) {
+        if (++count > L.maxTreeItems) return no
+        const parsed = parseItem(entry)
+        if (!parsed.ok) return no
+        const { children, ...fields } = parsed.value as TreeItemData & { children?: unknown[] }
+        if (keys.has(fields.key)) return no
+        keys.add(fields.key)
+        const item: TreeItemData = fields
+        level.out.push(item)
+        if (children) {
+          item.children = []
+          pending.push({ raw: children, out: item.children, depth: level.depth + 1 })
+        }
       }
     }
-  }
-  return ok(root)
-}
+    return ok(root)
+  },
+)
 
 // Box lengths: pixels 0–4096 or a whole percent. Nothing else reaches the window's CSS.
 const boxLength = opt(anyOf(num({ min: 0, max: 4096 }), str({ max: 4, pattern: /^(100|[1-9]?[0-9])%$/u })))
@@ -434,7 +511,8 @@ export const COMPONENT_CATALOG = {
   Link: entry(
     {
       // The window opens it in the system browser, never in Studio: no `javascript:` or `file:`.
-      href: opt(str({ max: 2048, pattern: /^(https?:\/\/|mailto:)/iu })),
+      // Spelled out in either case, since the catalogue's document carries a pattern without flags.
+      href: opt(str({ max: 2048, pattern: /^(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)/u })),
       onPress: callback,
     },
     'text',
@@ -622,7 +700,14 @@ export const COMPONENT_CATALOG = {
   ),
   Image: entry(
     {
-      src: req(str({ min: 1, max: 512, check: isComponentImagePath })),
+      src: req(
+        str({
+          min: 1,
+          max: 512,
+          check: isComponentImagePath,
+          checkSays: 'A PNG, JPEG or WebP file inside the extension, by a relative path: never a URL.',
+        }),
+      ),
       alt: req(label),
       size: opt(oneOf(['xs', 'sm', 'md', 'lg', 'full'])),
       fit: opt(oneOf(['contain', 'cover'])),
@@ -749,7 +834,10 @@ export const COMPONENT_CATALOG = {
   ),
   // A menu of actions. It opens from its one Button or IconButton, or, with
   // none, it is the context menu of the BoardCard or ListItem that holds it.
-  Menu: entry({ label: req(requiredLabel) }, 'menu', 6),
+  // `open` may be the panel's: the window opens and closes the menu at once
+  // and reports each change through `onOpenChange`, numbered. A context menu
+  // opens at the pointer, so it keeps its open state in the window.
+  Menu: entry({ label: req(requiredLabel), open: flag, onOpenChange: callback, ...editAck }, 'menu', 6),
   MenuItem: entry(
     {
       label: req(requiredLabel),
@@ -768,7 +856,7 @@ export const COMPONENT_CATALOG = {
     {
       title: req(requiredLabel),
       open: flag,
-      onClose: req(callback.parse),
+      onClose: { ...callback, required: true },
       confirmLabel: opt(label),
       confirmTone: opt(oneOf(['accent', 'danger'])),
       onConfirm: callback,
@@ -781,7 +869,11 @@ export const COMPONENT_CATALOG = {
   // A drawer over the panel, drawn with the app's drawer. Its three ways out
   // (Escape, the scrim, the close button) are always there, so `onClose` is
   // required: one the person could not close would be a trap in the panel.
-  Drawer: entry({ title: req(requiredLabel), open: flag, onClose: req(callback.parse), ...editAck }, 'any', 6),
+  Drawer: entry(
+    { title: req(requiredLabel), open: flag, onClose: { ...callback, required: true }, ...editAck },
+    'any',
+    6,
+  ),
   // A moment, typed as a day and a time of day in the zone of the person's
   // machine, with the controls of the app's own schedule editor. The value is
   // the instant, or null for none.
@@ -805,15 +897,25 @@ export const COMPONENT_CATALOG = {
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
 
+/**
+ * Props that every component takes beside its own. A component with
+ * `visible: false` is checked like any other and then left out of what is
+ * drawn, with everything it holds.
+ */
+export const COMPONENT_COMMON_PROPS: Readonly<Record<string, PropSpec>> = { visible: flag }
+
 export const COMPONENT_NAMES = Object.keys(COMPONENT_CATALOG) as ComponentName[]
 
 export function isComponentName(name: unknown): name is ComponentName {
   return typeof name === 'string' && Object.hasOwn(COMPONENT_CATALOG, name)
 }
 
-/** Each component's prop names, for `ui.has(component, prop)`. */
+/** Each component's prop names, the common ones included, for `ui.has(component, prop)`. */
 export function componentPropNames(name: ComponentName): string[] {
-  return Object.keys(COMPONENT_CATALOG[name].props).filter((prop) => prop !== COMPONENT_EDIT_PROP)
+  return [
+    ...Object.keys(COMPONENT_CATALOG[name].props).filter((prop) => prop !== COMPONENT_EDIT_PROP),
+    ...Object.keys(COMPONENT_COMMON_PROPS),
+  ]
 }
 
 export const COMPONENT_INLINE: ReadonlySet<string> = new Set<ComponentName>([
@@ -920,6 +1022,8 @@ export function componentEditCallback(type: string): string | null {
   if (type === 'AgentPicker') return 'onChange'
   // A Dialog's `open` is its value and its close is the change, with no argument.
   if (type === 'Dialog' || type === 'Drawer') return 'onClose'
+  // A Menu's `open`, when the panel holds it, changes through `onOpenChange`.
+  if (type === 'Menu') return 'onOpenChange'
   return componentValueControl(type)?.change ?? null
 }
 
@@ -931,8 +1035,9 @@ export const COMPONENT_GESTURE_CONTROLS: ReadonlySet<string> = new Set<Component
   'Link',
 ])
 
-/** Parse one prop by its component's spec; `required` is the spec's own word. */
+/** Parse one prop by its component's spec, or a common prop's; `required` is the spec's own word. */
 export function componentPropSpec(type: ComponentName, prop: string): PropSpec | undefined {
   const props: Record<string, PropSpec> = COMPONENT_CATALOG[type].props
-  return Object.hasOwn(props, prop) ? props[prop] : undefined
+  if (Object.hasOwn(props, prop)) return props[prop]
+  return Object.hasOwn(COMPONENT_COMMON_PROPS, prop) ? COMPONENT_COMMON_PROPS[prop] : undefined
 }

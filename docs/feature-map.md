@@ -475,6 +475,24 @@ persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind t
 `src/renderer/src/components/extensions/components/componentsDateTime.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`.
 
+**Extension surfaces** (a panel as data: an A2UI 1.0 surface that the extension's worker owns, which every client
+draws with its own controls; being built): the design contract
+`docs/design/extension-surfaces.md`, which says what is built and what is not. The catalogue's data form in
+`packages/extension-sdk/src/components/surface-catalog.ts` (the catalogue id, the client functions, and the A2UI
+document it writes into `packages/extension-sdk/components.catalog.json`), the shapes in
+`packages/extension-sdk/src/components/types.ts`, and `visible` in the tree check `tree.ts`. The reader that every
+client runs, `packages/surface-reader/src/` (`reader.ts`, the one module that imports the A2UI package, @a2ui/web_core; the message
+checks and limits in `messages.ts`; the catalogue's functions in `functions.ts`; the basic catalogue mapped onto ours
+in `basic-catalog.ts`). The envelope between a worker and a viewer, with the revision and the action numbers, in
+`packages/extension-sdk/src/surfaces/envelope.ts`; the reader's numbered edits and the local behaviour of the
+interactive components (a board's move drawn ahead, overlays opened and closed in the viewer's own data) in
+`reader.ts`. A fake worker that drives a reader with no server: `packages/surface-reader/test/fakeWorker.ts`.
+Tests: `packages/extension-sdk/test/surface-catalog.test.ts`,
+`packages/surface-reader/test/reader.test.ts`, `packages/surface-reader/test/edits.test.ts`,
+`packages/surface-reader/test/local-behaviour.test.ts`, `packages/surface-reader/test/basic-catalog.test.ts` (the
+specification's examples in `packages/surface-reader/test/fixtures/basic-1.0/`),
+`src/renderer/src/components/extensions/components/surfaceReaderView.test.tsx`.
+
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in
 `packages/extension-sdk/src/custom-editors.ts`; the frame's `studio.document` in
