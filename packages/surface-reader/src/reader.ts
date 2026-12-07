@@ -437,14 +437,22 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           }
           if (items !== undefined && !Array.isArray(items)) warnings.add(`${what}: ${list.path} is not a list`)
           const seen = new Set<string>()
+          let unkeyed = false
           ;(Array.isArray(items) ? items : []).forEach((_, index) => {
             // Every item is charged, a skipped one too, so many references to one long list are refused.
             charge(1)
             const itemScope = { path: `${base === '/' ? '' : base}/${index}`, index }
             // `@index` keys by position: only A2UI translated from the basic catalogue, which names no key, uses it.
-            const itemKey = list.key === POSITION_KEY ? index : resolve(context(itemScope), { '@path': list.key }, what)
+            // Any other key is a path in the item, read straight from the data: it is the cheapest read there is.
+            let itemKey: unknown = index
+            if (list.key !== POSITION_KEY)
+              try {
+                itemKey = current.dataModel.get(list.key.startsWith('/') ? list.key : `${itemScope.path}/${list.key}`)
+              } catch {
+                itemKey = undefined
+              }
             if (typeof itemKey !== 'string' && typeof itemKey !== 'number') {
-              warnings.add(`${what}: an item of ${list.path} has no ${list.key}, so it is left out`)
+              unkeyed = true
               return
             }
             const keyText = String(itemKey)
@@ -465,6 +473,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
             )
             if (built) children.push(built)
           })
+          if (unkeyed) warnings.add(`${what}: an item of ${list.path} has no ${list.key}, so it is left out`)
         }
       }
       return { type, key, props, children }

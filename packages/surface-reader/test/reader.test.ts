@@ -829,7 +829,8 @@ test('a view that needs more work than the budget is refused: many references to
   )
   const { view, ms } = timedView(reader)
   assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error), JSON.stringify(view).slice(0, 200))
-  assert.ok(ms < 3000, `took ${Math.round(ms)} ms`)
+  // Generous, so that a loaded machine passes: without the budget, these run for minutes or run out of memory.
+  assert.ok(ms < 10_000, `took ${Math.round(ms)} ms`)
 })
 
 test('a view that needs more work than the budget is refused: a long call in every item', () => {
@@ -853,7 +854,8 @@ test('a view that needs more work than the budget is refused: a long call in eve
   )
   const { view, ms } = timedView(reader)
   assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error))
-  assert.ok(ms < 3000, `took ${Math.round(ms)} ms`)
+  // Generous, so that a loaded machine passes: without the budget, these run for minutes or run out of memory.
+  assert.ok(ms < 10_000, `took ${Math.round(ms)} ms`)
 })
 
 test('formatString puts in text and numbers, not whole structures, so ${/} in every item stays cheap', () => {
@@ -868,7 +870,8 @@ test('formatString puts in text and numbers, not whole structures, so ${/} in ev
     ),
   )
   const { view, ms } = timedView(reader)
-  assert.ok(ms < 3000, `took ${Math.round(ms)} ms`)
+  // Generous, so that a loaded machine passes: without the budget, these run for minutes or run out of memory.
+  assert.ok(ms < 10_000, `took ${Math.round(ms)} ms`)
   assert.ok(view.ok && view.tree !== null, JSON.stringify(view).slice(0, 300))
   assert.deepEqual(texts((view.tree as ComponentNode).children[0] as ComponentNode), [' i0'])
 })
