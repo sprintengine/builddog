@@ -41,7 +41,7 @@ const loadPanel = (entry: string): Promise<PanelModule> => load(entry) as Promis
 
 const { manifest } = validateExtensionFolder(SAMPLE)
 
-test('the sample is a folder BuildDog loads: four components panels, each with a default export', () => {
+test('the sample is a folder BuildDog loads: five components panels, each with a default export', () => {
   assert.equal(manifest.tier, 'ui')
   assert.deepEqual(manifest.permissions, [])
   const surfaces = checkSurfaces(SAMPLE, manifest)
@@ -52,6 +52,7 @@ test('the sample is a folder BuildDog loads: four components panels, each with a
       ['form', 'components', true, undefined],
       ['files', 'components', true, undefined],
       ['board', 'components', true, undefined],
+      ['planner', 'components', true, undefined],
     ],
   )
 })
@@ -185,6 +186,34 @@ test('board: two moves that arrive before a render leave the card in one lane', 
     ['review'],
   )
   assert.equal(view.find({ type: 'Board' })?.type, 'Board')
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.warnings, [])
+  await view.unmount()
+})
+
+test('planner: the menu opens the dialog, the dialog adds a task, a row opens its drawer and its context menu acts on it', async () => {
+  const view = await mountPanel(await loadPanel('src/planner.tsx'), { manifest, panelId: 'planner' })
+  assert.ok(view.find({ type: 'EmptyState', label: 'Nothing planned' }))
+  await view.choose({ role: 'button', label: 'Planner actions' }, 'New task')
+  assert.equal(view.valueOf({ role: 'dialog', label: 'New task' }), true)
+  await view.type({ label: 'Title' }, 'Fix the flaky upload test')
+  await view.pick({ label: 'Agent' }, { cli: 'codex' })
+  const startAt = new Date(2026, 11, 9, 9, 0).getTime()
+  await view.setDateTime({ label: 'Start at' }, startAt)
+  await view.confirm({ label: 'New task' })
+  assert.equal(view.valueOf({ role: 'dialog', label: 'New task' }), false)
+  assert.ok(view.find({ type: 'ListItem', label: 'Fix the flaky upload test' }))
+
+  await view.press({ label: 'Fix the flaky upload test' })
+  assert.equal(view.valueOf({ type: 'Drawer' }), true)
+  assert.ok(view.find({ type: 'AgentIcon' }))
+  await view.dismiss({ type: 'Drawer' })
+  assert.equal(view.valueOf({ type: 'Drawer' }), false)
+
+  await view.choose({ label: 'Fix the flaky upload test' }, 'Mark done')
+  await assert.rejects(view.choose({ label: 'Fix the flaky upload test' }, 'Mark done'), /is disabled/u)
+  await view.choose({ role: 'button', label: 'Planner actions' }, 'Clear done tasks')
+  assert.ok(view.find({ type: 'EmptyState', label: 'Nothing planned' }))
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
   await view.unmount()
