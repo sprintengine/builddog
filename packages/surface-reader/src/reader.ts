@@ -221,6 +221,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   let counter = 0
   /** The newest edit applied for each callback: the reader applies an edit at once, so it is the ack. */
   const edits = new Map<string, number>()
+  /** What went wrong with presses and edits since the last message (`note`). */
+  const noted = new Set<string>()
 
   const changed = () => {
     cached = null
@@ -441,15 +443,24 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     try {
       raw = node('root', { path: '/' }, JSON.stringify('root'), 'root', 1)
     } catch (error) {
-      if (error instanceof Refusal) return { ok: false, error: error.message }
-      throw error
+      // Nothing in a surface may throw into the window: a fault while drawing refuses the view.
+      return {
+        ok: false,
+        error: error instanceof Refusal ? error.message : `The surface cannot be drawn: ${faultText(error)}`,
+      }
     }
     ids = nextIds
     handlers = nextHandlers
     for (const id of [...edits.keys()]) if (!handlers.has(id)) edits.delete(id)
     const checked = parseComponentTree(raw ?? null)
     if (!checked.ok) return checked
-    return { ...checked, warnings: [...warnings, ...checked.warnings] }
+    return { ...checked, warnings: [...warnings, ...noted, ...checked.warnings] }
+  }
+
+  /** What went wrong with a press or an edit, shown with the view until the next message, and never thrown. */
+  function note(warning: string): void {
+    noted.add(warning)
+    if (noted.size > MAX_NOTED) noted.delete(noted.values().next().value as string)
   }
 
   function runAction(handler: Handler, args: readonly unknown[]): void {
@@ -463,21 +474,25 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       return
     }
     if (!isPlainObject(action.event)) return
-    const resolved = ctx.resolveAction(action, { userActivation }) as {
-      event: { name: string; context?: Record<string, unknown>; userMessage?: unknown }
+    const resolved = ctx.resolveAction(action, { userActivation }) as unknown
+    // An event that is invalid, or whose context failed, resolves to nothing; the A2UI reader has said why.
+    if (!isPlainObject(resolved) || !isPlainObject(resolved.event) || typeof resolved.event.name !== 'string') {
+      note(`The action of ${handler.type} ${handler.componentId} could not be resolved, so nothing was sent.`)
+      return
     }
-    const context = { ...resolved.event.context }
+    const event = resolved.event as { name: string; context?: Record<string, unknown>; userMessage?: unknown }
+    const context = { ...event.context }
     // What the control itself reports (a Board's move, a Table's sort) arrives in the context as `$event`.
     if (args.length > 0) context.$event = args.length === 1 ? args[0] : [...args]
     options.onAction({
       version: '1.0',
       action: {
-        name: resolved.event.name,
+        name: event.name,
         surfaceId: surface.id,
         sourceComponentId: handler.componentId,
         timestamp: new Date((options.now ?? Date.now)()).toISOString(),
         context,
-        ...(typeof resolved.event.userMessage === 'string' ? { userMessage: resolved.event.userMessage } : {}),
+        ...(typeof event.userMessage === 'string' ? { userMessage: event.userMessage } : {}),
       },
     })
   }
@@ -487,6 +502,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       const list = Array.isArray(messages) ? messages : [messages]
       let applied = 0
       for (const message of list) {
+        noted.clear()
         let result: SurfaceApplied
         try {
           result = applyOne(message)
@@ -516,16 +532,25 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         for (const [prop, path] of Object.entries(handler.writes)) {
           // An AgentPicker's choice is three values; any other control's edit is its one value.
           const next = handler.type === 'AgentPicker' ? (isPlainObject(value) ? value[prop] : undefined) : value
-          const target = ctx.resolvePath(path)
-          if (next === undefined) surface.dataModel.delete(target)
-          else surface.dataModel.set(target, next, true)
+          try {
+            const target = ctx.resolvePath(path)
+            if (next === undefined) surface.dataModel.delete(target)
+            else surface.dataModel.set(target, next, true)
+          } catch (error) {
+            note(
+              `The edit of ${handler.type} ${handler.componentId} could not be written to ${path}: ${faultText(error)}`,
+            )
+          }
         }
       }
+      // The edit is answered even when it could not be written, so the window does not wait on it.
       if (extra?.edit !== undefined) edits.set(id, Math.max(edits.get(id) ?? 0, extra.edit))
       acting = true
       activated = extra?.gesture === true && isGesturePress(handler)
       try {
         runAction(handler, args)
+      } catch (error) {
+        note(`The action of ${handler.type} ${handler.componentId} failed: ${faultText(error)}`)
       } finally {
         acting = false
         activated = false
@@ -551,6 +576,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 }
 
 class Refusal extends Error {}
+
+/** How many warnings from presses and edits are kept. */
+const MAX_NOTED = 20
 
 /** What went wrong, as text, for any thrown value: one that is not an Error is not asked to describe itself. */
 function faultText(error: unknown): string {

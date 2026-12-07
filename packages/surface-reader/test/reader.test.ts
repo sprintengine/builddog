@@ -756,3 +756,22 @@ test('a path through __proto__, constructor or prototype is refused when the mes
   assert.doesNotThrow(() => reader.view())
   assert.deepEqual(texts(tree(reader)), ['Kept'])
 })
+
+test('an edit that cannot be written, or an action that resolves to nothing, warns and never throws', () => {
+  const { reader, sent } = open(
+    create({ n: 5 }),
+    components(
+      { id: 'root', component: 'Stack', children: ['deep', 'go'] },
+      { id: 'deep', component: 'Input', label: 'Deep', value: { '@path': '/n/deep' } },
+      { id: 'go', component: 'Button', text: 'Go', onPress: { event: { name: 'go', userMessage: { '@path': '/n' } } } },
+    ),
+  )
+  assert.doesNotThrow(() => reader.dispatch(callback(find(tree(reader), 'Input'), 'onChange'), ['x'], { edit: 3 }))
+  assert.equal(find(tree(reader), 'Input')!.props.$edit, 3, 'the edit is answered all the same')
+  assert.doesNotThrow(() => reader.dispatch(callback(find(tree(reader), 'Button'), 'onPress'), []))
+  assert.deepEqual(sent, [])
+  const view = reader.view()
+  assert.ok(view.ok)
+  assert.match(view.warnings.join('\n'), /could not be written to \/n\/deep/u)
+  assert.match(view.warnings.join('\n'), /The action of Button go could not be resolved/u)
+})
