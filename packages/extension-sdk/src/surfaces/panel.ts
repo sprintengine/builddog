@@ -260,6 +260,13 @@ export type SurfacePanel<M extends JsonObject = JsonObject> = {
   ): ReadonlyArray<{ id: string; workspaceId: string | null; invoker: SurfaceInvoker }>
   /** Resolves once every change made so far has gone out and every action received has been handled. */
   settled(): Promise<void>
+  /**
+   * Drop the shared model of a workspace that nobody views, such as one that
+   * was removed. Its next viewer, or `model(workspaceId)`, starts from `load`
+   * again. Answers false, and keeps it, while a viewer views it or is
+   * subscribing. A model is never dropped by itself.
+   */
+  forget(workspaceId: string | null): boolean
 }
 
 // ── The panel ───────────────────────────────────────────────────────────────
@@ -311,6 +318,8 @@ type Room = {
   revision: number
   /** Whether the model was loaded, or the panel has no `load`. Until then it refuses a write. */
   loaded: boolean
+  /** Set by `forget`: the handle that an author kept no longer writes. */
+  forgotten: boolean
   loading: Promise<void> | null
   viewers: Map<string, Viewer>
   timer: ReturnType<typeof setTimeout> | null
@@ -366,7 +375,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   const rooms = new Map<string, Room>()
   const viewers = new Map<string, Viewer>()
   /** The viewers whose subscribe waits on the model's load. An unsubscribe meanwhile cancels it. */
-  const joining = new Map<string, { cancelled: boolean }>()
+  const joining = new Map<string, { cancelled: boolean; room: Room }>()
   const busy = new Set<Promise<unknown>>()
   const track = <T>(promise: Promise<T>): Promise<T> => {
     busy.add(promise)
@@ -387,6 +396,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       sent: {},
       revision: 0,
       loaded: !definition.load,
+      forgotten: false,
       loading: null,
       viewers: new Map(),
       timer: null,
@@ -450,6 +460,10 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     }) as SurfaceModel['read']
     // A write before the load would be lost to it, or would pass for the loaded model.
     const loaded = (what: string) => {
+      if (room.forgotten)
+        throw new Error(
+          `${what}: the model of panel "${panelId}" in this workspace was forgotten. Take model(workspaceId) again.`,
+        )
       if (!room.loaded)
         throw new Error(
           `${what}: the model of panel "${panelId}" has not loaded yet. Await model(workspaceId).ready() before writing it outside an action.`,
@@ -797,7 +811,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       if (viewers.has(info.id) || joining.has(info.id))
         throw new Error(`The viewer "${info.id}" already views panel "${panelId}".`)
       const room = roomFor(info.workspaceId)
-      const ticket = { cancelled: false }
+      const ticket = { cancelled: false, room }
       joining.set(info.id, ticket)
       try {
         await track(loadRoom(room))
@@ -902,6 +916,19 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         .map((viewer) => ({ id: viewer.info.id, workspaceId: viewer.room.workspaceId, invoker: viewer.info.invoker })),
     async settled() {
       for (let round = 0; round < 100 && busy.size > 0; round++) await Promise.allSettled([...busy])
+    },
+    forget(workspaceId) {
+      const key = keyOf(workspaceId)
+      const room = rooms.get(key)
+      if (!room) return true
+      if (room.viewers.size > 0 || [...joining.values()].some((ticket) => ticket.room === room)) return false
+      if (room.timer) clearTimeout(room.timer)
+      room.timer = null
+      room.release?.()
+      room.release = null
+      room.forgotten = true
+      rooms.delete(key)
+      return true
     },
   }
 }

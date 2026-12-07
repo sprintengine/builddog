@@ -297,7 +297,9 @@ export function activate(studio: MainHost) {
   `setLayout(layout)` sends a new layout to every viewer, `viewers()` lists
   who has it open, `view(viewerId)` and `views(workspaceId)` write one
   viewer's own data or that of every viewer of a workspace, and `settled()`
-  resolves once every change has gone out.
+  resolves once every change has gone out. `forget(workspaceId)` drops the
+  model of a workspace that nobody views, such as one that was removed, and
+  answers false while someone does. A model is never dropped by itself.
 - The definition's `load(workspaceId)` reads a workspace's model when its
   first viewer opens the panel, `view(opening)` makes a viewer's own data
   from what `openPanel` handed it, and `actions` handles each named action.

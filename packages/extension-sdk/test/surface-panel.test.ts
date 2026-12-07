@@ -641,6 +641,30 @@ test('a write checks the value that it writes, not the whole model around it', a
   )
 })
 
+test('forget drops the model of a workspace that nobody views, and only then', async () => {
+  let loads = 0
+  const panel = definePanel<Model>({
+    id: 'tasks',
+    layout,
+    load: () => ({ title: `Load ${(loads += 1)}`, tasks: [] }),
+  })
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  panel.model('ws-1').write('/title', 'Written')
+  assert.equal(panel.forget('ws-1'), false, 'a viewer still views it')
+  assert.equal(panel.model('ws-1').read('/title'), 'Written')
+  panel.server.unsubscribe('v1')
+  const kept = panel.model('ws-1')
+  assert.equal(panel.forget('ws-1'), true)
+  assert.throws(() => kept.write('/title', 'Lost'), /was forgotten\. Take model\(workspaceId\) again/u)
+  // The next viewer starts from the load again.
+  const two = viewer('v2')
+  await panel.server.subscribe(two.info)
+  assert.equal(loads, 2)
+  assert.equal(panel.model('ws-1').read('/title'), 'Load 2')
+  assert.equal(panel.forget('ws-never'), true)
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
