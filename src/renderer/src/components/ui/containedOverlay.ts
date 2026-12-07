@@ -6,17 +6,36 @@
 // there, so neither another of the panel's overlays nor the app's own surfaces
 // hear it too.
 
-/** Marks a contained overlay's outermost element, so its panel's overlays can be counted. */
+/**
+ * Marks a contained overlay's outermost element, so its panel's overlays can be
+ * counted. Its value is the overlay's kind, which decides how it is layered.
+ */
 export const CONTAINED_OVERLAY_ATTR = 'data-contained-overlay'
+
+/** The kinds of contained overlay, in the order they paint: a dialog (`--z-modal`) paints above a drawer (`--z-drawer`). */
+export type ContainedOverlayKind = 'drawer' | 'dialog'
+
+const LAYER: Record<ContainedOverlayKind, number> = { drawer: 0, dialog: 1 }
+
+const layerOf = (element: Element): number =>
+  LAYER[element.getAttribute(CONTAINED_OVERLAY_ATTR) as ContainedOverlayKind] ?? 0
 
 /** Marks the element that bounds a panel's contained overlays: its host. */
 export const OVERLAY_SCOPE_ATTR = 'data-overlay-scope'
 
-/** Whether `element` is the topmost contained overlay of its panel. */
+/**
+ * Whether `element` is the topmost contained overlay of its panel, by the
+ * order they paint, not the order in the document: any dialog is above any
+ * drawer, whichever comes first in the panel's tree, and among overlays of one
+ * kind the later one paints above.
+ */
 export function isTopmostContainedOverlay(element: Element): boolean {
   const scope = element.parentElement?.closest(`[${OVERLAY_SCOPE_ATTR}]`) ?? element.ownerDocument.body
-  const open = scope.querySelectorAll(`[${CONTAINED_OVERLAY_ATTR}]`)
-  return open[open.length - 1] === element
+  let topmost: Element | null = null
+  for (const open of Array.from(scope.querySelectorAll(`[${CONTAINED_OVERLAY_ATTR}]`))) {
+    if (topmost === null || layerOf(open) >= layerOf(topmost)) topmost = open
+  }
+  return topmost === element
 }
 
 /**

@@ -197,7 +197,7 @@ export function Modal({
   const scrim = (
     <div
       ref={scrimRef}
-      {...(contained ? { [CONTAINED_OVERLAY_ATTR]: '' } : {})}
+      {...(contained ? { [CONTAINED_OVERLAY_ATTR]: 'dialog' } : {})}
       // Scrim: `.overlay-scrim`, matching the Command Palette and every other
       // full-screen overlay so modals read as one system. That claim used to be
       // true of the scrim ONLY — the two shells inside it disagreed on width,

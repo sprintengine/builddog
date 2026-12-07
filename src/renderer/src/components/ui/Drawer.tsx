@@ -236,7 +236,7 @@ function DrawerRoot({
     <div
       ref={rootRef}
       // A closing drawer is on its way out and no longer the panel's topmost overlay.
-      {...(contained && lifecycle !== 'closing' ? { [CONTAINED_OVERLAY_ATTR]: '' } : {})}
+      {...(contained && lifecycle !== 'closing' ? { [CONTAINED_OVERLAY_ATTR]: 'drawer' } : {})}
       className={`${contained ? 'absolute' : 'fixed'} inset-0 z-[var(--z-drawer)]`}
     >
       <div

@@ -313,6 +313,26 @@ test('one Escape closes only the topmost overlay of the panel it was pressed in'
   other.unmount()
 })
 
+test('a dialog that comes before an open drawer in the tree still paints above it, so it hears Escape', async () => {
+  const { layer } = panelHost()
+  drawn = draw(
+    n('Stack', {}, [
+      dialog({ open: true, $edit: 0, confirmLabel: 'Delete', onConfirm: cb('confirm') }),
+      drawer({ open: true, $edit: 0, onClose: cb('drawer') }),
+    ]),
+    { overlayRoot: layer },
+  )
+  await frame()
+  const inDrawer = Array.from(layer.querySelectorAll('[role="dialog"]')).find((each) =>
+    each.textContent?.includes('Opened by the nightly run.'),
+  )!
+  // The drawer is under the dialog, so Escape pressed in it is not its own.
+  expect(escapeOn(inDrawer)).toBe(false)
+  const deleteButton = Array.from(layer.querySelectorAll('button')).find((each) => each.textContent === 'Delete')!
+  expect(escapeOn(deleteButton)).toBe(true)
+  expect(drawn.sent).toEqual([{ callback: 'close', args: [], edit: 1 }])
+})
+
 test('a contained drawer does not swallow Escape from the rest of the app', async () => {
   const { layer, elsewhere } = panelHost()
   drawn = draw(drawer({ open: true, $edit: 0 }), { overlayRoot: layer })
