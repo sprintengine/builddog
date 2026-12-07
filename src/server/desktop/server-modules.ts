@@ -75,7 +75,7 @@ export function createServerModules(deps: {
   registryReported?: (snapshot: ModuleRegistrySnapshot) => void
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
   extensionOpener?: ExtensionOpener
-  /** Each extension's budget of panel opens, shared by `openPanel` and the app's `extension.open`. */
+  /** Each extension's budget for its own `openPanel`. */
   panelOpenBudgets?: PanelOpenBudgets
 }): ServerModules {
   const { platform, core } = deps

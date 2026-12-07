@@ -177,7 +177,7 @@ export function loadMainModules(options: {
   onKernel?: (kernel: MainKernel) => void
   /** Shows one of an extension's panels in a window: see `MainKernelOptions.openExtensionPanel`. */
   openExtensionPanel?: MainKernelOptions['openExtensionPanel']
-  /** Each extension's budget of panel opens, shared with `extension.open`: see `MainKernelOptions.panelOpenBudgets`. */
+  /** Each extension's budget for its own panel opens: see `MainKernelOptions.panelOpenBudgets`. */
   panelOpenBudgets?: MainKernelOptions['panelOpenBudgets']
 }): LoadMainModulesResult {
   const { overrides = {}, provideServices, ineligible, launchErrors = [] } = options

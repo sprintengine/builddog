@@ -612,8 +612,8 @@ export type MainKernelOptions = {
    */
   openExtensionPanel?: (request: ExtensionPanelOpenOrder) => Promise<ExtensionPanelOpenAnswer>
   /**
-   * Each extension's budget of panel opens, when the host shares one with
-   * the app's `extension.open`. Absent, the kernel keeps its own.
+   * Each extension's budget for its own panel opens, when the host keeps it
+   * outside the kernel, so it outlives a reload. Absent, the kernel keeps its own.
    */
   panelOpenBudgets?: PanelOpenBudgets
 }
@@ -720,8 +720,8 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   const floodStateByModule = new Map<string, ModuleNotificationFloodState>()
   let started = false
   let workers: KernelWorkerPort | null = null
-  // Each module's budget of panel opens (PANEL_OPEN_RATE_LIMIT), kept across its reloads, and shared
-  // with the app's `extension.open` when the host wires one budget for both.
+  // Each module's budget for its own panel opens (PANEL_OPEN_RATE_LIMIT), kept across its reloads.
+  // The app's `extension.open` keeps budgets of its own, so no agent can use this one up.
   const panelOpenBudgets = options.panelOpenBudgets ?? createPanelOpenBudgets(now)
 
   function registerMethods(moduleId: string, batch: ModuleMethodRegistrations): void {

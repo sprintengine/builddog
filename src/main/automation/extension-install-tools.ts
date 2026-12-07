@@ -44,8 +44,19 @@ export type ExtensionInstallToolsDeps = {
   backend: () => Pick<ExtensionDevBackend, 'lifecycle'> | null
   /** A window of this machine shows what `extension.open` names; absent, there is none. */
   openInWindow?: ExtensionOpener
-  /** Each extension's budget of panel opens, shared with its own `openPanel`. Absent, the tools keep their own. */
+  /**
+   * The budgets of `extension.open`'s panel opens, one for each calling
+   * connection and extension, apart from the extension's own `openPanel`, so
+   * that no agent can use up an extension's opens. Absent, the tools keep their own.
+   */
   panelOpenBudgets?: PanelOpenBudgets
+}
+
+/** Which connection is calling, as its metadata says: an agent by its id and workspace, else its kind. */
+function callerKey(context: McpConnectionContext | undefined): string {
+  const metadata = context?.metadata
+  if (!metadata) return 'local'
+  return [metadata.kind, metadata.agentId ?? '', metadata.workspaceId ?? '', metadata.deviceId ?? ''].join('\u0000')
 }
 
 function refused(code: string, message: string, data?: Record<string, unknown>): McpToolResult {
@@ -282,8 +293,8 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         } else {
           const found = panelToOpen(moduleId, contributes.panels, panelId ?? undefined)
           if (!found.ok) return toolError(found.code, found.message)
-          // The extension's own budget of opens, spent before the argument is looked into.
-          const spent = panelOpenBudgets.take(moduleId)
+          // This caller's budget for this extension, spent before the argument is looked into.
+          const spent = panelOpenBudgets.take(`${callerKey(context)}\u0000${moduleId}`)
           if (!spent.ok)
             return refused(
               'rate_limited',

@@ -178,18 +178,24 @@ export function createPanelOpenBudget(
   }
 }
 
-/** One budget of opens for each extension, shared by every way of opening its panels. */
+/** A budget of opens for each key: an extension's own, or one caller's for one extension. */
 export type PanelOpenBudgets = {
-  /** Spend one of `moduleId`'s opens; when none is left, how long until one is. */
-  take(moduleId: string): { ok: true } | { ok: false; retryAfterMs: number }
+  /** Spend one of `key`'s opens; when none is left, how long until one is. */
+  take(key: string): { ok: true } | { ok: false; retryAfterMs: number }
 }
+
+// Budgets kept at once; past it, the one made longest ago makes way.
+const PANEL_OPEN_BUDGETS_KEPT = 1024
 
 export function createPanelOpenBudgets(now: () => number = Date.now): PanelOpenBudgets {
   const budgets = new Map<string, PanelOpenBudget>()
   return {
-    take(moduleId) {
-      let budget = budgets.get(moduleId)
-      if (!budget) budgets.set(moduleId, (budget = createPanelOpenBudget(now)))
+    take(key) {
+      let budget = budgets.get(key)
+      if (!budget) {
+        budgets.set(key, (budget = createPanelOpenBudget(now)))
+        if (budgets.size > PANEL_OPEN_BUDGETS_KEPT) budgets.delete(budgets.keys().next().value!)
+      }
       return budget.take()
     },
   }

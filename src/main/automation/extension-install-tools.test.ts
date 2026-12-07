@@ -339,11 +339,9 @@ test('no window showing the agent’s workspace is not a failure: it was not rev
   assert.equal(codeOf(await missing.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)), 'not_found')
 })
 
-test('a panel opened by extension.open spends from the extension’s one budget of opens, before its argument is looked into', async () => {
+test('extension.open keeps a budget for each caller and extension, apart from the extension’s own, spent before its argument is looked into', async () => {
   let clock = 0
   const budgets = createPanelOpenBudgets(() => clock)
-  // The extension's own openPanel spent one already.
-  assert.equal(budgets.take('acme.notes').ok, true)
   const { tool, seen } = tools({ panelOpenBudgets: budgets })
   const open = tool('extension.open')
   // An argument too large is refused, and still costs an open.
@@ -351,17 +349,19 @@ test('a panel opened by extension.open spends from the extension’s one budget 
     codeOf(await open.handler({ moduleId: 'acme.notes', args: 'x'.repeat(9000) }, agent)),
     'invalid_arguments',
   )
-  for (let index = 2; index < PANEL_OPEN_RATE_LIMIT.burst; index += 1)
+  for (let index = 1; index < PANEL_OPEN_RATE_LIMIT.burst; index += 1)
     assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, agent)).isError, true)
-  const limited = await open.handler({ moduleId: 'acme.notes' }, agent)
-  assert.equal(codeOf(limited), 'rate_limited')
+  assert.equal(codeOf(await open.handler({ moduleId: 'acme.notes' }, agent)), 'rate_limited')
+  // Another agent has a budget of its own, and the extension's own openPanel keeps all of its.
+  const other: McpConnectionContext = { metadata: { ...agent.metadata, agentId: 'b' } }
+  assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, other)).isError, true)
+  assert.equal(budgets.take('acme.notes').ok, true)
   // A file in its custom editor is not a panel, and spends nothing.
   assert.notEqual(
     (await open.handler({ moduleId: 'acme.notes', editor: '/Users/dev/plan.board' }, agent)).isError,
     true,
   )
-  assert.equal(budgets.take('acme.notes').ok, false)
   clock += PANEL_OPEN_RATE_LIMIT.refillMs
   assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, agent)).isError, true)
-  assert.equal(seen.opened.filter((request) => request.panel).length, PANEL_OPEN_RATE_LIMIT.burst - 1)
+  assert.equal(seen.opened.filter((request) => request.panel).length, PANEL_OPEN_RATE_LIMIT.burst + 1)
 })

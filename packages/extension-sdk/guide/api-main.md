@@ -323,8 +323,9 @@ handler: async (args, context) => {
   from your own worker: show what it names, and never act on it, by writing,
   sending or deleting anything, without the person.
 - Each extension opens a burst of 4 panels, then one more every 10 seconds
-  (`PANEL_OPEN_RATE_LIMIT`). An agent's `extension.open` of one of your
-  panels spends from the same budget. Past that, the call is refused with
+  (`PANEL_OPEN_RATE_LIMIT`). An agent's `extension.open` of your panels has
+  a budget of the same size for each caller, apart from yours, so no agent
+  can use up your opens. Past that, the call is refused with
   `rate_limited`, and the error's `retryAfterMs` says when to try again. A
   refused argument still spends an open.
 - It needs no permission of its own. Your extension must be switched on and

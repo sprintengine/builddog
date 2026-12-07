@@ -381,7 +381,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // `extension.open`'s window half, and an extension's `openPanel`'s: the
   // windows are the shell's, asked over the control channel (extension-open-bridge.ts).
   const extensionOpener = shellExtensionOpenOverControl(rpc)
-  // One budget of panel opens for each extension, whichever way its panels are opened.
+  // Each extension's budget for its own `openPanel`; `extension.open` keeps budgets of its own.
   const panelOpenBudgets = createPanelOpenBudgets()
   const modules = createServerModules({
     platform,
@@ -479,7 +479,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       ...createExtensionInstallTools({
         backend: () => modules.devBackend(),
         openInWindow: extensionOpener,
-        panelOpenBudgets,
       }),
       ...createPluginTools({
         listSources: () => core.agents.skills.skills.listSources(),
