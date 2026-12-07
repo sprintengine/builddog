@@ -6,6 +6,7 @@ import {
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
+import { studioUtf8Bytes } from './envelope.js'
 import { STUDIO_SURFACE_PANELS_CAPABILITY } from './handshake.js'
 
 // An extension's surface panels, for every client that reaches the Studio
@@ -148,11 +149,6 @@ function id(value: unknown, max = 200): value is string {
 }
 function count(value: unknown, from: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= from
-}
-
-/** The size of `text` in UTF-8 bytes. */
-export function studioUtf8Bytes(text: string): number {
-  return new TextEncoder().encode(text).length
 }
 
 /** Whether `value` nests arrays or objects deeper than `max`, found without walking past it. */
