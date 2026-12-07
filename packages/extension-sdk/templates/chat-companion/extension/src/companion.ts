@@ -1,4 +1,4 @@
-import type { ExtensionMount, ModuleConversationSummary } from '@builddog/extension-sdk'
+import type { ExtensionMount, ExtensionMountContext, ModuleConversationSummary } from '@builddog/extension-sdk'
 
 import { CHANGED_TOPIC, type CompanionMethods } from './protocol'
 
@@ -17,9 +17,33 @@ export function chatLabel(chat: ModuleConversationSummary): string {
   return `${chat.name} · ${STATUS_WORDS[chat.status]}`
 }
 
+/**
+ * Bring one of the extension's chats to the front: null when it came
+ * forward, or why it did not. BuildDog moves the person only after their own
+ * press inside the panel, so call this first in a click's handler, before
+ * anything that waits. A call after an await may come too late and be
+ * refused, so the reason is shown rather than dropped.
+ */
+export async function openChat(
+  studio: Pick<ExtensionMountContext, 'host'>,
+  chat: { workspaceId: string; agentId: string },
+): Promise<string | null> {
+  try {
+    const { focused } = await studio.host.call('tabs.focus', {
+      workspaceId: chat.workspaceId,
+      kind: 'chat',
+      id: chat.agentId,
+    })
+    return focused ? null : 'That chat is not in this window.'
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
 // The panel, in a workspace's pane and a frame of its own: it asks the worker
 // for this extension's chats, starts a summary chat through the worker, and
-// opens a chat draft itself. The worker pushes CHANGED_TOPIC whenever the
+// opens a chat draft itself. A new chat joins the list, and the person opens
+// it by pressing its row. The worker pushes CHANGED_TOPIC whenever the
 // list should be read again; the panel hears it as a `push`.
 export const mount: ExtensionMount = async (root, studio) => {
   const document = root.ownerDocument
@@ -53,8 +77,10 @@ export const mount: ExtensionMount = async (root, studio) => {
     element.addEventListener('click', onClick)
     return element
   }
-  const focusChat = (chat: { workspaceId: string; agentId: string }) =>
-    void studio.host.call('tabs.focus', { workspaceId: chat.workspaceId, kind: 'chat', id: chat.agentId })
+  const focusChat = async (chat: { workspaceId: string; agentId: string }) => {
+    const refused = await openChat(studio, chat)
+    if (refused) showError(refused)
+  }
 
   const summarise = button('Summarise this project', async () => {
     if (!workspaceId) return
@@ -65,7 +91,6 @@ export const mount: ExtensionMount = async (root, studio) => {
     summarise.disabled = false
     summarise.textContent = 'Summarise this project'
     if (!result.ok) showError(result.message)
-    else focusChat(result.result.conversation)
   })
   // `chat.draft` puts the prompt in a new chat's composer as a draft: the
   // person reads it and sends it (permission `chat:draft`).
@@ -95,7 +120,7 @@ export const mount: ExtensionMount = async (root, studio) => {
     for (const chat of listed.result) {
       const row = document.createElement('li')
       row.className = 'se-list-row'
-      const open = button(chatLabel(chat), () => focusChat(chat))
+      const open = button(chatLabel(chat), () => void focusChat(chat))
       open.style.cssText = 'border: none; background: transparent; width: 100%; justify-content: flex-start'
       row.append(open)
       rows.append(row)

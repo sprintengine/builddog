@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test, vi } from 'vitest'
 
+import { LINK_OPEN_COOLDOWN_MS } from '../lib/visual/sealedVisualMessages'
+
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
 import { COMPONENT_FRAME_MAX_TIMERS, EXTENSION_FRAME_RATE_LIMIT } from '../../../shared/extension-frames'
 import {
@@ -163,9 +165,9 @@ test('only a surface that the person can see brings a chat or a file to the fron
   const request = (id: number) => ({ se: 1, kind: 'req', id, method: 'tabs.focus', params: focusParams })
   const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
 
-  // In sight: the window moves.
+  // In sight, and pressed: the window moves.
   let visible = true
-  const seen = harness(answers, undefined, () => visible)
+  const seen = harness(answers, undefined, () => visible, { activated: () => true })
   seen.send(request(1))
   await seen.settle()
   assert.deepEqual(seen.focusedTabs, [focusParams])
@@ -174,17 +176,52 @@ test('only a surface that the person can see brings a chat or a file to the fron
   // The same surface out of sight (a hidden tab, a door that closed): it
   // answers false, and the window is never asked.
   visible = false
+  seen.tick(LINK_OPEN_COOLDOWN_MS)
   seen.send(request(2))
   await seen.settle()
   assert.equal(seen.focusedTabs.length, 1)
   assert.deepEqual(seen.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: false } })
 
   // A host that cannot tell whether its surface is seen takes it to be hidden.
-  const unknown = harness(answers)
+  const unknown = harness(answers, undefined, undefined, { activated: () => true })
   unknown.send(request(1))
   await unknown.settle()
   assert.deepEqual(unknown.focusedTabs, [])
   assert.deepEqual(unknown.posted.at(-1), { se: 1, kind: 'res', id: 1, result: { focused: false } })
+})
+
+test('a file is brought to the front at a line and a column, which are whole numbers from 1', async () => {
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  const seen = harness(answers, undefined, () => true, { activated: () => true })
+  // Each one a second after the last, as presses a second apart would be.
+  const focus = (id: number, params: Record<string, unknown>) => {
+    seen.tick(LINK_OPEN_COOLDOWN_MS)
+    seen.send({ se: 1, kind: 'req', id, method: 'tabs.focus', params: { workspaceId: 'ws-1', ...params } })
+  }
+
+  focus(1, { kind: 'file', id: 'src/app.ts', line: 42, column: 7 })
+  focus(2, { kind: 'file', id: 'src/app.ts', line: 3 })
+  await seen.settle()
+  assert.deepEqual(seen.focusedTabs, [
+    { workspaceId: 'ws-1', kind: 'file', id: 'src/app.ts', line: 42, column: 7 },
+    { workspaceId: 'ws-1', kind: 'file', id: 'src/app.ts', line: 3 },
+  ])
+
+  const refused = [
+    { kind: 'file', id: 'src/app.ts', line: 0 },
+    { kind: 'file', id: 'src/app.ts', line: 2.5 },
+    { kind: 'file', id: 'src/app.ts', line: '4' },
+    { kind: 'file', id: 'src/app.ts', line: 4, column: -1 },
+    { kind: 'file', id: 'src/app.ts', column: 4 },
+    { kind: 'chat', id: 'agent-1', line: 4 },
+  ]
+  refused.forEach((params, index) => focus(10 + index, params))
+  await seen.settle()
+  assert.equal(seen.focusedTabs.length, 2, 'a refused position moves nothing')
+  for (const index of refused.keys()) {
+    const answer = seen.posted.find((message) => message.id === 10 + index) as { error?: { code: string } }
+    assert.equal(answer.error?.code, 'invalid_params')
+  }
 })
 
 test('a surface is seen only when its window is on screen and its box is drawn, in a layer that is not hidden or inert', () => {
@@ -426,6 +463,71 @@ test('shell.openExternal needs a press a components panel granted; a frame drawi
   assert.deepEqual(page.called, [])
   assert.deepEqual(page.opened, [])
   assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+})
+
+test('tabs.focus needs a press: a components panel spends one, and a frame drawing itself needs its own activation', async () => {
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  const focus = (id: number) => ({
+    se: 1,
+    kind: 'req',
+    id,
+    method: 'tabs.focus',
+    params: { workspaceId: 'ws-1', kind: 'chat', id: 'agent-1' },
+  })
+
+  // A components panel on a timer has no press, and the Studio is never asked.
+  let granted = false
+  const panel = harness(
+    answers,
+    { receive: () => undefined, takeGesture: () => granted && !(granted = false) },
+    () => true,
+  )
+  panel.send(focus(1))
+  await panel.settle()
+  assert.deepEqual(panel.called, [])
+  assert.deepEqual(panel.focusedTabs, [])
+  assert.equal((panel.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  // A press on a still control grants one call, and the next needs another press.
+  granted = true
+  panel.send(focus(2))
+  await panel.settle()
+  assert.equal(panel.focusedTabs.length, 1)
+  panel.send(focus(3))
+  await panel.settle()
+  assert.equal(panel.focusedTabs.length, 1)
+  assert.equal((panel.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+
+  // A frame that draws itself moves the window only while the person's own
+  // activation is on it.
+  let activated = false
+  const page = harness(answers, undefined, () => true, { activated: () => activated })
+  page.send(focus(1))
+  await page.settle()
+  assert.deepEqual(page.called, [])
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  activated = true
+  page.send(focus(2))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 1)
+  assert.deepEqual(page.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: true } })
+  // The window cannot see the press inside the frame, only the activation,
+  // which lasts a few seconds. So one press is admitted once, and a timer in
+  // the frame that calls again within the cooldown is refused.
+  page.tick(LINK_OPEN_COOLDOWN_MS - 1)
+  page.send(focus(3))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 1)
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  page.tick(1)
+  page.send(focus(4))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 2, 'admitted again once the cooldown has passed')
+
+  // A host that cannot tell takes it that there was no press.
+  const unknown = harness(answers, undefined, () => true)
+  unknown.send(focus(1))
+  await unknown.settle()
+  assert.deepEqual(unknown.focusedTabs, [])
 })
 
 // A components panel's frame is not drawn, and the browser runs an undrawn

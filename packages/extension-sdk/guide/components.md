@@ -189,14 +189,18 @@ panel.
 | `on(event, handler)` | BuildDog's events (`workspace.changed`, …, the `events` topic), with each event's read permission, and `'theme'` |
 | `shell.openExternal(url)` | Open an `https:`, `http:` or `mailto:` URL in the system browser of the machine the window is on, after a press (below) |
 
-**The gesture rule.** Opening a URL needs the person: a press on one of
-BuildDog's own controls (a `Button`, `IconButton`, `ListItem` or `Link`) grants
-the panel one `shell.openExternal`, and only when that control has stood still
+**The gesture rule.** Opening a URL, or bringing a chat or a file to the front
+with `host.call('tabs.focus', …)`, needs the person: a press on one of
+BuildDog's own controls (a `Button`, `IconButton`, `ListItem`, `Link` or
+`MenuItem`) grants the panel one `shell.openExternal` or `tabs.focus`, and
+only when that control has stood still
 for 500 ms: the same place in the tree, the same type, label and target, and
 the same position on screen. Anything that moves it, a sibling growing above
 it included, starts the wait again, so a panel cannot slide a control under
-the pointer just before a click. Scrolling the panel is not a move. BuildDog
-asks the person before a web address opens. A `Link` with an `href`, and a
+the pointer just before a click. Scrolling the panel is not a move. A call
+without a press is refused with `not_permitted`. Make the call in the press's
+own handler, as its first step: the press is good for one call within a
+second. BuildDog asks the person before a web address opens. A `Link` with an `href`, and a
 link in `Markdown`, open the same way without a handler. There is no file save
 dialog: write a workspace's file with `files.write` (`workspace-files:write`),
 or hand the data to the worker.
@@ -446,7 +450,7 @@ otherwise. Any other name draws the neutral extension mark, with a warning.
 | `Icon` | 5 | nothing | `name: IconName` · `label?: string` · `tone?: Tone` |
 | `StackedProgress` | 5 | nothing | `label: string` · `labelHidden?: boolean` · `done: number` · `inReview?: number` · `inProgress?: number` · `remaining?: number` |
 | `AgentPicker` | 6 | nothing | `label: string` · `cli?: string` · `model?: string` · `effort?: string` · `disabled?: boolean` · `onChange?: (choice: AgentChoice) => void` |
-| `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose?: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
+| `Dialog` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` · `confirmLabel?: string` · `confirmTone?: 'accent' \| 'danger'` · `onConfirm?: () => void \| Promise<void>` · `cancelLabel?: string` |
 | `Drawer` | 6 | any component | `title: string` · `open?: boolean` · `onClose: () => void` |
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: (at: number \| null) => void` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` |
@@ -699,10 +703,9 @@ sets `open` to false when the work is done, and can keep it open while the work
 runs.
 
 A panel cannot make a dialog that the person cannot leave. BuildDog always
-draws the dialog's close button and always honours Escape. With no `onClose`,
-BuildDog hides the dialog itself when the person closes it, and keeps it
-hidden until a render of the panel's changes `open`, so a panel that wants to
-show it again sets `open` to false and then to true.
+draws the dialog's close button and always honours Escape, so `onClose` is
+required, as a drawer's is. A dialog without one is not drawn, and the tree
+check says so.
 
 It has up to two actions. The confirm button is drawn when the dialog has both
 a `confirmLabel` and an `onConfirm`, and `confirmTone="danger"` draws it as a
@@ -716,8 +719,7 @@ and could change them while the person reads. A pressable `ListItem` or a
 The testing kit closes a dialog with `await view.dismiss({ role: 'dialog' })`
 and confirms it with `view.confirm({ role: 'dialog' })`. A closed dialog's body
 is not drawn, so `find` does not reach it, and `valueOf` answers whether it is
-open. `dismiss` refuses a dialog that is closed, and closes one with no
-`onClose` as BuildDog does, without calling the panel. `confirm` refuses a
+open. `dismiss` refuses a dialog that is closed. `confirm` refuses a
 dialog that is closed or draws no confirm button.
 
 ## Drawers
@@ -822,9 +824,11 @@ export function AgentRow() {
 
 The choice is `{ cli, model?, effort? }`: the runtime's id, the model's id, and
 the effort level's id. The `cli` and `model` are the ids that the conversation
-service's `create` takes, so a worker can hand them straight to it. `create`
-does not take an effort yet, so a panel keeps the effort for its own use. A choice of another runtime carries no
-effort from the old one, because each runtime has levels of its own.
+service's `create` takes, and so is the `effort`, so a worker can hand the
+whole choice straight to it. The picker offers only the effort levels that a
+chat on each runtime runs, the same ones that `create` takes. A choice of
+another runtime carries no effort from the old one, because each runtime has
+levels of its own.
 
 BuildDog lists the chat runtimes that the panel's own machine can start a chat
 on, the same ones that the composer offers. The panel never sees the list, and

@@ -762,12 +762,13 @@ export const COMPONENT_CATALOG = {
     6,
   ),
   // A dialog over the panel, drawn with the app's modal. `open` is a value the
-  // window owns while the person closes it: a close goes out numbered.
+  // window owns while the person closes it: a close goes out numbered. Its
+  // ways out are always there, so `onClose` is required, as a Drawer's is.
   Dialog: entry(
     {
       title: req(requiredLabel),
       open: flag,
-      onClose: callback,
+      onClose: req(callback.parse),
       confirmLabel: opt(label),
       confirmTone: opt(oneOf(['accent', 'danger'])),
       onConfirm: callback,

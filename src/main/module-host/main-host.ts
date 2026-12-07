@@ -682,6 +682,24 @@ type ModuleLoad = { generation: number; retired: () => boolean }
 const switchedOff = (moduleId: string, what: string): string =>
   `Extension "${moduleId}" was switched off; the host it was given ${what}.`
 
+// The service's own stop behind each guarded one that a service handed back.
+// A function that a service answers is its stop (`watch.()`, `onChanged.()`),
+// and the guarded one passes the gate, which refuses it once the extension's
+// approval is gone or narrowed. The host stops what a worker subscribed to
+// when the worker ends, whatever its approval says by then, so it calls the
+// service's own stop instead (worker-session.ts). Nothing an extension runs
+// can reach this map: its code runs in a process of its own.
+const serviceStops = new WeakMap<object, () => unknown>()
+
+/**
+ * The service's own stop behind `stop`, a function that a guarded service
+ * handed back, with no gate in front of it; null for anything else. For the
+ * host's own cleanup alone, never to answer an extension.
+ */
+export function serviceStopOf(stop: unknown): (() => unknown) | null {
+  return typeof stop === 'function' ? (serviceStops.get(stop) ?? null) : null
+}
+
 // The key the storage service is provided under (service-tokens.ts'
 // ModuleStorageToken, and the SDK's private token behind getModuleStorage).
 // Spelled out here because service-tokens.ts imports this file.
@@ -1154,8 +1172,11 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     // What a call at `place` hands back: a capability is guarded, data is passed through.
     function guardResult(result: unknown, place: Place): unknown {
       if (result instanceof Promise) return result.then((settled) => guardResult(settled, place))
-      if (typeof result === 'function')
-        return guardMember(result, undefined, { ...place, path: `${place.path}.()` }, false)
+      if (typeof result === 'function') {
+        const guarded = guardMember(result, undefined, { ...place, path: `${place.path}.()` }, false) as object
+        serviceStops.set(guarded, result as () => unknown)
+        return guarded
+      }
       if (isCapability(result)) return guardMember(result, undefined, place, false)
       return result
     }

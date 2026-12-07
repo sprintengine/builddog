@@ -126,14 +126,6 @@ export type ExtensionWorkersOptions = {
    * opened that outlives its worker (its terminals). Not for a reload.
    */
   released?: (moduleId: string) => void
-  /**
-   * Its worker ended: stopped for any reason (idle, switched off, no longer
-   * approved, changed, or for a reload), or its process exited. What the
-   * host holds only for the worker's listeners, its pull request watches,
-   * is let go here. The worker's own unsubscribers go through the gate, which
-   * refuses them once its approval is gone.
-   */
-  ended?: (moduleId: string) => void
   /** A worker's state changed: tell the windows. */
   stateChanged?: (moduleId: string) => void
   /**
@@ -1108,7 +1100,6 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry.session = null
     entry.slot?.release()
     entry.slot = null
-    this.options.ended?.(entry.spec.extensionId)
     if (exit.requested) return
     const next = this.recordFailure(entry, `it exited unexpectedly (${exit.signal ?? `code ${exit.code}`})`)
     if (next !== null) void this.begin(entry, next).catch(() => undefined)
@@ -1138,7 +1129,6 @@ export class ExtensionWorkers implements KernelWorkerPort {
       }
       session?.close()
       slot?.release()
-      if (session) this.options.ended?.(entry.spec.extensionId)
     })()
     entry.stopping = stopping
     try {

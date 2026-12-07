@@ -90,8 +90,10 @@
 // keep a budget and a short queue and take one read slot at most, a pull
 // request that could not be read is not asked for again for a while
 // (UNREADABLE_HOLD_MS), and the pull requests that no chat opened are not
-// counted against the chats' allowance. The host lets go of everything an
-// extension holds when its worker ends (`releaseHolder`).
+// counted against the chats' allowance. When an extension's worker ends, the
+// host calls the stop of each watch that it holds, and it lets go of
+// everything that an extension holds when the extension is switched off or
+// no longer approved (`releaseHolder`).
 //
 // A ROW PER PULL REQUEST. The record is the `pull_requests` table of the
 // server's database (`record-table.ts`), a row per pull request with its watch
@@ -408,7 +410,7 @@ export type PullRequestRecord = {
   read(url: string, reader?: string): Promise<PullRequestReadOutcome>
   /**
    * Let go of every hold that `holder` has, and drop its listeners. The host
-   * calls it when the holder's worker ends, whatever the reason, without
+   * calls it when the holder is switched off or no longer approved, without
    * asking the holder's permissions again.
    */
   releaseHolder(holder: string): void

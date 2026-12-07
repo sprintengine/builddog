@@ -137,8 +137,17 @@ export type ExtensionFrameMethods = {
     params: { workspaceId: string; prompt: string; name?: string }
     result: { ok: true } | { ok: false; code: string; message: string }
   }
-  /** Bring a chat (by its agent id) or a file (by its path in the workspace) to the front in the window that opened the surface. */
-  'tabs.focus': { params: { workspaceId: string; kind: 'chat' | 'file'; id: string }; result: { focused: boolean } }
+  /**
+   * Bring a chat (by its agent id) or a file (by its path in the workspace) to
+   * the front in the window that opened the surface. A file may name the
+   * 1-based `line` that its editor lands on, and a `column` on that line.
+   */
+  'tabs.focus': {
+    params:
+      | { workspaceId: string; kind: 'chat'; id: string }
+      | { workspaceId: string; kind: 'file'; id: string; line?: number; column?: number }
+    result: { focused: boolean }
+  }
   /** Open one of the extension's doors (`contributes.doors`) in the window that opened the surface. */
   'doors.open': { params: { id: string }; result: { opened: boolean } }
   // ── Its worker ──

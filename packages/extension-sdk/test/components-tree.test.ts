@@ -282,10 +282,22 @@ test('a Menu holds MenuItems and one button, or with none is the context menu of
   assert.match(result.warnings.join('\n'), /onPress is ignored/)
 })
 
-test('a Dialog holds any component, and a pressable row or card cannot hold one', () => {
-  const dialog = node('Dialog', { title: 'Delete?', open: true, confirmTone: 'danger' }, [node('Text', {}, ['Sure?'])])
-  assert.deepEqual((drawn(dialog).tree as ComponentNode).props, { title: 'Delete?', open: true, confirmTone: 'danger' })
-  assert.equal(drawn(node('Dialog', { open: true })).tree?.type, 'Unsupported')
+test('a Dialog holds any component and needs an onClose, and a pressable row or card cannot hold one', () => {
+  const onClose = { $callback: 'close' }
+  const dialog = node('Dialog', { title: 'Delete?', open: true, onClose, confirmTone: 'danger' }, [
+    node('Text', {}, ['Sure?']),
+  ])
+  assert.deepEqual((drawn(dialog).tree as ComponentNode).props, {
+    title: 'Delete?',
+    open: true,
+    onClose,
+    confirmTone: 'danger',
+  })
+  assert.equal(drawn(node('Dialog', { open: true, onClose })).tree?.type, 'Unsupported')
+  // The person can always close a dialog, so one that the panel cannot hear close is not drawn.
+  const unheard = drawn(node('Dialog', { title: 'Delete?', open: true }))
+  assert.equal(unheard.tree?.type, 'Unsupported')
+  assert.match(unheard.warnings.join('\n'), /onClose/)
   refused(
     node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [dialog])]),
     /cannot hold a Dialog/,

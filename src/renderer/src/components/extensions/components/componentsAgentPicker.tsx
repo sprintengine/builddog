@@ -9,17 +9,22 @@
 // choice runs where the list was read. None of it reaches the panel: it gives
 // the choice in force (`cli`, `model`, `effort`) and hears only the person's
 // choice. Stars and the starred entry are the person's, kept by the app.
+// It offers only the effort levels that a chat on each runtime runs, so a
+// choice that the panel hands to the conversation service's `create` is
+// never refused for its effort.
 //
 // The choice is a value the window owns while the person changes it: each
 // choice goes out numbered (the edit protocol, componentValue.ts), and a
 // render that has not caught up with it leaves the person's choice on screen.
 
-import type { JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 
+import { chatReasoningEfforts } from '../../../../../shared/chat-reasoning-efforts'
 import { copy } from '../../../../../shared/copy'
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { CliModelPickerButton } from '../../ui/CliModelPicker'
+import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 import { TriggerButton } from '../../ui/TriggerButton'
 import { callbackOf, editAckOf, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
@@ -30,6 +35,24 @@ type Props = { node: ComponentNode; path: string }
 export type AgentChoiceArgs = { cli: string; model?: string; effort?: string }
 
 const t = copy.extensions.components.componentsAgentPicker
+
+/**
+ * The runtimes as a chat runs them: each one's effort levels narrowed to the
+ * ones that its chat provider runs, as `create` checks them. A runtime whose
+ * chat runs none of its levels offers no effort, and a default that its chat
+ * does not run is dropped.
+ */
+export function chatRuntimeOptions(options: ReadonlyArray<CliRuntimeOption>): CliRuntimeOption[] {
+  return options.map((option) => {
+    if (!option.reasoningSelection) return option
+    const { reasoningSelection, ...rest } = option
+    const runs = chatReasoningEfforts(option.value)
+    const levels = reasoningSelection.levels.filter((level) => runs.includes(level.id))
+    if (levels.length === 0) return rest
+    const keepsDefault = reasoningSelection.default !== undefined && runs.includes(reasoningSelection.default)
+    return { ...rest, reasoningSelection: { levels, ...(keepsDefault ? { default: reasoningSelection.default } : {}) } }
+  })
+}
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined)
 
@@ -63,7 +86,7 @@ export function AgentPickerView({ node }: Props): JSX.Element {
     send: (id, value, edit) => view.send(id, [decode(value)], edit),
   })
   const label = String(node.props.label ?? '')
-  const options = view.agentRuntimes
+  const options = useMemo(() => chatRuntimeOptions(view.agentRuntimes), [view.agentRuntimes])
   // With no choice of the panel's yet, the trigger stands on the first runtime
   // offered, as the composer's does, and nothing is sent until the person picks.
   const choice = decode(host.value) ?? (options[0] ? { cli: options[0].value } : null)

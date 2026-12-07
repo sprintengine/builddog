@@ -38,6 +38,7 @@ import { randomUUID } from 'crypto'
 
 import { newAgentIdSuffix } from '../shared/agent-ids'
 import { pickRandomAgentName } from '../shared/agent-names'
+import { copy } from '../shared/copy'
 import { defaultAgent, type AgentStarter, type AgentState } from '../shared/agent-state'
 import {
   CONVERSATION_DEFAULT_MODEL_ID,
@@ -161,6 +162,15 @@ export type ConversationLaunchRequest = {
    * refuses the launch (`unsupported_effort`).
    */
   reasoningEffort?: string
+  /**
+   * Refuse a `reasoningEffort` that the chat would not run, instead of
+   * starting the chat without it: one for a CLI that declares no levels, and
+   * one that the CLI declares but its chat provider does not run (Codex's
+   * `max`). An extension's `create` asks for this: it has no picker of its
+   * own to show which levels a chat takes, so a dropped effort would be a
+   * chat that is not what it asked for.
+   */
+  refuseIgnoredEffort?: boolean
   /** Absent, the preset chosen for that CLI here, else the app default — as the launcher would. */
   permissionPreset?: CliPermissionPreset
   /** The CLI's own mode at `permissionPreset`, read only beside it. */
@@ -356,6 +366,13 @@ export type ConversationLaunchServiceDeps = {
    * an effort is not taken.
    */
   reasoningLevels?: (cli: string) => readonly string[]
+  /**
+   * The effort levels that a chat provider runs (its
+   * `capabilities.reasoningEfforts`). With `refuseIgnoredEffort`, a requested
+   * effort must be one of these as well as one of the CLI's levels. Absent,
+   * the CLI's levels alone are checked.
+   */
+  providerEfforts?: (providerId: string) => readonly string[] | null | undefined
   /** The repository root a folder is in, asked of the machine's own git; null when it is not in one. */
   getRepoRoot?: (folderPath: string, hostId: ExecutionHostId | null) => Promise<string | null>
   /**
@@ -610,7 +627,22 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // The levels the CLI declares are the ones its picker offers. A CLI that
     // declares none has no effort to set, and the request is not taken.
     const requestedEffort = request.reasoningEffort?.trim() || undefined
-    const effortLevels = deps.reasoningLevels?.(cli) ?? []
+    const declaredLevels = deps.reasoningLevels?.(cli) ?? []
+    // A caller that refuses a dropped effort is held to the levels that the
+    // chat will really run: the CLI's levels that its provider runs too.
+    const providerLevels =
+      request.refuseIgnoredEffort && deps.providerEfforts ? deps.providerEfforts(providerId) : undefined
+    const effortLevels =
+      providerLevels === undefined
+        ? declaredLevels
+        : declaredLevels.filter((level) => (providerLevels ?? []).includes(level))
+    if (requestedEffort && effortLevels.length === 0 && request.refuseIgnoredEffort) {
+      return {
+        ok: false,
+        code: 'unsupported_effort',
+        message: copy.server.conversationLaunch.noEffortLevels(cli, requestedEffort),
+      }
+    }
     if (requestedEffort && effortLevels.length > 0 && !effortLevels.includes(requestedEffort)) {
       return {
         ok: false,

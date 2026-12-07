@@ -359,6 +359,61 @@ test('a press grants one gesture: openExternal works after it, not before', asyn
   await view.unmount()
 })
 
+test('a press opens a file at a line and a column, which the kit refuses unless they are whole numbers from 1', async () => {
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Link', {
+          onPress: () =>
+            void host.call('tabs.focus', {
+              workspaceId: 'ws-app',
+              kind: 'file',
+              id: 'src/app.ts',
+              line: 42,
+              column: 7,
+            }),
+          children: 'src/app.ts:42',
+        }),
+      ],
+    })
+  const view = await mountPanel(Panel, { manifest })
+  await view.press({ text: 'src/app.ts:42' })
+  assert.deepEqual(view.studio.focusedTabs, [
+    { workspaceId: 'ws-app', kind: 'file', id: 'src/app.ts', line: 42, column: 7 },
+  ])
+  view.studio.grantGesture()
+  await assert.rejects(
+    host.call('tabs.focus', { workspaceId: 'ws-app', kind: 'file', id: 'src/app.ts', line: 0 }) as Promise<unknown>,
+    /whole numbers from 1/,
+  )
+  await view.unmount()
+})
+
+test('tabs.focus needs a press, one for each call, as openExternal does', async () => {
+  const focus = (id: string) => void host.call('tabs.focus', { workspaceId: 'ws-app', kind: 'chat', id })
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Link', { onPress: () => focus('agent-1'), children: 'First chat' }),
+        jsx('Link', { onPress: () => focus('agent-2'), children: 'Second chat' }),
+      ],
+    })
+  const view = await mountPanel(Panel, { manifest })
+  await view.press({ text: 'First chat' })
+  await view.press({ text: 'Second chat' })
+  assert.deepEqual(
+    view.studio.focusedTabs.map((tab) => tab.id),
+    ['agent-1', 'agent-2'],
+  )
+  // A timer has no press.
+  await assert.rejects(
+    host.call('tabs.focus', { workspaceId: 'ws-app', kind: 'chat', id: 'agent-1' }) as Promise<unknown>,
+    /needs a press/,
+  )
+  assert.equal(view.studio.focusedTabs.length, 2)
+  await view.unmount()
+})
+
 test('a scenario: stubbed results, storage and events, summarized', async () => {
   const scenarios = defineCheck({
     empty: {},
@@ -638,29 +693,30 @@ test('a Dialog: its body is drawn while it is open, and the person dismisses or 
   assert.equal(view.valueOf({ role: 'dialog' }), false)
   await view.unmount()
 
-  // With no confirmLabel there is no confirm button. With no onClose the person
-  // still leaves it: BuildDog hides it until a render changes `open`.
+  // With no confirmLabel there is no confirm button.
   const shown = atom(true)
   const bare = await mountPanel({
     default: () =>
       jsx('Dialog', {
         title: 'Working',
         open: read(shown),
+        onClose: () => set(shown, false),
         onConfirm: () => {},
         children: jsx('Text', { children: 'Busy' }),
       }),
   })
   await assert.rejects(bare.confirm({ role: 'dialog' }), /no confirm button/)
   await bare.dismiss({ role: 'dialog' })
-  assert.equal(bare.valueOf({ role: 'dialog' }), false)
-  await bare.rerender()
-  assert.equal(bare.valueOf({ role: 'dialog' }), false)
-  set(shown, false)
-  await bare.settled()
-  set(shown, true)
-  await bare.settled()
-  assert.equal(bare.valueOf({ role: 'dialog' }), true)
+  assert.equal(read(shown), false)
   await bare.unmount()
+
+  // With no onClose there is no dialog: the person could not be heard closing it.
+  const unheard = await mountPanel({
+    default: () => jsx('Dialog', { title: 'Working', open: true, children: jsx('Text', { children: 'Busy' }) }),
+  })
+  assert.equal(unheard.find({ role: 'dialog' }), null)
+  assert.equal(unheard.find({ text: 'Busy' }), null)
+  await unheard.unmount()
 })
 
 test('a Drawer: its body is drawn while it is open, and the person dismisses it', async () => {

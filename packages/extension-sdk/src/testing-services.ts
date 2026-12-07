@@ -536,6 +536,24 @@ export type FakeConversations = {
   addForeign(ref: ModuleConversationRef): void
   /** Make the next `create` fail with this code, once. */
   failNextCreate(code: ModuleConversationErrorCode, message?: string): void
+  /**
+   * The effort levels that a CLI's chat runs, which `create`'s `effort` must
+   * be one of. Claude Code and Codex run their lists in `FAKE_EFFORT_LEVELS`
+   * unless a test says otherwise. Any other CLI runs none, so an effort for
+   * it is refused.
+   */
+  setEffortLevels(cli: string, levels: readonly string[]): void
+}
+
+/**
+ * The effort levels that a chat of each CLI runs in BuildDog, which the fake
+ * checks `create`'s `effort` against. They are the levels that the CLI offers
+ * and its chat runs, so Codex has no `max` or `ultra` here: those run only in
+ * its terminal, and BuildDog refuses them for a chat.
+ */
+export const FAKE_EFFORT_LEVELS: Readonly<Record<'claude-code' | 'codex', readonly string[]>> = {
+  'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
+  codex: ['low', 'medium', 'high', 'xhigh'],
 }
 
 const PRESET_ORDER: ModuleConversationPermissionPreset[] = ['manual', 'none', 'auto', 'bypass']
@@ -565,6 +583,10 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
   let nextTurn = 1
   let nextWorktree = 1
   let pendingFailure: Failure<string> | null = null
+  const effortLevels = new Map<string, readonly string[]>([
+    ['claude-code', FAKE_EFFORT_LEVELS['claude-code']],
+    ['codex', FAKE_EFFORT_LEVELS.codex],
+  ])
 
   const refKey = (ref: ModuleConversationRef): string => `${ref?.workspaceId}\u0000${ref?.agentId}`
   const notOwned = (ref: ModuleConversationRef) =>
@@ -760,6 +782,26 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
             'not_permitted',
             `Extension "${context.moduleId}" must be approved for "conversation:bypass" to let a chat use tools without asking.`,
           )
+        }
+        // An effort is one of the CLI's levels, or the create is refused, as in BuildDog.
+        if (input.effort !== undefined) {
+          const effortCli = input.cli ?? 'claude-code'
+          const levels = effortLevels.get(effortCli) ?? []
+          if (typeof input.effort !== 'string' || !input.effort.trim()) {
+            return failure('invalid_input', '"effort" must name one of the CLI\'s effort levels, such as "high".')
+          }
+          if (levels.length === 0) {
+            return failure(
+              'invalid_input',
+              `"${effortCli}" has no effort levels, so it cannot run at "${input.effort.trim()}".`,
+            )
+          }
+          if (!levels.includes(input.effort.trim())) {
+            return failure(
+              'invalid_input',
+              `"${effortCli}" has no effort level "${input.effort.trim()}". Its levels are ${levels.join(', ')}.`,
+            )
+          }
         }
         const worktree = input.worktree
         if (
@@ -1039,6 +1081,9 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
     },
     failNextCreate(code, message) {
       pendingFailure = failure(code, message ?? `The fake host refused this create with "${code}".`)
+    },
+    setEffortLevels(cli, levels) {
+      effortLevels.set(cli, [...levels])
     },
   }
   return { registry, handle }
@@ -2438,22 +2483,50 @@ function usageRegistry(context: FakeServiceContext): { registry: object; handle:
 /** A pull request as a test puts it in the world: its URL, and whatever else it sets. */
 export type FakePullRequestInput = { url: string } & Partial<Omit<ModulePullRequest, 'url'>>
 
+/**
+ * BuildDog's limits on one extension's reads of GitHub, which the fake keeps
+ * as BuildDog does, on the fake clock: so many reads in each window, so many
+ * waiting at once, a reading kept a minute before a `get` asks again, and a
+ * pull request that could not be read left alone for ten minutes.
+ */
+export const FAKE_PULL_REQUEST_LIMITS = {
+  readsPerWindow: 30,
+  readWindowMs: 10 * 60_000,
+  queuedReads: 5,
+  staleAfterMs: 60_000,
+  unreadableForMs: 10 * 60_000,
+  pullRequestsWatched: 50,
+  watches: 100,
+} as const
+
 /** The pull requests BuildDog has read from GitHub, and the levers that change them. */
 export type FakePullRequests = {
   /**
    * Put a pull request in the world, or change one, as BuildDog's next read
    * of it would find it. Unset fields keep what it was (number from the URL,
-   * an empty title, `open`, no checks); `readAt` is the fake clock's now, and
-   * `mergedAt` is now when it merges without one. The extension's watch
-   * listeners hear it when it moved.
+   * an empty title, `open`, no checks); `readAt` is the fake clock's now at
+   * that read, and `mergedAt` is now when it merges without one. A watched
+   * pull request is read at once, and its watch listeners hear it when it
+   * moved. One on no watch keeps what BuildDog last read of it until a `get`
+   * asks GitHub again: when it is open and that reading is a minute old.
    */
   set(input: FakePullRequestInput): void
-  /** Make reads of a pull request fail as they do where `gh` cannot read it (`unavailable`), or work again. */
+  /**
+   * Make reads of a pull request fail as they do where `gh` cannot read it, or
+   * work again. As in BuildDog, one whose first read failed is not asked for
+   * again for ten minutes of the fake clock, whatever this says meanwhile.
+   */
   setUnreadable(url: string, unreadable?: boolean): void
   /** The pull requests the extension holds on the watch now, each once, canonical. */
   watched(): string[]
   /** Every URL `get` was asked for, in order. */
   readonly reads: string[]
+  /**
+   * Every URL that BuildDog asked GitHub about for the extension, in order:
+   * a `get` that found no reading or a stale one, and the first read of a
+   * watched pull request that BuildDog had not read. Each one spent a read.
+   */
+  readonly asked: string[]
 }
 
 /** A URL's canonical GitHub pull request URL, or why it is not one. */
@@ -2475,55 +2548,194 @@ function fakePullRequestTarget(
   return { ok: false, code: 'invalid_input', message: 'That is not a pull request URL this app can read.' }
 }
 
+const PULL_REQUEST_READ_BUDGET_SPENT =
+  'This extension has asked GitHub for many pull requests in the last few minutes. Try again later, or watch the pull request instead.'
+
 function pullRequestsRegistry(context: FakeServiceContext): { registry: object; handle: FakePullRequests } {
-  const pullRequests = new Map<string, ModulePullRequest>()
+  const limits = FAKE_PULL_REQUEST_LIMITS
+  // What GitHub has, as the test put it, and which of it `gh` cannot read.
+  const world = new Map<string, ModulePullRequest>()
+  const readAtGiven = new Set<string>()
   const unreadable = new Set<string>()
+  // What BuildDog holds: the reading it last made of each, and when it asked.
+  const held = new Map<string, { reading: ModulePullRequest; askedAt: number }>()
+  const unreadableUntil = new Map<string, number>()
   const watchers = new Map<string, Set<(pullRequest: ModulePullRequest) => void>>()
+  // When the extension's reads asked GitHub, in the budget's window, and how many wait now.
+  let spent: number[] = []
+  let queued = 0
   const reads: string[] = []
-  const tell = (pullRequest: ModulePullRequest) => {
-    for (const listener of [...(watchers.get(pullRequest.url) ?? [])]) listener(structuredClone(pullRequest))
+  const asked: string[] = []
+
+  // The first read of a pull request that a watch paid for, while it waits
+  // its turn. It belongs to the URL, not to the watch that paid for it: a
+  // second watch on the URL pays nothing and hears the same read, and the
+  // read is given back if every watch on the URL stops before it is made.
+  const firstReads = new Map<string, number>()
+
+  const tell = (url: string, pullRequest: ModulePullRequest) => {
+    for (const listener of [...(watchers.get(url) ?? [])]) listener(structuredClone(pullRequest))
   }
+  /** Whether two readings differ in what an extension sees, which is all but when they were read. */
+  const moved = (was: ModulePullRequest, now: ModulePullRequest): boolean => {
+    const { readAt: _was, ...seenBefore } = was
+    const { readAt: _now, ...seenNow } = now
+    return JSON.stringify(seenBefore) !== JSON.stringify(seenNow)
+  }
+  /**
+   * Read a watched pull request with BuildDog's own poll, which costs the
+   * extension nothing, and tell its watches when the reading moved. As in
+   * BuildDog, only an open pull request is polled: one held as closed or
+   * merged keeps that reading.
+   */
+  const poll = (url: string): void => {
+    const found = world.get(url)
+    if (!found || unreadable.has(url)) return
+    const was = held.get(url)?.reading
+    if (was && was.state !== 'open') return
+    const reading = { ...structuredClone(found), readAt: readAtGiven.has(url) ? found.readAt : context.now() }
+    held.set(url, { reading, askedAt: context.now() })
+    if (!was || moved(was, reading)) tell(url, reading)
+  }
+  /** Give back a read that was paid for and not made. */
+  const refund = (at: number): void => {
+    const index = spent.indexOf(at)
+    if (index >= 0) spent.splice(index, 1)
+  }
+  /** Spend one read of GitHub, answering when; null when the window's reads are spent. */
+  const spendRead = (): number | null => {
+    const at = context.now()
+    spent = spent.filter((time) => at - time < limits.readWindowMs)
+    if (spent.length >= limits.readsPerWindow) return null
+    spent.push(at)
+    return at
+  }
+  const unreadableNow = (url: string) => (unreadableUntil.get(url) ?? -Infinity) > context.now()
+  /** Ask GitHub for a pull request now: what BuildDog holds of it afterwards. */
+  const askGitHub = (url: string): void => {
+    asked.push(url)
+    const found = world.get(url)
+    if (!found || unreadable.has(url)) {
+      // A pull request that was never read, and cannot be, is left alone a while.
+      if (!held.has(url)) unreadableUntil.set(url, context.now() + limits.unreadableForMs)
+      return
+    }
+    const reading = { ...structuredClone(found), readAt: readAtGiven.has(url) ? found.readAt : context.now() }
+    held.set(url, { reading, askedAt: context.now() })
+  }
+  const unavailable = (url: string): ModulePullRequestResult => ({
+    ok: false,
+    code: 'unavailable',
+    message: world.has(url)
+      ? 'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.'
+      : `The fake host has no pull request ${url}: put one there with services.pullRequests.set.`,
+  })
+
+  /**
+   * A watch's first read of a pull request, when its turn in the queue comes:
+   * every watch on the URL hears it. It is given back when every watch on
+   * the URL stopped before it was made.
+   */
+  const firstRead = (url: string, paidAt: number): void => {
+    queued -= 1
+    firstReads.delete(url)
+    if (!watchers.has(url)) return refund(paidAt)
+    askGitHub(url)
+    const now = held.get(url)
+    if (now) tell(url, now.reading)
+  }
+
   const registry = {
     async get(_moduleId: string, input: { url: string }): Promise<ModulePullRequestResult> {
       reads.push(String(input?.url))
       const target = fakePullRequestTarget(input?.url)
       if (!target.ok) return target
-      const found = pullRequests.get(target.url)
-      if (!found || unreadable.has(target.url))
-        return {
-          ok: false,
-          code: 'unavailable',
-          message: found
-            ? 'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.'
-            : `The fake host has no pull request ${target.url}: put one there with services.pullRequests.set.`,
+      const url = target.url
+      const before = held.get(url)
+      if (!before && unreadableNow(url)) return unavailable(url)
+      const stale =
+        !before ||
+        (before.reading.state === 'open' && !watchers.has(url) && context.now() - before.askedAt > limits.staleAfterMs)
+      if (stale) {
+        // As in BuildDog: a read that would ask GitHub pays for it first, and
+        // then waits its turn with the extension's other reads, unless too
+        // many wait already.
+        const paid = spendRead() !== null && queued < limits.queuedReads
+        if (!paid) {
+          if (!before) return { ok: false, code: 'limit_reached', message: PULL_REQUEST_READ_BUDGET_SPENT }
+        } else {
+          queued += 1
+          try {
+            await Promise.resolve()
+            askGitHub(url)
+          } finally {
+            queued -= 1
+          }
         }
-      return { ok: true, pullRequest: structuredClone(found) }
+      }
+      const now = held.get(url)
+      return now ? { ok: true, pullRequest: structuredClone(now.reading) } : unavailable(url)
     },
     watch(_moduleId: string, input: { url: string }, listener: (pullRequest: ModulePullRequest) => void): () => void {
       const target = fakePullRequestTarget(input?.url)
       if (!target.ok) throw Object.assign(new Error(target.message), { code: target.code })
       if (typeof listener !== 'function')
         throw Object.assign(new Error('A listener is required.'), { code: 'invalid_input' })
+      const url = target.url
       // BuildDog's limits: 50 different pull requests, and 100 watches in all.
       const total = [...watchers.values()].reduce((sum, each) => sum + each.size, 0)
-      if (total >= 100 || (!watchers.has(target.url) && watchers.size >= 50))
+      if (total >= limits.watches || (!watchers.has(url) && watchers.size >= limits.pullRequestsWatched))
         throw Object.assign(
-          new Error('This extension already watches 50 pull requests, the most one extension may watch at once.'),
+          new Error(
+            `This extension already watches ${limits.pullRequestsWatched} pull requests, the most one extension may watch at once. Stop a watch before starting another.`,
+          ),
           { code: 'limit_reached' },
         )
-      const set = watchers.get(target.url) ?? new Set()
+      // The first read of a pull request that BuildDog has not read is paid
+      // for from the same budget as `get`. One that is held already, or
+      // whose first read is under way, pays nothing.
+      const unread = !held.has(url) && !watchers.has(url) && !firstReads.has(url) && !unreadableNow(url)
+      const paidAt = unread ? spendRead() : null
+      if (unread && paidAt === null)
+        throw Object.assign(new Error(PULL_REQUEST_READ_BUDGET_SPENT), { code: 'limit_reached' })
+      const set = watchers.get(url) ?? new Set()
       // Each watch is its own, even with the same listener.
-      const own = (pullRequest: ModulePullRequest) => listener(pullRequest)
+      let heard = false
+      const own = (pullRequest: ModulePullRequest) => {
+        heard = true
+        listener(pullRequest)
+      }
       set.add(own)
-      watchers.set(target.url, set)
-      // It starts from where the pull request stands, as the host's does.
+      watchers.set(url, set)
+      // It starts from where the pull request stands, as the host's does,
+      // and the watch's poll then reads it, so a reading that moved since
+      // BuildDog last read it is heard as well.
       queueMicrotask(() => {
-        const found = pullRequests.get(target.url)
-        if (found && set.has(own) && !unreadable.has(target.url)) own(structuredClone(found))
+        // A first read that another watch on the URL paid for may have told it already.
+        if (!set.has(own) || heard) return
+        const now = held.get(url)
+        if (!now) return
+        own(structuredClone(now.reading))
+        poll(url)
       })
+      if (paidAt !== null) {
+        if (queued >= limits.queuedReads) {
+          // With five reads waiting, the read is given back, and the watch's
+          // own poll reads the pull request instead, at no cost to the extension.
+          refund(paidAt)
+          queueMicrotask(() => {
+            if (watchers.has(url)) poll(url)
+          })
+        } else {
+          // It waits its turn in the queue with the extension's other reads.
+          queued += 1
+          firstReads.set(url, paidAt)
+          queueMicrotask(() => firstRead(url, paidAt))
+        }
+      }
       return () => {
         set.delete(own)
-        if (set.size === 0) watchers.delete(target.url)
+        if (set.size === 0) watchers.delete(url)
       }
     },
   }
@@ -2531,10 +2743,11 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
     set(input) {
       const target = fakePullRequestTarget(input?.url)
       if (!target.ok) throw new Error(`services.pullRequests.set: ${target.message}`)
-      const before = pullRequests.get(target.url)
+      const url = target.url
+      const before = world.get(url)
       const state: ModulePullRequestState = input.state ?? before?.state ?? 'open'
       const next: ModulePullRequest = {
-        url: target.url,
+        url,
         number: input.number ?? before?.number ?? target.number,
         title: input.title ?? before?.title ?? '',
         state,
@@ -2548,10 +2761,12 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
               : (before?.mergedAt ?? context.now()),
         readAt: input.readAt ?? context.now(),
       }
-      pullRequests.set(target.url, next)
-      const { readAt: _was, ...seenBefore } = before ?? ({} as Partial<ModulePullRequest>)
-      const { readAt: _now, ...seenNow } = next
-      if (!before || JSON.stringify(seenBefore) !== JSON.stringify(seenNow)) tell(next)
+      world.set(url, next)
+      if (input.readAt !== undefined) readAtGiven.add(url)
+      else readAtGiven.delete(url)
+      // A watched pull request is read with BuildDog's own, and its listeners
+      // hear a reading that moved.
+      if (watchers.has(url)) poll(url)
     },
     setUnreadable(url, value = true) {
       const target = fakePullRequestTarget(url)
@@ -2561,6 +2776,7 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
     },
     watched: () => [...watchers.keys()],
     reads,
+    asked,
   }
   return { registry, handle }
 }
@@ -2586,7 +2802,11 @@ export type FakeUsageLimitSnapshot = {
 
 /** The plan limits the host has heard from the CLIs, and the levers that change them. */
 export type FakeUsageLimits = {
-  /** Put a CLI's plan, replacing what it held, as a reading would; `onChanged` listeners hear it. */
+  /**
+   * Put a CLI's plan, replacing what it held, as a reading would. `onChanged`
+   * listeners hear it when what the limits say moved, as in BuildDog: a
+   * reading that changes only when it was observed tells nobody.
+   */
   set(snapshot: FakeUsageLimitSnapshot): void
   /**
    * Hold a CLI back until `resetsAt` (null: the CLI did not say until when).
@@ -2601,7 +2821,6 @@ export type FakeUsageLimits = {
 
 function usageLimitsRegistry(context: FakeServiceContext): { registry: object; handle: FakeUsageLimits } {
   const snapshots = new Map<string, FakeUsageLimitSnapshot>()
-  const listeners = new Set<(limits: UsageLimits) => void>()
   const windowOf = (window: FakeUsageLimitWindow): UsageLimitWindow => ({
     id: window.id,
     label: window.label ?? window.id,
@@ -2639,17 +2858,35 @@ function usageLimitsRegistry(context: FakeServiceContext): { registry: object; h
     }
   }
   const read = (): UsageLimits => ({ snapshots: [...snapshots.values()].map(snapshotOf) })
+  // What the limits say, without the age of each reading: as in BuildDog, a
+  // listener hears only a change that it would act on.
+  const signature = (limits: UsageLimits): string =>
+    JSON.stringify(
+      limits.snapshots.map(({ observedAt: _snapshotAge, windows, ...snapshot }) => ({
+        ...snapshot,
+        windows: windows.map(({ observedAt: _windowAge, ...window }) => window),
+      })),
+    )
+  const listeners = new Map<(limits: UsageLimits) => void, { told: string }>()
   const changed = (): void => {
-    for (const listener of [...listeners]) listener(read())
+    const limits = read()
+    const said = signature(limits)
+    for (const [listener, last] of [...listeners]) {
+      if (last.told === said || !listeners.has(listener)) continue
+      last.told = said
+      listener(structuredClone(limits))
+    }
   }
   const registry = {
     async get(_moduleId: string): Promise<UsageLimits> {
       return read()
     },
     onChanged(_moduleId: string, listener: (limits: UsageLimits) => void): () => void {
-      listeners.add(listener)
+      // Each listener is its own, and starts from the limits as they stand.
+      const own = (limits: UsageLimits) => listener(limits)
+      listeners.set(own, { told: signature(read()) })
       return () => {
-        listeners.delete(listener)
+        listeners.delete(own)
       }
     },
   }

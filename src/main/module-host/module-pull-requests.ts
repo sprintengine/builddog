@@ -88,9 +88,10 @@ export function createModulePullRequestRegistry(deps: ModulePullRequestDeps): Mo
         listener(pullRequest)
       })
       if (!hold.ok) throw new PullRequestWatchError(refusalCode(hold), hold.message)
-      // The host also lets go of every hold of the module when its worker
-      // ends (`releaseHolder`), so a stop that is refused, after a revoke or
-      // an uninstall, leaves nothing held.
+      // When the worker ends, the host calls this stop itself, past the gate
+      // that refuses the worker's own after a revoke (worker-session.ts), so
+      // nothing stays held. It also lets go of every hold of a module that
+      // is switched off or no longer approved (`releaseHolder`).
       return () => {
         if (stopped) return
         stopped = true

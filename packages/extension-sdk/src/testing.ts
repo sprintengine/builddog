@@ -140,7 +140,7 @@ export type {
   FakeWorkspaceGitInfo,
   FakeWorkspaces,
 } from './testing-services.js'
-export { MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
+export { FAKE_EFFORT_LEVELS, FAKE_PULL_REQUEST_LIMITS, MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
 // A components panel under test: mounted on the real runtime, drawn as Studio draws it.
 export { defineCheck, mountPanel, stored } from './testing-components.js'
 export type {
@@ -1222,8 +1222,8 @@ export type FakeFrameHost = {
   drafts: Array<{ workspaceId: string; prompt: string; name?: string }>
   /** Doors opened, by id. */
   openedDoors: string[]
-  /** Chats and files brought to the front. */
-  focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string }>
+  /** Chats and files brought to the front, with the line and column that a file was opened at. */
+  focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string; line?: number; column?: number }>
   /** Log rows raised with `notify` (Settings ▸ Log). */
   notifications: ModuleNotifyInput[]
   /** Lines written to its log (`log.write`), in order. */
@@ -1233,9 +1233,10 @@ export type FakeFrameHost = {
   /** URLs opened with `shell.openExternal`, in order. */
   openedUrls: string[]
   /**
-   * Grant one gesture: the next `shell.openExternal` within a second is
-   * admitted, as a press on a still Studio control grants one in a
-   * components panel. Without one it is `not_permitted`.
+   * Grant one gesture: the next `shell.openExternal` or `tabs.focus` within a
+   * second is admitted, as a press on a still Studio control grants one in a
+   * components panel, and as a click inside a frame that draws itself does.
+   * Without one, each is `not_permitted`.
    */
   grantGesture(): void
   /** A components panel's persisted atoms as stored: the extension's, and each workspace's. */
@@ -1676,8 +1677,29 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       return { ok: true }
     },
     'tabs.focus': (p) => {
+      // The press is spent first, as BuildDog's window spends it before it reads the params.
+      if (clock() > gestureUntil)
+        throw frameError(
+          'not_permitted',
+          'Bringing a chat or a file to the front needs a press: on one of BuildDog’s controls in a components panel, or inside the frame.',
+        )
+      gestureUntil = 0
       if (p.kind !== 'chat' && p.kind !== 'file') throw frameError('invalid_params', '"kind" is chat or file.')
-      fake.focusedTabs.push({ workspaceId: String(p.workspaceId), kind: p.kind, id: String(p.id) })
+      const position = (value: unknown) =>
+        value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1)
+      if (!position(p.line) || !position(p.column))
+        throw frameError('invalid_params', '"tabs.focus" takes a line and a column as whole numbers from 1.')
+      if (p.kind === 'chat' && (p.line !== undefined || p.column !== undefined))
+        throw frameError('invalid_params', '"tabs.focus" takes a line and a column only for a file.')
+      if (p.column !== undefined && p.line === undefined)
+        throw frameError('invalid_params', '"tabs.focus" takes a column only beside a line.')
+      fake.focusedTabs.push({
+        workspaceId: String(p.workspaceId),
+        kind: p.kind,
+        id: String(p.id),
+        ...(p.line === undefined ? {} : { line: p.line as number }),
+        ...(p.column === undefined ? {} : { column: p.column as number }),
+      })
       return { focused: true }
     },
     'doors.open': (p) => {

@@ -9,7 +9,7 @@ import { test } from 'node:test'
 
 import { createFakeFrameHost, createFakeMainHost } from '@builddog/extension-sdk/testing'
 
-import { chatLabel } from '../extension/src/companion'
+import { chatLabel, openChat } from '../extension/src/companion'
 import { activate } from '../extension/src/main'
 import type { CompanionMethods } from '../extension/src/protocol'
 import { manifest } from './manifest'
@@ -71,5 +71,25 @@ test('the panel reaches the worker’s methods, and names each chat with how it 
   const listed = await methods.read('list', {})
   assert.ok(listed.ok)
   assert.match(chatLabel(listed.result[0]!), /^Project summary · /)
+  assert.deepEqual(frame.undeclared, [])
+})
+
+test('a chat opens from the person’s press on its row, and a call with no press is refused aloud', async () => {
+  const main = createFakeMainHost({ manifest })
+  activate(main.host)
+  const frame = createFakeFrameHost({ manifest, main })
+  const studio = frame.studio({ point: 'panels', id: 'chats', workspaceId: 'ws-app' })
+  const started = await studio.methods<CompanionMethods>().operate('start', { workspaceId: 'ws-app' })
+  assert.ok(started.ok, JSON.stringify(started))
+  const chat = started.result.conversation
+
+  // After an await, or from a timer, there is no press: the refusal comes back to show.
+  assert.match(String(await openChat(studio, chat)), /needs a press/)
+  assert.deepEqual(frame.focusedTabs, [])
+
+  // A press on the chat's row.
+  frame.grantGesture()
+  assert.equal(await openChat(studio, chat), null)
+  assert.deepEqual(frame.focusedTabs, [{ workspaceId: chat.workspaceId, kind: 'chat', id: chat.agentId }])
   assert.deepEqual(frame.undeclared, [])
 })

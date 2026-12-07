@@ -501,8 +501,10 @@ chat"). Tests: `src/main/module-host/module-usage-limits.test.ts`,
 
 **Opening a chat from a surface** (the frame method `tabs.focus` with kind `chat`, which brings the workspace to the
 front): `src/renderer/src/modules/workspace-tabs.ts`, wired in `src/renderer/src/modules/index.ts`. Doc:
-`packages/extension-sdk/guide/conversations.md` ("Opening a chat for the person"). Tests:
-`src/renderer/src/modules/live-runtime.test.ts`.
+`packages/extension-sdk/guide/conversations.md` ("Opening a chat for the person"). The press that it needs, and a
+file's line and column, are checked in `src/renderer/src/modules/extension-frame-host.ts`. Tests:
+`src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
+`src/renderer/src/modules/extension-frame-host.test.ts`.
 
 **What extensions hand agents** (an extension's skills, MCP servers and model providers, `contributes.skills`,
 `.mcpServers`, `.providers`): the points and their shared rules in `packages/extension-sdk/src/extension-manifest.ts`

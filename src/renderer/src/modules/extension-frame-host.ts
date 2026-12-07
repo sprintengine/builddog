@@ -19,13 +19,19 @@
 //   undrawn frame's own timers about once a second;
 // - gives a components panel's persisted writes (`atoms.write`) a lane of
 //   their own, bigger than a call's;
-// - lets only a surface that the person can see move them to another chat
-//   or file (`tabs.focus`), so a hidden panel cannot pull them around.
+// - lets only a surface that the person can see, and has just pressed, move
+//   them to another chat or file (`tabs.focus`), so a panel cannot pull them
+//   around on a timer. A components panel spends the press itself. A frame
+//   that draws itself is admitted once, and then not again for a second, as a
+//   sealed visual's link is: the window cannot see a press inside the frame,
+//   only that the person activated it a moment ago.
 //
 // The frame is told apart by its window object alone, never by anything it
 // says about itself.
 
 import { copy } from '../../../shared/copy'
+import { LINK_OPEN_COOLDOWN_MS } from '../lib/visual/sealedVisualMessages'
+import type { ModuleFocusTabInput } from './workspace-tabs'
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/services'
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
@@ -51,7 +57,7 @@ export type ExtensionFrameClient = {
   toast(params: Record<string, unknown>): void
   chatDraft(params: Record<string, unknown>): Promise<unknown>
   openDoor(id: string): boolean
-  focusTab(input: { workspaceId: string; kind: 'chat' | 'file'; id: string }): boolean
+  focusTab(input: ModuleFocusTabInput): boolean
   /**
    * Follow one of Studio's events for the frame, once the Studio admitted it:
    * its Studio's stream, held there to the extension and this window's grant,
@@ -117,6 +123,14 @@ export type ExtensionFrameHostOptions = {
    * (`tabs.focus`). Without it, the surface is taken to be out of sight.
    */
   shown?: () => boolean
+  /**
+   * Whether the person's own gesture went to this frame just now: the window
+   * has transient user activation, and keyboard focus is in the frame, which
+   * only a gesture toward it puts there (extension-frame-focus.ts). A frame
+   * that draws itself needs this for `tabs.focus`; a components panel spends
+   * a press instead. Without it, the frame has no such gesture.
+   */
+  activated?: () => boolean
   call: (method: string, params: unknown) => Promise<StudioExtensionCallAnswer>
   client: ExtensionFrameClient
   theme: () => ExtensionFrameTheme
@@ -186,6 +200,20 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   const waiting = new Set<number>()
   const cancelled = new Set<number>()
   let alive = true
+  // When a frame that draws itself last brought a tab to the front.
+  let lastFocusedAt: number | null = null
+  // One `tabs.focus` for the person's activation: in a components panel, the
+  // press that it spends; in a frame that draws itself, an activation while
+  // the frame has the keyboard, and not again within the cooldown, so one
+  // press cannot become a run of them.
+  const admitFocus = (): boolean => {
+    if (options.components) return options.components.takeGesture()
+    if (options.activated?.() !== true) return false
+    const at = now()
+    if (lastFocusedAt !== null && at - lastFocusedAt < LINK_OPEN_COOLDOWN_MS) return false
+    lastFocusedAt = at
+    return true
+  }
   // `hello` went out: a later argument is the frame's to hear as `open`.
   let greeted = false
   // Closed, and waiting a moment for the unloading document's last writes.
@@ -251,15 +279,30 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       return { ok: true }
     }
     if (method === 'tabs.focus') {
-      const { workspaceId, kind, id } = given
+      const { workspaceId, kind, id, line, column } = given
       if (typeof workspaceId !== 'string' || (kind !== 'chat' && kind !== 'file') || typeof id !== 'string')
         throw new Error('"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.')
+      const position = (value: unknown) =>
+        value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1)
+      if (!position(line) || !position(column)) throw new Error(copy.modules.extensionFrameHost.focusPositionNotWhole)
+      if (kind === 'chat' && (line !== undefined || column !== undefined))
+        throw new Error(copy.modules.extensionFrameHost.focusPositionForChat)
+      if (column !== undefined && line === undefined)
+        throw new Error(copy.modules.extensionFrameHost.focusColumnWithoutLine)
       // Bringing a chat forward closes an open door or Settings, so only a
       // surface the person is looking at may do it. A panel in a hidden tab,
       // a door that is not open, or a minimized window answers false
       // and moves nothing.
       if (options.shown?.() !== true) return { focused: false }
-      return { focused: options.client.focusTab({ workspaceId, kind, id }) }
+      return {
+        focused: options.client.focusTab({
+          workspaceId,
+          kind,
+          id,
+          ...(line === undefined ? {} : { line: line as number }),
+          ...(column === undefined ? {} : { column: column as number }),
+        }),
+      }
     }
     throw new Error(`"${method}" is not carried out in a window.`)
   }
@@ -273,6 +316,10 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         code: 'not_permitted',
         message: copy.modules.extensionFrameHost.openingNeedsAPress,
       })
+    // Moving the person to another chat or file is theirs to ask for, so it
+    // needs a press as well (`admitFocus`).
+    if (method === 'tabs.focus' && !admitFocus())
+      return answer(id, { code: 'not_permitted', message: copy.modules.extensionFrameHost.focusNeedsAPress })
     const answered = await options.call(method, params)
     if (!answered.ok) return answer(id, { code: answered.code, message: answered.message })
     if (extensionFrameMethod(method)?.runs !== 'client') return answer(id, { result: answered.result })

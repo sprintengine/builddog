@@ -80,7 +80,7 @@ seconds, each at most 64 KiB.
 | `worker.read`, `worker.operate` | what `methods()` sends | — | `extension:read`, `extension:operate` |
 | `toast` | `{ tone, message, detail? }`, in the window that opened it | — | `extension:read` |
 | `chat.draft` | `{ workspaceId, prompt, name? }`: a chat with the prompt drafted for the person to send | `chat:draft` | `conversation:create` |
-| `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id }` | — | `workspace:read` |
+| `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id, line?, column? }`: a file's tab at a 1-based line and column. Only after the person's press in the surface (`not_permitted` otherwise) | — | `workspace:read` |
 | `doors.open` | `{ id }`: one of the extension's own doors | — | `extension:read` |
 
 `files.*` reach only files inside a workspace's folder: a path is relative to

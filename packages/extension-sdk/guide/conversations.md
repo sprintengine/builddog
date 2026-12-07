@@ -42,6 +42,18 @@ surface was opened in, or one that `create` answered. The window brings that
 chat to the front and selects the agent's tab. It works the same way for a
 chat on another paired machine that the window holds.
 
+The call needs the person's press, because it moves them. In a components
+panel, make it from the handler of a press on one of BuildDog's controls (the
+gesture rule in the `components` topic), and each press is good for one call.
+In a frame that draws itself, make it from the person's own click or key press
+inside the frame, while it holds the keyboard. BuildDog cannot see that press,
+only that the person activated the window in the last few seconds and the
+frame has the keyboard. So it admits one call, and then none for a second
+after it. That is the whole guarantee for a frame: a call from a timer within
+a few seconds of the person's press can still get through, once a second. A
+call at any other time, from a timer, a worker event or anything else, is
+refused with `not_permitted`, and nothing moves.
+
 The call answers `{ focused: false }` and moves nothing when the window does
 not hold that chat, including a chat that another window shows, or when the
 chat has no such agent. It also answers `{ focused: false }` when the person
@@ -50,6 +62,18 @@ panel in a chat that is not in front, or a door that is not open. It is the
 person's own window moving, and the extension learns nothing about the chat
 from it, so it is not limited to the extension's own chats. There is no
 separate `chat.open`.
+
+A file comes forward the same way, with `kind: 'file'` and its path in the
+workspace as `id`, when the window already has a tab that shows it; the call
+does not open a new one. Give `line`, and optionally `column`, both counted
+from 1, and its editor puts the caret there and takes the keyboard, as the
+person's own open of a search result does:
+`studio.host.call('tabs.focus', { workspaceId, kind: 'file', id: 'src/app.ts', line: 42 })`.
+The caret moves only if the file's editor shows within a few seconds. A tab
+that shows something else, such as a Markdown preview, comes forward as it
+is, and its caret stays put when the person switches it to the source later.
+A line or a column that is not a whole number from 1, a column without a line,
+or either one for a chat is refused with `invalid_params`.
 
 ## Runtime ids
 
@@ -97,7 +121,7 @@ export function activate(studio: MainHost): void {
           commandId,                                    // a retried call finds the chat the first one made
           name: 'Release notes',
           prompt: 'Draft release notes from the commits since the last tag. Do not push.',
-          // cli, model, skills, attachments, permissionPreset: optional
+          // cli, model, effort, skills, attachments, permissionPreset: optional
         })
         if (!started.ok) return started                 // { ok: false, code, message }
         const ref = { workspaceId: started.conversation.workspaceId, agentId: started.conversation.agentId }
@@ -117,7 +141,7 @@ export function activate(studio: MainHost): void {
 
 | Method | Needs | Notes |
 | --- | --- | --- |
-| `create({ workspaceId, prompt?, name?, cli?, model?, skills?, attachments?, permissionPreset?, permissionMode?, allowedTools?, commandId?, worktree? })` | operate | Resolves `{ ok: true, conversation }` once the chat exists. `prompt` is sent as the first turn. `permissionPreset` (`manual`, `none`, `auto`, `bypass`) absent = the person's default; `'bypass'` skips the runtime's approval prompts — only when the person asked for it, and only with `conversation:bypass` declared (otherwise it runs on `auto`). `permissionMode` is the CLI's own mode at that preset. `allowedTools` are used without asking and need `conversation:bypass`. `worktree: { name? }` starts the chat in a fresh git worktree (branch `<prefix>/<name>-<suffix>`, the person's worktree branch prefix being `agent` unless they changed it) in a new workspace of its own — address it by the answer's `workspaceId`; a project that is not a git repository answers `worktree_unavailable`. |
+| `create({ workspaceId, prompt?, name?, cli?, model?, effort?, skills?, attachments?, permissionPreset?, permissionMode?, allowedTools?, commandId?, worktree? })` | operate | Resolves `{ ok: true, conversation }` once the chat exists. `prompt` is sent as the first turn. `effort` is one of the levels that the CLI offers and its chat runs, and the chat keeps it as a window's New chat keeps its effort pick, so every `send` runs at it until the person picks another. Another level answers `invalid_input` and starts nothing, and so does a level that the CLI runs only in a terminal (Codex's `max` and `ultra`), or any effort for a CLI that offers none. An AgentPicker offers only the levels that `create` takes, so its choice can be passed on as it is. `permissionPreset` (`manual`, `none`, `auto`, `bypass`) absent = the person's default; `'bypass'` skips the runtime's approval prompts — only when the person asked for it, and only with `conversation:bypass` declared (otherwise it runs on `auto`). `permissionMode` is the CLI's own mode at that preset. `allowedTools` are used without asking and need `conversation:bypass`. `worktree: { name? }` starts the chat in a fresh git worktree (branch `<prefix>/<name>-<suffix>`, the person's worktree branch prefix being `agent` unless they changed it) in a new workspace of its own — address it by the answer's `workspaceId`; a project that is not a git repository answers `worktree_unavailable`. |
 | `send(ref, { message, skills?, attachments?, steer? })` | operate | Another turn. `steer: true` lands it inside the turn that is running. |
 | `interrupt(ref)` / `stop(ref)` | operate | Stop the current turn / end the session. |
 | `respondToApproval(ref, { requestId, decision, answers?, commandId? })` | operate | Answer an `approval_requested` event: `decision` is `once`, `conversation` (that kind of request, for the rest of the chat) or `deny`; the older `approved: boolean` still works. Approve only what the person would approve. |
