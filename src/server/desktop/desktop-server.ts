@@ -393,7 +393,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     moduleRoot: defaultUserModuleRoot,
     machine: () => hostname().trim(),
     // The shell's canvas tools hold to the person's Canvas switch, which a window reports here.
-    registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot),
+    windows: { registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot) },
     extensionOpener,
     panelOpenBudgets,
   })

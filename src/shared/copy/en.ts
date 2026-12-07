@@ -5431,6 +5431,11 @@ export const en = {
       agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
         `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
     },
+    // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.
+    extensions: {
+      noWindowToReport:
+        'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed by extension.installed.',
+    },
   },
   studioServer: {
     // src/renderer/src/components/studioServer/studioServerToast.ts

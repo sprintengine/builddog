@@ -1,0 +1,265 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { connect as connectSocket } from 'node:net'
+import { hostname, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { afterAll, beforeAll, test } from 'vitest'
+
+import {
+  connect,
+  webSocketTransport,
+  type StudioClient,
+  type StudioWebSocketConstructor,
+} from '../../packages/client-runtime/src/public'
+import { extensionManifest, writeExtensionFolder } from '../../tests/extension-folder'
+
+// A standalone server hosts extensions of its own, end to end: the server is
+// built into its bundle the way `npm run build:server` builds it, with the
+// worker entry beside it, and run by the `node` running this suite. An owner's
+// connection (a window's ticket, as a desktop window presents it) installs an
+// extension from a folder on the server's machine, approves it as it was
+// shown, and switches it on. An agent's MCP connection to that server's
+// gateway then calls the extension's tool, whose worker writes into its own
+// storage, which is in the server's data directory. The question that asks
+// the person names the machine, and nothing lands in the home folder, where
+// the desktop app keeps its own extensions.
+
+const ROOT = join(__dirname, '..', '..')
+const FIXTURE = join(__dirname, '__fixtures__', 'serve-for-owner.cjs')
+// The origin a window loaded from the app's files says; the fixture mints its tickets for it.
+const WINDOW_ORIGIN = 'file://'
+
+let scratch = ''
+let bundle = ''
+
+beforeAll(() => {
+  scratch = realpathSync(mkdtempSync(join(tmpdir(), 'studio-server-extensions-')))
+  // Beside the checkout's node_modules, so its dependencies resolve the way
+  // they do for out/server/server.cjs, in a folder of its own so that the
+  // worker entry built beside it is this run's.
+  bundle = join(ROOT, 'node_modules', '.cache', 'sprintengine', `studio-server-extensions-${process.pid}`, 'server.cjs')
+  execFileSync(process.execPath, [join(ROOT, 'scripts', 'build-server.mjs'), '--outfile', bundle], {
+    cwd: ROOT,
+    stdio: 'pipe',
+  })
+}, 120_000)
+
+afterAll(() => {
+  if (scratch) rmSync(scratch, { recursive: true, force: true })
+  if (bundle) rmSync(join(bundle, '..'), { recursive: true, force: true })
+})
+
+/** A home of its own, so nothing the server does reaches the real one. */
+function isolatedEnv(home: string): NodeJS.ProcessEnv {
+  mkdirSync(home, { recursive: true })
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home }
+  env.XDG_DATA_HOME = join(home, '.local', 'share')
+  env.XDG_STATE_HOME = join(home, '.local', 'state')
+  for (const key of Object.keys(env)) if (key.startsWith('SPRINTENGINE_')) delete env[key]
+  return env
+}
+
+/** The fixture's process: its ready line, then a ticket for each one asked. */
+function serve(dataDir: string, env: NodeJS.ProcessEnv) {
+  const child: ChildProcessWithoutNullStreams = spawn(process.execPath, [FIXTURE, bundle, dataDir, ROOT], {
+    env,
+    cwd: tmpdir(),
+  })
+  let stderr = ''
+  child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')))
+  const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)))
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  const next = async (): Promise<Record<string, any>> => {
+    const line = await lines.next()
+    assert.equal(line.done, false, `the server wrote nothing more on stdout; stderr:\n${stderr}`)
+    const message = JSON.parse(line.value) as Record<string, any>
+    assert.equal(message.fatal, undefined, `${message.fatal}\nstderr:\n${stderr}`)
+    return message
+  }
+  // One question at a time, each answered by the next line.
+  let asking = Promise.resolve<unknown>(undefined)
+  const ask = (op: string): Promise<Record<string, any>> => {
+    const asked = asking.then(async () => {
+      child.stdin.write(`${JSON.stringify({ op })}\n`)
+      return next()
+    })
+    asking = asked.catch(() => undefined)
+    return asked
+  }
+  // A ticket is good for one connection.
+  const ticket = async (): Promise<{ url: string; token: string }> => {
+    const answer = await ask('ticket')
+    assert.ok(answer.ticket, JSON.stringify(answer))
+    return answer.ticket as { url: string; token: string }
+  }
+  return { child, next, ask, ticket, exited, stderr: () => stderr }
+}
+
+/** Node's WebSocket, saying the origin that a desktop window's says. */
+function windowWebSocket(): StudioWebSocketConstructor {
+  const NodeWebSocket = (globalThis as unknown as { WebSocket: new (url: string, init: unknown) => unknown }).WebSocket
+  return class {
+    constructor(url: string) {
+      return new NodeWebSocket(url, { headers: { origin: WINDOW_ORIGIN } }) as never
+    }
+  } as unknown as StudioWebSocketConstructor
+}
+
+/** One newline-delimited JSON-RPC exchange per call, on one connection: an agent's MCP bridge. */
+async function mcpSession(socketPath: string) {
+  const socket = connectSocket(socketPath)
+  await new Promise<void>((resolve, reject) => socket.once('connect', resolve).once('error', reject))
+  const replies = createInterface({ input: socket })[Symbol.asyncIterator]()
+  let id = 0
+  const call = async (method: string, params: Record<string, unknown> = {}): Promise<Record<string, any>> => {
+    socket.write(`${JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params })}\n`)
+    for (;;) {
+      const next = await replies.next()
+      assert.equal(next.done, false, 'the gateway closed the connection')
+      const message = JSON.parse(next.value) as Record<string, any>
+      if (message.id === id) return message
+    }
+  }
+  return {
+    call,
+    async toolNames(): Promise<string[]> {
+      const listed = await call('tools/list')
+      return (listed.result?.tools as Array<{ name: string }>).map((tool) => tool.name)
+    },
+    close: () => socket.end(),
+  }
+}
+
+async function eventually(check: () => Promise<boolean>, what: string, timeoutMs = 15_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    if (await check()) return
+    if (Date.now() > deadline) throw new Error(`Timed out waiting until ${what}.`)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+const NOTE_TOOL = {
+  name: 'notes_write',
+  description: 'Keep a note in the extension’s own storage.',
+  access: 'operate' as const,
+  inputSchema: {
+    type: 'object',
+    properties: { text: { type: 'string', description: 'The note.' } },
+    required: ['text'],
+    additionalProperties: false,
+  },
+}
+
+// The worker writes the note into its own storage and says where it is and
+// which machine it ran on, so the test sees that both are the server's.
+const NOTES_WORKER = `const { mkdirSync, writeFileSync } = require('node:fs')
+const { hostname } = require('node:os')
+const { join } = require('node:path')
+exports.activate = (studio) => studio.registerMcpTools([{
+  name: 'notes_write',
+  description: 'from code',
+  inputSchema: ${JSON.stringify(NOTE_TOOL.inputSchema)},
+  handler: async (args) => {
+    const dir = studio.getModuleDataDir()
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'note.txt')
+    writeFileSync(file, String(args.text))
+    return { content: [{ type: 'text', text: JSON.stringify({ file, machine: hostname(), pid: process.pid }) }] }
+  },
+}])
+`
+
+test('a standalone server installs, approves and runs an extension of its own, whose tool its agents call', async () => {
+  const home = join(scratch, 'home')
+  const dataDir = join(scratch, 'data')
+  const served = serve(dataDir, isolatedEnv(home))
+  let owner: StudioClient | null = null
+  let mcp: Awaited<ReturnType<typeof mcpSession>> | null = null
+  try {
+    const { ready } = await served.next()
+    assert.ok(ready?.gatewaySocket, `the gateway is up; stderr:\n${served.stderr()}`)
+    // The person's Scheduled agents switch is the module kernel's here too, and on by default.
+    await eventually(async () => (await served.ask('scheduler')).scheduler === true, 'the scheduler runs')
+
+    // The owner's connection, as a desktop window makes it: a ticket, then the window listener.
+    owner = await connect({
+      transport: webSocketTransport({ ticket: served.ticket, WebSocket: windowWebSocket() }),
+      client: { name: 'owner window', kind: 'desktop' },
+      reconnect: false,
+      heartbeat: false,
+      parkWhenOffline: false,
+    })
+    assert.equal(owner.welcome.grant.owner, true, JSON.stringify(owner.welcome.grant))
+    assert.ok(owner.supports('extension-host'), 'a standalone server offers the extension host')
+    const studio = owner
+
+    // An extension in a folder on the server's machine, as its author left it.
+    const source = writeExtensionFolder(join(scratch, 'source', 'notes'), {
+      manifest: extensionManifest({
+        id: 'notes',
+        name: 'Notes',
+        permissions: ['tools:contribute', 'storage:own'],
+        contributes: { mcpTools: [NOTE_TOOL] },
+      }),
+      files: { 'dist/main.cjs': NOTES_WORKER },
+    })
+    const installed = await studio.request('extension.install', { path: source, commandId: 'install-notes' })
+    assert.equal(installed.ok, true, JSON.stringify(installed))
+    const moduleId = installed.ok ? installed.moduleId : ''
+    assert.equal(moduleId, 'local.notes')
+    // Installed into the server's own data directory, not where the desktop keeps its extensions.
+    assert.ok(existsSync(join(dataDir, 'installed-extensions', moduleId, 'extension.json')))
+    assert.equal(existsSync(join(home, '.sprintengine', 'extensions', moduleId)), false)
+
+    // What a person is asked from: the extension, waiting, and the machine it would run on.
+    const listed = await studio.request('extension.installed', {})
+    assert.equal(listed.machine, hostname().trim())
+    const view = listed.modules.find((module) => module.manifest.id === moduleId)
+    assert.equal(view?.approval.state, 'pending', JSON.stringify(view?.approval))
+    const fingerprint = view?.approval.state === 'pending' ? view.approval.fingerprint : ''
+
+    // Not approved: nothing of it reaches the agents.
+    mcp = await mcpSession(ready.gatewaySocket)
+    await mcp.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
+    assert.equal((await mcp.toolNames()).includes(NOTE_TOOL.name), false, 'an unapproved extension hands out no tool')
+
+    // Approved as it was shown, and switched on, as Settings does.
+    const approved = await studio.request('extension.approve', { moduleId, fingerprint, commandId: 'approve-notes' })
+    assert.equal(approved.ok, true, JSON.stringify(approved))
+    const enabled = await studio.request('extension.setEnabled', { moduleId, enabled: true, commandId: 'on-notes' })
+    assert.equal(enabled.ok, true, JSON.stringify(enabled))
+
+    // The agent's list follows, and its call runs the worker on this server.
+    const session = mcp
+    await eventually(async () => (await session.toolNames()).includes(NOTE_TOOL.name), 'the tool is listed')
+    const called = await session.call('tools/call', { name: NOTE_TOOL.name, arguments: { text: 'kept here' } })
+    assert.notEqual(called.result?.isError, true, JSON.stringify(called))
+    const ran = JSON.parse(called.result.content[0].text) as { file: string; machine: string; pid: number }
+    assert.ok(ran.file.startsWith(join(dataDir, '')), `${ran.file} is in the server's data directory`)
+    assert.equal(readFileSync(ran.file, 'utf8'), 'kept here')
+    assert.equal(ran.machine, hostname())
+    assert.notEqual(ran.pid, ready.pid, 'the worker runs in a process of its own')
+
+    // A server with no window of its own keeps no registry that a window reports.
+    const reported = await studio.request('extension.reportRegistry', {
+      snapshot: { capturedAt: Date.now(), channel: 'production', modules: [] },
+      commandId: 'report',
+    })
+    assert.equal(reported.ok, false)
+    assert.match(JSON.stringify(reported), /no window of its own/)
+
+    // Removed by the owner: its folder goes, and so does its tool.
+    const removed = await studio.request('extension.uninstall', { moduleId, commandId: 'remove-notes' })
+    assert.equal(removed.ok, true, JSON.stringify(removed))
+    assert.equal(existsSync(join(dataDir, 'installed-extensions', moduleId)), false)
+    await eventually(async () => !(await session.toolNames()).includes(NOTE_TOOL.name), 'the tool is gone')
+  } finally {
+    mcp?.close()
+    owner?.close()
+    served.child.stdin.write('{"op":"stop"}\n')
+    assert.equal(await served.exited, 0, served.stderr())
+  }
+}, 120_000)

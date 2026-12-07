@@ -37,11 +37,15 @@ import { resolveModuleEnablement } from '../../shared/modules/resolve'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
 import type { StudioPlatform } from '../platform/platform'
+import { copy } from '../../shared/copy'
 
-// The module kernel in the desktop's Studio server (phase 6 spec, 12.2):
-// every module's server half, its MCP tools on the server's gateway, its
-// events and bell rows on the Studio RPC's `module.*` streams, over the
-// server's own services.
+// The module kernel in a Studio server (phase 6 spec, 12.2): every module's
+// server half, its MCP tools on the server's gateway, its events and bell rows
+// on the Studio RPC's `module.*` streams, over the server's own services.
+// Every kind of server composes it: the desktop's own, a standalone one, a WSL
+// distribution's and an SSH machine's. An extension belongs to the server that
+// it is installed on, so its worker, its storage and its tools run on that
+// machine, beside the agents that use them.
 //
 // What runs here is changed through the Studio RPC (`extension.setEnabled`,
 // `.install`, `.approve`, `.uninstall`, main/modules/module-lifecycle.ts):
@@ -82,8 +86,16 @@ export function createServerModules(deps: {
    * the machine that its worker would run on.
    */
   machine: () => string
-  /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
-  registryReported?: (snapshot: ModuleRegistrySnapshot) => void
+  /**
+   * The server's own windows, which report the module registry that they
+   * resolved (`extension.reportRegistry`): the desktop's. Absent on a server
+   * with no window of its own, which refuses a report, so that the registry of
+   * another machine's window is never taken as this server's.
+   */
+  windows?: {
+    /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
+    registryReported: (snapshot: ModuleRegistrySnapshot) => void
+  }
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
   extensionOpener?: ExtensionOpener
   /** Each extension's budget for its own `openPanel`. */
@@ -100,7 +112,12 @@ export function createServerModules(deps: {
   }
   const enabled = new Set<string>()
   const hub = createStudioModuleHub()
-  const registry = createModuleRegistryMirror(deps.registryReported ? { onWrite: deps.registryReported } : {})
+  const registry: ModuleRegistryMirror = deps.windows
+    ? createModuleRegistryMirror({ onWrite: deps.windows.registryReported })
+    : {
+        read: () => null,
+        write: () => ({ ok: false, message: copy.server.extensions.noWindowToReport }),
+      }
   hub.readRecentFrom(() => load?.kernel.recentNotifications() ?? [])
   // A module's declared methods, called over the Studio RPC's `extension.read` and `extension.operate`.
   hub.serveCallsFrom(async (request) =>

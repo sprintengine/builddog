@@ -1,4 +1,6 @@
 import { mkdirSync } from 'node:fs'
+import { hostname } from 'node:os'
+import { join } from 'node:path'
 
 import type { DistributionTerminalHost } from './wsl/distribution-terminal-host'
 import type { DistributionMachine } from './wsl/distribution-machine'
@@ -31,12 +33,19 @@ import type { SignIns } from './machine/machine-sign-in'
 // Electron. The `studio-server` entry (main.ts) runs it from a shell; a later
 // phase's desktop spawns it with the same options handed over on stdin.
 //
-// Startup is: the data directory exists → whose cipher seals it is settled →
-// the platform is built and installed → the core takes the run lock and builds
-// its stores → the gateway binds its socket and writes its discovery files →
-// the Studio RPC binds the owner socket → ready. Shutdown is the reverse: the
-// RPC first (it audits into the gateway's log), then the gateway, so no call
-// starts on a core that is closing, then the core.
+// At startup the data directory is made, and it is settled whose cipher seals
+// it. Then the platform is built and installed, and the core takes the run
+// lock and builds its stores. The module kernel loads the extensions installed
+// here. The gateway binds its socket and writes its discovery files, the
+// Studio RPC binds the owner socket, and the server is ready. Shutdown goes
+// the other way. The extensions are told first, then the RPC stops (it audits
+// into the gateway's log), then the gateway, so that no call starts on a core
+// that is closing. Then the extensions' workers stop, and the core last.
+//
+// Every kind of server runs it: one started from a shell, a WSL
+// distribution's and an SSH machine's. Each hosts its own extensions, kept in
+// its own data directory (`EXTENSIONS_FOLDER`) and approved by its owner over
+// the owner-only lifecycle methods.
 
 export type StudioServerOptions = {
   dataDir: string
@@ -152,11 +161,21 @@ export const EXIT_FAILED = SERVER_EXIT.failed
 // how long the app's gateway waits at its start.
 const LOCK_WATCH_MS = 500
 
-// What the bundle loads from node_modules on the first chat rather than at
-// start (build:server leaves dependencies out of it): Claude Code's chats and
-// every ACP agent's. Looked for at start, so a bundle copied away from the
-// checkout or app it was built in fails there, by name, and not at a chat.
-const RUNTIME_PACKAGES = ['@anthropic-ai/claude-agent-sdk', '@agentclientprotocol/sdk']
+/**
+ * Where a server that is not the desktop app's own keeps the extensions
+ * installed on it: inside its data directory, so that a server on the same
+ * computer as the desktop never lists the desktop's extensions. An extension
+ * belongs to the server that it is installed on.
+ */
+export const EXTENSIONS_FOLDER = 'installed-extensions'
+
+// What the bundle loads from node_modules after the start rather than as it
+// is read (build:server leaves dependencies out of it): Claude Code's chats
+// and every ACP agent's, on the first chat, and the extension host's, which
+// reads an extension's source with them and is loaded as the server starts.
+// Looked for at start, so a bundle copied away from the checkout or app it was
+// built in fails there, by name, and not at a chat.
+const RUNTIME_PACKAGES = ['@anthropic-ai/claude-agent-sdk', '@agentclientprotocol/sdk', 'es-module-lexer', 'sucrase']
 
 /**
  * Baked in by scripts/build-server.mjs: true for the WSL tree, which inlines
@@ -164,6 +183,11 @@ const RUNTIME_PACKAGES = ['@anthropic-ai/claude-agent-sdk', '@agentclientprotoco
  * look for beside it.
  */
 declare const __STUDIO_SERVER_SELF_CONTAINED__: boolean | undefined
+
+/** Names as a sentence lists them: "a, b and c". */
+function listed(names: readonly string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+}
 
 /** The runtime packages this process cannot resolve from where its code is. */
 export function missingRuntimePackages(resolve: (name: string) => unknown = require.resolve): string[] {
@@ -182,11 +206,15 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   const missing = missingRuntimePackages()
   if (missing.length > 0) {
     throw new StudioServerStartError(
-      `${missing.join(' and ')} cannot be found from ${__dirname}. The server loads its dependencies from the ` +
+      `${listed(missing)} cannot be found from ${__dirname}. The server loads its dependencies from the ` +
         'node_modules beside the checkout or app it was built in; run it from there (or point NODE_PATH at one).',
       EXIT_FAILED,
     )
   }
+  // The extension host, loaded once the packages it needs were found
+  // (`RUNTIME_PACKAGES`): a bundle copied away from them says so, rather than
+  // failing as it is read.
+  const { createServerModules } = await import('./extensions/server-modules')
   try {
     mkdirSync(options.dataDir, { recursive: true, mode: 0o700 })
     mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
@@ -233,6 +261,9 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   try {
     core = createStudioCore(platform, {
       role: 'server',
+      // The person's Scheduled agents switch is held by the module kernel, as
+      // in the desktop: one switch, which an extension's schedules depend on.
+      scheduledAgentsSwitch: 'modules',
       // A chat's agent (Claude Code, Codex, an ACP agent) is handed this
       // server's gateway: the stdio bridge, run by the Node this server runs
       // on, the machine its CLI runs on.
@@ -263,12 +294,25 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     throw error
   }
 
-  const started = createStudioGateway(
+  // The extensions installed on this machine: their workers, their storage
+  // and the tools that they hand this server's agents. No window of this
+  // server's reports a registry, and an extension's panels are drawn by the
+  // clients that reach this server.
+  const modules = createServerModules({
+    platform,
     core,
-    options.tailnetBindAddress === undefined ? {} : { tailnetBindAddress: options.tailnetBindAddress },
-  )
+    log: (message) => options.log?.(message),
+    moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
+    machine: () => hostname().trim(),
+  })
+  const started = createStudioGateway(core, {
+    ...(options.tailnetBindAddress === undefined ? {} : { tailnetBindAddress: options.tailnetBindAddress }),
+    resolveModuleTools: () => modules.mcpTools(),
+    isModuleEnabled: (moduleId) => modules.isEnabled(moduleId),
+  })
   gateway = started
   const rpc = createStudioRpc(core, started, {
+    modules: modules.hub,
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     ...(options.updates ? { updates: options.updates } : {}),
     ...(options.signIns ? { signIns: options.signIns } : {}),
@@ -294,6 +338,9 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   )
   let status: Awaited<ReturnType<StudioGateway['initialize']>>
   try {
+    // Every installed extension's server half, its tools among the gateway's
+    // before an agent's first list.
+    modules.load(started)
     if (options.listen === false) {
       status = started.getStatus()
     } else {
@@ -305,6 +352,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   } catch (error) {
     await rpc.stop().catch(() => undefined)
     await started.shutdown().catch(() => undefined)
+    await modules.shutdown().catch(() => undefined)
     await core.shutdown()
     throw error
   }
@@ -326,6 +374,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     } catch (error) {
       await rpc.stop().catch(() => undefined)
       await started.shutdown().catch(() => undefined)
+      await modules.shutdown().catch(() => undefined)
       await core.shutdown()
       throw new StudioServerStartError(
         `The web listener did not start: ${error instanceof Error ? error.message : String(error)}`,
@@ -334,14 +383,20 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     }
   }
 
+  // The extensions' startup hooks, and a watch on the folder they are
+  // installed in, so that one copied in by hand is listed at once.
+  modules.startup()
+
   let stopping: Promise<void> | null = null
   const stop = (onLeg?: (progress: ShutdownLegProgress) => void): Promise<void> => {
     clearInterval(lockWatch)
     stopping ??= runShutdownLegs(
       [
+        ['modules (begin)', () => modules.shutdownBegin()],
         ...(web ? ([['web', () => web?.stop()]] as const) : []),
         ['studio-rpc', () => rpc.stop()],
         ['gateway', () => started.shutdown()],
+        ['modules', () => modules.shutdown()],
         ['core', () => core.shutdown()],
       ],
       onLeg,

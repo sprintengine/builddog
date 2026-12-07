@@ -586,16 +586,28 @@ servers once, at launch, and keeps a withdrawn one until it is started again.
 
 ### Where extensions run, and what is not built yet (declared)
 
-Extensions run only on the desktop app's own BuildDog, in its process or its
-server process. A BuildDog in a WSL distribution or on an SSH machine, and one
-started on its own (`studio-server serve`, the web listener), holds no
-extension host: no workers, hooks, frames, extension MCP tools or projection
-run there (running the host there is not built). So a hook does not guard a chat such a BuildDog runs,
-whatever its `onError` says; the install review and the extension's row say
-a hook applies to chats on this computer only. A desktop window paired with
-the desktop draws that desktop's extensions. A browser tab is not granted
-`extensions:operate`, and no BuildDog with a web listener holds extensions, so
-a web tab draws no extension surfaces.
+An extension belongs to a server, as a chat does. Every BuildDog server holds
+an extension host of its own: the desktop app's, one started on its own
+(`studio-server serve`), a WSL distribution's and an SSH machine's
+(`src/server/extensions/server-modules.ts`, composed by
+`src/server/desktop/desktop-server.ts` and `src/server/studio-server.ts`). An
+extension is installed on one server and approved there by that server's
+owner, over the owner-only lifecycle methods, and its worker, its storage and
+the tools that it hands agents run on that machine. A hook guards the chats
+of the server that it is installed on, and no other. The approval review names
+the machine (`extension.installed` says its name as `machine`), and an
+extension's row says that a hook applies to chats on the machine that it is
+installed on only.
+
+The desktop app keeps its extensions in the person's BuildDog folder. Any
+other server keeps them in its data directory (`installed-extensions`), so a
+server started on the same computer as the desktop does not list the
+desktop's. A server with no window of its own refuses
+`extension.reportRegistry`. The desktop still relays the tools of its own
+extensions to the agents in its WSL distributions, until a distribution's
+server serves its own. A desktop window paired with the desktop draws that
+desktop's extensions. A browser tab is not granted `extensions:operate`, so a
+web tab draws no extension surfaces.
 
 Not built in this platform, and not offered by the SDK:
 

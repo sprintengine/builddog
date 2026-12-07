@@ -305,6 +305,9 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'git-changelists',
   'handover-exports',
   'held-message-pictures',
+  // The extensions installed on a server that is not the desktop's own
+  // (studio-server.ts), here when such a server shared this folder.
+  'installed-extensions',
   // The local copies of projects' knowledge bases kept as GitHub repositories.
   'knowledge-bases',
   'local-servers',
