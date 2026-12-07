@@ -982,6 +982,9 @@ test('designSystemConformance', async () => {
     })
 
     await run('Tab off the end of the dialog returns to its first control', () => {
+      // A Tab off the end comes from the dialog's last control. A sentinel
+      // reached from outside the trap is a Tab in, which lands on the near end.
+      ;(dom.window.document.getElementById('last') as HTMLElement).focus()
       act(() => {
         sentinels[1].focus()
       })
@@ -993,6 +996,7 @@ test('designSystemConformance', async () => {
     })
 
     await run('Shift+Tab off the front of the dialog returns to its last control', () => {
+      ;(dom.window.document.getElementById('first') as HTMLElement).focus()
       act(() => {
         sentinels[0].focus()
       })
