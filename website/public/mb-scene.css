@@ -68,7 +68,7 @@
 @keyframes mb-spin { to { transform: rotate(360deg); } }
 
 /* A subagent's card in the transcript, and the row for one that was started. */
-.mb-sub, .mb-lane-head { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.mb-sub { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
 .mb-sub { margin: 6px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-app); }
 .mb-sub-logo { width: 22px; height: 22px; margin-top: 1px; color: var(--sem-color-text-primary); }
 .mb-sub-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--sem-font-size-body); line-height: 1.45; color: var(--sem-color-text-default); }
@@ -79,10 +79,6 @@
 .mb-started-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The pane that shows the subagents at work, one under the other. */
-.mb-lanes { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 10px; padding: 0 14px 14px; }
-.mb-lane { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--sem-color-border-default); }
-.mb-lane-feed { display: flex; flex-direction: column; gap: 1px; padding-top: 8px; border-top: 1px solid var(--sem-color-border-subtle); }
-.mb-lane-feed p { margin: 4px 8px; font-size: var(--sem-font-size-body); line-height: 1.5; color: var(--sem-color-text-default); }
 
 /* The browser's empty start page, and the mark of a forwarded port. */
 .mb-pane[data-p='browser'] [data-open], .mb-pane[data-p='browser'].open [data-closed] { display: none; }
@@ -150,7 +146,46 @@
 :where(.ac) :where(h1, h2, h3, p, ul) { margin: 0; padding: 0; }
 :where(.ac) *, :where(.ac) { box-sizing: border-box; }
 .mb-viz { margin-top: 0; }
+.mb-diagram { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 4px 4px 16px; }
+.mb-diagram h3 { margin: 0 0 16px; font-size: var(--sem-font-size-heading); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-node { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-app); font-size: var(--sem-font-size-body); color: var(--sem-color-text-primary); }
+.mb-node b { font-weight: 600; }
+.mb-node small { font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); }
+.mb-node.hot { border-color: color-mix(in oklab, var(--sem-color-status-danger) 55%, transparent); background: color-mix(in oklab, var(--sem-color-status-danger) 7%, var(--sem-color-bg-app)); }
+.mb-arrow { align-self: center; width: 2px; height: 22px; background: var(--sem-color-border-strong); position: relative; }
+.mb-arrow::after { content: ''; position: absolute; left: -4px; bottom: -2px; border: 5px solid transparent; border-top: 6px solid var(--sem-color-border-strong); border-bottom: 0; }
+.mb-fix { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; padding: 12px 14px; border-radius: 10px; border: 1px dashed color-mix(in oklab, var(--sem-color-status-good) 70%, transparent); font-size: var(--sem-font-size-body); color: var(--sem-color-text-default); }
+.mb-fix b { font-weight: 600; color: var(--sem-color-status-good); }
 .mb-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
 .mb-tiles span { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--sem-color-bg-well, #f5f5f4); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); }
 .mb-tiles b { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--sem-color-text-primary); }
 @media (prefers-reduced-motion: reduce) { .mb-ci i, .ac-working i, .ac-fold.running .live { animation: none; } .ac-enter { animation: none; } }
+
+/* The panel beside a chat (subsPane), drawn as the app's ChatPanel: a centred
+   head, then sections of rows with a glyph, a name, a line under it and a
+   fact at the end. Nothing on it is boxed. */
+.mb-panel { overflow: hidden; padding: 36px 12px 16px; gap: 4px; }
+.mb-panel-head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 24px 6px; }
+.mb-panel-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 50%; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-hover); }
+.mb-panel-icon svg { width: 20px; height: 20px; }
+.mb-panel-head h2 { margin: 0; font-size: var(--sem-font-size-heading); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-panel-head p { display: flex; align-items: center; gap: 5px; margin: 2px 0 0; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); }
+.mb-panel-head p i { display: inline-flex; width: 12px; height: 12px; }
+.mb-panel-sec { display: flex; flex-direction: column; }
+.mb-panel-sec h4 { margin: 0; padding: 12px 0 6px; font-size: var(--sem-font-size-meta); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-prow { display: flex; align-items: center; gap: 10px; min-height: var(--sem-size-control-md); margin: 0 -8px; padding: 6px 8px; border-radius: var(--sem-radius-control); }
+.mb-prow-glyph { display: flex; flex: none; color: var(--sem-color-text-muted); }
+.mb-prow-glyph svg { width: 16px; height: 16px; }
+.mb-prow-text { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.mb-prow-text b { overflow: hidden; font-size: var(--sem-font-size-body); font-weight: 400; color: var(--sem-color-text-primary); white-space: nowrap; text-overflow: ellipsis; }
+.mb-prow-text > span { overflow: hidden; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); white-space: nowrap; text-overflow: ellipsis; }
+.mb-live { font-style: normal; color: var(--sem-color-accent-primary); font-variant-numeric: tabular-nums; }
+.mb-prow-meta { display: flex; flex: none; align-items: center; gap: 6px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle); }
+.mb-ro { padding: 1px 7px; border-radius: 999px; background: var(--sem-color-bg-hover); color: var(--sem-color-text-muted); font-size: var(--sem-font-size-micro); white-space: nowrap; }
+.mb-chev { display: inline-flex; width: 12px; height: 12px; color: var(--sem-color-text-subtle); }
+.mb-stat b { font-weight: 500; color: var(--sem-color-diff-added); }
+.mb-stat s { text-decoration: none; color: var(--sem-color-diff-removed, #b4483c); }
+
+/* The page sets its headings in JetBrains Mono. Inside the app they are the
+   app's own, as in the real window. */
+.ac :is(h1, h2, h3, h4) { font-family: var(--sem-font-family-ui); letter-spacing: normal; line-height: 1.3; }

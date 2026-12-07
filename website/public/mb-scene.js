@@ -16,11 +16,11 @@ ICON.sparkle = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strok
 ICON.check = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>'
 
 const CAPTIONS = {
-  agents: 'One agent hands work to others. Each runs on its own model, and you watch them work side by side.',
-  visual: 'An agent answers with a live chart or a table, drawn as HTML inside the chat.',
-  ports: 'A dev server in a container on another machine opens in the built-in browser, with its port forwarded.',
-  term: 'Any chat can be a real terminal, running the coding agent that you already use.',
-  board: 'An extension runs on the server. An agent drives this board, and every device draws it.',
+  agents: 'One agent hands work to others, each on a different model. You can watch them all at once.',
+  visual: 'Agents can answer with charts, tables and diagrams, drawn right in the chat.',
+  ports: 'Start a dev server in a container on another machine, and open it right here.',
+  term: 'Any chat can be a terminal that runs the coding agent that you already use.',
+  board: 'An extension draws this board, and the agent moves its cards while you watch.',
 }
 const TITLES = {
   agents: 'Ship the upload retry queue',
@@ -92,6 +92,21 @@ function tableHtml() {
   return `<div class="mb-table"><div class="mb-tr mb-th"><span data-col="at">Time</span><span data-col="ms" class="sorted">Frame<i></i></span><span>Cause</span></div>${SLOW.map((r, i) => `<div class="mb-tr" data-at="${r.at}" style="--i:${i}"><span>${r.at}</span><span><b style="--w:${(r.ms / 28) * 100}%"></b>${r.ms.toFixed(1)} ms</span><span>${r.cause}</span></div>`).join('')}</div>`
 }
 
+// A diagram that the agent drew as HTML: how an autosave holds up a frame,
+// and the fix.
+function diagramHtml() {
+  const node = (cls, title, note) => `<div class="mb-node ${cls}"><b>${title}</b><small>${note}</small></div>`
+  return `<div class="mb-diagram">
+    <h3>How an autosave holds up a frame</h3>
+    ${node('', 'The autosave starts', 'About every 40 seconds')}
+    <i class="mb-arrow"></i>
+    ${node('', 'The game is written to disk', 'On the main thread, for about 14 ms')}
+    <i class="mb-arrow"></i>
+    ${node('hot', 'The frame misses its 16.7 ms budget', 'It takes 25.8 ms at worst')}
+    <div class="mb-fix"><b>The fix</b><span>Write the save on a worker thread, so the frame never waits for it.</span></div>
+  </div>`
+}
+
 function visualScene() {
   return `
   <div class="ac-chat">
@@ -103,7 +118,8 @@ function visualScene() {
         <div class="ac-visual" data-beat="3"><div class="ac-visual-head">${ICON.html}<span>Visual</span></div><div class="ac-visual-body">${chartHtml()}</div></div>
         <p class="ac-reply" data-beat="4">Each spike follows an autosave. Here are the slowest frames, which you can sort.</p>
         <div class="ac-visual" data-beat="4"><div class="ac-visual-head">${ICON.html}<span>Visual</span></div><div class="ac-visual-body">${tableHtml()}</div></div>
-        <div class="ac-turn-meta" data-beat="4">Fable 5.2 · 38s · 3 steps · 10:21</div>
+        <p class="ac-reply" data-beat="5">The save runs on the main thread, so the frame has to wait for it. I drew how that happens beside the chat.</p>
+        <div class="ac-turn-meta" data-beat="5">Fable 5.2 · 38s · 3 steps · 10:21</div>
       </div>
     </div>
     ${mbDock(`${prPill(214, 64)}${chevronPill}`)}
@@ -158,31 +174,33 @@ function boardScene() {
 
 // The pane beside the chat. One of three shows: the subagents at work, the
 // built-in browser, or the extension's board.
-function laneHtml(logo, cls, title, by, from, rows) {
-  return `
-  <div class="mb-lane" data-beat="${cls}">
-    <div class="mb-lane-head"><span class="mb-sub-logo">${logo}</span><span class="mb-sub-text"><b>${title}</b><span>${by}</span></span><span class="mb-working">${WORKING}<span class="mb-timer" data-from="${from}"></span></span></div>
-    <div class="mb-lane-feed">${rows.map(([t, glyph, a, b, time]) => `<div data-sub="${t}">${glyph ? stepRow(glyph, a, b, time) : `<p>${a}</p>`}</div>`).join('')}</div>
-  </div>`
+// The panel beside a chat, as the app draws it when you choose See subagents:
+// the chat's head, its subagents as rows, and the rows about this chat. It
+// follows ChatPanel, ChatPanelSubagents and PanelRow in the app.
+const DIFF_GLYPH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 3v5M2.5 5.5h5M9 11.5h4.5"/><rect x="1.5" y="1.5" width="13" height="13" rx="3"/></svg>'
+function panelRow(glyph, label, detail, meta, attrs = '') {
+  return `<div class="mb-prow" ${attrs}><span class="mb-prow-glyph">${glyph}</span><span class="mb-prow-text"><b>${label}</b>${detail ? `<span>${detail}</span>` : ''}</span>${meta ? `<span class="mb-prow-meta">${meta}</span>` : ''}</div>`
 }
 function subsPane() {
+  const chevron = `<i class="mb-chev">${ICON.chevron}</i>`
   return `
-  <div class="mb-pane" data-p="subs">
-    <div class="ac-aside-strip"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.claude}</span><span class="ac-tab-title">Subagents</span></span></div>
-    <div class="mb-lanes">
-      ${laneHtml(ICON.claude, 3, 'Opus review of PR 212', 'Claude Code · Opus 5.5 · read-only', 133, [
-        [1, ICON.prompt, 'Ran git', 'diff main...agent/upload-retry', '0.2s'],
-        [2, ICON.edit, 'Read', 'src/upload/queue.ts', '0.1s'],
-        [4, null, 'A 401 is retried like a dropped connection, so an expired sign-in waits 15 seconds.'],
-        [6, ICON.edit, 'Read', 'test/retry.test.ts', '0.1s'],
-      ])}
-      ${laneHtml(ICON.codex, 4, 'Tests for the retry queue', 'Codex · gpt-6.1', 131, [
-        [2, ICON.edit, 'Wrote', 'test/retry.test.ts', '0.4s'],
-        [3, ICON.prompt, 'Ran npx', 'vitest run retry', '2.1s'],
-        [5, null, 'Four tests pass. I am adding one for the 401 case.'],
-        [7, ICON.edit, 'Edited', 'test/retry.test.ts', '0.3s'],
-      ])}
-    </div>
+  <div class="mb-pane mb-panel" data-p="subs">
+    <header class="mb-panel-head">
+      <span class="mb-panel-icon">${ICON.claude}</span>
+      <h2>Ship the upload retry queue</h2>
+      <p>Claude Code · Fable 5.2 · <i>${ICON.remote}</i>build-box</p>
+    </header>
+    <section class="mb-panel-sec"><h4>Subagents</h4>
+      ${panelRow(ICON.claude, 'Opus review of PR 212', `<em class="mb-live">Working · <span class="mb-timer" data-from="133"></span></em>`, `<span class="mb-ro">Read-only</span>${chevron}`, 'data-subrow="0" hidden')}
+      ${panelRow(ICON.codex, 'Tests for the retry queue', `<em class="mb-live">Working · <span class="mb-timer" data-from="131"></span></em>`, chevron, 'data-subrow="1" hidden')}
+    </section>
+    <section class="mb-panel-sec"><h4>This chat</h4>
+      ${panelRow(DIFF_GLYPH, 'Changes', '', '<span class="mb-stat"><b>+142</b> <s>−8</s></span>')}
+      ${panelRow(ICON.folder, 'Files', '', '')}
+      ${panelRow(ICON.terminal, 'Terminal', '', '')}
+      ${panelRow(ICON.branch, 'Branch', 'agent/upload-retry, in a worktree', '')}
+      ${panelRow(ICON.pr, 'Pull request', '#212 · checks running', '')}
+    </section>
   </div>`
 }
 function browserPane() {
@@ -197,8 +215,8 @@ function browserPane() {
 function vizPane() {
   return `
   <div class="mb-pane" data-p="viz">
-    <div class="ac-aside-strip"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.html}</span><span class="ac-tab-title">Frame times</span></span></div>
-    <div class="ac-page mb-viz">${chartHtml()}<div class="mb-page-table">${tableHtml()}</div></div>
+    <div class="ac-aside-strip"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.html}</span><span class="ac-tab-title">Why frames spike</span></span></div>
+    <div class="ac-page mb-viz">${diagramHtml()}</div>
   </div>`
 }
 function boardPane() {
@@ -304,7 +322,7 @@ function mbWindowHtml() {
       ty0 = Math.max(96, (vh - LH * s0) * 0.56)
     } else {
       const gap = narrow ? 24 : 40
-      s0 = Math.max(0.16, Math.min((vw * (narrow ? 0.94 : 0.8)) / LW, (vh - introB - gap * 2) / LH))
+      s0 = Math.max(0.16, Math.min((vw * (narrow ? 1.12 : 0.8)) / LW, (vh - introB - gap * 2) / LH))
       tx0 = (vw - LW * s0) / 2
       ty0 = Math.max(introB + gap * 0.6, vh - LH * s0 - Math.max(gap, (vh - introB - LH * s0) * 0.5))
     }
@@ -398,22 +416,18 @@ function mbWindowHtml() {
   const ci = (id, state) => sceneEl(id).querySelectorAll('.mb-ci').forEach((el) => { el.className = `mb-ci ${state}` })
 
   // Scene 1: the main agent starts two subagents on other models.
-  const subsOf = () => $$('.mb-pane[data-p="subs"] [data-sub]')
-  const lanes = () => $$('.mb-pane[data-p="subs"] .mb-lane')
+  const subRows = () => $$('.mb-pane[data-p="subs"] [data-subrow]')
   function resetAgents() {
     reset('agents'); tick = 0; drawTimers(); ci('agents', 'run')
-    subsOf().forEach((el) => { el.hidden = true })
-    lanes().forEach((el) => { el.hidden = true })
+    subRows().forEach((el) => { el.hidden = true })
     clone.querySelector('.mb-now').textContent = 'Reading the review brief'
     clone.querySelector('.mb-count').textContent = '1 subagent working'
   }
-  const subShow = (n) => { subsOf().forEach((el) => { if (+el.dataset.sub <= n && el.hidden) { el.hidden = false; el.classList.add('ac-enter') } }) }
-  const lane = (n) => { const el = lanes()[n]; el.hidden = false; el.classList.add('ac-enter') }
+  const lane = (n) => { const el = subRows()[n]; el.hidden = false; el.classList.add('ac-enter') }
   const now = (text) => { clone.querySelector('.mb-now').textContent = text }
   function finishAgents() {
     for (let n = 1; n <= 5; n++) show('agents', n)
-    lanes().forEach((el) => { el.hidden = false })
-    subsOf().forEach((el) => { el.hidden = false })
+    subRows().forEach((el) => { el.hidden = false })
     clone.querySelector('.mb-count').textContent = '2 subagents working'
     now('Checking how a 401 is retried')
     drawTimers()
@@ -422,13 +436,11 @@ function mbWindowHtml() {
     resetAgents()
     await wait(600, pass); show('agents', 1)
     await wait(1100, pass); show('agents', 2)
-    await wait(900, pass); show('agents', 3); lane(0); subShow(1)
-    await wait(1300, pass); show('agents', 4); lane(1); subShow(2); clone.querySelector('.mb-count').textContent = '2 subagents working'
-    await wait(1200, pass); show('agents', 5); now('Reading src/upload/queue.ts'); subShow(3)
-    await wait(1600, pass); look('aside'); subShow(4); now('Checking how a 401 is retried')
-    await wait(1500, pass); subShow(5)
-    await wait(1400, pass); subShow(6)
-    await wait(1300, pass); subShow(7); now('Writing its report')
+    await wait(900, pass); show('agents', 3); lane(0)
+    await wait(1300, pass); show('agents', 4); lane(1); clone.querySelector('.mb-count').textContent = '2 subagents working'
+    await wait(1200, pass); show('agents', 5); now('Reading src/upload/queue.ts')
+    await wait(1600, pass); look('aside'); now('Checking how a 401 is retried')
+    await wait(4200, pass); now('Writing its report')
     await wait(1500, pass); look('work'); ci('agents', 'ok')
     await wait(2600, pass)
   }
@@ -444,16 +456,18 @@ function mbWindowHtml() {
   $$('.mb-table').forEach((table) => table.querySelectorAll('.mb-th [data-col]').forEach((h) => h.addEventListener('click', () => sortTable(table, h.dataset.col))))
   async function playVisual(pass, wait) {
     const el = sceneEl('visual')
-    const sortAll = (by) => { sortTable(el, by); sortTable(clone.querySelector('.mb-viz'), by) }
+    const sortAll = (by) => sortTable(el, by)
     reset('visual'); el.classList.remove('ac-drawn'); sortAll('ms'); ci('visual', 'ok')
     await wait(600, pass); show('visual', 1)
     await wait(1200, pass); show('visual', 2)
     await wait(1000, pass); show('visual', 3); el.classList.add('ac-drawn')
-    await wait(3400, pass); show('visual', 4)
-    await wait(2200, pass); sortAll('at'); look('aside')
-    await wait(2600, pass); sortAll('ms')
-    await wait(1600, pass); look('work')
-    await wait(2200, pass)
+    await wait(3000, pass); show('visual', 4)
+    await wait(1800, pass); sortAll('at')
+    await wait(1800, pass); sortAll('ms')
+    await wait(1400, pass); show('visual', 5)
+    await wait(1400, pass); look('aside')
+    await wait(4200, pass); look('work')
+    await wait(1500, pass)
   }
 
   // Scene 3: a dev server in a container on another machine, forwarded and
