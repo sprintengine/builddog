@@ -1071,6 +1071,14 @@ a data model. The rules that differ from the JSX form:
   of these, with at most two long quantifiers. It has no groups and no `|`:
   write `[A-Z]{2}-\d{4}`, not `(AB|CD)-\d{4}`. It is tested against at most
   2,000 characters.
+- `equals(a, b)` is true when the two values are the same, and objects and
+  lists compare by what they hold. `includes(list, value)` is true when the
+  list holds an item that equals the value, and `not(value)` turns a boolean
+  round. They change nothing, and each comparison is charged to the work
+  that a view may take. With them a row reads the viewer's own data: a
+  ListItem whose `current` is `{"@call": "equals", "args": {"a": {"@path":
+  "id"}, "b": {"@path": "/view/selected"}}}` marks the row that this viewer
+  chose.
 - `formatString`, `formatNumber`, `formatCurrency`, `formatDate` and
   `pluralize` compute text in the viewer's language, and `openUrl` opens a
   link, only from a press. `formatString` puts in text, numbers and booleans,

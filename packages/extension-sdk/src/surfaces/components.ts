@@ -637,6 +637,8 @@ export type SurfaceFunctionArgs = {
   and: { values: ReadonlyArray<Dynamic<boolean>> }
   or: { values: ReadonlyArray<Dynamic<boolean>> }
   not: { value: Dynamic<boolean> }
+  equals: { a: Dynamic<JsonValue>; b: Dynamic<JsonValue> }
+  includes: { list: Dynamic<JsonValue>; value: Dynamic<JsonValue> }
   formatString: { value: Dynamic<string> }
   formatNumber: { value: Dynamic<number>; decimals?: Dynamic<number>; grouping?: Dynamic<boolean> }
   formatCurrency: {

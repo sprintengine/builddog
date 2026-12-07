@@ -229,6 +229,19 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
     required: ['value'],
     returnType: 'boolean',
   },
+  equals: {
+    description:
+      'True when the two values are the same: the same text, number or boolean, or objects and lists that hold the same values.',
+    args: { a: dynamicValue, b: dynamicValue },
+    required: ['a', 'b'],
+    returnType: 'boolean',
+  },
+  includes: {
+    description: 'True when the list holds an item that equals the value, as `equals` compares them.',
+    args: { list: dynamicValue, value: dynamicValue },
+    required: ['list', 'value'],
+    returnType: 'boolean',
+  },
   formatString: {
     description: 'The text with each `${path}` in it replaced by the value at that path.',
     args: { value: dynamicString },

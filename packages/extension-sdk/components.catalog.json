@@ -5065,6 +5065,70 @@
       ],
       "unevaluatedProperties": false
     },
+    "equals": {
+      "type": "object",
+      "description": "True when the two values are the same: the same text, number or boolean, or objects and lists that hold the same values.",
+      "returnType": "boolean",
+      "allowedCallers": "rendererOnly",
+      "properties": {
+        "@call": {
+          "const": "equals"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            },
+            "b": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "a",
+            "b"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "unevaluatedProperties": false
+    },
+    "includes": {
+      "type": "object",
+      "description": "True when the list holds an item that equals the value, as `equals` compares them.",
+      "returnType": "boolean",
+      "allowedCallers": "rendererOnly",
+      "properties": {
+        "@call": {
+          "const": "includes"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "list": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "list",
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "unevaluatedProperties": false
+    },
     "formatString": {
       "type": "object",
       "description": "The text with each `${path}` in it replaced by the value at that path.",
@@ -5544,6 +5608,12 @@
         },
         {
           "$ref": "#/functions/not"
+        },
+        {
+          "$ref": "#/functions/equals"
+        },
+        {
+          "$ref": "#/functions/includes"
         },
         {
           "$ref": "#/functions/formatString"
