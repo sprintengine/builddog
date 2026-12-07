@@ -18,7 +18,7 @@ ICON.check = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-
 const CAPTIONS = {
   agents: 'One agent hands work to others, each on a different model. You can watch them all at once.',
   visual: 'Agents can answer with charts, tables and diagrams, drawn right in the chat.',
-  ports: 'Start a dev server in a container on another machine, and open it right here.',
+  ports: 'Run a dev server in a container on another machine, and open it right here.',
   term: 'Any chat can be a terminal that runs the coding agent that you already use.',
   board: 'An extension draws this board, and the agent moves its cards while you watch.',
 }
@@ -150,6 +150,7 @@ const BOARD_CARDS = [
   { id: 'retry', title: 'Retry uploads when the connection drops', tag: '#212' },
   { id: 'notes', title: 'Write the release notes', tag: 'docs' },
   { id: 'soak', title: 'Run the overnight soak', tag: 'perf' },
+  { id: 'freeze', title: 'Freeze the feature list', tag: 'plan' },
 ]
 function boardScene() {
   return `
@@ -534,12 +535,12 @@ function mbWindowHtml() {
     boardPaneEl.querySelector('.mb-progress i').style.width = `${total ? ((total - open) / total) * 100 : 0}%`
   }
   async function playBoard(pass, wait) {
-    reset('board'); board({}); ci('board', 'ok')
+    reset('board'); board({ done: ['freeze'] }); ci('board', 'ok')
     await wait(600, pass); show('board', 1)
-    await wait(1100, pass); show('board', 2); board({ next: ['retry'] })
-    await wait(1000, pass); look('aside'); show('board', 3); board({ next: ['retry', 'notes', 'soak'] })
-    await wait(1700, pass); show('board', 4); board({ next: ['notes', 'soak'], doing: ['retry'] })
-    await wait(1700, pass); show('board', 5); board({ next: ['notes'], doing: ['retry'], done: ['soak'] })
+    await wait(1100, pass); show('board', 2); board({ next: ['retry'], done: ['freeze'] })
+    await wait(1000, pass); look('aside'); show('board', 3); board({ next: ['retry', 'notes', 'soak'], done: ['freeze'] })
+    await wait(1700, pass); show('board', 4); board({ next: ['notes', 'soak'], doing: ['retry'], done: ['freeze'] })
+    await wait(1700, pass); show('board', 5); board({ next: ['notes'], doing: ['retry'], done: ['soak', 'freeze'] })
     await wait(2600, pass); look('work'); show('board', 6)
     await wait(2800, pass)
   }
@@ -549,7 +550,7 @@ function mbWindowHtml() {
     for (const id of ['visual', 'ports', 'board']) for (let n = 1; n <= 6; n++) show(id, n)
     sceneEl('visual').classList.add('ac-drawn')
     browser(true)
-    board({ next: ['notes'], doing: ['retry'], done: ['soak'] })
+    board({ next: ['notes'], doing: ['retry'], done: ['soak', 'freeze'] })
     setScene('agents')
     finishAgents()
     follow()
