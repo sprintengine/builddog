@@ -47,7 +47,7 @@ export function serveExtensionOpen(rpc: Pick<ControlRpc, 'handle'>, opener: Exte
 
 /** Only the fields a window acts on, whatever else rode along. */
 function pick(request: ExtensionOpenRequest): ExtensionOpenRequest {
-  const { moduleId, panel, file, editor, title, workspaceId, args, background } = request
+  const { moduleId, panel, file, editor, title, workspaceId, args, background, personAsked } = request
   return {
     moduleId,
     ...(panel !== undefined ? { panel } : {}),
@@ -57,5 +57,6 @@ function pick(request: ExtensionOpenRequest): ExtensionOpenRequest {
     ...(workspaceId !== undefined ? { workspaceId } : {}),
     ...(args !== undefined ? { args } : {}),
     ...(background === true ? { background } : {}),
+    ...(personAsked === true ? { personAsked } : {}),
   }
 }

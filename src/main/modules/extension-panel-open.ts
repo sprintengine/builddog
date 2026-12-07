@@ -77,6 +77,7 @@ export async function openExtensionPanel(
     ...(order.workspaceId ? { workspaceId: order.workspaceId } : {}),
     ...(order.args !== undefined ? { args: order.args } : {}),
     ...(order.background ? { background: true as const } : {}),
+    ...(order.personAsked ? { personAsked: true as const } : {}),
   }
   const outcome = await deps.opener(request)
   if (outcome.ok) return { ok: true, revealed: outcome.revealed, panel: found.panel.id }

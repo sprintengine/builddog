@@ -128,6 +128,11 @@ test('only an agent’s tool call or a window’s call may bring the panel to th
     orders.map((order) => order.background ?? false),
     [false, false, true],
   )
+  // Only the window's call is the person asking.
+  assert.deepEqual(
+    orders.map((order) => order.personAsked ?? false),
+    [false, true, false],
+  )
 })
 
 test('an open is spent before its argument is looked into, from a budget the host may share', async () => {

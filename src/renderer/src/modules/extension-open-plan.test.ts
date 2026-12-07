@@ -51,6 +51,9 @@ test('a panel opens behind, not revealed, while the person is busy in the worksp
   assert.deepEqual(busy.kind === 'panel' && [busy.activate, busy.revealed], [false, false])
   const own = planExtensionOpen({ moduleId: KEY, background: true }, context())
   assert.deepEqual(own.kind === 'panel' && [own.activate, own.revealed], [false, false])
+  // A press in the person's own window (a panel's button) is not their being busy.
+  const pressed = planExtensionOpen({ moduleId: KEY, personAsked: true }, context({ busyIn: (id) => id === 'ws-1' }))
+  assert.deepEqual(pressed.kind === 'panel' && [pressed.activate, pressed.revealed], [true, true])
   // Busy in another workspace is not busy here.
   const elsewhere = planExtensionOpen({ moduleId: KEY }, context({ busyIn: (id) => id === 'ws-2' }))
   assert.deepEqual(elsewhere.kind === 'panel' && [elsewhere.activate, elsewhere.revealed], [true, true])

@@ -60,6 +60,7 @@ test('only the fields a window acts on cross, and a malformed request is refused
     workspaceId: 'ws-9',
     args: { card: 'c-12' },
     background: true,
+    personAsked: true,
     requestId: 'forged',
   } as ExtensionOpenRequest
   assert.deepEqual(await open(extra), { ok: true, workspaceId: 'ws-1', revealed: false })
@@ -70,6 +71,7 @@ test('only the fields a window acts on cross, and a malformed request is refused
       workspaceId: 'ws-9',
       args: { card: 'c-12' },
       background: true,
+      personAsked: true,
     },
   ])
 

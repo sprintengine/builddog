@@ -626,6 +626,8 @@ export type ExtensionPanelOpenOrder = {
   args?: JsonValue
   /** Open it behind, never in front: neither an agent's tool call nor a window's call set it off. */
   background?: true
+  /** A call from the person's own window set it off, so their being busy there does not hold it behind. */
+  personAsked?: true
 }
 
 /** What showing a panel came to: whether it is on screen, or why it was refused. */
@@ -1564,6 +1566,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           ...(bound ? { workspaceId: bound } : {}),
           ...(shape.args !== undefined ? { args: shape.args as JsonValue } : {}),
           ...(foreground ? {} : { background: true as const }),
+          ...(invoker.connectionId !== undefined && !invoker.fromToolCall ? { personAsked: true as const } : {}),
         }
         if (!options.openExtensionPanel) return { revealed: false }
         const answer = await options.openExtensionPanel(order)

@@ -108,7 +108,9 @@ export function planExtensionOpen(
         : `${moduleId} has no panel loaded in this BuildDog window.`,
     )
   }
-  const behind = request.background === true || (context.busyIn?.(workspaceId) ?? false)
+  // The person's own press is never their being busy: they asked for it.
+  const busy = request.personAsked !== true && (context.busyIn?.(workspaceId) ?? false)
+  const behind = request.background === true || busy
   return {
     kind: 'panel',
     workspaceId,

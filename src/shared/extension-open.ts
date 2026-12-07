@@ -33,6 +33,12 @@ export type ExtensionOpenRequest = {
    * it off, not an agent's tool call or the person's window.
    */
   background?: true
+  /**
+   * A call from the person's own window set it off (a press in one of the
+   * extension's surfaces): the person asked, so their being busy in the
+   * workspace does not hold the tab behind.
+   */
+  personAsked?: true
 }
 
 /** Why nothing was shown: no window here, no workspace on screen, or the window does not have it. */
@@ -52,7 +58,10 @@ export type ExtensionOpener = (request: ExtensionOpenRequest) => Promise<Extensi
 /** Whether `value` is a request a window may act on. */
 export function isExtensionOpenRequest(value: unknown): value is ExtensionOpenRequest {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const { moduleId, panel, file, editor, title, workspaceId, args, background } = value as Record<string, unknown>
+  const { moduleId, panel, file, editor, title, workspaceId, args, background, personAsked } = value as Record<
+    string,
+    unknown
+  >
   const optional = (field: unknown, max: number) =>
     field === undefined || (typeof field === 'string' && field.length > 0 && field.length <= max)
   return (
@@ -66,6 +75,7 @@ export function isExtensionOpenRequest(value: unknown): value is ExtensionOpenRe
     optional(workspaceId, 200) &&
     (panel === undefined || file === undefined) &&
     (background === undefined || background === true) &&
+    (personAsked === undefined || personAsked === true) &&
     // An argument is a panel's, and is held to the panel's limit wherever it travels.
     (args === undefined || (file === undefined && panelOpenArgsProblem(args) === null))
   )
