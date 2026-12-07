@@ -15,7 +15,6 @@ import { EXTENSION_GUIDE_TOPICS } from '../../../packages/extension-sdk/src/guid
 import { listModuleParts, listModuleTemplates } from '../../../packages/extension-sdk/src/scaffold'
 import type { McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
 import { createExtensionScaffoldHandlers } from '../extension-scaffold'
-import { HELD_BACK_EXTENSION_TEMPLATES } from '../../shared/extension-templates'
 import { createExtensionTools, EXTENSION_PART_IDS, EXTENSION_TEMPLATE_IDS } from './extension-tools'
 import { isStudioGatewayMutation } from './studio-gateway-tools'
 import { localOnlyGatewayToolReason } from './tailnet/tailnet-scopes'
@@ -152,15 +151,11 @@ describe('extension.create', () => {
     assert.equal(existsSync(home), false, 'nothing was made')
   })
 
-  test('offers exactly the scaffolder’s templates and parts, less the ones held back', () => {
+  test('offers exactly the scaffolder’s templates and parts', () => {
     assert.deepEqual(
       [...EXTENSION_TEMPLATE_IDS],
-      listModuleTemplates(join(SDK, 'templates'))
-        .map((template) => template.id)
-        .filter((id) => !HELD_BACK_EXTENSION_TEMPLATES.includes(id)),
+      listModuleTemplates(join(SDK, 'templates')).map((template) => template.id),
     )
-    // A surface panel needs the wire from the worker to the window, which Studio's host does not have yet.
-    assert.ok(!EXTENSION_TEMPLATE_IDS.includes('surface-panel'))
     assert.deepEqual(
       [...EXTENSION_PART_IDS],
       listModuleParts(join(SDK, 'templates')).map((part) => part.id),
