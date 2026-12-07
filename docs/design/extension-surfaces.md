@@ -45,14 +45,14 @@ A2UI 1.0 gives:
 
 It does not give, and we add:
 
-| Missing from A2UI 1.0                                                    | What we add                                                                                    | State                                                                               |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| List items are keyed by position.                                        | A template names a `key`, and the reader keys items by it.                                     | Built                                                                               |
-| No function to set a path, and no conditional visibility.                | `set`, `toggle` and `clear`, and `visible` on every component.                                 | Built                                                                               |
-| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7).                                                      | Built in the reader; the worker's side is not yet built                             |
-| No array insert or move.                                                 | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors                                                                  |
-| Nothing about several clients viewing one surface.                       | The shared model and the view model (section 6).                                               | The view model is built in the reader; scoping updates to a viewer is not yet built |
-| No React Native renderer.                                                | The phone's renderer is ours (section 11).                                                     | Not yet built                                                                       |
+| Missing from A2UI 1.0 | What we add | State |
+| --- | --- | --- |
+| List items are keyed by position. | A template names a `key`, and the reader keys items by it. | Built |
+| No function to set a path, and no conditional visibility. | `set`, `toggle` and `clear`, and `visible` on every component. | Built |
+| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7). | Built in the reader; the worker's side is not yet built |
+| No array insert or move. | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors |
+| Nothing about several clients viewing one surface. | The shared model and the view model (section 6). | The view model is built in the reader; scoping updates to a viewer is not yet built |
+| No React Native renderer. | The phone's renderer is ours (section 11). | Not yet built |
 
 ## 3. The catalogue in its data form (built)
 
@@ -104,7 +104,7 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
   references `#/$defs/ChildList`: the ids of other components in order, or one
   template. Text, Heading and BoardCard take both, and the text comes first.
 - **Templates.** A template is `{"componentId": "row", "path": "/tasks",
-"key": "id"}`. All three fields are required and there are no others. `key`
+  "key": "id"}`. All three fields are required and there are no others. `key`
   is a path, relative to the item, whose value (a string or a number)
   identifies the item. Two items with the same key, or an item with no key,
   are left out with a warning.
@@ -122,26 +122,26 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
   (`allowedCallers: "rendererOnly"`). They keep the argument names of the A2UI
   basic catalogue.
 
-| Function         | Arguments                                                 | Returns                                                                                                                                                                                              |
-| ---------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set`            | `path`, `value`                                           | nothing; writes the viewer's own copy of the data                                                                                                                                                    |
-| `toggle`         | `path`                                                    | nothing; flips a boolean, and a missing value becomes true                                                                                                                                           |
-| `clear`          | `path`                                                    | nothing; removes the value                                                                                                                                                                           |
-| `required`       | `value`                                                   | a check: not null, not empty text, not an empty list                                                                                                                                                 |
-| `regex`          | `value`, `pattern`                                        | a check: the whole value matches a pattern of the safe subset (section 10)                                                                                                                           |
-| `length`         | `value`, `min?`, `max?`                                   | a check                                                                                                                                                                                              |
-| `numeric`        | `value`, `min?`, `max?`                                   | a check                                                                                                                                                                                              |
-| `email`          | `value`                                                   | a check                                                                                                                                                                                              |
-| `and`, `or`      | `values`, at most 64                                      | a boolean                                                                                                                                                                                            |
-| `not`            | `value`                                                   | a boolean                                                                                                                                                                                            |
-| `formatString`   | `value`                                                   | text with each `${path}` replaced by a text, a number or a boolean; a call, an object or a list is left empty                                                                                        |
-| `formatNumber`   | `value`, `decimals?`, `grouping?`                         | text in the viewer's language                                                                                                                                                                        |
-| `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?`             | text in the viewer's language                                                                                                                                                                        |
-| `formatDate`     | `value`, `format`                                         | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts                                                                                                               |
-| `pluralize`      | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text                                                                                                                                                                                                 |
-| `openUrl`        | `url`                                                     | nothing; opens an https, http or mailto address, and only from a press                                                                                                                               |
-| `openChat`       | `id`                                                      | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press                                                                                               |
-| `openFile`       | `path`, `line?`, `column?`                                | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
+| Function | Arguments | Returns |
+| --- | --- | --- |
+| `set` | `path`, `value` | nothing; writes the viewer's own copy of the data |
+| `toggle` | `path` | nothing; flips a boolean, and a missing value becomes true |
+| `clear` | `path` | nothing; removes the value |
+| `required` | `value` | a check: not null, not empty text, not an empty list |
+| `regex` | `value`, `pattern` | a check: the whole value matches a pattern of the safe subset (section 10) |
+| `length` | `value`, `min?`, `max?` | a check |
+| `numeric` | `value`, `min?`, `max?` | a check |
+| `email` | `value` | a check |
+| `and`, `or` | `values`, at most 64 | a boolean |
+| `not` | `value` | a boolean |
+| `formatString` | `value` | text with each `${path}` replaced by a text, a number or a boolean; a call, an object or a list is left empty |
+| `formatNumber` | `value`, `decimals?`, `grouping?` | text in the viewer's language |
+| `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?` | text in the viewer's language |
+| `formatDate` | `value`, `format` | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts |
+| `pluralize` | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text |
+| `openUrl` | `url` | nothing; opens an https, http or mailto address, and only from a press |
+| `openChat` | `id` | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press |
+| `openFile` | `path`, `line?`, `column?` | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
 
 `openChat` and `openFile` take what the window's `tabs.focus` takes, so a
 client brings a chat or a file forward as a code panel does today. The reader
@@ -177,22 +177,22 @@ plain TypeScript.
 
 ```ts
 const reader = createSurfaceReader({
-  send(up) {}, // a SurfaceUp for the worker: an action, with its number
-  openUrl(url) {}, // after a press only
-  openChat(id) {}, // after a press only
-  openFile({ path, line, column }) {}, // after a press only
-  locale: 'en', // for the format functions
-  timeZone: undefined, // the machine's own
-  now: Date.now, // stamps each action
+  send(up) {},            // a SurfaceUp for the worker: an action, with its number
+  openUrl(url) {},        // after a press only
+  openChat(id) {},        // after a press only
+  openFile({ path, line, column }) {},  // after a press only
+  locale: 'en',           // for the format functions
+  timeZone: undefined,    // the machine's own
+  now: Date.now,          // stamps each action
 })
-reader.receive(down) // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence, refused? }
-reader.apply(messages) // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
-reader.view() // the tree for ComponentsView, already checked by parseComponentTree
-reader.dispatch(callback, args, { edit, gesture }) // ComponentsView's dispatch, and the window's grant
-reader.read('/path') // the data as it is drawn
-reader.revision // the revision that the last envelope carried
-reader.pendingEdits // the numbers of the edits that wait for the worker
-reader.subscribe(listener) // called after anything that changes the view
+reader.receive(down)      // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence, refused? }
+reader.apply(messages)    // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
+reader.view()             // the tree for ComponentsView, already checked by parseComponentTree
+reader.dispatch(callback, args, { edit, gesture })  // ComponentsView's dispatch, and the window's grant
+reader.read('/path')      // the data as it is drawn
+reader.revision           // the revision that the last envelope carried
+reader.pendingEdits       // the numbers of the edits that wait for the worker
+reader.subscribe(listener)  // called after anything that changes the view
 reader.surfaceId
 reader.dispose()
 ```
@@ -265,7 +265,7 @@ What it does:
   render tags the control's `$edit` with the newest edit it has applied.
 - **An event becomes one action message** for the worker:
   `{"version": "1.0", "action": {"name", "surfaceId", "sourceComponentId",
-"timestamp", "context", "userMessage"?}}`, with the context resolved against
+  "timestamp", "context", "userMessage"?}}`, with the context resolved against
   the data at the item where it was pressed, sent as a `SurfaceUp` with the
   revision that the viewer had and the action's number.
   What a control itself reports (a Board's move, a Table's sort, a Tree's
@@ -325,21 +325,21 @@ through unchanged. The host passes the translator the sentences that are drawn
 in place of what cannot be mapped (`BasicCatalogCopy`), from
 `copy.extensions.basicCatalog` in `src/shared/copy/en.ts`.
 
-| Basic                          | Ours                                                                                                                              |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `Text`                         | `Text`; `caption` is muted small text; a literal text that starts with `#`, `##` or `###` is a `Heading`                          |
-| `Row`                          | `Row`; `spaceBetween` is `between`                                                                                                |
-| `Column`                       | `Stack`                                                                                                                           |
-| `List`                         | `Stack`, or `Row` when it is horizontal                                                                                           |
-| `Card`                         | `Card`, its `child` as its children                                                                                               |
-| `Tabs`                         | `Tabs`, with a `Tab` for each tab                                                                                                 |
-| `Divider`                      | `Separator`                                                                                                                       |
-| `Button`                       | `Button` with its child Text's text; `IconButton` when its child is an Icon; `primary` is solid and accent, `borderless` is ghost |
-| `TextField`                    | `Input`, or `Textarea` for `longText`; `obscured` is a password                                                                   |
-| `CheckBox`                     | `Checkbox`                                                                                                                        |
-| `ChoicePicker` with one choice | `RadioGroup`                                                                                                                      |
-| `Slider`                       | `Slider`, its `steps` as a `step`                                                                                                 |
-| `Icon`                         | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark                                            |
+| Basic | Ours |
+| --- | --- |
+| `Text` | `Text`; `caption` is muted small text; a literal text that starts with `#`, `##` or `###` is a `Heading` |
+| `Row` | `Row`; `spaceBetween` is `between` |
+| `Column` | `Stack` |
+| `List` | `Stack`, or `Row` when it is horizontal |
+| `Card` | `Card`, its `child` as its children |
+| `Tabs` | `Tabs`, with a `Tab` for each tab |
+| `Divider` | `Separator` |
+| `Button` | `Button` with its child Text's text; `IconButton` when its child is an Icon; `primary` is solid and accent, `borderless` is ghost |
+| `TextField` | `Input`, or `Textarea` for `longText`; `obscured` is a password |
+| `CheckBox` | `Checkbox` |
+| `ChoicePicker` with one choice | `RadioGroup` |
+| `Slider` | `Slider`, its `steps` as a `step` |
+| `Icon` | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark |
 
 What cannot be mapped is drawn as a muted line of text that says so:
 
@@ -533,14 +533,14 @@ A panel is data, so it cannot script a gesture. Each interactive component has
 its behaviour defined once in the catalogue and built once in each renderer,
 and it works on the reader's data with no round trip.
 
-| Component                                                                   | What the person does                                                                         | What changes at once                                                                     | What is sent, and when                                                                                                    |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Board                                                                       | drags a card and drops it; Alt and an arrow key; "Move to" a lane in the card's context menu | the card in the reader's copy, as a pending edit, with the bound counts of the two lanes | one action on the drop, the key or the menu item, with the move as `$event` and the edit's number; nothing while dragging |
-| Drawer, Dialog                                                              | closes it: Escape, the scrim, its close or cancel button                                     | its `open` path under `/view`                                                            | nothing                                                                                                                   |
-| Dialog                                                                      | confirms                                                                                     | its `open` path, closed                                                                  | the confirm's action                                                                                                      |
-| Menu with a button                                                          | opens it, chooses an item, presses outside                                                   | its `open` path under `/view`, when it has one                                           | the item's action, if it has one                                                                                          |
-| Input, Textarea, Select, RadioGroup, Checkbox, DateTimeInput, AgentPicker   | types, picks, ticks                                                                          | the bound path                                                                           | nothing; the values go with the next action that names them in its context                                                |
-| Button, IconButton, MenuItem, Link with `openUrl`, `openChat` or `openFile` | presses                                                                                      | nothing                                                                                  | nothing; the host opens the link, the chat or the file                                                                    |
+| Component | What the person does | What changes at once | What is sent, and when |
+| --- | --- | --- | --- |
+| Board | drags a card and drops it; Alt and an arrow key; "Move to" a lane in the card's context menu | the card in the reader's copy, as a pending edit, with the bound counts of the two lanes | one action on the drop, the key or the menu item, with the move as `$event` and the edit's number; nothing while dragging |
+| Drawer, Dialog | closes it: Escape, the scrim, its close or cancel button | its `open` path under `/view` | nothing |
+| Dialog | confirms | its `open` path, closed | the confirm's action |
+| Menu with a button | opens it, chooses an item, presses outside | its `open` path under `/view`, when it has one | the item's action, if it has one |
+| Input, Textarea, Select, RadioGroup, Checkbox, DateTimeInput, AgentPicker | types, picks, ticks | the bound path | nothing; the values go with the next action that names them in its context |
+| Button, IconButton, MenuItem, Link with `openUrl`, `openChat` or `openFile` | presses | nothing | nothing; the host opens the link, the chat or the file |
 
 - **Board.** Its lanes and cards come from data through keyed templates. While
   a card is dragged, only the window's drawing changes (the card in flight,
