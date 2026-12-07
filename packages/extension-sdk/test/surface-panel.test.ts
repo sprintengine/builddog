@@ -162,18 +162,19 @@ test('changes made close together go out together, at most once every flush inte
   )
 })
 
-test('an action reaches its handler with the viewer, and may write only that viewer’s view while it runs', async () => {
+test('an action reaches its handler with the viewer, and writes only that viewer’s view', async () => {
   const heard: unknown[] = []
-  let late: (() => void) | undefined
+  let later: (() => void) | undefined
   const panel = definePanel<Model>({
     id: 'tasks',
     layout,
     load: () => ({ title: 'T', tasks: [{ id: 't1', title: 'One' }] }),
     actions: {
-      'task.open': ({ context, viewer: who, view, workspaceId, source }) => {
-        heard.push({ id: context.id, viewer: who.id, workspaceId, source })
+      'task.open': ({ context, viewer: who, view, workspaceId, source, edit }) => {
+        heard.push({ id: context.id, viewer: who.id, workspaceId, source, edit: edit.number })
         view.set('/view/open', context.id as string)
-        late = () => view.set('/view/open', null)
+        // What it was handed still writes once the handler is done: the worker closes the drawer later.
+        later = () => view.set('/view/open', null)
       },
     },
   })
@@ -181,26 +182,65 @@ test('an action reaches its handler with the viewer, and may write only that vie
   const two = viewer('v2')
   await panel.server.subscribe(one.info)
   await panel.server.subscribe(two.info)
-  await panel.server.receive('v1', up('tasks@ws-1', 'task.open', {}, { id: 't1' }))
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.open', { edit: 1 }, { id: 't1' }))
   await panel.settled()
-  assert.deepEqual(heard, [{ id: 't1', viewer: 'v1', workspaceId: 'ws-1', source: 'root_2' }])
+  assert.deepEqual(heard, [{ id: 't1', viewer: 'v1', workspaceId: 'ws-1', source: 'root_2', edit: 1 }])
   assert.deepEqual(
-    one.got.slice(2).map((down) => down.message),
-    [{ version: '1.0', updateDataModel: { surfaceId: 'tasks@ws-1', path: '/view/open', value: 't1' } }],
+    one.got.slice(2).map((down) => [down.appliedEdit, down.message]),
+    [[1, { version: '1.0', updateDataModel: { surfaceId: 'tasks@ws-1', path: '/view/open', value: 't1' } }]],
   )
   assert.equal(two.got.length, 2, 'the other viewer keeps its own view')
-  assert.throws(() => late!(), /only while the handler of its action runs/u)
+  later!()
+  await panel.settled()
+  assert.deepEqual(one.got.at(-1)!.message, {
+    version: '1.0',
+    updateDataModel: { surfaceId: 'tasks@ws-1', path: '/view/open', value: null },
+  })
   assert.throws(() => panel.model('ws-1').write('/view/open', 'x'), /each viewer's own data/u)
 })
 
-test('a numbered edit is applied with the change it made, or refused with a sentence', async () => {
+test('the worker writes one viewer’s view, or every view in a workspace, at any time', async () => {
+  const panel = definePanel<Model>({ id: 'tasks', layout, view: () => ({ banner: '', draft: '' }) })
+  const one = viewer('v1')
+  const two = viewer('v2')
+  const elsewhere = viewer('v3', 'ws-2')
+  for (const each of [one, two, elsewhere]) await panel.server.subscribe(each.info)
+  const updates = (got: SurfaceDown[]) =>
+    got.slice(2).map((down) => (down.message as { updateDataModel: { path: string; value: unknown } }).updateDataModel)
+
+  panel.view('v2').set('/view/banner', 'Your turn')
+  panel.views('ws-1').set('/view/banner', 'Synced')
+  await panel.settled()
+  assert.deepEqual(updates(one.got), [{ surfaceId: 'tasks@ws-1', path: '/view/banner', value: 'Synced' }])
+  assert.deepEqual(updates(two.got), [
+    { surfaceId: 'tasks@ws-1', path: '/view/banner', value: 'Your turn' },
+    { surfaceId: 'tasks@ws-1', path: '/view/banner', value: 'Synced' },
+  ])
+  assert.deepEqual(updates(elsewhere.got), [], 'another workspace is not written')
+
+  // A write past the cap of a view writes no viewer at all.
+  assert.throws(
+    () => panel.views('ws-1').set('/view/banner', 'x'.repeat(SURFACE_PANEL_LIMITS.maxViewSize)),
+    /larger than a panel's data may be/u,
+  )
+  assert.throws(() => panel.view('v1').set('/title', 'x'), /not under "\/view"/u)
+  assert.throws(() => panel.view('nobody'), /No viewer "nobody"/u)
+  // A viewer that went is not written; one that comes later starts from the panel's view.
+  const writer = panel.view('v1')
+  panel.server.unsubscribe('v1')
+  writer.set('/view/banner', 'Gone')
+  await panel.settled()
+  assert.equal(one.got.length, 3)
+})
+
+test('every action is answered: applied with the change it made, or refused with a sentence', async () => {
   const panel = definePanel<Model>({
     id: 'tasks',
     layout,
     load: () => ({ title: 'T', tasks: [{ id: 't1', title: 'One' }] }),
     actions: {
       'task.rename': ({ context, model, edit }) => {
-        if (context.title === '') return edit!.refuse('A task needs a title.')
+        if (context.title === '') return edit.refuse('A task needs a title.')
         model.write('/tasks/0/title', context.title as string)
       },
       'task.add': () => {
@@ -217,8 +257,9 @@ test('a numbered edit is applied with the change it made, or refused with a sent
   await panel.server.receive('v1', up(surface, 'task.rename', { edit: 2 }, { title: '' }))
   await panel.server.receive('v1', up(surface, 'task.add', { edit: 3 }))
   await panel.server.receive('v1', up(surface, 'task.nothing', { edit: 4 }))
-  // A replay of an edit already answered is not handled again.
+  // A replay of an action already answered is not handled again, and one without a number cannot be answered.
   await panel.server.receive('v1', up(surface, 'task.rename', { edit: 1 }, { title: 'Again' }))
+  await panel.server.receive('v1', up(surface, 'task.rename', {}, { title: 'Unnumbered' }))
   await panel.settled()
   assert.deepEqual(
     one.got.slice(2).map(({ appliedEdit, refused, revision, message }) => ({

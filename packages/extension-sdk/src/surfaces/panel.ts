@@ -14,6 +14,7 @@
 //   })
 //   studio.registerPanels([board])
 //   board.model('ws-1').update((data) => { data.count += 1 })
+//   board.views('ws-1').set('/view/banner', 'Synced')
 //
 // The panel turns what the worker does into `SurfaceDown` messages and reads
 // `SurfaceUp` messages: it does not know how they travel. The host carries
@@ -138,24 +139,34 @@ export type SurfaceModel<M extends JsonObject = JsonObject> = {
   update(recipe: (draft: M) => M | void): void
 }
 
-/** The viewer's own data under `/view`, which the worker writes only in answer to that viewer's action. */
+/**
+ * A viewer's own data under `/view`, as the worker writes it: which drawer is
+ * open, what it shows. A write replaces what the viewer had at that path,
+ * including what the person typed there, so a draft lives at a path that the
+ * worker does not write.
+ */
 export type SurfaceViewWriter = {
-  /** Set the value at a path under `/view` for this viewer alone. */
+  /** Set the value at a path under `/view`. */
   set(path: string, value: JsonValue): void
-  /** Remove the value at a path under `/view` for this viewer. */
+  /** Remove the value at a path under `/view`. */
   clear(path: string): void
 }
 
-/** A numbered edit: the viewer has already drawn its change and waits for the worker's answer. */
+/**
+ * The viewer's numbered action, which the worker answers: applied, or refused
+ * with a sentence. Every action is numbered. One that changed something
+ * locally (a card moved on a board) is drawn ahead of the model until it is
+ * answered; for any other, a refusal's sentence is shown.
+ */
 export type SurfaceEdit = {
   /** The viewer's number for it. */
   readonly number: number
   /**
-   * The change is in the shared model: the viewer stops drawing it ahead of
-   * the model. Returning from the handler applies it too.
+   * The action is done: a change that the viewer drew ahead is in the shared
+   * model now. Returning from the handler applies it too.
    */
   apply(): void
-  /** The change is refused: the viewer drops it and shows the sentence. */
+  /** The action is refused: the viewer drops a change that it drew ahead, and shows the sentence. */
   refuse(sentence: string): void
 }
 
@@ -174,10 +185,10 @@ export type SurfaceActionEvent<M extends JsonObject = JsonObject> = {
   viewer: { id: string; invoker: SurfaceInvoker }
   /** The shared model of the panel in the viewer's workspace. */
   model: SurfaceModel<M>
-  /** The viewer's own data: writable until the handler settles. */
+  /** The viewer's own data. */
   view: SurfaceViewWriter
-  /** Set for a numbered edit (a card moved on a board). */
-  edit?: SurfaceEdit
+  /** How the worker answers the action: returning applies it, `edit.refuse` refuses it with a sentence. */
+  edit: SurfaceEdit
 }
 
 export type SurfaceActionHandler<M extends JsonObject = JsonObject> = (
@@ -211,6 +222,10 @@ export type SurfacePanel<M extends JsonObject = JsonObject> = {
   model(workspaceId: string | null): SurfaceModel<M>
   /** Send a new layout to every viewer. Components whose id is unchanged are replaced in place. */
   setLayout(layout: SurfaceNode): void
+  /** One viewer's own data, by the id that the host gave it; `viewers()` lists them. */
+  view(viewerId: string): SurfaceViewWriter
+  /** The own data of every viewer of the panel in a workspace (null for none), each written alike. */
+  views(workspaceId: string | null): SurfaceViewWriter
   /** The viewers subscribed now, in a workspace or in all of them. */
   viewers(
     workspaceId?: string | null,
@@ -460,25 +475,26 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     ]
   }
 
-  function viewWriter(viewer: Viewer, open: () => boolean): SurfaceViewWriter {
+  /** Writes the views of the viewers that `targets` names when it is called: all of them, or none if one would break a limit. */
+  function viewWriter(targets: () => Viewer[]): SurfaceViewWriter {
     const write = (path: string, value: JsonValue | undefined) => {
-      if (!open()) throw new Error("A viewer's view is written only while the handler of its action runs.")
       const keys = parsePointer(path)
       if (!keys || keys[0] !== 'view') throw new Error(`"${path}" is not under "/view", the viewer's own data.`)
       const inside = keys.slice(1)
-      const next =
-        inside.length === 0
-          ? (() => {
-              if (!isObject(value)) throw new TypeError('"/view" is an object.')
-              return cloneJson(value)
-            })()
-          : writePointer(viewer.view, inside, value === undefined ? undefined : cloneJson(value))
-      const problem = modelProblem(next, `The view of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxViewSize)
-      if (problem) throw new Error(problem)
-      viewer.view = next
-      if (viewer.gone) return
-      viewer.outbox.push({ kind: 'patch', patch: { path: pointerOf(keys), value: value ?? null } })
-      schedule(viewer.room)
+      if (inside.length === 0 && !isObject(value)) throw new TypeError('"/view" is an object.')
+      const given = value === undefined ? undefined : cloneJson(value)
+      const written = targets().map((viewer) => {
+        const next = inside.length === 0 ? cloneJson(given as JsonObject) : writePointer(viewer.view, inside, given)
+        const problem = modelProblem(next, `The view of panel "${panelId}"`, SURFACE_PANEL_LIMITS.maxViewSize)
+        if (problem) throw new Error(problem)
+        return { viewer, next }
+      })
+      for (const { viewer, next } of written) {
+        viewer.view = next
+        if (viewer.gone) continue
+        viewer.outbox.push({ kind: 'patch', patch: { path: pointerOf(keys), value: given ?? null } })
+        schedule(viewer.room)
+      }
     }
     return { set: (path, value) => write(path, value), clear: (path) => write(path, undefined) }
   }
@@ -487,15 +503,18 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     const room = viewer.room
     const action = (up.message as { action?: unknown }).action as
       { name?: unknown; sourceComponentId?: unknown; context?: unknown } | undefined
-    const edit = up.edit
+    const edit: unknown = up.edit
+    // Every action is numbered, and the numbers grow. One that is not newer is a replay, and one without a number
+    // cannot be answered: neither is handled.
+    if (typeof edit !== 'number' || !Number.isSafeInteger(edit) || edit <= viewer.lastEdit) {
+      console.warn(`[panel ${panelId}] an action without a new number was ignored`)
+      return
+    }
+    viewer.lastEdit = edit
     const answer = (refused?: string) => {
-      if (edit === undefined || viewer.gone) return
+      if (viewer.gone) return
       viewer.outbox.push({ kind: 'answer', edit, ...(refused === undefined ? {} : { refused }) })
       schedule(room)
-    }
-    if (edit !== undefined) {
-      if (!Number.isSafeInteger(edit) || edit <= viewer.lastEdit) return
-      viewer.lastEdit = edit
     }
     if (up.surface !== room.surfaceId || !action || typeof action.name !== 'string') {
       answer('BuildDog could not read this change.')
@@ -514,7 +533,6 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       return
     }
     const context = isObject(action.context) ? (action.context as Record<string, JsonValue>) : {}
-    let open = true
     let answered = false
     const event: SurfaceActionEvent = {
       name,
@@ -524,26 +542,22 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       workspaceId: room.workspaceId,
       viewer: { id: viewer.info.id, invoker },
       model: room.handle,
-      view: viewWriter(viewer, () => open),
-      ...(edit === undefined
-        ? {}
-        : {
-            edit: {
-              number: edit,
-              apply() {
-                if (answered) return
-                answered = true
-                answer()
-              },
-              refuse(sentence: string) {
-                if (answered) return
-                if (typeof sentence !== 'string' || sentence.trim().length === 0)
-                  throw new TypeError('An edit is refused with a sentence for the person.')
-                answered = true
-                answer(sentence.slice(0, 1024))
-              },
-            },
-          }),
+      view: viewWriter(() => [viewer]),
+      edit: {
+        number: edit,
+        apply() {
+          if (answered) return
+          answered = true
+          answer()
+        },
+        refuse(sentence: string) {
+          if (answered) return
+          if (typeof sentence !== 'string' || sentence.trim().length === 0)
+            throw new TypeError('An action is refused with a sentence for the person.')
+          answered = true
+          answer(sentence.slice(0, 1024))
+        },
+      },
     }
     try {
       await handler(event as SurfaceActionEvent<never>)
@@ -557,8 +571,6 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         answered = true
         answer('The extension could not do this.')
       }
-    } finally {
-      open = false
     }
   }
 
@@ -659,6 +671,12 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         }
       }
     },
+    view(viewerId) {
+      const viewer = viewers.get(viewerId)
+      if (!viewer) throw new Error(`No viewer "${viewerId}" views panel "${panelId}".`)
+      return viewWriter(() => [viewer])
+    },
+    views: (workspaceId) => viewWriter(() => [...(rooms.get(keyOf(workspaceId))?.viewers.values() ?? [])]),
     viewers: (workspaceId) =>
       [...viewers.values()]
         .filter((viewer) => workspaceId === undefined || viewer.room.workspaceId === workspaceId)
