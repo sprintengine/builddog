@@ -835,12 +835,20 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         if (!owned) return notOwned(ref)
         const sessionId = await sessionFor(ref, owned)
         if (typeof sessionId !== 'string') return sessionId
+        // At the effort that the chat's record keeps, as a window's chat view
+        // sends each turn: the one that create was given, or the one that the
+        // person picked since. A level that the provider does not run is left
+        // out, and the turn runs at the provider's default.
+        const effort = owned.agent.conversationReasoningEffort
+        const turnEffort =
+          effort && liveSession(ref)?.capabilities?.reasoningEfforts?.includes(effort) ? effort : undefined
         // Answered when the turn ends, as a send is everywhere else.
         return deps.runtime
           .sendTurn({
             sessionId,
             commandId: runtimeCommandId(moduleId, input.commandId),
             message: input.message,
+            ...(turnEffort ? { reasoningEffort: turnEffort } : {}),
             // Checked by the extensions' prompt hooks in the runtime, as the
             // extension's caller; a refusal names the extension.
             hookAs: { inputKind: 'send', from: 'extension' },
