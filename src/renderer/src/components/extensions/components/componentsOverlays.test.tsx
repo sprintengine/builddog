@@ -178,18 +178,24 @@ test('in the panel’s overlay layer it covers the panel alone and leaves the wi
   expect(document.body.style.overflow).toBe('')
 })
 
-/** A panel's host as ComponentsPanelHost lays it out: the overlay layer inside it, and a control of the panel's. */
+/**
+ * A panel's host as ComponentsPanelHost lays it out: the panel's content with a
+ * control in it, and the overlay layer beside the content.
+ */
 function panelHost() {
   const host = document.createElement('div')
   host.setAttribute('data-overlay-scope', '')
+  const content = document.createElement('div')
+  content.setAttribute('data-overlay-covered', '')
   const inPanel = document.createElement('button')
   inPanel.textContent = 'In the panel'
+  content.append(inPanel)
   const layer = document.createElement('div')
-  host.append(inPanel, layer)
+  host.append(content, layer)
   const elsewhere = document.createElement('button')
   elsewhere.textContent = 'Elsewhere in the app'
   document.body.append(host, elsewhere)
-  return { layer, inPanel, elsewhere }
+  return { layer, content, inPanel, elsewhere }
 }
 
 test('a contained dialog is modal for its panel only: no aria-modal, and not a window-wide modal surface', async () => {
@@ -331,6 +337,28 @@ test('a dialog that comes before an open drawer in the tree still paints above i
   const deleteButton = Array.from(layer.querySelectorAll('button')).find((each) => each.textContent === 'Delete')!
   expect(escapeOn(deleteButton)).toBe(true)
   expect(drawn.sent).toEqual([{ callback: 'close', args: [], edit: 1 }])
+})
+
+test('while any of its overlays is open the panel’s content is inert, even when the overlay took no focus', async () => {
+  const { layer, content, elsewhere } = panelHost()
+  elsewhere.focus()
+  const both = (dialogOpen: boolean, drawerOpen: boolean) =>
+    n('Stack', {}, [drawer({ open: drawerOpen, $edit: 0 }), dialog({ open: dialogOpen, $edit: 0 })])
+  drawn = draw(both(false, false), { overlayRoot: layer })
+  expect(content.hasAttribute('inert')).toBe(false)
+  drawn.draw(both(true, false))
+  await frame()
+  // The dialog took no focus, and the controls that its scrim hides cannot be reached either.
+  expect(document.activeElement).toBe(elsewhere)
+  expect(content.hasAttribute('inert')).toBe(true)
+  expect(elsewhere.hasAttribute('inert')).toBe(false)
+  drawn.draw(both(true, true))
+  await frame()
+  // The content wakes only when the panel's last overlay closes.
+  drawn.draw(both(false, true))
+  expect(content.hasAttribute('inert')).toBe(true)
+  drawn.draw(both(false, false))
+  expect(content.hasAttribute('inert')).toBe(false)
 })
 
 test('a contained drawer does not swallow Escape from the rest of the app', async () => {

@@ -111,6 +111,11 @@ test('the element that holds the overlay layer clips it and isolates it, so an o
   assert.ok(holder?.classList.contains('relative'))
   assert.ok(holder?.classList.contains('isolate'))
   assert.ok(holder?.classList.contains('overflow-hidden'))
+  // The panel's content is what its overlays cover, beside the layer and never around it.
+  const content = host.querySelector('[data-components-scroll]')
+  assert.ok(content?.hasAttribute('data-overlay-covered'))
+  assert.equal(content?.parentElement, holder)
+  assert.equal(content?.contains(layer ?? null), false)
   await act(async () => root.unmount())
   host.remove()
 })

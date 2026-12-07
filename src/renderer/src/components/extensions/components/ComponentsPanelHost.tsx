@@ -109,7 +109,12 @@ export function ComponentsPanelHost({
         />
       ) : null}
       {state.refused ? <InlineNotice tone="warn" title={state.refused} className="m-[var(--sem-space-sm)]" /> : null}
-      <div className="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]" data-components-scroll="">
+      <div
+        className="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"
+        data-components-scroll=""
+        // The panel's content under its overlays: inert while one is open (containedOverlay.ts).
+        data-overlay-covered=""
+      >
         <ComponentsView
           tree={state.tree}
           revision={state.revision}

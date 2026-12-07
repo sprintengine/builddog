@@ -26,7 +26,7 @@ import { createPortal } from 'react-dom'
 import { backdropHasNoTerminal } from '../palette/paletteBackdrop'
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
 import { CloseIconButton, DangerButton, GhostButton, PrimaryButton } from './Buttons'
-import { CONTAINED_OVERLAY_ATTR, listenForContainedEscape } from './containedOverlay'
+import { CONTAINED_OVERLAY_ATTR, coverPanel, listenForContainedEscape } from './containedOverlay'
 import { FocusTrap } from './FocusTrap'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { TruncatedText } from './TruncatedText'
@@ -117,7 +117,8 @@ export function Modal({
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    openedFrom.current = previous
+    // A contained dialog notes what opened it below, before it covers the panel.
+    if (!contained) openedFrom.current = previous
     const moveIn = !contained || takeFocus
     const handle = moveIn
       ? window.requestAnimationFrame(() => {
@@ -136,14 +137,23 @@ export function Modal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  // A contained dialog hands focus back to what opened it only when focus is
-  // inside it as it closes: the person may have moved on to the rest of the
-  // window, which keeps working beside the panel. The layout cleanup runs
-  // before the dialog leaves the document, so it can still see where focus is.
+  // A contained dialog makes the panel's content under it inert while it is
+  // open (containedOverlay.ts), so a control that the scrim hides cannot be
+  // reached by the keyboard. It notes what opened it first, since covering the
+  // content can take focus away from it.
+  //
+  // It hands focus back to what opened it only when focus is inside it as it
+  // closes: the person may have moved on to the rest of the window, which keeps
+  // working beside the panel. The layout cleanup runs before the dialog leaves
+  // the document, so it can still see where focus is. It wakes the content
+  // first, so the control that opened it can take focus.
   useLayoutEffect(() => {
     if (!open || !contained) return
     const node = ref.current
+    openedFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const release = scrimRef.current ? coverPanel(scrimRef.current) : () => undefined
     return () => {
+      release()
       if (node?.contains(document.activeElement)) openedFrom.current?.focus()
     }
   }, [open, contained])

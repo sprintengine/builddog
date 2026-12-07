@@ -57,7 +57,8 @@ change something else (2026-12-07):
   of the window stays live, and the page's scroll is not locked. It is modal
   for that panel only: it carries no `aria-modal`, takes focus only when the
   person was working in that panel, and gives focus back only when it holds
-  focus as it closes. The lifecycle and the three ways out are unchanged.
+  focus as it closes. While it is open the panel's content under it is inert.
+  The lifecycle and the three ways out are unchanged.
 
 **Rejected: side pane as a drawer variant.** The shipped `SidePane` shares
 nothing that matters with this component — no portal, no scrim, no shadow, no

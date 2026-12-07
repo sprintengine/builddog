@@ -8,9 +8,9 @@
 //     <Drawer.Body>...</Drawer.Body>
 //   </Drawer>
 
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { CloseIconButton } from './Buttons'
-import { CONTAINED_OVERLAY_ATTR, listenForContainedEscape } from './containedOverlay'
+import { CONTAINED_OVERLAY_ATTR, coverPanel, listenForContainedEscape } from './containedOverlay'
 import { FocusTrap } from './FocusTrap'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { ScrollArea } from './ScrollArea'
@@ -129,6 +129,16 @@ function DrawerRoot({
       }
     }
   }, [lifecycle])
+
+  // A contained drawer makes the panel's content under it inert while it is
+  // open (containedOverlay.ts), so a control that the scrim hides cannot be
+  // reached by the keyboard. It lets go as it starts to close, before it gives
+  // focus back to what opened it.
+  const covers = contained && (lifecycle === 'entering' || lifecycle === 'open')
+  useLayoutEffect(() => {
+    if (!covers || !rootRef.current) return undefined
+    return coverPanel(rootRef.current)
+  }, [covers])
 
   useEffect(() => {
     if (lifecycle !== 'closing') return undefined

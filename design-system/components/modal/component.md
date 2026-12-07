@@ -114,8 +114,9 @@ pixel count.
   it pauses nothing app-wide, carries no `aria-modal`, and takes focus only
   when the person was working in that panel. Its focus trap holds only while
   focus is inside it, so the person can always click or move to the rest of
-  the window. It gives focus back to what opened it only when it holds focus
-  as it closes.
+  the window. While it is open the panel's content under it is inert, so the
+  keyboard cannot reach a control that the scrim hides. It gives focus back to
+  what opened it only when it holds focus as it closes.
 - **Pending** — while the confirmed action runs: both buttons disabled, the
   confirm label swapped for its pending form ("Deleting…"), and every close
   path (Escape, scrim, close button) suppressed, because half-done destruction

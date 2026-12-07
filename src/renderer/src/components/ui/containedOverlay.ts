@@ -24,6 +24,40 @@ const layerOf = (element: Element): number =>
 export const OVERLAY_SCOPE_ATTR = 'data-overlay-scope'
 
 /**
+ * Marks the panel's content under its overlays: what a contained overlay
+ * covers. It is a sibling of the overlay layer, never an ancestor of it.
+ */
+export const OVERLAY_COVERED_ATTR = 'data-overlay-covered'
+
+// How many contained overlays of each panel are open now.
+const covering = new WeakMap<Element, number>()
+
+/**
+ * Make the panel's content under a contained overlay inert while the overlay is
+ * open, so the keyboard cannot reach a control that the scrim hides, even when
+ * the overlay opened without taking focus. Counted per panel, so the content
+ * wakes only when the panel's last overlay lets go. Returns the release, which
+ * acts at once: an overlay that gives focus back to a control in the content
+ * releases first, so that control can take focus.
+ */
+export function coverPanel(element: Element): () => void {
+  const scope = element.parentElement?.closest(`[${OVERLAY_SCOPE_ATTR}]`)
+  if (!scope) return () => undefined
+  const count = (next: number) => {
+    covering.set(scope, next)
+    for (const covered of Array.from(scope.querySelectorAll(`[${OVERLAY_COVERED_ATTR}]`)))
+      covered.toggleAttribute('inert', next > 0)
+  }
+  count((covering.get(scope) ?? 0) + 1)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    count(Math.max(0, (covering.get(scope) ?? 1) - 1))
+  }
+}
+
+/**
  * Whether `element` is the topmost contained overlay of its panel, by the
  * order they paint, not the order in the document: any dialog is above any
  * drawer, whichever comes first in the panel's tree, and among overlays of one
