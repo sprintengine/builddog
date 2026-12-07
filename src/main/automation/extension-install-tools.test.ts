@@ -318,12 +318,14 @@ test('no window showing the agent’s workspace is not a failure: it was not rev
   const notShown = await nowhere.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)
   assert.notEqual(notShown.isError, true)
   assert.equal(structured(notShown).revealed, false)
-  assert.match(String(structured(notShown).note), /nothing was opened/u)
+  assert.match(String(structured(notShown).note), /cannot be shown in a window on another machine/u)
+  assert.match(String(structured(notShown).note), /Nothing was opened/u)
 
   const waiting = tools({ open: async (request) => ({ ok: true, workspaceId: request.workspaceId!, revealed: false }) })
   const held = await waiting.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)
   assert.equal(structured(held).revealed, false)
-  assert.match(String(structured(held).note), /waiting in its pane/u)
+  assert.match(String(structured(held).note), /not in front of the person now/u)
+  assert.match(String(structured(held).note), /another machine cannot show it/u)
 
   // A window that shows the workspace but lacks the panel is still an error.
   const missing = tools({ open: async () => ({ ok: false, code: 'not_found', message: 'not loaded here' }) })

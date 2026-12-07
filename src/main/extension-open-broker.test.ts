@@ -11,6 +11,7 @@ import {
 import {
   NO_WINDOW_MESSAGE,
   NO_WORKSPACE_MESSAGE,
+  PERSON_AWAY_AFTER_SECONDS,
   WORKSPACE_NOT_HELD_MESSAGE,
   createExtensionOpenBroker,
   type ExtensionOpenBroker,
@@ -63,7 +64,10 @@ function fakeWindow(
   return window
 }
 
-function setup(specs: Array<[string, { focused?: boolean; visible?: boolean; answer: Answer }]>) {
+function setup(
+  specs: Array<[string, { focused?: boolean; visible?: boolean; answer: Answer }]>,
+  idleSeconds: () => number = () => 0,
+) {
   asked.length = 0
   let ids = 0
   let windows: FakeWindow[] = []
@@ -71,6 +75,7 @@ function setup(specs: Array<[string, { focused?: boolean; visible?: boolean; ans
     targets: () => windows,
     newRequestId: () => `r${++ids}`,
     waitMs: 20,
+    idleSeconds,
   })
   windows = specs.map(([name, options]) => fakeWindow(() => broker, name, options))
   return { broker, windows }
@@ -115,7 +120,8 @@ test('the first window that opens it wins, and no window after it is asked', asy
     ['visible', { visible: true, answer: OPENED('ws-2') }],
     ['hidden', { answer: OPENED('ws-3') }],
   ])
-  assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-2', revealed: true })
+  // On screen but not the window the person is in: not revealed.
+  assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-2', revealed: false })
   assert.deepEqual(asked, ['focused', 'visible'])
 })
 
@@ -131,7 +137,7 @@ test('not_found is kept while the others are asked, and is the answer when none 
     ['focused', { focused: true, answer: NOT_FOUND }],
     ['other', { answer: OPENED('ws-9') }],
   ])
-  assert.deepEqual(await later.broker.open(REQUEST), { ok: true, workspaceId: 'ws-9', revealed: true })
+  assert.deepEqual(await later.broker.open(REQUEST), { ok: true, workspaceId: 'ws-9', revealed: false })
 })
 
 test('a silent window is passed over after its wait, and the next is asked', async () => {
@@ -139,7 +145,7 @@ test('a silent window is passed over after its wait, and the next is asked', asy
     ['focused', { focused: true, answer: 'silent' }],
     ['other', { answer: OPENED('ws-1') }],
   ])
-  assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-1', revealed: true })
+  assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-1', revealed: false })
   assert.deepEqual(asked, ['focused', 'other'])
 
   const allSilent = setup([['only', { answer: 'silent' }]])
@@ -168,7 +174,7 @@ test('an answer from a window the ask did not go to, or a late one, is ignored',
   broker.handleAck(windows[0]!.id, { requestId: first.requestId, outcome: OPENED('late') })
   const second = windows[1]!.asked[0]!
   broker.handleAck(windows[1]!.id, { requestId: second.requestId, outcome: OPENED('ws-2') })
-  assert.deepEqual(await opening, { ok: true, workspaceId: 'ws-2', revealed: true })
+  assert.deepEqual(await opening, { ok: true, workspaceId: 'ws-2', revealed: false })
 })
 
 test('a window closed while an earlier one is asked is skipped', async () => {
@@ -179,7 +185,7 @@ test('a window closed while an earlier one is asked is skipped', async () => {
   ])
   const opening = broker.open(REQUEST)
   windows[1]!.destroyed = true
-  assert.deepEqual(await opening, { ok: true, workspaceId: 'ws-3', revealed: true })
+  assert.deepEqual(await opening, { ok: true, workspaceId: 'ws-3', revealed: false })
   assert.deepEqual(asked, ['focused', 'last'])
 })
 
@@ -210,7 +216,8 @@ test('a named workspace opens in the window showing it, even when another window
     ['focused', { focused: true, answer: windowOf('ws-other', ['ws-other', 'ws-agent']) }],
     ['showing', { visible: true, answer: windowOf('ws-agent', ['ws-agent']) }],
   ])
-  assert.deepEqual(await broker.open(NAMED), { ok: true, workspaceId: 'ws-agent', revealed: true })
+  // Opened in front there, but the person is in the other window.
+  assert.deepEqual(await broker.open(NAMED), { ok: true, workspaceId: 'ws-agent', revealed: false })
   assert.deepEqual(asked, ['focused', 'showing'])
   // Each was asked for where it shows it, with the argument as it was given.
   assert.equal(windows[0]!.asked[0]!.place, 'shown')
@@ -249,4 +256,13 @@ test('a request that names no workspace is asked with no place, as before', asyn
   const { broker, windows } = setup([['only', { answer: OPENED('ws-1') }]])
   await broker.open(REQUEST)
   assert.equal(windows[0]!.asked[0]!.place, undefined)
+})
+
+test('an open is revealed only in the focused window, while the person is at this machine', async () => {
+  let idle = 0
+  const { broker } = setup([['focused', { focused: true, answer: OPENED('ws-1') }]], () => idle)
+  assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-1', revealed: true })
+  // Away from this machine (at another one, say): the window cannot say the person sees it.
+  idle = PERSON_AWAY_AFTER_SECONDS
+  assert.deepEqual(await broker.open(REQUEST), { ok: true, workspaceId: 'ws-1', revealed: false })
 })

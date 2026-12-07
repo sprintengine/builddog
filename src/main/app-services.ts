@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, safeStorage } from 'electron'
+import { app, BrowserWindow, ipcMain, powerMonitor, powerSaveBlocker, safeStorage } from 'electron'
 import { createHash } from 'crypto'
 import { homedir } from 'os'
 import { basename, dirname, join } from 'path'
@@ -1029,6 +1029,7 @@ export function createAppServices(
         isVisible: () => window.isVisible() && !window.isMinimized(),
         send: (channel: string, payload: unknown) => window.webContents.send(channel, payload),
       })),
+    idleSeconds: () => powerMonitor.getSystemIdleTime(),
   })
   const extensionOpener = extensionOpenBroker.open
 

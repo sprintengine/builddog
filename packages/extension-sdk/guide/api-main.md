@@ -323,9 +323,16 @@ handler: async (args, context) => {
 - It needs no permission of its own. Your extension must be switched on and
   approved, and whoever set the call off (an agent, a person or a paired
   device) must be able to read your extension's surfaces.
-- The panel opens in a window of the machine your extension is installed on.
-  A paired machine's window draws its own extensions, and a browser tab that
-  BuildDog serves does not hear an open request.
+- The panel opens only in a window of the machine that your extension runs
+  on. A window on another machine draws only its own machine's extensions, so
+  a person who views a chat from a paired machine cannot see a panel that your
+  extension opens for that chat. A browser tab that BuildDog serves does not
+  hear an open request either.
+- `revealed: true` means that the panel came to the front in the window that
+  the person is using, and that they have used this machine in the last two
+  minutes. When BuildDog cannot tell that the person is in front of the
+  window, for example because they are away or at another machine, the
+  answer is `revealed: false`.
 - In tests, the fake main host records each open in `panelOpens`, and
   `revealPanels` sets what it answers. A fake frame host given that main host
   hands the argument to its open panels.

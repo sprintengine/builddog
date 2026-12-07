@@ -3,7 +3,8 @@
 // to show the person the thing an agent just made or found.
 //
 // The panel opens as a tab of a workspace's pane, in a window of the machine
-// your extension is installed on, and never brings that window forward or
+// your extension runs on (never in a window on another machine, which draws
+// only its own machine's extensions), and never brings that window forward or
 // takes the keyboard from what the person is typing in. Name the workspace
 // (an MCP tool passes its `McpConnectionMetadata.workspaceId`) and it opens in
 // that workspace's pane: in the window showing it, or else in a window that
@@ -45,10 +46,11 @@ export type ExtensionPanelOpenRequest = {
 /** What `studio.openPanel` answers. */
 export type ExtensionPanelOpenResult = {
   /**
-   * Whether the panel is on screen now, in front in the pane of a window
-   * showing the workspace. False is not a failure: no window shows it (the
-   * person is elsewhere, or no window is open), and a window that holds the
-   * workspace has the tab waiting for them.
+   * Whether the panel is in front of the person now: in front in the pane of
+   * the window that they are using, on a machine that they used in the last
+   * two minutes. False is not a failure. The tab may wait behind another, or
+   * in a workspace that the window holds but does not show, or no window may
+   * hold the workspace at all. A window on another machine never shows it.
    */
   revealed: boolean
 }

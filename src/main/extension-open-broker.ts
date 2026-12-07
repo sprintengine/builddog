@@ -17,7 +17,12 @@
 // (`revealed: false`).
 //
 // Nothing here raises, shows or focuses a window: the person sees it when they
-// look (extension-open.ts). A window that does not answer in time is passed
+// look (extension-open.ts). An open is `revealed` only when the window that
+// put it in front is the focused one and the person has used this machine in
+// the last two minutes. A window here cannot tell whether the person is
+// looking at it from another machine, where a paired window draws only its
+// own machine's extensions, so a window they are not in front of never says
+// that they can see the panel. A window that does not answer in time is passed
 // over, the honest reading of silence being that it shows nothing to open in.
 //
 // Electron-free: a target is anything that can be sent a message, recognised
@@ -56,6 +61,9 @@ export const EXTENSION_OPEN_WAIT_MS = 3_000
 export const NO_WINDOW_MESSAGE = 'No BuildDog window is open on this machine: open BuildDog and try again.'
 export const NO_WORKSPACE_MESSAGE =
   'No BuildDog window on this machine is showing a workspace: open a workspace in BuildDog and try again.'
+/** How long this machine may go without input before the person counts as away from it. */
+export const PERSON_AWAY_AFTER_SECONDS = 120
+
 export const WORKSPACE_NOT_HELD_MESSAGE =
   'No BuildDog window on this machine holds that workspace, so there is no pane to open it in.'
 
@@ -64,6 +72,8 @@ export type ExtensionOpenBrokerDeps = {
   targets: () => ExtensionOpenTarget[]
   newRequestId?: () => string
   waitMs?: number
+  /** Seconds since the person last used this machine's keyboard or pointer. Absent, they count as here. */
+  idleSeconds?: () => number
 }
 
 export type ExtensionOpenBroker = {
@@ -89,6 +99,13 @@ export function createExtensionOpenBroker(deps: ExtensionOpenBrokerDeps): Extens
   const waitMs = deps.waitMs ?? EXTENSION_OPEN_WAIT_MS
   const waiters = new Map<string, Waiter>()
   let disposed = false
+
+  /** The outcome, revealed only when `target` is the window that the person is in front of now. */
+  function asSeen(target: ExtensionOpenTarget, outcome: ExtensionOpenOutcome & { ok: true }): ExtensionOpenOutcome {
+    if (!outcome.revealed) return outcome
+    const here = (deps.idleSeconds?.() ?? 0) < PERSON_AWAY_AFTER_SECONDS
+    return here && target.isFocused() ? outcome : { ...outcome, revealed: false }
+  }
 
   /** Ask one window; null when it did not answer in time or went away. */
   function askOne(
@@ -133,7 +150,7 @@ export function createExtensionOpenBroker(deps: ExtensionOpenBrokerDeps): Extens
         if (disposed || target.isDestroyed()) continue
         const outcome = await askOne(target, request, named ? 'shown' : undefined)
         if (!outcome) continue
-        if (outcome.ok) return outcome
+        if (outcome.ok) return asSeen(target, outcome)
         if (outcome.code === 'not_shown') holder ??= target
         // A window that shows a workspace but lacks the panel or editor is
         // the more telling answer, kept in case no other window opens it.
@@ -142,7 +159,7 @@ export function createExtensionOpenBroker(deps: ExtensionOpenBrokerDeps): Extens
       // No window shows it: the tab waits in its pane, in a window that holds it.
       if (holder && !disposed && !holder.isDestroyed()) {
         const outcome = await askOne(holder, request, 'held')
-        if (outcome?.ok) return outcome
+        if (outcome?.ok) return asSeen(holder, outcome)
         if (outcome && outcome.code === 'not_found') notFound ??= outcome
       }
       // The app is closing its windows: none is left to show it.

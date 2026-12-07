@@ -612,9 +612,11 @@ unsubscriber answers it at once.
 - `emit(topic, payload?)` — an event to your surfaces (below).
 - `openPanel({ panel?, workspaceId?, args? })` — show one of your own panels
   as a tab of a workspace's pane, with an argument that the panel reads. It
-  answers `{ revealed }`, which says whether the panel is on screen now. It
-  never brings a window forward or takes the keyboard. Your first panel opens
-  when none is named. An MCP tool passes its `context.metadata.workspaceId`,
+  answers `{ revealed }`, which says whether the panel is in front of the
+  person now. It never brings a window forward or takes the keyboard. It opens
+  only in a window of the machine that your extension runs on, so a person
+  who views the chat from another machine does not see it. Your first panel
+  opens when none is named. An MCP tool passes its `context.metadata.workspaceId`,
   so the panel opens beside the agent that called it. The argument is JSON of
   at most 8 KiB. Each extension may open a burst of 4, then one more every
   10 seconds, and past that the call is refused with `rate_limited` and a

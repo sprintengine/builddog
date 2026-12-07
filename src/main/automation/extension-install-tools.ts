@@ -286,7 +286,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
           }
         }
         if (workspaceId) request.workspaceId = workspaceId
-        // `waiting`: not on screen, but in the pane of a window that holds the workspace.
+        // `waiting`: opened in the workspace's pane on this machine, but not in front of the person now.
         const shown = (at: string, how: 'revealed' | 'waiting' | 'nowhere') =>
           toolSuccess({
             moduleId,
@@ -295,11 +295,11 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
             revealed: how === 'revealed',
             ...(how === 'waiting'
               ? {
-                  note: 'No BuildDog window is showing this workspace now. A window that holds it has the tab waiting in its pane, in front when the person goes there.',
+                  note: 'The panel is open in this workspace’s pane on the machine that this agent runs on, but it is not in front of the person now. A window on another machine cannot show it.',
                 }
               : how === 'nowhere'
                 ? {
-                    note: 'No BuildDog window here is showing or holding this workspace, so nothing was opened. It opens when you call again once the person has the workspace open.',
+                    note: 'Nothing was opened, because no BuildDog window on the machine that this agent runs on holds this workspace. A panel cannot be shown in a window on another machine.',
                   }
                 : {}),
           })
