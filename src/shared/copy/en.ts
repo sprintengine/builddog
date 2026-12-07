@@ -6165,6 +6165,8 @@ export const en = {
         perProjectNotesThatPersist: 'Per-project notes that persist.',
         featureFlagSwitches: 'Feature flag switches',
         turnThisProjectsFlagsOnAndOff: 'Turn this project’s flags on and off.',
+        sharedReleaseChecklist: 'Shared release checklist',
+        aChecklistEveryWindowSees: 'A checklist that every window and device sees.',
         explainThisFile: 'Explain this file',
         aChatThatWalksThrough: 'A chat that walks through any file.',
         envFileForm: 'Env file editor',

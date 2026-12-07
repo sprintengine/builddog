@@ -69,6 +69,14 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
       'A panel drawn with BuildDog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
   },
   {
+    id: 'surface-panel',
+    surface: 'Panel',
+    title: copy.workspace.agentComposer.extensionIdeas.sharedReleaseChecklist,
+    description: copy.workspace.agentComposer.extensionIdeas.aChecklistEveryWindowSees,
+    prompt:
+      'A release checklist panel that my extension’s worker owns, so every window and my phone see the same ticks, with a drawer for the notes of each step.',
+  },
+  {
     id: 'hook-guard',
     surface: 'Agent hooks',
     title: copy.workspace.agentComposer.extensionIdeas.guardForAgentCommands,
