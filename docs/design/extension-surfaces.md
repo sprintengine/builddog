@@ -2,8 +2,11 @@
 
 Status: **being built**. Each section says what is built and what is not yet
 built. The parts that are built are the catalogue's data form, the reader
-that every client runs, its numbered edits, and the local behaviour of the
-interactive components; the rest is the plan that later changes build to.
+that every client runs, its numbered edits, the local behaviour of the
+interactive components, and the worker's side: defining a panel, its models,
+its actions and the seam that the host implements (section 13), with the
+testing kit's headless viewer. The rest is the plan that later changes build
+to.
 
 ## 1. The rule
 
@@ -378,7 +381,7 @@ the specification's 1.0 examples, copied into
 `packages/surface-reader/test/fixtures/basic-1.0/` with their licence, through
 the translator and the reader, and checks that each draws.
 
-## 6. The shared model and the view model (built in the reader)
+## 6. The shared model and the view model (built)
 
 - The worker holds one **shared model** for each panel and workspace: the
   tasks, the reviews, the counts.
@@ -420,7 +423,7 @@ its next write replaces what the person typed there.
 
 Not yet built: nothing scopes an update to one viewer (the worker API).
 
-## 7. Revisions and numbered edits (built in the reader)
+## 7. Revisions and numbered edits (built)
 
 - Every message from the server carries the shared model's revision, and
   the number of the last action that it has answered from that viewer.
@@ -527,6 +530,17 @@ action that changes several paths reaches each viewer as one envelope that
 holds all of its updates, and the acting viewer's envelope also carries the
 answer (`appliedEdit`). The fake worker keeps both rules.
 
+How the worker answers it (`panel.ts`): each `SurfaceUp` with an `edit`
+reaches the handler with `event.edit`. The handler applies it by returning (or
+with `edit.apply()`), or refuses it with `edit.refuse(sentence)`. A handler
+that throws refuses it with "The extension could not do this.", and an action
+that the panel has no handler for with "This panel cannot do that.". An edit
+number that is not above the newest one from that viewer is ignored, as a
+replay. Within one flush, the answer to an applied edit rides as `appliedEdit`
+on the last message of the change that it made; a refusal is a message of its
+own with `refused` and no A2UI message. A viewer's actions are handled one
+after another, so its `appliedEdit` only grows.
+
 ## 8. Local behaviour belongs to the component (built in the reader and the window)
 
 A panel is data, so it cannot script a gesture. Each interactive component has
@@ -591,7 +605,7 @@ Over a surface, the reader's tree already shows the move, so the board's own
 list of moves is let go at once. It stays for the code panels, whose module
 renders after each move, and goes with them (section 12).
 
-## 9. The wire and the clients (not yet built)
+## 9. The wire and the clients (not yet built; the worker's seam is built, section 13)
 
 - `surfaces.*` on the Studio protocol, behind a capability: list an
   extension's panels, subscribe to one for a workspace, send an action,
@@ -681,3 +695,91 @@ Nobody uses extensions yet, so there is no transition.
 - `ui: "html"` stays as a desktop-only kind for custom file editors, and for a
   panel that says that it is desktop-only. Nothing portable depends on it.
 - Sprint Engine and Reviews are ported to surfaces.
+
+## 13. The worker's side (built)
+
+`@builddog/extension-sdk/surfaces` is what a worker writes a panel with.
+
+- **The layout.** One builder for each component of the catalogue
+  (`components.ts`, generated from the catalogue's A2UI document by
+  `test/surface-builders.codegen.ts` through the drift test), and JSX for the
+  same builders (`jsx-runtime.ts`, no React and no DOM). `bind(path)`,
+  `each(path, key, item)`, `call(name, args)`, `action(name, { context })`,
+  and `set`, `toggle` and `clear`. `compileLayout` turns a layout into the flat
+  list: ids derive from where a component stands (`root`, `root_0`,
+  `root_0_item`), since the A2UI package takes only a UAX #31 identifier as an
+  id, and an author's `id` must be an identifier too. Every refusal names the
+  component and its id (`SurfaceLayoutError`).
+- **The panel.** `definePanel({ id, layout, load, view, actions })` answers
+  `{ id, server, model(workspaceId), setLayout(layout), viewers(), settled() }`.
+  A surface's id is `<panel>@<workspace>`, or the panel's id for a panel in no
+  workspace.
+- **Registration.** `MainHost.registerPanels(panels)`, behind the capability
+  `surface-panels`. The fake host checks that each is declared with
+  `"ui": "surface"`. Studio's own host throws for now: the worker process
+  serves it once the wire is built.
+- **The manifest.** A panel with `"ui": "surface"` has no `entry` and needs
+  `main`. Studio skips such a panel wherever it serves an entry or draws a
+  frame, until its pane tab is built.
+
+**The seam** that the host implements, `SurfacePanelServer`:
+
+```ts
+type SurfaceViewer = { id: string; workspaceId: string | null; args?: JsonValue; invoker: SurfaceInvoker; send(down: SurfaceDown): void }
+type SurfacePanelServer = {
+  readonly id: string
+  subscribe(viewer: SurfaceViewer): Promise<void> // sends createSurface (shared model and this view), then updateComponents
+  reopen(viewerId: string, args: JsonValue | undefined): Promise<void>
+  receive(viewerId: string, up: SurfaceUp): Promise<void> // resolves once handled; a viewer's actions in order
+  unsubscribe(viewerId: string): void
+}
+```
+
+Every message down goes to one viewer, since each carries that viewer's own
+`appliedEdit`; the host may carry identical messages to several viewers
+together. The invoker is the client that subscribed and what it was granted;
+an action needs `extension:operate` unless the client is the owner's own
+window, and a handler runs as that invoker. The transport (the `surfaces.*`
+methods, section 9) only carries these calls: it subscribes and unsubscribes
+for each panel and workspace, carries `SurfaceDown` to one viewer, and carries
+`SurfaceUp` up.
+
+**The testing kit.** `openSurface` in `@builddog/extension-sdk/testing` is a
+headless viewer. It subscribes through the fake main host (or to a panel
+directly), applies what comes down to the real reader, draws the reader's tree
+in the test window that `mountPanel` uses too (`testing-window.ts`), and sends
+the reader's actions up. `check` opens each surface panel the same way, once
+for each scenario in `<panel id>.check.ts` beside the worker.
+
+The kit gets the reader **bundled**: the SDK's build bundles
+`packages/surface-reader` with `@a2ui/web_core` and its dependencies inlined
+into `dist/surface-reader.js` (about 940 KB, not minified), with their notices
+in `dist/surface-reader.licenses.txt`. Only `testing-surfaces.ts` loads it,
+by a dynamic import, and the kit describes the reader with its own types, so
+nothing of the A2UI package becomes the SDK's API. The cost is the size of the
+package and a build step. The other way, shipping the reader as a dependency,
+would put `@a2ui/web_core` and zod 3 in every author's dependency tree and let
+their versions drift from the pinned one. In this repository the kit loads
+the reader from its source.
+
+Not built here, and marked as todo in the tests: a move drawn before the worker
+answers, and a refused move going back. Both need the reader's numbered edits.
+
+## 14. Open questions found while building the worker's side
+
+- **Lane and BoardCard identity.** Their catalogue prop `id` is also the A2UI
+  component id, so a Lane drawn from a surface is a placeholder. The rename is
+  another builder's; until it lands, the template uses a list, and the proof
+  lists its tasks beside the board.
+- **No `equals` or `includes` function.** A highlight of the selected item, a
+  filter by a feature, or a checkbox for each item that reads a per-viewer
+  list cannot be written. The worker precomputes what it can (a task's status
+  text, whether a list is empty), but that does not reach per-viewer state.
+- **A required prop of a closed overlay must still be valid.** A Drawer whose
+  title is bound to a path that is empty draws as a placeholder even while it
+  is closed, so an author starts the view with a title.
+- **Refusing an action that carries no edit number** (section 7).
+- **A live drawer** (section 6).
+- **JSX in a worker that loads from source.** BuildDog strips types and does
+  not compile JSX in a worker, so such a worker uses the builders.
+
