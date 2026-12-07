@@ -311,8 +311,10 @@ handler: async (args, context) => {
   panel), and does not open a second tab.
 - `args` is JSON of at most 8 KiB (`PANEL_OPEN_ARGS_MAX_BYTES`): pass an id
   and let the panel read the rest. A larger one, or one that is not JSON, is
-  refused with `invalid_params`. The argument lasts as long as the tab, and a
-  tab that is restored when BuildDog starts again opens with none.
+  refused with `invalid_params`. Each open hands the argument over once. A
+  panel that is drawn again later, for example after a save in a development
+  folder, and a tab that is restored when BuildDog starts again, open with
+  none. An open without an argument hands over nothing.
 - The panel reads the argument as `studio.surface.args` in a frame and as
   `ctx.args` in a components panel. Treat it as a request from an agent or
   from your own worker: show what it names, and never act on it, by writing,

@@ -117,11 +117,11 @@ test('a panel opened with an argument has it in hello, and hears a later one as 
   const { host, posted, send } = harness({}, undefined, undefined, { args: () => args as never })
   // Before hello, a new argument is left for hello to read.
   args = { card: 'c-8' }
-  host.open({ card: 'c-8' })
+  assert.equal(host.open({ card: 'c-8' }), false)
   assert.equal(posted.length, 0)
   send({ se: 1, kind: 'evt', event: 'ready' })
   assert.deepEqual((posted[0]?.payload as Record<string, unknown>).args, { card: 'c-8' })
-  host.open({ card: 'c-9' })
+  assert.equal(host.open({ card: 'c-9' }), true)
   assert.deepEqual(posted[1], { se: 1, kind: 'evt', event: 'open', payload: { args: { card: 'c-9' } } })
 })
 

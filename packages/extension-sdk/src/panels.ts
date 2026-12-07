@@ -12,8 +12,9 @@
 //
 // The argument is the panel's to read on first mount (`studio.surface.args`
 // in a frame, `ctx.args` in a components panel), and it hears a later one as
-// an `open` event. It lasts as long as the tab: a tab restored with the
-// workspace, when BuildDog starts again, opens with none.
+// an `open` event. Each open hands it over once: a frame of the same tab that
+// is drawn again later, and a tab restored with the workspace when BuildDog
+// starts again, open with none.
 //
 // Pure (no Node APIs, no values imported from index) and safe in any runtime.
 

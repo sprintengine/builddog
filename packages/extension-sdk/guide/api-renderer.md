@@ -49,7 +49,7 @@ seconds, each at most 64 KiB.
 
 | Member | Notes |
 | --- | --- |
-| `surface` | `{ point, id, workspaceId?, args? }`: which contribution this is (`panels`, `doors`, `settingsSections` or `customEditors`, and its id in extension.json), and for a panel or a custom editor, the workspace it was opened in. A panel that the worker's `studio.openPanel` or an agent's `extension.open` opened has `args`, the JSON that it was opened with. It is frozen, and it is absent when the person opened the panel or when the tab was restored after BuildDog started again. |
+| `surface` | `{ point, id, workspaceId?, args? }`: which contribution this is (`panels`, `doors`, `settingsSections` or `customEditors`, and its id in extension.json), and for a panel or a custom editor, the workspace it was opened in. A panel that the worker's `studio.openPanel` or an agent's `extension.open` opened has `args`, the JSON that it was opened with. It is frozen. It is absent when the person opened the panel, when the frame was drawn again later, and when the tab was restored after BuildDog started again: each open hands it over once. |
 | `document` | A custom editor's file (below); absent in every other surface. |
 | `host.call(method, params, { signal }?)` | Ask BuildDog to do one thing (the table below). Resolves with the method's result; rejects with an `Error` whose `code` says why (`not_permitted`, `approval_required`, `unknown_method`, `invalid_params`, `rate_limited`, `too_large`, `unavailable`, `timeout`, `cancelled`, `action_failed`, `conflict`, `missing`) and `retryable`. |
 | `host.has(method)` | Whether this BuildDog offers a method. |

@@ -240,9 +240,10 @@ export type ExtensionSurface = {
   workspaceId?: string
   /**
    * What a panel was last opened with (the worker's `studio.openPanel`, or an
-   * agent's `extension.open`): read it on mount to show that item. Absent when
-   * it was opened without one, by the person, or restored with the workspace
-   * when BuildDog started again. `on('open')` hears a later one.
+   * agent's `extension.open`): read it on mount to show that item. Each open
+   * hands it over once, so it is absent when the panel was opened without
+   * one or by the person, when its frame was drawn again later, and when it
+   * was restored with the workspace. `on('open')` hears a later one.
    */
   args?: JsonValue
 }

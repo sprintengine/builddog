@@ -22,7 +22,7 @@ import {
   subscribeExtensionSurfaces,
 } from '../../modules/extension-surfaces'
 import { extensionsApi } from '../../studio/extensions'
-import { onPanelOpenArgs, panelOpenArgs } from '../../modules/extension-panel-args'
+import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
 import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
 import { EmptyState } from '../ui/EmptyState'
@@ -67,8 +67,8 @@ type ExtensionSurfaceMountProps = {
   workspaceId?: string
   /**
    * The pane tab a panel is drawn in: what it was opened with is kept for
-   * that tab (extension-panel-args.ts), handed over when its frame starts and
-   * told to it when it is opened again.
+   * that tab (extension-panel-args.ts) until the panel takes it, in `hello`
+   * when its frame starts or as `open` while it runs, once for each open.
    */
   paneTabId?: string
   /** A custom editor's document session. */
@@ -265,7 +265,7 @@ export function ExtensionSurfaceMount({
       source: surfaceWindow,
       post: (message) => surfaceWindow()?.postMessage(message, '*'),
       ...(workspaceId ? { workspaceId } : {}),
-      ...(point === 'panels' && paneTabId ? { args: () => panelOpenArgs(paneTabId) } : {}),
+      ...(point === 'panels' && paneTabId ? { args: () => takePanelOpenArgs(paneTabId) } : {}),
       ...(link ? { document: link.document, onFrameReady: () => link.frameReady() } : {}),
       ...(componentsSession ? { components: componentsSession } : {}),
       clientKind: window.api?.stageExtensionFrame ? 'desktop' : 'web',

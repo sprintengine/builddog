@@ -99,7 +99,7 @@ export type ExtensionFrameHostOptions = {
   post: (message: unknown) => void
   /** The workspace a panel or custom editor was opened in. */
   workspaceId?: string
-  /** What a panel was last opened with, read when `hello` is sent; undefined for none. */
+  /** What a panel was opened with and has not been handed yet, taken when `hello` is sent; undefined for none. */
   args?: () => JsonValue | undefined
   /** A custom editor's document; absent for every other surface. */
   document?: ExtensionFrameDocumentChannel
@@ -140,10 +140,10 @@ export type ExtensionFrameHost = {
   push(topic: string, payload?: unknown): void
   /**
    * The panel was opened again with a new argument: told as `open` once the
-   * frame was sent `hello`, and before that left to `hello`, which reads
-   * `args` when it is sent.
+   * frame was sent `hello`. Answers whether it was told; before `hello` it is
+   * not, and is left for `hello`, which reads `args` when it is sent.
    */
-  open(args: JsonValue): void
+  open(args: JsonValue): boolean
   dispose(): void
   /**
    * The surface closed: stop at once, but for up to `graceMs` still pass on
@@ -440,7 +440,9 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       post({ kind: 'evt', event: EXTENSION_FRAME_EVENTS.theme, payload: options.theme() })
     },
     open(args) {
-      if (greeted) post({ kind: 'evt', event: EXTENSION_FRAME_EVENTS.open, payload: { args } })
+      if (!greeted || !alive) return false
+      post({ kind: 'evt', event: EXTENSION_FRAME_EVENTS.open, payload: { args } })
+      return true
     },
     push(topic, payload) {
       post({

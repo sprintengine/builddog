@@ -219,8 +219,9 @@
   `rate_limited` and a `retryAfterMs`. It needs no new permission.
 - A frame panel reads the argument as `studio.surface.args`, and a
   components panel reads it as `ctx.args`, an atom. Both hear a later one
-  with `on('open')`, because one tab shows each panel. The argument lasts as
-  long as the tab, and a restored tab has none.
+  with `on('open')`, because one tab shows each panel. Each open hands the
+  argument over once, so a panel that is drawn again later, or a restored
+  tab, has none.
 - BuildDog's `extension.open` tool takes `args` and `workspaceId` too, and
   opens in the calling agent's own workspace when it names none.
 - The testing kit gains `panelOpens`, `revealPanels` and `onPanelOpen` on the

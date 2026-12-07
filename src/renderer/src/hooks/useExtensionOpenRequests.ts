@@ -4,7 +4,7 @@ import { copy } from '../../../shared/copy'
 import type { ExtensionOpenWindowOutcome, ExtensionOpenWindowRequest } from '../../../shared/extension-open-ipc'
 import { chooseEditorView, extensionEditorViewId, extensionEditorsFor } from '../modules/extension-editors'
 import { planExtensionOpen } from '../modules/extension-open-plan'
-import { setPanelOpenArgs } from '../modules/extension-panel-args'
+import { hasWaitingPanelOpenArgs, offerPanelOpenArgs, prunePanelOpenArgs } from '../modules/extension-panel-args'
 import { getExtensionSurfacesOf } from '../modules/extension-surfaces'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { isOwnerTyping } from '../utils/agentEditorReveal'
@@ -22,6 +22,11 @@ import { openRevealedFile } from './useAgentEditorReveal'
 // extension's own work asked (extension-open-plan.ts), and a file opens behind
 // the person's tab while they are typing in the editor. A panel's argument is
 // kept for the tab it opened (extension-panel-args.ts).
+
+/** Whether a pane tab with this id is still open in any pane of this window's store. */
+function paneTabOpen(state: ReturnType<typeof useWorkspaceStore.getState>, tabId: string): boolean {
+  return state.chatViews.some((view) => view.paneState?.tabs.some((tab) => tab.id === tabId) ?? false)
+}
 
 /** Carry out one ask in this window, and say what came of it. */
 function performExtensionOpen(
@@ -55,9 +60,9 @@ function performExtensionOpen(
         message: copy.hooks.useExtensionOpenRequests.noRoomForAnotherTab,
       }
     }
-    // Before the panel's frame starts: it reads the argument when it does, and
-    // a panel already open hears it now.
-    if (plan.args !== undefined) setPanelOpenArgs(opened, plan.args)
+    // A panel already open hears the argument now, and a frame that has not
+    // started takes it when it does. An open without one clears one still waiting.
+    offerPanelOpenArgs(opened, plan.args, (tabId) => paneTabOpen(useWorkspaceStore.getState(), tabId))
     return { ok: true, workspaceId: plan.workspaceId, revealed: plan.revealed }
   }
 
@@ -81,6 +86,15 @@ export function useExtensionOpenRequests(
   activeRef.current = activeWorkspaceId
   const heldRef = useRef(heldWorkspaceIds)
   heldRef.current = heldWorkspaceIds
+
+  // An argument still waiting when its tab closes goes with the tab.
+  useEffect(
+    () =>
+      useWorkspaceStore.subscribe((state) => {
+        if (hasWaitingPanelOpenArgs()) prunePanelOpenArgs((tabId) => paneTabOpen(state, tabId))
+      }),
+    [],
+  )
 
   useEffect(() => {
     if (typeof window.api?.onExtensionOpenRequest !== 'function') return
