@@ -115,6 +115,19 @@ test('a moment outside min and max is brought to the nearer end on commit, round
   expect(drawn.sent.at(-1)).toEqual({ callback: 'when', args: [at(2026, 12, 31, 18, 0)], edit: 2 })
 })
 
+test('with no whole minute between min and max, a commit is refused and the fields show the moment again', () => {
+  const noon = at(2026, 12, 9, 12, 0)
+  drawn = draw(input({ value: noon - 60_000, min: noon + 20_000, max: noon + 40_000, $edit: 0 }))
+  typeDay('2026-12-10')
+  typeTime('3:00 PM')
+  expect(drawn.sent).toEqual([])
+  expect(day().value).toBe('2026-12-09')
+  expect(time().value).toBe('11:59 AM')
+  // Clearing still works, since null is no moment to bound.
+  click(clearButton()!)
+  expect(drawn.sent).toEqual([{ callback: 'when', args: [null], edit: 1 }])
+})
+
 test('after a commit that changes nothing or is refused, the time field shows the accepted time again', () => {
   const max = at(2026, 12, 9, 14, 30)
   drawn = draw(input({ value: max, max, $edit: 0 }))

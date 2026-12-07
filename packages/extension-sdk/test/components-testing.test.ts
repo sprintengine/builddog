@@ -680,3 +680,22 @@ test('a DateTimeInput: bounds that are not on a whole minute are rounded inward,
   assert.equal(read(start), at(31, 18))
   await view.unmount()
 })
+
+test('a DateTimeInput: with no whole minute between min and max, the kit refuses a moment as BuildDog does', async () => {
+  const noon = new Date(2026, 11, 9, 12).getTime()
+  const start = atom<number | null>(noon - 60_000)
+  const Panel = () =>
+    jsx('DateTimeInput', {
+      label: 'Start at',
+      value: read(start),
+      min: noon + 20_000,
+      max: noon + 40_000,
+      onChange: (next: number | null) => set(start, next),
+    })
+  const view = await mountPanel({ default: Panel })
+  await assert.rejects(view.setDateTime({ label: 'Start at' }, noon), /No whole minute lies between/)
+  assert.equal(read(start), noon - 60_000)
+  await view.setDateTime({ label: 'Start at' }, null)
+  assert.equal(read(start), null)
+  await view.unmount()
+})

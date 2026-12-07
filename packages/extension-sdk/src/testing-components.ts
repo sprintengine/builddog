@@ -848,6 +848,10 @@ export async function mountPanel(
         const { min, max } = located.node.props
         const low = typeof min === 'number' ? Math.ceil(min / 60_000) * 60_000 : undefined
         const high = typeof max === 'number' ? Math.floor(max / 60_000) * 60_000 : undefined
+        if (at !== null && low !== undefined && high !== undefined && low > high)
+          throw new Error(
+            "No whole minute lies between this DateTimeInput's min and max, so BuildDog refuses every moment.",
+          )
         let next = at
         if (next !== null && low !== undefined && next < low) next = low
         if (next !== null && high !== undefined && next > high) next = high

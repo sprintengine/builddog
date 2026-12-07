@@ -786,14 +786,17 @@ it is the only way to clear the moment.
 `min` and `max` are instants too. The date field offers only the days between
 them, and a moment outside them is brought to the nearer end when it is sent.
 Because the fields reach only whole minutes, a `min` that is not on a whole
-minute is rounded up to the next one and a `max` is rounded down. After each
-send the fields show the moment that was kept, even when bringing it inside the
-bounds left it as it was and nothing went out.
+minute is rounded up to the next one and a `max` is rounded down. When no whole
+minute lies between them (12:00:20 to 12:00:40), every moment is refused, and
+only the clear button still works. After each send the fields show the moment
+that was kept, even when bringing it inside the bounds left it as it was and
+nothing went out.
 
 The testing kit sets one as the person does: `await view.setDateTime({ label:
 'Start at' }, at)`. It refuses a moment that is not on a whole minute in the
 zone that the test runs in, brings one outside `min` and `max` to the nearer
-end (rounded inward to the whole minute), and takes null to clear it.
+end (rounded inward to the whole minute), refuses every moment when no whole
+minute lies between them, and takes null to clear it.
 `valueOf` answers the moment, or null.
 
 ## Choosing an agent

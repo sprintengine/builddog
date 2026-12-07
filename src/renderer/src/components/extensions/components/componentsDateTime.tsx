@@ -69,10 +69,15 @@ export function momentOf(day: string, minutes: number): number | null {
   return at.getTime()
 }
 
-/** A moment brought inside `min` and `max`, rounded inward to the whole minute, as the fields can only reach those. */
-export function withinBounds(at: number, min: number | undefined, max: number | undefined): number {
+/**
+ * A moment brought inside `min` and `max`, rounded inward to the whole minute,
+ * as the fields can only reach those. Null when no whole minute lies between
+ * them (12:00:20 to 12:00:40), so there is no moment that the fields can set.
+ */
+export function withinBounds(at: number, min: number | undefined, max: number | undefined): number | null {
   const low = min === undefined ? undefined : Math.ceil(min / MINUTE_MS) * MINUTE_MS
   const high = max === undefined ? undefined : Math.floor(max / MINUTE_MS) * MINUTE_MS
+  if (low !== undefined && high !== undefined && low > high) return null
   if (low !== undefined && at < low) return low
   if (high !== undefined && at > high) return high
   return at
@@ -108,8 +113,13 @@ export function DateTimeInputView({ node }: Props): JSX.Element {
   const commit = (next: number | null) => {
     setCommits((count) => count + 1)
     if (view.inert || locked) return
-    const bounded = next === null ? null : withinBounds(next, min, max)
-    if (bounded !== at) state.change(bounded)
+    if (next === null) {
+      if (at !== null) state.change(null)
+      return
+    }
+    // With no whole minute between the bounds, the commit is refused.
+    const bounded = withinBounds(next, min, max)
+    if (bounded !== null && bounded !== at) state.change(bounded)
   }
   const commitDay = () => {
     const draft = dayDraft
@@ -144,8 +154,8 @@ export function DateTimeInputView({ node }: Props): JSX.Element {
           size="sm"
           fullWidth={false}
           value={dayDraft ?? day ?? ''}
-          {...(min === undefined ? {} : { min: dayValue(withinBounds(min, min, undefined)) })}
-          {...(max === undefined ? {} : { max: dayValue(withinBounds(max, undefined, max)) })}
+          {...(min === undefined ? {} : { min: dayValue(Math.ceil(min / MINUTE_MS) * MINUTE_MS) })}
+          {...(max === undefined ? {} : { max: dayValue(Math.floor(max / MINUTE_MS) * MINUTE_MS) })}
           disabled={locked}
           aria-label={t.day(label)}
           aria-invalid={invalid || undefined}
