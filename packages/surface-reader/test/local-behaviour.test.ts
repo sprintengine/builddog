@@ -498,3 +498,24 @@ test('a value control whose bound path holds nothing shows empty, so the worker 
   assert.equal(props('Input').value, '')
   assert.equal(props('Checkbox').checked, false)
 })
+
+test('a value control whose bound path holds nothing shows the default that it gives, before its empty value', () => {
+  const { reader } = open({ view: {} }, [
+    { id: 'root', component: 'Stack', children: ['on', 'more', 'name'] },
+    { id: 'on', component: 'Switch', label: 'On', checked: { '@path': '/view/on' }, defaultChecked: true },
+    {
+      id: 'more',
+      component: 'Collapsible',
+      title: 'More',
+      open: { '@path': '/view/more' },
+      defaultOpen: true,
+      children: ['inside'],
+    },
+    { id: 'inside', component: 'Text', text: 'Inside' },
+    { id: 'name', component: 'Input', label: 'Name', value: { '@path': '/view/name' }, defaultValue: 'Ada' },
+  ])
+  const props = (type: string) => find(tree(reader), type)!.props
+  assert.equal(props('Switch').checked, true)
+  assert.equal(props('Collapsible').open, true)
+  assert.equal(props('Input').value, 'Ada')
+})

@@ -442,7 +442,9 @@ viewer's own keys, which the worker never held, stay.
 Since a write wins at its path, and a viewer that subscribes again takes the
 keys that the worker holds for it, the template and the proof keep the draft
 out of the view that the panel makes. A value control whose bound path holds
-nothing shows empty in the reader's view (an Input or a Textarea empty, a
+nothing shows the default that it gives (`defaultValue`, `defaultChecked`,
+`defaultOpen` or `defaultSelected`), and without one it shows empty in the
+reader's view (an Input or a Textarea empty, a
 Checkbox, a Switch or a Collapsible off, a DateTimeInput with no moment; a
 Slider and Tabs have no empty value and keep what they show). So the worker
 empties the box after an add with `view.remove('/view/draft')`, and holds

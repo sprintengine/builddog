@@ -1028,8 +1028,8 @@ viewer say so in a sentence when they see it.
   typed. The viewer keeps its own value at every path that the worker does not
   write, through any update and a dropped connection. To empty a form after
   an action, remove its path (`view.remove('/view/draft')`): an Input, a
-  Textarea and the other value controls show empty when their path holds
-  nothing, and the worker holds nothing that a reconnect could write over
+  Textarea and the other value controls show their default, or else empty,
+  when their path holds nothing, and the worker holds nothing that a reconnect could write over
   what the person is typing.
 
 ### Actions
