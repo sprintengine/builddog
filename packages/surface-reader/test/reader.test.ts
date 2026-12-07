@@ -988,3 +988,53 @@ test('only the basic catalogue’s translator may key a template by position', (
   )
   assert.ok(!result.ok && /keys its items by position/u.test(result.error))
 })
+
+test('every path in a message is at most 1,024 characters and 32 segments', () => {
+  const { reader } = open(
+    create({ items: new Array(10_000).fill(null) }),
+    components({ id: 'root', component: 'Text', text: 'Kept' }),
+  )
+  const long = '/a'.repeat(75_000)
+  const deep = '/a'.repeat(33)
+  for (const component of [
+    { id: 'root', component: 'Stack', children: { componentId: 'row', path: '/items', key: long } },
+    { id: 'root', component: 'Stack', children: { componentId: 'row', path: deep, key: 'id' } },
+    { id: 'root', component: 'Text', text: { '@path': deep } },
+    {
+      id: 'root',
+      component: 'Button',
+      text: 'Go',
+      onPress: { functionCall: { '@call': 'clear', args: { path: `/${'x'.repeat(1025)}` } } },
+    },
+  ]) {
+    const result = reader.apply(components(component))
+    assert.ok(
+      !result.ok && /at most 1024 characters and 32 segments/u.test(result.error),
+      JSON.stringify(component).slice(0, 80),
+    )
+  }
+  assert.ok(!reader.apply(data(deep, 1)).ok)
+  assert.deepEqual(texts(tree(reader)), ['Kept'])
+})
+
+test('a template reads its key path once, and charges each item by the path’s segments', () => {
+  const key = Array.from({ length: 32 }, (_, index) => `k${index}`).join('/')
+  const nested = (value: unknown) =>
+    key
+      .split('/')
+      .reverse()
+      .reduce<unknown>((inner, segment) => ({ [segment]: inner }), value)
+  const lanes = Array.from({ length: 40 }, (_, index) => `l${index}`)
+  const { reader } = open(
+    // Each item has the whole path, ending in null, so it is read to the end and then left out.
+    create({ items: Array.from({ length: 1000 }, () => nested(null)) }),
+    components(
+      { id: 'root', component: 'Stack', children: lanes },
+      ...lanes.map((id) => ({ id, component: 'Stack', children: { componentId: 'row', path: '/items', key } })),
+      { id: 'row', component: 'Separator', visible: false },
+    ),
+  )
+  // 40 lists of 1,000 items whose key is 32 segments deep: 1.3 million steps, past the budget.
+  const view = reader.view()
+  assert.ok(!view.ok && /more work to draw than BuildDog allows/u.test(view.error))
+})

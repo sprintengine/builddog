@@ -212,15 +212,45 @@ function* pathsIn(component: Record<string, unknown>): Generator<unknown> {
 }
 
 /** A component that names a path through a forbidden segment, refused before the path is ever read. */
+/**
+ * The longest path that a message may name, and the most segments in one:
+ * far past what a panel's data needs, and short enough that resolving a path
+ * is cheap and its cost is known.
+ */
+export const PATH_LIMITS = { maxLength: 1024, maxSegments: 32 } as const
+
+function isOverlongPath(path: unknown): boolean {
+  if (typeof path !== 'string') return false
+  if (path.length > PATH_LIMITS.maxLength) return true
+  let segments = 1
+  for (let index = path.indexOf('/', 1); index !== -1; index = path.indexOf('/', index + 1)) segments += 1
+  return segments > PATH_LIMITS.maxSegments
+}
+
 function pathProblem(components: unknown, path: unknown): string | null {
-  const sentence = (where: string) =>
-    `${where} names a path through __proto__, constructor or prototype, which a surface's data cannot hold.`
-  if (isForbiddenPath(path)) return sentence('This message')
+  const check = (where: string, each: unknown): string | null => {
+    if (isOverlongPath(each))
+      return `${where} names a path longer than BuildDog reads: a path is at most ${PATH_LIMITS.maxLength} characters and ${PATH_LIMITS.maxSegments} segments.`
+    if (isForbiddenPath(each))
+      return `${where} names a path through __proto__, constructor or prototype, which a surface's data cannot hold.`
+    return null
+  }
+  const own = check('This message', path)
+  if (own) return own
   if (!Array.isArray(components)) return null
   for (const component of components as Record<string, unknown>[])
-    for (const each of pathsIn(component))
-      if (isForbiddenPath(each)) return sentence(`Component ${JSON.stringify((component.id as string).slice(0, 64))}`)
+    for (const each of pathsIn(component)) {
+      const problem = check(`Component ${JSON.stringify((component.id as string).slice(0, 64))}`, each)
+      if (problem) return problem
+    }
   return null
+}
+
+/** A path as its decoded segments, for a path relative to an item or absolute; an empty path has none. */
+export function pathSegments(path: string): string[] {
+  const relative = path.startsWith('/') ? path.slice(1) : path
+  if (relative === '') return []
+  return relative.split('/').map((segment) => segment.replace(/~1/gu, '/').replace(/~0/gu, '~'))
 }
 
 /**

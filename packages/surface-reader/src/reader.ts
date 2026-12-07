@@ -44,6 +44,7 @@ import { createSurfaceFunctions, type FunctionHost, type FunctionScope } from '.
 import {
   POSITION_KEY,
   isActingFunction,
+  pathSegments,
   readSurfaceMessage,
   type SurfaceActionMessage,
   type SurfaceApplied,
@@ -442,19 +443,18 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           if (items !== undefined && !Array.isArray(items)) warnings.add(`${what}: ${list.path} is not a list`)
           const seen = new Set<string>()
           let unkeyed = false
-          ;(Array.isArray(items) ? items : []).forEach((_, index) => {
-            // Every item is charged, a skipped one too, so many references to one long list are refused.
-            charge(1)
+          // The key path is read once for the list, not once for each item. A relative one is walked in each
+          // item; an absolute one, which names the same value for every item, is read from the root.
+          const keySegments = list.key === POSITION_KEY ? [] : pathSegments(list.key)
+          const keyFrom = list.key.startsWith('/') ? () => current.dataModel.get('/') : null
+          ;(Array.isArray(items) ? items : []).forEach((item, index) => {
+            // Every item is charged, a skipped one too, so many references to one long list are refused, and
+            // reading its key is charged by the key path's segments.
+            charge(1 + keySegments.length)
             const itemScope = { path: `${base === '/' ? '' : base}/${index}`, index }
             // `@index` keys by position: only A2UI translated from the basic catalogue, which names no key, uses it.
             // Any other key is a path in the item, read straight from the data: it is the cheapest read there is.
-            let itemKey: unknown = index
-            if (list.key !== POSITION_KEY)
-              try {
-                itemKey = current.dataModel.get(list.key.startsWith('/') ? list.key : `${itemScope.path}/${list.key}`)
-              } catch {
-                itemKey = undefined
-              }
+            const itemKey = list.key === POSITION_KEY ? index : valueAt(keyFrom ? keyFrom() : item, keySegments)
             if (typeof itemKey !== 'string' && typeof itemKey !== 'number') {
               unkeyed = true
               return
@@ -639,6 +639,17 @@ export const SURFACE_DRAW_BUDGET = 500_000
 
 const OVER_BUDGET = `needs more work to draw than BuildDog allows (${SURFACE_DRAW_BUDGET} steps)`
 
+/** The value at a path's segments below a value, or undefined. Only own keys are read. */
+function valueAt(value: unknown, segments: readonly string[]): unknown {
+  let at = value
+  for (const segment of segments) {
+    if (Array.isArray(at)) at = /^(?:0|[1-9]\d*)$/u.test(segment) ? at[Number(segment)] : undefined
+    else if (isPlainObject(at)) at = Object.hasOwn(at, segment) ? at[segment] : undefined
+    else return undefined
+  }
+  return at
+}
+
 const expressionCosts = new WeakMap<object, number>()
 
 /** The number of values in an expression, counted once for each object that holds it. */
@@ -650,7 +661,11 @@ function expressionCost(value: unknown): number {
   const pending: unknown[] = [value]
   for (let next = pending.pop(); next !== undefined || pending.length > 0; next = pending.pop()) {
     cost += 1
-    if (next !== null && typeof next === 'object') for (const each of Object.values(next)) pending.push(each)
+    if (next === null || typeof next !== 'object') continue
+    // A binding is charged by its path's segments, since resolving it walks each one.
+    const path = (next as Record<string, unknown>)['@path']
+    if (typeof path === 'string') cost += pathSegments(path).length
+    for (const each of Object.values(next)) pending.push(each)
   }
   expressionCosts.set(value, cost)
   return cost

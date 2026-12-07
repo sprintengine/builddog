@@ -264,8 +264,10 @@ What it does:
   never falls back to `navigator.userActivation`.
 - **Work is budgeted.** Each view and each action runs within
   `SURFACE_DRAW_BUDGET`, 500,000 steps. A component, an item of a template (a
-  skipped one too), each value of an expression before it runs, each function
-  call and each item of its arguments costs a step. Text is charged by its
+  skipped one too), each value of an expression before it runs, each segment
+  of a binding's path and of a template's key path, each function call and
+  each item of its arguments costs a step. A template reads its key path once
+  for the list, not once for each item. Text is charged by its
   length, a date pattern by its parts, and a pattern test by the ways that its
   quantifiers can divide the text. A view that runs out is refused with a
   sentence.
@@ -434,6 +436,7 @@ Limits:
 | --- | --- | --- |
 | One message: 512 KiB measured, 50,000 objects and lists, 128 deep | `SURFACE_MESSAGE_LIMITS` in `messages.ts`, before anything else reads it; each value is charged before it is queued | Built |
 | 5,000 components in a surface, for `createSurface` and `updateComponents` | `reader.ts` | Built |
+| Every path in a message (a binding, a template's path and key, the path of `set`, `toggle` and `clear`, an update's path): at most 1,024 characters and 32 segments | `PATH_LIMITS` in `messages.ts`, when a message is applied | Built |
 | 500,000 steps of work for one view or one action | `SURFACE_DRAW_BUDGET` in `reader.ts` | Built |
 | `and` and `or` take at most 64 values; a date pattern is at most 64 characters and 32 parts | the catalogue's function schemas, and `functions.ts` for a bound pattern | Built |
 | A `regex` pattern: at most 256 code points, written out, with no group and no `|`, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
