@@ -15,6 +15,7 @@ import {
   panelOpenArgsProblem,
   readPanelOpenRequest,
 } from '../src/panels.js'
+import * as sdk from '../src/index.js'
 import { createFakeMainHost } from '../src/testing.js'
 
 test('a request reads as at most a panel, a workspace and an argument', () => {
@@ -106,4 +107,11 @@ test('the fake host records each open, resolves the first panel, and keeps to th
   clock += PANEL_OPEN_RATE_LIMIT.refillMs
   assert.deepEqual(await fake.host.openPanel(), { revealed: false })
   assert.equal(fake.undeclared.length, 0)
+})
+
+test('the SDK exports the shapes and the limits, and none of the host’s own checks', () => {
+  assert.equal(sdk.PANEL_OPEN_ARGS_MAX_BYTES, PANEL_OPEN_ARGS_MAX_BYTES)
+  assert.equal(sdk.PANEL_OPEN_ARGS_MAX_DEPTH, PANEL_OPEN_ARGS_MAX_DEPTH)
+  for (const name of ['panelOpenArgsProblem', 'readPanelOpenRequest', 'jsonValueProblem'])
+    assert.equal(name in sdk, false, name)
 })

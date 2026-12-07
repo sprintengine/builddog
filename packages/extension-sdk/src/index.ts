@@ -1756,15 +1756,15 @@ export {
 } from './events.js'
 
 // Opening one of your own panels from the worker, with an argument (`openPanel`).
+// Only the shapes and the limits: Studio checks a request itself.
 export {
   PANEL_OPEN_ARGS_MAX_BYTES,
+  PANEL_OPEN_ARGS_MAX_DEPTH,
   PANEL_OPEN_RATE_LIMIT,
-  panelOpenArgsProblem,
-  readPanelOpenRequest,
   type ExtensionPanelOpenRequest,
   type ExtensionPanelOpenResult,
 } from './panels.js'
-export { jsonValueProblem, type JsonValue } from './json-value.js'
+export type { JsonValue } from './json-value.js'
 
 // The person's terminals, for a worker (`terminals:send`, `terminals:read`).
 export {
