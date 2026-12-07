@@ -69,7 +69,7 @@ export function SurfacePanelView({
             dispatch={(callback, args, extra) => {
               const gesture = granted.current
               granted.current = false
-              session.dispatch(callback, args, { ...(extra ?? {}), gesture })
+              session.dispatch(callback, args, { ...extra, gesture })
             }}
             grantGesture={(stood) => {
               granted.current = stood
