@@ -259,6 +259,15 @@ export type ModuleConversationCreateInput = {
   /** Agent runtime id; absent takes the user's last-selected one. */
   cli?: string
   model?: string
+  /**
+   * The effort level that the chat runs at (`high`): one of the levels that
+   * its CLI offers, which is what an AgentPicker reports as `effort`. The
+   * chat keeps it as a window's New chat keeps its effort pick. An effort
+   * that the CLI does not offer, or an effort for a CLI that offers no
+   * levels, is refused with `invalid_input` and starts nothing. Check
+   * `host.supports('conversation-effort')`: an older host ignores it.
+   */
+  effort?: string
   /** Sent as the opening turn. Absent starts the conversation without one. */
   prompt?: string
   /** Skill ids the host installs before the first turn and invokes in it. */

@@ -5316,6 +5316,11 @@ export const en = {
       recordFull:
         'BuildDog is already following as many pull requests for extensions as it can. Stop a watch before reading another.',
     },
+    // src/main/conversation-launch-service.ts: why a chat was not started at the effort that its caller asked for.
+    conversationLaunch: {
+      noEffortLevels: (cli: string, effort: string) =>
+        `"${cli}" has no effort levels, so it cannot run at "${effort}".`,
+    },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
     agentSync: {
       syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',

@@ -103,6 +103,8 @@ export type ModuleConversationCreateInput = {
   workspaceId: string
   cli?: string
   model?: string
+  // One of the CLI's effort levels; another, or any for a CLI with none, is refused.
+  effort?: string
   prompt?: string
   skills?: string[]
   attachments?: ModuleConversationImageAttachment[]

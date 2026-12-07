@@ -542,10 +542,13 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     if (typeof input.workspaceId !== 'string' || !input.workspaceId.trim()) {
       return failure('invalid_input', '"workspaceId" is required.')
     }
-    for (const key of ['cli', 'model', 'prompt', 'name'] as const) {
+    for (const key of ['cli', 'model', 'effort', 'prompt', 'name'] as const) {
       if (input[key] !== undefined && typeof input[key] !== 'string') {
         return failure('invalid_input', `"${key}" must be a string when provided.`)
       }
+    }
+    if (input.effort !== undefined && !input.effort.trim()) {
+      return failure('invalid_input', '"effort" must name one of the CLI\'s effort levels, such as "high".')
     }
     if (input.skills !== undefined && !isStringList(input.skills)) {
       return failure('invalid_input', '"skills" must be a list of skill ids.')
@@ -592,6 +595,9 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       workspaceId: input.workspaceId.trim(),
       ...(input.cli ? { cli: input.cli } : {}),
       ...(input.model ? { cliModel: input.model } : {}),
+      // Checked against the CLI's levels by the launch, as a window's New
+      // chat is, and refused rather than dropped for a CLI that has none.
+      ...(input.effort ? { reasoningEffort: input.effort.trim(), refuseIgnoredEffort: true } : {}),
       ...(input.prompt ? { prompt: input.prompt } : {}),
       ...(input.name ? { name: input.name } : {}),
       ...(input.skills?.length ? { skills: input.skills } : {}),
@@ -614,7 +620,13 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         : {}),
     })
     if (!launched.ok) {
-      const code = launched.code === 'workspace_create_failed' ? 'conversation_start_failed' : launched.code
+      // An effort the CLI does not take is a mistake in the call, said in the launch's words.
+      const code =
+        launched.code === 'workspace_create_failed'
+          ? 'conversation_start_failed'
+          : launched.code === 'unsupported_effort'
+            ? 'invalid_input'
+            : launched.code
       return failure(code as ModuleConversationErrorCode, launched.message)
     }
     const live = liveSession(launched)

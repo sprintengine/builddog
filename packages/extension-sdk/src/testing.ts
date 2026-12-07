@@ -140,7 +140,7 @@ export type {
   FakeWorkspaceGitInfo,
   FakeWorkspaces,
 } from './testing-services.js'
-export { MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
+export { DEFAULT_FAKE_EFFORT_LEVELS, MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
 // A components panel under test: mounted on the real runtime, drawn as Studio draws it.
 export { defineCheck, mountPanel, stored } from './testing-components.js'
 export type {
@@ -182,6 +182,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'conversation-replies',
   'text-generation',
   'conversation-worktrees',
+  'conversation-effort',
   'chat-runtimes',
   'scheduled-agent-runs',
   'scheduled-agents',

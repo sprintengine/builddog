@@ -536,7 +536,16 @@ export type FakeConversations = {
   addForeign(ref: ModuleConversationRef): void
   /** Make the next `create` fail with this code, once. */
   failNextCreate(code: ModuleConversationErrorCode, message?: string): void
+  /**
+   * The effort levels that a CLI offers, which `create`'s `effort` must be one
+   * of. Claude Code and Codex offer `DEFAULT_FAKE_EFFORT_LEVELS` unless a test
+   * says otherwise; any other CLI offers none, so an effort for it is refused.
+   */
+  setEffortLevels(cli: string, levels: readonly string[]): void
 }
+
+/** The effort levels that Claude Code and Codex offer in BuildDog, which the fake checks `create`'s `effort` against. */
+export const DEFAULT_FAKE_EFFORT_LEVELS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
 const PRESET_ORDER: ModuleConversationPermissionPreset[] = ['manual', 'none', 'auto', 'bypass']
 const MAX_WORKTREE_NAME_CHARS = 80
@@ -565,6 +574,10 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
   let nextTurn = 1
   let nextWorktree = 1
   let pendingFailure: Failure<string> | null = null
+  const effortLevels = new Map<string, readonly string[]>([
+    ['claude-code', DEFAULT_FAKE_EFFORT_LEVELS],
+    ['codex', DEFAULT_FAKE_EFFORT_LEVELS],
+  ])
 
   const refKey = (ref: ModuleConversationRef): string => `${ref?.workspaceId}\u0000${ref?.agentId}`
   const notOwned = (ref: ModuleConversationRef) =>
@@ -760,6 +773,26 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
             'not_permitted',
             `Extension "${context.moduleId}" must be approved for "conversation:bypass" to let a chat use tools without asking.`,
           )
+        }
+        // An effort is one of the CLI's levels, or the create is refused, as in BuildDog.
+        if (input.effort !== undefined) {
+          const effortCli = input.cli ?? 'claude-code'
+          const levels = effortLevels.get(effortCli) ?? []
+          if (typeof input.effort !== 'string' || !input.effort.trim()) {
+            return failure('invalid_input', '"effort" must name one of the CLI\'s effort levels, such as "high".')
+          }
+          if (levels.length === 0) {
+            return failure(
+              'invalid_input',
+              `"${effortCli}" has no effort levels, so it cannot run at "${input.effort.trim()}".`,
+            )
+          }
+          if (!levels.includes(input.effort.trim())) {
+            return failure(
+              'invalid_input',
+              `"${effortCli}" has no effort level "${input.effort.trim()}". Its levels are ${levels.join(', ')}.`,
+            )
+          }
         }
         const worktree = input.worktree
         if (
@@ -1039,6 +1072,9 @@ function conversationsRegistry(context: FakeServiceContext): { registry: object;
     },
     failNextCreate(code, message) {
       pendingFailure = failure(code, message ?? `The fake host refused this create with "${code}".`)
+    },
+    setEffortLevels(cli, levels) {
+      effortLevels.set(cli, [...levels])
     },
   }
   return { registry, handle }

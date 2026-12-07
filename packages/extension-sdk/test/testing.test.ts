@@ -457,6 +457,30 @@ describe('createFakeMainHost', () => {
     assert.equal(!refused.ok && refused.code, 'no_cli_selected')
   })
 
+  test('conversations: create takes an effort that its CLI offers, and refuses any other', async () => {
+    const fake = createFakeMainHost({ moduleId: 'board', permissions: ['conversation:own'] })
+    const chats = getConversationService(fake.host)
+
+    const created = await chats.create({ workspaceId: 'ws-app', cli: 'codex', effort: 'high' })
+    assert.ok(created.ok)
+    assert.equal(fake.services.conversations.get(created.conversation)?.input.effort, 'high', 'the fake records it')
+
+    const unknown = await chats.create({ workspaceId: 'ws-app', cli: 'codex', effort: 'ultra' })
+    assert.deepEqual(unknown, {
+      ok: false,
+      code: 'invalid_input',
+      message: '"codex" has no effort level "ultra". Its levels are low, medium, high, xhigh, max.',
+    })
+    const none = await chats.create({ workspaceId: 'ws-app', cli: 'cursor', effort: 'high' })
+    assert.equal(!none.ok && none.code, 'invalid_input', 'a CLI that offers no levels refuses an effort')
+
+    fake.services.conversations.setEffortLevels('cursor', ['fast', 'deep'])
+    const scripted = await chats.create({ workspaceId: 'ws-app', cli: 'cursor', effort: 'deep' })
+    assert.ok(scripted.ok)
+    assert.equal(fake.services.conversations.all().length, 2, 'a refused effort starts nothing')
+    assert.equal(fake.host.supports('conversation-effort'), true)
+  })
+
   test('scheduled agents: owned, validated, fired, and a one-time schedule closes after its run', async () => {
     let clock = Date.parse('2026-10-09T10:00:00Z')
     const fake = createFakeMainHost({ moduleId: 'board', permissions: ['schedules:own'], now: () => clock })

@@ -822,9 +822,9 @@ export function AgentRow() {
 
 The choice is `{ cli, model?, effort? }`: the runtime's id, the model's id, and
 the effort level's id. The `cli` and `model` are the ids that the conversation
-service's `create` takes, so a worker can hand them straight to it. `create`
-does not take an effort yet, so a panel keeps the effort for its own use. A choice of another runtime carries no
-effort from the old one, because each runtime has levels of its own.
+service's `create` takes, and so is the `effort`, so a worker can hand the
+whole choice straight to it. A choice of another runtime carries no effort from
+the old one, because each runtime has levels of its own.
 
 BuildDog lists the chat runtimes that the panel's own machine can start a chat
 on, the same ones that the composer offers. The panel never sees the list, and

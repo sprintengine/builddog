@@ -38,6 +38,7 @@ import { randomUUID } from 'crypto'
 
 import { newAgentIdSuffix } from '../shared/agent-ids'
 import { pickRandomAgentName } from '../shared/agent-names'
+import { copy } from '../shared/copy'
 import { defaultAgent, type AgentStarter, type AgentState } from '../shared/agent-state'
 import {
   CONVERSATION_DEFAULT_MODEL_ID,
@@ -161,6 +162,13 @@ export type ConversationLaunchRequest = {
    * refuses the launch (`unsupported_effort`).
    */
   reasoningEffort?: string
+  /**
+   * Refuse `reasoningEffort` for a CLI that declares no levels too, instead
+   * of starting the chat without it. An extension's `create` asks for this:
+   * it has no picker of its own to show which CLIs take an effort, so a
+   * dropped effort would be a chat that is not what it asked for.
+   */
+  refuseIgnoredEffort?: boolean
   /** Absent, the preset chosen for that CLI here, else the app default — as the launcher would. */
   permissionPreset?: CliPermissionPreset
   /** The CLI's own mode at `permissionPreset`, read only beside it. */
@@ -611,6 +619,13 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // declares none has no effort to set, and the request is not taken.
     const requestedEffort = request.reasoningEffort?.trim() || undefined
     const effortLevels = deps.reasoningLevels?.(cli) ?? []
+    if (requestedEffort && effortLevels.length === 0 && request.refuseIgnoredEffort) {
+      return {
+        ok: false,
+        code: 'unsupported_effort',
+        message: copy.server.conversationLaunch.noEffortLevels(cli, requestedEffort),
+      }
+    }
     if (requestedEffort && effortLevels.length > 0 && !effortLevels.includes(requestedEffort)) {
       return {
         ok: false,
