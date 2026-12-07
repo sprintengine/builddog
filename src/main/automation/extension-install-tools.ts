@@ -225,8 +225,8 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         'window shows. `args` is JSON handed to the panel (at most 8 KiB): an id of what it should show. It never ' +
         'brings the window forward. Refused with `no_window` when no BuildDog window is open here, and ' +
         '`no_workspace` when none shows a workspace, if no workspace was named. What it opens answers its calls as ' +
-        'the person, in their window, so an agent on a capped preset is refused (`not_permitted`): ask the person ' +
-        'to open it.',
+        'the person, in their window. So an agent on a capped preset may open a panel but not hand it `args`, and ' +
+        'is refused a file in a custom editor (`not_permitted`): ask the person to open that.',
       inputSchema: {
         type: 'object',
         properties: {
