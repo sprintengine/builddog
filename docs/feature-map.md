@@ -438,6 +438,13 @@ window checks and draws with its own controls, on every client but the phone): t
 by `src/server/extensions/frames/frame-bootstrap.ts`; drawn by the window's
 `src/renderer/src/components/extensions/components/` (`ComponentsPanelHost.tsx`, the run in
 `componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`,
+catalogue 6's menus and card context menus in `componentsMenu.tsx`, its Dialog and Drawer in
+`componentsOverlays.tsx` (drawn in a layer that `ComponentsPanelHost.tsx` puts over the panel's frame, with the
+contained variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/components/ui/Drawer.tsx`),
+its DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
+`src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), its AgentPicker in
+`componentsAgentPicker.tsx` (the app's `src/renderer/src/components/ui/CliModelPicker.tsx`, listing the chat runtimes
+that `useLaunchableCliOptions` gives the composer),
 a board's drag and keyboard moves in `componentsBoard.tsx`, drawn with the shared
 `src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`, which the
 workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too);
@@ -455,7 +462,11 @@ persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind t
 `src/main/module-host/extension-panel-atoms.test.ts`,
 `src/renderer/src/components/extensions/components/componentsPanelSession.test.ts`,
 `src/renderer/src/components/extensions/components/componentGestures.test.ts`,
-`src/renderer/src/components/extensions/components/componentsBoard.test.tsx`.
+`src/renderer/src/components/extensions/components/componentsBoard.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsMenu.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsOverlays.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsDateTime.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in

@@ -1,5 +1,5 @@
 // The stationary rule for a components panel's presses. A press on one of
-// Studio's own controls (a Button, IconButton, ListItem or Link) grants the
+// Studio's own controls (a Button, IconButton, ListItem, Link or MenuItem) grants the
 // panel one gesture-gated call, such as opening a URL, but only when that
 // control has stood still for 500 ms: the same place in the tree, the same
 // type, target and everything it draws (every prop and text inside it,
@@ -23,7 +23,7 @@ import type { ComponentsTree } from './componentsViewTypes'
 export const COMPONENT_SETTLE_MS = 500
 
 /** The controls whose press may grant a gesture, and Markdown, whose links open only once it is still. */
-const TRACKED: ReadonlySet<string> = new Set(['Button', 'IconButton', 'ListItem', 'Link', 'Markdown'])
+const TRACKED: ReadonlySet<string> = new Set(['Button', 'IconButton', 'ListItem', 'Link', 'Markdown', 'MenuItem'])
 
 /**
  * Past this, a control's content is not kept to compare: every render of it
@@ -41,8 +41,11 @@ export const componentGestureId = {
 }
 
 function callbackOf(node: ComponentNode): string | null {
-  const onPress = node.props.onPress as { $callback?: unknown } | undefined
-  return typeof onPress?.$callback === 'string' ? onPress.$callback : null
+  // A menu item's press is its `onSelect`. It is drawn only while its menu is
+  // open, so it stands still from the moment the menu opens.
+  const handler = (node.type === 'MenuItem' ? node.props.onSelect : node.props.onPress) as
+    { $callback?: unknown } | undefined
+  return typeof handler?.$callback === 'string' ? handler.$callback : null
 }
 
 /** The id the view tracks a node under; null for a node that never grants. */

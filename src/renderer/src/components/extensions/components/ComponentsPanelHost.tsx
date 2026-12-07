@@ -6,6 +6,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { GhostButton } from '../../ui/Buttons'
 import { InlineNotice } from '../../ui/InlineNotice'
 import { Spinner } from '../../ui/Spinner'
+import { useLaunchableCliOptions } from '../../workspace/agentComposer/useAgentComposer'
 import { ComponentsView } from './ComponentsView'
 import type { ComponentsPanelSession } from './componentsPanelSession'
 
@@ -36,6 +37,12 @@ export function ComponentsPanelHost({
   const state = useSyncExternalStore(session.subscribe, session.state, session.state)
   const [reloadedShown, setReloadedShown] = useState(false)
   const [waited, setWaited] = useState(false)
+  // The chat runtimes an AgentPicker lists: the ones the composer offers a chat,
+  // on the BuildDog this window and the panel's extension both run on.
+  const { chats: agentRuntimes } = useLaunchableCliOptions()
+  // The layer a panel's Dialog or Drawer is drawn in: over the panel's frame and
+  // outside its scroll, so an overlay covers what the person sees of the panel.
+  const [overlayRoot, setOverlayRoot] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
     if (state.reloadedAt === null) return
@@ -64,7 +71,14 @@ export function ComponentsPanelHost({
   const inert = state.loadError !== null || !state.drawn
   const loadErrorLines = state.loadError ? state.loadError.split('\n').filter((line) => line.trim()) : null
   return (
-    <div className="relative flex h-full min-h-0 flex-col" data-components-panel="">
+    // The element that holds the overlay layer clips it and starts a stacking
+    // context, so a panel's Dialog or Drawer stays inside the panel and can never
+    // draw over the window around it, whatever z-index it is given.
+    <div
+      className="relative isolate flex h-full min-h-0 flex-col overflow-hidden"
+      data-components-panel=""
+      data-overlay-scope=""
+    >
       {state.errors.length > 0 ? (
         // A card where the panel failed, like the load error below it: never a
         // strip across the panel (AGENTS.md, "Warnings").
@@ -95,19 +109,33 @@ export function ComponentsPanelHost({
         />
       ) : null}
       {state.refused ? <InlineNotice tone="warn" title={state.refused} className="m-[var(--sem-space-sm)]" /> : null}
-      <div className="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]" data-components-scroll="">
-        <ComponentsView
-          tree={state.tree}
-          revision={state.revision}
-          dispatch={session.dispatch}
-          grantGesture={session.grantGesture}
-          openLink={openLink}
-          readImage={readImage}
-          inert={inert}
-          locale={locale}
-          run={state.run}
-        />
+      <div
+        className="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"
+        data-components-scroll=""
+        // The panel's content under its overlays: inert while one is open (containedOverlay.ts).
+        data-overlay-covered=""
+      >
+        {/* Drawn once the overlay layer is known, in the same commit, so a first
+            tree that already holds an open Dialog or Drawer is drawn in the layer
+            from the start. With no layer it would be drawn over the whole window
+            and decide to take focus from wherever focus is. */}
+        {overlayRoot ? (
+          <ComponentsView
+            tree={state.tree}
+            revision={state.revision}
+            dispatch={session.dispatch}
+            grantGesture={session.grantGesture}
+            openLink={openLink}
+            readImage={readImage}
+            inert={inert}
+            locale={locale}
+            run={state.run}
+            agentRuntimes={agentRuntimes}
+            overlayRoot={overlayRoot}
+          />
+        ) : null}
       </div>
+      <div ref={setOverlayRoot} data-components-overlay="" className="contents" />
       {reloadedShown ? (
         <div className="pointer-events-none absolute right-[var(--sem-space-sm)] top-[var(--sem-space-sm)]">
           <Badge tone="accent">{copy.extensions.components.componentsPanelHost.reloaded}</Badge>

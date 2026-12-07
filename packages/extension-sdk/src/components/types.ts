@@ -288,7 +288,8 @@ export type LaneFootProps = Children
  * Lives only in a Lane. Its children are its footer: one row that never wraps,
  * text plus Text, Code, Badge, RelativeTime, Icon and AgentIcon and no control.
  * The first Text (or the first plain text) takes the room that is left and
- * truncates, so whatever follows it sits at the end of the row.
+ * truncates, so whatever follows it sits at the end of the row. It may also
+ * hold one Menu with no button, its context menu, which is not drawn in it.
  */
 export type BoardCardProps = Children & {
   id: string
@@ -316,4 +317,100 @@ export type StackedProgressProps = {
   inReview?: number
   inProgress?: number
   remaining?: number
+}
+
+// Catalogue 6: the agent and model picker, menus, dialogs, drawers and a date and time input.
+
+/** The choice an AgentPicker reports: a runtime, a model on it, and an effort level. */
+export type AgentChoice = {
+  /** The runtime's id, as BuildDog names it: `claude-code`, `codex`, `opencode`. */
+  cli: string
+  /** The model's id on that runtime; absent is the runtime's own default. */
+  model?: string
+  /** The effort level's id (`high`), when the runtime offers levels and one is set. */
+  effort?: string
+}
+/**
+ * BuildDog's own agent and model picker, the one its composer uses. BuildDog
+ * lists the runtimes the machine can start a chat on and their models; the
+ * panel gives the choice in force and hears the person's choice.
+ */
+export type AgentPickerProps = {
+  /** Its accessible name ("Agent for this task"); the trigger shows the model. */
+  label: string
+  cli?: string
+  model?: string
+  effort?: string
+  disabled?: boolean
+  /** The person's choice. Without it the picker is disabled, since the panel would hear nothing. */
+  onChange?: (choice: AgentChoice) => void
+}
+/**
+ * A menu of actions, drawn with BuildDog's own menu. It holds MenuItems and at
+ * most one Button or IconButton, which opens it: that button's `onPress` is not
+ * called. A Menu with no button is the context menu of the BoardCard or
+ * ListItem that holds it directly, opened by a right-click, Shift+F10 or the
+ * context menu key, and the card stays one control.
+ */
+export type MenuProps = Children & {
+  /** The menu's accessible name ("Actions for this task"). */
+  label: string
+}
+/** One action in a Menu. `tone="danger"` marks a destructive one. */
+export type MenuItemProps = {
+  label: string
+  icon?: IconName
+  tone?: 'neutral' | 'danger'
+  /** Shown, and skipped by the keyboard. An item with no `onSelect` is disabled too. */
+  disabled?: boolean
+  onSelect?: () => void | Promise<void>
+}
+/**
+ * A dialog over the panel, drawn with BuildDog's own modal and bounded by the
+ * panel. Its children are its body. It is controlled: BuildDog shows it while
+ * `open` is true, and Escape, the close button, a click on the scrim and the
+ * cancel button all call `onClose`, after which the panel sets `open` to false.
+ * A panel cannot make a dialog that the person cannot leave: the close button
+ * and Escape are always there, and with no `onClose` BuildDog hides the dialog
+ * itself until a render of the panel's changes `open`.
+ */
+export type DialogProps = Children & {
+  title: string
+  open?: boolean
+  onClose?: () => void
+  /** The confirm button, drawn when there is both a label and an `onConfirm`. */
+  confirmLabel?: string
+  /** `danger` for a destructive confirm. */
+  confirmTone?: 'accent' | 'danger'
+  onConfirm?: () => void | Promise<void>
+  /** The cancel button's label; it closes the dialog as the close button does. */
+  cancelLabel?: string
+}
+/**
+ * A drawer over the panel, drawn with BuildDog's own drawer and bounded by the
+ * panel. Its title wraps, because it is content (a task's or a message's own
+ * words), and its children are its body, which scrolls under the title. It is
+ * controlled: Escape, the scrim and the close button all call `onClose`, after
+ * which the panel sets `open` to false. Focus goes back to what opened it.
+ */
+/**
+ * A moment, typed as a day and a time of day with BuildDog's own date field
+ * and time field, in the time zone of the person's machine. The value is the
+ * instant in milliseconds since 1970 UTC (what `Date.now()` and RelativeTime's
+ * `at` use), or null for none, so it means the same moment wherever the worker
+ * reads it. The fields set a day and a minute, so a value is on a whole minute.
+ */
+export type DateTimeInputProps = FieldBase & {
+  value?: number | null
+  defaultValue?: number | null
+  /** The earliest and latest moments the person may choose; one outside them is brought to the nearer. */
+  min?: number
+  max?: number
+  invalid?: boolean
+  onChange?: (at: number | null) => void
+}
+export type DrawerProps = Children & {
+  title: string
+  open?: boolean
+  onClose: () => void
 }

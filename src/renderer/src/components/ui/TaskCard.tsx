@@ -73,6 +73,8 @@ export type TaskCardProps = {
   focusable?: boolean
   /** More ids for the card's description, after its supporting line and footer. */
   describedBy?: string
+  /** Keys that act on the card beyond Enter and Space (`aria-keyshortcuts`), such as Shift+F10 for its context menu. */
+  keyShortcuts?: string
   /** Drag-and-drop opt-in. When provided, the card becomes a drag source. */
   draggable?: boolean
   onDragStart?: (event: React.DragEvent<HTMLLIElement>) => void
@@ -114,6 +116,7 @@ export function TaskCard({
   onKeyDown,
   focusable = false,
   describedBy,
+  keyShortcuts,
   draggable = false,
   onDragStart,
   onDragEnd,
@@ -173,6 +176,7 @@ export function TaskCard({
       aria-pressed={onSelect ? selected : undefined}
       aria-label={ariaLabel}
       aria-describedby={description}
+      aria-keyshortcuts={keyShortcuts}
       onClick={onSelect ? (event) => onSelect(event.currentTarget) : undefined}
       onContextMenu={onContextMenu}
       onKeyDown={onSelect || onKeyDown ? handleKeyDown : undefined}

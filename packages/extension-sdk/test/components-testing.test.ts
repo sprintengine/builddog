@@ -16,6 +16,7 @@ import {
   settings,
   shell,
   update,
+  type AgentChoice,
   type Atom,
   type BoardMove,
 } from '../src/components/index.js'
@@ -448,5 +449,253 @@ test('a board: a card is moved as a drag or the keyboard moves it, and a lane th
   assert.equal(view.find({ role: 'button', label: 'Task 1' }), null)
   assert.ok(view.find({ type: 'BoardCard', label: 'Task 1' }))
   assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('an AgentPicker: a choice is picked from what BuildDog lists here, and the kit refuses what the picker would not offer', async () => {
+  const choice = atom<AgentChoice>({ cli: 'claude-code', model: 'opus' })
+  const Panel = () =>
+    jsx('AgentPicker', { label: 'Agent', ...read(choice), onChange: (next: AgentChoice) => set(choice, next) })
+  const view = await mountPanel(
+    { default: Panel },
+    {
+      chatRuntimes: [
+        {
+          id: 'claude-code',
+          label: 'Claude Code',
+          available: true,
+          models: [
+            { id: 'opus', label: 'Opus' },
+            { id: 'sonnet', label: 'Sonnet' },
+          ],
+          lastSelected: true,
+        },
+        { id: 'codex', label: 'Codex', available: true, models: [], lastSelected: false },
+        { id: 'cursor', label: 'Cursor', available: false, models: [], lastSelected: false },
+      ],
+    },
+  )
+  assert.deepEqual(view.valueOf({ role: 'button', label: 'Agent' }), { cli: 'claude-code', model: 'opus' })
+  await view.pick({ label: 'Agent' }, { cli: 'claude-code', model: 'sonnet', effort: 'high' })
+  assert.deepEqual(read(choice), { cli: 'claude-code', model: 'sonnet', effort: 'high' })
+  assert.deepEqual(view.valueOf({ label: 'Agent' }), { cli: 'claude-code', model: 'sonnet', effort: 'high' })
+  await view.pick({ label: 'Agent' }, { cli: 'codex' })
+  assert.deepEqual(read(choice), { cli: 'codex' })
+  await assert.rejects(view.pick({ label: 'Agent' }, { cli: 'cursor' }), /does not list "cursor"/)
+  await assert.rejects(view.pick({ label: 'Agent' }, { cli: 'codex', model: 'gpt-5.5' }), /no model "gpt-5.5"/)
+  await view.unmount()
+
+  // A value with no handler shows the panel's choice and takes none, as in BuildDog.
+  const shown = await mountPanel({ default: () => jsx('AgentPicker', { label: 'Agent', cli: 'codex' }) })
+  await assert.rejects(shown.pick({ label: 'Agent' }, { cli: 'claude-code' }), /no onChange/)
+  await shown.unmount()
+  // With no handler and no value it is disabled too, and the kit says why.
+  const bare = await mountPanel({ default: () => jsx('AgentPicker', { label: 'Agent' }) })
+  await assert.rejects(
+    bare.pick({ label: 'Agent' }, { cli: 'claude-code' }),
+    /no onChange, so BuildDog draws it disabled/,
+  )
+  await bare.unmount()
+})
+
+test('an AgentPicker: a runtime that is no longer available can be picked again while it is the one selected', async () => {
+  const choice = atom<AgentChoice>({ cli: 'cursor' })
+  const Panel = () =>
+    jsx('AgentPicker', { label: 'Agent', ...read(choice), onChange: (next: AgentChoice) => set(choice, next) })
+  const runtimes = [
+    { id: 'claude-code', label: 'Claude Code', available: true, models: [], lastSelected: true },
+    { id: 'cursor', label: 'Cursor', available: false, models: [{ id: 'auto', label: 'Auto' }], lastSelected: false },
+  ]
+  const view = await mountPanel({ default: Panel }, { chatRuntimes: runtimes })
+  // BuildDog's picker still lists the selected runtime, so the kit lets the person choose its model.
+  await view.pick({ label: 'Agent' }, { cli: 'cursor', model: 'auto' })
+  assert.deepEqual(read(choice), { cli: 'cursor', model: 'auto' })
+  await view.pick({ label: 'Agent' }, { cli: 'claude-code' })
+  // Once another runtime is chosen, the unavailable one is no longer listed.
+  await assert.rejects(view.pick({ label: 'Agent' }, { cli: 'cursor' }), /does not list "cursor"/)
+  await view.unmount()
+})
+
+test('a Menu: an item is chosen from its button or from a card’s context menu, and the kit refuses what BuildDog would not offer', async () => {
+  const chosen: string[] = []
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Menu', {
+          label: 'Actions',
+          children: [
+            jsx('Button', { children: 'More' }),
+            jsx('MenuItem', { label: 'Rename', onSelect: () => chosen.push('rename') }),
+            jsx('MenuItem', { label: 'Archive', disabled: true, onSelect: () => chosen.push('archive') }),
+            jsx('MenuItem', { label: 'Share' }),
+          ],
+        }),
+        jsx('List', {
+          children: jsx('ListItem', {
+            title: 'Nightly',
+            onPress: () => chosen.push('open'),
+            children: jsx('Menu', {
+              label: 'Build actions',
+              children: jsx('MenuItem', { label: 'Delete', tone: 'danger', onSelect: () => chosen.push('delete') }),
+            }),
+          }),
+        }),
+      ],
+    })
+  const view = await mountPanel({ default: Panel })
+  // A menu's items are not drawn until it opens.
+  assert.equal(view.find({ role: 'menuitem', label: 'Rename' }), null)
+  await view.choose({ role: 'button', text: 'More' }, 'Rename')
+  await view.choose({ label: 'Nightly' }, /delete/i)
+  assert.deepEqual(chosen, ['rename', 'delete'])
+  await assert.rejects(view.choose({ label: 'Actions' }, 'Archive'), /is disabled/)
+  await assert.rejects(view.choose({ label: 'Actions' }, 'Share'), /no onSelect/)
+  await assert.rejects(
+    view.choose({ label: 'Actions' }, 'Print'),
+    /no item Print; it holds "Rename", "Archive", "Share"/,
+  )
+  await assert.rejects(view.press({ role: 'button', text: 'More' }), /opens a menu/)
+  await view.unmount()
+})
+
+test('a Dialog: its body is drawn while it is open, and the person dismisses or confirms it', async () => {
+  const open = atom(false)
+  const done: string[] = []
+  const Panel = () =>
+    jsx('Stack', {
+      children: [
+        jsx('Button', { onPress: () => set(open, true), children: 'Delete…' }),
+        jsx('Dialog', {
+          title: 'Delete this task?',
+          open: read(open),
+          onClose: () => set(open, false),
+          confirmLabel: 'Delete',
+          confirmTone: 'danger',
+          onConfirm: () => {
+            done.push('deleted')
+            set(open, false)
+          },
+          cancelLabel: 'Keep it',
+          children: jsx('Text', { children: 'The branch is deleted too.' }),
+        }),
+      ],
+    })
+  const view = await mountPanel({ default: Panel })
+  assert.equal(view.find({ text: 'The branch is deleted too.' }), null)
+  await assert.rejects(view.dismiss({ role: 'dialog' }), /not open/)
+  await view.press({ role: 'button', text: 'Delete…' })
+  assert.ok(view.find({ text: 'The branch is deleted too.' }))
+  assert.equal(view.valueOf({ role: 'dialog' }), true)
+  await view.dismiss({ label: 'Delete this task?' })
+  assert.equal(read(open), false)
+  assert.equal(view.find({ text: 'The branch is deleted too.' }), null)
+  await view.press({ role: 'button', text: 'Delete…' })
+  await view.confirm({ role: 'dialog' })
+  assert.deepEqual(done, ['deleted'])
+  assert.equal(view.valueOf({ role: 'dialog' }), false)
+  await view.unmount()
+
+  // With no confirmLabel there is no confirm button. With no onClose the person
+  // still leaves it: BuildDog hides it until a render changes `open`.
+  const shown = atom(true)
+  const bare = await mountPanel({
+    default: () =>
+      jsx('Dialog', {
+        title: 'Working',
+        open: read(shown),
+        onConfirm: () => {},
+        children: jsx('Text', { children: 'Busy' }),
+      }),
+  })
+  await assert.rejects(bare.confirm({ role: 'dialog' }), /no confirm button/)
+  await bare.dismiss({ role: 'dialog' })
+  assert.equal(bare.valueOf({ role: 'dialog' }), false)
+  await bare.rerender()
+  assert.equal(bare.valueOf({ role: 'dialog' }), false)
+  set(shown, false)
+  await bare.settled()
+  set(shown, true)
+  await bare.settled()
+  assert.equal(bare.valueOf({ role: 'dialog' }), true)
+  await bare.unmount()
+})
+
+test('a Drawer: its body is drawn while it is open, and the person dismisses it', async () => {
+  const open = atom(true)
+  const Panel = () =>
+    jsx('Drawer', {
+      title: 'Fix the flaky upload test',
+      open: read(open),
+      onClose: () => set(open, false),
+      children: jsx('Text', { children: 'Opened by the nightly run.' }),
+    })
+  const view = await mountPanel({ default: Panel })
+  assert.ok(view.find({ text: 'Opened by the nightly run.' }))
+  await assert.rejects(view.confirm({ role: 'dialog' }), /takes a Dialog/)
+  await view.dismiss({ label: 'Fix the flaky upload test' })
+  assert.equal(read(open), false)
+  assert.equal(view.find({ text: 'Opened by the nightly run.' }), null)
+  await assert.rejects(view.dismiss({ role: 'dialog' }), /not open/)
+  await view.unmount()
+})
+
+test('a DateTimeInput: a moment on a whole minute is set as the person sets it, and one outside the bounds is brought in', async () => {
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime()
+  const start = atom<number | null>(at(9, 14, 30))
+  const Panel = () =>
+    jsx('DateTimeInput', {
+      label: 'Start at',
+      value: read(start),
+      min: at(9, 12),
+      max: at(31, 18),
+      onChange: (next: number | null) => set(start, next),
+    })
+  const view = await mountPanel({ default: Panel })
+  assert.equal(view.valueOf({ role: 'group', label: 'Start at' }), at(9, 14, 30))
+  await view.setDateTime({ label: 'Start at' }, at(11, 9, 15))
+  assert.equal(read(start), at(11, 9, 15))
+  await view.setDateTime({ label: 'Start at' }, at(1, 9))
+  assert.equal(read(start), at(9, 12))
+  await view.setDateTime({ label: 'Start at' }, null)
+  assert.equal(read(start), null)
+  await assert.rejects(view.setDateTime({ label: 'Start at' }, at(11, 9) + 1500), /whole minute/)
+  await view.unmount()
+})
+
+test('a DateTimeInput: bounds that are not on a whole minute are rounded inward, min up and max down', async () => {
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime()
+  const start = atom<number | null>(at(10, 9))
+  const Panel = () =>
+    jsx('DateTimeInput', {
+      label: 'Start at',
+      value: read(start),
+      min: at(9, 12) + 20_000,
+      max: at(31, 18) + 40_000,
+      onChange: (next: number | null) => set(start, next),
+    })
+  const view = await mountPanel({ default: Panel })
+  await view.setDateTime({ label: 'Start at' }, at(1, 9))
+  assert.equal(read(start), at(9, 12, 1))
+  await view.setDateTime({ label: 'Start at' }, new Date(2027, 0, 5, 9).getTime())
+  assert.equal(read(start), at(31, 18))
+  await view.unmount()
+})
+
+test('a DateTimeInput: with no whole minute between min and max, the kit refuses a moment as BuildDog does', async () => {
+  const noon = new Date(2026, 11, 9, 12).getTime()
+  const start = atom<number | null>(noon - 60_000)
+  const Panel = () =>
+    jsx('DateTimeInput', {
+      label: 'Start at',
+      value: read(start),
+      min: noon + 20_000,
+      max: noon + 40_000,
+      onChange: (next: number | null) => set(start, next),
+    })
+  const view = await mountPanel({ default: Panel })
+  await assert.rejects(view.setDateTime({ label: 'Start at' }, noon), /No whole minute lies between/)
+  assert.equal(read(start), noon - 60_000)
+  await view.setDateTime({ label: 'Start at' }, null)
+  assert.equal(read(start), null)
   await view.unmount()
 })

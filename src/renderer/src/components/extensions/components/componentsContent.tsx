@@ -120,19 +120,21 @@ export function LinkView({ node, path }: Props): JSX.Element {
 
 /** One of the extension's images, read through Studio; null draws the placeholder. */
 function useImage(src: string | undefined): string | null | undefined {
-  const view = useComponents()
+  // Only the reader: anything else in the view changing (the overlay layer
+  // arriving, the view turning inert) is no reason to read the file again.
+  const { readImage } = useComponents()
   const [loaded, setLoaded] = useState<{ src: string; url: string | null } | null>(null)
   useEffect(() => {
     if (!src) return
     let live = true
-    view.readImage(src).then(
+    readImage(src).then(
       (url) => live && setLoaded({ src, url }),
       () => live && setLoaded({ src, url: null }),
     )
     return () => {
       live = false
     }
-  }, [src, view])
+  }, [src, readImage])
   if (!src) return null
   return loaded?.src === src ? loaded.url : undefined
 }

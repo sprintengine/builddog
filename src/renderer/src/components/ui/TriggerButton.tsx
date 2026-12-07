@@ -42,14 +42,17 @@ export type TriggerVariant = 'field' | 'dashed' | 'ghost'
 /**
  * Height. `sm` is the ramp step an input and a select share, and is the default
  * because a trigger sitting in a form must be the same height as the field
- * beside it. `content` gives the height back to the children, for the two-line
+ * beside it. `xs` is the 26px step, for a trigger in a row of 26px controls
+ * (the agent and model picker's trigger): the type drops to `meta` with it, as
+ * the input's `xs` step does. `content` gives the height back to the children, for the two-line
  * trigger whose face is a glyph, a name and a supporting line — a case a ramp
  * step cannot serve, since the second line is what sets the box.
  */
-export type TriggerSize = 'sm' | 'content'
+export type TriggerSize = 'sm' | 'xs' | 'content'
 
 const SIZE: Record<TriggerSize, string> = {
   sm: 'h-control-sm px-2',
+  xs: 'h-control-xs px-2',
   content: 'px-2 py-1.5',
 }
 
@@ -80,6 +83,13 @@ const RESTING: Record<TriggerVariant, string> = {
 const TYPE: Record<TriggerVariant, string> = {
   field: 'text-body',
   dashed: 'text-body',
+  ghost: 'text-meta font-medium',
+}
+
+// The type at the xs step: meta for every variant, keeping the ghost's weight.
+const XS_TYPE: Record<TriggerVariant, string> = {
+  field: 'text-meta',
+  dashed: 'text-meta',
   ghost: 'text-meta font-medium',
 }
 
@@ -130,7 +140,9 @@ export const TriggerButton = React.forwardRef<HTMLButtonElement, TriggerButtonPr
         // and a chevron on the other. No depth on any variant: see the header.
         'interactive inline-flex w-full items-center justify-between gap-2 rounded-sm',
         'text-left transition-colors',
-        TYPE[variant],
+        // The xs step sets its own type, one declaration and never a second
+        // size beside the variant's: meta, as the input's xs step takes.
+        size === 'xs' ? XS_TYPE[variant] : TYPE[variant],
         SIZE[size],
         open === true ? OPEN[variant] : RESTING[variant],
         'disabled:cursor-not-allowed disabled:opacity-45',

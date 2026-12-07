@@ -89,6 +89,9 @@ footer text rather than left to a tooltip.
   (`aria-describedby`), which is where a footer mark's words are read.
 - A card that can be moved has a keyboard path as well as a drag (see
   `board-lane`); the card says how in its description.
+- A card with a context menu names its key in `aria-keyshortcuts` (Shift+F10).
+  It never claims `aria-haspopup`, which would say that pressing the card opens
+  the menu.
 - Selection is conveyed with `aria-pressed` (or `aria-selected` in list
   semantics), never by the fill alone — assistive technology reads the state
   from the attribute, and the ink lift to `text.primary` carries it visually.

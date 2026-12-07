@@ -13,6 +13,8 @@ import {
   COMPONENT_INLINE,
   COMPONENT_INTERACTIVE,
   COMPONENT_LIMITS as LIMITS,
+  COMPONENT_CONTEXT_MENU_HOSTS,
+  COMPONENT_MENU_TRIGGERS,
   COMPONENT_SLOT_CHILDREN,
   COMPONENT_SLOT_PARENT,
   isComponentIcon,
@@ -131,6 +133,33 @@ type Pending = {
  * a move names a card and two lanes by id. What repeats, read from the raw
  * children before they are checked, or null.
  */
+/** A raw child's type, before it is checked. */
+function rawType(node: unknown): unknown {
+  return isPlainObject(node) ? node.type : undefined
+}
+
+/**
+ * What is wrong with a Menu's or a card's raw children, or null. A Menu has at
+ * most one trigger, and one with none is the context menu of the BoardCard or
+ * ListItem that holds it directly, of which there is one at most.
+ */
+function menuStructure(type: string, parentType: string | null, rawChildren: unknown[]): string | null {
+  if (type === 'Menu') {
+    const triggers = rawChildren.filter((child) => COMPONENT_MENU_TRIGGERS.has(rawType(child) as string)).length
+    if (triggers > 1) return 'a Menu holds one Button or IconButton to open it, not more'
+    if (triggers === 0 && !COMPONENT_CONTEXT_MENU_HOSTS.has(parentType ?? ''))
+      return "a Menu needs a Button or IconButton to open it, unless it is a BoardCard's or a ListItem's context menu"
+    return null
+  }
+  if (!COMPONENT_CONTEXT_MENU_HOSTS.has(type)) return null
+  const menus = rawChildren.filter((child) => {
+    if (rawType(child) !== 'Menu') return false
+    const children = (child as { children?: unknown }).children
+    return !Array.isArray(children) || !children.some((each) => COMPONENT_MENU_TRIGGERS.has(rawType(each) as string))
+  }).length
+  return menus > 1 ? `a ${type} has one context menu, not more` : null
+}
+
 function repeatedBoardId(rawChildren: unknown[]): string | null {
   const lanes = new Set<string>()
   const cards = new Set<string>()
@@ -200,12 +229,20 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       if (!known && (typeof type !== 'string' || !UNKNOWN_COMPONENT_NAME.test(type)))
         refuse(path, `invalid component name ${JSON.stringify(String(type)).slice(0, 80)}`)
       if (policy === 'none' || policy === 'text') refuse(path, `${parentType} takes only text`)
-      if (policy === 'inline' && known && !COMPONENT_INLINE.has(type))
+      // A BoardCard's footer is inline, and its context menu is the one other thing it holds.
+      const cardMenu = type === 'Menu' && parentType === 'BoardCard'
+      if (policy === 'inline' && known && !COMPONENT_INLINE.has(type) && !cardMenu)
         refuse(path, `${parentType} takes only text, Text, Link, Code, Badge, RelativeTime, Icon and AgentIcon`)
       const slot = slotChildren(policy)
       const ownSlot = SLOT_POLICY.get(type as string)
-      if (slot !== undefined && !slot.includes(type as string))
-        refuse(path, `${parentType} holds only ${slot.join(' and ')}`)
+      const menuTrigger = policy === 'menu' && COMPONENT_MENU_TRIGGERS.has(type as string)
+      if (slot !== undefined && !slot.includes(type as string) && !menuTrigger)
+        refuse(
+          path,
+          policy === 'menu'
+            ? `${parentType} holds only MenuItem and one Button or IconButton that opens it`
+            : `${parentType} holds only ${slot.join(' and ')}`,
+        )
       if (ownSlot !== undefined && ownSlot !== policy)
         refuse(path, `${type as string} must be a direct child of ${SLOT_PARENT[type as string] ?? 'its container'}`)
       if (inPressable && COMPONENT_INTERACTIVE.has(type as string))
@@ -249,7 +286,14 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       const rawChildren = item.children === undefined ? [] : item.children
       if (!Array.isArray(rawChildren)) refuse(path, 'children must be an array')
       if (rawChildren.length > LIMITS.maxNodes) refuse(path, `more than ${LIMITS.maxNodes} children`)
+      const menuProblem = menuStructure(type, parentType, rawChildren)
+      if (menuProblem) refuse(path, menuProblem)
       const props = readProps(type, rawProps, warn)
+      // A menu's button opens the menu, so a press handler on it would never run.
+      if (menuTrigger && props && props.onPress !== undefined) {
+        delete props.onPress
+        warn(`Menu: its ${type}'s onPress is ignored; the ${type} opens the menu`)
+      }
       const repeated = type === 'Board' && props ? repeatedBoardId(rawChildren) : null
       if (repeated) warn(`Board: ${repeated}; showing a placeholder`)
       if (!props || repeated) {

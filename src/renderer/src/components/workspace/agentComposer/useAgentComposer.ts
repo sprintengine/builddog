@@ -262,6 +262,33 @@ export function useAgentCliCatalogOptions(availability?: {
   )
 }
 
+/**
+ * What a launch can start: the catalog above without the runtimes that need a
+ * key and have none (`agents`), and of those the CLIs a chat can run on, the
+ * installed ones with a conversation runtime (`chats`). One hook, so the New
+ * agent launcher, a chat agent's composer and an extension's agent picker
+ * (extensions/components/componentsAgentPicker.tsx) offer the same rows.
+ */
+export function useLaunchableCliOptions(availability?: {
+  map: AgentCliAvailabilityMap
+  status: 'loading' | 'ready' | 'error'
+}): { agents: AgentCliCatalogOption[]; chats: AgentCliCatalogOption[] } {
+  const catalogOptions = useAgentCliCatalogOptions(availability)
+  const keyedIds = React.useMemo(
+    () => catalogOptions.flatMap((option) => (option.needsCredential ? [option.value] : [])).join('\u0000'),
+    [catalogOptions],
+  )
+  const withKey = useCliIdsWithKey(keyedIds)
+  const agents = React.useMemo(() => withoutUnkeyedRuntimes(catalogOptions, withKey), [catalogOptions, withKey])
+  // The picker's rail offers only these while a chat is being chosen, because
+  // a chat on any other CLI would have nothing to drive it.
+  const chats = React.useMemo(
+    () => agents.filter((option) => conversationProviderForCli(option.value) !== null),
+    [agents],
+  )
+  return { agents, chats }
+}
+
 // Shared state + store-derived data for every agent composer surface (the New
 // Chat panel and the popover picker). Owns roster building, selection, and
 // engine (CLI/model) resolution + persistence, so each
@@ -288,23 +315,7 @@ export function useAgentComposer({
   const pluginCatalogError = useWorkspaceStore((s) => s.pluginCatalogError)
   // What a launch can start. A running chat reads the whole catalog instead, so
   // one whose key has since gone keeps its model list and labels.
-  const catalogOptions = useAgentCliCatalogOptions(availability)
-  const keyedIds = React.useMemo(
-    () => catalogOptions.flatMap((option) => (option.needsCredential ? [option.value] : [])).join('\u0000'),
-    [catalogOptions],
-  )
-  const withKey = useCliIdsWithKey(keyedIds)
-  const agentCliOptions = React.useMemo(
-    () => withoutUnkeyedRuntimes(catalogOptions, withKey),
-    [catalogOptions, withKey],
-  )
-  // The CLIs a chat agent can run on: the installed ones with a conversation
-  // runtime. The picker's rail offers only these while Chat agent is chosen,
-  // because a chat on any other CLI would have nothing to drive it.
-  const chatClis = React.useMemo(
-    () => agentCliOptions.filter((option) => conversationProviderForCli(option.value) !== null),
-    [agentCliOptions],
-  )
+  const { agents: agentCliOptions, chats: chatClis } = useLaunchableCliOptions(availability)
   // This machine has no agent CLI. The catalog is availability-
   // filtered, so an empty one on a READY registry is the honest answer — a
   // pending or failed probe leaves the annotated catalog in place and never

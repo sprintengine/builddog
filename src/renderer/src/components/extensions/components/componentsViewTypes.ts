@@ -4,6 +4,7 @@
 // a panel cannot do itself (opening a link, reading one of its images).
 
 import type { ComponentNode, UnsupportedNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 
 export type ComponentsTree = ComponentNode | UnsupportedNode | null
 
@@ -39,4 +40,12 @@ export type ComponentsViewProps = {
    * over with it; what was typed carries over only in the panel's atoms.
    */
   run?: string
+  /**
+   * The chat runtimes an AgentPicker lists, with their models and effort
+   * levels: what this window's BuildDog can start a chat on, read by the host
+   * (`useLaunchableCliOptions`). Never sent to the panel. None by default.
+   */
+  agentRuntimes?: ReadonlyArray<CliRuntimeOption>
+  /** The layer over the panel's frame that a Dialog or a Drawer is drawn in; none covers the window. */
+  overlayRoot?: HTMLElement | null
 }

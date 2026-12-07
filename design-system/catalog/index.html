@@ -744,6 +744,8 @@ code {
 #ds-view-component-checkbox:checked ~ .ds-catalog #component-checkbox { display: block; }
 #ds-view-component-chip-button:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-chip-button:checked ~ .ds-catalog #component-chip-button { display: block; }
+#ds-view-component-cli-model-picker:checked ~ .ds-catalog #components { display: block; }
+#ds-view-component-cli-model-picker:checked ~ .ds-catalog #component-cli-model-picker { display: block; }
 #ds-view-component-code-block:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-code-block:checked ~ .ds-catalog #component-code-block { display: block; }
 #ds-view-component-command-palette:checked ~ .ds-catalog #components { display: block; }
@@ -896,6 +898,8 @@ code {
 #ds-view-component-checkbox:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-checkbox"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-chip-button:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-chip-button"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-chip-button:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-chip-button"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-component-cli-model-picker:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-cli-model-picker"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-component-cli-model-picker:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-cli-model-picker"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-code-block:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-code-block"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-code-block:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-code-block"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-command-palette:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-command-palette"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -3563,6 +3567,304 @@ code {
   }
 }
 
+/* components/cli-model-picker/component.css */
+/* Agent and model picker — the control that chooses which agent runtime (a
+ * CLI such as Claude Code or Codex) works, on which model, at which effort.
+ * Extracted from the shipped CliModelPickerButton and CliModelPopoverSurface
+ * (src/renderer/src/components/ui/CliModelPicker.tsx).
+ *
+ * Two pieces: a trigger, which is a trigger button at the 26px step with the
+ * runtime's mark before the model's name, and the surface it opens inside a
+ * popover: a rail of runtime marks down the left, and beside it a search row,
+ * the list of models and one trailing row for the effort control. */
+
+/* ── Trigger ───────────────────────────────────────────────────────────────
+ * The chrome is .ds-trigger.ds-trigger--xs (components/trigger-button). These
+ * are only the parts inside it. */
+.ds-cli-model-trigger {
+  max-width: 220px; /* ds-lint-allow: a content measure, so a long model name truncates rather than pushing the row */
+}
+
+.ds-cli-model-trigger-mark {
+  flex: none;
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-trigger .ds-trigger-chevron {
+  color: var(--sem-color-text-disabled);
+}
+
+/* ── Surface ───────────────────────────────────────────────────────────────
+ * Inside .ds-popover, which owns the chrome; the popover takes no padding, and
+ * the surface clips its own overflow so the rail and the list meet the edge. */
+.ds-cli-model-picker {
+  display: flex;
+  width: 380px; /* ds-lint-allow: a content measure, the picker's width beside a 28px rail */
+  max-width: calc(100vw - 2rem); /* ds-lint-allow: the viewport clamp every popover keeps */
+  overflow: hidden;
+}
+
+/* The rail: one mark per runtime, the starred entry first when there is one.
+ * A one-of-N filter, so a radiogroup, not tabs. */
+.ds-cli-model-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sem-space-3xs);
+  padding: var(--sem-space-xs);
+  border-right: 1px solid var(--sem-color-border-subtle);
+}
+
+.ds-cli-model-rail-button {
+  display: grid;
+  place-items: center;
+  width: 28px; /* ds-lint-allow: the rail's square, a glyph-scale target inside the popover */
+  height: 28px; /* ds-lint-allow: the rail's square */
+  padding: 0;
+  border: 0;
+  border-radius: var(--sem-radius-control);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  cursor: pointer;
+}
+
+.ds-cli-model-rail-button:hover:not([aria-checked='true']) {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-default);
+}
+
+.ds-cli-model-rail-button[aria-checked='true'] {
+  background: var(--sem-color-bg-selected);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-cli-model-rail-button:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-rail-button svg {
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+}
+
+.ds-cli-model-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The search row: the input is the tab stop and the combobox, the row is the
+ * box a person sees, so the row draws the focus indicator. */
+.ds-cli-model-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  padding: var(--sem-space-sm) var(--sem-space-lg);
+  border-radius: var(--sem-radius-control);
+}
+
+/* Keyed to the input's own focus, as the inbox search is: the row has no
+ * other focusable part, and the field takes focus the moment the surface opens. */
+.ds-cli-model-search:has(.ds-cli-model-search-input:focus) {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-search-glyph {
+  flex: none;
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--sem-color-text-default);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+}
+
+.ds-cli-model-search-input::placeholder {
+  color: var(--sem-color-text-subtle);
+}
+
+.ds-cli-model-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* A quiet line about one runtime, over its rows, while its group is shown. */
+.ds-cli-model-note {
+  margin: 0;
+  padding: var(--sem-space-sm) var(--sem-space-lg) 0;
+  color: var(--sem-color-text-muted);
+  font-size: var(--sem-font-size-micro);
+}
+
+/* The list: a listbox in a scroll area, whose edges fade while rows pass. */
+.ds-cli-model-list {
+  flex: 1 1 auto;
+  max-height: 300px; /* ds-lint-allow: a content measure, about nine rows */
+  overflow-y: auto;
+  padding: var(--sem-space-2xs);
+}
+
+.ds-cli-model-empty {
+  margin: 0;
+  padding: var(--sem-space-lg) var(--sem-space-sm);
+  color: var(--sem-color-text-subtle);
+  font-size: var(--sem-font-size-meta);
+}
+
+/* ── Model row ─────────────────────────────────────────────────────────────
+ * One model. A div with role="option", never a button, because it hosts the
+ * star's own button. It is never focused: the search field names it with
+ * aria-activedescendant. */
+.ds-cli-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  width: 100%;
+  padding: var(--sem-space-xs) var(--sem-space-xs) var(--sem-space-xs) var(--sem-space-sm);
+  border-radius: var(--sem-radius-control);
+  color: var(--sem-color-text-default);
+  cursor: pointer;
+}
+
+.ds-cli-model-row:hover,
+.ds-cli-model-row[data-active='true'] {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+/* The runtime in force: the neutral selection fill, held under the pointer and
+ * under the highlight, since hover sits below selected on the ramp. */
+.ds-cli-model-row[aria-selected='true'],
+.ds-cli-model-row[aria-selected='true']:hover,
+.ds-cli-model-row[aria-selected='true'][data-active='true'] {
+  background: var(--sem-color-bg-selected);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-cli-model-row-mark {
+  flex: none;
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ds-cli-model-row-name {
+  display: block;
+  overflow: hidden;
+  font-size: var(--sem-font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A model nothing labelled: its id, in the mono face, one step smaller. */
+.ds-cli-model-row-name--mono {
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-meta);
+}
+
+/* The second line: the provider while the list spans providers, and the model
+ * id when the label does not already spell it. */
+.ds-cli-model-row-id {
+  display: block;
+  overflow: hidden;
+  color: var(--sem-color-text-subtle);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-micro);
+  letter-spacing: var(--sem-font-tracking-wide);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-cli-model-row-note {
+  flex: none;
+  color: var(--sem-color-text-muted);
+  font-size: var(--sem-font-size-micro);
+  white-space: nowrap;
+}
+
+/* The key hint: the quick-select chord a row answers to (⌘1 to ⌘9). A label,
+ * never a target, so it sits below the hit-target floor. */
+.ds-cli-model-key {
+  flex: none;
+  padding: 0 var(--sem-space-2xs);
+  border-radius: var(--sem-radius-chip);
+  background: var(--sem-color-bg-active);
+  color: var(--sem-color-text-subtle);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-micro);
+  letter-spacing: var(--sem-font-tracking-wide);
+}
+
+/* The star: the row's own control. Hidden at rest, shown on the row's hover,
+ * on the keyboard highlight and on its own focus; a starred row keeps it. */
+.ds-cli-model-star {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px; /* ds-lint-allow: a glyph-scale control inside a row, reached by ArrowRight from the field */
+  height: 20px; /* ds-lint-allow: as above */
+  padding: 0;
+  border: 0;
+  border-radius: var(--sem-radius-chip);
+  background: transparent;
+  color: var(--sem-color-text-disabled);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.ds-cli-model-row:hover .ds-cli-model-star,
+.ds-cli-model-row[data-active='true'] .ds-cli-model-star,
+.ds-cli-model-star:focus-visible,
+.ds-cli-model-star[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.ds-cli-model-star:hover {
+  color: var(--sem-color-text-default);
+}
+
+.ds-cli-model-star[aria-pressed='true'] {
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-star:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-star svg {
+  width: var(--sem-icon-size-xs);
+  height: var(--sem-icon-size-xs);
+}
+
+/* ── Foot ──────────────────────────────────────────────────────────────────
+ * One trailing row for the settings of the model above it: the context window,
+ * the effort, and a host's permission control, at the end, in that order. No
+ * rule: space separates it from the list. It wraps rather than truncates. */
+.ds-cli-model-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sem-space-2xs);
+  padding: var(--sem-space-2xs) var(--sem-space-xs);
+}
+
 /* components/code-block/component.css */
 /* A card set into the reading flow: a translucent well rather than a raised
  * fill, so it separates from whichever surface it sits on (the conversation
@@ -4409,6 +4711,26 @@ code {
   font-weight: var(--sem-font-weight-emphasis);
   letter-spacing: var(--sem-font-tracking-tight);
   line-height: var(--sem-font-line-tight);
+}
+
+/* The wrapping title (2026-12-07): for a drawer whose title is content, such
+ * as a task's or a message's own words, which a person needs to read whole.
+ * It wraps instead of truncating, and the close button stays at the top. */
+.ds-drawer-header--wrap {
+  align-items: flex-start;
+}
+
+.ds-drawer-title--wrap {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The contained variant (2026-12-07): a drawer bounded by the panel it sits
+ * in, such as an extension's panel, rather than by the window. The root covers
+ * that panel alone, and the page's scroll is not locked. */
+.ds-drawer-root--contained {
+  position: absolute;
 }
 
 /* The scroll container — overflow lives here, never on the panel, so the
@@ -6834,6 +7156,19 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* The contained variant (2026-12-07): a modal bounded by the panel it sits in,
+ * such as an extension's panel, rather than by the window. The scrim covers
+ * the panel alone, and the shell takes at most the panel's width and height
+ * and scrolls inside it, so a narrow panel never clips its own dialog. */
+.ds-modal-scrim--contained {
+  position: absolute;
+}
+
+.ds-modal--contained {
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .ds-modal-header {
@@ -11455,6 +11790,17 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   padding: var(--sem-space-xs) var(--sem-space-sm);
 }
 
+/* xs — the 26px step (size.control.xs, added 2026-12-07). A trigger in a row of
+ * 26px controls: the agent and model picker's trigger, a dense toolbar's value,
+ * a detail pane's row beside a 26px icon button. It is a ramp step being used,
+ * not a height invented, and the type drops with it to font.size.meta, as the
+ * input's xs step does, which is what keeps the glyph, the value and the
+ * chevron inside the box. A labelled form field's trigger stays at sm. */
+.ds-trigger--xs {
+  height: var(--sem-size-control-xs);
+  font-size: var(--sem-font-size-meta);
+}
+
 /* dashed — the EMPTY state of the same trigger: nothing has been picked yet.
  * Same dashed-edge idiom the row button's create affordance uses, and the same
  * condition: the control is a place for a thing that does not exist, and a solid
@@ -12151,6 +12497,41 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     border: 1px solid var(--sem-color-border-subtle);
     border-radius: var(--sem-radius-shell);
     background: var(--sem-color-bg-surface);
+  }
+.ds-embed-component-cli-model-picker {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+.ds-embed-component-cli-model-picker .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sem-space-lg);
+  }
+.ds-embed-component-cli-model-picker .demo-label {
+    margin: 0;
+    font-size: var(--sem-font-size-meta);
+    color: var(--sem-color-text-subtle);
+  }
+.ds-embed-component-cli-model-picker .demo-row {
+    display: flex;
+    gap: var(--sem-space-sm);
+  }
+.ds-embed-component-cli-model-picker .demo-row .ds-trigger {
+    width: auto;
+  }
+.ds-embed-component-cli-model-picker .demo-popover {
+    align-self: flex-start;
+    border: 1px solid var(--sem-color-border-strong);
+    border-radius: var(--sem-radius-overlay);
+    background: var(--sem-color-bg-surface-raised);
+    box-shadow: var(--sem-shadow-popover);
+    overflow: hidden;
+  }
+.ds-embed-component-cli-model-picker .demo-axis {
+    width: auto;
   }
 .ds-embed-component-code-block {
     margin: 0;
@@ -15244,6 +15625,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-check-row" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-checkbox" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-chip-button" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-cli-model-picker" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-code-block" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-command-palette" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-context-ring" />
@@ -15340,6 +15722,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-component-check-row">Check row</label>
 <label class="catalog-nav-item" for="ds-view-component-checkbox">Checkbox</label>
 <label class="catalog-nav-item" for="ds-view-component-chip-button">Chip button</label>
+<label class="catalog-nav-item" for="ds-view-component-cli-model-picker">Agent and model picker</label>
 <label class="catalog-nav-item" for="ds-view-component-code-block">Code block</label>
 <label class="catalog-nav-item" for="ds-view-component-command-palette">Command palette</label>
 <label class="catalog-nav-item" for="ds-view-component-context-ring">Context ring</label>
@@ -23661,6 +24044,525 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 &lt;/html&gt;
 </code></pre></details>
 </div>
+<div id="component-cli-model-picker" class="catalog-view catalog-component">
+<h3>Agent and model picker</h3>
+<div class="catalog-component-grid">
+<div class="catalog-stage ds-embed-component-cli-model-picker">
+<div class="demo-stage" data-mode="light">
+  <p class="demo-label">Trigger, at rest and open</p>
+  <div class="demo-row">
+    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+  </div>
+  <p class="demo-label">The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one</p>
+  <div class="demo-popover" role="dialog" aria-label="Agent">
+    <div class="ds-cli-model-picker">
+      <div class="ds-cli-model-rail" role="radiogroup" aria-label="Provider" aria-orientation="vertical">
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Starred" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="true" aria-label="Claude Code"><img class="" src="../../glyphs/cli-claude-code.svg" alt="" /></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Codex" tabindex="-1"><img class="" src="../../glyphs/cli-codex.svg" alt="" /></button>
+      </div>
+      <div class="ds-cli-model-main">
+        <div class="ds-cli-model-search">
+          <svg class="ds-cli-model-search-glyph" width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><circle cx="4.5" cy="4.5" r="3" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M7 7l2.5 2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <input class="ds-cli-model-search-input" type="search" role="combobox" aria-expanded="true" aria-controls="models-light" aria-activedescendant="models-light-2" aria-label="Search Agent" placeholder="Search models" />
+        </div>
+        <div class="ds-cli-model-list" id="models-light" role="listbox" aria-label="Agent options">
+          <div class="ds-cli-model-row" id="models-light-0" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Claude Code</span></span><kbd class="ds-cli-model-key">⌘1</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Claude Code" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-light-1" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span><span class="ds-cli-model-row-id">opus</span></span><kbd class="ds-cli-model-key">⌘2</kbd><button type="button" class="ds-cli-model-star" aria-pressed="true" aria-label="Unstar Opus 5.5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-light-2" role="option" aria-selected="false" data-active="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Sonnet 5</span></span><kbd class="ds-cli-model-key">⌘3</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Sonnet 5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-light-3" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name ds-cli-model-row-name--mono">claude-haiku-5-20261101</span></span><span class="ds-cli-model-row-note">Not listed</span><kbd class="ds-cli-model-key">⌘4</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star claude-haiku-5-20261101" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="ds-cli-model-foot">
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Context window: 200K"><span class="ds-trigger-value">200K</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Effort: High"><span class="ds-trigger-value">High</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="demo-stage" data-mode="dark">
+  <p class="demo-label">Trigger, at rest and open</p>
+  <div class="demo-row">
+    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Agent: Claude Code · Opus 5.5 · High"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-trigger--xs ds-cli-model-trigger" data-open="true" aria-haspopup="dialog" aria-expanded="true" aria-label="Agent: Codex · GPT-5.5"><img class="ds-cli-model-trigger-mark" src="../../glyphs/cli-codex.svg" alt="" /><span class="ds-trigger-value">GPT-5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+  </div>
+  <p class="demo-label">The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one</p>
+  <div class="demo-popover" role="dialog" aria-label="Agent">
+    <div class="ds-cli-model-picker">
+      <div class="ds-cli-model-rail" role="radiogroup" aria-label="Provider" aria-orientation="vertical">
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Starred" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="true" aria-label="Claude Code"><img class="" src="../../glyphs/cli-claude-code.svg" alt="" /></button>
+        <button type="button" class="ds-cli-model-rail-button" role="radio" aria-checked="false" aria-label="Codex" tabindex="-1"><img class="" src="../../glyphs/cli-codex.svg" alt="" /></button>
+      </div>
+      <div class="ds-cli-model-main">
+        <div class="ds-cli-model-search">
+          <svg class="ds-cli-model-search-glyph" width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><circle cx="4.5" cy="4.5" r="3" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M7 7l2.5 2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <input class="ds-cli-model-search-input" type="search" role="combobox" aria-expanded="true" aria-controls="models-dark" aria-activedescendant="models-dark-2" aria-label="Search Agent" placeholder="Search models" />
+        </div>
+        <div class="ds-cli-model-list" id="models-dark" role="listbox" aria-label="Agent options">
+          <div class="ds-cli-model-row" id="models-dark-0" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Claude Code</span></span><kbd class="ds-cli-model-key">⌘1</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Claude Code" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-dark-1" role="option" aria-selected="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Opus 5.5</span><span class="ds-cli-model-row-id">opus</span></span><kbd class="ds-cli-model-key">⌘2</kbd><button type="button" class="ds-cli-model-star" aria-pressed="true" aria-label="Unstar Opus 5.5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="currentColor"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-dark-2" role="option" aria-selected="false" data-active="true"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name">Sonnet 5</span></span><kbd class="ds-cli-model-key">⌘3</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star Sonnet 5" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
+          <div class="ds-cli-model-row" id="models-dark-3" role="option" aria-selected="false"><img class="ds-cli-model-row-mark" src="../../glyphs/cli-claude-code.svg" alt="" /><span class="ds-cli-model-row-text"><span class="ds-cli-model-row-name ds-cli-model-row-name--mono">claude-haiku-5-20261101</span></span><span class="ds-cli-model-row-note">Not listed</span><kbd class="ds-cli-model-key">⌘4</kbd><button type="button" class="ds-cli-model-star" aria-pressed="false" aria-label="Star claude-haiku-5-20261101" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
+        </div>
+        <div class="ds-cli-model-foot">
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Context window: 200K"><span class="ds-trigger-value">200K</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+          <button type="button" class="ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis" aria-haspopup="menu" aria-expanded="false" aria-label="Effort: High"><span class="ds-trigger-value">High</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<div class="catalog-doc">
+<p>The control that chooses which agent runtime works, on which model, and at which effort. A runtime is an agent CLI the app can drive (Claude Code, Codex, Cursor, OpenCode and the others it integrates with). Extracted from the shipped <code>CliModelPickerButton</code> and <code>CliModelPopoverSurface</code> (<code>src/renderer/src/components/ui/CliModelPicker.tsx</code>).</p>
+<p><strong>Why it is in the system now.</strong> From 2026-08-05 this picker was on the list of primitives the system deliberately left out, because it encodes a product decision: which runtimes exist and how their models are grouped. The owner reversed that on 2026-12-06. An extension that asks a person to choose an agent must use the app's real picker, never a native select or a list of its own, so the picker has to be a published, specified surface. The product decisions stay where they were: the list of runtimes, their models, the grouping of a model's context-window variants into one row, and what an effort level means all come from the app's runtime catalogue. This entry specifies the surface that shows them.</p>
+<p>A runtime is <strong>one control, everywhere</strong> (owner, 2026-07-30). The effort and the context window are properties of the model just picked, so they live on the surface's foot, not on a second control beside the trigger.</p>
+<h4>Anatomy</h4>
+<p>| Part | Class | Required | |---|---|---| | Trigger | <code>.ds-trigger.ds-trigger--xs.ds-cli-model-trigger</code> | yes — a [trigger button](../trigger-button/component.md) at the 26px step | | Trigger mark | <code>.ds-cli-model-trigger-mark</code> | yes — the runtime's mark, <code>icon.size.sm</code>, <code>text.muted</code> | | Trigger value | <code>.ds-trigger-value</code> | yes — the model's name, else the runtime's; truncates | | Trigger chevron | <code>.ds-trigger-chevron</code> | yes — <code>text.disabled</code>, <code>aria-hidden</code> | | Surface | <code>.ds-cli-model-picker</code> | yes — inside a [popover](../popover/component.md) with <code>role=&quot;dialog&quot;</code> | | Rail | <code>.ds-cli-model-rail</code> | yes — <code>role=&quot;radiogroup&quot;</code>, vertical, a <code>border.subtle</code> hairline on its right | | Rail button | <code>.ds-cli-model-rail-button</code> | yes — one per runtime, <code>role=&quot;radio&quot;</code>; a starred entry leads when anything is starred | | Search row | <code>.ds-cli-model-search</code> | yes — a glyph and the search field | | Search field | <code>.ds-cli-model-search-input</code> | yes — <code>role=&quot;combobox&quot;</code>, the surface's one focus home | | Group note | <code>.ds-cli-model-note</code> | no — a host's quiet line over one runtime's rows | | List | <code>.ds-cli-model-list</code> | yes — <code>role=&quot;listbox&quot;</code>, a [scroll area](../scroll-area/component.md) | | Model row | <code>.ds-cli-model-row</code> | yes — <code>role=&quot;option&quot;</code> | | Row mark | <code>.ds-cli-model-row-mark</code> | yes — the row's runtime mark | | Row name | <code>.ds-cli-model-row-name</code> | yes — <code>--mono</code> for a model nothing labelled | | Row id | <code>.ds-cli-model-row-id</code> | no — the mono second line | | Row note | <code>.ds-cli-model-row-note</code> | no — &quot;Not listed&quot; for a remembered model the catalogue dropped | | Key hint | <code>.ds-cli-model-key</code> | no — on the first nine rows | | Star button | <code>.ds-cli-model-star</code> | yes — the row's one control | | Foot | <code>.ds-cli-model-foot</code> | when the model has an axis — the context window, the effort, a host's permission control |</p>
+<h5>Trigger</h5>
+<p>A trigger button at the <code>xs</code> step (26px), so it sits level with the other 26px controls in a row. Its face is the runtime's mark, then the model's name, then the chevron. The name is the model's, not the runtime's: the mark already says which runtime it is, and repeating &quot;Claude Code ·&quot; would spend the row's width on a fact the mark states. A runtime with no model choice shows its own name. A remembered model the catalogue no longer lists shows its raw id rather than vanishing. The value truncates inside a 220px measure.</p>
+<p>Its accessible name is the host's label followed by the whole runtime: the runtime, the model and the axes in force (&quot;Agent: Claude Code · Opus 5.5 · High&quot;). Its tooltip says the same.</p>
+<h5>Rail button</h5>
+<p>A 28px square on <code>radius.control</code>, holding the runtime's mark at <code>icon.size.sm</code>. At rest it is <code>text.muted</code> on no ground. Under the pointer it takes <code>bg.hover</code> and <code>text.default</code>. The selected one takes <code>bg.selected</code> and <code>text.primary</code>, and keeps it under the pointer. Its tooltip names the runtime. The starred entry is the filled star, and it is there only while the person has starred a model that this machine still offers.</p>
+<h5>Search row</h5>
+<p>The search glyph and a bare field in <code>font.size.meta</code>, its placeholder in <code>text.subtle</code>, inset <code>space.sm</code> by <code>space.lg</code>. The field is the tab stop and the combobox, and the row is the box a person sees, so the row draws the focus ring while the field has focus. It matters here more than in an ordinary field, because the field takes focus the moment the surface opens.</p>
+<h5>Model row</h5>
+<p>One model, not one catalogue id: a model's context-window variants fold into one row, and the window is chosen on the foot. The row's runtime's own default leads its models, with the runtime's name as its name.</p>
+<ul><li><strong>Mark</strong> — the runtime's, <code>icon.size.sm</code>, <code>text.muted</code>.</li><li><strong>Name</strong> — <code>font.size.body</code>, one line, truncating. A model with no label shows its id in the mono face at <code>font.size.meta</code>.</li><li><strong>&quot;New&quot;</strong> — the [micro chip](../micro-chip/component.md) for a model this machine first listed in the last few days. The row stays where the catalogue put it, so a pick made from memory still lands.</li><li><strong>Id line</strong> — mono <code>font.size.micro</code> at <code>font.tracking.wide</code>, <code>text.subtle</code>. It carries the provider while the list spans more than one (a search, the starred entry), and the model's id when the label does not already spell it: <code>opus[1m]</code> beside &quot;Opus&quot; stays, <code>gpt-5.5</code> beside &quot;GPT-5.5&quot; goes. It never restates the name.</li><li><strong>Note</strong> — <code>font.size.micro</code>, <code>text.muted</code>. &quot;Not listed&quot; marks a remembered model the catalogue dropped; it still launches with that id.</li><li><strong>Key hint</strong> — the quick-select chord, <code>⌘1</code> to <code>⌘9</code> (<code>Ctrl+1</code> off macOS), on the first nine rows of what is shown. Mono <code>font.size.micro</code> in <code>text.subtle</code> on <code>bg.active</code>, <code>radius.chip</code>. A label, never a target.</li><li><strong>Star</strong> — a 20px button on <code>radius.chip</code> with the star at <code>icon.size.xs</code>.</li></ul>
+<p>The row is inset <code>space.xs</code> with <code>space.sm</code> before the mark, on <code>radius.control</code>, with <code>space.sm</code> between its parts.</p>
+<h5>Foot</h5>
+<p>One trailing row for the settings of the model above: the context-window selector, then the effort selector, then a host's permission control, at the end of the row and in that order. Each appears only when the runtime offers that axis. The context window sits before the effort because it is a property of the model, and the effort is the one changed more often. The row wraps rather than truncates. It is separated from the list by space alone.</p>
+<h4>Variants</h4>
+<p>None. Every host opens the same surface with the same axes in the same place: the composer's engine chip, a settings row, a backlog hand-off, an extension's panel. A host may pass a group note and a permission control; it may not rearrange the parts.</p>
+<h4>States</h4>
+<p>| Part | State | Treatment | |---|---|---| | Trigger | rest, hover, open, focus, disabled | Those of the [trigger button](../trigger-button/component.md): the ground does not change on hover | | Rail button | rest | <code>text.muted</code>, no ground | | Rail button | hover | <code>bg.hover</code>, <code>text.default</code> | | Rail button | selected | <code>bg.selected</code>, <code>text.primary</code>, held under the pointer | | Rail button | while searching | none selected: a search spans every runtime | | Model row | hover | <code>bg.hover</code>, <code>text.primary</code> | | Model row | highlighted | the same as hover: <code>data-active=&quot;true&quot;</code>, the field's <code>aria-activedescendant</code> | | Model row | selected | <code>bg.selected</code>, <code>text.primary</code>, held under the pointer and the highlight | | Star | rest | hidden (<code>opacity: 0</code>) | | Star | revealed | on the row's hover, on the highlight, on its own focus: <code>text.disabled</code>, <code>text.default</code> under the pointer | | Star | starred | always shown, <code>text.muted</code>, the star filled | | List | empty | one line in <code>text.subtle</code>: no model matches the search, or none is offered here |</p>
+<p>The highlight reveals the star because ArrowRight from the field is the star's only keyboard path, and an affordance that appears only under a pointer cannot advertise it.</p>
+<h4>Usage</h4>
+<ul><li><strong>The list is what the machine can run.</strong> A host hands the picker the runtimes the machine that will run the agent has, and a runtime it lacks is left out unless it is the one already chosen, which the picker must still be able to name.</li><li><strong>Selecting a row picks the runtime and the model together</strong>, in one action, and closes the surface. Choosing a runtime's own row picks its default model. Choosing the selected family again keeps the context window picked on it.</li><li><strong>Stars are the person's own.</strong> They are stored by the app, across every host of the picker, and a host never reads them. A star on a model this machine does not offer is kept and not shown.</li><li><strong>Search reaches across every runtime.</strong> A query suspends the rail's filter rather than intersecting with it, because a name you can spell is faster than a rail you have to pick first.</li><li><strong>Do not put the axes beside the trigger.</strong> A lone &quot;Standard&quot; next to &quot;Opus 5.5&quot; is a setting nobody can name.</li></ul>
+<h4>Accessibility</h4>
+<ul><li>The trigger owns <code>aria-haspopup=&quot;dialog&quot;</code>, <code>aria-expanded</code> and <code>aria-controls</code>; its name is the whole runtime, as above.</li><li>The search field is the combobox and keeps focus for the life of the surface. ArrowUp and ArrowDown move the highlight and wrap; Enter picks the highlighted row; Home and End jump the list while the field is empty and belong to the caret otherwise. The highlighted row is named by <code>aria-activedescendant</code> and never focused. The list used to move real focus onto a row, and the first arrow then took focus off the field, so a person could narrow or walk the list but not both.</li><li><code>aria-selected</code> marks the runtime in force, which is a different fact from the highlight and outlives it.</li><li>ArrowRight, with the caret at the end of the field, moves focus to the highlighted row's star; ArrowLeft on the star brings it back. Escape is not bound on the star: it closes the surface from anywhere inside it.</li><li><code>⌘1</code> to <code>⌘9</code> (<code>Ctrl</code> off macOS) pick the first nine rows of what is shown, from anywhere in the surface.</li><li>The rail is one tab stop, the selected entry (the first while searching), and ArrowUp and ArrowDown move inside it. It is a radiogroup, not a tablist, because it filters a list and has no tab panels.</li><li>The star's name says what it does and to which model (&quot;Star Opus 5.5&quot;, &quot;Unstar Opus 5.5&quot;), with <code>aria-pressed</code>.</li><li>Escape closes the surface and focus returns to the trigger.</li></ul>
+<h4>Shipped implementation</h4>
+<p><code>src/renderer/src/components/ui/CliModelPicker.tsx</code>: <code>CliModelPickerButton</code> (the trigger and its popover) and <code>CliModelPopoverSurface</code> (the surface alone, for a host that opens it from a control of its own, such as the composer's engine chip). The effort and context-window selectors are <code>ReasoningSelector</code> (<code>ui/ReasoningSelector.tsx</code>), and the catalogue reading is <code>ui/cliRuntimeCatalog.ts</code>. The design system's conformance test (<code>ui/designSystemConformance.test.tsx</code>) mounts both and holds them to this entry.</p>
+</div>
+</div>
+<details class="catalog-source"><summary>components/cli-model-picker/component.css</summary><pre><code>/* Agent and model picker — the control that chooses which agent runtime (a
+ * CLI such as Claude Code or Codex) works, on which model, at which effort.
+ * Extracted from the shipped CliModelPickerButton and CliModelPopoverSurface
+ * (src/renderer/src/components/ui/CliModelPicker.tsx).
+ *
+ * Two pieces: a trigger, which is a trigger button at the 26px step with the
+ * runtime's mark before the model's name, and the surface it opens inside a
+ * popover: a rail of runtime marks down the left, and beside it a search row,
+ * the list of models and one trailing row for the effort control. */
+
+/* ── Trigger ───────────────────────────────────────────────────────────────
+ * The chrome is .ds-trigger.ds-trigger--xs (components/trigger-button). These
+ * are only the parts inside it. */
+.ds-cli-model-trigger {
+  max-width: 220px; /* ds-lint-allow: a content measure, so a long model name truncates rather than pushing the row */
+}
+
+.ds-cli-model-trigger-mark {
+  flex: none;
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-trigger .ds-trigger-chevron {
+  color: var(--sem-color-text-disabled);
+}
+
+/* ── Surface ───────────────────────────────────────────────────────────────
+ * Inside .ds-popover, which owns the chrome; the popover takes no padding, and
+ * the surface clips its own overflow so the rail and the list meet the edge. */
+.ds-cli-model-picker {
+  display: flex;
+  width: 380px; /* ds-lint-allow: a content measure, the picker's width beside a 28px rail */
+  max-width: calc(100vw - 2rem); /* ds-lint-allow: the viewport clamp every popover keeps */
+  overflow: hidden;
+}
+
+/* The rail: one mark per runtime, the starred entry first when there is one.
+ * A one-of-N filter, so a radiogroup, not tabs. */
+.ds-cli-model-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sem-space-3xs);
+  padding: var(--sem-space-xs);
+  border-right: 1px solid var(--sem-color-border-subtle);
+}
+
+.ds-cli-model-rail-button {
+  display: grid;
+  place-items: center;
+  width: 28px; /* ds-lint-allow: the rail's square, a glyph-scale target inside the popover */
+  height: 28px; /* ds-lint-allow: the rail's square */
+  padding: 0;
+  border: 0;
+  border-radius: var(--sem-radius-control);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  cursor: pointer;
+}
+
+.ds-cli-model-rail-button:hover:not([aria-checked='true']) {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-default);
+}
+
+.ds-cli-model-rail-button[aria-checked='true'] {
+  background: var(--sem-color-bg-selected);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-cli-model-rail-button:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-rail-button svg {
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+}
+
+.ds-cli-model-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The search row: the input is the tab stop and the combobox, the row is the
+ * box a person sees, so the row draws the focus indicator. */
+.ds-cli-model-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  padding: var(--sem-space-sm) var(--sem-space-lg);
+  border-radius: var(--sem-radius-control);
+}
+
+/* Keyed to the input's own focus, as the inbox search is: the row has no
+ * other focusable part, and the field takes focus the moment the surface opens. */
+.ds-cli-model-search:has(.ds-cli-model-search-input:focus) {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-search-glyph {
+  flex: none;
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--sem-color-text-default);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+}
+
+.ds-cli-model-search-input::placeholder {
+  color: var(--sem-color-text-subtle);
+}
+
+.ds-cli-model-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* A quiet line about one runtime, over its rows, while its group is shown. */
+.ds-cli-model-note {
+  margin: 0;
+  padding: var(--sem-space-sm) var(--sem-space-lg) 0;
+  color: var(--sem-color-text-muted);
+  font-size: var(--sem-font-size-micro);
+}
+
+/* The list: a listbox in a scroll area, whose edges fade while rows pass. */
+.ds-cli-model-list {
+  flex: 1 1 auto;
+  max-height: 300px; /* ds-lint-allow: a content measure, about nine rows */
+  overflow-y: auto;
+  padding: var(--sem-space-2xs);
+}
+
+.ds-cli-model-empty {
+  margin: 0;
+  padding: var(--sem-space-lg) var(--sem-space-sm);
+  color: var(--sem-color-text-subtle);
+  font-size: var(--sem-font-size-meta);
+}
+
+/* ── Model row ─────────────────────────────────────────────────────────────
+ * One model. A div with role=&quot;option&quot;, never a button, because it hosts the
+ * star's own button. It is never focused: the search field names it with
+ * aria-activedescendant. */
+.ds-cli-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  width: 100%;
+  padding: var(--sem-space-xs) var(--sem-space-xs) var(--sem-space-xs) var(--sem-space-sm);
+  border-radius: var(--sem-radius-control);
+  color: var(--sem-color-text-default);
+  cursor: pointer;
+}
+
+.ds-cli-model-row:hover,
+.ds-cli-model-row[data-active='true'] {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+/* The runtime in force: the neutral selection fill, held under the pointer and
+ * under the highlight, since hover sits below selected on the ramp. */
+.ds-cli-model-row[aria-selected='true'],
+.ds-cli-model-row[aria-selected='true']:hover,
+.ds-cli-model-row[aria-selected='true'][data-active='true'] {
+  background: var(--sem-color-bg-selected);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-cli-model-row-mark {
+  flex: none;
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ds-cli-model-row-name {
+  display: block;
+  overflow: hidden;
+  font-size: var(--sem-font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A model nothing labelled: its id, in the mono face, one step smaller. */
+.ds-cli-model-row-name--mono {
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-meta);
+}
+
+/* The second line: the provider while the list spans providers, and the model
+ * id when the label does not already spell it. */
+.ds-cli-model-row-id {
+  display: block;
+  overflow: hidden;
+  color: var(--sem-color-text-subtle);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-micro);
+  letter-spacing: var(--sem-font-tracking-wide);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-cli-model-row-note {
+  flex: none;
+  color: var(--sem-color-text-muted);
+  font-size: var(--sem-font-size-micro);
+  white-space: nowrap;
+}
+
+/* The key hint: the quick-select chord a row answers to (⌘1 to ⌘9). A label,
+ * never a target, so it sits below the hit-target floor. */
+.ds-cli-model-key {
+  flex: none;
+  padding: 0 var(--sem-space-2xs);
+  border-radius: var(--sem-radius-chip);
+  background: var(--sem-color-bg-active);
+  color: var(--sem-color-text-subtle);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-micro);
+  letter-spacing: var(--sem-font-tracking-wide);
+}
+
+/* The star: the row's own control. Hidden at rest, shown on the row's hover,
+ * on the keyboard highlight and on its own focus; a starred row keeps it. */
+.ds-cli-model-star {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px; /* ds-lint-allow: a glyph-scale control inside a row, reached by ArrowRight from the field */
+  height: 20px; /* ds-lint-allow: as above */
+  padding: 0;
+  border: 0;
+  border-radius: var(--sem-radius-chip);
+  background: transparent;
+  color: var(--sem-color-text-disabled);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.ds-cli-model-row:hover .ds-cli-model-star,
+.ds-cli-model-row[data-active='true'] .ds-cli-model-star,
+.ds-cli-model-star:focus-visible,
+.ds-cli-model-star[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.ds-cli-model-star:hover {
+  color: var(--sem-color-text-default);
+}
+
+.ds-cli-model-star[aria-pressed='true'] {
+  color: var(--sem-color-text-muted);
+}
+
+.ds-cli-model-star:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-cli-model-star svg {
+  width: var(--sem-icon-size-xs);
+  height: var(--sem-icon-size-xs);
+}
+
+/* ── Foot ──────────────────────────────────────────────────────────────────
+ * One trailing row for the settings of the model above it: the context window,
+ * the effort, and a host's permission control, at the end, in that order. No
+ * rule: space separates it from the list. It wraps rather than truncates. */
+.ds-cli-model-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sem-space-2xs);
+  padding: var(--sem-space-2xs) var(--sem-space-xs);
+}
+</code></pre></details>
+<details class="catalog-source"><summary>components/cli-model-picker/component.html (demo)</summary><pre><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot; /&gt;
+&lt;title&gt;Agent and model picker&lt;/title&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../../foundations/tokens.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../trigger-button/component.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;component.css&quot; /&gt;
+&lt;style&gt;
+  body {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+  .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sem-space-lg);
+  }
+  .demo-label {
+    margin: 0;
+    font-size: var(--sem-font-size-meta);
+    color: var(--sem-color-text-subtle);
+  }
+  .demo-row {
+    display: flex;
+    gap: var(--sem-space-sm);
+  }
+  .demo-row .ds-trigger {
+    width: auto;
+  }
+  /* The popover's chrome, drawn in place for the demo (components/popover). */
+  .demo-popover {
+    align-self: flex-start;
+    border: 1px solid var(--sem-color-border-strong);
+    border-radius: var(--sem-radius-overlay);
+    background: var(--sem-color-bg-surface-raised);
+    box-shadow: var(--sem-shadow-popover);
+    overflow: hidden;
+  }
+  .demo-axis {
+    width: auto;
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;demo-stage&quot; data-mode=&quot;light&quot;&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;Trigger, at rest and open&lt;/p&gt;
+  &lt;div class=&quot;demo-row&quot;&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Agent: Claude Code · Opus 5.5 · High&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; data-open=&quot;true&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;true&quot; aria-label=&quot;Agent: Codex · GPT-5.5&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;GPT-5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one&lt;/p&gt;
+  &lt;div class=&quot;demo-popover&quot; role=&quot;dialog&quot; aria-label=&quot;Agent&quot;&gt;
+    &lt;div class=&quot;ds-cli-model-picker&quot;&gt;
+      &lt;div class=&quot;ds-cli-model-rail&quot; role=&quot;radiogroup&quot; aria-label=&quot;Provider&quot; aria-orientation=&quot;vertical&quot;&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-cli-model-rail-button&quot; role=&quot;radio&quot; aria-checked=&quot;false&quot; aria-label=&quot;Starred&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;currentColor&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-cli-model-rail-button&quot; role=&quot;radio&quot; aria-checked=&quot;true&quot; aria-label=&quot;Claude Code&quot;&gt;&lt;img class=&quot;&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-cli-model-rail-button&quot; role=&quot;radio&quot; aria-checked=&quot;false&quot; aria-label=&quot;Codex&quot; tabindex=&quot;-1&quot;&gt;&lt;img class=&quot;&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-cli-model-main&quot;&gt;
+        &lt;div class=&quot;ds-cli-model-search&quot;&gt;
+          &lt;svg class=&quot;ds-cli-model-search-glyph&quot; width=&quot;11&quot; height=&quot;11&quot; viewBox=&quot;0 0 11 11&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;4.5&quot; cy=&quot;4.5&quot; r=&quot;3&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; fill=&quot;none&quot;/&gt;&lt;path d=&quot;M7 7l2.5 2.5&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+          &lt;input class=&quot;ds-cli-model-search-input&quot; type=&quot;search&quot; role=&quot;combobox&quot; aria-expanded=&quot;true&quot; aria-controls=&quot;models-light&quot; aria-activedescendant=&quot;models-light-2&quot; aria-label=&quot;Search Agent&quot; placeholder=&quot;Search models&quot; /&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;ds-cli-model-list&quot; id=&quot;models-light&quot; role=&quot;listbox&quot; aria-label=&quot;Agent options&quot;&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-light-0&quot; role=&quot;option&quot; aria-selected=&quot;false&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name&quot;&gt;Claude Code&lt;/span&gt;&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘1&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;false&quot; aria-label=&quot;Star Claude Code&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-light-1&quot; role=&quot;option&quot; aria-selected=&quot;true&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-cli-model-row-id&quot;&gt;opus&lt;/span&gt;&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘2&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;true&quot; aria-label=&quot;Unstar Opus 5.5&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;currentColor&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-light-2&quot; role=&quot;option&quot; aria-selected=&quot;false&quot; data-active=&quot;true&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name&quot;&gt;Sonnet 5&lt;/span&gt;&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘3&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;false&quot; aria-label=&quot;Star Sonnet 5&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-light-3&quot; role=&quot;option&quot; aria-selected=&quot;false&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name ds-cli-model-row-name--mono&quot;&gt;claude-haiku-5-20261101&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-cli-model-row-note&quot;&gt;Not listed&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘4&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;false&quot; aria-label=&quot;Star claude-haiku-5-20261101&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;ds-cli-model-foot&quot;&gt;
+          &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Context window: 200K&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;200K&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+          &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Effort: High&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;High&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;demo-stage&quot; data-mode=&quot;dark&quot;&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;Trigger, at rest and open&lt;/p&gt;
+  &lt;div class=&quot;demo-row&quot;&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Agent: Claude Code · Opus 5.5 · High&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-cli-model-trigger&quot; data-open=&quot;true&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;true&quot; aria-label=&quot;Agent: Codex · GPT-5.5&quot;&gt;&lt;img class=&quot;ds-cli-model-trigger-mark&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;GPT-5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;p class=&quot;demo-label&quot;&gt;The surface, inside its popover: the starred entry, two runtimes, a highlighted row and the selected one&lt;/p&gt;
+  &lt;div class=&quot;demo-popover&quot; role=&quot;dialog&quot; aria-label=&quot;Agent&quot;&gt;
+    &lt;div class=&quot;ds-cli-model-picker&quot;&gt;
+      &lt;div class=&quot;ds-cli-model-rail&quot; role=&quot;radiogroup&quot; aria-label=&quot;Provider&quot; aria-orientation=&quot;vertical&quot;&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-cli-model-rail-button&quot; role=&quot;radio&quot; aria-checked=&quot;false&quot; aria-label=&quot;Starred&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;currentColor&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-cli-model-rail-button&quot; role=&quot;radio&quot; aria-checked=&quot;true&quot; aria-label=&quot;Claude Code&quot;&gt;&lt;img class=&quot;&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-cli-model-rail-button&quot; role=&quot;radio&quot; aria-checked=&quot;false&quot; aria-label=&quot;Codex&quot; tabindex=&quot;-1&quot;&gt;&lt;img class=&quot;&quot; src=&quot;../../glyphs/cli-codex.svg&quot; alt=&quot;&quot; /&gt;&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-cli-model-main&quot;&gt;
+        &lt;div class=&quot;ds-cli-model-search&quot;&gt;
+          &lt;svg class=&quot;ds-cli-model-search-glyph&quot; width=&quot;11&quot; height=&quot;11&quot; viewBox=&quot;0 0 11 11&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;4.5&quot; cy=&quot;4.5&quot; r=&quot;3&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; fill=&quot;none&quot;/&gt;&lt;path d=&quot;M7 7l2.5 2.5&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+          &lt;input class=&quot;ds-cli-model-search-input&quot; type=&quot;search&quot; role=&quot;combobox&quot; aria-expanded=&quot;true&quot; aria-controls=&quot;models-dark&quot; aria-activedescendant=&quot;models-dark-2&quot; aria-label=&quot;Search Agent&quot; placeholder=&quot;Search models&quot; /&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;ds-cli-model-list&quot; id=&quot;models-dark&quot; role=&quot;listbox&quot; aria-label=&quot;Agent options&quot;&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-dark-0&quot; role=&quot;option&quot; aria-selected=&quot;false&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name&quot;&gt;Claude Code&lt;/span&gt;&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘1&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;false&quot; aria-label=&quot;Star Claude Code&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-dark-1&quot; role=&quot;option&quot; aria-selected=&quot;true&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-cli-model-row-id&quot;&gt;opus&lt;/span&gt;&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘2&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;true&quot; aria-label=&quot;Unstar Opus 5.5&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;currentColor&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-dark-2&quot; role=&quot;option&quot; aria-selected=&quot;false&quot; data-active=&quot;true&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name&quot;&gt;Sonnet 5&lt;/span&gt;&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘3&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;false&quot; aria-label=&quot;Star Sonnet 5&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+          &lt;div class=&quot;ds-cli-model-row&quot; id=&quot;models-dark-3&quot; role=&quot;option&quot; aria-selected=&quot;false&quot;&gt;&lt;img class=&quot;ds-cli-model-row-mark&quot; src=&quot;../../glyphs/cli-claude-code.svg&quot; alt=&quot;&quot; /&gt;&lt;span class=&quot;ds-cli-model-row-text&quot;&gt;&lt;span class=&quot;ds-cli-model-row-name ds-cli-model-row-name--mono&quot;&gt;claude-haiku-5-20261101&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-cli-model-row-note&quot;&gt;Not listed&lt;/span&gt;&lt;kbd class=&quot;ds-cli-model-key&quot;&gt;⌘4&lt;/kbd&gt;&lt;button type=&quot;button&quot; class=&quot;ds-cli-model-star&quot; aria-pressed=&quot;false&quot; aria-label=&quot;Star claude-haiku-5-20261101&quot; tabindex=&quot;-1&quot;&gt;&lt;svg viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 2.2l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 11l-3.4 1.9.7-3.9L2.4 6.3l3.9-.5z&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/svg&gt;&lt;/button&gt;&lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;ds-cli-model-foot&quot;&gt;
+          &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Context window: 200K&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;200K&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+          &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs ds-trigger--ghost demo-axis&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Effort: High&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;High&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre></details>
+</div>
 <div id="component-code-block" class="catalog-view catalog-component">
 <h3>Code block</h3>
 <div class="catalog-component-grid">
@@ -26239,17 +27141,18 @@ line 22&lt;/code&gt;&lt;/pre&gt;
 <p>The overlay for work that needs the page still visible. A drawer slides in from the right edge, sits over the content on a scrim, and holds a task too large for a popover but not important enough to stop the page for: a runner's detail, an active review, an inspector summoned rather than docked. Extracted from the source product's <code>Drawer</code> primitive (<code>src/renderer/src/components/ui/</code>).</p>
 <p>Use a modal when the page must actually stop — a drawer that asks a blocking question is a modal wearing the wrong entrance. Use a <strong>side pane</strong> (<code>components/side-pane/</code>) when the surface should share the page instead of covering it: a side pane lives in the document flow, separates with a hairline, and never scrims. The two are different components, not variants — see the rejected idea below.</p>
 <h4>Anatomy</h4>
-<p>| Part | Class | Required | |---|---|---| | Root | <code>.ds-drawer-root</code> | yes — fixed, full-viewport, <code>z.drawer</code>; carries <code>data-state</code> | | Scrim | <code>.ds-drawer-scrim</code> | yes — <code>overlay.scrim</code>, <code>aria-hidden</code>, fades with the panel; pointer-down closes | | Panel | <code>.ds-drawer</code> | yes — <code>role=&quot;dialog&quot;</code>, <code>aria-modal=&quot;true&quot;</code>, <code>aria-labelledby</code> the title, <code>tabindex=&quot;-1&quot;</code>; right-docked, full-height | | Header | <code>.ds-drawer-header</code> | yes — title <code>.ds-drawer-title</code> plus the close button; no rule beneath | | Body | <code>.ds-drawer-body</code> | yes — the scroll container, a [scroll-area](../scroll-area/component.md); the header never scrolls away |</p>
+<p>| Part | Class | Required | |---|---|---| | Root | <code>.ds-drawer-root</code> | yes — fixed, full-viewport, <code>z.drawer</code>; carries <code>data-state</code> | | Scrim | <code>.ds-drawer-scrim</code> | yes — <code>overlay.scrim</code>, <code>aria-hidden</code>, fades with the panel; pointer-down closes | | Panel | <code>.ds-drawer</code> | yes — <code>role=&quot;dialog&quot;</code>, <code>aria-modal=&quot;true&quot;</code>, <code>aria-labelledby</code> the title, <code>tabindex=&quot;-1&quot;</code>; right-docked, full-height | | Header | <code>.ds-drawer-header</code> | yes — title <code>.ds-drawer-title</code> plus the close button; no rule beneath. <code>--wrap</code> on both when the title is content (below) | | Body | <code>.ds-drawer-body</code> | yes — the scroll container, a [scroll-area](../scroll-area/component.md); the header never scrolls away |</p>
 <p>The panel sits on <code>bg.surface</code>, separated from the page by <code>shadow.drawer</code> and a left hairline of <code>border.strong</code> — the elevation ramp's middle step, between <code>shadow.popover</code> and <code>shadow.modal</code>. Width is a content measure, not a token: <code>360px</code> default, the panel-aside width; wider is a per-consumer decision, and the panel never exceeds the viewport.</p>
 <p>The header draws no rule. A drawer is an overlay, and inside an overlay space separates (<code>principles.md</code>, *Hairlines carry the structure*). The body does scroll under the header, and that seam is real — so the body is a [scroll-area](../scroll-area/component.md), whose top edge fades only while a row is scrolled beneath the header. A permanent hairline said &quot;edge&quot; whether or not anything was there; the fade says it only when it is true.</p>
 <h4>Variants</h4>
-<p>None. Side and entrance are fixed: drawers come from the right, because that is where inspectors live and where the reading eye ends. A bottom sheet or a left drawer would be a new component argued in the principles first.</p>
+<p>Side and entrance are fixed: drawers come from the right, because that is where inspectors live and where the reading eye ends. A bottom sheet or a left drawer would be a new component argued in the principles first. Two variants change something else (2026-12-07):</p>
+<ul><li><strong>Wrapping title</strong> (<code>.ds-drawer-header--wrap</code> and <code>.ds-drawer-title--wrap</code>). The title is one line and truncates when it names the surface (&quot;Active review&quot;), because the name is short and the eye only needs to recognise it. When the title is content, such as a task's or a message's own words, a truncated title hides what the drawer is about, so it wraps instead, breaking inside a long word if it must. The close button stays at the top of the header.</li><li><strong>Contained</strong> (<code>.ds-drawer-root--contained</code>). A drawer bounded by the panel it sits in rather than by the window, for a drawer that an extension's panel opens. The root, its scrim and the panel cover that panel alone, so the rest of the window stays live, and the page's scroll is not locked. It is modal for that panel only: it carries no <code>aria-modal</code>, takes focus only when the person was working in that panel, and gives focus back only when it holds focus as it closes. While it is open the panel's content under it is inert. The lifecycle and the three ways out are unchanged.</li></ul>
 <p><strong>Rejected: side pane as a drawer variant.</strong> The shipped <code>SidePane</code> shares nothing that matters with this component — no portal, no scrim, no shadow, no focus capture, no <code>z</code> layer; it is flex chrome inside the page with a hairline. Folding it in here would put &quot;overlay&quot; and &quot;in flow&quot; — opposite answers to the one question that defines this family — behind a single class. It has its own entry.</p>
 <h4>States</h4>
 <p>| State | <code>data-state</code> | Treatment | |---|---|---| | Closed | — | Not in the document | | Entering | <code>entering</code> | Panel offscreen (<code>translate3d(100%,0,0)</code>), scrim transparent; one frame later flips to open so the transition runs | | Open | <code>open</code> | Panel at rest, scrim at full opacity — both over <code>motion.duration.deliberate</code> / <code>motion.ease.standard</code>, the drawer's sanctioned pace | | Closing | <code>closing</code> | The same transition reversed; the node leaves the document when the slide ends, with a timeout fallback so a missed event can never wedge the lifecycle. The panel keeps the content of its last open render meanwhile, so a consumer that clears its state in the update that closes the drawer does not flash the cleared state on the way out |</p>
 <p>Under <code>prefers-reduced-motion: reduce</code> the slide and fade are dropped — the drawer appears and disappears in place, and closing skips straight to closed.</p>
 <h4>Usage</h4>
-<p><strong>The body scrolls; the chrome does not.</strong> <code>overflow</code> lives on <code>.ds-drawer-body</code> so the title and close affordance stay reachable at any scroll depth. Page scroll is locked while the drawer is mounted — one scroll context at a time.</p>
+<p><strong>The body scrolls; the chrome does not.</strong> <code>overflow</code> lives on <code>.ds-drawer-body</code> so the title and close affordance stay reachable at any scroll depth. Page scroll is locked while the drawer is mounted — one scroll context at a time — except for a contained drawer, which covers only its panel.</p>
 <p><strong>Three ways out.</strong> Escape, pointer-down on the scrim, the header close button. A drawer holding unsaved work does not suppress them — it confirms on the way out instead (with a modal, which is the surface for that question).</p>
 <p><strong>Density relaxes, structure does not.</strong> Body text at <code>font.size.body</code>, inset at <code>space.lg</code>, primary actions at <code>size.control.md</code>. Inside the drawer the overlay rules hold: space separates sections, not rules; one primary action.</p>
 <p><strong>Rebuilding it in a framework:</strong> what must survive is the lifecycle state machine (enter/open/closing with the fallback timer), the focus contract below, scroll lock, and the reduced-motion path that skips the slide entirely rather than playing it fast.</p>
@@ -26360,6 +27263,26 @@ line 22&lt;/code&gt;&lt;/pre&gt;
   font-weight: var(--sem-font-weight-emphasis);
   letter-spacing: var(--sem-font-tracking-tight);
   line-height: var(--sem-font-line-tight);
+}
+
+/* The wrapping title (2026-12-07): for a drawer whose title is content, such
+ * as a task's or a message's own words, which a person needs to read whole.
+ * It wraps instead of truncating, and the close button stays at the top. */
+.ds-drawer-header--wrap {
+  align-items: flex-start;
+}
+
+.ds-drawer-title--wrap {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The contained variant (2026-12-07): a drawer bounded by the panel it sits
+ * in, such as an extension's panel, rather than by the window. The root covers
+ * that panel alone, and the page's scroll is not locked. */
+.ds-drawer-root--contained {
+  position: absolute;
 }
 
 /* The scroll container — overflow lives here, never on the panel, so the
@@ -37137,6 +38060,7 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
 <p>| Property | Token | Value | |---|---|---| | Radius | <code>radius.overlay</code> | 8px | | Border | <code>border.strong</code> | 1px | | Ground | <code>bg.surface-raised</code> | | | Shadow | <code>shadow.popover</code> | | | Padding | <code>space.2xs</code> vertical, none horizontal | 4px / 0 | | Layer | <code>z.popover</code>, or <code>z.menu</code> when pointer-positioned | 80 / 90 |</p>
 <p>The horizontal zero is the load-bearing part: it is what makes rows full-bleed, and it is what an inset fill needs in order to look wrong.</p>
 <p>A pointer-positioned menu sits one tier up, at <code>z.menu</code>, because it is summoned *over* whatever is already open — including an open popover. <strong>So does a menu opened from INSIDE a surface already on that tier</strong> — a menu on a hover card's head line — for the same reason read the other way round: at the popover tier it would paint underneath the card that opened it, which is not a menu at all.</p>
+<p>A menu is never taller than the window. Opened from a button or at the pointer, a menu with more rows than fit is bounded to the window, less a small margin at each edge, and its list scrolls.</p>
 <h4>Item</h4>
 <p>| Property | Token | Value | |---|---|---| | Type | <code>font.size.meta</code> | 12px | | Padding | <code>space.xs</code> vertical, <code>space.md</code> horizontal | 6px / 10px | | Gap | <code>space.sm</code> | 8px | | Radius | none | full-bleed |</p>
 <p>Vertical padding (6px) is deliberately what the three menus already agreed on before this spec. A spec that moves values which were never divergent is a spec nobody can adopt cheaply.</p>
@@ -38306,7 +39230,7 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
 <p>| Step | Width | For | |---|---|---| | <code>confirm</code> | 460px | A question with two buttons — it should read in one line | | <code>standard</code> | 560px | The default: a short form, a list of options, a prompt | | <code>palette</code> | 600px | The command palette: a query over a long result list | | <code>wide</code> | 720px | A form needing two columns, or a list beside an editor | | <code>workbench</code> | 1040px | Panes, a rail, a flow the person works inside |</p>
 <p>A dialog that wants a sixth width wants one of these five and a shorter sentence. The shipped scale is <code>OVERLAY_WIDTH_PX</code> in <code>src/renderer/src/components/ui/tokens.ts</code>, beside <code>OVERLAY_SHELL_CLASS</code> — the shell chrome above, spelled once — and <code>Modal</code> takes a step by name, never a pixel count.</p>
 <h4>Variants</h4>
-<ul><li><code>.ds-modal--workbench</code> — the widest step, <code>1040px</code>, and the one variant that changes the shell's own behaviour: it takes a fixed height and lets its interior panes scroll instead of scrolling as one piece. Everything else — radius, border, elevation — is unchanged, because a wide surface is not a different kind of surface.</li><li><code>.ds-modal--confirm</code> — the two-button question, <code>460px</code>. Title, optional one or two sentences of body, then exactly <strong>cancel</strong> (<code>ds-button--ghost</code>) and <strong>confirm</strong> (<code>ds-button--primary</code>). The confirm button takes initial focus: Enter answers the question the dialog asked.</li><li><strong>Danger tone</strong> — a destructive confirm swaps the confirm fill to <code>status.danger</code> with <code>text.on-accent</code> ink (the swap <code>button/component.md</code> already prescribes). The scrim, shell, and title do not turn red: the tone lives on the one control that does the damage.</li><li><strong>Pending</strong> — while the confirmed action runs: both buttons disabled, the confirm label swapped for its pending form (&quot;Deleting…&quot;), and every close path (Escape, scrim, close button) suppressed, because half-done destruction is worse than a short wait.</li></ul>
+<ul><li><code>.ds-modal--workbench</code> — the widest step, <code>1040px</code>, and the one variant that changes the shell's own behaviour: it takes a fixed height and lets its interior panes scroll instead of scrolling as one piece. Everything else — radius, border, elevation — is unchanged, because a wide surface is not a different kind of surface.</li><li><code>.ds-modal--confirm</code> — the two-button question, <code>460px</code>. Title, optional one or two sentences of body, then exactly <strong>cancel</strong> (<code>ds-button--ghost</code>) and <strong>confirm</strong> (<code>ds-button--primary</code>). The confirm button takes initial focus: Enter answers the question the dialog asked.</li><li><strong>Danger tone</strong> — a destructive confirm swaps the confirm fill to <code>status.danger</code> with <code>text.on-accent</code> ink (the swap <code>button/component.md</code> already prescribes). The scrim, shell, and title do not turn red: the tone lives on the one control that does the damage.</li><li><strong>Contained</strong> (<code>.ds-modal-scrim--contained</code> and <code>.ds-modal--contained</code>, 2026-12-07) — a modal bounded by the panel it sits in rather than by the window, for a dialog that an extension's panel opens. The scrim covers that panel alone, so the rest of the window stays live, and the shell takes at most the panel's width and height and scrolls inside it. It is modal for that panel only, because the panel, not the person, decides when it opens: it pauses nothing app-wide, carries no <code>aria-modal</code>, and takes focus only when the person was working in that panel. Its focus trap holds only while focus is inside it, so the person can always click or move to the rest of the window. While it is open the panel's content under it is inert, so the keyboard cannot reach a control that the scrim hides. It gives focus back to what opened it only when it holds focus as it closes.</li><li><strong>Pending</strong> — while the confirmed action runs: both buttons disabled, the confirm label swapped for its pending form (&quot;Deleting…&quot;), and every close path (Escape, scrim, close button) suppressed, because half-done destruction is worse than a short wait.</li></ul>
 <p>A prompt (one text field under the title) is a confirm with an input: the dialog title names what is being asked for, so the field carries <strong>no visible label</strong> — its accessible name repeats the ask for screen readers — and an empty required field shows no error; the disabled confirm button already says &quot;not yet&quot;. Validation appears after the first keystroke, never before.</p>
 <h4>States</h4>
 <p>| State | Treatment | |---|---| | Closed | Not in the document | | Open | Scrim plus shell, immediately — a modal has <strong>no entrance animation</strong>: the three sanctioned motions are the switch thumb, hover/press, and a popover's entrance, and an interruption should not also perform one | | Scrolled | The shell scrolls as one piece at <code>max-height: 92vh</code>; header and footer scroll with it | | Pending (confirm) | Actions disabled, close paths suppressed |</p>
@@ -38401,6 +39325,19 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* The contained variant (2026-12-07): a modal bounded by the panel it sits in,
+ * such as an extension's panel, rather than by the window. The scrim covers
+ * the panel alone, and the shell takes at most the panel's width and height
+ * and scrolls inside it, so a narrow panel never clips its own dialog. */
+.ds-modal-scrim--contained {
+  position: absolute;
+}
+
+.ds-modal--contained {
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .ds-modal-header {
@@ -51411,7 +52348,7 @@ document.querySelectorAll('[data-demo-tabs]').forEach((list) =&gt; {
 <ul><li>The mark is a status signal, not decoration or category color; done/healthy rows usually carry no mark at all.</li><li>Do not add a second interactive element inside the card; actions live in a context menu or the detail surface.</li><li>Keep the trailing slot to short meta (relative age, a count).</li></ul>
 <p><strong>An icon inside a card carries its tooltip by pointer only, and its words live in the card.</strong> The tooltip spec asks for a focusable trigger, and this spec forbids a second control in a card, so a footer mark is never a trigger of its own and never a tab stop. It shows its tooltip when the pointer rests on it, as an elaboration. The same words are part of the card's accessible description (the card points <code>aria-describedby</code> at its supporting line and footer, and each meaning-bearing mark carries <code>role=&quot;img&quot;</code> with an <code>aria-label</code>), so a keyboard, screen reader or touch user loses nothing by never seeing the tooltip. The card stays the one focus stop and the one press target. A value that everyone must see at a glance is written out in the footer text rather than left to a tooltip.</p>
 <h4>Accessibility</h4>
-<ul><li>The card exposes one accessible name combining identifier and title. The card variant describes itself with its supporting line and footer (<code>aria-describedby</code>), which is where a footer mark's words are read.</li><li>A card that can be moved has a keyboard path as well as a drag (see <code>board-lane</code>); the card says how in its description.</li><li>Selection is conveyed with <code>aria-pressed</code> (or <code>aria-selected</code> in list semantics), never by the fill alone — assistive technology reads the state from the attribute, and the ink lift to <code>text.primary</code> carries it visually.</li><li>Status marks are <code>aria-hidden</code> when adjacent text already carries the state; otherwise give them a <code>role=&quot;img&quot;</code> label.</li></ul>
+<ul><li>The card exposes one accessible name combining identifier and title. The card variant describes itself with its supporting line and footer (<code>aria-describedby</code>), which is where a footer mark's words are read.</li><li>A card that can be moved has a keyboard path as well as a drag (see <code>board-lane</code>); the card says how in its description.</li><li>A card with a context menu names its key in <code>aria-keyshortcuts</code> (Shift+F10). It never claims <code>aria-haspopup</code>, which would say that pressing the card opens the menu.</li><li>Selection is conveyed with <code>aria-pressed</code> (or <code>aria-selected</code> in list semantics), never by the fill alone — assistive technology reads the state from the attribute, and the ink lift to <code>text.primary</code> carries it visually.</li><li>Status marks are <code>aria-hidden</code> when adjacent text already carries the state; otherwise give them a <code>role=&quot;img&quot;</code> label.</li></ul>
 <h4>Drift ruling (2026-08-05)</h4>
 <p><strong>This spec won on both counts; the code moved.</strong></p>
 <ul><li><strong>Title is <code>font.size.body</code> (13px)</strong>, not <code>meta</code>. A card's title is its primary content; at <code>meta</code> it sat level with the supporting line beneath it. Ruled together with <code>inbox-row</code> and the door rails so every title-over-supporting pair in the system uses the same two steps.</li><li><strong>Identifier is <code>font.size.meta</code> in <code>text.subtle</code></strong>, in both variants. It shipped at <code>micro</code>, and — only on the card variant — in <code>text.muted</code>, so the same identifier changed weight depending on which variant happened to be showing it. One identifier, one treatment.</li></ul>
@@ -54109,6 +55046,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     <button type="button" class="ds-trigger ds-trigger--dashed"><span class="ds-trigger-value">Add a role</span><span class="ds-trigger-chevron" aria-hidden="true">+</span></button>
     <button type="button" class="ds-trigger ds-trigger--content"><span class="ds-trigger-value">Sonnet 4.5<br /><span style="font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)">The default for everyday work</span></span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
     <button type="button" class="ds-trigger" disabled><span class="ds-trigger-value">No machines paired</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-trigger--xs" aria-haspopup="dialog" aria-expanded="false"><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
   <p class="demo-label">Inside a toolbar: ghost, at rest and open</p>
   <div class="demo-row" style="width: 260px">
@@ -54124,6 +55062,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     <button type="button" class="ds-trigger ds-trigger--dashed"><span class="ds-trigger-value">Add a role</span><span class="ds-trigger-chevron" aria-hidden="true">+</span></button>
     <button type="button" class="ds-trigger ds-trigger--content"><span class="ds-trigger-value">Sonnet 4.5<br /><span style="font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)">The default for everyday work</span></span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
     <button type="button" class="ds-trigger" disabled><span class="ds-trigger-value">No machines paired</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="ds-trigger ds-trigger--xs" aria-haspopup="dialog" aria-expanded="false"><span class="ds-trigger-value">Opus 5.5</span><span class="ds-trigger-chevron" aria-hidden="true">▾</span></button>
   </div>
   <p class="demo-label">Inside a toolbar: ghost, at rest and open</p>
   <div class="demo-row" style="width: 260px">
@@ -54140,7 +55079,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 <p>| Part | Class | Required | |---|---|---| | Trigger | <code>.ds-trigger</code> | yes — a <code>&lt;button&gt;</code> | | Value | <code>.ds-trigger-value</code> | yes — claims the width and truncates | | Chevron | <code>.ds-trigger-chevron</code> | yes — <code>text.muted</code>, <code>aria-hidden</code> | | Leading glyph | — | no — the caller's node, before the value |</p>
 <p>The value slot is <strong>children, not a string</strong>. That is the one structural difference from the select trigger and the reason this entry exists.</p>
 <h4>Variants</h4>
-<ul><li><strong>Default</strong> — <code>border.default</code> hairline over <code>bg.surface-raised</code>, <code>text.default</code> label, <code>size.control.sm</code> height. The same row as an input, so a trigger and a field in one form share a baseline.</li><li><strong><code>--dashed</code></strong> — the <strong>empty</strong> state: nothing has been picked yet. Dashed edge, transparent ground, <code>text.muted</code> ink. &quot;Add a role&quot;, &quot;Attach a file&quot;. It is the same dashed idiom [row-button](../row-button/component.md) uses for its create affordance, under the same condition: the control is a place for a thing that does not exist yet, and a solid edge would claim it already does.</li><li><strong><code>--content</code></strong> — the height comes from the children instead of the ramp, for the two-line trigger. A ramp step cannot serve it: the second line is what sets the box.</li><li><strong><code>--ghost</code></strong> (owner ruling 2026-10-04) — the trigger <strong>inside a toolbar</strong>: a workspace bar's panel picker, a panel header's branch picker. No edge and no ground at rest, <code>text.muted</code> ink; <code>bg.hover</code> and <code>text.primary</code> under the pointer; open, the <code>bg.selected</code> fill with no edge. Tier 3 of [button → Control tiers](../button/component.md): a control inside a surface has the surface for an edge, and a bordered field dropped into a row of ghost glyphs reads as a form that wandered into the chrome. In a form or a settings row a trigger stays on the default field chrome, beside the inputs it matches.</li></ul>
+<ul><li><strong>Default</strong> — <code>border.default</code> hairline over <code>bg.surface-raised</code>, <code>text.default</code> label, <code>size.control.sm</code> height. The same row as an input, so a trigger and a field in one form share a baseline.</li><li><strong><code>--dashed</code></strong> — the <strong>empty</strong> state: nothing has been picked yet. Dashed edge, transparent ground, <code>text.muted</code> ink. &quot;Add a role&quot;, &quot;Attach a file&quot;. It is the same dashed idiom [row-button](../row-button/component.md) uses for its create affordance, under the same condition: the control is a place for a thing that does not exist yet, and a solid edge would claim it already does.</li><li><strong><code>--xs</code></strong> (<code>size.control.xs</code>, 26px, added 2026-12-07) — the trigger in a row of 26px controls: the agent and model picker's trigger, a dense toolbar's value, a detail row beside a 26px icon button. At the default 30px a trigger was the tallest thing in such a row and could not sit level with the controls beside it. It is a ramp step being *used*, not a height being invented, and the type drops with it to <code>font.size.meta</code>, as [input](../input/component.md)'s <code>xs</code> step does. It is not a licence to shrink a labelled form field's trigger, which stays at the default.</li><li><strong><code>--content</code></strong> — the height comes from the children instead of the ramp, for the two-line trigger. A ramp step cannot serve it: the second line is what sets the box.</li><li><strong><code>--ghost</code></strong> (owner ruling 2026-10-04) — the trigger <strong>inside a toolbar</strong>: a workspace bar's panel picker, a panel header's branch picker. No edge and no ground at rest, <code>text.muted</code> ink; <code>bg.hover</code> and <code>text.primary</code> under the pointer; open, the <code>bg.selected</code> fill with no edge. Tier 3 of [button → Control tiers](../button/component.md): a control inside a surface has the surface for an edge, and a bordered field dropped into a row of ghost glyphs reads as a form that wandered into the chrome. In a form or a settings row a trigger stays on the default field chrome, beside the inputs it matches.</li></ul>
 <h4>States</h4>
 <p>| State | Treatment | |---|---| | Rest | <code>border.default</code>, <code>bg.surface-raised</code>, <code>text.default</code>. <code>--ghost</code>: no edge, no ground, <code>text.muted</code> | | Hover | Border lifts to <code>border.strong</code>, ink to <code>text.primary</code>. Ground unchanged. <code>--ghost</code>: <code>bg.hover</code> and <code>text.primary</code> | | Open | <code>border.strong</code> <strong>and</strong> the neutral <code>bg.selected</code> fill, <code>text.primary</code> ink, <strong>held through hover</strong>. <code>--ghost</code>: the same fill with no edge | | Focus-visible | The shared ring | | Disabled | 45% opacity, <code>not-allowed</code>, hover suppressed | | Pressed | <code>scale(0.97)</code>, the press every control shares, removed under reduced motion |</p>
 <p><strong>The open state is neutral.</strong> An open popover is a *state*, not the view's primary action, so it takes <code>bg.selected</code> like every other standing selection. It is held through hover because a trigger that dimmed while its own surface was showing would read as having closed it.</p>
@@ -54149,7 +55088,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 <h4>Accessibility</h4>
 <ul><li>The trigger owns <code>aria-haspopup</code>, <code>aria-expanded</code> and <code>aria-controls</code>; the surface owns its role and its accessible name. The consuming app's popover primitive supplies all three as trigger props.</li><li>The chevron is decoration and is <code>aria-hidden</code>; the accessible name comes from the value and the field's own label.</li><li>Focus returns to the trigger when the surface closes.</li></ul>
 <h4>Shipped implementation</h4>
-<p><code>src/renderer/src/components/ui/TriggerButton.tsx</code>, exporting <code>TriggerButton</code> with <code>variant</code>, <code>size</code> and <code>open</code>.</p>
+<p><code>src/renderer/src/components/ui/TriggerButton.tsx</code>, exporting <code>TriggerButton</code> with <code>variant</code>, <code>size</code> (<code>sm</code>, <code>xs</code> or <code>content</code>) and <code>open</code>.</p>
 </div>
 </div>
 <details class="catalog-source"><summary>components/trigger-button/component.css</summary><pre><code>/* Trigger button — the bordered control that shows a value and opens a surface
@@ -54229,6 +55168,17 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 .ds-trigger--content {
   height: auto;
   padding: var(--sem-space-xs) var(--sem-space-sm);
+}
+
+/* xs — the 26px step (size.control.xs, added 2026-12-07). A trigger in a row of
+ * 26px controls: the agent and model picker's trigger, a dense toolbar's value,
+ * a detail pane's row beside a 26px icon button. It is a ramp step being used,
+ * not a height invented, and the type drops with it to font.size.meta, as the
+ * input's xs step does, which is what keeps the glyph, the value and the
+ * chevron inside the box. A labelled form field's trigger stays at sm. */
+.ds-trigger--xs {
+  height: var(--sem-size-control-xs);
+  font-size: var(--sem-font-size-meta);
 }
 
 /* dashed — the EMPTY state of the same trigger: nothing has been picked yet.
@@ -54326,6 +55276,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--dashed&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Add a role&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;+&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--content&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Sonnet 4.5&lt;br /&gt;&lt;span style=&quot;font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)&quot;&gt;The default for everyday work&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger&quot; disabled&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;No machines paired&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
   &lt;/div&gt;
   &lt;p class=&quot;demo-label&quot;&gt;Inside a toolbar: ghost, at rest and open&lt;/p&gt;
   &lt;div class=&quot;demo-row&quot; style=&quot;width: 260px&quot;&gt;
@@ -54341,6 +55292,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--dashed&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Add a role&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;+&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--content&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Sonnet 4.5&lt;br /&gt;&lt;span style=&quot;font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle)&quot;&gt;The default for everyday work&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;ds-trigger&quot; disabled&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;No machines paired&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
+    &lt;button type=&quot;button&quot; class=&quot;ds-trigger ds-trigger--xs&quot; aria-haspopup=&quot;dialog&quot; aria-expanded=&quot;false&quot;&gt;&lt;span class=&quot;ds-trigger-value&quot;&gt;Opus 5.5&lt;/span&gt;&lt;span class=&quot;ds-trigger-chevron&quot; aria-hidden=&quot;true&quot;&gt;▾&lt;/span&gt;&lt;/button&gt;
   &lt;/div&gt;
   &lt;p class=&quot;demo-label&quot;&gt;Inside a toolbar: ghost, at rest and open&lt;/p&gt;
   &lt;div class=&quot;demo-row&quot; style=&quot;width: 260px&quot;&gt;

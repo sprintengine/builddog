@@ -21,7 +21,13 @@ import type { ComponentsRuntime, PanelModule } from './components/runtime/render
 import { parseComponentTree, type ComponentChild, type ComponentNode } from './components/tree.js'
 import type { ExtensionFrameEventName } from './events.js'
 import type { ExtensionFrameMethod } from './frame.js'
-import { createFakeFrameHost, type FakeFrameHost, type FakeFrameHostOptions } from './testing.js'
+import type { ModuleChatRuntimeOption } from './conversation.js'
+import {
+  createFakeFrameHost,
+  DEFAULT_FAKE_CHAT_RUNTIMES,
+  type FakeFrameHost,
+  type FakeFrameHostOptions,
+} from './testing.js'
 
 // ── Inputs ──────────────────────────────────────────────────────────────────
 
@@ -61,6 +67,13 @@ export type MountPanelOptions = Partial<FakeFrameHostOptions> & {
   /** Whether the person can see it (`ctx.visible`). Default: true. */
   visible?: boolean
   persisted?: PersistedSeed
+  /**
+   * The chat runtimes an AgentPicker lists, as BuildDog's window would: its
+   * own list, which the panel never reads. `pick` refuses a runtime that is not
+   * available here (unless it is the one already chosen) and a model it does
+   * not list. Default: Claude Code and Codex, both installed.
+   */
+  chatRuntimes?: readonly ModuleChatRuntimeOption[]
 }
 
 // ── What a test reads ───────────────────────────────────────────────────────
@@ -116,6 +129,28 @@ export type MountedPanel = {
    * unless the card is already there: BuildDog sends nothing for that.
    */
   move(card: PanelTarget, to: { toLaneId?: string; index: number }): Promise<void>
+  /**
+   * Choose an item of a Menu, as the person does: open it from its button, or
+   * from the BoardCard or ListItem whose context menu it is, and pick the item
+   * by its label. The target is the Menu, its button, or the card.
+   */
+  choose(menu: PanelTarget, item: string | RegExp): Promise<void>
+  /**
+   * Close an open Dialog or Drawer as the person does: Escape, the close
+   * button, the scrim and a Dialog's cancel button all call its `onClose`,
+   * numbered by the edit protocol. It stays closed until a render of the panel's has handled it.
+   */
+  dismiss(overlay: PanelTarget): Promise<void>
+  /** Press an open Dialog's confirm button: its `onConfirm`, drawn when it has a `confirmLabel`. */
+  confirm(dialog: PanelTarget): Promise<void>
+  /**
+   * Set a DateTimeInput as the person does with its day and time fields: a
+   * moment on a whole minute, or null to clear the day. One outside `min` and
+   * `max` is brought to the nearer, as BuildDog does.
+   */
+  setDateTime(input: PanelTarget, at: number | null): Promise<void>
+  /** Choose a runtime, a model and an effort in an AgentPicker, as the person does in BuildDog's picker. */
+  pick(picker: PanelTarget, choice: { cli: string; model?: string; effort?: string }): Promise<void>
   /** Type into an Input or Textarea, one edit per character. */
   type(target: PanelTarget, text: string, options?: { replace?: boolean; submit?: boolean }): Promise<void>
   submit(target: PanelTarget): Promise<void>
@@ -203,6 +238,12 @@ const ROLES: Record<string, string> = {
   StackedProgress: 'progressbar',
   Icon: 'img',
   AgentIcon: 'img',
+  AgentPicker: 'button',
+  Menu: 'menu',
+  MenuItem: 'menuitem',
+  Dialog: 'dialog',
+  Drawer: 'dialog',
+  DateTimeInput: 'group',
 }
 
 const DEFAULT_PROP: Record<string, string> = {
@@ -245,9 +286,23 @@ function fallbackValue(node: ComponentNode): unknown {
       return []
     case 'Tabs':
       return firstEnabledTab(node)
+    case 'AgentPicker':
+    case 'DateTimeInput':
+      return null
     default:
       return ''
   }
+}
+
+/** An AgentPicker's choice as one comparable string, or undefined when the panel gave none. */
+function agentChoiceOf(node: ComponentNode): string | undefined {
+  const { cli, model, effort } = node.props
+  if (typeof cli !== 'string') return undefined
+  return JSON.stringify({
+    cli,
+    ...(typeof model === 'string' ? { model } : {}),
+    ...(typeof effort === 'string' ? { effort } : {}),
+  })
 }
 
 function describeQuery(query: PanelQuery): string {
@@ -318,6 +373,7 @@ export async function mountPanel(
   let revision = 0
   let ended = false
   const controls = new Map<string, ControlState>()
+  const chatRuntimes = structuredClone([...(options.chatRuntimes ?? DEFAULT_FAKE_CHAT_RUNTIMES)])
   // A Tree's open items that the panel does not hold itself.
   const ownExpanded = new Map<string, Set<string>>()
 
@@ -407,6 +463,12 @@ export async function mountPanel(
    * Collapsible's only while open.
    */
   function shownChildren(node: ComponentNode, path: string): ComponentChild[] {
+    // An overlay's body is drawn only while it is open.
+    if (node.type === 'Dialog' || node.type === 'Drawer')
+      return controlState(node, path)?.local === true ? node.children : []
+    // A menu's items are drawn only while it is open: `choose` reaches them.
+    if (node.type === 'Menu')
+      return node.children.filter((child) => typeof child !== 'object' || child.type !== 'MenuItem')
     if (node.type === 'Collapsible') return controlState(node, path)?.local === true ? node.children : []
     if (node.type !== 'Tabs') return node.children
     const value = controlState(node, path)?.local
@@ -438,29 +500,34 @@ export async function mountPanel(
   function syncControls(): void {
     const seen = new Set<string>()
     walk((node, path) => {
+      if (node.type === 'AgentPicker') return syncControl(seen, node, path, agentChoiceOf(node), undefined)
+      if (node.type === 'Dialog' || node.type === 'Drawer')
+        return syncControl(seen, node, path, node.props.open === true, undefined)
       const control = componentValueControl(node.type)
       if (!control) return
-      const id = `${node.type}${path}`
-      seen.add(id)
-      const value = node.props[control.value]
-      const acked =
-        typeof node.props[COMPONENT_EDIT_PROP] === 'number' ? (node.props[COMPONENT_EDIT_PROP] as number) : 0
-      const state = controls.get(id)
-      if (!state) {
-        const fallback = node.props[DEFAULT_PROP[control.value]!]
-        controls.set(id, { local: value ?? fallback ?? fallbackValue(node), remote: value, acked, sent: 0 })
-        return
-      }
-      if (!Object.is(state.remote, value) || state.acked !== acked) {
-        const caughtUp = acked >= state.sent
-        state.local = value !== undefined && caughtUp ? value : state.local
-        state.remote = value
-        state.acked = acked
-      }
+      syncControl(seen, node, path, node.props[control.value], node.props[DEFAULT_PROP[control.value]!])
     })
     // A control the window no longer draws (gone from the tree, or in a tab or
     // Collapsible now hidden) is unmounted there, and what was typed in it with it.
     for (const id of [...controls.keys()]) if (!seen.has(id)) controls.delete(id)
+  }
+
+  /** One control's state, by the edit protocol: a render that lags the person's edits leaves the value alone. */
+  function syncControl(seen: Set<string>, node: ComponentNode, path: string, value: unknown, fallback: unknown): void {
+    const id = `${node.type}${path}`
+    seen.add(id)
+    const acked = typeof node.props[COMPONENT_EDIT_PROP] === 'number' ? (node.props[COMPONENT_EDIT_PROP] as number) : 0
+    const state = controls.get(id)
+    if (!state) {
+      controls.set(id, { local: value ?? fallback ?? fallbackValue(node), remote: value, acked, sent: 0 })
+      return
+    }
+    if (!Object.is(state.remote, value) || state.acked !== acked) {
+      const caughtUp = acked >= state.sent
+      state.local = value !== undefined && caughtUp ? value : state.local
+      state.remote = value
+      state.acked = acked
+    }
   }
 
   // ── Finding what is drawn ──
@@ -569,6 +636,37 @@ export async function mountPanel(
     return { board: board.node, lanes, from: from.node }
   }
 
+  /** The node drawn at a path, or null. */
+  function nodeAt(path: string): ComponentNode | null {
+    return searchAll({}).find((item) => item.path === path)?.node ?? null
+  }
+
+  /** The Menu a target opens: the Menu itself, its button, or the card whose context menu it is. */
+  function menuFor(at: Located): ComponentNode {
+    if (at.node.type === 'Menu') return at.node
+    if (at.node.type === 'Button' || at.node.type === 'IconButton') {
+      const parent = nodeAt(at.path.slice(0, at.path.lastIndexOf('/')))
+      if (parent?.type === 'Menu') return parent
+      throw new Error(`This ${at.node.type} opens no menu.`)
+    }
+    if (at.node.type === 'BoardCard' || at.node.type === 'ListItem') {
+      if (at.node.props.disabled === true) throw new Error(`This ${at.node.type} is disabled.`)
+      const menu = at.node.children.find(
+        (child): child is ComponentNode =>
+          typeof child === 'object' &&
+          child.type === 'Menu' &&
+          !(child as ComponentNode).children.some(
+            (each) => typeof each === 'object' && (each.type === 'Button' || each.type === 'IconButton'),
+          ),
+      )
+      if (!menu) throw new Error(`This ${at.node.type} has no context menu.`)
+      return menu
+    }
+    throw new Error(
+      `choose takes a Menu, its Button or IconButton, a BoardCard or a ListItem; this is a ${at.node.type}.`,
+    )
+  }
+
   function need(at: Located, types: string[], act: string): void {
     if (!types.includes(at.node.type)) throw new Error(`${act} takes a ${types.join(', ')}; this is a ${at.node.type}.`)
     if (at.node.props.disabled === true) throw new Error(`This ${at.node.type} is disabled.`)
@@ -674,12 +772,91 @@ export async function mountPanel(
       act(() => {
         const at = resolve(target)
         need(at, ['Button', 'IconButton', 'Link', 'ListItem', 'BoardCard'], 'press')
+        if (nodeAt(at.path.slice(0, at.path.lastIndexOf('/')))?.type === 'Menu')
+          throw new Error(`This ${at.node.type} opens a menu: choose from it with choose(target, item).`)
         if (at.node.type !== 'BoardCard') studio.grantGesture()
         const callback = callbackOf(at.node, 'onPress')
         const href = at.node.props.href
         if (!callback && at.node.type === 'Link' && typeof href === 'string') studio.openedUrls.push(href)
         else if (!callback) throw new Error(`This ${at.node.type} has no onPress.`)
         dispatch(callback, [])
+      }),
+    choose: (target, wanted) =>
+      act(() => {
+        const at = resolve(target)
+        const menu = menuFor(at)
+        const trigger = menu.children.find(
+          (child): child is ComponentNode =>
+            typeof child === 'object' && (child.type === 'Button' || child.type === 'IconButton'),
+        )
+        if (trigger?.props.disabled === true) throw new Error(`The ${trigger.type} that opens this menu is disabled.`)
+        const items = menu.children.filter(
+          (child): child is ComponentNode => typeof child === 'object' && child.type === 'MenuItem',
+        )
+        const item = items.find((each) => matchesText(String(each.props.label ?? ''), wanted))
+        if (!item) {
+          const labels = items.map((each) => JSON.stringify(each.props.label)).join(', ') || 'nothing'
+          throw new Error(`The menu "${String(menu.props.label)}" has no item ${String(wanted)}; it holds ${labels}.`)
+        }
+        if (item.props.disabled === true) throw new Error(`The item "${String(item.props.label)}" is disabled.`)
+        const callback = callbackOf(item, 'onSelect')
+        if (!callback) throw new Error(`The item "${String(item.props.label)}" has no onSelect, so it is disabled.`)
+        studio.grantGesture()
+        dispatch(callback, [])
+      }),
+    dismiss: (target) =>
+      act(() => {
+        const at = resolve(target)
+        if (at.node.type !== 'Dialog' && at.node.type !== 'Drawer')
+          throw new Error(`dismiss takes a Dialog or a Drawer; this is a ${at.node.type}.`)
+        const state = controlState(at.node, at.path)!
+        if (state.local !== true) throw new Error(`This ${at.node.type} is not open.`)
+        const callback = callbackOf(at.node, 'onClose')
+        state.local = false
+        // With no onClose BuildDog hides it itself, until a render of the panel's changes `open`.
+        if (callback) {
+          state.sent += 1
+          dispatch(callback, [], state.sent)
+        }
+        syncControls()
+      }),
+    confirm: (target) =>
+      act(() => {
+        const at = resolve(target)
+        need(at, ['Dialog'], 'confirm')
+        if (controlState(at.node, at.path)?.local !== true) throw new Error('This Dialog is not open.')
+        const callback = callbackOf(at.node, 'onConfirm')
+        if (!callback || typeof at.node.props.confirmLabel !== 'string')
+          throw new Error('This Dialog draws no confirm button: it needs a confirmLabel and an onConfirm.')
+        // The panel words the dialog's buttons, so BuildDog grants no gesture for a confirm.
+        dispatch(callback, [])
+      }),
+    setDateTime: (target, at) =>
+      act(() => {
+        const located = resolve(target)
+        need(located, ['DateTimeInput'], 'setDateTime')
+        if (at !== null) {
+          if (!Number.isInteger(at)) throw new Error('setDateTime takes a moment in whole milliseconds, or null.')
+          const date = new Date(at)
+          if (Number.isNaN(date.getTime())) throw new Error('setDateTime takes a moment that a Date can hold.')
+          // The day and time fields set a day and a minute, in the zone of the person's machine.
+          if (date.getSeconds() !== 0 || date.getMilliseconds() !== 0)
+            throw new Error("BuildDog's fields set a day and a minute: this moment is not on a whole minute.")
+        }
+        // The moment is brought inside min and max, rounded inward to the whole
+        // minute, since the fields can reach only whole minutes.
+        const { min, max } = located.node.props
+        const low = typeof min === 'number' ? Math.ceil(min / 60_000) * 60_000 : undefined
+        const high = typeof max === 'number' ? Math.floor(max / 60_000) * 60_000 : undefined
+        if (at !== null && low !== undefined && high !== undefined && low > high)
+          throw new Error(
+            "No whole minute lies between this DateTimeInput's min and max, so BuildDog refuses every moment.",
+          )
+        let next = at
+        if (next !== null && low !== undefined && next < low) next = low
+        if (next !== null && high !== undefined && next > high) next = high
+        if (controlState(located.node, located.path)?.local === next) return
+        change(located, next, [next])
       }),
     move: (target, to) =>
       act(() => {
@@ -709,6 +886,31 @@ export async function mountPanel(
         // A move to where the card already is, is no move: BuildDog sends nothing.
         if (toLaneId === fromLaneId && to.index === here) return
         dispatch(callback, [{ cardId, fromLaneId, toLaneId, index: to.index }])
+      }),
+    pick: (target, choice) =>
+      act(() => {
+        const at = resolve(target)
+        need(at, ['AgentPicker'], 'pick')
+        const state = controlState(at.node, at.path)!
+        const callback = callbackOf(at.node, 'onChange')
+        if (!callback)
+          throw new Error('This AgentPicker has no onChange, so BuildDog draws it disabled and it takes no choice.')
+        // The choice is stored as one string, so it is decoded before its runtime is read.
+        const current = typeof state.local === 'string' ? (JSON.parse(state.local) as { cli?: string }).cli : undefined
+        const runtime = chatRuntimes.find((each) => each.id === choice.cli)
+        if (!runtime || (!runtime.available && runtime.id !== current))
+          throw new Error(`BuildDog's picker does not list "${choice.cli}" here.`)
+        if (choice.model !== undefined && !runtime.models.some((model) => model.id === choice.model))
+          throw new Error(`BuildDog's picker lists no model "${choice.model}" for ${runtime.label}.`)
+        const next = {
+          cli: choice.cli,
+          ...(choice.model === undefined ? {} : { model: choice.model }),
+          ...(choice.effort === undefined ? {} : { effort: choice.effort }),
+        }
+        // The window compares a choice by its value, as one string.
+        state.local = JSON.stringify(next)
+        state.sent += 1
+        dispatch(callback, [next], state.sent)
       }),
     type: (target, text, typing = {}) =>
       act(() => {
@@ -822,6 +1024,7 @@ export async function mountPanel(
       const at = resolve(target)
       const state = controlState(at.node, at.path)
       if (!state) throw new Error(`A ${at.node.type} holds no value.`)
+      if (at.node.type === 'AgentPicker') return typeof state.local === 'string' ? JSON.parse(state.local) : null
       return structuredClone(state.local)
     },
     rowsOf(table) {

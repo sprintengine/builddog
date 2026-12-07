@@ -8,8 +8,9 @@
 //     <Drawer.Body>...</Drawer.Body>
 //   </Drawer>
 
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { CloseIconButton } from './Buttons'
+import { CONTAINED_OVERLAY_ATTR, coverPanel, listenForContainedEscape } from './containedOverlay'
 import { FocusTrap } from './FocusTrap'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { ScrollArea } from './ScrollArea'
@@ -21,6 +22,9 @@ import { copy as appCopy } from '../../../../shared/copy'
 type DrawerLifecycle = 'closed' | 'entering' | 'open' | 'closing'
 
 const EXIT_FALLBACK_MS = 320
+
+const DRAWER_TITLE_TYPE =
+  'text-[length:var(--text-size-md)] font-semibold tracking-tight text-[color:var(--text-strong)]'
 
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
@@ -40,12 +44,43 @@ type DrawerProps = {
   closeLabel?: string
   /** Drawer width in pixels. Defaults to 360, the shared panel-aside width. */
   width?: number
+  /**
+   * The title is content (a task's or a message's own words) rather than the
+   * surface's name, so it wraps instead of truncating (the drawer spec's
+   * wrapping title).
+   */
+  titleWraps?: boolean
+  /**
+   * Bounded by the nearest positioned ancestor (an extension's panel) instead
+   * of the window, and the page's scroll is not locked (the drawer spec's
+   * contained variant). It is modal for that panel only: it does not claim
+   * `aria-modal` for the window and is not a `MODAL_SURFACE_SELECTOR` surface.
+   */
+  contained?: boolean
+  /**
+   * Whether the drawer moves focus into itself as it lands open. A window-wide
+   * drawer always does. A contained one is told by its host, which knows
+   * whether the person was working in that panel.
+   */
+  takeFocus?: boolean
   children: React.ReactNode
 }
 
-function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, children }: DrawerProps) {
+function DrawerRoot({
+  open,
+  onClose,
+  title,
+  ariaLabel,
+  closeLabel,
+  width = 360,
+  titleWraps = false,
+  contained = false,
+  takeFocus = true,
+  children,
+}: DrawerProps) {
   const [lifecycle, setLifecycle] = useState<DrawerLifecycle>('closed')
   const panelRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const exitTimerRef = useRef<number | null>(null)
   const enterFrameRef = useRef<number | null>(null)
@@ -95,16 +130,29 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
     }
   }, [lifecycle])
 
+  // A contained drawer makes the panel's content under it inert while it is
+  // open (containedOverlay.ts), so a control that the scrim hides cannot be
+  // reached by the keyboard. It lets go as it starts to close, before it gives
+  // focus back to what opened it.
+  const covers = contained && (lifecycle === 'entering' || lifecycle === 'open')
+  useLayoutEffect(() => {
+    if (!covers || !rootRef.current) return undefined
+    return coverPanel(rootRef.current)
+  }, [covers])
+
   useEffect(() => {
     if (lifecycle !== 'closing') return undefined
     const reduced = prefersReducedMotion()
+    // A contained drawer gives focus back only when it holds focus as it
+    // closes: the person may have moved on to the rest of the window.
+    const holdsFocus = !contained || panelRef.current?.contains(document.activeElement) === true
     const finish = () => {
       setLifecycle('closed')
       setRetained(null)
       exitTimerRef.current = null
       const target = restoreFocusRef.current
       restoreFocusRef.current = null
-      if (target && document.contains(target)) {
+      if (holdsFocus && target && document.contains(target)) {
         target.focus()
       }
     }
@@ -119,11 +167,12 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
         exitTimerRef.current = null
       }
     }
-  }, [lifecycle])
+  }, [lifecycle, contained])
 
-  // Move focus into the panel when it lands open.
+  // Move focus into the panel when it lands open; a contained drawer only when
+  // its host says the person was working in that panel.
   useEffect(() => {
-    if (lifecycle !== 'open') return undefined
+    if (lifecycle !== 'open' || (contained && !takeFocus)) return undefined
     const handle = window.requestAnimationFrame(() => {
       const node = panelRef.current
       if (!node) return
@@ -131,17 +180,20 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
       node.focus()
     })
     return () => window.cancelAnimationFrame(handle)
+    // Read as it lands open, not again while it is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifecycle])
 
-  // Body scroll-lock while the drawer is mounted.
+  // Body scroll-lock while the drawer is mounted. A contained drawer covers
+  // only its panel, so the rest of the window keeps its scroll.
   useEffect(() => {
-    if (lifecycle === 'closed') return undefined
+    if (lifecycle === 'closed' || contained) return undefined
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = previous
     }
-  }, [lifecycle])
+  }, [lifecycle, contained])
 
   // Escape close. Two yields keep "Escape reaches only the topmost surface"
   // true: a transient child (popover, menu)
@@ -162,6 +214,12 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
   // take the key.
   useEffect(() => {
     if (lifecycle === 'closed') return undefined
+    // A contained drawer hears Escape only when it was pressed inside it
+    // (containedOverlay.ts): the window's other surfaces keep the key.
+    if (contained) {
+      const root = rootRef.current
+      return root ? listenForContainedEscape(root, onClose) : undefined
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (event.defaultPrevented) return
@@ -180,12 +238,17 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lifecycle, onClose])
+  }, [lifecycle, onClose, contained])
 
   if (lifecycle === 'closed') return null
 
   return (
-    <div className="fixed inset-0 z-[var(--z-drawer)]">
+    <div
+      ref={rootRef}
+      // A closing drawer is on its way out and no longer the panel's topmost overlay.
+      {...(contained && lifecycle !== 'closing' ? { [CONTAINED_OVERLAY_ATTR]: 'drawer' } : {})}
+      className={`${contained ? 'absolute' : 'fixed'} inset-0 z-[var(--z-drawer)]`}
+    >
       <div
         aria-hidden="true"
         className="overlay-scrim absolute inset-0 transition-opacity duration-200"
@@ -199,7 +262,8 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
         <div
           ref={panelRef}
           role="dialog"
-          aria-modal="true"
+          // Modal for the window only when it covers the window.
+          aria-modal={contained ? undefined : 'true'}
           aria-label={ariaLabel}
           aria-labelledby={titleId}
           tabIndex={-1}
@@ -215,13 +279,16 @@ function DrawerRoot({ open, onClose, title, ariaLabel, closeLabel, width = 360, 
           {/* No rule under the header: a drawer is an overlay, and space
               separates there. The body is a ScrollArea, so the edge is marked
               by its top fade, and only while a row is scrolled beneath. */}
-          <header className="flex shrink-0 items-center justify-between gap-3 px-3 py-2">
-            <TruncatedText
-              as="h2"
-              id={titleId}
-              text={title}
-              className="text-[length:var(--text-size-md)] font-semibold tracking-tight text-[color:var(--text-strong)]"
-            />
+          <header
+            className={`flex shrink-0 ${titleWraps ? 'items-start' : 'items-center'} justify-between gap-3 px-3 py-2`}
+          >
+            {titleWraps ? (
+              <h2 id={titleId} className={`min-w-0 [overflow-wrap:anywhere] ${DRAWER_TITLE_TYPE}`}>
+                {title}
+              </h2>
+            ) : (
+              <TruncatedText as="h2" id={titleId} text={title} className={DRAWER_TITLE_TYPE} />
+            )}
             <CloseIconButton aria-label={closeLabel ?? appCopy.ui.drawer.close(title)} onClick={onClose} />
           </header>
 

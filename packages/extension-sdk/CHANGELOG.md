@@ -160,6 +160,52 @@
   card already is sends nothing, and a card has the role `button` only when
   it has an `onPress`.
 
+### Menus, dialogs, drawers, moments and the agent picker (catalogue 6)
+
+`ui.catalog` is now 6.
+
+- `AgentPicker` is BuildDog's own agent and model picker, the one that the
+  composer opens. A panel gives it `cli`, `model` and an optional `effort`,
+  and hears `onChange({ cli, model?, effort? })`. It lists the chat runtimes
+  that the panel's machine can start a chat on, and needs no permission: the
+  window draws the list, and the panel hears only the choice that the person
+  makes. Stars and recent models stay in BuildDog. A choice of another
+  runtime carries no effort from the old one. A picker with no `onChange` is
+  disabled.
+- `Menu` and `MenuItem` draw BuildDog's menu. A Menu opens from the one
+  `Button` or `IconButton` that it holds, whose own `onPress` is dropped with
+  a warning. A Menu with no button is the context menu of the `BoardCard` or
+  `ListItem` that holds it directly, opened by a right-click, Shift+F10 or the
+  context menu key, and the card stays one control. A `MenuItem` has a
+  `label`, and optionally an `icon`, `tone: 'danger'`, `disabled` and
+  `onSelect`. A press on an item grants a gesture when it has stood still.
+- `Dialog` draws BuildDog's modal over the panel, bounded by it. It has a
+  `title`, body children, and up to two actions (`confirmLabel` with
+  `onConfirm` and `confirmTone`, and `cancelLabel`). It is controlled by
+  `open` and `onClose`, through the edit protocol, so a close that a render
+  has not handled leaves it closed. Confirming does not close it. A panel
+  cannot make a dialog that the person cannot leave: the close button and
+  Escape are always there, and with no `onClose` BuildDog hides the dialog
+  until a render of the panel's changes `open`.
+- `Drawer` draws BuildDog's drawer over the panel, bounded by it. Its title
+  wraps, its children scroll, and `onClose` is required, because Escape, the
+  scrim and the close button always close it. It is controlled like a Dialog.
+- `DateTimeInput` takes a moment with the schedule editor's day and time
+  fields. The value is an instant in milliseconds since 1970 UTC, or null,
+  shown in the zone of the person's machine, and the fields set a day and a
+  minute. The day is sent on Enter or blur, never per keystroke, and a clear
+  button sends null. A moment outside `min` and `max` is brought to the nearer
+  end when it is sent, with the bounds rounded inward to the whole minute.
+- The tree check refuses a Menu with two buttons, a Menu with no button
+  anywhere but directly in a card or a row, a card with two context menus,
+  and a Dialog or Drawer inside a pressable row or a card.
+- The testing kit gains `pick(picker, choice)` and a `chatRuntimes` option,
+  `choose(menu, item)`, `dismiss(overlay)`, `confirm(dialog)` and
+  `setDateTime(input, at)`. Each refuses what BuildDog's window would refuse.
+  A closed menu's items and a closed overlay's body are not drawn, so `find`
+  does not reach them.
+- The components sample has a fifth panel, a planner, that uses all of them.
+
 ### The extension catalogue
 
 - `@sprintengine/extension-sdk/catalogue`: catalogue format 1 (`Catalogue`,

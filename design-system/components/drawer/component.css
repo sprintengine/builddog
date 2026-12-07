@@ -101,6 +101,26 @@
   line-height: var(--sem-font-line-tight);
 }
 
+/* The wrapping title (2026-12-07): for a drawer whose title is content, such
+ * as a task's or a message's own words, which a person needs to read whole.
+ * It wraps instead of truncating, and the close button stays at the top. */
+.ds-drawer-header--wrap {
+  align-items: flex-start;
+}
+
+.ds-drawer-title--wrap {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The contained variant (2026-12-07): a drawer bounded by the panel it sits
+ * in, such as an extension's panel, rather than by the window. The root covers
+ * that panel alone, and the page's scroll is not locked. */
+.ds-drawer-root--contained {
+  position: absolute;
+}
+
 /* The scroll container — overflow lives here, never on the panel, so the
  * title and close affordance stay reachable at any scroll depth. */
 .ds-drawer-body {

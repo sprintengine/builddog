@@ -105,6 +105,18 @@ pixel count.
   `status.danger` with `text.on-accent` ink (the swap `button/component.md`
   already prescribes). The scrim, shell, and title do not turn red: the tone
   lives on the one control that does the damage.
+- **Contained** (`.ds-modal-scrim--contained` and `.ds-modal--contained`,
+  2026-12-07) — a modal bounded by the panel it sits in rather than by the
+  window, for a dialog that an extension's panel opens. The scrim covers that
+  panel alone, so the rest of the window stays live, and the shell takes at
+  most the panel's width and height and scrolls inside it. It is modal for
+  that panel only, because the panel, not the person, decides when it opens:
+  it pauses nothing app-wide, carries no `aria-modal`, and takes focus only
+  when the person was working in that panel. Its focus trap holds only while
+  focus is inside it, so the person can always click or move to the rest of
+  the window. While it is open the panel's content under it is inert, so the
+  keyboard cannot reach a control that the scrim hides. It gives focus back to
+  what opened it only when it holds focus as it closes.
 - **Pending** — while the confirmed action runs: both buttons disabled, the
   confirm label swapped for its pending form ("Deleting…"), and every close
   path (Escape, scrim, close button) suppressed, because half-done destruction

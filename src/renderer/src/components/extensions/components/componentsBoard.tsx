@@ -46,6 +46,7 @@ import { StackedProgress } from '../../ui/StackedProgress'
 import { TaskCard, TaskCardFooterText } from '../../ui/TaskCard'
 import { Tooltip } from '../../ui/Tooltip'
 import { ComponentIcon } from './componentIcons'
+import { CONTEXT_MENU_SHORTCUT, useContextMenu, withoutContextMenu } from './componentsMenu'
 import {
   callbackOf,
   ColumnContext,
@@ -433,49 +434,62 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
   const id = cardId(node)
   const callback = callbackOf(node.props.onPress)
   const draggable = node.props.draggable === true && board.movable && !view.inert
-  const footer = node.children.length ? (
+  // The card's context menu is reached through the card, never a mark inside it.
+  const context = useContextMenu(node)
+  const shown = withoutContextMenu(node)
+  const footer = shown.length ? (
     <QuietTextContext.Provider value={true}>
-      <FootContext.Provider value={true}>{footerOf(node, path, view.renderChildren)}</FootContext.Provider>
+      <FootContext.Provider value={true}>
+        {footerOf({ ...node, children: shown }, path, view.renderChildren)}
+      </FootContext.Provider>
     </QuietTextContext.Provider>
   ) : undefined
   return (
-    <TaskCard
-      variant="card"
-      leading={null}
-      title={String(node.props.title ?? '')}
-      ariaLabel={String(node.props.title ?? '')}
-      {...(typeof node.props.description === 'string' && node.props.description
-        ? { supporting: node.props.description }
-        : {})}
-      {...(footer ? { footer } : {})}
-      selected={node.props.selected === true}
-      {...(callback
-        ? {
-            onSelect: () => {
-              if (view.inert) return
-              // A card moves, so its press grants no gesture, and takes back one still open.
-              view.grantGesture(false)
-              view.send(callback, [])
-            },
-          }
-        : {})}
-      focusable={draggable}
-      {...(draggable
-        ? {
-            draggable: true,
-            describedBy: board.hintId,
-            onKeyDown: (event: KeyboardEvent<HTMLLIElement>) => board.keyMove(id, event),
-            onDragStart: (event) => {
-              event.dataTransfer.effectAllowed = 'move'
-              event.dataTransfer.setData('application/x-builddog-board-card', id)
-              board.startDrag(id, lane)
-            },
-            onDragEnd: () => board.endDrag(),
-          }
-        : {})}
-      flipKey={id}
-      data={{ 'data-board-card': id }}
-    />
+    <>
+      <TaskCard
+        variant="card"
+        leading={null}
+        title={String(node.props.title ?? '')}
+        ariaLabel={String(node.props.title ?? '')}
+        {...(typeof node.props.description === 'string' && node.props.description
+          ? { supporting: node.props.description }
+          : {})}
+        {...(footer ? { footer } : {})}
+        selected={node.props.selected === true}
+        {...(callback
+          ? {
+              onSelect: () => {
+                if (view.inert) return
+                // A card moves, so its press grants no gesture, and takes back one still open.
+                view.grantGesture(false)
+                view.send(callback, [])
+              },
+            }
+          : {})}
+        focusable={draggable || context.menu !== null}
+        {...(context.menu ? { keyShortcuts: CONTEXT_MENU_SHORTCUT } : {})}
+        {...(context.menu ? { onContextMenu: context.onContextMenu, onKeyDown: context.onKeyDown } : {})}
+        {...(draggable
+          ? {
+              draggable: true,
+              describedBy: board.hintId,
+              onKeyDown: (event: KeyboardEvent<HTMLLIElement>) => {
+                context.onKeyDown?.(event)
+                if (!event.defaultPrevented) board.keyMove(id, event)
+              },
+              onDragStart: (event) => {
+                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.setData('application/x-builddog-board-card', id)
+                board.startDrag(id, lane)
+              },
+              onDragEnd: () => board.endDrag(),
+            }
+          : {})}
+        flipKey={id}
+        data={{ 'data-board-card': id, ...(context.menu ? { 'data-context-menu': '' } : {}) }}
+      />
+      {context.surface}
+    </>
   )
 }
 
