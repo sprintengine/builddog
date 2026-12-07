@@ -504,6 +504,12 @@ How the reader keeps it (`reader.ts`):
   dropped too.
 - There is no timer. An edit lives until the worker answers it, the surface is
   deleted, or a fresh snapshot arrives.
+- The reader calls `send` once the action is over, with its own state for the
+  action reset, so a host that answers at once from inside `send` (a worker in
+  the same process) finds the reader between actions. When `send` throws, the
+  change drawn ahead is let go, so that it does not wait for an answer that
+  will not come, and the warning is shown. Its number is used up, since the
+  worker may have seen it, so the worker may see a gap in the numbers.
 - A message whose revision is older than the surface's is refused with a
   sentence, and the surface stays as it was. Over one ordered connection that
   cannot happen; a client that sees it should subscribe again.

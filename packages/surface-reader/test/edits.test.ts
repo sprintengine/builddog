@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { ComponentNode } from '../../extension-sdk/src/components/tree.js'
-import type { SurfaceActionMessage, SurfaceReader } from '../src/index.js'
+import { createSurfaceReader, type SurfaceActionMessage, type SurfaceReader } from '../src/index.js'
+import type { SurfaceUp } from '../../extension-sdk/src/surfaces/envelope.js'
 import { createFakeWorker, type FakeModel } from './fakeWorker.js'
 
 /** The props that name a lane and a card in the surface form. */
@@ -648,4 +649,72 @@ test('an envelope whose messages are refused still answers the action, so a refu
   assert.deepEqual(reader.pendingEdits, [])
   assert.deepEqual(drawn(reader).todo!.cards, ['a', 'b'])
   assert.equal(reader.revision, 1, 'the revision of messages that were not applied is not taken')
+})
+
+/** A reader holding the board, whose `send` is the test's. */
+function boardReader(send: (up: SurfaceUp, reader: SurfaceReader) => void): SurfaceReader {
+  const reader: SurfaceReader = createSurfaceReader({ send: (up) => send(up, reader) })
+  const created = reader.receive({
+    surface: 'sprint',
+    revision: 1,
+    appliedEdit: 0,
+    messages: [
+      {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'sprint',
+          catalogId: 'builddog/catalog/7',
+          components: BOARD,
+          dataModel: { lanes: lanes() },
+        },
+      },
+    ],
+  })
+  assert.ok(created.ok)
+  return reader
+}
+
+test('a move whose send fails is let go and drawn where the data says, and its number is used up', () => {
+  const numbers: number[] = []
+  let failing = true
+  const reader = boardReader((up) => {
+    numbers.push(up.edit)
+    if (failing) throw new Error('the connection is closed')
+  })
+  move(reader, 'a', 'doing', 0)
+  assert.deepEqual(reader.pendingEdits, [])
+  const view = reader.view()
+  assert.ok(view.ok && view.warnings.some((each) => each.includes('could not be sent: the connection is closed')))
+  failing = false
+  reader.receive({ surface: 'sprint', revision: 1, appliedEdit: 0 })
+  assert.deepEqual(drawn(reader).todo!.cards, ['a', 'b'])
+  move(reader, 'a', 'doing', 0)
+  assert.deepEqual(numbers, [1, 2])
+  assert.deepEqual(reader.pendingEdits, [2])
+})
+
+test('a host that answers at once, from inside send, finds the reader between actions', () => {
+  const reader = boardReader((up, held) => {
+    // An in-process worker applies the move and answers before send returns.
+    const move = (up.message as SurfaceActionMessage).action.context.$event as { cardId: string }
+    const result = held.receive({
+      surface: 'sprint',
+      revision: 2,
+      appliedEdit: up.edit,
+      messages: [
+        update(
+          '/lanes/0/cards',
+          lanes()[0]!.cards.filter((card) => card.id !== move.cardId),
+        ),
+        update('/lanes/1/cards', [lanes()[0]!.cards[0], ...lanes()[1]!.cards]),
+      ],
+    })
+    assert.ok(result.ok)
+  })
+  // The window draws on every change, so the answer is drawn while the reader is still in dispatch.
+  const stop = reader.subscribe(() => void reader.view())
+  move(reader, 'a', 'doing', 0)
+  stop()
+  assert.deepEqual(reader.pendingEdits, [])
+  assert.deepEqual(drawn(reader).doing!.cards, ['a', 'c'])
 })

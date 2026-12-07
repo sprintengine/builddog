@@ -1094,23 +1094,27 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     if (noted.size > MAX_NOTED) noted.delete(noted.values().next().value as string)
   }
 
-  /** Runs a callback's action. An event goes to the worker numbered `edit`; true when it went. */
-  function runAction(handler: Handler, args: readonly unknown[], edit: number): boolean {
+  /**
+   * Runs a callback's action: a function call runs here, and an event answers
+   * the action message for the worker, which the caller sends once the action
+   * is over. Null when nothing is to be sent.
+   */
+  function runAction(handler: Handler, args: readonly unknown[]): SurfaceActionMessage | null {
     const action = handler.action
-    if (!surface || !isPlainObject(action)) return false
+    if (!surface || !isPlainObject(action)) return null
     const ctx = new DataContext(surface, handler.scope.path, handler.scope.index)
     // Activation is the window's to give, never the reader's: without it, a function that needs a press is refused.
     const userActivation = activated
     if (isPlainObject(action.functionCall)) {
       ctx.resolveAction(action, { userActivation })
-      return false
+      return null
     }
-    if (!isPlainObject(action.event)) return false
+    if (!isPlainObject(action.event)) return null
     const resolved = ctx.resolveAction(action, { userActivation }) as unknown
     // An event that is invalid, or whose context failed, resolves to nothing; the A2UI reader has said why.
     if (!isPlainObject(resolved) || !isPlainObject(resolved.event) || typeof resolved.event.name !== 'string') {
       note(`The action of ${handler.type} ${handler.componentId} could not be resolved, so nothing was sent.`)
-      return false
+      return null
     }
     const event = resolved.event as { name: string; context?: Record<string, unknown>; userMessage?: unknown }
     const context = { ...event.context }
@@ -1127,8 +1131,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         ...(typeof event.userMessage === 'string' ? { userMessage: event.userMessage } : {}),
       },
     }
-    options.send({ surface: surface.id, revision, edit, message })
-    return true
+    return message
+  }
+
+  /** Lets a pending edit go, and draws without it. */
+  function dropEdit(number: number): void {
+    const before = pending.length
+    pending = pending.filter((edit) => edit.number !== number)
+    if (pending.length !== before) redraw([])
   }
 
   return {
@@ -1201,8 +1211,9 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         }
       let written: readonly string[] = []
       let failure: string | null = null
+      // What went wrong with presses is shown until the next envelope.
+      noted.clear()
       if (list.length > 0) {
-        noted.clear()
         let result: Transaction
         try {
           result = applyTransaction(list)
@@ -1266,6 +1277,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       actingScope = handler.scope
       activated = extra?.gesture === true && isGesturePress(handler)
       budget = { left: SURFACE_DRAW_BUDGET }
+      let up: SurfaceUp | null = null
+      let drawnAhead: number | null = null
       try {
         // Every action goes to the worker with the next number, which the worker answers, applied or refused.
         // A board's move is also drawn at once, as a pending edit under that number, unless it cannot be: a static
@@ -1281,11 +1294,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         // The new move is made over what is drawn, where the moves before it already are.
         const edit = move && { number, run: move }
         const ahead = edit !== null && pending.length < MAX_PENDING_EDITS && drawEdit(edit)
-        if (ahead) pending.push(edit)
-        if (runAction(handler, reported, number)) lastEdit = number
-        else if (ahead) {
-          pending = pending.filter((each) => each.number !== number)
-          redraw([])
+        if (ahead) {
+          pending.push(edit)
+          drawnAhead = number
+        }
+        const message = runAction(handler, reported)
+        if (message && surface) {
+          up = { surface: surface.id, revision, edit: number, message }
+          lastEdit = number
         }
         // A Dialog's confirm goes to the worker and closes the dialog here at once.
         if (handler.closes && surface)
@@ -1302,8 +1318,21 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         actingScope = null
         activated = false
         budget = null
-        changed()
       }
+      // A change drawn ahead for an action that is not going is let go.
+      if (drawnAhead !== null && !up) dropEdit(drawnAhead)
+      // The action goes only now, once the reader is out of it: a host that answers at once, from inside `send`,
+      // finds the reader as it is between actions.
+      if (up)
+        try {
+          options.send(up)
+        } catch (error) {
+          // The number is used up, since the worker may have seen it; the change drawn ahead is let go, so that it
+          // does not wait for an answer that will not come.
+          note(`The action of ${handler.type} ${handler.componentId} could not be sent: ${faultText(error)}`)
+          dropEdit(up.edit)
+        }
+      changed()
     },
     read(path = '/') {
       try {
