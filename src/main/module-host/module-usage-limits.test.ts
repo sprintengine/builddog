@@ -109,3 +109,20 @@ test('a listener that throws does not stop the others', async () => {
   }
   assert.deepEqual(heard, [1])
 })
+
+test('a reading published again with nothing changed but its age tells no listener', async () => {
+  const { store, registry, at } = setup()
+  store.noteWindows('claude', [{ id: 'five_hour', usedPercent: 10, resetsAt: NOW + HOUR }])
+  const heard: UsageLimits[] = []
+  let published = 0
+  store.onChanged(() => void (published += 1))
+  registry.onChanged('board', (limits) => heard.push(limits))
+  // The same reading much later: the store publishes it again for its age.
+  at(NOW + 2 * HOUR)
+  store.noteWindows('claude', [{ id: 'five_hour', usedPercent: 10, resetsAt: NOW + HOUR }])
+  assert.equal(published, 1, 'the store did publish it again')
+  assert.equal(heard.length, 0, 'only the age moved')
+  store.noteWindows('claude', [{ id: 'five_hour', usedPercent: 30, resetsAt: NOW + HOUR }])
+  assert.equal(heard.length, 1, 'a reading that moved is told')
+  assert.equal(heard[0]!.snapshots[0]!.windows[0]!.usedPercent, 30)
+})

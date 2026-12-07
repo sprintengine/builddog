@@ -78,19 +78,39 @@ export type ModuleUsageLimitsDeps = {
   now?: () => number
 }
 
+/**
+ * What the limits say, without the age of each reading. The store publishes a
+ * reading again now and then with nothing changed but its age, and a module
+ * is told only when something it would act on moved.
+ */
+function limitsSignature(limits: UsageLimits): string {
+  return JSON.stringify(
+    limits.snapshots.map(({ observedAt: _snapshotAge, windows, ...snapshot }) => ({
+      ...snapshot,
+      windows: windows.map(({ observedAt: _windowAge, ...window }) => window),
+    })),
+  )
+}
+
 export function createModuleUsageLimitsRegistry(deps: ModuleUsageLimitsDeps): ModuleUsageLimitsRegistry {
   const now = deps.now ?? Date.now
   const read = (): UsageLimits => moduleUsageLimitsOf(deps.store, now())
   return {
     get: async () => read(),
-    onChanged: (moduleId, listener) =>
-      deps.store.onChanged(() => {
+    onChanged: (moduleId, listener) => {
+      let told = limitsSignature(read())
+      return deps.store.onChanged(() => {
+        const limits = read()
+        const signature = limitsSignature(limits)
+        if (signature === told) return
+        told = signature
         try {
-          listener(read())
+          listener(limits)
         } catch (error) {
           // A module's listener throwing is its own problem, never the store's.
           console.error(`[usage-limits] onChanged listener from module "${moduleId}" threw:`, error)
         }
-      }),
+      })
+    },
   }
 }

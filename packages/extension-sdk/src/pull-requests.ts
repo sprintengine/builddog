@@ -44,7 +44,11 @@ export type ModulePullRequestErrorCode =
   | 'invalid_input'
   /** A pull request on another forge: BuildDog reads GitHub's only. */
   | 'not_github'
-  /** BuildDog could not read it from GitHub on this machine (`gh` missing or not signed in, or offline) and has never read it. */
+  /**
+   * BuildDog could not read it from GitHub on this machine and has never read
+   * it: it may not exist, the person's sign-in may not reach it, `gh` may be
+   * missing or signed out, or GitHub may be out of reach.
+   */
   | 'unavailable'
 
 export type ModulePullRequestResult =

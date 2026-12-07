@@ -5273,7 +5273,8 @@ export const en = {
     pullRequests: {
       notAPullRequest: 'That is not a pull request URL this app can read.',
       notGitHub: 'BuildDog reads pull requests on GitHub only, so it cannot read one on another forge.',
-      unreadable: 'BuildDog could not read that pull request from GitHub here: gh may be missing or not signed in.',
+      unreadable:
+        'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.',
       urlRequired: 'Name the pull request by its web URL.',
       listenerRequired: 'A watch needs a listener.',
     },

@@ -2494,7 +2494,7 @@ function pullRequestsRegistry(context: FakeServiceContext): { registry: object; 
           ok: false,
           code: 'unavailable',
           message: found
-            ? 'BuildDog could not read that pull request from GitHub here: gh may be missing or not signed in.'
+            ? 'BuildDog could not read that pull request from GitHub on this machine. It may not exist, your GitHub sign-in may not reach it, gh may be missing or signed out, or GitHub may be out of reach.'
             : `The fake host has no pull request ${target.url}: put one there with services.pullRequests.set.`,
         }
       return { ok: true, pullRequest: structuredClone(found) }
