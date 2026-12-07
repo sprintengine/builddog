@@ -492,6 +492,16 @@ Tests: `packages/extension-sdk/test/surface-catalog.test.ts`,
 `packages/surface-reader/test/local-behaviour.test.ts`, `packages/surface-reader/test/basic-catalog.test.ts` (the
 specification's examples in `packages/surface-reader/test/fixtures/basic-1.0/`),
 `src/renderer/src/components/extensions/components/surfaceReaderView.test.tsx`.
+The wire from the worker to every client: the `surfaces.*` protocol and its limits in
+`packages/studio-protocol/src/surfaces.ts`; the worker's side in `src/server/extensions/workers/worker-entry.ts`,
+`worker-protocol.ts` and `worker-manager.ts`; the viewers of every panel on a server in
+`src/server/extensions/surfaces/surface-hub.ts`; who acts, built from the connection's grant, in
+`src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
+`src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
+`SurfacePanelPane.tsx`). Tests: `packages/studio-protocol/test/surfaces.test.ts`,
+`src/server/extensions/surfaces/surface-hub.test.ts`,
+`src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`, and the end-to-end test in
+`src/server/studio-server.extensions.test.ts`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in

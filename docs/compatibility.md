@@ -617,7 +617,10 @@ extensions that run on Windows (`src/server/wsl/wsl-tool-relay.ts`). A
 distribution's agents get the tools of the extensions installed in that
 distribution, from its own server. A desktop window paired with the desktop draws that
 desktop's extensions. A browser tab is not granted `extensions:operate`, so a
-web tab draws no extension surfaces. A browser tab, an owner's included, may
+web tab draws no extension frames. It draws an extension's surface panels
+(`ui: "surface"`) through the surface reader, as a window does, and the panel
+refuses its actions with a sentence, as it refuses those of an app that may
+only read the extensions. A browser tab, an owner's included, may
 list the extensions on its server, and is refused every method that changes
 which run there: install, approve, switch, update, uninstall and the
 development folders (`src/server/rpc/studio-browser-reach.ts`).

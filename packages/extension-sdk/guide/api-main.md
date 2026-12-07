@@ -318,8 +318,15 @@ export function activate(studio: MainHost) {
 The seam that BuildDog drives is `panel.server` (`SurfacePanelServer`):
 `subscribe(viewer)`, `reopen(viewerId, args)`, `receive(viewerId, up,
 invoker)` and `unsubscribe(viewerId)`, with messages that go down to one viewer as
-`SurfaceDown` and come up as `SurfaceUp`. A worker never calls it; the testing
-kit's `openSurface` does, as BuildDog will.
+`SurfaceDown` and come up as `SurfaceUp`. A worker never calls it; BuildDog
+does, and so does the testing kit's `openSurface`.
+
+BuildDog shows a surface panel to every client of the machine that runs your
+worker which may read its extensions: the person's windows, a browser tab and
+a paired app. An action of a client that may not operate extensions, such as
+a browser tab or an app paired only to read them, is refused with a sentence
+that names it before your handler runs. When your worker stops, each viewer
+is told in a sentence, and when it starts again, each gets a fresh snapshot.
 
 ## Opening your panel
 
