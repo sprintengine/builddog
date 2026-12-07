@@ -137,7 +137,7 @@ test('the machine is named in the body, which the extension cannot shape, and no
   expect(text).not.toContain('Approve Deck on')
   expect(text).toContain('runs on build-box with full access')
   // The window's own server is this computer, which the app never names.
-  expect(shown(view('worker', []), '')).toContain('Its code runs on this machine with full access')
+  expect(shown(view('worker', []), '')).toContain('Its code runs on this computer with full access')
 })
 
 test('a command that takes over one of Studio’s actions is named beside the action it replaces', () => {

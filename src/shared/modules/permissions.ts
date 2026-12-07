@@ -114,7 +114,7 @@ export function extensionApprovalCopy(
 ): string {
   // The machine that the extension is installed on is named: a window may be
   // on another computer than the server that runs its code.
-  const where = machine.trim() || 'this machine'
+  const where = machine.trim() || 'this computer'
   // Whatever its tier, what it hands agents is said too: a local MCP server
   // runs with the agent's own access, which is the person's.
   const reach = [
