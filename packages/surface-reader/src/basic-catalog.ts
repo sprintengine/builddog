@@ -8,7 +8,8 @@
 //
 // The mapping is the table below; `translate` applies it, with the few cases
 // that need more than a rename. What cannot be drawn with our catalogue is
-// drawn as a muted line of text that says so (UNMAPPED), and
+// drawn as a muted line of text that says so, in the words that the host
+// supplies (`BasicCatalogCopy`, from the app's copy), and
 // docs/design/extension-surfaces.md lists each gap.
 
 import { COMPONENT_CATALOG_ID } from '../../extension-sdk/src/components/surface-catalog.js'
@@ -64,14 +65,30 @@ export const BASIC_COMPONENT_RULES: Readonly<Record<string, Rule>> = {
   Slider: { to: 'Slider', props: { label: 'label', min: 'min', max: 'max', value: 'value' } },
 }
 
-/** Basic components that our catalogue cannot draw, and the sentence drawn in their place. */
-export const UNMAPPED: Readonly<Record<string, string>> = {
-  Image: 'An image from an address is not shown here.',
-  Video: 'A video is not shown here.',
-  AudioPlayer: 'An audio player is not shown here.',
-  Modal: 'A dialog that opens from a button is not shown here yet.',
-  DateTimeInput: 'A date and time field written as text is not shown here.',
-  ChoicePicker: 'A choice of several options at once is not shown here.',
+/**
+ * The sentences drawn in place of what our catalogue cannot draw. The host
+ * supplies them from the app's copy, so that the words live with the rest of
+ * the app's words.
+ */
+export type BasicCatalogCopy = {
+  image: string
+  video: string
+  audioPlayer: string
+  modal: string
+  dateTimeInput: string
+  severalChoices: string
+  /** A basic component that the catalogue does not have at all. */
+  unknown(type: string): string
+}
+
+/** Basic components that our catalogue cannot draw, and which of the host's sentences is drawn in their place. */
+const UNMAPPED: Readonly<Record<string, Exclude<keyof BasicCatalogCopy, 'unknown'>>> = {
+  Image: 'image',
+  Video: 'video',
+  AudioPlayer: 'audioPlayer',
+  Modal: 'modal',
+  DateTimeInput: 'dateTimeInput',
+  ChoicePicker: 'severalChoices',
 }
 
 /** Basic icon names that have one of ours; any other name is kept, and draws our neutral mark. */
@@ -133,10 +150,14 @@ function unmapped(component: Component, sentence: string): Component {
  * and its own text or icon in ours. Tabs make a Tab of ours for each tab, so a
  * component may become several.
  */
-export function translateBasicComponent(component: Component, known: ReadonlyMap<string, Component>): Component[] {
+export function translateBasicComponent(
+  component: Component,
+  known: ReadonlyMap<string, Component>,
+  copy: BasicCatalogCopy,
+): Component[] {
   const type = component.component
   if (Object.hasOwn(UNMAPPED, type) && !(type === 'ChoicePicker' && component.variant !== 'multipleSelection'))
-    return [unmapped(component, UNMAPPED[type]!)]
+    return [unmapped(component, copy[UNMAPPED[type]!])]
   const base: Component = { id: component.id, component: type }
   if (isPlainObject(component['@accessibility'])) base['@accessibility'] = component['@accessibility']
 
@@ -172,7 +193,7 @@ export function translateBasicComponent(component: Component, known: ReadonlyMap
   }
 
   const rule = BASIC_COMPONENT_RULES[type]
-  if (!rule) return [unmapped(component, `A ${type.slice(0, 64)} is not shown here.`)]
+  if (!rule) return [unmapped(component, copy.unknown(type.slice(0, 64)))]
   const out: Component = { ...base, component: rule.to }
   for (const [from, to] of Object.entries(rule.props ?? {}))
     if (component[from] !== undefined) out[to] = component[from]
@@ -230,7 +251,7 @@ export function translateBasicComponent(component: Component, known: ReadonlyMap
  * catalogue: each message becomes the same message for ours. Messages for
  * any other catalogue pass through unchanged, and the reader judges them.
  */
-export function createBasicCatalogTranslator(): (message: unknown) => unknown {
+export function createBasicCatalogTranslator(copy: BasicCatalogCopy): (message: unknown) => unknown {
   const surfaces = new Map<string, Map<string, Component>>()
   const components = (surfaceId: string, list: unknown): Component[] | null => {
     const known = surfaces.get(surfaceId)
@@ -240,7 +261,7 @@ export function createBasicCatalogTranslator(): (message: unknown) => unknown {
         isPlainObject(each) && typeof each.id === 'string' && typeof each.component === 'string',
     )
     for (const each of incoming) known.set(each.id, each)
-    return incoming.flatMap((each) => translateBasicComponent(each, known))
+    return incoming.flatMap((each) => translateBasicComponent(each, known, copy))
   }
   return (message) => {
     if (!isPlainObject(message)) return message

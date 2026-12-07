@@ -9,14 +9,17 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 import type { ComponentChild, ComponentNode } from '../../extension-sdk/src/components/tree.js'
+import { copy as appCopy } from '../../../src/shared/copy/index.js'
 import {
   BASIC_CATALOG_ID,
-  UNMAPPED,
   createBasicCatalogTranslator,
   createSurfaceReader,
   translateBasicComponent,
   type SurfaceReader,
 } from '../src/index.js'
+
+// The host supplies the sentences drawn in place of what cannot be drawn, from the app's copy.
+const copy = appCopy.extensions.basicCatalog
 
 const FIXTURES = join(process.cwd(), 'packages/surface-reader/test/fixtures/basic-1.0')
 type Example = { name: string; messages: Record<string, unknown>[] }
@@ -33,7 +36,7 @@ function surfaceOf(message: Record<string, unknown>): string {
 
 /** Each surface of an example in a reader of its own, as each panel has one. */
 function readExample(example: Example): Map<string, SurfaceReader> {
-  const translate = createBasicCatalogTranslator()
+  const translate = createBasicCatalogTranslator(copy)
   const readers = new Map<string, SurfaceReader>()
   for (const message of example.messages) {
     const id = surfaceOf(message)
@@ -112,9 +115,17 @@ test("the login form's checks disable its button until the email and the passwor
 
 test('a basic component that ours cannot draw says so in a muted line of text', () => {
   const known = new Map()
-  for (const [type, sentence] of Object.entries(UNMAPPED)) {
+  for (const [type, sentence] of [
+    ['Image', copy.image],
+    ['Video', copy.video],
+    ['AudioPlayer', copy.audioPlayer],
+    ['Modal', copy.modal],
+    ['DateTimeInput', copy.dateTimeInput],
+    ['ChoicePicker', copy.severalChoices],
+    ['Carousel', 'A Carousel is not shown here.'],
+  ] as const) {
     const component = { id: 'x', component: type, ...(type === 'ChoicePicker' ? { variant: 'multipleSelection' } : {}) }
-    assert.deepEqual(translateBasicComponent(component, known), [
+    assert.deepEqual(translateBasicComponent(component, known, copy), [
       { id: 'x', component: 'Text', muted: true, text: sentence },
     ])
   }
@@ -123,18 +134,23 @@ test('a basic component that ours cannot draw says so in a muted line of text', 
     translateBasicComponent(
       { id: 'c', component: 'ChoicePicker', options: [{ label: 'A', value: 'a' }], value: { '@path': '/c' } },
       known,
+      copy,
     )[0]!.component,
     'RadioGroup',
   )
   known.set('i', { id: 'i', component: 'Icon', name: 'moreVert' })
   assert.deepEqual(
-    translateBasicComponent({ id: 'b', component: 'Button', child: 'i', action: { event: { name: 'more' } } }, known),
+    translateBasicComponent(
+      { id: 'b', component: 'Button', child: 'i', action: { event: { name: 'more' } } },
+      known,
+      copy,
+    ),
     [{ id: 'b', component: 'IconButton', icon: 'more', label: 'moreVert', onPress: { event: { name: 'more' } } }],
   )
 })
 
 test('messages for our own catalogue pass the translator unchanged', () => {
-  const translate = createBasicCatalogTranslator()
+  const translate = createBasicCatalogTranslator(copy)
   const ours = {
     version: '1.0',
     createSurface: { surfaceId: 's', catalogId: 'builddog/catalog/7', components: [{ id: 'root', component: 'Text' }] },

@@ -12,7 +12,7 @@ export {
   BASIC_CATALOG_ID,
   BASIC_COMPONENT_RULES,
   BASIC_ICONS,
-  UNMAPPED,
   createBasicCatalogTranslator,
   translateBasicComponent,
 } from './basic-catalog.js'
+export type { BasicCatalogCopy } from './basic-catalog.js'
