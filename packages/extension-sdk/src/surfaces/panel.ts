@@ -269,6 +269,13 @@ type Viewer = {
    * most 5,000.
    */
   componentIds: Set<string>
+  /**
+   * The keys of `/view` that this viewer's reader holds from the worker. A
+   * whole write of `/view` is taken key by key, so a key that the new view
+   * lacks is removed on its own first. The keys that the viewer set itself
+   * and the worker never held are not in it, and they stay.
+   */
+  heldKeys: Set<string>
   /** Grows with each snapshot, which starts the viewer's numbers again: an answer from before it is not sent. */
   epoch: number
   /** The viewer's actions, one after another. */
@@ -499,7 +506,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       // Too many view writes go as one write of the view that the worker holds for this viewer.
       if (messages.length + viewWrites.length > SURFACE_PANEL_LIMITS.maxMessages)
         viewWrites = [{ path: '/view', value: viewer.view }]
-      messages.push(...viewWrites.map((patch) => update(room, patch)))
+      messages.push(...viewWrites.flatMap((patch) => viewPatches(viewer, patch)).map((patch) => update(room, patch)))
       if (messages.length > 0 || answered !== viewer.sentAnswer) {
         viewer.sentAnswer = answered
         out.push(down(room, viewer, messages))
@@ -520,6 +527,24 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     close()
     viewer.outbox = []
     deliver(viewer, out)
+  }
+
+  /**
+   * A view write as it goes to the reader. Before a whole write of `/view`,
+   * each key that the worker held for this viewer and the new view lacks is
+   * removed on its own, since the reader takes a whole write key by key.
+   */
+  function viewPatches(viewer: Viewer, patch: SurfacePatch): SurfacePatch[] {
+    const keys = parsePointer(patch.path)!.slice(1)
+    if (keys.length > 0) {
+      if (keys.length === 1 && patch.value === null) viewer.heldKeys.delete(keys[0]!)
+      else viewer.heldKeys.add(keys[0]!)
+      return [patch]
+    }
+    const next = patch.value as JsonObject
+    const removed = [...viewer.heldKeys].filter((key) => !Object.hasOwn(next, key))
+    viewer.heldKeys = new Set(Object.keys(next))
+    return [...removed.map((key) => ({ path: pointerOf(['view', key]), value: null })), patch]
   }
 
   /** Sends envelopes to one viewer, in order. One that throws ends that viewer: it is unsubscribed, and the rest are not sent. */
@@ -562,6 +587,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     viewer.sentAnswer = 0
     viewer.outbox = []
     viewer.componentIds = new Set(components.map((each) => each.id))
+    viewer.heldKeys = new Set(Object.keys(viewer.view))
     return [
       down(room, viewer, [
         {
@@ -715,6 +741,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         sentAnswer: 0,
         outbox: [],
         componentIds: new Set(),
+        heldKeys: new Set(),
         epoch: 0,
         queue: Promise.resolve(),
         gone: false,

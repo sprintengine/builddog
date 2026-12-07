@@ -433,6 +433,11 @@ the handler, with `panel.view(viewerId)`, or with `panel.views(workspaceId)`
 for every viewer of a workspace. A view is at most 32 KiB, and a write that
 would take any viewer past it writes none. `openPanel` with new `args` for a
 viewer that already shows the panel sends its whole `/view` again (`reopen`).
+Since the reader takes a whole `/view` key by key, a whole write (a reopen,
+`write('/view', value)`, or the fallback past 256 messages) first removes, one
+message each, the keys that the worker held for that viewer and that the new
+view lacks. So the viewer and the worker agree on the worker's keys, and the
+viewer's own keys, which the worker never held, stay.
 
 Since a write wins at its path, and a viewer that subscribes again takes the
 keys that the worker holds for it, the template and the proof keep the draft
@@ -571,8 +576,9 @@ an action that was applied always arrives with its answer or before it. When
 a flush would hold more than 256 messages, the shared model goes as one
 update of the whole model, which the reader takes key by key and which leaves
 each viewer's `/view` alone, and a viewer's view writes go as one write of
-the `/view` that the worker holds for it. A snapshot is one envelope too: the
-`createSurface` and then the layout.
+the `/view` that the worker holds for it. A snapshot is two envelopes, since
+an envelope holds at most one `createSurface` or `updateComponents`: the
+`createSurface` with the data, and then the layout.
 
 **The revision counts the shared model's changes.** It grows by one with each
 flush that changes the shared model, whatever the number of messages, and

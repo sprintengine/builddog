@@ -475,6 +475,40 @@ test('null, which removes a key on the way to a viewer, is refused in a model or
   assert.deepEqual(model.read(), { list: [1] })
 })
 
+test('a whole write of the view first removes each key that the worker held and the new view lacks', async () => {
+  const panel = definePanel({
+    id: 'tasks',
+    layout,
+    view: ({ args }) => (args === 'small' ? { open: 'b' } : { open: 'a', draft: 'typed', banner: 'hi' }),
+  })
+  const one = viewer('v1')
+  await panel.server.subscribe(one.info)
+  const paths = (down: SurfaceDown) => updatesOf(down).map((each) => [each.path, each.value])
+  // A whole write from the worker: the reader takes it key by key, so draft and banner go first.
+  panel.view('v1').write('/view', { open: 'c', banner: 'hi' })
+  await panel.settled()
+  assert.deepEqual(paths(one.got.at(-1)!), [
+    ['/view/draft', null],
+    ['/view', { open: 'c', banner: 'hi' }],
+  ])
+  // A reopen writes the view whole too.
+  await panel.server.reopen('v1', 'small')
+  await panel.settled()
+  assert.deepEqual(paths(one.got.at(-1)!), [
+    ['/view/banner', null],
+    ['/view', { open: 'b' }],
+  ])
+  // Past the cap, the view goes whole, and the key that the worker held and removed is removed on its own.
+  const writer = panel.view('v1')
+  for (let index = 0; index < 300; index += 1) writer.write(`/view/k${index}`, index)
+  writer.remove('/view/open')
+  await panel.settled()
+  const last = paths(one.got.at(-1)!)
+  assert.deepEqual(last[0], ['/view/open', null])
+  assert.equal(last.length, 2)
+  assert.equal(last[1]![0], '/view')
+})
+
 test('a viewer that may only look cannot act', async () => {
   let ran = false
   const panel = definePanel({ id: 'tasks', layout, actions: { 'task.add': () => void (ran = true) } })
