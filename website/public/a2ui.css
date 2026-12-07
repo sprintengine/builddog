@@ -63,10 +63,13 @@
 
 /* The catalogue: every component by name. The ones that the surface uses
    light up as they stream in. */
-.ax-catalog { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.ax-catalog span { padding: 3px 8px; border-radius: 6px; font: 400 0.72rem/1.4 'Clone JetBrains Mono', ui-monospace, monospace; color: var(--ax-chip-ink); opacity: 0.42; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 22%, transparent); transition: opacity 0.4s, background 0.4s, color 0.4s, box-shadow 0.4s; }
-.ax-catalog span.on { opacity: 1; background: var(--ax-accent); color: #fff; box-shadow: none; }
 
+/* On a phone the two windows share the width more evenly with the phone,
+   so its checklist stays on one line. */
+@media (max-width: 600px) {
+  .ax-clients { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; }
+  .ax-ui { padding: 10px; gap: 8px; }
+}
 @media (min-width: 900px) {
   .ax { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; }
   .ax-code { height: auto; flex: 1; min-height: 420px; max-height: 520px; }

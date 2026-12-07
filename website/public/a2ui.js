@@ -4,12 +4,10 @@
 // shapes of A2UI 1.0 and the catalogue builddog/catalog/7. The clients here
 // are a drawing of the idea, not the real reader.
 
-const AX_CATALOG = ['Stack', 'Row', 'Text', 'Heading', 'Button', 'IconButton', 'Badge', 'Card', 'List', 'ListItem', 'Input', 'Switch', 'Select', 'Separator', 'Progress', 'Spinner', 'EmptyState', 'Link', 'Code', 'Textarea', 'Checkbox', 'RadioGroup', 'Slider', 'Field', 'Tabs', 'Tab', 'Collapsible', 'Toolbar', 'Grid', 'Table', 'Tree', 'Markdown', 'CodeView', 'Image', 'KeyValue', 'Callout', 'Skeleton', 'RelativeTime', 'Box', 'Board', 'Lane', 'LaneFoot', 'BoardCard', 'AgentIcon', 'Icon', 'StackedProgress', 'AgentPicker', 'Menu', 'MenuItem', 'Dialog', 'Drawer', 'DateTimeInput']
-
 const AX_CHECKS = [
   { id: 'tests', name: 'Tests pass' },
-  { id: 'review', name: 'Review is in' },
-  { id: 'notes', name: 'Release notes written' },
+  { id: 'review', name: 'Review done' },
+  { id: 'notes', name: 'Notes written' },
 ]
 
 // Each message is the lines that stream in, and what the clients then draw.
@@ -21,8 +19,8 @@ const AX_MESSAGES = [
       '  "catalogId":"builddog/catalog/7",',
       '  "dataModel":{"title":"Release 2.4","done":0,',
       '    "checks":[{"id":"tests","name":"Tests pass"},',
-      '      {"id":"review","name":"Review is in"},',
-      '      {"id":"notes","name":"Release notes written"}]}}}',
+      '      {"id":"review","name":"Review done"},',
+      '      {"id":"notes","name":"Notes written"}]}}}',
     ],
     apply: (s) => { s.parts.add('surface') },
   },
@@ -36,7 +34,7 @@ const AX_MESSAGES = [
       '  {"id":"open","component":"Badge","text":{"@call":"formatString",',
       '    "args":{"value":"${/done} of 3 done"}}}]}}',
     ],
-    apply: (s) => { s.parts.add('head'); s.used.push('Stack', 'Row', 'Heading', 'Badge') },
+    apply: (s) => { s.parts.add('head') },
   },
   {
     lines: [
@@ -47,7 +45,7 @@ const AX_MESSAGES = [
       '  {"id":"row","component":"Checkbox","label":{"@path":"name"},',
       '    "checked":{"@path":"done"}}]}}',
     ],
-    apply: (s) => { s.parts.add('bar'); s.parts.add('list'); s.used.push('Progress', 'Checkbox') },
+    apply: (s) => { s.parts.add('bar'); s.parts.add('list') },
   },
   {
     lines: [
@@ -57,7 +55,7 @@ const AX_MESSAGES = [
       '    "@checks":[{"@call":"numeric","args":{"value":{"@path":"/done"},"min":3},',
       '      "message":"Every check has to pass first."}]}]}}',
     ],
-    apply: (s) => { s.parts.add('ship'); s.used.push('Button') },
+    apply: (s) => { s.parts.add('ship') },
   },
   ...AX_CHECKS.map((c, i) => ({
     pause: 900,
@@ -92,19 +90,19 @@ function axSurface() {
   root.classList.add('ax')
   root.innerHTML = `
   <div class="ax-stream" aria-hidden="true">
-    <div class="ax-stream-bar"><i></i><i></i><i></i><span>release-board, a worker on build-box</span></div>
+    <div class="ax-stream-bar"><i></i><i></i><i></i><span>The release-board extension, running on build-box</span></div>
     <div class="ax-code"><div class="ax-lines"></div></div>
   </div>
   <div class="ax-clients">
     <div class="ax-client ax-win"><div class="ax-chrome"><i></i><i></i><i></i><span>Release board</span></div><div class="ax-surface">${axSurface()}</div></div>
-    <div class="ax-client ax-web"><div class="ax-chrome"><span class="ax-url">mac-mini.example.ts.net</span></div><div class="ax-surface">${axSurface()}</div></div>
+    <div class="ax-client ax-web"><div class="ax-chrome"><span class="ax-url">build-box.local</span></div><div class="ax-surface">${axSurface()}</div></div>
     <div class="ax-client ax-phone"><div class="ax-chrome"><i></i></div><div class="ax-surface">${axSurface()}</div></div>
   </div>
-  <div class="ax-catalog" aria-hidden="true">${AX_CATALOG.map((n) => `<span data-name="${n}">${n}</span>`).join('')}</div>`
+`
 
   const lines = root.querySelector('.ax-lines')
   const code = root.querySelector('.ax-code')
-  const fresh = () => ({ parts: new Set(), used: [], done: new Set(), shipped: false })
+  const fresh = () => ({ parts: new Set(), done: new Set(), shipped: false })
   let state = fresh()
 
   function draw() {
@@ -118,7 +116,6 @@ function axSurface() {
       ship.disabled = state.done.size < 3 || state.shipped
       ship.textContent = state.shipped ? 'Shipped' : 'Ship it'
     })
-    root.querySelectorAll('.ax-catalog span').forEach((chip) => chip.classList.toggle('on', state.used.includes(chip.dataset.name)))
   }
 
   function put(text, out = false) {
