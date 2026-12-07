@@ -692,12 +692,18 @@ and call `onClose`, numbered by the edit protocol, so a render that has not
 handled the close leaves it closed. A render that has handled it is the panel's
 word, so the panel can open it again. Confirming does not close it: the panel
 sets `open` to false when the work is done, and can keep it open while the work
-runs. With no `onClose`, the person cannot dismiss the dialog.
+runs.
+
+A panel cannot make a dialog that the person cannot leave. BuildDog always
+draws the dialog's close button and always honours Escape. With no `onClose`,
+BuildDog hides the dialog itself when the person closes it, and keeps it
+hidden until a render of the panel's changes `open`, so a panel that wants to
+show it again sets `open` to false and then to true.
 
 It has up to two actions. The confirm button is drawn when the dialog has both
 a `confirmLabel` and an `onConfirm`, and `confirmTone="danger"` draws it as a
-destructive button. The cancel button is drawn when it has both a
-`cancelLabel` and an `onClose`. The confirm button takes focus as the dialog
+destructive button. The cancel button is drawn when it has a `cancelLabel`,
+and it closes the dialog as the close button does. The confirm button takes focus as the dialog
 opens, so Enter answers it, and focus goes back to what opened the dialog when
 it closes. A confirm grants no gesture: the panel words the dialog's buttons,
 and could change them while the person reads. A pressable `ListItem` or a
@@ -706,8 +712,9 @@ and could change them while the person reads. A pressable `ListItem` or a
 The testing kit closes a dialog with `await view.dismiss({ role: 'dialog' })`
 and confirms it with `view.confirm({ role: 'dialog' })`. A closed dialog's body
 is not drawn, so `find` does not reach it, and `valueOf` answers whether it is
-open. `dismiss` refuses a dialog that is closed or has no `onClose`, and
-`confirm` refuses one that is closed or draws no confirm button.
+open. `dismiss` refuses a dialog that is closed, and closes one with no
+`onClose` as BuildDog does, without calling the panel. `confirm` refuses a
+dialog that is closed or draws no confirm button.
 
 ## Drawers
 

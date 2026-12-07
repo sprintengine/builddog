@@ -182,7 +182,10 @@
   `title`, body children, and up to two actions (`confirmLabel` with
   `onConfirm` and `confirmTone`, and `cancelLabel`). It is controlled by
   `open` and `onClose`, through the edit protocol, so a close that a render
-  has not handled leaves it closed. Confirming does not close it.
+  has not handled leaves it closed. Confirming does not close it. A panel
+  cannot make a dialog that the person cannot leave: the close button and
+  Escape are always there, and with no `onClose` BuildDog hides the dialog
+  until a render of the panel's changes `open`.
 - `Drawer` draws BuildDog's drawer over the panel, bounded by it. Its title
   wraps, its children scroll, and `onClose` is required, because Escape, the
   scrim and the close button always close it. It is controlled like a Dialog.

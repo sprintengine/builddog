@@ -369,7 +369,9 @@ export type MenuItemProps = {
  * panel. Its children are its body. It is controlled: BuildDog shows it while
  * `open` is true, and Escape, the close button, a click on the scrim and the
  * cancel button all call `onClose`, after which the panel sets `open` to false.
- * With no `onClose` the person cannot dismiss it.
+ * A panel cannot make a dialog that the person cannot leave: the close button
+ * and Escape are always there, and with no `onClose` BuildDog hides the dialog
+ * itself until a render of the panel's changes `open`.
  */
 export type DialogProps = Children & {
   title: string
@@ -380,7 +382,7 @@ export type DialogProps = Children & {
   /** `danger` for a destructive confirm. */
   confirmTone?: 'accent' | 'danger'
   onConfirm?: () => void | Promise<void>
-  /** The cancel button, drawn when there is both a label and an `onClose`. */
+  /** The cancel button's label; it closes the dialog as the close button does. */
   cancelLabel?: string
 }
 /**

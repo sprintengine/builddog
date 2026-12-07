@@ -32,6 +32,13 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 function useOverlayOpen(node: ComponentNode): { open: boolean; close: (() => void) | undefined } {
   const view = useComponents()
   const onClose = callbackOf(node.props.onClose)
+  const openProp = node.props.open === true
+  // A panel cannot make an overlay that the person cannot leave. With no
+  // onClose the window hides it itself, and keeps it hidden until a render of
+  // the panel's changes `open`.
+  const [hiddenWhile, setHiddenWhile] = useState<boolean | null>(null)
+  if (hiddenWhile !== null && hiddenWhile !== openProp) setHiddenWhile(null)
+  const hidden = hiddenWhile !== null && hiddenWhile === openProp
   const host = useHostValue<boolean>({
     value: node.props.open === true,
     defaultValue: undefined,
@@ -40,9 +47,8 @@ function useOverlayOpen(node: ComponentNode): { open: boolean; close: (() => voi
     callback: onClose,
     send: (callback, _open, edit) => view.send(callback, [], edit),
   })
-  // With no onClose the panel alone closes it.
-  const close = onClose && !view.inert ? () => host.change(false) : undefined
-  return { open: host.value, close }
+  const close = view.inert ? undefined : onClose ? () => host.change(false) : () => setHiddenWhile(openProp)
+  return { open: host.value && !hidden, close }
 }
 
 /**
