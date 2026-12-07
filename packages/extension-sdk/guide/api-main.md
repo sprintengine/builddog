@@ -34,6 +34,11 @@ When it runs:
   (an update installed): it has two seconds for its `onShutdown` hooks, then
   it is ended. A call still running fails with words that say why.
 
+When a worker ends, for whatever reason, BuildDog stops everything that it
+subscribed to and did not stop itself: its listeners, watches and follows.
+That holds after its approval was taken away or narrowed too, when a stop that
+the worker calls is refused, so a worker leaves nothing listening behind it.
+
 Every call into BuildDog crosses to BuildDog's process. A call that answers data
 answers a promise (`getModuleAppState`, a conversation service's `list`, a
 companion's `attach` and `status`); one that answers an unsubscriber answers it

@@ -255,6 +255,11 @@
   drawn, and the tree check says so. BuildDog no longer hides such a dialog
   by itself until `open` changes. Give every Dialog an `onClose` that sets
   `open` to false.
+- When a worker ends, BuildDog stops everything that it subscribed to,
+  without asking the gate again. Before, the stops went through the gate,
+  which refuses them once the extension's approval is gone or narrowed, so a
+  revoked worker's usage-limit listener stayed for the rest of the run.
+  Nothing changes for an extension.
 
 ### The extension catalogue
 

@@ -5,7 +5,7 @@ import { studioPrincipal } from '../../../../packages/studio-protocol/src/permis
 import { EXTENSION_HOST_REFUSALS } from '../../../../packages/extension-sdk/src/services'
 import type { CliPermissionPreset } from '../../../shared/cli-permission-preset'
 import { isLooserCliPermissionPreset } from '../../../shared/cli-permission-preset'
-import type { MainHost } from '../../../main/module-host/main-host'
+import { serviceStopOf, type MainHost } from '../../../main/module-host/main-host'
 import type { AgentStarter } from '../../../shared/agent-state'
 import { ownerInvoker, runAsInvoker, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
 import {
@@ -177,6 +177,21 @@ function isCapability(value: unknown): value is object {
   return Object.keys(value).some((name) => typeof Reflect.get(value, name) === 'function')
 }
 
+/**
+ * Stop one of a worker's subscriptions as its worker ends. The worker holds
+ * the gated stop, which the gate refuses once the extension's approval is
+ * gone or narrowed, and a refused stop would leave its listener for the rest
+ * of the run. So the service's own stop is called, without the gate: ending
+ * what the worker started needs no permission.
+ */
+function stopNow(stop: () => unknown): void {
+  try {
+    void Promise.resolve((serviceStopOf(stop) ?? stop)()).catch(() => undefined)
+  } catch {
+    // A stop that throws has nothing more that the host can do for it.
+  }
+}
+
 export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
   const { extensionId, host } = deps
   const invocations = new Map<string, ExtensionInvoker>()
@@ -185,6 +200,12 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
   const listeners = new Map<number, (...args: unknown[]) => unknown>()
   // What the worker subscribed to, stopped when its process ends.
   const subscriptions = new Set<() => unknown>()
+  // A stop that a call hands back: kept, to be stopped when the worker ends,
+  // or stopped at once when the worker ended while the call was under way.
+  const subscribed = (stop: () => unknown): void => {
+    if (open) subscriptions.add(stop)
+    else stopNow(stop)
+  }
   let nextHandle = 0
   let open = true
   // The extension's own work: its activation, as the person who approved it.
@@ -341,7 +362,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
         }
         case 'watchModuleAppState': {
           const stop = host.watchModuleAppState(args[0] as (values: Readonly<Record<string, unknown>>) => void)
-          subscriptions.add(stop)
+          subscribed(stop)
           return stop
         }
         default:
@@ -361,7 +382,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
           },
         )
       const result = await (member as (...given: unknown[]) => unknown)(...args)
-      if (typeof result === 'function') subscriptions.add(result as () => unknown)
+      if (typeof result === 'function') subscribed(result as () => unknown)
       return result
     }
     if (target && typeof target === 'object' && 'handle' in target) {
@@ -378,7 +399,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       const result = await (fn as (...given: unknown[]) => unknown)(...args)
       // A stop function, called: it has done its work.
       if (target.member === null) subscriptions.delete(kept as () => unknown)
-      if (typeof result === 'function') subscriptions.add(result as () => unknown)
+      if (typeof result === 'function') subscribed(result as () => unknown)
       return result
     }
     throw new Error('A host call names a host method, a service or a handle.')
@@ -414,13 +435,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       if (!open) return
       open = false
       for (const id of [...invocations.keys()]) end(id)
-      for (const stop of subscriptions) {
-        try {
-          void Promise.resolve(stop()).catch(() => undefined)
-        } catch {
-          // Its stop refused (the extension is no longer approved): the host drops it when the load ends.
-        }
-      }
+      for (const stop of subscriptions) stopNow(stop)
       subscriptions.clear()
       handles.clear()
       listeners.clear()
