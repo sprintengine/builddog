@@ -922,7 +922,7 @@ const tasks = definePanel<{ tasks: Array<{ id: string; title: string }> }>({
 })
 
 export function activate(studio) {
-  studio.registerPanels([tasks])
+  if (studio.supports('surface-panels')) studio.registerPanels([tasks])
 }
 ```
 
