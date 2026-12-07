@@ -8,7 +8,7 @@
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { createSurfaceReader, type SurfaceActionMessage } from '../../../../../../packages/surface-reader/src/index'
 import { createFakeWorker } from '../../../../../../packages/surface-reader/test/fakeWorker'
@@ -19,6 +19,7 @@ let cleanup: (() => void) | null = null
 afterEach(() => {
   cleanup?.()
   cleanup = null
+  vi.restoreAllMocks()
 })
 
 test('a surface is drawn with the window’s controls, and its edits and presses go back into the reader', () => {
@@ -208,4 +209,86 @@ test('a board drawn from data moves a card at once, before the worker answers, a
   act(() => viewer.settle())
   expect(reader.pendingEdits).toEqual([])
   expect(cardsIn('doing')).toEqual(['a'])
+})
+
+test('an item of a menu that the panel holds keeps its gesture, though closing the menu is dispatched first', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  let now = 1000
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const opened: string[] = []
+  const reader = createSurfaceReader({ send: () => {}, openUrl: (url) => opened.push(url) })
+  expect(
+    reader.apply({
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'links',
+        catalogId: 'builddog/catalog/7',
+        dataModel: { view: {} },
+        components: [
+          {
+            id: 'root',
+            component: 'Menu',
+            label: 'Links',
+            open: { '@path': '/view/menu' },
+            children: ['more', 'docs'],
+          },
+          { id: 'more', component: 'IconButton', icon: 'more', label: 'More' },
+          {
+            id: 'docs',
+            component: 'MenuItem',
+            label: 'Open the docs',
+            onSelect: { functionCall: { '@call': 'openUrl', args: { url: 'https://example.com/docs' } } },
+          },
+        ],
+      },
+    }),
+  ).toEqual({ ok: true })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root: Root = createRoot(host)
+  let revision = 0
+  let granted = false
+  const render = () => {
+    const view = reader.view()
+    if (!view.ok) throw new Error(view.error)
+    revision += 1
+    act(() =>
+      root.render(
+        <ComponentsView
+          tree={view.tree}
+          revision={revision}
+          dispatch={(callback, args, extra) => {
+            const gesture = granted
+            granted = false
+            reader.dispatch(callback, args, { ...extra, gesture })
+          }}
+          grantGesture={(stood) => (granted = stood)}
+          openLink={() => {}}
+          readImage={async () => null}
+          inert={false}
+          locale="en"
+          run="links"
+        />,
+      ),
+    )
+  }
+  const stop = reader.subscribe(render)
+  render()
+  cleanup = () => {
+    stop()
+    act(() => root.unmount())
+    host.remove()
+  }
+  click(host.querySelector('button')!)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(reader.read('/view/menu')).toBe(true)
+  now += 600
+  const item = [...document.body.querySelectorAll('[role="menuitem"]')].find((each) =>
+    each.textContent?.includes('Open the docs'),
+  )!
+  click(item)
+  expect(reader.read('/view/menu')).toBe(false)
+  expect(opened).toEqual(['https://example.com/docs'])
 })

@@ -99,9 +99,11 @@ function MenuItemView({ node, onChosen }: { node: ComponentNode; onChosen: () =>
         onKeyDown={(event) => roveMenuFocus(event, event.currentTarget.closest<HTMLElement>('[role="menu"]'))}
         onClick={() => {
           if (!callback || view.inert) return
-          // Judged before the menu closes, while the item is still on screen.
-          view.grantGesture(isComponentControlSettled(view.gestures, componentGestureId.callback(callback)))
+          // Judged before the menu closes, while the item is still on screen, and granted just before the item's own
+          // press: closing a menu that the panel holds sends its change first, which must not spend the grant.
+          const stood = isComponentControlSettled(view.gestures, componentGestureId.callback(callback))
           onChosen()
+          view.grantGesture(stood)
           view.send(callback, [])
         }}
       >
