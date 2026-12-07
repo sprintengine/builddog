@@ -491,6 +491,24 @@ test('an AgentPicker: a choice is picked from what BuildDog lists here, and the 
   await shown.unmount()
 })
 
+test('an AgentPicker: a runtime that is no longer available can be picked again while it is the one selected', async () => {
+  const choice = atom<AgentChoice>({ cli: 'cursor' })
+  const Panel = () =>
+    jsx('AgentPicker', { label: 'Agent', ...read(choice), onChange: (next: AgentChoice) => set(choice, next) })
+  const runtimes = [
+    { id: 'claude-code', label: 'Claude Code', available: true, models: [], lastSelected: true },
+    { id: 'cursor', label: 'Cursor', available: false, models: [{ id: 'auto', label: 'Auto' }], lastSelected: false },
+  ]
+  const view = await mountPanel({ default: Panel }, { chatRuntimes: runtimes })
+  // BuildDog's picker still lists the selected runtime, so the kit lets the person choose its model.
+  await view.pick({ label: 'Agent' }, { cli: 'cursor', model: 'auto' })
+  assert.deepEqual(read(choice), { cli: 'cursor', model: 'auto' })
+  await view.pick({ label: 'Agent' }, { cli: 'claude-code' })
+  // Once another runtime is chosen, the unavailable one is no longer listed.
+  await assert.rejects(view.pick({ label: 'Agent' }, { cli: 'cursor' }), /does not list "cursor"/)
+  await view.unmount()
+})
+
 test('a Menu: an item is chosen from its button or from a card’s context menu, and the kit refuses what BuildDog would not offer', async () => {
   const chosen: string[] = []
   const Panel = () =>
