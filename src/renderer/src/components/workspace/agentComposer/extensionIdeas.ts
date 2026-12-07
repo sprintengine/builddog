@@ -1,6 +1,7 @@
 // The ideas the New chat door offers in extension mode, one for each surface
-// an extension can add (the SDK's templates, packages/extension-sdk/templates), so
-// the cards together show what the SDK reaches.
+// an extension can add (the SDK's templates, packages/extension-sdk/templates,
+// less the ones held back in shared/extension-templates.ts), so the cards
+// together show what the SDK reaches.
 //
 // A card starts nothing. Choosing one puts its `prompt` in the box as it is,
 // for the person to change before they send it: the words are theirs from
@@ -67,14 +68,6 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
     description: copy.workspace.agentComposer.extensionIdeas.turnThisProjectsFlagsOnAndOff,
     prompt:
       'A panel drawn with BuildDog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
-  },
-  {
-    id: 'surface-panel',
-    surface: 'Panel',
-    title: copy.workspace.agentComposer.extensionIdeas.sharedReleaseChecklist,
-    description: copy.workspace.agentComposer.extensionIdeas.aChecklistEveryWindowSees,
-    prompt:
-      'A release checklist panel that my extension’s worker owns, so every window and my phone see the same ticks, with a drawer for the notes of each step.',
   },
   {
     id: 'hook-guard',

@@ -34,15 +34,15 @@ export const EXTENSION_MUTATION_TOOL_NAMES: readonly string[] = [EXTENSION_CREAT
 
 /**
  * The templates and parts the scaffolder takes, in its own order
- * (`listModuleTemplates`, `listModuleParts`). Listed here rather than read from
- * disk, so the tools' schemas are fixed for a build; a test holds them to the
- * SDK's folders.
+ * (`listModuleTemplates`, `listModuleParts`), without the ones that BuildDog
+ * holds back (`HELD_BACK_EXTENSION_TEMPLATES`). Listed here rather than read
+ * from disk, so the tools' schemas are fixed for a build; a test holds them to
+ * the SDK's folders.
  */
 export const EXTENSION_TEMPLATE_IDS: readonly string[] = [
   'blank',
   'panel',
   'components',
-  'surface-panel',
   'door',
   'editor',
   'chat-companion',
