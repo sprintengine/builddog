@@ -234,6 +234,12 @@ type PendingResume = UsageLimitResumeChat & {
    * knows that this was a resume, and how many came before it.
    */
   inFlight?: number
+  /**
+   * Sub-agents of the chat's CLI that the limit stopped while this resume was
+   * under way, or while it was one after a restart: its own words do not fit
+   * them, so they wait for a resume of their own once this one's turn ends.
+   */
+  later?: { provider: UsageLimitProvider; names: string[] }
 }
 
 /** A sub-agent of a chat's CLI, as the chat's stream reports it. */
@@ -499,7 +505,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       )
       .map((lane) => lane.name)
     const before = pending.get(key)
-    const cliSubagents = unique([...(before?.cliSubagents ?? []), ...failedInTurn])
+    const cliSubagents = unique([...(before?.cliSubagents ?? []), ...(before?.later?.names ?? []), ...failedInTurn])
     // A resume that the limit stopped again is the same stop, one try further
     // on: it waits for the new reset, and after the last try, for the person.
     const attempts = before?.inFlight !== undefined ? (before.attempts ?? 0) : 0
@@ -532,27 +538,39 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     const key = chatKey(chat)
     const existing = pending.get(key)
     if (existing) {
-      if (existing.cliSubagents?.includes(name)) return
-      existing.cliSubagents = [...(existing.cliSubagents ?? []), name]
+      if (existing.cliSubagents?.includes(name) || existing.later?.names.includes(name)) return
+      // A resume under way was sent with its words already, and a restart's
+      // words say that the restart stopped them: kept for after it.
+      if (existing.inFlight !== undefined || existing.reason === 'restart')
+        existing.later = { provider, names: [...(existing.later?.names ?? []), name] }
+      else existing.cliSubagents = [...(existing.cliSubagents ?? []), name]
       changed()
       return
     }
     if (deps.chat(chat) === null) return
+    pending.set(key, laneResume(chat, [name], provider))
+    changed()
+  }
+
+  /** A resume of a chat that the limit did not stop itself, only sub-agents of its CLI. */
+  function laneResume(chat: UsageLimitResumeChat, names: string[], provider: UsageLimitProvider): PendingResume {
     const at = now()
     const limit = deps.rateLimit(provider, at)
     const resetsAt = limit.resetsAt !== null && limit.resetsAt > at ? limit.resetsAt : null
-    pending.set(key, {
-      ...chat,
+    return {
+      workspaceId: chat.workspaceId,
+      agentId: chat.agentId,
       provider,
       limit: deps.limitKind?.(provider, limit.windowId) ?? null,
       resetsAt,
       hitAt: at,
       createdAt: at,
-      fireAt: autoResume && resetsAt !== null ? fireTimeFor(resetsAt) : null,
-      cliSubagents: [name],
+      // A limit that has lifted by now (a follow-up after a resume's turn)
+      // has nothing to wait for: it goes at the next look.
+      fireAt: !autoResume ? null : !limit.limited ? at : resetsAt !== null ? fireTimeFor(resetsAt) : null,
+      cliSubagents: names,
       stopped: false,
-    })
-    changed()
+    }
   }
 
   /** Follow a chat's turns and the sub-agents of its CLI, for what a limit hit names. */
@@ -610,8 +628,12 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
         return
       }
       // It ran, or it failed some other way, or the person stopped it: either
-      // way it is no longer Studio's to send on.
+      // way it is no longer Studio's to send on. Sub-agents of its CLI that
+      // the limit stopped meanwhile get a resume of their own, unless the
+      // person stopped the turn.
       pending.delete(key)
+      if (entry.later && !turnWasStopped(event))
+        pending.set(key, laneResume(entry, entry.later.names, entry.later.provider))
       changed()
       return
     }
@@ -1107,8 +1129,21 @@ function readPending(raw: unknown): PendingResume[] {
       ...(count(raw.attempts) ? { attempts: raw.attempts as number } : {}),
       ...(time(raw.inFlight) ? { inFlight: raw.inFlight } : {}),
       ...(time(raw.round) ? { round: raw.round } : {}),
+      ...(readLater(raw.later) ?? {}),
     },
   ]
+}
+
+function readLater(raw: unknown): { later: NonNullable<PendingResume['later']> } | null {
+  if (!isRecord(raw) || !USAGE_LIMIT_PROVIDERS.includes(raw.provider as UsageLimitProvider)) return null
+  const names = Array.isArray(raw.names) ? unique(raw.names.flatMap((name) => subagentName(name) ?? [])) : []
+  return names.length ? { later: { provider: raw.provider as UsageLimitProvider, names } } : null
+}
+
+/** Whether a turn's end says that someone stopped it, as the sub-agent lifecycle reads it. */
+function turnWasStopped(event: ConversationEvent): boolean {
+  if (event.type === 'turn_completed') return event.payload?.interrupted === true
+  return event.payload?.reason === 'interrupted' || event.payload?.message === 'interrupted'
 }
 
 /** The kind of failure that a failed turn carries (`AgentFailure`), or null when it carries none. */
