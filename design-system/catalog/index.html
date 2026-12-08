@@ -15768,7 +15768,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     transform: none;
   }
 }
-.ds-surface-stage [data-selection-pane="auto"]:not(:focus-within) :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]), .ds-surface-stage:has([data-selection-pane]:focus-within) [data-selection-pane="primary"]:not(:focus-within) :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]) {
+.ds-surface-stage [data-selection-pane="auto"]:not(:focus-within) :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]), .ds-surface-stage[data-selection-pane-focused] [data-selection-pane="primary"]:not(:focus-within) :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]) {
   --bg-selected: var(--bg-selected-resting);
   --text-strong: var(--text-default);
   --selection-edge: transparent;
@@ -16507,7 +16507,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     transform: translateY(100%);
   }
 }
-.ds-surface-stage .composer-tray > * + *, .ds-surface-stage .composer-tray > [data-tray-rows] > * + *, .ds-surface-stage .composer-tray > [data-tray-pinned] > * + *, .ds-surface-stage .composer-tray:has(> [data-tray-rows] > *) > [data-tray-pinned] > :first-child {
+.ds-surface-stage .composer-tray > * + *, .ds-surface-stage .composer-tray > [data-tray-rows] > * + *, .ds-surface-stage .composer-tray > [data-tray-pinned] > * + *, .ds-surface-stage .composer-tray > [data-tray-rows]:not(:empty) + [data-tray-pinned] > :first-child {
   border-top: 1px solid var(--border-subtle);
 }
 .ds-surface-stage .composer-tray:not(:has(> [data-tray-rows] > *, > [data-tray-pinned] > *)) {
