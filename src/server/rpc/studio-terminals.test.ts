@@ -256,6 +256,15 @@ test('a paired device that is the owner’s own is shown the window’s view, an
   device.send({ t: 'req', id: 'd1', method: 'terminal.list', params: {} })
   const listed = await device.until((frame) => frame.t === 'res' && frame.id === 'd1')
   assert.ok(JSON.stringify(listed).includes('my private prompt'), 'unredacted, as the window reads it')
+  // The window's limits: another desktop's window draws the same interface, with as many streams.
+  for (let index = 0; index < 40; index++)
+    device.send({ t: 'sub', id: `many-${index}`, topic: 'terminal.sessions', params: {} })
+  device.send({ t: 'req', id: 'd1b', method: 'terminal.list', params: {} })
+  await device.until((frame) => frame.t === 'res' && frame.id === 'd1b')
+  await assert.rejects(
+    device.until((frame) => frame.t === 'subFailed' && String(frame.sub).startsWith('many-')),
+    /No matching frame/,
+  )
   device.send({ t: 'req', id: 'd2', method: 'tailnet.offerPairing', params: { commandId: 'c1' } })
   const offered = await device.until((frame) => frame.t === 'res' && frame.id === 'd2')
   assert.equal((offered.error as { code: string }).code, 'scope_required', 'it never pairs another device')

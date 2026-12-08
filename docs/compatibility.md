@@ -784,7 +784,10 @@ device paired with `machine:operate` (2026-12-08), which the standard pairing
 carries and the read-only one does not, is the owner's own: its grant is an
 owner's with every scope but `access:manage`, so it reaches what the
 desktop's own window reaches there, terminals, files and settings included,
-and is shown what an owner's browser tab is shown, unredacted. A device with
+and is shown what an owner's browser tab is shown, unredacted. Its
+connection also has the window's limits (512 requests in flight and 512
+streams, where another client has 8 reads, 32 commands and 32 streams),
+because another desktop's window draws the same interface over it. A device with
 a shell is trusted as the owner. The pairing controls (`access:manage`) are
 simply not offered to it, and the methods marked `window` or `shell` stay
 with the desktop itself; neither is a boundary against a device that can
