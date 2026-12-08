@@ -666,6 +666,10 @@ A scenario takes what the fake host takes (`workspaces`, `storage`,
 `appState`, `chatRuntimes`) and what the viewer takes (`workspaceId`, `args`,
 `invoker`, `locale`, `timeZone`). The fake host's workspace is `ws-app`.
 
+A `*.check.ts` file sits beside the worker, so it is packed and signed with
+the extension like every other file in the folder. BuildDog never loads it:
+only `check` reads it.
+
 ## Writing it with BuildDog running
 
 `npm run dev` registers `extension/` as a development folder and keeps
