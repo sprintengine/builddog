@@ -5246,3 +5246,39 @@ body[data-selection-pane-focused]
     animation: none;
   }
 }
+
+/* Text too long for its box runs to the box's edge and fades out over its last
+   few characters, in place of three dots (owner ruling 2026-12-08). Every
+   single-line cut in the app is Tailwind's `truncate`, so this one rule is all
+   of them.
+
+   The fade is a mask, and it is on only while text is hidden: the animation's
+   timeline is the box's own inline scroll, which does not exist for a box whose
+   text fits, so a short name beside an icon keeps its last letters at full ink.
+   The same timeline tells the fade where the text stands. At the start only
+   the far edge fades. Slid along under the pointer (utils/truncateMarquee) the
+   near edge fades too, and at the end the far edge clears.
+
+   A browser without scroll timelines keeps the three dots. Text clamped to
+   several lines (`line-clamp-*`) keeps them as well: a paragraph has no edge to
+   fade into. */
+@supports (animation-timeline: scroll()) {
+  .truncate {
+    text-overflow: clip;
+    animation: truncate-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes truncate-fade {
+  0% {
+    mask-image: linear-gradient(to right, transparent 0, black 0, black calc(100% - 2em), transparent);
+  }
+  2%,
+  98% {
+    mask-image: linear-gradient(to right, transparent 0, black 1em, black calc(100% - 2em), transparent);
+  }
+  100% {
+    mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
+  }
+}

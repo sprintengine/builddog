@@ -3192,6 +3192,7 @@ function WorkspaceSidebar({
         data-chat-address={conversation.key}
         aria-current={active ? 'true' : undefined}
         data-remote-conversation={conversation.key}
+        data-marquee=""
         data-remote-activity={conversation.activity}
         tabIndex={rovingKey === rowKey ? 0 : -1}
         onFocus={() => setRovingKey(rowKey)}
@@ -3266,6 +3267,7 @@ function WorkspaceSidebar({
               <TruncatedText
                 as="span"
                 text={conversation.title}
+                marquee
                 className={`min-w-0 flex-1 ${working || needsAttention || unseenDone ? 'font-semibold' : ''} ${
                   conversation.lastKnown ? 'text-[color:var(--text-muted)]' : ''
                 }`}
@@ -5420,9 +5422,11 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
         return RowMark ? <RowMark /> : null
       })()}
       {hasPeek ? (
-        <span className={`${titleClass} truncate`}>{rowTitle}</span>
+        <span data-marquee-text="" className={`${titleClass} truncate`}>
+          {rowTitle}
+        </span>
       ) : (
-        <TruncatedText as="span" text={rowTitle} className={titleClass} />
+        <TruncatedText as="span" text={rowTitle} className={titleClass} marquee />
       )}
       {resident ? <span className="sr-only">{appCopy.workspace.workspaceSidebar.agentsResident}</span> : null}
       {/* The gold surface is the visible mark; this is the same meaning
@@ -5450,6 +5454,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     <div
       data-row-key={rowKey}
       data-workspace-id={workspace.id}
+      // A pointer anywhere on the row slides a title too long to fit (utils/truncateMarquee).
+      data-marquee=""
       // Roving tabindex: exactly one treeitem is in the tab order at a time,
       // and Arrow/Home/End move focus between rows (handleTreeRowKeyDown).
       tabIndex={isRovingTarget ? 0 : -1}

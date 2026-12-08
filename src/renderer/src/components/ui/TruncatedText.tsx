@@ -33,9 +33,16 @@ type TruncatedTextProps = {
    * line. Use for blurbs/descriptions that wrap to a fixed number of lines.
    */
   multiline?: boolean
+  /**
+   * Marks the text as the one that slides when the pointer is anywhere on the
+   * row around it (`data-marquee` on the row; utils/truncateMarquee). Without
+   * it the text slides only under a pointer on the text itself.
+   */
+  marquee?: boolean
 }
 
-// Text that ellipsis-truncates and surfaces the full string in a tooltip ONLY
+// Text that is cut where its box ends (fading out there, see `.truncate` in
+// assets/index.css) and surfaces the full string in a tooltip ONLY
 // when it is actually clipped — so non-overflowing text never gets a redundant
 // tooltip. Single-line (default) injects `truncate` and measures width;
 // `multiline` defers to the caller's `line-clamp-N` class and measures height.
@@ -49,6 +56,7 @@ export function TruncatedText({
   placement = 'top',
   id,
   multiline = false,
+  marquee = false,
 }: TruncatedTextProps) {
   const ref = useRef<HTMLElement | null>(null)
   const [overflowing, setOverflowing] = useState(false)
@@ -89,6 +97,7 @@ export function TruncatedText({
     // Single-line owns the `truncate` idiom; multi-line leaves clamping to the
     // caller's `line-clamp-N` class so the line count stays explicit at the site.
     className: [multiline ? null : 'truncate', className].filter(Boolean).join(' '),
+    ...(marquee ? { 'data-marquee-text': '' } : {}),
     children: text,
   }) as React.ReactElement<TooltipChildProps>
 
