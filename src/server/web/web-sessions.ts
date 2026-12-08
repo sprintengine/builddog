@@ -40,7 +40,12 @@ const MAX_SESSIONS = 64
 const MAX_TICKETS = 256
 const LAST_SEEN_PERSIST_INTERVAL_MS = 60 * 1000
 
-/** How a browser reached the server when it paired: on this machine, or through the tailnet's HTTPS name. */
+/**
+ * How a browser reached the server when it paired: on this machine, or
+ * through the tailnet's HTTPS name. It decides what an owner's session holds
+ * (`browserScopes`). A stored session that does not say is read as paired
+ * over the tailnet, the narrower of the two.
+ */
 export type WebRoute = 'loopback' | 'tailnet'
 
 /** A paired browser, as Settings and `studio-server sessions` show it. Never its secret. */
@@ -53,8 +58,9 @@ export type WebSession = {
   owner: boolean
   /**
    * What it holds now. An owner's session holds what an owner's browser
-   * holds in this build (`BROWSER_SCOPES`), whatever list was saved when it
-   * paired, so a scope added later reaches a browser paired before it.
+   * that paired the same way holds in this build (`browserScopes`), whatever
+   * list was saved when it paired, so a scope added later reaches a browser
+   * paired before it.
    */
   scopes: StudioScope[]
   createdAt: string
@@ -69,10 +75,19 @@ type PairingCode = { hash: string; expiresAtMs: number; route: WebRoute; owner: 
 export type WebTicketSubject = { kind: 'session'; sessionId: string } | { kind: 'embed'; embedId: string }
 type Ticket = { hash: string; expiresAtMs: number; subject: WebTicketSubject }
 
-// What a browser holds, whichever way it reached the server: on this machine
-// or over the tailnet. It does not load an extension's window code, so it
-// does not operate extensions.
-const BROWSER_SCOPES: StudioScope[] = STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate')
+// What an owner's browser holds. It does not load an extension's window code,
+// so it does not operate extensions. One that paired on this machine is the
+// owner sitting at it, and holds `access:manage`, so a server with no desktop
+// window can still manage its browsers and devices from a local tab. One that
+// paired over the tailnet does not: handing out access stays on the machine
+// itself, as it does for a paired machine (`machine:operate`).
+const LOOPBACK_BROWSER_SCOPES: StudioScope[] = STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate')
+const TAILNET_BROWSER_SCOPES: StudioScope[] = LOOPBACK_BROWSER_SCOPES.filter((scope) => scope !== 'access:manage')
+
+/** What an owner's browser holds, from how it paired. */
+export function browserScopes(route: WebRoute): StudioScope[] {
+  return [...(route === 'loopback' ? LOOPBACK_BROWSER_SCOPES : TAILNET_BROWSER_SCOPES)]
+}
 
 export type WebSessionStore = {
   /** The cookie this server's sessions are kept under. */
@@ -183,7 +198,8 @@ function readWebSessions(entries: readonly unknown[]): StoredSession[] {
         id: value.id,
         name: typeof value.name === 'string' ? sanitizeName(value.name) || 'Browser' : 'Browser',
         kind: 'web',
-        route: value.route === 'tailnet' ? 'tailnet' : 'loopback',
+        // A session with no record of how it paired is held to the tailnet's grant.
+        route: value.route === 'loopback' ? 'loopback' : 'tailnet',
         owner: value.owner === true,
         scopes: normalizeStudioScopes(value.scopes),
         createdAt: value.createdAt,
@@ -233,8 +249,10 @@ export function createWebSessionStore(options: {
   // The saved list is kept for an older build that reads it; this one reads
   // an owner's scopes from the constant, so a session paired before a scope
   // existed holds it all the same.
-  const scopesOf = (session: Pick<StoredSession, 'owner' | 'scopes'>): StudioScope[] =>
-    session.owner ? [...BROWSER_SCOPES] : [...session.scopes]
+  const scopesOf = (session: Pick<StoredSession, 'owner' | 'route' | 'scopes'>): StudioScope[] => {
+    const held = browserScopes(session.route)
+    return session.owner ? held : session.scopes.filter((scope) => held.includes(scope))
+  }
   const view = ({ secretHash: _secretHash, ...session }: StoredSession): WebSession => ({
     ...session,
     scopes: scopesOf(session),
@@ -282,7 +300,7 @@ export function createWebSessionStore(options: {
       kind: 'web',
       route: input.route,
       owner: input.owner,
-      scopes: [...BROWSER_SCOPES],
+      scopes: browserScopes(input.route),
       createdAt: new Date(at).toISOString(),
       expiresAt: new Date(at + SESSION_LIFETIME_MS).toISOString(),
       lastSeenAt: new Date(at).toISOString(),

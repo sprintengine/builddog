@@ -63,15 +63,44 @@ test('a code is spent even when the exchange is refused', () => {
   expect(sessions.exchange(code, { route: 'loopback' }).ok).toBe(false)
 })
 
-test('a browser that paired over the tailnet holds what one on this machine holds', () => {
+test('a browser that paired over the tailnet holds what one on this machine holds, but for handing out access', () => {
   const sessions = store()
   const exchanged = sessions.exchange(sessions.mintPairingCode().code, { route: 'tailnet' })
   const local = sessions.exchange(sessions.mintPairingCode().code, { route: 'loopback' })
   if (!exchanged.ok || !local.ok) throw new Error('not paired')
   expect(exchanged.session.route).toBe('tailnet')
-  expect(exchanged.session.scopes).toEqual(local.session.scopes)
+  expect(exchanged.session.scopes).toEqual(local.session.scopes.filter((scope) => scope !== 'access:manage'))
   for (const scope of ['tools:offer', 'environment:maintain', 'settings:write'] as const)
     expect(sessions.grantFor(exchanged.session.id)?.scopes).toContain(scope)
+  // The owner sitting at the machine manages access from a local tab; a browser elsewhere does not.
+  expect(sessions.grantFor(local.session.id)?.scopes).toContain('access:manage')
+  expect(sessions.grantFor(exchanged.session.id)?.scopes).not.toContain('access:manage')
+  const local2 = sessions.grantFor(local.session.id)!
+  const remote = sessions.grantFor(exchanged.session.id)!
+  expect(authorizeStudioMethod(local2, 'webDevices.revoke').ok).toBe(true)
+  expect(authorizeStudioMethod(remote, 'webDevices.revoke').ok).toBe(false)
+  expect(authorizeStudioMethod(remote, 'tailnet.offerPairing').ok).toBe(false)
+})
+
+test('a stored session with no record of how it paired is held to the tailnet’s grant', () => {
+  const seeded = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+  const stored = {
+    id: 'unrecorded',
+    name: 'Chrome on macOS',
+    kind: 'web',
+    owner: true,
+    scopes: ['conversation:read', 'access:manage'],
+    createdAt: '2026-10-02T00:00:00.000Z',
+    expiresAt: '2026-11-01T00:00:00.000Z',
+    lastSeenAt: null,
+    secretHash: 'stored-hash',
+  }
+  seeded.run('INSERT INTO web_sessions (id, position, body) VALUES (?, 0, ?)', [stored.id, JSON.stringify(stored)])
+  seeded.close()
+  const sessions = store()
+  expect(sessions.get('unrecorded')?.route).toBe('tailnet')
+  expect(sessions.grantFor('unrecorded')?.scopes).not.toContain('access:manage')
+  expect(sessions.grantFor('unrecorded')?.scopes).toContain('settings:write')
 })
 
 test('only the hash reaches disk, owner-only', async () => {

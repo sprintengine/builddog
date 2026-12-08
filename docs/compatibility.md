@@ -1019,10 +1019,17 @@ reaches a BuildDog: `tailnet.*`, `mesh.*`, `webDevices.*`, `mcpHttp.*`,
 `localApps.*` and `gateway.status`, with their streams, which needed
 `settings:write` before. Each is still an owner's, and the ones that let
 someone in are still the desktop's own windows' (`window`). An owner's
-credential on the machine and an owner's browser hold it; an owner's paired
-device does not, so it can use the machine fully and still cannot pair,
-approve or revoke anything. An older BuildDog drops the name and keeps
-`settings:write` on those methods.
+credential on the machine holds it, and so does an owner's browser that
+paired on the machine's loopback, which is the owner sitting at the machine:
+a server with no desktop window still manages its browsers and devices from a
+local tab. An owner's browser that paired over the tailnet does not hold it,
+and neither does an owner's paired device. Handing out access stays on the
+machine itself. Which of the two a browser is comes from how its session
+paired (`route`, recorded since the listener first shipped); a stored session
+that does not record it is read as paired over the tailnet. An owner's
+browser takes its scopes from the build it talks to, not from the list saved
+when it paired, so a scope added later reaches it at once. An older BuildDog
+drops the name and keeps `settings:write` on those methods.
 `terminals` (2026-11-12) adds the terminals on the BuildDog's machine:
 `terminal.list`, `terminal.status`, `terminal.open`, `terminal.resume`,
 `terminal.write`, `terminal.ack`, `terminal.resize`, `terminal.setVisible`,
