@@ -40,7 +40,7 @@ import type { StudioGateway } from '../core/studio-gateway'
 import type { StudioPlatform } from '../platform/platform'
 import { copy } from '../../shared/copy'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
-import { EMPTY_MODULE_SURFACES } from '../../shared/modules/registry-snapshot'
+import { EMPTY_MODULE_SURFACES, extensionContributedSurfaces } from '../../shared/modules/registry-snapshot'
 import { createExtensionScaffoldHandlers, resolveScaffoldRoots } from '../../main/extension-scaffold'
 import { createExtensionAgentTools } from './extension-agent-tools'
 
@@ -284,25 +284,31 @@ export function createServerModules(deps: {
   /**
    * The registry that `extension.list` and `extension.status` read: the one
    * a window of this server reported, or, on a server with no window of its
-   * own, the modules that its kernel resolved. A window's registry carries the
-   * window's own modules too; a server with none runs only what its kernel holds.
+   * own, the modules that its kernel resolved, each with what its
+   * extension.json contributes. A window's registry carries the window's own
+   * modules too; a server with none runs only what its kernel holds.
    */
   const agentRegistry = (): ModuleRegistrySnapshot | null => {
     if (deps.windows) return registry.read()
     if (!load) return null
     const summaries = lifecycle.list()
+    // What each extension's extension.json contributes, as a window would register it.
+    const contributes = new Map(
+      discovery.current().modules.map((module) => [module.manifest.id, module.extension.contributes] as const),
+    )
     return {
       capturedAt: Date.now(),
       channel: platform.paths.isPackaged() ? 'production' : 'development',
       modules: manifests.map((manifest) => {
         const on = summaries.find((summary) => summary.id === manifest.id)?.enabled ?? false
+        const declared = contributes.get(manifest.id)
         return {
           id: manifest.id,
           manifest,
           source: manifest.source === 'third-party' ? 'third-party' : 'bundled',
           enabled: on,
           absence: on ? null : { reason: 'disabled', message: copy.server.extensions.switchedOffHere(manifest.id) },
-          surfaces: EMPTY_MODULE_SURFACES,
+          surfaces: declared ? extensionContributedSurfaces(manifest.id, declared) : EMPTY_MODULE_SURFACES,
         }
       }),
     }
