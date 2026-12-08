@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { connect as connectSocket } from 'node:net'
 import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { afterAll, beforeAll, test } from 'vitest'
 
@@ -20,6 +21,7 @@ import { scaffoldModuleProject } from '../../packages/extension-sdk/src/scaffold
 import { createPanelWindow, type PanelControls } from '../../packages/extension-sdk/src/testing-window'
 import { createSurfaceReader } from '../../packages/surface-reader/src/index'
 import { copy } from '../shared/copy'
+import { tailnetDeviceStudioScopes, type TailnetScope } from '../shared/tailnet'
 import { chatExtensionContributions } from './extensions/agent-contributions/projection'
 import { DATA_DIR_RECORD_FILE } from './core/data-dir'
 import {
@@ -614,7 +616,7 @@ function viewPanel(client: StudioClient, panel: StudioSurfacePanelRef) {
     send(up) {
       if (viewer === null) return
       sentEdit = up.edit
-      client.request('surfaces.act', { viewer, up }).catch((error: unknown) => {
+      client.request('surfaces.act', { viewer, up, commandId: randomUUID() }).catch((error: unknown) => {
         failures.push(error instanceof Error ? error.message : String(error))
       })
     },
@@ -767,7 +769,13 @@ test('a surface panel of a standalone server is drawn and changed by every clien
     opened.push(owner, second)
     assert.ok(owner.supports('surface-panels'), 'the server says that it serves surface panels')
     const moduleId = await installApproved(owner, join(project, 'extension'))
-    const panel: StudioSurfacePanelRef = { extensionId: moduleId, panelId: 'tasks', workspaceId: 'workspace-1' }
+    // A panel is opened for one of this server's workspaces, or for none: an id that names no workspace is refused,
+    // so that made-up ids cannot grow the panel's models in the worker.
+    const nowhere = viewPanel(owner, { extensionId: moduleId, panelId: 'tasks', workspaceId: 'made-up' })
+    await eventually(async () => nowhere.ended() !== null, 'a made-up workspace is refused')
+    assert.match(nowhere.ended()!, /no workspace "made-up"/u)
+    nowhere.close()
+    const panel: StudioSurfacePanelRef = { extensionId: moduleId, panelId: 'tasks', workspaceId: null }
 
     // Two windows of the owner view the panel, and a task added in one is on the board in both.
     const one = viewPanel(owner, panel)
@@ -801,27 +809,39 @@ test('a surface panel of a standalone server is drawn and changed by every clien
     await inTab.controls.press({ role: 'button', text: 'Add' })
     assert.deepEqual(inTab.refusals, [])
     await eventually(async () => one.cards('todo').includes('From the tab'), 'the window sees the tab’s task')
+    await inTab.controls.move({ type: 'BoardCard', label: 'From the tab' }, { toLaneId: 'done', index: 0 })
+    await eventually(async () => one.cards('done').includes('From the tab'), 'the window sees the tab’s move')
 
-    // An app paired to read the extensions may look at the panel, and its actions are refused with a sentence.
-    const offered = await owner.request('localApps.offer', {
-      commandId: 'offer reader',
-      input: { name: 'reader app', scopes: ['extensions:read'], ceiling: 'manual', toolReach: 'own' },
-    })
-    const app = await connect({
-      transport: socketTransport({ socketPath: ready.rpcSocket }),
-      client: { name: 'reader app' },
-      auth: { pairingCode: offered.code },
-      reconnect: false,
-      heartbeat: false,
-      parkWhenOffline: false,
-    })
-    opened.push(app)
-    const inApp = viewPanel(app, panel)
-    opened.push(inApp)
-    await eventually(async () => inApp.cards('done').includes('Ship it'), 'the app draws the board')
-    await inApp.controls.press({ role: 'button', text: 'Add' })
-    assert.equal(inApp.refusals.length, 1, JSON.stringify(inApp.refusals))
-    assert.match(inApp.refusals[0]!, /may look at this panel but not change it\./u)
+    // A paired device holds what its pairing's scopes carry (tailnetDeviceStudioScopes): one that may drive the
+    // chats changes the panel, and one that may only read them sees it and is refused in a sentence. The
+    // standalone server has no tailnet listener here, so each is paired as an app that holds the same scopes.
+    const device = async (name: string, scopes: readonly TailnetScope[]) => {
+      const offered = await owner.request('localApps.offer', {
+        commandId: `offer ${name}`,
+        input: { name, scopes: tailnetDeviceStudioScopes(scopes), ceiling: 'manual', toolReach: 'own' },
+      })
+      const client = await connect({
+        transport: socketTransport({ socketPath: ready.rpcSocket }),
+        client: { name },
+        auth: { pairingCode: offered.code },
+        reconnect: false,
+        heartbeat: false,
+        parkWhenOffline: false,
+      })
+      opened.push(client)
+      const view = viewPanel(client, panel)
+      opened.push(view)
+      return view
+    }
+    const driving = await device('driving phone', ['conversation:operate'])
+    await eventually(async () => driving.cards('done').includes('From the tab'), 'the driving device draws the board')
+    await driving.controls.move({ type: 'BoardCard', label: 'From the tab' }, { toLaneId: 'todo', index: 0 })
+    assert.deepEqual(driving.refusals, [])
+    await eventually(async () => one.cards('todo').includes('From the tab'), 'the window sees the device’s move')
+    const reading = await device('reading phone', ['conversation:read'])
+    await eventually(async () => reading.cards('todo').includes('From the tab'), 'the reading device draws the board')
+    await reading.controls.press({ role: 'button', text: 'Add' })
+    assert.deepEqual(reading.refusals, ['reading phone may look at this panel but not change it.'])
 
     // An action larger than a panel takes is refused at the door, before the worker sees it.
     const viewer = one.viewer()
@@ -829,6 +849,7 @@ test('a surface panel of a standalone server is drawn and changed by every clien
     await assert.rejects(
       owner.request('surfaces.act', {
         viewer,
+        commandId: 'too large',
         up: {
           surface: one.reader.surfaceId ?? 'tasks',
           edit: 999,
@@ -854,12 +875,18 @@ test('a surface panel of a standalone server is drawn and changed by every clien
 
     // The worker dies: the server starts it again, and the viewers are drawn afresh from a new snapshot.
     const beforeCrash = one.viewer()
+    const otherBeforeCrash = two.viewer()
     const told = one.unavailable.length
     process.kill(workerPid(served.child.pid!), 'SIGKILL')
     await eventually(async () => one.unavailable.length > told, 'the window is told that the worker stopped', 20_000)
     await eventually(async () => one.viewer() !== null, 'the window has a viewer again after the crash', 30_000)
     assert.notEqual(one.viewer(), beforeCrash)
-    await eventually(async () => two.cards('done').includes('Ship it'), 'the other window is drawn again too')
+    await eventually(
+      async () => two.viewer() !== null && two.viewer() !== otherBeforeCrash,
+      'the other window has a viewer again too',
+      30_000,
+    )
+    assert.ok(two.cards('done').includes('Ship it'), 'the other window is drawn again from the new snapshot')
     assert.equal(two.ended(), null)
 
     // A panel that sends more than a client takes is refused at the door, and its viewer is told in one sentence.
@@ -870,7 +897,7 @@ test('a surface panel of a standalone server is drawn and changed by every clien
     assert.deepEqual(loud.unavailable, [copy.server.extensions.surfaces.tooLarge])
     assert.equal(loud.viewers.length, 0, 'nothing of the envelope reached the client')
 
-    for (const view of [one, two, inTab, inApp]) assert.deepEqual(view.failures, [])
+    for (const view of [one, two, inTab, driving, reading]) assert.deepEqual(view.failures, [])
   } finally {
     for (const each of opened.reverse()) each.close()
     await stopServed(served)
