@@ -113,6 +113,7 @@ export const CATALOGUE_CONTRIBUTION_KINDS = [
   'hooks',
   'events',
   'syntaxes',
+  'themes',
   'customEditors',
   'keybindings',
   'statusBarItems',

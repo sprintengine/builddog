@@ -155,7 +155,6 @@ export type ExtensionEditorContentKind = (typeof EXTENSION_EDITOR_CONTENT_KINDS)
 
 /** Contribution points held for later formats: each must be empty for now. */
 export const EXTENSION_RESERVED_POINTS: Readonly<Record<string, string>> = {
-  themes: 'app color themes',
   terminalThemes: 'terminal color themes',
   iconThemes: 'file icon themes',
   fonts: 'font families',
@@ -699,6 +698,43 @@ const CONTRIBUTES: ObjectNode = {
         },
       },
       doc: 'Syntax highlighting for a language, in chat code blocks and the editor.',
+      since: V1,
+      tier: 'content',
+    },
+    themes: {
+      node: {
+        kind: 'array',
+        max: 16,
+        unique: byId,
+        items: {
+          kind: 'object',
+          title: 'ThemeContribution',
+          fields: {
+            id: {
+              node: idNode(),
+              required: true,
+              doc: 'Id, unique among this extension’s themes.',
+              since: V1,
+              example: 'harbour',
+            },
+            name: {
+              node: displayText(64),
+              required: true,
+              doc: 'The theme’s name, as the theme picker shows it.',
+              since: V1,
+              example: 'Harbour',
+            },
+            path: {
+              node: pathNode(['.json']),
+              required: true,
+              doc: 'A theme file in JSON, at most 64 KiB: `scheme` (`light` or `dark`) and `colors`, BuildDog’s own colour names with a hex or `rgb()` value each. Seven colours are required; the rest are worked out from them or left to BuildDog.',
+              since: V1,
+              example: 'themes/harbour.json',
+            },
+          },
+        },
+      },
+      doc: 'Colour themes for the whole window, listed in the theme picker beside BuildDog’s own.',
       since: V1,
       tier: 'content',
     },
@@ -1275,7 +1311,7 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
     tier: {
       node: { kind: 'string', max: 16, enum: EXTENSION_TIERS },
       required: true,
-      doc: 'The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.',
+      doc: 'The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.',
       since: V1,
       example: 'ui',
     },
@@ -1382,6 +1418,12 @@ export type ExtensionMcpToolContribution = {
   inputSchema: Record<string, unknown>
 }
 
+/** A colour theme: its file holds the scheme and the colours (content-themes.ts). */
+export type ExtensionThemeContribution = {
+  id: string
+  name: string
+  path: string
+}
 export type ExtensionSyntaxContribution = {
   id: string
   title: string
@@ -1458,6 +1500,7 @@ export type ExtensionContributions = {
   hooks: ExtensionHookContribution[]
   events: ExtensionEventContribution[]
   syntaxes: ExtensionSyntaxContribution[]
+  themes: ExtensionThemeContribution[]
   customEditors: ExtensionCustomEditorContribution[]
   keybindings: ExtensionKeybindingContribution[]
   statusBarItems: ExtensionStatusBarItemContribution[]
@@ -1513,6 +1556,7 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
   hooks: [],
   events: [],
   syntaxes: [],
+  themes: [],
   customEditors: [],
   keybindings: [],
   statusBarItems: [],

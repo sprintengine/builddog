@@ -56,6 +56,7 @@ test('the sample installs with no approval asked, and its grammar is served chec
 
   const content = await lifecycle.content({ moduleId: KEY, kind: 'syntax', id: 'tally' })
   assert.ok(content.ok, content.ok ? '' : content.message)
+  assert.ok(content.content.kind === 'syntax')
   assert.equal(content.content.grammar.scopeName, 'source.tally')
   assert.equal('$schema' in content.content.grammar, false, 'keys the engine does not read are dropped')
   assert.equal('fileTypes' in content.content.grammar, false)
@@ -92,6 +93,43 @@ test('a grammar that would never highlight is refused at install', async () => {
   assert.equal(installed.ok, false)
   if (installed.ok) return
   assert.match(installed.issues?.[0]?.message ?? '', /names no repository rule: #nowhere/)
+})
+
+const THEME_SAMPLE = join(process.cwd(), 'packages/extension-sdk/examples/harbour-theme')
+
+test('an extension with only a theme installs with no approval asked, and its theme is served checked', async () => {
+  const { lifecycle } = setUp()
+  const installed = await lifecycle.install(THEME_SAMPLE)
+  assert.ok(installed.ok, installed.ok ? '' : installed.message)
+  assert.deepEqual(installed.approval, { state: 'not-needed' })
+  const content = await lifecycle.content({ moduleId: 'local.harbour-theme', kind: 'theme', id: 'harbour' })
+  assert.ok(content.ok, content.ok ? '' : content.message)
+  assert.ok(content.content.kind === 'theme')
+  assert.equal(content.content.scheme, 'dark')
+  assert.equal(content.content.colors.bgApp, '#101820')
+  assert.equal((await lifecycle.content({ moduleId: 'local.harbour-theme', kind: 'theme', id: 'nope' })).ok, false)
+})
+
+test('a theme whose value could load something is refused at install, and one changed after install is not served', async () => {
+  const { dataDir, lifecycle } = setUp()
+  const folder = mkdtempSync(join(tmpdir(), 'theme-'))
+  cpSync(THEME_SAMPLE, folder, { recursive: true })
+  const themePath = join(folder, 'themes', 'harbour.json')
+  const original = readFileSync(themePath, 'utf8')
+  writeFileSync(themePath, original.replace('"#101820"', '"url(https://example.com/a.png)"'))
+  const refused = await lifecycle.install(folder)
+  assert.equal(refused.ok, false)
+  if (refused.ok) return
+  assert.match(refused.issues?.[0]?.message ?? '', /colors\.bgApp\): must be a hex colour/)
+
+  writeFileSync(themePath, original)
+  const installed = await lifecycle.install(folder)
+  assert.ok(installed.ok, installed.ok ? '' : installed.message)
+  const key = installed.moduleId
+  const installedPath = join(dataDir, 'extensions', key, 'themes', 'harbour.json')
+  writeFileSync(installedPath, original.replace('"#101820"', '"var(--text-strong)"'))
+  const content = await lifecycle.content({ moduleId: key, kind: 'theme', id: 'harbour' })
+  assert.equal(content.ok, false)
 })
 
 test('declared settings read as their defaults until set, and a value is held to its declaration', async () => {

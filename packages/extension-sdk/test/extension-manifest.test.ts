@@ -73,6 +73,7 @@ test('the smallest manifest validates, with no permissions and every point empty
     hooks: [],
     events: [],
     syntaxes: [],
+    themes: [],
     customEditors: [],
     keybindings: [],
     statusBarItems: [],
@@ -495,8 +496,8 @@ test('a reserved point must be empty for now', () => {
     )
     refusedAt(base({ contributes: { [point]: {} } }), `contributes.${point}`, /must be empty/)
   }
-  const manifest = accepted(base({ contributes: { themes: [] } }))
-  assert.equal('themes' in manifest.contributes, false, 'a reserved point is not carried into the result')
+  const manifest = accepted(base({ contributes: { iconThemes: [] } }))
+  assert.equal('iconThemes' in manifest.contributes, false, 'a reserved point is not carried into the result')
 })
 
 test('requiredExtensionTier is the least tier a manifest’s contents need', () => {

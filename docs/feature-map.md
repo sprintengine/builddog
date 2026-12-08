@@ -716,12 +716,13 @@ worktree is cut, and `src/server/extensions/hooks/workspace-hooks.ts`) and edito
 `src/main/providers/claude-agent-provider-extension-hooks.test.ts` (and its opt-in `.live.test.ts` against the real
 CLI).
 
-**Content contributions** (syntaxes, keybindings, status bar items, settings; no approval needed): checked by
-`packages/extension-sdk/src/content-syntaxes.ts`, served by `src/main/modules/extension-content.ts` and
+**Content contributions** (syntaxes, themes, keybindings, status bar items, settings; no approval needed): checked
+by `packages/extension-sdk/src/content-syntaxes.ts` and `packages/extension-sdk/src/content-themes.ts`, served by `src/main/modules/extension-content.ts` and
 `src/main/modules/extension-declared-settings.ts`; drawn by `src/renderer/src/lib/highlight/contributedSyntaxes.ts`,
 `src/renderer/src/modules/extension-contributions.tsx` (keybindings, status bar items) and
 `src/renderer/src/components/extensions/ExtensionSettingsForm.tsx`. Wire: `extension.content`,
-`extension.settings`, `extension.setSetting`. Sample: `packages/extension-sdk/examples/content-sample/`. Tests:
+`extension.settings`, `extension.setSetting`. Samples: `packages/extension-sdk/examples/content-sample/`,
+`packages/extension-sdk/examples/harbour-theme/`. Tests:
 `packages/extension-sdk/test/content-contributions.test.ts`, `src/main/modules/extension-content.test.ts`.
 
 **A command that takes over a BuildDog action** (`replaces` in `contributes.commands`): the field and its action list

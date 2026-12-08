@@ -776,7 +776,7 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
     capability: STUDIO_EXTENSION_HOST_CAPABILITY,
     params: (value) => {
       if (!moduleId(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
-      if (value.kind !== 'syntax') return studioParamsRefused('"kind" is syntax.')
+      if (value.kind !== 'syntax' && value.kind !== 'theme') return studioParamsRefused('"kind" is syntax or theme.')
       if (typeof value.id !== 'string' || value.id.length === 0 || value.id.length > MAX_SURFACE_ID_CHARS)
         return studioParamsRefused('"id" is the contribution\'s id in extension.json.')
       return studioParams({ moduleId: value.moduleId, kind: value.kind, id: value.id })

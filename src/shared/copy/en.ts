@@ -1811,6 +1811,7 @@ export const en = {
         couldNotBeRead: (path: unknown) => `${path} could not be read.`,
         extensionMayNotRunAs: (key: unknown) => `Extension "${key}" may not run as it is now.`,
         extensionHasNoSyntax: (key: unknown, id: unknown) => `Extension "${key}" has no syntax "${id}".`,
+        extensionHasNoTheme: (key: unknown, id: unknown) => `Extension "${key}" has no theme "${id}".`,
         namesWhichIsMissingOr: (path: unknown) => `names ${path}, which is missing or too large.`,
         namesWhichIsMissingOr2: (configuration: unknown) => `names ${configuration}, which is missing or too large.`,
         firstProblem: (path: string, issuePath: string | undefined, message: string | undefined) =>
@@ -13465,6 +13466,7 @@ export const en = {
       toolForAgents: 'Tool for agents',
       agentHook: 'Agent hook',
       syntaxHighlighting: 'Syntax highlighting',
+      colourTheme: 'Colour theme',
       editor: 'Editor',
       keyboardShortcut: 'Keyboard shortcut',
       statusBarItem: 'Status bar item',

@@ -489,7 +489,7 @@ export type ExtensionFrameDocument = {
 // ── What a content extension adds ───────────────────────────────────────────
 
 /** What `extension.content` serves. */
-export type StudioExtensionContentKind = 'syntax'
+export type StudioExtensionContentKind = 'syntax' | 'theme'
 
 /** `extension.content`'s params: an extension, a kind, and the contribution's id in its extension.json. */
 export type StudioExtensionContentRequest = { moduleId: string; kind: StudioExtensionContentKind; id: string }
@@ -505,13 +505,16 @@ export type LanguageConfigurationView = {
 /**
  * One piece of a content extension, checked on the server that serves it: a
  * syntax's TextMate grammar (only the keys a TextMate engine reads) and its
- * language configuration.
+ * language configuration, or a theme's scheme and colours (only the names a
+ * theme may set, each a plain colour).
  */
-export type ExtensionContent = {
-  kind: 'syntax'
-  grammar: Record<string, unknown> & { scopeName: string }
-  configuration?: LanguageConfigurationView
-}
+export type ExtensionContent =
+  | {
+      kind: 'syntax'
+      grammar: Record<string, unknown> & { scopeName: string }
+      configuration?: LanguageConfigurationView
+    }
+  | { kind: 'theme'; scheme: 'light' | 'dark'; colors: Record<string, string> }
 
 /** `extension.settings`: an extension's declared settings' values here, each its default until set. */
 export type ExtensionSettingValues = { values: Record<string, ExtensionSettingValueView> }

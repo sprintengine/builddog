@@ -37,6 +37,7 @@ import {
 } from './extension-manifest.js'
 import type { ThirdPartyManifestIssue } from './manifest-validate.js'
 import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
+import { parseThemeFile } from './content-themes.js'
 import { computeModuleFileDigestsSync, moduleFileDigestIssuesSync } from './module-files.js'
 import {
   generateModuleSigningKeyPair,
@@ -208,6 +209,9 @@ function declaredFiles(manifest: ExtensionManifest): Array<{ path: string; file:
     if (syntax.configuration)
       files.push({ path: `contributes.syntaxes[${index}].configuration`, file: syntax.configuration })
   })
+  manifest.contributes.themes.forEach((theme, index) =>
+    files.push({ path: `contributes.themes[${index}].path`, file: theme.path }),
+  )
   if (manifest.icon) files.push({ path: 'icon', file: manifest.icon })
   if (manifest.cover) files.push({ path: 'cover', file: manifest.cover })
   manifest.screenshots?.forEach((file, index) => files.push({ path: `screenshots[${index}]`, file }))
@@ -310,6 +314,16 @@ function pack(args: string[]): void {
         ...configuration.issues.map((issue) => ({
           path: `contributes.syntaxes[${index}].configuration`,
           message: `${syntax.configuration}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
+        })),
+      )
+  })
+  manifest.contributes.themes.forEach((theme, index) => {
+    const checked = parseThemeFile(readFileSync(join(sourceDir, theme.path), 'utf8'))
+    if (!checked.ok)
+      content.push(
+        ...checked.issues.map((issue) => ({
+          path: `contributes.themes[${index}].path`,
+          message: `${theme.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
         })),
       )
   })

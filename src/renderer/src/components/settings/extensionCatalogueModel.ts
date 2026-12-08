@@ -98,6 +98,7 @@ const CONTRIBUTION_WORDS: Record<string, string> = {
   mcpTools: copy.settings.extensionCatalogueModel.toolForAgents,
   hooks: copy.settings.extensionCatalogueModel.agentHook,
   syntaxes: copy.settings.extensionCatalogueModel.syntaxHighlighting,
+  themes: copy.settings.extensionCatalogueModel.colourTheme,
   customEditors: copy.settings.extensionCatalogueModel.editor,
   keybindings: copy.settings.extensionCatalogueModel.keyboardShortcut,
   statusBarItems: copy.settings.extensionCatalogueModel.statusBarItem,
