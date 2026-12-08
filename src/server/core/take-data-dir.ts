@@ -20,6 +20,7 @@ import { errorMessage } from '../../shared/errors'
 import { prepareDataFolder, serverKeeps, type PrepareDataFolderOptions } from '../environment/data-format'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
 import { openStudioDatabase, type StudioDatabase } from '../db/database'
+import { copy } from '../../shared/copy'
 
 // How a core takes its data directory: the run lock, then the record of whose
 // cipher seals it. The two roles answer a problem in opposite ways.
@@ -207,7 +208,9 @@ function takeForServer(
 ): TakenDataDir {
   const dataDir = platform.paths.dataDir()
   const unusable = (error: unknown): never => {
-    throw new StudioDataDirUnusableError(`The data directory ${dataDir} cannot be used: ${errorMessage(error)}`)
+    throw new StudioDataDirUnusableError(
+      copy.server.core.takeDataDir.theDataDirectoryCannotBe(dataDir, errorMessage(error)),
+    )
   }
   let taken: ReturnType<typeof acquireDataDirLock>
   try {
@@ -242,9 +245,7 @@ function takeForServer(
   try {
     const sealedBy = (deps.readSecrets ?? readDataDirSecrets)(dataDir)
     if (sealedBy === 'desktop-keychain' && platform.secrets.available()) {
-      throw new StudioDataDirUnusableError(
-        `${dataDir} holds secrets the desktop's keychain sealed; a server there must run with its secrets off.`,
-      )
+      throw new StudioDataDirUnusableError(copy.server.core.takeDataDir.holdsSecretsTheDesktopsKeychain(dataDir))
     }
     if (sealedBy === null && platform.secrets.available()) (deps.record ?? recordDataDirSecrets)(dataDir, 'server-key')
   } catch (error) {

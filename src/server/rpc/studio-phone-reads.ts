@@ -9,6 +9,7 @@ import type {
 import type { StudioPhoneReads } from '../backlog/backlog-domain'
 import type { StudioPathPurpose } from './studio-rpc-types'
 import { isMachinePath } from '../../shared/machine-paths'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `backlog.*`, `shares.list` and the pull request
 // reads, once the router has held the grant to each method's scope. An update
@@ -46,7 +47,10 @@ export type StudioPhoneReadsHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: keyof Map) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioPhoneReads.thisBuildDogDoesNotServe(method) },
+  }) as const
 
 function answer<T>(outcome: { ok: true; value: T } | { ok: false; code: Code; message: string }): Answer<T> {
   return outcome.ok

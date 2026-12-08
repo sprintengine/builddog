@@ -15,6 +15,7 @@ import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioFileSystem, StudioFileSystemWatch } from '../files/studio-file-system'
 import type { StudioRequestContext } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the files on this machine by path: the
 // `file-system` family, and the search, stat, picture and repository-root
@@ -353,7 +354,8 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
     asking: Pick<StudioFileSystemAsking, 'grant' | 'context'>,
     listener: Parameters<StudioFileSystem['watch']>[2],
   ): Promise<StudioFileSystemWatch | { ok: false; code: 'not_found' | 'unavailable'; message: string }> {
-    if (!fileSystem) return { ok: false, code: 'unavailable', message: 'This BuildDog does not serve files.watchPath.' }
+    if (!fileSystem)
+      return { ok: false, code: 'unavailable', message: copy.server.rpc.studioFileSystem.thisBuildDogDoesNotServe }
     const at = await placePath(fileSystem, params.path, asking, 'read')
     if (!at.ok) return { ok: false, ...unplaced(at).error }
     return fileSystem.watch(at.path, params.includeIgnored === true, listener)

@@ -26,6 +26,7 @@ import { readStudioEnvironmentId } from './environment/environment-id'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
 import type { SignIns } from './machine/machine-sign-in'
+import { copy } from '../shared/copy'
 
 // A Studio server under plain Node: the core and its gateway, with nothing of
 // Electron. The `studio-server` entry (main.ts) runs it from a shell; a later
@@ -192,7 +193,10 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
   } catch (error) {
     throw new StudioServerStartError(
-      `The data directory ${options.dataDir} cannot be used: ${error instanceof Error ? error.message : String(error)}`,
+      copy.server.studioServer.theDataDirectoryCannotBe(
+        options.dataDir,
+        error instanceof Error ? error.message : String(error),
+      ),
       EXIT_DATA_DIR_UNUSABLE,
     )
   }
@@ -328,7 +332,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       await started.shutdown().catch(() => undefined)
       await core.shutdown()
       throw new StudioServerStartError(
-        `The web listener did not start: ${error instanceof Error ? error.message : String(error)}`,
+        copy.server.studioServer.theWebListenerDidNot(error instanceof Error ? error.message : String(error)),
         EXIT_FAILED,
       )
     }

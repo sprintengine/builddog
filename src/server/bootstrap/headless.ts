@@ -21,6 +21,7 @@ import { runShutdownLegs, type ServerStart } from './serve'
 import { readHostId, writeServerRecord } from './server-record'
 import { STUDIO_PROTOCOL_MIN_SUPPORTED, STUDIO_PROTOCOL_VERSION } from '../../../packages/studio-protocol/src/public'
 import type { Duplex } from 'node:stream'
+import { copy } from '../../shared/copy'
 
 // A headless server's start from its envelope: the same core, gateway and
 // owner socket `studio-server serve` runs, with the locations the envelope
@@ -276,12 +277,9 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
       agentStateRelay?.close()
       await agentStateListener?.stop()
       await server.stop()
-      throw Object.assign(
-        new Error('Neither of the front door’s ways in could open, so Windows cannot reach this server.'),
-        {
-          exitCode: SERVER_EXIT.temporary,
-        },
-      )
+      throw Object.assign(new Error(copy.server.bootstrap.headless.neitherOfTheFrontDoors), {
+        exitCode: SERVER_EXIT.temporary,
+      })
     }
   }
 

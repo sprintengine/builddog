@@ -24,6 +24,7 @@ import type { ExecutionHostId } from '../../shared/execution-host'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { scheduledAgentTitle, type ScheduledAgent, type ScheduledAgentView } from '../../shared/scheduled-agents'
 import type { StudioPlatform } from '../platform/platform'
+import { copy } from '../../shared/copy'
 
 // Scheduled agents, as every Studio server runs them: the desktop's core in
 // process and out of process, a standalone server, a WSL distribution's and an
@@ -234,13 +235,15 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
         send: async (chat, commandId, message) => {
           const conversationHost = deps.createConversationHost()
           const key = conversationHost.resolveKey(chat.workspaceId, chat.agentId)
-          if (!key) return { ok: false, message: 'The chat is no longer there.' }
+          if (!key) return { ok: false, message: copy.server.core.studioScheduledAgents.theChatIsNoLonger }
           const sent = await conversationHost.command(key, SCHEDULED_RUN_CLIENT_ID, commandId, {
             kind: 'send',
             message: message.prompt,
             ...(message.skills.length > 0 ? { skills: message.skills } : {}),
           })
-          return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? 'The chat did not take it.' }
+          return sent.ok
+            ? { ok: true }
+            : { ok: false, message: sent.message ?? copy.server.core.studioScheduledAgents.theChatDidNotTake }
         },
         warn,
       }).catch((error: unknown) => {

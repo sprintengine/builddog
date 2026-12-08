@@ -8,6 +8,7 @@ import { acceptWebSocket, refuseUpgrade, webSocketKeyOf, webSocketStream } from 
 import { createTicketAuthenticator, mintStudioTicket } from './studio-frame-port'
 import type { StudioRpcConnection } from './studio-rpc-connection'
 import type { StudioAuthenticator } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // Studio's own windows reach their server here: a WebSocket on 127.0.0.1, the
 // Studio protocol on `/ws` and nothing else. A loopback port is open to every
@@ -191,10 +192,10 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
   return {
     async ticket(request) {
       // A server on its way out mints nothing: the window asks again, and finds its successor.
-      if (stopped) throw new Error('BuildDog is closing, so this window cannot connect to it now.')
+      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
       const listeningOn = await listen()
       // Stopped while it started listening: no ticket for a listener that is gone.
-      if (stopped) throw new Error('BuildDog is closing, so this window cannot connect to it now.')
+      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
       prune()
       const ticket = mintStudioTicket()
       outstanding.set(hashTicket(ticket), { windowKey: request.windowKey, origin: request.origin, mintedAt: now() })

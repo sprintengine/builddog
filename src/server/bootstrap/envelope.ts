@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 import { isRecord } from '../../shared/records'
+import { copy } from '../../shared/copy'
 
 // What a process that starts a Studio server hands it, what the server says
 // back, and the exit codes that tell the starter whether to try again.
@@ -222,7 +223,10 @@ const CHANNELS = new Set(['latest', 'nightly'])
  * shell can add one an older server does not read.
  */
 export function parseServerBootstrapEnvelope(value: unknown): EnvelopeParseResult {
-  const fail = (message: string): EnvelopeParseResult => ({ ok: false, message: `Bootstrap envelope: ${message}` })
+  const fail = (message: string): EnvelopeParseResult => ({
+    ok: false,
+    message: copy.server.bootstrap.envelope.bootstrapEnvelope(message),
+  })
   if (!isRecord(value)) return fail('not an object.')
   if (value.v !== SERVER_BOOTSTRAP_VERSION)
     return fail(`version ${String(value.v)} is not ${SERVER_BOOTSTRAP_VERSION}.`)

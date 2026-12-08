@@ -7,6 +7,7 @@ import {
   EXTENSION_MANIFEST_SINCE,
   validateExtensionManifest,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
+import { copy } from '../../../shared/copy'
 
 // A Claude Code plugin repository installed from a git URL, as an extension
 // that hands agents what it can: its skills (`skills/<name>/SKILL.md`) and its
@@ -144,7 +145,10 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   const name = typeof plugin.name === 'string' ? plugin.name : ''
   const id = slug(name, 63)
   if (!id)
-    return { kind: 'refused', message: 'The Claude Code plugin’s plugin.json has no name BuildDog can use as an id.' }
+    return {
+      kind: 'refused',
+      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginsPlugin,
+    }
   const version =
     typeof plugin.version === 'string' && /^\d+\.\d+\.\d+$/.test(plugin.version) ? plugin.version : '0.0.0'
 
@@ -178,7 +182,7 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   if (skills.length === 0 && mcpServers.length === 0)
     return {
       kind: 'refused',
-      message: 'The Claude Code plugin holds no skills or MCP servers, which is what BuildDog installs of one.',
+      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginHolds,
     }
 
   const manifest = {
@@ -199,9 +203,9 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   if (!checked.ok)
     return {
       kind: 'refused',
-      message: `The Claude Code plugin cannot be read as an extension: ${checked.issues
-        .map((issue) => `${issue.path} ${issue.message}`)
-        .join('; ')}`,
+      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginCannot(
+        checked.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
+      ),
     }
   await writeFile(join(folder, EXTENSION_MANIFEST_FILENAME), `${JSON.stringify(manifest, null, 2)}\n`)
   return { kind: 'converted', leftOut }

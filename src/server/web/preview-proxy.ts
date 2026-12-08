@@ -126,7 +126,9 @@ export function replaceFrameAncestors(policy: string, studioOrigins: readonly st
 }
 
 export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
+  // not-copy: The preview service makes the id itself, so only a programming mistake raises this.
   if (!/^[\w-]{1,64}$/u.test(options.previewId)) throw new Error('A preview id is letters, digits, - and _.')
+  // not-copy: The preview service checks the port first, so only a programming mistake raises this.
   if (!Number.isInteger(options.targetPort) || options.targetPort < 1 || options.targetPort > 65535)
     throw new Error('A preview needs a port to pass through to.')
   const now = options.now ?? Date.now

@@ -55,6 +55,7 @@ import { parseCardAction, type CardAction } from '../../shared/hosted-card-feed'
 import { normalizeMcpServerConfig } from '../../shared/mcp/normalize-server'
 import type { StudioPlatform } from '../platform/platform'
 import { createStudioSkillArtwork, type StudioSkillArtwork } from './studio-skill-artwork'
+import { copy } from '../../shared/copy'
 
 // The skills, design systems and cards a Studio's agents are given
 // (`agent-skills`), composed in the core so every server serves them about
@@ -168,7 +169,7 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     listPlugins: listPluginRegistryEntries,
     pluginArtwork: () => skillArtwork.lookup(),
     trashItem: async (path) => {
-      if (!trash) throw new Error(`This BuildDog cannot move ${path} to the Trash on its machine; remove it by hand.`)
+      if (!trash) throw new Error(copy.server.core.studioAgentSkills.thisBuildDogCannotMoveTo(path))
       await trash(path)
     },
     // The machine's distribution's home (else the default's), cached for a minute.
@@ -278,7 +279,7 @@ function reparseCard(input: CardRunInput): { ok: true; input: CardRunInput } | {
   for (const entry of input.actions as unknown[]) {
     const parsed = parseCardAction(entry)
     if (!parsed.ok)
-      return { ok: false, message: `That card asks for something this build cannot do: ${parsed.message}` }
+      return { ok: false, message: copy.server.core.studioAgentSkills.thatCardAsksForSomething(parsed.message) }
     actions.push(parsed.action)
   }
   const mcpServers: McpServerConfig[] = []

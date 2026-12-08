@@ -7,6 +7,7 @@ import type {
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `cliRuntimes.*`, `cliVersions.*`, `cliModels.*`,
 // `launchSettings.*`, `textGeneration.*` and `commitMessage.*`: each method's
@@ -34,7 +35,10 @@ export type StudioAgentSettingsHandlerOptions = {
 const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
 
 const unserved = (method: StudioAgentSettingsMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioAgentSettings.thisBuildDogDoesNotServe(method) },
+  }) as const
 
 function ok<T>(result: T): { ok: true; result: T } {
   return { ok: true, result }

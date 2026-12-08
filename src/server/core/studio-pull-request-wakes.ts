@@ -68,6 +68,7 @@ export function studioPullRequestWakes(
     send: async (chat, text, commandId) => {
       host ??= deps.createHost({ origin: PULL_REQUEST_WATCH_ORIGIN })
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      // not-copy: The watch only writes this refusal to the server's log, so no person reads it.
       if (!key) return { ok: false, message: 'The chat has no folder on this machine' }
       return host.command(key, STUDIO_PULL_REQUEST_WATCH_CLIENT_ID, commandId, { kind: 'send', message: text })
     },

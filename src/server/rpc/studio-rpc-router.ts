@@ -908,13 +908,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     return {
       principal: studioGrantPrincipal(grant),
       permissionCeiling: grant.ceiling,
-      label: context.browser
-        ? grant.owner
-          ? 'your browser'
-          : `the browser "${grant.name}"`
-        : grant.owner
-          ? 'you'
-          : `"${grant.name}"`,
+      label: copy.server.studioRpcRouter.extensionInvoker(context.browser === true, grant.owner, grant.name),
       starter: starterOfGrant(grant),
       ...(context.browser ? { noTerminals: true as const } : {}),
       connectionId: context.connectionId,
@@ -2365,7 +2359,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'providers.signInStart': ({ commandId, providerId }, { grant, voice }) =>
       signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
         const cli = signInCli(providerId)
-        return cli ? table.start(cli) : { ok: false as const, message: 'This chat has no CLI to sign in.' }
+        return cli ? table.start(cli) : { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
       }),
     'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
       signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),

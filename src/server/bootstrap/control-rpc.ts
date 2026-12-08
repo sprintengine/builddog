@@ -8,6 +8,8 @@
 // Values travel as the channel carries them: structured clones on a parent
 // port, so a `Uint8Array` arrives as one, and JSON on stdio.
 
+import { copy } from '../../shared/copy'
+
 export type ControlRpcFrame =
   | { t: 'req'; id: number; method: string; params: unknown }
   | { t: 'res'; id: number; ok: true; value: unknown }
@@ -80,6 +82,7 @@ export function createControlRpc(
   async function serve(id: number, method: string, params: unknown): Promise<void> {
     const handler = handlers.get(method)
     if (!handler) {
+      // not-copy: Only a call to a method that the other side never registers raises this, which is a programming mistake.
       deliver({ t: 'res', id, ok: false, error: { code: 'no_handler', message: `No handler for ${method}.` } })
       return
     }
@@ -104,14 +107,20 @@ export function createControlRpc(
       return new Promise<T>((resolve, reject) => {
         const timeoutMs = callOptions.timeoutMs ?? options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS
         const timer = setTimeout(() => {
-          if (settle(id)) reject(new ControlRpcError('timeout', `${method} was not answered within ${timeoutMs} ms.`))
+          if (settle(id))
+            reject(
+              new ControlRpcError(
+                'timeout',
+                copy.server.bootstrap.controlRpc.wasNotAnsweredWithinMs(method, timeoutMs),
+              ),
+            )
         }, timeoutMs)
         // Never what keeps a process alive: a server exiting does not wait on a call out.
         ;(timer as { unref?: () => void }).unref?.()
         pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer })
         if (!deliver({ t: 'req', id, method, params })) {
           settle(id)
-          reject(new ControlRpcError('unavailable', `${method} could not be sent: the control channel is closed.`))
+          reject(new ControlRpcError('unavailable', copy.server.bootstrap.controlRpc.couldNotBeSentThe(method)))
         }
       })
     },
@@ -144,6 +153,7 @@ export function createControlRpc(
         if (!entry) return true
         const answer = message as Extract<ControlRpcFrame, { t: 'res' }>
         if (answer.ok) entry.resolve(answer.value)
+        // not-copy: Only a peer that breaks the protocol sends a refusal without words, so no person reads this fallback.
         else entry.reject(new ControlRpcError(answer.error?.code ?? 'failed', answer.error?.message ?? 'Failed.'))
         return true
       }

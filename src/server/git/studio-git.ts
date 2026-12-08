@@ -71,6 +71,7 @@ import { createVersionControl } from './version-control'
 // paths already resolved.
 
 import type { StudioGit, StudioGitOptions } from './studio-git-types'
+import { copy } from '../../shared/copy'
 
 export type { StudioGit, StudioGitOptions } from './studio-git-types'
 
@@ -87,7 +88,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
   let hostTokens: GhHostTokenResolver | null = null
   const newProjectDeps = realNewProjectDeps(async () => (tokens ? tokens.resolveToken() : null))
   const noAccount = (): never => {
-    throw new Error('This BuildDog holds no GitHub account.')
+    throw new Error(copy.server.git.studioGit.thisBuildDogHoldsNoGitHub)
   }
   /** A changelist write answers with the reconciled set and tells every client to re-read. */
   const changed = async (repoRoot: string, write: Promise<Changelist[]>) => {

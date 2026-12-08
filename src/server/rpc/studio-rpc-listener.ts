@@ -12,6 +12,7 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import type { StudioRpcConnection } from './studio-rpc-connection'
+import { copy } from '../../shared/copy'
 
 // The owner socket: where the Studio RPC listens on this machine.
 //
@@ -99,9 +100,9 @@ export function ensurePrivateDirectory(directory: string, platform: NodeJS.Platf
   if (platform === 'win32') return
   const stats = lstatSync(directory)
   if (stats.isSymbolicLink() || !stats.isDirectory())
-    throw new Error(`${directory} is not a directory BuildDog can keep private.`)
+    throw new Error(copy.server.rpc.studioRpcListener.isNotADirectoryBuildDog(directory))
   if (typeof process.getuid === 'function' && stats.uid !== process.getuid())
-    throw new Error(`${directory} belongs to another user, so BuildDog will not listen there.`)
+    throw new Error(copy.server.rpc.studioRpcListener.belongsToAnotherUserSo(directory))
   if ((stats.mode & 0o077) !== 0) chmodSync(directory, 0o700)
 }
 
@@ -146,7 +147,7 @@ export function createStudioRpcListener(options: StudioRpcListenerOptions): Stud
         `${JSON.stringify({
           t: 'bye',
           code: 'too_many_connections',
-          message: `BuildDog is serving ${maxConnections} connections already.`,
+          message: copy.server.rpc.studioRpcListener.buildDogIsServingConnectionsAlready(maxConnections),
           retryAfterMs: 1_000,
         })}\n`,
       )
@@ -203,16 +204,16 @@ export function createStudioRpcListener(options: StudioRpcListenerOptions): Stud
       // never at the path this start would choose, so it is asked about here.
       const announced = readDiscovery()
       if (announced && (await probeStudioSocket(announced.socketPath)) === 'live')
-        throw new Error(`Another BuildDog is already serving this data directory on ${announced.socketPath}.`)
+        throw new Error(copy.server.rpc.studioRpcListener.anotherBuildDogIsAlreadyServing(announced.socketPath))
       const socketPath = options.socketPath ?? resolveStudioSocketPath(options.dataDir, platform)
       if (platform !== 'win32') {
         ensurePrivateDirectory(dirname(socketPath), platform)
         const found = await probeStudioSocket(socketPath)
         if (found === 'live')
-          throw new Error(`Another BuildDog is already serving this data directory on ${socketPath}.`)
+          throw new Error(copy.server.rpc.studioRpcListener.anotherBuildDogIsAlreadyServing(socketPath))
         if (found === 'stale') {
           if (!lstatSync(socketPath).isSocket())
-            throw new Error(`${socketPath} is in the way and is not a socket, so BuildDog left it alone.`)
+            throw new Error(copy.server.rpc.studioRpcListener.isInTheWayAnd(socketPath))
           unlinkSync(socketPath)
         }
       }

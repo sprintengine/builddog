@@ -13,6 +13,7 @@ import { isAbsolute, join } from 'node:path'
 
 import { namesAnyPath, placePath, unplaced, UNKNOWN_PATH, type StudioFileSystemAsking } from './studio-file-system'
 import type { StudioRequestContext } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `git.*`, `github.*` and `versionControl.*`. The
 // method table holds who may run what (a scope, and an owner's reason for
@@ -147,7 +148,7 @@ export function createStudioGitHandlers(options: StudioGitHandlerOptions) {
     listener: (change: GitCheckoutChange) => void,
   ): Promise<{ ok: true; dispose(): void } | { ok: false; code: 'not_found' | 'unavailable'; message: string }> {
     if (!git || !options.fileSystem)
-      return { ok: false, code: 'unavailable', message: 'This BuildDog does not serve git.checkoutChanged.' }
+      return { ok: false, code: 'unavailable', message: copy.server.rpc.studioGit.thisBuildDogDoesNotServe }
     const at = await placePath(options.fileSystem, checkoutPath, asking, 'read')
     if (!at.ok) return { ok: false, ...unplaced(at).error }
     return { ok: true, dispose: git.followCheckout(at.path, listener) }

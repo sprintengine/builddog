@@ -32,6 +32,7 @@ import {
 } from './web-socket'
 import { resolveStaticFile, serveStaticFile, type WebStaticRoot } from './web-static'
 import type { WebUploads } from './web-uploads'
+import { copy } from '../../shared/copy'
 
 // The web listener: the Studio server's HTTP door for browsers (phase 9 spec,
 // 3.1, 6.2 to 6.4). Off unless the owner turns it on; bound to loopback only.
@@ -200,7 +201,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (minting && url.pathname === '/pair/mint') {
       const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
       if (originHeader !== undefined || !secretsMatch(presented, options.mintKey)) {
-        sendJson(response, 403, { ok: false, message: 'Not allowed.' })
+        sendJson(response, 403, { ok: false, message: copy.server.web.webListener.notAllowed })
         return
       }
       sendJson(response, 200, { ok: true, ...listener.pairingUrl() })
@@ -300,7 +301,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (url.pathname === '/api/session' && method === 'GET') {
       const session = sessionOf(request)
       if (!session) {
-        sendJson(response, 401, { ok: false, message: 'This browser is not paired.' })
+        sendJson(response, 401, { ok: false, message: copy.server.web.webListener.thisBrowserIsNotPaired })
         return
       }
       options.sessions.recordSeen(session.id)
@@ -316,7 +317,10 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (url.pathname === '/api/upload' && method === 'POST' && options.uploads) {
       const session = sessionOf(request)
       if (!session || !authorizeStudioAccess(webSessionPrincipal(session), WEB_HTTP_ACCESS.upload).ok) {
-        sendJson(response, session ? 403 : 401, { ok: false, message: 'Only a paired owner browser can upload.' })
+        sendJson(response, session ? 403 : 401, {
+          ok: false,
+          message: copy.server.web.webListener.onlyAPairedOwnerBrowser,
+        })
         return
       }
       const saved = await options.uploads.save({ sessionId: session.id, name: url.searchParams.get('name'), request })
@@ -528,6 +532,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     },
     addTailscaleServeOrigin(origin) {
       const normalized = normalizeOrigin(origin)
+      // not-copy: The tailnet setup always hands over an HTTPS origin, so only a programming mistake raises this.
       if (!normalized?.startsWith('https://')) throw new Error(`Not an HTTPS origin: ${origin}`)
       if (!publicOrigins.includes(normalized)) publicOrigins = [...publicOrigins, normalized]
     },

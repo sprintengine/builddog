@@ -1,6 +1,7 @@
 import type { WslMachineAccess } from '../../main/hosts/wsl-host'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
 import { noteDistributionHomeDirName } from '../../main/studio-home'
+import { copy } from '../../shared/copy'
 
 // This desktop's side of what a WSL distribution's Studio does on its machine
 // for it (`distribution-machine.ts`), over the owner connection: git in a
@@ -32,10 +33,13 @@ const ANSWER_SLACK_MS = 10_000
 // Every CLI's `--version` there, each bounded on its own.
 const DETECT_TIMEOUT_MS = 60_000
 
-function within<T>(work: Promise<T>, ms: number | null, what: string): Promise<T> {
+function within<T>(work: Promise<T>, ms: number | null, distro: string): Promise<T> {
   if (ms === null) return work
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${what} gave no answer in time.`)), ms)
+    const timer = setTimeout(
+      () => reject(new Error(copy.server.wsl.wslMachineClient.serverGaveNoAnswerInTime(distro))),
+      ms,
+    )
     timer.unref?.()
     work.then(
       (value) => {
@@ -63,7 +67,7 @@ export function createWslMachineAccess(
       within(
         (await connect(distro)).owner.request('environment.git', ask),
         ask.timeoutMs === null ? null : ask.timeoutMs + ANSWER_SLACK_MS,
-        `The BuildDog server in ${distro}`,
+        distro,
       ),
     home: async (distro) => {
       const answer = await (await connect(distro)).owner.request('environment.home', {})
@@ -75,15 +79,11 @@ export function createWslMachineAccess(
         await within(
           (await connect(distro)).owner.request('environment.detectClis', { requests, ...(force ? { force } : {}) }),
           DETECT_TIMEOUT_MS,
-          `The BuildDog server in ${distro}`,
+          distro,
         )
       ).results,
     run: async (distro, ask) =>
-      within(
-        (await connect(distro)).owner.request('environment.run', ask),
-        ask.timeoutMs + ANSWER_SLACK_MS,
-        `The BuildDog server in ${distro}`,
-      ),
+      within((await connect(distro)).owner.request('environment.run', ask), ask.timeoutMs + ANSWER_SLACK_MS, distro),
     watchPath(distro, path, recursive, listener, onError) {
       let closed = false
       let unsubscribe: (() => void) | null = null

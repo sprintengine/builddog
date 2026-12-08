@@ -62,6 +62,7 @@ const MAGIC = Buffer.from('SESC1', 'ascii')
 
 /** AES-256-GCM under a 32-byte data key. */
 export function createDataKeySecretCipher(key: Buffer): SecretCipher {
+  // not-copy: A key of the wrong length is refused by name where it is read, so only a programming mistake reaches this.
   if (key.length !== DATA_KEY_BYTES) throw new Error(`A data key is ${DATA_KEY_BYTES} bytes, not ${key.length}.`)
   return {
     available: () => true,
@@ -74,6 +75,7 @@ export function createDataKeySecretCipher(key: Buffer): SecretCipher {
     open(sealed) {
       const header = MAGIC.length + IV_BYTES + TAG_BYTES
       if (sealed.length < header || !sealed.subarray(0, MAGIC.length).equals(MAGIC)) {
+        // not-copy: The stores that open secrets catch this and treat the secret as missing, so no person reads it.
         throw new Error('This value was not sealed with a BuildDog data key.')
       }
       const iv = sealed.subarray(MAGIC.length, MAGIC.length + IV_BYTES)
@@ -148,6 +150,7 @@ export function createKeyFileSecretCipher(options: KeyFileSecretCipherOptions): 
   }
   const required = (): SecretCipher => {
     const loaded = load()
+    // not-copy: The stores ask available() before they seal and catch any failure with words of their own, so no person reads this.
     if (!loaded)
       throw new Error(failure?.message ?? `The secret key file ${options.keyPath} cannot be read or created.`)
     return loaded
@@ -180,6 +183,7 @@ function readOrCreateKey(keyPath: string, restrict: (path: string) => void): Buf
     rmSync(temporary, { force: true })
   }
   const created = readExistingKey(keyPath)
+  // not-copy: The stores that seal secrets catch this failure and answer with words of their own, so no person reads it.
   if (!created) throw new Error(`The secret key file ${keyPath} vanished as it was created.`)
   return created
 }

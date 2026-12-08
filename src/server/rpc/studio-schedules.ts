@@ -10,6 +10,7 @@ import type {
   StudioSchedulesRefusal,
 } from '../schedules/schedules-domain'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `schedules.*`: each method's call on the Studio's
 // scheduled agents, once the router has held the grant to the method's scope.
@@ -45,7 +46,10 @@ export type StudioSchedulesHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioSchedulesMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioSchedules.thisBuildDogDoesNotServe(method) },
+  }) as const
 
 function answer<T, R, C extends Code>(outcome: StudioSchedulesAnswer<T, C>, shape: (value: T) => R): Answer<R, C> {
   return outcome.ok
@@ -71,7 +75,7 @@ export function createStudioSchedulesHandlers<A extends Asking>(
           ok: false as const,
           error: {
             code: 'invalid_params' as const,
-            message: `${agent.name || agent.id} runs in a folder this connection cannot name, so it is started from the machine it runs on.`,
+            message: copy.server.rpc.studioSchedules.runsInAFolderThis(agent.name || agent.id),
           },
         }
     return null

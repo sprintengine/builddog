@@ -6,6 +6,7 @@ import {
   STUDIO_UPLOAD_CHUNK_BYTES,
 } from '../../../packages/studio-protocol/src/public'
 import { imageWithinDecodeLimits } from '../../shared/image-dimensions'
+import { copy } from '../../shared/copy'
 
 // Pictures a client sends ahead of the `session.send` that carries them. A
 // frame holds about a megabyte and a picture may be five, so the bytes come in
@@ -144,7 +145,7 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
       return {
         ok: false,
         code: 'not_found',
-        message: 'That upload is not here; it may have expired. Send the picture again.',
+        message: copy.server.rpc.studioUploads.thatUploadIsNotHere,
       }
     return upload
   }
@@ -156,12 +157,12 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
       sweep()
       const open = counted(holder.connection)
       if (open.length >= MAX_OPEN_UPLOADS)
-        return { ok: false, code: 'busy', message: 'Too many pictures are waiting to be sent from this window.' }
+        return { ok: false, code: 'busy', message: copy.server.rpc.studioUploads.tooManyPicturesAreWaiting }
       if (open.reduce((total, upload) => total + upload.byteLength, 0) + input.byteLength > MAX_STAGED_BYTES)
         return {
           ok: false,
           code: 'too_large',
-          message: 'The pictures waiting to be sent are already as large as one send may carry.',
+          message: copy.server.rpc.studioUploads.thePicturesWaitingToBe,
         }
       const id = randomUUID()
       uploads.set(id, {
@@ -183,7 +184,8 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
       sweep()
       const upload = find(holder.client, input.uploadId)
       if ('ok' in upload) return upload
-      if (upload.spentBy) return { ok: false, code: 'invalid_params', message: 'That picture was already sent.' }
+      if (upload.spentBy)
+        return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioUploads.thatPictureWasAlreadySent }
       // A reconnect takes up what its closed connection began.
       if (upload.connection !== holder.connection) {
         upload.connection = holder.connection
@@ -198,10 +200,10 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
         return {
           ok: false,
           code: 'invalid_params',
-          message: `Expected the bytes from ${upload.received}, not ${input.offset}.`,
+          message: copy.server.rpc.studioUploads.expectedTheBytesFromNot(upload.received, input.offset),
         }
       if (bytes.length > STUDIO_UPLOAD_CHUNK_BYTES || upload.received + bytes.length > upload.byteLength)
-        return { ok: false, code: 'too_large', message: 'More bytes than the upload said it would carry.' }
+        return { ok: false, code: 'too_large', message: copy.server.rpc.studioUploads.moreBytesThanTheUpload }
       upload.chunks.push(bytes)
       upload.received += bytes.length
       upload.at = now()
@@ -232,17 +234,17 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
             code: 'invalid_params',
             message:
               upload.purpose === 'picture'
-                ? 'That upload is a picture, not a file.'
-                : 'That upload is a file, not a picture.',
+                ? copy.server.rpc.studioUploads.thatUploadIsAPicture
+                : copy.server.rpc.studioUploads.thatUploadIsAFile,
           }
         if (upload.spentBy && upload.spentBy.commandId !== commandId)
           return {
             ok: false,
             code: 'invalid_params',
-            message: 'A picture in this send was already sent with another message.',
+            message: copy.server.rpc.studioUploads.aPictureInThisSend,
           }
         if (upload.received !== upload.byteLength || (upload.spentBy && upload.chunks.length === 0))
-          return { ok: false, code: 'invalid_params', message: 'A picture in this send has not finished uploading.' }
+          return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioUploads.aPictureInThisSend2 }
         // Measured before anything decodes it: a small file can declare a vast picture.
         if (upload.purpose === 'picture' && upload.chunks.length > 0 && !imageWithinDecodeLimits(bytesOf(upload)))
           return { ok: false, code: 'invalid_params', message: PICTURE_TOO_LARGE }

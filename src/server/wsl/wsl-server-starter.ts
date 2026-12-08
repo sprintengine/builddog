@@ -6,6 +6,7 @@ import { decodeWslOutput } from '../../main/hosts/wsl-distro'
 import { NEEDS_INSTALL_EXIT, parseNeedReport, WSL_DATA_REL, type NeedReport } from '../../main/hosts/wsl-install'
 import { WslSetupError } from '../../main/hosts/wsl-setup-error'
 import { SERVER_EXIT, type ServerBoot, type ServerBootstrapEnvelope, type ServerReady } from '../bootstrap/envelope'
+import { copy } from '../../shared/copy'
 
 // Starting one Studio server inside a WSL distribution (phase 7 spec, 3.3):
 //
@@ -100,7 +101,8 @@ type Frame = Record<string, unknown> & { t?: unknown }
 
 /** The paths a WSL server keeps under the Linux home, by the profile it serves (decision R68). */
 export function wslServerPaths(home: string, profile: { id: string; isDefault: boolean }) {
-  if (!home.startsWith('/') || /[\0\n]/u.test(home)) throw new Error('The server reported no usable home directory.')
+  if (!home.startsWith('/') || /[\0\n]/u.test(home))
+    throw new Error(copy.server.wsl.wslServerStarter.theServerReportedNoUsable)
   const root = `${home.replace(/\/+$/u, '')}`
   const dataName = profile.isDefault ? 'data' : `data-${profile.id}`
   const dataDir = `${root}/${WSL_DATA_REL}/${dataName}`
@@ -199,13 +201,13 @@ function write(process: WslStdioProcess, frame: unknown): void {
 }
 
 /** Why a start that never said `ready` failed, from what it printed. */
-function startFailure(attempt: Attempt, distro: string, stage: string): WslSetupError {
+function startFailure(attempt: Attempt, distro: string, stage: 'booted' | 'ready'): WslSetupError {
   const fatal = attempt.frames.find((frame) => frame.t === 'fatal')
   if (fatal && typeof fatal.message === 'string') {
     // The server's own words; a refused envelope or a busy data directory
     // will not pass on a retry.
     const code = typeof fatal.code === 'number' ? fatal.code : 70
-    return new WslSetupError(`The BuildDog server in ${distro} did not start: ${fatal.message}`, {
+    return new WslSetupError(copy.server.wsl.wslServerStarter.theBuildDogServerInDid(distro, fatal.message), {
       fatal: code !== 70 && code !== 75,
       code: 'start',
     })
@@ -214,7 +216,12 @@ function startFailure(attempt: Attempt, distro: string, stage: string): WslSetup
   const classified = classifyWslFailure(text, attempt.exit?.code ?? null)
   if (classified.code !== 'start') return classified
   return new WslSetupError(
-    `The BuildDog server in ${distro} did not start (${stage}): ${spokenLines(attempt.stderr).slice(-3).join(' ') || `exit ${attempt.exit?.code ?? 'unknown'}`}.`,
+    copy.server.wsl.wslServerStarter.didNotStartBefore(
+      distro,
+      stage,
+      spokenLines(attempt.stderr).slice(-3).join(' '),
+      attempt.exit?.code,
+    ),
     { fatal: false, code: 'start' },
   )
 }
@@ -238,7 +245,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
       const report = parseNeedReport(attempt.stdoutText)
       if (report && (report.node || report.app) && (attempt.exit?.code === NEEDS_INSTALL_EXIT || boot === 'exited')) {
         if (installs >= 2)
-          throw new WslSetupError(`Couldn't set up WSL: ${deps.distro} still needs an install after two.`, {
+          throw new WslSetupError(copy.server.wsl.wslServerStarter.couldntSetUpWSLStill(deps.distro), {
             fatal: true,
             code: 'install',
           })
@@ -252,10 +259,13 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
       lastError =
         boot === 'timeout'
           ? new WslSetupError(
-              `The BuildDog server in ${deps.distro} did not say it had started within ${Math.round((deps.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS) / 1000)} s.`,
+              copy.server.wsl.wslServerStarter.theBuildDogServerInDid2(
+                deps.distro,
+                Math.round((deps.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS) / 1000),
+              ),
               { fatal: false, code: 'start' },
             )
-          : startFailure(attempt, deps.distro, 'before it booted')
+          : startFailure(attempt, deps.distro, 'booted')
       if (lastError.fatal) throw lastError
       continue
     }
@@ -272,7 +282,10 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
         continue
       }
       throw new WslSetupError(
-        `The BuildDog server in ${deps.distro} started somewhere it cannot be given a data directory: ${error instanceof Error ? error.message : String(error)}`,
+        copy.server.wsl.wslServerStarter.theBuildDogServerInStarted(
+          deps.distro,
+          error instanceof Error ? error.message : String(error),
+        ),
         { fatal: true, code: 'start' },
       )
     }
@@ -296,7 +309,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
           `The previous BuildDog server in ${deps.distro} (pid ${deps.previousPid}) was still running; stopping it.`,
         )
         await deps.killInDistro?.(deps.previousPid!).catch(() => undefined)
-        lastError = new WslSetupError(`The previous BuildDog server in ${deps.distro} was still running.`, {
+        lastError = new WslSetupError(copy.server.wsl.wslServerStarter.thePreviousBuildDogServerIn(deps.distro), {
           fatal: false,
           code: 'start',
         })
@@ -308,7 +321,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
               `The BuildDog server in ${deps.distro} did not become ready within ${Math.round((deps.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS) / 1000)} s. ${spokenLines(attempt.stderr).slice(-2).join(' ')}`.trim(),
               { fatal: false, code: 'start' },
             )
-          : startFailure(attempt, deps.distro, 'before it was ready')
+          : startFailure(attempt, deps.distro, 'ready')
       if (lastError.fatal) throw lastError
       continue
     }
@@ -316,7 +329,10 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
   }
   throw (
     lastError ??
-    new WslSetupError(`The BuildDog server in ${deps.distro} did not start.`, { fatal: false, code: 'start' })
+    new WslSetupError(copy.server.wsl.wslServerStarter.theBuildDogServerInDid3(deps.distro), {
+      fatal: false,
+      code: 'start',
+    })
   )
 }
 

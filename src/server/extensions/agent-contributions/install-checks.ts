@@ -1,5 +1,6 @@
 import { skillFolderIssues } from '../../../../packages/extension-sdk/src/skill-folders'
 import type { ExtensionManifest } from '../../../shared/modules/third-party-manifest'
+import { copy } from '../../../shared/copy'
 
 type Issue = { path: string; message: string }
 
@@ -20,7 +21,7 @@ export async function agentContributionIssues(
     if (protectedProviderIds.has(provider.id))
       issues.push({
         path: `contributes.providers[${index}].id`,
-        message: `"${provider.id}" is the id of one of BuildDog’s own providers or agents; choose another.`,
+        message: copy.server.extensions.agentContributions.installChecks.isTheIdOfOne(provider.id),
       })
   return issues
 }

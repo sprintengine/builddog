@@ -150,6 +150,7 @@ export function readBody(request: IncomingMessage, limit: number): Promise<Buffe
     request.on('data', (chunk: Buffer) => {
       size += chunk.length
       if (size > limit) {
+        // not-copy: Every caller catches this and answers with words of its own.
         reject(Object.assign(new Error('Request body too large.'), { status: 413 }))
         request.destroy()
         return

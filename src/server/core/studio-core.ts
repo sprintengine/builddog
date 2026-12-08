@@ -173,6 +173,7 @@ import {
   type StudioAgentTerminals,
   type StudioTerminalHost,
 } from './studio-agent-terminals'
+import { copy } from '../../shared/copy'
 
 // The Studio core: the services the server owns (studio-server design, section
 // 4.1), composed once. The desktop builds it inside Electron main, from
@@ -326,7 +327,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Built before the WSL servers (below), so their status is read when listed.
   let wslServersForHosts: WslServers | null = null
   const noWslServers = (distro: string) =>
-    new WslSetupError(`BuildDog cannot start a server in ${distro} on this computer.`, { fatal: true, code: 'start' })
+    new WslSetupError(copy.server.core.studioCore.buildDogCannotStartAServer(distro), { fatal: true, code: 'start' })
   // The launch tokens of this desktop's WSL terminal agents, which the gateway
   // of each distribution's own Studio proves them by (wsl-launch-tokens.ts).
   const wslLaunchTokens = createWslLaunchTokens(
@@ -1423,14 +1424,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           name: (chat, newAgentId) => {
             const record = workspaceRegistry.getRecord(chat.workspaceId)
             const parent = record?.agents[chat.agentId]
-            if (!record || !parent?.conversation) return { ok: false, message: 'This chat cannot be forked here.' }
-            if (record.agents[newAgentId]) return { ok: false, message: 'That chat id is taken in this workspace.' }
+            if (!record || !parent?.conversation)
+              return { ok: false, message: copy.server.core.studioCore.thisChatCannotBeForked }
+            if (record.agents[newAgentId]) return { ok: false, message: copy.server.core.studioCore.thatChatIdIsTaken }
             const taken = Object.values(record.agents).map((agent) => agent.name)
             return { ok: true, name: forkName(parent.name || 'Chat', taken) }
           },
           add: (chat, newAgentId, name) => {
             const parent = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]
-            if (!parent?.conversation) return { ok: false, message: 'The chat it was forked from is gone.' }
+            if (!parent?.conversation) return { ok: false, message: copy.server.core.studioCore.theChatItWasForked }
             const written = workspaceSyncService.updateWorkspaceAgent(
               chat.workspaceId,
               newAgentId,
@@ -1598,7 +1600,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         ...(hookAs ? { hookAs } : {}),
       })
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
-      if (!key) return { ok: false, message: 'The chat is no longer there.' }
+      if (!key) return { ok: false, message: copy.server.core.studioCore.theChatIsNoLonger }
       // Its pictures go from where they were kept, as a held message's do.
       const images = (message.images ?? []).map((image) => ({
         path: firstMessages.imagePath(commandId, image),
@@ -1621,7 +1623,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       )
       return sent.ok
         ? { ok: true }
-        : { ok: false, message: sent.message ?? 'The chat did not take it.', ...(sent.code ? { code: sent.code } : {}) }
+        : {
+            ok: false,
+            message: sent.message ?? copy.server.core.studioCore.theChatDidNotTake,
+            ...(sent.code ? { code: sent.code } : {}),
+          }
     },
     answered: async (chat, commandId) => {
       const host = createConversationHost()

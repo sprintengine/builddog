@@ -6,6 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the desktop's own windows' registry methods, once it
 // has held the grant (an owner's alone). A change is carried out once per
@@ -46,7 +47,10 @@ const UNKNOWN_FOLDER = 'A browser on the tailnet starts a chat only in a folder 
 const NO_PROJECT_DESKTOP_ONLY = 'A chat without a project is started from the desktop app.'
 
 const unserved = (method: StudioWorkspaceSyncMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioWorkspaceSync.thisBuildDogDoesNotServe(method) },
+  }) as const
 const desktopOnly = (message: string) => ({ ok: false, error: { code: 'unavailable', message } }) as const
 const refused = (message: string) => ({ ok: false, error: { code: 'invalid_params', message } }) as const
 const ok = <R>(result: R): Answer<R> => ({ ok: true, result })

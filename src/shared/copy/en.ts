@@ -6892,6 +6892,29 @@ export const en = {
         'This extension has asked GitHub for many pull requests in the last few minutes. Try again later, or watch the pull request instead.',
       recordFull:
         'BuildDog is already following as many pull requests for extensions as it can. Stop a watch before reading another.',
+      // src/server/pull-requests/pull-request-record.ts
+      pullRequestRecord: {
+        thatIsNotAPull: 'That is not a pull request or merge request URL this app can read.',
+        aPullRequestIsRecorded: 'A pull request is recorded for a conversation.',
+        thePullRequestRecordIs: 'The pull request record is closed.',
+        anotherConversationOpenedThatPull:
+          'Another conversation opened that pull request, and it stays on that conversation.',
+        buildDogReadsPullRequestsOn:
+          'BuildDog reads pull requests on GitHub only, so it cannot watch one on another forge.',
+        pullRequestIsSoThere: (number: unknown, state: unknown) =>
+          `Pull request #${number} is ${state}, so there is nothing to watch.`,
+      },
+      // src/server/pull-requests/pull-request-tools.ts
+      pullRequestTools: {
+        pullRequestIsTooLong: '"pullRequest" is too long.',
+        pullRequestIsAPullRequest: '"pullRequest" is a pull request number or URL.',
+        noPullRequestIsThis: (number: unknown) =>
+          `No pull request #${number} is this chat's on record. Pass its URL, which records it too.`,
+        thisChatHasNoOpen:
+          'This chat has no open GitHub pull request on record. Open one (`gh pr create`), or pass its URL.',
+        thisChatHasOpenPull: (count: unknown, numbers: unknown) =>
+          `This chat has ${count} open pull requests (${numbers}); say which.`,
+      },
     },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
     agentSync: {
@@ -6937,6 +6960,9 @@ export const en = {
     studioRpcRouter: {
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
+      extensionInvoker: (browser: boolean, owner: boolean, name: string) =>
+        browser ? (owner ? 'your browser' : `the browser "${name}"`) : owner ? 'you' : `"${name}"`,
+      thisChatHasNoCLI: 'This chat has no CLI to sign in.',
     },
     // src/main/providers/acp-conversation-provider.ts
     acpConversationProvider: {
@@ -6992,6 +7018,996 @@ export const en = {
     conversationChatTools: {
       agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
         `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
+    },
+    extensions: {
+      // src/server/extensions/extension-open-bridge.ts
+      extensionOpenBridge: {
+        noWindowIsOpen: 'No BuildDog window is open on this machine: open BuildDog and try again.',
+      },
+      // src/server/extensions/extension-reload.ts
+      extensionReload: {
+        waitsForYourApproval: (growth: readonly string[]) =>
+          growth.length > 0
+            ? `It now asks for ${growth.join(', ')}, and waits for your approval.`
+            : 'It waits for your approval.',
+        reloaded: 'Reloaded.',
+      },
+      hooks: {
+        // src/server/extensions/hooks/extension-hooks.ts
+        extensionHooks: {
+          workerDidNotStartWithin: (seconds: number) => `its worker did not start within ${seconds}s`,
+          didNotAnswerWithin: (seconds: number) => `it did not answer within ${seconds}s`,
+          hooksRanOutFirst: (seconds: number) => `the ${seconds}s this action waits on all its hooks ran out first`,
+          answeredAfterItLeft: 'it answered after it left',
+          answeredWhatAHookCannot: (problem: string) => `it answered something a hook cannot: ${problem}`,
+          hookFailedAndItRefuses: (problem: string) => `its hook failed, and it refuses when it fails: ${problem}`,
+          hookCouldNotBeRunAndItRefuses: (problem: string) =>
+            `its hook could not be run, and it refuses when it fails: ${problem}`,
+          extensionRefusedThis: (displayName: string, extensionId: string, reason: string) =>
+            `The extension "${displayName}" (${extensionId}) refused this: ${reason}`,
+        },
+      },
+      workers: {
+        // src/server/extensions/workers/worker-manager.ts
+        workerManager: {
+          stoppedBeforeItCouldTakeTheCall: (moduleId: string) =>
+            `Extension "${moduleId}"'s worker stopped before it could take the call.`,
+          declaresAsAccessMethod: (moduleId: string, method: string, access: string) =>
+            `Extension "${moduleId}" declares "${method}" as ${access === 'operate' ? 'an operate' : 'a read'} method: call it with extension.${access}.`,
+          changedAndStartsAgain: (moduleId: string) =>
+            `Extension "${moduleId}" changed, so its worker stopped to start again as it is now.`,
+          switchedOffSoItsWorkerStopped: (moduleId: string) =>
+            `Extension "${moduleId}" was switched off, so its worker stopped.`,
+          noLongerInstalled: (id: string) => `Extension "${id}" is no longer installed, so its worker stopped.`,
+          changedAndWaitsForApproval: (id: string) =>
+            `Extension "${id}" changed and waits for your approval, so its worker stopped.`,
+          changedSinceItsWorkerStarted: (id: string) =>
+            `Extension "${id}" changed since its worker started, so the worker stopped; BuildDog loads it again as it is now.`,
+          shuttingDownSoTheWorkerStopped: 'BuildDog is shutting down, so the worker stopped.',
+          noLongerApproved: (id: string) =>
+            `Extension "${id}" is no longer approved (or was uninstalled), so its worker stopped.`,
+          waitingToStartInTheBackground: (capacity: number, background: boolean) =>
+            `Waiting to start: ${capacity} extensions already run in the background, the most BuildDog runs at once (one that hooks BuildDog's actions is kept running there too). ${background ? '' : 'Until it starts, its hooks pass, or refuse where it says it refuses when it fails. '}It starts when one of them is switched off.`,
+          waitingToStart: (capacity: number) =>
+            `Waiting to start: ${capacity} extension workers are running, the most BuildDog runs at once. It starts when one of them stops.`,
+          developmentFolderMoved: (id: string, folder: string, now: string | null) =>
+            `Extension "${id}"'s development folder ${folder} ${now ? `now leads to ${now}` : 'is gone'}, so its worker was not started. Register the folder again; the person approves it again.`,
+          filesChangedAfterApproval: (id: string, issues: string) =>
+            `Extension "${id}"'s files changed after it was approved, so its worker was not started: ${issues}`,
+          eventHandlerRanPast: (event: string, seconds: number) =>
+            `Its handler of the event ${event} ran past ${seconds}s, so its worker was stopped; the next event starts it again.`,
+          didNotRegisterTheTool: (moduleId: string, name: string) =>
+            `Extension "${moduleId}"'s worker did not register the tool "${name}".`,
+          answeredNotAToolResult: (moduleId: string, name: string) =>
+            `Extension "${moduleId}"'s tool "${name}" answered something that is not a tool result.`,
+          stoppedAfterItCrashed: (id: string, restarts: number, what: string) =>
+            `Extension "${id}"'s worker stopped after it crashed ${restarts === 0 ? 'once' : `${restarts + 1} times`}; ${what}. Switch it off and on again to try once more.`,
+          stoppedAfterItCrashedSeeLog: (id: string, restarts: number) =>
+            `Extension "${id}"'s worker stopped after it crashed ${restarts === 0 ? 'once' : `${restarts + 1} times`}. Its log, in BuildDog's logs folder under extensions, says why. Switch it off and on again to try once more.`,
+          restartingAfterACrash: (restarts: number, maxRestarts: number) =>
+            `Restarting after a crash (${restarts} of ${maxRestarts}).`,
+          itFailedToStart: (problem: string) => `it failed to start: ${problem}`,
+          itExitedUnexpectedly: (signal: string | null, code: number | null) =>
+            `it exited unexpectedly (${signal ?? `code ${code}`})`,
+          buildDogStoppingIt: 'BuildDog, stopping it',
+          stoppedBeforeItAnswered: (id: string) => `Extension "${id}"'s worker was stopped before it answered.`,
+          theWorkerWasStoppedWhile: 'The worker was stopped while it waited to restart.',
+          extensionDeclaresNoMethod: (moduleId: unknown, method: unknown) =>
+            `Extension "${moduleId}" declares no method "${method}".`,
+          extensionRefusedTheParamsOf: (moduleId: unknown, method: unknown) =>
+            `Extension "${moduleId}" refused the params of "${method}".`,
+          extensionWorkersAreShutDown: 'Extension workers are shut down.',
+          extensionIsAlreadyLoaded: (extensionId: unknown) => `Extension "${extensionId}" is already loaded.`,
+          mainNamesWhichIsNot: (main: unknown) => `main names ${main}, which is not in the development folder.`,
+          mainIsNotAmongThe: 'main is not among the extension’s files that were verified.',
+          extensionIsNotRunningOn: (moduleId: unknown) =>
+            `Extension "${moduleId}" is not running on this BuildDog: it is not installed, is switched off, or did not load.`,
+          itsWorkerIs: (state: unknown) => `Its worker is ${state}.`,
+          theWorkerWasStopped: 'The worker was stopped.',
+          digestsItWasApprovedWith: 'digests it was approved with',
+          extensionDeclaresItsMethodsAs: (id: unknown) =>
+            `Extension "${id}" declares its methods as an object of name to method.`,
+          extensionMethodIsNotA: (id: unknown, name: unknown) =>
+            `Extension "${id}" method "${name}" is not a method name: a lower-case letter, then letters, digits, dots and dashes, at most 100.`,
+          extensionAlreadyDeclares: (id: unknown, name: unknown) => `Extension "${id}" already declares "${name}".`,
+          extensionMethodMustSayIts: (id: unknown, name: unknown) =>
+            `Extension "${id}" method "${name}" must say its access: "read" or "operate".`,
+          registerMcpToolsTakesAListOf: 'registerMcpTools takes a list of tools.',
+          registerHooksTakesThePointsIt: 'registerHooks takes the points it serves.',
+          isNotAHookPoint: (point: unknown) => `"${point}" is not a hook point BuildDog has.`,
+          hookFromExtensionIsNot: (point: unknown, id: unknown) =>
+            `Hook "${point}" from extension "${id}" is not listed in its extension.json (contributes.hooks).`,
+          stoppedWorking: (displayName: unknown) => `${displayName} stopped working`,
+          theWorkerWasStoppedWhileItStarted: 'The worker was stopped while it started.',
+          mcpToolIsNotDeclared: (name: unknown, id: unknown) =>
+            `MCP tool "${name}" from extension "${id}" is not declared in its extension.json (contributes.mcpTools).`,
+          mcpToolIsRegisteredTwice: (name: unknown, id: unknown) =>
+            `MCP tool "${name}" is registered twice by extension "${id}".`,
+          mcpToolHasNoInputSchema: (name: unknown, id: unknown) =>
+            `MCP tool "${name}" from extension "${id}" has no inputSchema object.`,
+          mcpToolTakesMore: (name: unknown, id: unknown, wider: unknown) =>
+            `MCP tool "${name}" from extension "${id}" takes more than its extension.json says: ${wider}`,
+          extensionsWorkerIsStopped: (moduleId: unknown) => `Extension "${moduleId}"'s worker is stopped.`,
+          extensionsWorkerIsNotRunning: (extensionId: unknown) => `Extension "${extensionId}"'s worker is not running.`,
+          extensionsWorkerRegisteredNoHook: (moduleId: unknown, point: unknown) =>
+            `Extension "${moduleId}"'s worker registered no hook for "${point}".`,
+        },
+        // src/server/extensions/workers/worker-process.ts
+        workerProcess: {
+          stoppedBeforeItAnswered: (extensionId: string) =>
+            `Extension "${extensionId}"'s worker was stopped before it answered.`,
+          exitedBeforeItAnswered: (extensionId: string, signal: string | null, code: number | null) =>
+            `Extension "${extensionId}"'s worker exited before it answered (${signal ?? `code ${code}`}).`,
+          isNotRunning: (extensionId: string) => `Extension "${extensionId}"'s worker is not running.`,
+          didNotAnswerWithin: (extensionId: string, seconds: number) =>
+            `Extension "${extensionId}"'s worker did not answer within ${seconds}s.`,
+          couldNotBeSentTheCall: (extensionId: string, problem: string) =>
+            `Extension "${extensionId}"'s worker could not be sent the call: ${problem}`,
+          didNotStartWithin: (extensionId: string, seconds: number) =>
+            `Extension "${extensionId}"'s worker did not start within ${seconds}s.`,
+          stoppedWhileItStarted: (extensionId: string) =>
+            `Extension "${extensionId}"'s worker was stopped while it started.`,
+          couldNotRun: (extensionId: string, problem: string) =>
+            `Extension "${extensionId}"'s worker could not run: ${problem}`,
+          exitedWhileItStarted: (extensionId: string, signal: string | null, code: number | null) =>
+            `Extension "${extensionId}"'s worker exited while it started (${signal ?? `code ${code}`}).`,
+          failedToStart: (extensionId: string, problem: string) =>
+            `Extension "${extensionId}"'s worker failed to start: ${problem}`,
+          answerCouldNotBeSent: (problem: string) => `BuildDog's answer could not be sent to the worker: ${problem}`,
+          couldNotBeStarted: (extensionId: string, problem: string) =>
+            `Extension "${extensionId}"'s worker could not be started: ${problem}`,
+        },
+        // src/server/extensions/workers/worker-session.ts
+        workerSession: {
+          alsoServingNow: (labels: readonly string[]) =>
+            `${labels.join(' and ')} (whom the extension's worker is also serving now)`,
+          itsOwnWork: 'its own work',
+          itsOwnBackgroundWork: 'its own background work',
+          calledOutsideAnyCall: (extensionId: string) =>
+            `Extension "${extensionId}" called BuildDog outside any call BuildDog made to it, so BuildDog refused it. Only a background extension's own work may do that.`,
+          calledForAnEndedCall: (extensionId: string) =>
+            `Extension "${extensionId}" called BuildDog for a call that has already ended, so BuildDog refused it.`,
+          namedACallBuildDogDidNotMake: (extensionId: string) =>
+            `Extension "${extensionId}" named a call BuildDog did not make to it, so BuildDog refused it.`,
+          workerWasStopped: (extensionId: string) => `Extension "${extensionId}"'s worker was stopped.`,
+        },
+        // src/server/extensions/workers/worker-slots.ts
+        workerSlots: {
+          extensionWorkersAreShutDown: 'Extension workers are shut down.',
+          theWorkerWasStoppedWhile: 'The worker was stopped while it waited to start.',
+        },
+      },
+      agentContributions: {
+        // src/server/extensions/agent-contributions/install-checks.ts
+        installChecks: {
+          isTheIdOfOne: (id: unknown) =>
+            `"${id}" is the id of one of BuildDog’s own providers or agents; choose another.`,
+        },
+        // src/server/extensions/agent-contributions/projection.ts
+        projection: {
+          skillsFromTheExtension: (name: unknown) => `Skills from the extension ${name}.`,
+        },
+      },
+      catalogue: {
+        // src/server/extensions/catalogue/catalogue-checkout.ts
+        catalogueCheckout: {
+          theGitURLMustUse: 'The git URL must use HTTPS or SSH, with no password or token in it.',
+          thisMachinesGitCredentialsCannot: (url: unknown, why: unknown) =>
+            `This machine's git credentials cannot read ${url}: ${why} Sign git in to that host (the credentials \`git\` uses here), or check that the repository exists.`,
+          buildDogCouldNotFetchAt: (url: unknown, ref: unknown, why: unknown) =>
+            `BuildDog could not fetch ${url} at ${ref}: ${why}`,
+          itsExtensionJsonIsInvalid: (issues: unknown) => `Its extension.json is invalid: ${issues}`,
+          itHoldsFilesAnExtension: (issues: unknown) => `It holds files an extension cannot ship: ${issues}`,
+          buildDogCouldNotCheckThe: (message: unknown) => `BuildDog could not check the extension out: ${message}`,
+          isAClaudeCodePluginMarketplace: (path: string | undefined, folders: string) =>
+            `${path ? `${path} of that repository` : 'That repository'} is a Claude Code plugin marketplace. Name the folder of the plugin to install: ${folders}.`,
+          thereIsNoManifestIn: (manifest: string, path: string | undefined, commit: string) =>
+            `There is no ${manifest} in ${path ? `${path} of ` : ''}that repository at ${commit}. If the extension is in a folder of it, name the folder.`,
+        },
+        // src/server/extensions/catalogue/catalogue-fetch.ts
+        catalogueFetch: {
+          isNotAnHttpsAddress: (url: unknown) => `${url} is not an https:// address.`,
+          tookTooLongToAnswer: (url: unknown) => `${url} took too long to answer.`,
+          answeredHTTP: (url: unknown, status: unknown) => `${url} answered HTTP ${status}.`,
+          isNotJSON: (url: unknown, reason: unknown) => `${url} is not JSON: ${reason}`,
+          theRepositoryHoldsNoAt: (path: unknown) => `The repository holds no ${path} at its main branch.`,
+          isLargerThanBuildDogReads: (path: unknown) => `${path} is larger than BuildDog reads.`,
+          isNotJSON2: (fileName: unknown, reason: unknown) => `${fileName} is not JSON: ${reason}`,
+        },
+        // src/server/extensions/catalogue/claude-plugin-extension.ts
+        claudePluginExtension: {
+          theClaudeCodePluginsPlugin: 'The Claude Code plugin’s plugin.json has no name BuildDog can use as an id.',
+          theClaudeCodePluginHolds:
+            'The Claude Code plugin holds no skills or MCP servers, which is what BuildDog installs of one.',
+          theClaudeCodePluginCannot: (issues: unknown) =>
+            `The Claude Code plugin cannot be read as an extension: ${issues}`,
+        },
+        // src/server/extensions/catalogue/extension-catalogue.ts
+        extensionCatalogue: {
+          wasSwitchedOff: (name: unknown) => `${name} was switched off`,
+          buildDogsKillListRemovedVersion: (version: unknown, reason: unknown, advisoryUrl: string | undefined) =>
+            `BuildDog’s kill list removed version ${version}: ${reason}${advisoryUrl ? ` (${advisoryUrl})` : ''}`,
+          theOfficialCatalogueNamesAn: 'The official catalogue names an unexpected owner, so it was refused.',
+          itListsANameOnly: (id: unknown) =>
+            `It lists ${id}, a name only BuildDog’s official catalogue may list, so it was refused.`,
+          itListsFromARepository: (id: unknown) =>
+            `It lists ${id} from a repository BuildDog cannot tell the owner of, so it was refused.`,
+          itListsFromARepository2: (id: unknown, owner: unknown) =>
+            `It lists ${id} from a repository owned by ${owner}, so it was refused.`,
+          theCatalogueCouldNotBe: 'The catalogue could not be read.',
+          buildDogCouldNotReadIts: (why: unknown) =>
+            `BuildDog could not read its kill list, so nothing installs until it can: ${why}`,
+          thatCatalogueHasNotBeen: 'That catalogue has not been added here.',
+          usesANameOnlyBuildDogs: (key: unknown) => `${key} uses a name only BuildDog’s official catalogue installs.`,
+          doesNotList: (catalogue: unknown, key: unknown) => `${catalogue} does not list ${key}.`,
+          listsNoReleaseOfBuildDog: (catalogue: unknown, key: unknown) =>
+            `${catalogue} lists no release of ${key} BuildDog can read.`,
+          needsBuildDogOrNewer: (key: unknown, version: unknown, minimumStudio: unknown) =>
+            `${key} ${version} needs BuildDog ${minimumStudio} or newer.`,
+          buildDogsKillListRemoved: (key: unknown, version: unknown, reason: unknown) =>
+            `BuildDog’s kill list removed ${key} ${version}: ${reason}`,
+          wasRefused: (key: unknown, mismatch: unknown) => `${key} was refused: ${mismatch}`,
+          isAlreadyInstalledUpdateIt: (key: unknown) =>
+            `${key} is already installed. Update it (builddog-extension update ${key}), or remove it in BuildDog's Settings > Extensions first to install it again.`,
+          thisMachinesGitCredentialsCannot: (url: unknown, why: unknown) =>
+            `This machine's git credentials cannot read ${url}: ${why} Sign git in to that host (the credentials \`git\` uses here), or check that the repository exists.`,
+          buildDogCouldNotReadThe: (url: unknown, why: unknown) =>
+            `BuildDog could not read the branches and tags of ${url}: ${why}`,
+          noBranchOrTagOf: (url: unknown, tree: unknown) =>
+            `No branch or tag of ${url} starts "${tree}". Name the ref after # on the git URL (or with --ref) and link to the folder at it (…/tree/<ref>/<folder>).`,
+          buildDogCannotTellWhoOwns: 'BuildDog cannot tell who owns that repository from its URL.',
+          theGitURLMustUse: 'The git URL must use HTTPS or SSH, with no password or token in it.',
+          isNotInstalled: (key: unknown) => `${key} is not installed.`,
+          wasNotInstalledFromA: (key: unknown) =>
+            `${key} was not installed from a catalogue; install it again to update it.`,
+          listsNoNewerReleaseOf: (catalogue: unknown, key: unknown) => `${catalogue} lists no newer release of ${key}.`,
+          nowListsNotLookAt: (catalogue: unknown, key: unknown, version: unknown, heldVersion: unknown) =>
+            `${catalogue} now lists ${key} ${version}, not ${heldVersion}. Look at it again before you install it.`,
+          changedSinceItWasHeld: (catalogue: unknown, key: unknown, version: unknown) =>
+            `${catalogue} changed ${key} ${version} since it was held. Look at it again before you install it.`,
+          waitsForYourReview: (name: unknown, version: unknown) => `${name} ${version} waits for your review`,
+          reviewItInSettingsExtensions: (why: unknown) => `${why} Review it in Settings → Extensions.`,
+          itIsADevelopmentFolder: 'It is a development folder.',
+          buildDogsKillListSwitchedThis: 'BuildDog’s kill list switched this version off.',
+          itWasNotInstalledFrom: 'It was not installed from a catalogue; install it again to update it.',
+          itIsSwitchedOff: 'It is switched off.',
+          itWaitsForApproval: 'It waits for approval.',
+          itWaitsForThePersons: 'It waits for the person’s approval in BuildDog’s window; update it there.',
+          itMovedToAnotherRepository: 'It moved to another repository or folder: review it in BuildDog’s window.',
+          listedLessThanHoursAgo: (catalogue: unknown, version: unknown, hours: unknown, left: unknown) =>
+            `${catalogue} listed ${version} less than ${hours} hours ago, so a takedown can land first: it installs in ${left}.`,
+          itAsksForMoreThan: 'It asks for more than was approved: the person reviews it in BuildDog’s window.',
+          updatedTo: (name: unknown, version: unknown) => `${name} updated to ${version}`,
+          noCatalogueIsHereThe: (asked: unknown, catalogues: unknown) =>
+            `No catalogue "${asked}" is here. The catalogues: ${catalogues}.`,
+          moreThanOneCatalogueLists: (key: unknown, catalogues: unknown) =>
+            `More than one catalogue lists ${key}: ${catalogues}. Choose one with --catalogue <catalogue>.`,
+          wasRefused2: (catalogue: unknown, reason: unknown) => `${catalogue} was refused: ${reason}`,
+          noCatalogueHereLists: (key: unknown) => `No catalogue here lists ${key}.`,
+          dev: 'Dev',
+          unverified: 'Unverified',
+          local: 'Local',
+          notReadYet: 'Not read yet.',
+          thatIsNotAnImage: 'That is not an image a catalogue may name.',
+          theCatalogueNamesNoSuch: 'The catalogue names no such image.',
+          theImagesBytesAreNot: 'The image’s bytes are not the ones the catalogue lists.',
+          buildDogCouldNotReadA: (url: unknown, reason: unknown) =>
+            `BuildDog could not read a catalogue at ${url}: ${reason}`,
+          theCommunityCatalogueWasRemoved: 'The community catalogue was removed already.',
+          thatCatalogueWasNotAdded: 'That catalogue was not added here.',
+          isNotABranchOrATag: (asked: string, url: string, looksLikeShortCommit: boolean) =>
+            `"${asked}" is not a branch or a tag of ${url}${looksLikeShortCommit ? ' (a commit is named by its full 40-character id)' : ''}.`,
+        },
+        // src/server/extensions/catalogue/kill-list.ts
+        killList: {
+          theKillListWasRefused: (message: unknown) => `The kill list was refused: ${message}`,
+          theKillListIsDated: 'The kill list is dated too far ahead, so it was refused.',
+          theKillListIsOlder: 'The kill list is older than the one BuildDog has, so it was refused.',
+        },
+      },
+      events: {
+        // src/server/extensions/events/extension-events.ts
+        extensionEvents: {
+          extensionIsNotRunningOn: (moduleId: unknown) =>
+            `Extension "${moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
+        },
+      },
+    },
+    wsl: {
+      // src/server/wsl/front-door-client.ts
+      frontDoorClient: {
+        didNotAnswerFromWindows: (port: number, failure: string | undefined) =>
+          `127.0.0.1:${port} did not answer from Windows (${failure ?? 'no answer'}).`,
+        theBridgeNeedsTheServer: 'The bridge needs the server socket as an absolute Linux path.',
+        theStdioBridgeHasEnded: 'The stdio bridge has ended.',
+      },
+      // src/server/wsl/wsl-environment-manager.ts
+      wslEnvironmentManager: {
+        isAnotherBuild: (distro: string, version: string, builtAt: string | null | undefined, expected: string) =>
+          `The BuildDog server in ${distro} is another build of version ${version} (built ${builtAt ?? 'at an unknown time'}, not ${expected}); another copy of the app installed it. This build's server is installed again.`,
+        theBridgeIsChosenInSettings: 'the bridge is chosen in Settings',
+        loopbackDidNotWork: (failure: string) => `loopback did not work (${failure})`,
+        theBuildDogServerInThat: (distro: unknown) =>
+          `The BuildDog server in ${distro} that stopped answering is still being stopped; try again in a moment.`,
+        couldntSetUpWSLWSL:
+          'Couldn\'t set up WSL: WSL is not installed on this PC, or it did not answer. Install it with "wsl --install".',
+        couldntSetUpWSLIs: (distro: unknown) => `Couldn't set up WSL: ${distro} is not installed on this PC.`,
+        itRunsFromNotThis: (appDir: unknown) => `it runs from ${appDir}, not this app version's server tree.`,
+        theBuildDogServerInIs: (distro: unknown) => `The BuildDog server in ${distro} is not running.`,
+        theBuildDogServerInOpened: (distro: unknown) => `The BuildDog server in ${distro} opened no front door.`,
+        loopbackAnswered: 'loopback answered',
+        theBuildDogServerInStopped: (distro: unknown) => `The BuildDog server in ${distro} stopped.`,
+        theBuildDogServerInHas: (distro: unknown, reason: unknown) =>
+          `The BuildDog server in ${distro} has no bridge socket, and ${reason}.`,
+        theServerDidNotAnswer: 'the server did not answer a ping.',
+        wSLWasShutDownSo: (distro: unknown) =>
+          `WSL was shut down, so the BuildDog server in ${distro} stopped. It starts again with the next message.`,
+        theBuildDogServerInStopped2: (distro: unknown, how: unknown) =>
+          `The BuildDog server in ${distro} stopped unexpectedly (${how}). It starts again with the next message.`,
+        theBuildDogServerInStopped3: (distro: unknown, seconds: unknown) =>
+          `The BuildDog server in ${distro} stopped a moment ago; it is tried again in ${seconds} s.`,
+        startingWSL: (distro: unknown) => `Starting WSL: ${distro}…`,
+        theBuildDogServerInCould: (distro: unknown, reason: unknown) =>
+          `The BuildDog server in ${distro} could not be reached: ${reason}`,
+      },
+      // src/server/wsl/wsl-server-starter.ts
+      wslServerStarter: {
+        didNotStartBefore: (
+          distro: string,
+          stage: 'booted' | 'ready',
+          said: string,
+          exitCode: number | null | undefined,
+        ) =>
+          `The BuildDog server in ${distro} did not start (${stage === 'booted' ? 'before it booted' : 'before it was ready'}): ${said || `exit ${exitCode ?? 'unknown'}`}.`,
+        theServerReportedNoUsable: 'The server reported no usable home directory.',
+        theBuildDogServerInDid: (distro: unknown, message: unknown) =>
+          `The BuildDog server in ${distro} did not start: ${message}`,
+        couldntSetUpWSLStill: (distro: unknown) => `Couldn't set up WSL: ${distro} still needs an install after two.`,
+        theBuildDogServerInDid2: (distro: unknown, seconds: unknown) =>
+          `The BuildDog server in ${distro} did not say it had started within ${seconds} s.`,
+        theBuildDogServerInStarted: (distro: unknown, reason: unknown) =>
+          `The BuildDog server in ${distro} started somewhere it cannot be given a data directory: ${reason}`,
+        thePreviousBuildDogServerIn: (distro: unknown) =>
+          `The previous BuildDog server in ${distro} was still running.`,
+        theBuildDogServerInDid3: (distro: unknown) => `The BuildDog server in ${distro} did not start.`,
+      },
+      // src/server/wsl/wsl-machine-client.ts
+      wslMachineClient: {
+        serverGaveNoAnswerInTime: (distro: string) => `The BuildDog server in ${distro} gave no answer in time.`,
+      },
+      // src/server/wsl/front-door-listener.ts
+      frontDoorListener: {
+        anotherServerIsAlreadyListening: (socketPath: unknown) =>
+          `Another server is already listening on ${socketPath}.`,
+        isInTheWayAnd: (socketPath: unknown) => `${socketPath} is in the way and is not a socket.`,
+      },
+      // src/server/wsl/front-door-proof.ts
+      frontDoorProof: {
+        theConnectionFailed: (reason: unknown) => `The connection failed: ${reason}`,
+        theOtherEndClosedThe: 'The other end closed the connection.',
+        theHandshakeLineIsToo: 'The handshake line is too long.',
+        theHandshakeLineIsNot: 'The handshake line is not JSON.',
+        theHandshakeLineIsNot2: 'The handshake line is not an object.',
+        theHandshakeDidNotFinish: (timeoutMs: unknown) => `The handshake did not finish within ${timeoutMs} ms.`,
+        whateverAnsweredIsNotThe:
+          'Whatever answered is not the BuildDog server this app started: it could not prove it holds the owner token.',
+        theBuildDogServerDidNot: 'The BuildDog server did not admit the front door.',
+      },
+      // src/server/wsl/studio-door.ts
+      studioDoor: {
+        theBuildDogServerClosedThe: 'The BuildDog server closed the connection before it gave a ticket.',
+        theBuildDogServerDidNot: 'The BuildDog server did not give a ticket.',
+        theBuildDogServerGaveNo: 'The BuildDog server gave no ticket in time.',
+      },
+      // src/server/wsl/wsl-environment-access.ts
+      wslEnvironmentAccess: {
+        theBuildDogServerInIs: (machine: unknown) => `The BuildDog server in ${machine} is not running.`,
+        theBuildDogServerInIs2: (machine: unknown) =>
+          `The BuildDog server in ${machine} is older than this app. Restart the app to update it.`,
+        didNotGiveThisWindow: (machine: unknown, reason: unknown) =>
+          `${machine} did not give this window a ticket: ${reason}`,
+      },
+      // src/server/wsl/wsl-environment-clients.ts
+      wslEnvironmentClients: {
+        thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
+        theBuildDogServerInIs: (machine: unknown) =>
+          `The BuildDog server in ${machine} is older than this app. Restart it in Settings › Machines.`,
+      },
+      // src/server/wsl/wsl-tool-relay.ts
+      wslToolRelay: {
+        giveTheAbsoluteLinuxPath: (path: unknown, distro: unknown) =>
+          `"${path}": give the absolute Linux path; the home directory in WSL: ${distro} is not known on Windows.`,
+      },
+    },
+    rpc: {
+      // src/server/rpc/studio-access.ts
+      studioAccess: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-agent-settings.ts
+      studioAgentSettings: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-artifacts.ts
+      studioArtifacts: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-canvas.ts
+      studioCanvas: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-chat-lifecycle.ts
+      studioChatLifecycle: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-chat-stores.ts
+      studioChatStores: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-extensions.ts
+      studioExtensions: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+        thatFolderIsNotOne: 'That folder is not one BuildDog knows.',
+      },
+      // src/server/rpc/studio-file-system.ts
+      studioFileSystem: {
+        thisBuildDogDoesNotServe: 'This BuildDog does not serve files.watchPath.',
+      },
+      // src/server/rpc/studio-file-views.ts
+      studioFileViews: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-files.ts
+      studioFiles: {
+        thatPathIsNotRelative: 'That path is not relative to its root.',
+        thatPathIsAFolder: 'That path is a folder, not a board.',
+        thatPathIsAFolder2: 'That path is a folder.',
+        aFileReadHereMay: (megabytes: unknown) => `A file read here may be at most ${megabytes} MB.`,
+        onlyABoardExcalidrawMay: 'Only a board (*.excalidraw) may be written.',
+        aFileMayBeAt: (megabytes: unknown) => `A file may be at most ${megabytes} MB.`,
+        onlyABoardExcalidrawMay2: 'Only a board (*.excalidraw) may be removed.',
+      },
+      // src/server/rpc/studio-frame-port.ts
+      studioFramePort: {
+        thisWindowsConnectionTicketIs: 'This window’s connection ticket is spent, expired or wrong. Reconnect.',
+      },
+      // src/server/rpc/studio-git.ts
+      studioGit: {
+        thisBuildDogDoesNotServe: 'This BuildDog does not serve git.checkoutChanged.',
+      },
+      // src/server/rpc/studio-modules.ts
+      studioModules: {
+        extensionIsNotRunningOn: (moduleId: unknown) =>
+          `Extension "${moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
+      },
+      // src/server/rpc/studio-phone-reads.ts
+      studioPhoneReads: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-rpc-connection.ts
+      studioRpcConnection: {
+        theAnswerIsOverThe: (megabytes: unknown) =>
+          `The answer is over the ${megabytes} MB a frame may carry. Ask for less.`,
+        noMethod: (method: unknown) => `No method "${method}".`,
+        tooManyRequestsAreIn: 'Too many requests are in flight on this connection.',
+        tooManyRequestsFromThis: 'Too many requests from this device are waiting or running.',
+        buildDogCouldNotCarryThat: 'BuildDog could not carry that out.',
+      },
+      // src/server/rpc/studio-rpc-listener.ts
+      studioRpcListener: {
+        isNotADirectoryBuildDog: (directory: unknown) => `${directory} is not a directory BuildDog can keep private.`,
+        belongsToAnotherUserSo: (directory: unknown) =>
+          `${directory} belongs to another user, so BuildDog will not listen there.`,
+        buildDogIsServingConnectionsAlready: (maxConnections: unknown) =>
+          `BuildDog is serving ${maxConnections} connections already.`,
+        anotherBuildDogIsAlreadyServing: (socketPath: unknown) =>
+          `Another BuildDog is already serving this data directory on ${socketPath}.`,
+        isInTheWayAnd: (socketPath: unknown) =>
+          `${socketPath} is in the way and is not a socket, so BuildDog left it alone.`,
+      },
+      // src/server/rpc/studio-schedules.ts
+      studioSchedules: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+        runsInAFolderThis: (agent: unknown) =>
+          `${agent} runs in a folder this connection cannot name, so it is started from the machine it runs on.`,
+      },
+      // src/server/rpc/studio-tailnet.ts
+      studioTailnet: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-uploads.ts
+      studioUploads: {
+        thatUploadIsNotHere: 'That upload is not here; it may have expired. Send the picture again.',
+        tooManyPicturesAreWaiting: 'Too many pictures are waiting to be sent from this window.',
+        thePicturesWaitingToBe: 'The pictures waiting to be sent are already as large as one send may carry.',
+        thatPictureWasAlreadySent: 'That picture was already sent.',
+        expectedTheBytesFromNot: (received: unknown, offset: unknown) =>
+          `Expected the bytes from ${received}, not ${offset}.`,
+        moreBytesThanTheUpload: 'More bytes than the upload said it would carry.',
+        thatUploadIsAPicture: 'That upload is a picture, not a file.',
+        thatUploadIsAFile: 'That upload is a file, not a picture.',
+        aPictureInThisSend: 'A picture in this send was already sent with another message.',
+        aPictureInThisSend2: 'A picture in this send has not finished uploading.',
+      },
+      // src/server/rpc/studio-web-devices.ts
+      studioWebDevices: {
+        thisBuildDogRunsNoWeb: (method: unknown) =>
+          `This BuildDog runs no web listener, so it does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-web-tab.ts
+      studioWebTab: {
+        thisBuildDogRunsNoWeb: (method: unknown) =>
+          `This BuildDog runs no web listener, so it does not serve ${method}.`,
+      },
+      // src/server/rpc/studio-window-listener.ts
+      studioWindowListener: {
+        buildDogIsClosingSoThis: 'BuildDog is closing, so this window cannot connect to it now.',
+      },
+      // src/server/rpc/studio-workspace-sync.ts
+      studioWorkspaceSync: {
+        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
+      },
+    },
+    // src/server/studio-server.ts
+    studioServer: {
+      theDataDirectoryCannotBe: (dataDir: unknown, reason: unknown) =>
+        `The data directory ${dataDir} cannot be used: ${reason}`,
+      theWebListenerDidNot: (reason: unknown) => `The web listener did not start: ${reason}`,
+    },
+    terminals: {
+      // src/server/terminals/studio-terminals.ts
+      studioTerminals: {
+        thisTerminalIsShownIn: 'This terminal is shown in another window.',
+      },
+    },
+    tools: {
+      // src/server/tools/client-tool-registry.ts
+      clientToolRegistry: {
+        thisConnectionCannotOfferTools: 'This connection cannot offer tools.',
+        thisConnectionDoesNotOffer: (toolset: unknown) => `This connection does not offer "${toolset}".`,
+        noAppGivesAgentsTools: (toolset: unknown) => `No app gives agents "${toolset}" tools.`,
+        buildDogCouldNotRecordThat: 'BuildDog could not record that.',
+      },
+    },
+    web: {
+      // src/server/web/embed-routes.ts
+      embedRoutes: {
+        thisEmbedWasRevokedOr: 'This embed was revoked or has expired.',
+        notAllowed: 'Not allowed.',
+        noEmbedByThatId: 'No embed by that id: it was revoked, or it expired.',
+      },
+      // src/server/web/embeds.ts
+      embeds: {
+        anEmbedNamesOneConversation: 'An embed names one conversation, by its workspace and agent.',
+        anEmbedAllowsAtMost: (max: unknown) => `An embed allows at most ${max} origins.`,
+        isNotAnOriginScheme: (origin: unknown) => `${origin} is not an origin (scheme, host and port).`,
+        anEmbedLivesForA: 'An embed lives for a positive number of milliseconds.',
+        onlyLiveEmbedsAreAvailable: 'Only live embeds are available in this version.',
+        buildDogHoldsEmbedsAlready: (max: unknown) => `BuildDog holds ${max} embeds already.`,
+      },
+      // src/server/web/folder-browser.ts
+      folderBrowser: {
+        thatFolderIsOnAn: 'That folder is on an SSH machine. Choose its folders in the desktop app.',
+        typeAFullPathStarting: 'Type a full path, starting from / (or ~ for your home folder).',
+        isNotAFolder: (asked: unknown) => `${asked} is not a folder.`,
+        doesNotExistOrBuildDog: (asked: unknown) => `${asked} does not exist, or BuildDog cannot open it.`,
+        buildDogCannotList: (path: unknown) => `BuildDog cannot list ${path}.`,
+      },
+      // src/server/web/mcp-http-routes.ts
+      mcpHttpRoutes: {
+        notAllowed: 'Not allowed.',
+        nameTheClientTheToken: 'Name the client the token is for.',
+      },
+      // src/server/web/preview-service.ts
+      previewService: {
+        aPreviewIsOfA: 'A preview is of a port number.',
+        portIsBuildDogsOwn: (port: unknown) => `Port ${port} is BuildDog's own.`,
+        portsBelowAreNotPreviewed: (port: unknown) => `Ports below ${port} are not previewed.`,
+        noAgentOfThisBuildDog: (port: unknown) => `No agent of this BuildDog listens on port ${port}.`,
+        thisBrowserHasPreviewsOpen: (max: unknown) => `This browser has ${max} previews open already. Close one first.`,
+        thePreviewCouldNotStart: (reason: unknown) => `The preview could not start: ${reason}`,
+      },
+      // src/server/web/web-front-door.ts
+      webFrontDoor: {
+        thisEmbedWasRevokedOr: 'This embed was revoked or has expired.',
+        thisBrowsersPairingWasRemoved: 'This browser’s pairing was removed or has expired. Pair it again.',
+        terminalsAreNotAvailableIn: 'Terminals are not available in a browser.',
+        foldersAreBrowsedFromA: 'Folders are browsed from a browser on the machine BuildDog runs on.',
+        previewsOpenInABrowser: 'Previews open in a browser on the machine BuildDog runs on.',
+      },
+      // src/server/web/web-listener.ts
+      webListener: {
+        notAllowed: 'Not allowed.',
+        thisBrowserIsNotPaired: 'This browser is not paired.',
+        onlyAPairedOwnerBrowser: 'Only a paired owner browser can upload.',
+      },
+      // src/server/web/web-pair-requests.ts
+      webPairRequests: {
+        buildDogHasTooManyBrowsers: 'BuildDog has too many browsers waiting to pair. Try again in a few minutes.',
+        thatRequestHasGoneIt: 'That request has gone: it was answered, or it expired.',
+        threeWrongCodesTheRequest: 'Three wrong codes: the request was declined.',
+        thatIsNotTheCode: 'That is not the code the browser shows.',
+      },
+      // src/server/web/web-sessions.ts
+      webSessions: {
+        buildDogHoldsPairedBrowsersAlready: (max: unknown) =>
+          `BuildDog holds ${max} paired browsers already. Remove one first.`,
+      },
+      // src/server/web/web-uploads.ts
+      webUploads: {
+        thatFileIsOver50: 'That file is over 50 MB, too large to upload.',
+        buildDogCouldNotMakeA: 'BuildDog could not make a place for the upload.',
+        theUploadWasCutOff: 'The upload was cut off.',
+        buildDogCouldNotSaveThe: 'BuildDog could not save the upload.',
+      },
+    },
+    workspaces: {
+      // src/server/workspaces/studio-workspace-reads.ts
+      studioWorkspaceReads: {
+        workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
+        workspaceHasNoUsableFolder: (workspaceId: unknown) =>
+          `Workspace "${workspaceId}" has no usable folder path in this app session; open it in the app first.`,
+      },
+    },
+    worktrees: {
+      // src/server/worktrees/studio-worktrees.ts
+      studioWorktrees: {
+        itsChatIsBringingIt: 'its chat is bringing it back',
+      },
+    },
+    core: {
+      // src/server/core/studio-gateway.ts
+      studioGateway: {
+        theAgent: 'the agent',
+        theDevice: (name: string | null | undefined) => `the device "${name ?? 'unknown'}"`,
+        gaveAgentsTools: (clientName: string, tools: number) =>
+          `${clientName} gave agents ${tools === 1 ? 'a tool' : `${tools} tools`}`,
+        agentsCanNowCallIts: (title: unknown) =>
+          `Agents can now call its ${title} tools. See them, or revoke the app, in Settings → Local apps.`,
+        noChatOn: (chatId: unknown, where: unknown) => `No chat "${chatId}" on ${where}.`,
+        theSubAgentHasNo: 'The sub-agent has no folder on this machine any more.',
+        theSubAgentDidNot: 'The sub-agent did not take the task.',
+      },
+      // src/server/core/conversation-host.ts
+      conversationHost: {
+        tooManyAttachments: 'Too many attachments.',
+        fileUploadReferenceIsUnavailable: 'File upload reference is unavailable.',
+        fileUploadChangedAfterReceipt: 'File upload changed after receipt.',
+        imageUploadReferenceIsUnavailable: 'Image upload reference is unavailable.',
+        imageUploadChangedAfterReceipt: 'Image upload changed after receipt.',
+        theConversationCouldNotDo: 'The conversation could not do that.',
+        theAgentIsStillWorking: 'The agent is still working. Stop it first, then restart the session.',
+        theSessionWasNotRestarted: 'The session was not restarted.',
+        subAgent: 'Sub-agent',
+        noEligibleConversationOnThis: 'No eligible conversation on this machine has that id.',
+        conversationIsUnavailable: 'Conversation is unavailable.',
+        thisDesktopCannotAddA: 'This desktop cannot add a forked chat.',
+        theNewChatNeedsAn: 'The new chat needs an id of its own.',
+        theConversationCouldNotBe: 'The conversation could not be forked.',
+        thisDesktopDoesNotSchedule: 'This desktop does not schedule messages from another device.',
+        thisChatsModelCannotBe: "This chat's model cannot be changed from here.",
+        doesNotOfferThatModel: (cliLabel: unknown) => `${cliLabel} does not offer that model.`,
+        thisConversationProviderCannotChange: 'This conversation provider cannot change models mid-conversation.',
+        thisDesktopKeepsNoReasoning: 'This desktop keeps no reasoning effort for its chats.',
+        thisChatsAgentHasNo: "This chat's agent has no reasoning effort to set.",
+        thisChatsAgentDoesNot: (effort: unknown) => `This chat's agent does not run at ${effort} effort.`,
+        newConversation: 'New conversation',
+        thisChatsAgentRunsNo: "This chat's agent runs no slash commands.",
+        theCommandListCouldNot: 'The command list could not be read.',
+        thatSideQuestionIsAlready: 'That side question is already being answered.',
+        sideQuestionCanceled: 'Side question canceled.',
+        thatSideQuestionIsNot: 'That side question is not being answered.',
+        theAgentIsNotRunning: 'The agent is not running for this chat now. Send a message to view context usage.',
+        thisDesktopDoesNotResume: 'This desktop does not resume chats from another device.',
+        thisDesktopHoldsNoQueued: 'This desktop holds no queued messages.',
+        thisMessageWasWrittenA: 'This message was written a while ago and was not sent. Send it again to send it now.',
+        thisChatHasNoAgent: 'This chat has no agent running. Send it a message, then try again.',
+        thePictureIsNoLonger: (name: unknown) => `The picture ${name} is no longer on this machine.`,
+        aFileThisMessageCarried: 'A file this message carried is no longer on this machine as it was.',
+        aConversationSendIsAlready: 'A conversation send is already in progress.',
+        imageSendsAreBusyPlease: 'Image sends are busy. Please retry shortly.',
+      },
+      // src/server/core/environment-chat-calls.ts
+      environmentChatCalls: {
+        aChatOnAnotherMachine: (kind: unknown) => `A chat on another machine cannot ${kind} from here.`,
+        thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
+        thisComputerKnowsNoMachine: (environmentId: unknown) =>
+          `This computer knows no machine whose environment id is "${environmentId}".`,
+      },
+      // src/server/core/studio-agent-skills.ts
+      studioAgentSkills: {
+        thisBuildDogCannotMoveTo: (path: unknown) =>
+          `This BuildDog cannot move ${path} to the Trash on its machine; remove it by hand.`,
+        thatCardAsksForSomething: (message: unknown) => `That card asks for something this build cannot do: ${message}`,
+      },
+      // src/server/core/studio-auto-compact.ts
+      studioAutoCompact: {
+        theChatHasNoFolder: 'The chat has no folder on this machine',
+      },
+      // src/server/core/studio-cli-runtimes.ts
+      studioCliRuntimes: {
+        viaClaudeCode: (displayName: unknown) => `${displayName} · via Claude Code`,
+        noAgentCLIIsRegistered: (wanted: unknown) =>
+          `No agent CLI "${wanted}" is registered in this app. Call cli.runtime.list with no arguments for the ids it holds.`,
+      },
+      // src/server/core/studio-core.ts
+      studioCore: {
+        buildDogCannotStartAServer: (distro: unknown) =>
+          `BuildDog cannot start a server in ${distro} on this computer.`,
+        thisChatCannotBeForked: 'This chat cannot be forked here.',
+        thatChatIdIsTaken: 'That chat id is taken in this workspace.',
+        theChatItWasForked: 'The chat it was forked from is gone.',
+        theChatIsNoLonger: 'The chat is no longer there.',
+        theChatDidNotTake: 'The chat did not take it.',
+      },
+      // src/server/core/studio-scheduled-agents.ts
+      studioScheduledAgents: {
+        theChatIsNoLonger: 'The chat is no longer there.',
+        theChatDidNotTake: 'The chat did not take it.',
+      },
+      // src/server/core/studio-scheduled-messages.ts
+      studioScheduledMessages: {
+        theChatHasNoFolder: 'The chat has no folder on this machine',
+        theMessageCouldNotBe: (reason: unknown) => `The message could not be kept here: ${reason}`,
+        thatMessageIsNoLonger: 'That message is no longer queued: it was sent or taken back.',
+        thatMessageIsAlreadyOn: 'That message is already on its way into the chat.',
+        thatMessageIsNoLonger2: 'That message is no longer scheduled: it was sent or deleted.',
+      },
+      // src/server/core/studio-usage-limit-resumes.ts
+      studioUsageLimitResumes: {
+        theChatHasNoFolder: 'The chat has no folder on this machine',
+      },
+      // src/server/core/take-data-dir.ts
+      takeDataDir: {
+        theDataDirectoryCannotBe: (dataDir: unknown, error: unknown) =>
+          `The data directory ${dataDir} cannot be used: ${error}`,
+        holdsSecretsTheDesktopsKeychain: (dataDir: unknown) =>
+          `${dataDir} holds secrets the desktop's keychain sealed; a server there must run with its secrets off.`,
+      },
+    },
+    agentSettings: {
+      // src/server/agent-settings/agent-settings-domain.ts
+      agentSettingsDomain: {
+        onlyACheckoutOnThis: 'Only a checkout on this computer can be read.',
+        theDraftWasStopped: 'The draft was stopped.',
+      },
+    },
+    artifacts: {
+      // src/server/artifacts/artifacts-domain.ts
+      artifactsDomain: {
+        ghIsNotInstalled: 'gh is not installed',
+        ghFailed: 'gh failed',
+        askThePersonForA: 'Ask the person for a Cloudflare API token with the Cloudflare Pages Edit permission.',
+        theTokenCanSeeNo:
+          'The token can see no Cloudflare account; the person makes one with Cloudflare Pages Edit on an account.',
+        theTokenCannotSeeThat: 'The token cannot see that account.',
+        theTokenCanSeeAccounts: (count: number) => `The token can see ${count} accounts.`,
+      },
+    },
+    backlog: {
+      // src/server/backlog/backlog-domain.ts
+      backlogDomain: {
+        thatProjectIsNotOn: 'That project is not on this machine.',
+      },
+    },
+    bootstrap: {
+      // src/server/bootstrap/control-channel.ts
+      controlChannel: {
+        noBootstrapEnvelopeArrived: 'No bootstrap envelope arrived.',
+      },
+      // src/server/bootstrap/control-rpc.ts
+      controlRpc: {
+        wasNotAnsweredWithinMs: (method: unknown, timeoutMs: unknown) =>
+          `${method} was not answered within ${timeoutMs} ms.`,
+        couldNotBeSentThe: (method: unknown) => `${method} could not be sent: the control channel is closed.`,
+      },
+      // src/server/bootstrap/detached-start.ts
+      detachedStart: {
+        anotherStartOfTheBuildDog: 'Another start of the BuildDog server here has not finished.',
+        theOldBuildDogServerPid: (pid: unknown) =>
+          `The old BuildDog server (pid ${pid}) did not stop, so it was not replaced.`,
+        itsTreeServerIsNo: (from: unknown) => `Its tree (server-${from}) is no longer on this machine.`,
+        theBuildDogServerDidNot: (logTail: unknown) => `The BuildDog server did not start. ${logTail}`,
+        theBuildDogServerDidNot2: (said: unknown) => `The BuildDog server did not become ready. ${said}`,
+      },
+      // src/server/bootstrap/envelope.ts
+      envelope: {
+        bootstrapEnvelope: (message: unknown) => `Bootstrap envelope: ${message}`,
+      },
+      // src/server/bootstrap/headless.ts
+      headless: {
+        neitherOfTheFrontDoors: 'Neither of the front door’s ways in could open, so Windows cannot reach this server.',
+      },
+    },
+    canvas: {
+      // src/server/canvas/canvas-domain.ts
+      canvasDomain: {
+        thisBuildDogDoesNotList: 'This BuildDog does not list its boards.',
+        thisBuildDogDoesNotDraw: 'This BuildDog does not draw its boards.',
+        theBoardWasDrawnWithout: 'The board was drawn without a picture.',
+        thisChangeIsLargerThan:
+          'This change is larger than a board may hold. Split the board, or remove an embedded image.',
+        tooManyChangesAreBeing:
+          'Too many changes are being sent at once. Wait for one to finish, then send this again.',
+        notEveryPartOfThis: 'Not every part of this change arrived. Send it again.',
+        theStagedChangeWasNot: 'The staged change was not one this BuildDog reads.',
+      },
+      // src/server/canvas/canvas-shell-bridge.ts
+      canvasShellBridge: {
+        theCanvasIsTheDesktop: (reason: unknown) => `The canvas is the desktop app's, which did not answer: ${reason}`,
+        theCanvasHasNoTool: (name: unknown) => `The canvas has no ${name} tool.`,
+      },
+    },
+    chatStores: {
+      // src/server/chat-stores/chat-stores-domain.ts
+      chatStoresDomain: {
+        remoteControlIsNotRunning: 'Remote control is not running here.',
+        thisMachine: 'This machine',
+      },
+    },
+    db: {
+      // src/server/db/database.ts
+      database: {
+        itCannotUseWriteAhead: (error: unknown) => `it cannot use write-ahead logging there (${error})`,
+        itKeepsTheDatabaseIn: (mode: unknown) =>
+          `it keeps the database in journal mode "${mode}" there, not write-ahead logging`,
+        sQLiteCouldNotReadOr: (error: unknown) =>
+          `SQLite could not read or write its files there, so it cannot use write-ahead logging (${error})`,
+        buildDogCouldNotOpenIts: (path: unknown, error: unknown) =>
+          `BuildDog could not open its database at ${path}: ${error}`,
+        theDatabaseIsClosed: 'The database is closed.',
+        theDatabaseWriterStoppedDuring: 'The database writer stopped during this transaction, so it was not committed.',
+        theDatabaseConnectionStoppedBefore: 'The database connection stopped before the request was sent.',
+        theDatabaseWorkerStoppedBefore: 'The database worker stopped before it was ready.',
+        theDatabaseStoppedExit: (role: unknown, code: unknown) => `The database ${role} stopped (exit ${code}).`,
+      },
+      // src/server/db/migrations.ts
+      migrations: {
+        itHasMigration: (id: unknown, name: unknown) => `it has migration ${id} "${name}"`,
+        itsMigrationIsWhichThis: (id: unknown, recordedName: unknown, knownName: unknown) =>
+          `its migration ${id} is "${recordedName}", which this BuildDog calls "${knownName}"`,
+        buildDogCouldNotBringIts: (path: unknown, id: unknown, name: unknown, error: unknown) =>
+          `BuildDog could not bring its database at ${path} up to date (migration ${id} "${name}" failed and was rolled back): ${error}`,
+      },
+      // src/server/db/sqlite.ts
+      sqlite: {
+        thisNodeHasNoNode: (nodeVersion: unknown) =>
+          `This Node (${nodeVersion}) has no node:sqlite; BuildDog needs Node 22.13 or later.`,
+      },
+    },
+    desktop: {
+      // src/server/desktop/desktop-server.ts
+      desktopServer: {
+        theSSHMachineDidNot: 'The SSH machine did not connect in time. Check it in Settings › Machines.',
+        theUpdateCouldNotBe: (reason: unknown) => `The update could not be started: ${reason}`,
+        theUpdateCouldNotBe2: 'The update could not be started.',
+        thisComputerRunsNoWSL: 'This computer runs no WSL distributions.',
+        buildDogCannotStartAServer: (distro: unknown) =>
+          `BuildDog cannot start a server in ${distro} on this computer.`,
+      },
+      // src/server/desktop/gateway-backends.ts
+      gatewayBackends: {
+        doesNotReduceToA: (name: unknown) => `"${name}" does not reduce to a usable worktree name.`,
+        gitWorktreeCreationFailed: 'Git worktree creation failed.',
+      },
+      // src/server/desktop/server-modules.ts
+      serverModules: {
+        extensionIsNotRunningOn: (moduleId: unknown) => `Extension "${moduleId}" is not running on this BuildDog.`,
+      },
+      // src/server/desktop/shell-environment-clients.ts
+      shellEnvironmentClients: {
+        theConnectionToDidNot: (label: unknown) => `The connection to ${label} did not arrive from the app.`,
+        thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
+        theBuildDogServerOnIs: (label: unknown) =>
+          `The BuildDog server on ${label} is older than this app. Update it in Settings › Machines.`,
+        thatSSHMachineIsNot: (reason: unknown) => `That SSH machine is not connected: ${reason}`,
+      },
+    },
+    environment: {
+      // src/server/environment/data-format.ts
+      dataFormat: {
+        holdsDataAnOlderBuildDog: (dataDir: unknown) =>
+          `${dataDir} holds data an older BuildDog wrote, which is set aside when the app starts, and it was not. The diagnostics log says why. Quit BuildDog and start it again.`,
+        holdsDataAnOlderBuildDog2: (dataDir: unknown, why: unknown) =>
+          `${dataDir} holds data an older BuildDog wrote, and it cannot be set aside: ${why} Move its contents to a folder of your own by hand (leave run/ where it is), then start BuildDog again.`,
+        couldNotBeReadSo: (formatFile: unknown, error: unknown) =>
+          `${formatFile} could not be read (${error}), so BuildDog cannot tell which build wrote this data. Make it readable, then start again.`,
+        couldNotBeReadSo2: (path: unknown, error: unknown) =>
+          `${path} could not be read (${error}), so BuildDog cannot tell whether a move of this folder was cut short. Make it readable, then start again.`,
+        dataWrittenByNewer: (writtenBy: string | null, format: number, version: string, readsFormat: number) =>
+          `This data was written by BuildDog ${writtenBy ?? 'a newer version'} (data format ${format}); this BuildDog server (${version}) reads format ${readsFormat} or older. Update this server.`,
+        doesNotSayWhereItsMove: (note: unknown, formatFile: unknown) =>
+          `${note} does not say where its move was going, and ${formatFile} is not there: a move of this folder may have been cut short. Finish it by hand (or put the folder back as it was), remove that note, then start again.`,
+      },
+      // src/server/environment/environment-id.ts
+      environmentId: {
+        thisBuildDogAlreadyWentBy: (temporaryId: unknown, path: unknown) =>
+          `This BuildDog already went by a temporary id (${temporaryId}) because ${path} could not be read, so its id is not known for good. Nothing was changed: start BuildDog again.`,
+        couldNotBeReadOrKept: (path: string, why: string | null) =>
+          `${path} could not be read or kept${why === null ? '' : ` (${why})`}, so this BuildDog's id is not known for good. Nothing was changed: make the file readable and start BuildDog again.`,
+      },
+    },
+    fileViews: {
+      // src/server/file-views/file-views.ts
+      fileViews: {
+        theFileIsGone: 'The file is gone.',
+        notAFile: 'Not a file.',
+        theFileIsKBA: (sizeKb: number, maxMb: number) =>
+          `The file is ${sizeKb} KB; a view opens files up to ${maxMb} MB.`,
+        theFileIsNotText: 'The file is not text.',
+        aRelativePathNeedsThe: 'A relative path needs the chat’s folder, and this chat has none.',
+        thereIsNoFileAt: (at: unknown) => `There is no file at ${at}.`,
+        thisChatDidNotShow: 'This chat did not show that file. Ask its agent to show it again.',
+        aViewSavesFilesUp: 'A view saves files up to 2 MB.',
+        theFileCouldNotBe: (error: unknown) => `The file could not be saved: ${error}`,
+      },
+    },
+    files: {
+      // src/server/files/studio-file-system.ts
+      studioFileSystem: {
+        fileAndFolderNamesCannot: 'File and folder names cannot end with a period or space.',
+        enterAValidFileOr: 'Enter a valid file or folder name.',
+        fileAndFolderNamesCannot2: 'File and folder names cannot contain control characters or <>:"|?*.',
+        thatFileOrFolderName: 'That file or folder name is reserved by Windows.',
+        thatPictureIsTooLarge: 'That picture is too large to decode.',
+        aFileOrFolderNamed: (name: unknown) => `A file or folder named "${name}" already exists.`,
+        cannotCopyAFileOr: 'Cannot copy a file or folder into itself.',
+        cannotMoveAFileOr: 'Cannot move a file or folder into itself.',
+        thisBuildDogCannotReachA: 'This BuildDog cannot reach a Trash on its machine. Remove the file there by hand.',
+        thatFolderIsNotThere: 'That folder is not there.',
+      },
+    },
+    git: {
+      // src/server/git/studio-git.ts
+      studioGit: {
+        thisBuildDogHoldsNoGitHub: 'This BuildDog holds no GitHub account.',
+      },
+    },
+    localServers: {
+      // src/server/local-servers/local-server-domain.ts
+      localServerDomain: {
+        thatConversationHasNoLocal: 'That conversation has no local server with that id.',
+        theAgentDidNotSay: 'The agent did not say how to start this server, so it cannot be run again.',
+        thisServerIsAlreadyRunning: 'This server is already running.',
+        theFolderThisServerRuns: (cwd: unknown) => `The folder this server runs in is gone: ${cwd}`,
+        thereIsNoFolderTo: 'There is no folder to run this server in.',
+        urlIsAnHttpOr: '"url" is an http or https URL with a host.',
+        buildDogDidNotStartThis:
+          'BuildDog did not start this run of the server; the agent that started it can stop it.',
+      },
+    },
+    machine: {
+      // src/server/machine/machine-sign-in.ts
+      machineSignIn: {
+        hasNoSignInBuildDog: (cli: unknown) => `${cli} has no sign-in BuildDog can run without a terminal.`,
+        isNotInstalledOnThis: (binary: unknown) => `${binary} is not installed on this machine.`,
+        couldNotStart: (binary: unknown, message: unknown) => `${binary} could not start: ${message}`,
+        didNotSignIn: (binary: unknown, tail: string) => `${binary} did not sign in${tail ? `: ${tail}` : '.'}`,
+        printedNoSignInLink: (binary: unknown) => `${binary} printed no sign-in link.`,
+        thatSignInHasAlready: 'That sign-in has already ended.',
+      },
+    },
+    // src/server/main.ts
+    main: {
+      triageAgentTakesClaudeOr: 'triage --agent takes claude or codex.',
+      unknownBootstrapCarrier: (bootstrap: unknown) => `Unknown bootstrap carrier: ${bootstrap}`,
+      bootstrapTakesNoOtherOptions: '--bootstrap takes no other options: the envelope carries them.',
+      goesWithStartDetach: (name: unknown) => `--${name} goes with start --detach.`,
+      printGoesWithTriage: '--print goes with triage.',
+      unknownCommand: (command: string) => `Unknown command: ${command}`,
+      packagedNeedsResourcesDir: '--packaged needs --resources-dir.',
+      mcpTokenNeedsNameWhat: 'mcp-token needs --name: what the client is called.',
+      embedNeedsWorkspaceAndAgent: 'embed needs --workspace and --agent.',
+      ttlHoursTakesAPositive: '--ttl-hours takes a positive number.',
+      webPortTakesAPort: '--web-port takes a port number.',
+      publicOriginTakesAnHttps: (value: unknown) => `--public-origin takes an https:// origin with no path: ${value}`,
+      tailscaleServePortGoesWith: '--tailscale-serve-port goes with --tailscale-serve.',
+      startRunsAServerDetached: 'start runs a server detached: give --detach.',
+      goesWithServeWebNot: (name: unknown) => `--${name} goes with serve --web, not start --detach.`,
+      startDetachNeedsAnAbsolute: 'start --detach needs an absolute --data-dir.',
+      idleMsMustBeA: '--idle-ms must be a whole number of milliseconds.',
+      startedByB64MustBe: '--started-by-b64 must be base64url.',
+      channelIsLatestOrNightly: '--channel is latest or nightly.',
     },
   },
   studioServer: {

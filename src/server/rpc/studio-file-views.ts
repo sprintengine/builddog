@@ -5,6 +5,7 @@ import type {
   StudioHandlerOf,
 } from '../../../packages/studio-protocol/src/public'
 import type { FileViews } from '../file-views/file-views'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `file-views`: a file a chat's agent showed
 // (`file.view`), read and saved for the person through that chat
@@ -34,7 +35,7 @@ export type StudioFileViewsHandlerOptions<A extends Asking = Asking> = {
 
 const unserved = (method: StudioFileViewsMethod): Refusal => ({
   ok: false,
-  error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` },
+  error: { code: 'unavailable', message: copy.server.rpc.studioFileViews.thisBuildDogDoesNotServe(method) },
 })
 
 export function createStudioFileViewsHandlers<A extends Asking>(

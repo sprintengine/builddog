@@ -14,6 +14,7 @@ import {
   type SqlRow,
   type SqlRunResult,
 } from './sqlite'
+import { copy } from '../../shared/copy'
 
 // A data folder's database: `<data>/studio.sqlite`, opened only by the server
 // that holds the folder's run lock (`core/data-dir.ts`), so it is the one
@@ -107,13 +108,10 @@ export function prepareStudioDatabase(path: string, migrations?: readonly Migrat
       mode = connection.get<{ journal_mode: string }>('PRAGMA journal_mode = WAL')?.journal_mode
     } catch (error) {
       if (isDamagedSqliteError(error)) throw error
-      throw new StudioDatabaseFolderError(path, `it cannot use write-ahead logging there (${errorText(error)})`, error)
+      throw new StudioDatabaseFolderError(path, copy.server.db.database.itCannotUseWriteAhead(errorText(error)), error)
     }
     if (String(mode).toLowerCase() !== 'wal')
-      throw new StudioDatabaseFolderError(
-        path,
-        `it keeps the database in journal mode "${String(mode)}" there, not write-ahead logging`,
-      )
+      throw new StudioDatabaseFolderError(path, copy.server.db.database.itKeepsTheDatabaseIn(String(mode)))
     connection.exec(CONNECTION_PRAGMAS)
     // A person's verbatim typing and their approval rules: the owner's alone.
     // SQLite gives the -wal and -shm files the same mode.
@@ -136,12 +134,8 @@ function opening(path: string, error: unknown): Error {
   if (error instanceof StudioDatabaseError) return error
   const code = sqliteErrorCode(error)
   if (code !== null && FOLDER_CODES.has(code & 0xff))
-    return new StudioDatabaseFolderError(
-      path,
-      `SQLite could not read or write its files there, so it cannot use write-ahead logging (${errorText(error)})`,
-      error,
-    )
-  return new StudioDatabaseError(`BuildDog could not open its database at ${path}: ${errorText(error)}`, {
+    return new StudioDatabaseFolderError(path, copy.server.db.database.sQLiteCouldNotReadOr(errorText(error)), error)
+  return new StudioDatabaseError(copy.server.db.database.buildDogCouldNotOpenIts(path, errorText(error)), {
     cause: error,
   })
 }
@@ -195,9 +189,9 @@ class WorkerConnection {
 
   /** Send a request; with `generation`, only to the connection that number names. */
   async call(request: WorkerRequest, generation?: number): Promise<unknown> {
-    if (this.closing) throw new StudioDatabaseError('The database is closed.')
+    if (this.closing) throw new StudioDatabaseError(copy.server.db.database.theDatabaseIsClosed)
     if (generation !== undefined && (generation !== this.generation || !this.worker))
-      throw new StudioDatabaseError('The database writer stopped during this transaction, so it was not committed.')
+      throw new StudioDatabaseError(copy.server.db.database.theDatabaseWriterStoppedDuring)
     const worker = this.start()
     // Held while it starts, too: a request waiting on it keeps the process up.
     this.starting += 1
@@ -211,7 +205,7 @@ class WorkerConnection {
       this.idle(worker)
     }
     if (this.worker !== worker)
-      throw new StudioDatabaseError('The database connection stopped before the request was sent.')
+      throw new StudioDatabaseError(copy.server.db.database.theDatabaseConnectionStoppedBefore)
     const id = ++this.nextId
     return new Promise<unknown>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
@@ -236,13 +230,14 @@ class WorkerConnection {
           resolve()
           return
         }
+        // not-copy: The worker always says why it did not start, so only a programming mistake leaves this fallback to be read.
         reject(failure(this.path, message.error ?? { message: 'the database worker did not start' }))
         // Ended, so the next request starts a fresh one and says why it could not.
         if (this.worker === worker) this.worker = null
         void worker.terminate()
       }
       worker.on('message', onStartup)
-      worker.once('exit', () => reject(new StudioDatabaseError('The database worker stopped before it was ready.')))
+      worker.once('exit', () => reject(new StudioDatabaseError(copy.server.db.database.theDatabaseWorkerStoppedBefore)))
     })
     // Said to the caller that waits on it; here only so it is never unhandled.
     this.started.catch(() => undefined)
@@ -255,7 +250,9 @@ class WorkerConnection {
       for (const [id] of [...this.pending]) this.settle(id, { id, error: { message: error.message } })
     }
     worker.on('error', (error: unknown) => stopped(error instanceof Error ? error : new Error(String(error))))
-    worker.on('exit', (code) => stopped(new StudioDatabaseError(`The database ${this.role} stopped (exit ${code}).`)))
+    worker.on('exit', (code) =>
+      stopped(new StudioDatabaseError(copy.server.db.database.theDatabaseStoppedExit(this.role, code))),
+    )
     worker.unref()
     return worker
   }
@@ -322,11 +319,11 @@ class WorkerDatabase implements StudioDatabase {
   }
 
   private refuseClosed(): void {
-    if (this.closed) throw new StudioDatabaseError('The database is closed.')
+    if (this.closed) throw new StudioDatabaseError(copy.server.db.database.theDatabaseIsClosed)
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
-    if (this.closed) return Promise.reject(new StudioDatabaseError('The database is closed.'))
+    if (this.closed) return Promise.reject(new StudioDatabaseError(copy.server.db.database.theDatabaseIsClosed))
     const next = this.queue.then(work)
     this.queue = next.catch(() => undefined)
     return next
@@ -365,6 +362,7 @@ class WorkerDatabase implements StudioDatabase {
       const generation = this.writer.generation
       let open = true
       const step = async (request: WorkerRequest) => {
+        // not-copy: Only code that keeps a transaction's handle after the transaction ends raises this, which is a programming mistake.
         if (!open) throw new StudioDatabaseError('This transaction is over.')
         return this.writer.call(request, generation)
       }

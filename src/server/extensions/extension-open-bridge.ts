@@ -2,6 +2,7 @@ import type { ControlRpc } from '../bootstrap/control-rpc'
 import { SHELL_METHODS } from '../desktop/server-methods'
 import { isExtensionOpenRequest, type ExtensionOpener, type ExtensionOpenRequest } from '../../shared/extension-open'
 import { readExtensionOpenOutcome } from '../../shared/extension-open-ipc'
+import { copy } from '../../shared/copy'
 
 // `extension.open`'s window half across the control channel, when the Studio
 // server runs out of process: the windows are the desktop shell's, so the
@@ -17,7 +18,7 @@ import { readExtensionOpenOutcome } from '../../shared/extension-open-ipc'
  */
 export const EXTENSION_OPEN_ANSWER_MS = 60_000
 
-const NO_SHELL_MESSAGE = 'No BuildDog window is open on this machine: open BuildDog and try again.'
+const NO_SHELL_MESSAGE = copy.server.extensions.extensionOpenBridge.noWindowIsOpen
 
 /** The server's half: the shell's windows, asked over the control channel. */
 export function shellExtensionOpenOverControl(rpc: Pick<ControlRpc, 'call'> | null): ExtensionOpener {
@@ -37,6 +38,7 @@ export function shellExtensionOpenOverControl(rpc: Pick<ControlRpc, 'call'> | nu
 export function serveExtensionOpen(rpc: Pick<ControlRpc, 'handle'>, opener: ExtensionOpener): void {
   rpc.handle(SHELL_METHODS.extensionOpen, async (params) => {
     if (!isExtensionOpenRequest(params)) {
+      // not-copy: The server sends only requests that it has already checked, and it turns any error from the shell into its own no-window answer.
       throw new Error('An extension is opened with its install key and at most one of a panel or a file.')
     }
     return opener(pick(params))

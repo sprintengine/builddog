@@ -58,6 +58,7 @@ import {
 } from '../../../main/modules/module-signature'
 import { extensionSkillName, projectedSkillText } from './skill-frontmatter'
 import { writeFileAtomic } from '../../platform/atomic-file'
+import { copy } from '../../../shared/copy'
 
 /** Under the data folder: every extension's projection, and the state naming the current ones. */
 export const AGENT_CONTRIBUTIONS_DIR = 'extension-agent-contributions'
@@ -206,6 +207,7 @@ async function projectExtension(
 ): Promise<ProjectedExtension> {
   const { key, extension, moduleRoot } = candidate
   const files = candidate.standing.verifiedFiles
+  // not-copy: A projection that fails is only written to the server's log, so no person reads this.
   if (!files) throw new Error('its files were not verified.')
   // A name an earlier extension's skill took (its hash met this one's) is
   // left out alone, never handed out twice.
@@ -223,8 +225,10 @@ async function projectExtension(
     const listed = Object.keys(files)
       .filter((path) => path.startsWith(prefix))
       .sort()
+    // not-copy: A projection that fails is only written to the server's log, so no person reads this.
     if (!listed.includes(`${prefix}SKILL.md`)) throw new Error(`skill "${skill.id}" has no SKILL.md in ${skill.path}.`)
     if (listed.length > SKILL_FOLDER_MAX_FILES)
+      // not-copy: A projection that fails is only written to the server's log, so no person reads this.
       throw new Error(`skill "${skill.id}" holds more than ${SKILL_FOLDER_MAX_FILES} files.`)
     return { skill, files: listed.map((path) => ({ path, rest: path.slice(prefix.length), digest: files[path]! })) }
   })
@@ -240,6 +244,7 @@ async function projectExtension(
   const mcpServers = extension.contributes.mcpServers.map((server) => projectedServer(key, moduleRoot, server))
   const contentDigest = candidate.standing.contentDigest
   const runsLocal = mcpServers.some((server) => server.transport === 'stdio')
+  // not-copy: A projection that fails is only written to the server's log, so no person reads this.
   if (runsLocal && !contentDigest) throw new Error('its files were not verified.')
   const providers = usableProviders.map((provider): ProjectedProvider => ({
     id: extensionProviderId(key, provider.id),
@@ -272,6 +277,7 @@ async function projectExtension(
         for (const file of skillFiles) {
           const bytes = await readVerified(join(moduleRoot, ...file.path.split('/')), file.digest)
           if (file.rest === 'SKILL.md' && bytes.length > SKILL_FILE_MAX_BYTES)
+            // not-copy: A projection that fails is only written to the server's log, so no person reads this.
             throw new Error(`skill "${skill.id}" has a SKILL.md over ${SKILL_FILE_MAX_BYTES / 1024} KiB.`)
           const name = extensionSkillName(key, skill.id)
           const target = join(staging, 'skills', name, ...file.rest.split('/'))
@@ -283,7 +289,7 @@ async function projectExtension(
       await mkdir(join(staging, '.claude-plugin'), { recursive: true, mode: 0o700 })
       await writeFile(
         join(staging, '.claude-plugin', 'plugin.json'),
-        `${JSON.stringify({ name: pluginName(key), description: `Skills from the extension ${extension.name}.`, version: extension.version }, null, 2)}\n`,
+        `${JSON.stringify({ name: pluginName(key), description: copy.server.extensions.agentContributions.projection.skillsFromTheExtension(extension.name), version: extension.version }, null, 2)}\n`,
         { mode: 0o600 },
       )
       // Last: a staging folder without it was never finished.
@@ -348,9 +354,11 @@ function projectedServer(
 
 async function readVerified(path: string, digest: string): Promise<Buffer> {
   const info = await lstat(path)
+  // not-copy: A projection that fails is only written to the server's log, so no person reads this.
   if (!info.isFile()) throw new Error(`${path} is not a regular file.`)
   const bytes = await readFile(path)
   const actual = createHash('sha256').update(bytes).digest('hex')
+  // not-copy: A projection that fails is only written to the server's log, so no person reads this.
   if (actual !== digest) throw new Error(`${path} changed since its extension was checked.`)
   return bytes
 }

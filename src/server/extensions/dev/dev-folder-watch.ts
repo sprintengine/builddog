@@ -81,6 +81,7 @@ export function watchTreeByFolder(
     for (const entry of entries) if (entry.isDirectory()) add(join(dir, entry.name))
   }
   add(folder)
+  // not-copy: The only caller catches this and drops it without a word, and `dev load` reads the folder again.
   if (!watchers.has(folder)) throw new Error(`${folder} cannot be watched.`)
   return {
     close() {

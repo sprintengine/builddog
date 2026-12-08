@@ -3,6 +3,7 @@ import { classifyPullRequestUrl, parsePullRequestUrl } from '../../shared/git/pr
 import { toolError, toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import { gatewayConversation } from '../tools/client-tool-gateway'
 import type { NoteOpenedOutcome, PullRequestConversationKey, WatchOutcome } from './pull-request-record'
+import { copy } from '../../shared/copy'
 
 // The gateway's pull request tool: how an agent says "I opened this" (owner
 // ruling 2026-10-04). The server notices the common create commands on its own
@@ -80,13 +81,22 @@ type Target = { ok: true; url: string } | { ok: false; code: string; message: st
 function resolveTarget(value: unknown, mine: readonly BranchPullRequest[]): Target {
   const github = mine.filter((pr) => !pr.forge)
   if (typeof value === 'string' && /^\s*https?:\/\//i.test(value)) {
-    if (value.length > 2048) return { ok: false, code: 'invalid_arguments', message: '"pullRequest" is too long.' }
+    if (value.length > 2048)
+      return {
+        ok: false,
+        code: 'invalid_arguments',
+        message: copy.server.pullRequests.pullRequestTools.pullRequestIsTooLong,
+      }
     return { ok: true, url: value.trim() }
   }
   const number =
     typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim().replace(/^#/, '')) : NaN
   if (value !== undefined && !(Number.isInteger(number) && number > 0)) {
-    return { ok: false, code: 'invalid_arguments', message: '"pullRequest" is a pull request number or URL.' }
+    return {
+      ok: false,
+      code: 'invalid_arguments',
+      message: copy.server.pullRequests.pullRequestTools.pullRequestIsAPullRequest,
+    }
   }
   if (value !== undefined) {
     const found = github.filter((pr) => pr.number === number)
@@ -95,7 +105,7 @@ function resolveTarget(value: unknown, mine: readonly BranchPullRequest[]): Targ
       return {
         ok: false,
         code: 'not_found',
-        message: `No pull request #${number} is this chat's on record. Pass its URL, which records it too.`,
+        message: copy.server.pullRequests.pullRequestTools.noPullRequestIsThis(number),
       }
     return { ok: true, url: pick.url }
   }
@@ -106,12 +116,15 @@ function resolveTarget(value: unknown, mine: readonly BranchPullRequest[]): Targ
     return {
       ok: false,
       code: 'not_found',
-      message: 'This chat has no open GitHub pull request on record. Open one (`gh pr create`), or pass its URL.',
+      message: copy.server.pullRequests.pullRequestTools.thisChatHasNoOpen,
     }
   return {
     ok: false,
     code: 'invalid_arguments',
-    message: `This chat has ${candidates.length} open pull requests (${candidates.map((pr) => `#${pr.number}`).join(', ')}); say which.`,
+    message: copy.server.pullRequests.pullRequestTools.thisChatHasOpenPull(
+      candidates.length,
+      candidates.map((pr) => `#${pr.number}`).join(', '),
+    ),
   }
 }
 

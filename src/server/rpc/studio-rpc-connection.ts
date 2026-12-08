@@ -86,6 +86,7 @@ import type {
   StudioRequestContext,
   StudioWorkBudget,
 } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // One client's connection to the Studio RPC: newline-delimited JSON on a
 // stream socket, a `hello` first, then requests and subscriptions multiplexed
@@ -543,7 +544,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     if (bytes > MAX_LOGICAL_FRAME_BYTES) {
       refuseRequest(id, {
         code: 'too_large',
-        message: `The answer is over the ${MAX_LOGICAL_FRAME_BYTES / (1024 * 1024)} MB a frame may carry. Ask for less.`,
+        message: copy.server.rpc.studioRpcConnection.theAnswerIsOverThe(MAX_LOGICAL_FRAME_BYTES / (1024 * 1024)),
       })
       return
     }
@@ -1735,7 +1736,10 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
 
   function request(frame: StudioRequestFrame, grant: StudioGrant): void {
     if (!isStudioMethod(frame.method)) {
-      refuseRequest(frame.id, { code: 'unknown_method', message: `No method "${frame.method}".` })
+      refuseRequest(frame.id, {
+        code: 'unknown_method',
+        message: copy.server.rpc.studioRpcConnection.noMethod(frame.method),
+      })
       return
     }
     const method = frame.method
@@ -1746,7 +1750,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     if (mutation ? commandsInFlight >= maxCommands : readsInFlight >= maxReads) {
       refuseRequest(frame.id, {
         code: 'busy',
-        message: 'Too many requests are in flight on this connection.',
+        message: copy.server.rpc.studioRpcConnection.tooManyRequestsAreIn,
         retryAfterMs: BUSY_RETRY_MS,
       })
       return
@@ -1758,7 +1762,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     if (!release) {
       refuseRequest(frame.id, {
         code: 'busy',
-        message: 'Too many requests from this device are waiting or running.',
+        message: copy.server.rpc.studioRpcConnection.tooManyRequestsFromThis,
         retryAfterMs: BUSY_RETRY_MS,
       })
       return
@@ -1769,7 +1773,11 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       .handle(grant, method, frame.params, context)
       .then(
         (answer) => respond(frame.id, answer),
-        () => refuseRequest(frame.id, { code: 'unavailable', message: 'BuildDog could not carry that out.' }),
+        () =>
+          refuseRequest(frame.id, {
+            code: 'unavailable',
+            message: copy.server.rpc.studioRpcConnection.buildDogCouldNotCarryThat,
+          }),
       )
       .finally(() => {
         if (mutation) commandsInFlight--

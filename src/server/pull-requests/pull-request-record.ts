@@ -1099,14 +1099,23 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return {
         ok: false,
         code: 'not_a_pull_request',
-        message: 'That is not a pull request or merge request URL this app can read.',
+        message: copy.server.pullRequests.pullRequestRecord.thatIsNotAPull,
       }
     }
     if (!validKey(key)) {
-      return { ok: false, code: 'not_a_pull_request', message: 'A pull request is recorded for a conversation.' }
+      return {
+        ok: false,
+        code: 'not_a_pull_request',
+        message: copy.server.pullRequests.pullRequestRecord.aPullRequestIsRecorded,
+      }
     }
     await whenLoaded()
-    if (disposed) return { ok: false, code: 'not_a_pull_request', message: 'The pull request record is closed.' }
+    if (disposed)
+      return {
+        ok: false,
+        code: 'not_a_pull_request',
+        message: copy.server.pullRequests.pullRequestRecord.thePullRequestRecordIs,
+      }
     const id = conversationId(key)
     touchActivity(openedAt, id)
     const existing = entries.get(classified.url)
@@ -1117,7 +1126,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         return {
           ok: false,
           code: 'opened_by_another_conversation',
-          message: 'Another conversation opened that pull request, and it stays on that conversation.',
+          message: copy.server.pullRequests.pullRequestRecord.anotherConversationOpenedThatPull,
         }
       }
       // A capture from before the agent was known names the workspace alone:
@@ -1482,7 +1491,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return {
         ok: false,
         code: 'not_github',
-        message: 'BuildDog reads pull requests on GitHub only, so it cannot watch one on another forge.',
+        message: copy.server.pullRequests.pullRequestRecord.buildDogReadsPullRequestsOn,
       }
     }
     // A state read once already (`stateAt`) that says it landed: nothing is left to watch.
@@ -1490,7 +1499,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return {
         ok: false,
         code: 'not_open',
-        message: `Pull request #${entry.number} is ${entry.state}, so there is nothing to watch.`,
+        message: copy.server.pullRequests.pullRequestRecord.pullRequestIsSoThere(entry.number, entry.state),
       }
     }
     const alreadyWatching = watches.has(entry.url)
@@ -1671,6 +1680,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         // under another after a restart, and the chat told twice. A record
         // that could not be read keeps everything in memory, and sends.
         if (disposed) return null
+        // not-copy: The wake sender only logs this and tries again later.
         if (!unreadable && !lastWriteOk) throw new Error('The pull request record could not be written.')
         return { commandId: message.commandId, wakes: message.wakes }
       },

@@ -6,6 +6,7 @@ import { conversationWorkingRoot } from '../../shared/agent-state'
 import type { WorkspaceExtensions } from '../../shared/workspace-extensions'
 import type { WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import { isThisMachinesChat } from './studio-workspace-list'
+import { copy } from '../../shared/copy'
 
 // What a client reads of one of this Studio's projects before it starts a
 // chat there: the project's checkout (`workspaces.checkout` on the protocol,
@@ -111,13 +112,13 @@ export function createStudioWorkspaceReads(deps: StudioWorkspaceReadsDeps): Stud
       return {
         ok: false,
         code: 'unknown_workspace',
-        message: `Workspace "${workspaceId}" is not known to the running app.`,
+        message: copy.server.workspaces.studioWorkspaceReads.workspaceIsNotKnownTo(workspaceId),
       }
     if (!workspace.folderPath)
       return {
         ok: false,
         code: 'workspace_without_folder',
-        message: `Workspace "${workspaceId}" has no usable folder path in this app session; open it in the app first.`,
+        message: copy.server.workspaces.studioWorkspaceReads.workspaceHasNoUsableFolder(workspaceId),
       }
     const agent = agentId && Object.hasOwn(workspace.agents, agentId) ? workspace.agents[agentId] : null
     return { folder: conversationWorkingRoot(agent, workspace.folderPath) ?? workspace.folderPath }

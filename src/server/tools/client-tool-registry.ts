@@ -22,6 +22,7 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import { toolError, type McpConnectionMetadata } from '../../shared/modules/mcp-tools'
 import type { ClientToolsetStore, ConversationRef } from './client-toolset-store'
+import { copy } from '../../shared/copy'
 
 // The server's half of client tools: who offers what, who may see it, which
 // client a call goes to, and what happens to a call when its client goes
@@ -552,7 +553,12 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     requestedReach?: StudioToolReach,
   ): ClientToolOfferOutcome {
     const instance = connectionOf(connectionId)
-    if (!instance) return { ok: false, code: 'unavailable', message: 'This connection cannot offer tools.' }
+    if (!instance)
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.server.tools.clientToolRegistry.thisConnectionCannotOfferTools,
+      }
     const audit = (ok: boolean, code?: string) =>
       instance.audited &&
       options.audit?.({
@@ -658,9 +664,19 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     | { ok: true; withdrawn: boolean }
     | { ok: false; code: 'unavailable' | 'not_offered' | 'busy'; message: string; retryAfterMs?: number } {
     const instance = connectionOf(connectionId)
-    if (!instance) return { ok: false, code: 'unavailable', message: 'This connection cannot offer tools.' }
+    if (!instance)
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.server.tools.clientToolRegistry.thisConnectionCannotOfferTools,
+      }
     const held = instance.offers.get(toolset)
-    if (!held) return { ok: false, code: 'not_offered', message: `This connection does not offer "${toolset}".` }
+    if (!held)
+      return {
+        ok: false,
+        code: 'not_offered',
+        message: copy.server.tools.clientToolRegistry.thisConnectionDoesNotOffer(toolset),
+      }
     const retryAfterMs = rateLimited(instance)
     if (retryAfterMs !== null) return { ok: false, code: 'busy', message: OFFER_RATE_MESSAGE, retryAfterMs }
     instance.offers.delete(toolset)
@@ -1136,12 +1152,20 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   ): { ok: true; grants: string[] } | { ok: false; code: 'not_offered' | 'unavailable'; message: string } {
     const binding = options.store.binding(toolset)
     if (!binding || isStudioBuiltInToolset(toolset))
-      return { ok: false, code: 'not_offered', message: `No app gives agents "${toolset}" tools.` }
+      return {
+        ok: false,
+        code: 'not_offered',
+        message: copy.server.tools.clientToolRegistry.noAppGivesAgentsTools(toolset),
+      }
     try {
       options.store.setGranted(toolset, conversation, granted)
     } catch (error) {
       options.log?.(`A toolset grant could not be saved: ${error instanceof Error ? error.message : String(error)}`)
-      return { ok: false, code: 'unavailable', message: 'BuildDog could not record that.' }
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.server.tools.clientToolRegistry.buildDogCouldNotRecordThat,
+      }
     }
     changed()
     return { ok: true, grants: options.store.grantsOf(conversation) }

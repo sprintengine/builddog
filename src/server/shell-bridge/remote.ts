@@ -30,6 +30,7 @@ export function createRemoteShellBridge(rpc: ControlRpc): ShellBridge {
 
   const bytes = async (method: string, input: Uint8Array): Promise<Uint8Array> => {
     const value = await rpc.call<unknown>(method, input, { timeoutMs: CIPHER_TIMEOUT_MS })
+    // not-copy: Only a desktop that breaks the shell bridge's own protocol raises this.
     if (!(value instanceof Uint8Array)) throw new Error(`${method} answered something other than bytes.`)
     return value
   }

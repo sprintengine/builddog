@@ -7,6 +7,7 @@ import {
 import { EXTENSION_HOST_REFUSALS } from '../../../../packages/extension-sdk/src/services'
 import { gateExtensionHostCall, type ExtensionHostDecision } from '../../../main/module-host/extension-host-gate'
 import { narrowerThanThePerson, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
+import { copy } from '../../../shared/copy'
 
 // Studio's events, as its extensions hear them (the events themselves, and
 // what each needs, are packages/extension-sdk/src/events.ts).
@@ -166,7 +167,7 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
         return {
           ok: false,
           code: EXTENSION_HOST_REFUSALS.approvalRequired,
-          message: `Extension "${moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
+          message: copy.server.extensions.events.extensionEvents.extensionIsNotRunningOn(moduleId),
         }
       return gateExtensionHostCall({
         extensionId: moduleId,

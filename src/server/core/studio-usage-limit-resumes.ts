@@ -18,6 +18,7 @@ import {
   usageRateLimit,
   type UsageRateLimitAnswer,
 } from '../../main/usage-limits/store'
+import { copy } from '../../shared/copy'
 
 // The Studio core's resumes after a usage limit (main/usage-limits/resume.ts),
 // wired to what the core holds: the limit hits and windows of this process's
@@ -92,7 +93,7 @@ export function createStudioUsageLimitResumes(deps: StudioUsageLimitResumesDeps)
     send: async (chat, message, commandId) => {
       host ??= deps.createHost({ origin: USAGE_RESUME_ORIGIN })
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
-      if (!key) return { ok: false, message: 'The chat has no folder on this machine' }
+      if (!key) return { ok: false, message: copy.server.core.studioUsageLimitResumes.theChatHasNoFolder }
       return host.command(key, STUDIO_RESUME_CLIENT_ID, commandId, { kind: 'send', message })
     },
     ...(deps.now ? { now: deps.now } : {}),

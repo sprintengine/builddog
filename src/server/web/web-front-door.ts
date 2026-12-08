@@ -23,6 +23,7 @@ import { createEmbedStore, gateEmbedFrames, type EmbedStore } from './embeds'
 import { WEB_RUN_FILENAME, readWebRunFile, type WebRunFile } from './web-run-file'
 import { serveWebOnTailnet, type WebTailscaleServe } from './web-tailscale-serve'
 import { createWebUploads } from './web-uploads'
+import { copy } from '../../shared/copy'
 
 // The web client's side of a standalone server (phase 9): the web listener,
 // the browser sessions it admits, and what a web tab reaches through it. Off
@@ -61,7 +62,7 @@ export function embedAuthenticator(embeds: EmbedStore, embedId: string): StudioA
   return {
     authenticate() {
       const grant = embeds.grantFor(embedId)
-      return grant ? { ok: true, grant } : { ok: false, message: 'This embed was revoked or has expired.' }
+      return grant ? { ok: true, grant } : { ok: false, message: copy.server.web.webFrontDoor.thisEmbedWasRevokedOr }
     },
     grantFor: (id) => (id === clientId ? embeds.grantFor(embedId) : null),
     onRevoked: (listener) =>
@@ -80,7 +81,7 @@ export function sessionAuthenticator(sessions: WebSessionStore, sessionId: strin
       const grant = sessions.grantFor(sessionId)
       return grant
         ? { ok: true, grant }
-        : { ok: false, message: 'This browser’s pairing was removed or has expired. Pair it again.' }
+        : { ok: false, message: copy.server.web.webFrontDoor.thisBrowsersPairingWasRemoved }
     },
     grantFor: (id) => (id === clientId ? sessions.grantFor(sessionId) : null),
     onRevoked: (listener) =>
@@ -115,7 +116,7 @@ export async function startWebFrontDoor(input: {
     gateway,
     studioRpc: rpc,
     // No terminals on the web (ruling a): a chat is not handed to one.
-    terminalHandoff: async () => ({ ok: false, message: 'Terminals are not available in a browser.' }),
+    terminalHandoff: async () => ({ ok: false, message: copy.server.web.webFrontDoor.terminalsAreNotAvailableIn }),
   })
 
   // Previews: an agent's dev server on an origin of its own, per session.
@@ -140,12 +141,12 @@ export async function startWebFrontDoor(input: {
     browse: async (clientId, request) =>
       onLoopback(clientId)
         ? browseFolders(request)
-        : { ok: false, message: 'Folders are browsed from a browser on the machine BuildDog runs on.' },
+        : { ok: false, message: copy.server.web.webFrontDoor.foldersAreBrowsedFromA },
     ports: async (clientId) => (onLoopback(clientId) ? previews.list() : { ports: [] }),
     open: async (clientId, request) => {
       const sessionId = sessionOfClient(clientId)
       if (!sessionId || !onLoopback(clientId))
-        return { ok: false, message: 'Previews open in a browser on the machine BuildDog runs on.' }
+        return { ok: false, message: copy.server.web.webFrontDoor.previewsOpenInABrowser }
       return previews.open({ port: request.port, sessionId, typed: request.typed === true, name: request.host })
     },
     close: async (clientId, previewId) => {

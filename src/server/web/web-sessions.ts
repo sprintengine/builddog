@@ -9,6 +9,7 @@ import {
 import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import type { StudioDatabase } from '../db/database'
 import { createRecordTable } from '../db/record-table'
+import { copy } from '../../shared/copy'
 
 // The browsers paired with this server, and how each proves it (phase 9 spec,
 // 6.2 and 6.3; decisions R14, R15 and R18).
@@ -271,7 +272,7 @@ export function createWebSessionStore(options: {
     owner: boolean
   }): { ok: true; session: WebSession; secret: string } | { ok: false; message: string } {
     if (sessions.length >= MAX_SESSIONS) {
-      return { ok: false, message: `BuildDog holds ${MAX_SESSIONS} paired browsers already. Remove one first.` }
+      return { ok: false, message: copy.server.web.webSessions.buildDogHoldsPairedBrowsersAlready(MAX_SESSIONS) }
     }
     const value = secret('sesess_')
     const at = now()
