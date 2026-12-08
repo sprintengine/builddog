@@ -5965,13 +5965,9 @@ function ConversationChatBodyAt({
                   ) : null}
                   {stripUsageLimits && hostUsageLimits ? (
                     // The popover lists what the chat's server says, as the
-                    // ring does, wherever that server is; a paired machine's
-                    // readings are labelled with its name.
-                    <UsageLimitsComposerButton
-                      snapshot={stripUsageLimits}
-                      state={hostUsageLimits.state}
-                      {...(environment.label ? { machineName: environment.label } : {})}
-                    />
+                    // ring does, wherever that server is. No machine is named:
+                    // the limits are the account's.
+                    <UsageLimitsComposerButton snapshot={stripUsageLimits} state={hostUsageLimits.state} />
                   ) : null}
                   {chatCli ? (
                     <EnginePickerChip
