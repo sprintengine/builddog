@@ -41,13 +41,15 @@ export type StudioUsageLimitResumesDeps = {
   /** A workspace's record: whether it is settled, and the agents (chats) it holds. */
   workspaceRecord: (workspaceId: string) => {
     settledAt?: number | null
-    agents: Record<string, Pick<AgentState, 'subagentOf' | 'subagentRound'> | undefined>
+    agents: Record<string, Pick<AgentState, 'subagentOf' | 'subagentRound' | 'conversation'> | undefined>
   } | null
   /**
    * A sub-agent that the app runs is about to be resumed: start its next round
    * and let its parent hear that round's end (studio-core.ts).
    */
   beforeSubagentResume?: (chat: { workspaceId: string; agentId: string }, task: string) => void
+  /** When someone last asked a session to stop (the conversation runtime's `stopAskedAt`). */
+  stopAskedAt?: (sessionId: string) => number | undefined
   /** A conversation host whose sends carry `origin` and stamp no one's message clock. */
   createHost: (options: {
     origin: ConversationMessageOrigin
@@ -99,9 +101,11 @@ export function createStudioUsageLimitResumes(deps: StudioUsageLimitResumesDeps)
         settled: isSettledWorkspace(record),
         ...(agent?.subagentOf ? { subagentOf: agent.subagentOf.agentId } : {}),
         ...(agent?.subagentOf && agent.subagentRound ? { roundStartedAt: agent.subagentRound.startedAt } : {}),
+        ...(agent?.conversation?.providerId ? { providerId: agent.conversation.providerId } : {}),
       }
     },
     ...(deps.beforeSubagentResume ? { beforeSubagentResume: deps.beforeSubagentResume } : {}),
+    ...(deps.stopAskedAt ? { stopAskedAt: deps.stopAskedAt } : {}),
     // Through the same send a paired device's goes, which resumes a chat with
     // no live session from its record, marked as Studio's.
     send: async (chat, message, commandId) => {

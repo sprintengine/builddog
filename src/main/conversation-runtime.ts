@@ -621,8 +621,13 @@ export class ConversationRuntime {
   private readonly uploadRoots: string[]
   private readonly planStore: ConversationPlanStore
   private readonly outbox: ConversationOutbox
-  /** While a start closes the turns that the last run left open: the logs it closed one in. */
-  private closedAtRecovery: Set<string> | null = null
+  /**
+   * While a start closes the turns that the last run left open: the logs it
+   * closed one in, each with the time of its last event before the close.
+   */
+  private closedAtRecovery: Map<string, number | undefined> | null = null
+  /** When someone last asked each session to stop: its Stop, or its end. */
+  private readonly stopsAsked = new Map<string, number>()
   private readonly sessions = new Map<string, RuntimeSession>()
   private readonly deletingTranscripts = new Set<string>()
   private readonly startingTranscripts = new Set<string>()
@@ -2406,7 +2411,26 @@ export class ConversationRuntime {
 
   /** Stop: a control command (`runCommand`). */
   interrupt(input: ConversationInterruptInput): Promise<ConversationSessionActionResult> {
+    this.noteStopAsked(input.sessionId)
     return this.runCommand(input.sessionId, input, () => this.interruptNow(input))
+  }
+
+  /**
+   * When someone last asked this session to stop (its Stop, or its end), or
+   * undefined when nobody has since it started. The CLI takes a moment to
+   * confirm a Stop, and until it does the turn still reads as running: a quit
+   * in that moment must not take the turn for one that the app cut short.
+   */
+  stopAskedAt(sessionId: string): number | undefined {
+    return this.stopsAsked.get(sessionId)
+  }
+
+  private noteStopAsked(sessionId: string): void {
+    if (!this.sessions.has(sessionId)) return
+    // Sessions that have gone since are forgotten here, rather than at each
+    // place that lets one go.
+    for (const known of this.stopsAsked.keys()) if (!this.sessions.has(known)) this.stopsAsked.delete(known)
+    this.stopsAsked.set(sessionId, this.now())
   }
 
   private async interruptNow(
@@ -2597,6 +2621,7 @@ export class ConversationRuntime {
 
   /** End a chat's session: a control command (`runCommand`). */
   stopSession(input: ConversationStopSessionInput): Promise<ConversationSessionActionResult> {
+    this.noteStopAsked(input.sessionId)
     return this.runCommand(input.sessionId, input, () => this.stopSessionNow(input))
   }
 
@@ -4564,18 +4589,20 @@ export class ConversationRuntime {
    *
    * Answers the chats whose log had a turn left open, which this closed: the
    * turns that the last run stopped part way without anyone asking, which
-   * Studio sends on again (usage-limits/resume.ts).
+   * Studio sends on again (usage-limits/resume.ts). Each says when its log's
+   * last event before the close was written, so that a turn left open long
+   * ago is not taken for recent work.
    */
-  recoverInterruptedTurns(): Promise<ConversationKey[]> {
+  recoverInterruptedTurns(): Promise<Array<ConversationKey & { lastEventAt?: number }>> {
     // Waited for by a quit, so nothing is appended after the logs close.
     const recovering = this.recoverInterruptedTurnsNow()
     this.runInBackground(recovering)
     return recovering
   }
 
-  private async recoverInterruptedTurnsNow(): Promise<ConversationKey[]> {
-    const ended: ConversationKey[] = []
-    this.closedAtRecovery = new Set()
+  private async recoverInterruptedTurnsNow(): Promise<Array<ConversationKey & { lastEventAt?: number }>> {
+    const ended: Array<ConversationKey & { lastEventAt?: number }> = []
+    this.closedAtRecovery = new Map()
     try {
       await this.closeTurnsLeftOpen(ended)
     } finally {
@@ -4584,7 +4611,7 @@ export class ConversationRuntime {
     return ended
   }
 
-  private async closeTurnsLeftOpen(ended: ConversationKey[]): Promise<void> {
+  private async closeTurnsLeftOpen(ended: Array<ConversationKey & { lastEventAt?: number }>): Promise<void> {
     for (const chat of await this.outbox.pending()) {
       if (this.shutDown) return
       const path = this.transcriptPath(chat.workspaceRoot, chat.workspaceId, chat.agentId)
@@ -4597,7 +4624,10 @@ export class ConversationRuntime {
         return false
       })
       if (closed) await this.outbox.settle(chat)
-      if (this.closedAtRecovery?.has(path)) ended.push(chat)
+      if (this.closedAtRecovery?.has(path)) {
+        const lastEventAt = this.closedAtRecovery.get(path)
+        ended.push({ ...chat, ...(lastEventAt !== undefined ? { lastEventAt } : {}) })
+      }
     }
   }
 
@@ -4653,7 +4683,7 @@ export class ConversationRuntime {
           event,
           await this.eventLog.append(path, event, input.workspaceRoot).catch(() => 'failed' as const),
         ) && closed
-    if (closures.length > 0 && closed) this.closedAtRecovery?.add(path)
+    if (closures.length > 0 && closed) this.closedAtRecovery?.set(path, sync.kind === 'snapshot' ? lastEventTime(sync.page.events) : undefined)
     if (closed && !live) this.unclosedLogs.delete(path)
     // A session here still running the log (one being stopped included) is
     // what ends its turn; this took up nothing it could close.
@@ -5699,6 +5729,12 @@ function safeSegment(value: string): string {
 // verbatim would leave the projection permanently "streaming" and block the
 // composer, so unfinished turns are closed with synthetic interrupt events —
 // not persisted, only appended to the replay result.
+/** When a log's last event was written, as the end of a read of it has it. */
+function lastEventTime(events: readonly ConversationEvent[]): number | undefined {
+  const last = events.at(-1)?.createdAt
+  return typeof last === 'number' && Number.isFinite(last) ? last : undefined
+}
+
 function syntheticTurnClosures(events: ConversationEvent[], after: number): ConversationEvent[] {
   const openTurns = new Map<string, ConversationEvent>()
   for (const event of events) {

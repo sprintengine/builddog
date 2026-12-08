@@ -62,6 +62,7 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
   const rounds: Array<{ chat: typeof CHAT; task: string; at: number }> = []
   const sent: Array<{ chat: typeof CHAT; message: string; commandId: string }> = []
   const limits = new Map<UsageLimitProvider, UsageRateLimitAnswer>()
+  const stops = new Map<string, number>()
   const storage = options.storage ?? memoryStorage()
   let sendAnswer: (chat: typeof CHAT) => UsageLimitResumeSendResult = () => ({ ok: true })
   const logs: string[] = []
@@ -81,6 +82,7 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
       return () => eventListeners.delete(listener)
     },
     chat: (chat) => records.get(`${chat.workspaceId}/${chat.agentId}`) ?? null,
+    stopAskedAt: (sessionId) => stops.get(sessionId),
     beforeSubagentResume: (chat, task) => {
       rounds.push({ chat: { workspaceId: chat.workspaceId, agentId: chat.agentId }, task, at: now })
     },
@@ -163,6 +165,7 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
     rounds,
     sent,
     limits,
+    stops,
     logs,
     hitListeners,
     addChat,
@@ -1036,4 +1039,67 @@ test('a resume whose turn finished is forgotten, so that a later restart does no
   })
   await after.advance(10 * MINUTE)
   assert.equal(after.sent.length, 0)
+})
+
+test('a quit while the CLI is still confirming the person’s Stop does not take the turn or its sub-agents for stopped work', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.addChat(PARENT, { phase: 'idle' })
+  before.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-a', 'running', 'Watch the build'))
+  // The person pressed Stop in both chats a moment before the quit.
+  before.stops.set(`s-${CHAT.agentId}`, T0)
+  before.stops.set(`s-${PARENT.agentId}`, T0)
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+    h.addChat(PARENT, { phase: 'idle' })
+  })
+  await after.advance(10 * MINUTE)
+  assert.equal(after.sent.length, 0)
+})
+
+test('a turn that started after an earlier Stop is still written down at a restart', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.stops.set(`s-${CHAT.agentId}`, T0 - HOUR)
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+  })
+  await after.advance(10 * MINUTE)
+  assert.equal(after.sent.length, 1)
+})
+
+test('a turn that a crash left open more than two days ago is not sent on', async () => {
+  const h = await started()
+  h.addChat(CHAT, { phase: 'idle' })
+  h.addChat(OTHER, { phase: 'idle' })
+  h.resumer.noteInterruptedTurns([
+    { ...CHAT, lastEventAt: T0 - 3 * 24 * HOUR },
+    { ...OTHER, lastEventAt: T0 - HOUR },
+  ])
+  await h.advance(10 * MINUTE)
+  assert.deepEqual(
+    h.sent.map((sent) => sent.chat),
+    [OTHER],
+  )
+})
+
+test('after a crash, a chat whose provider is still limited waits for the reset instead of spending a try', async () => {
+  const h = await started()
+  h.addChat(CHAT, { phase: 'idle' })
+  h.limits.set('claude', { limited: true, resetsAt: T0 + 2 * HOUR, windowId: 'five_hour' })
+  h.resumer.noteInterruptedTurns([CHAT])
+  await h.advance(10 * MINUTE)
+  assert.equal(h.sent.length, 0)
+  h.limits.delete('claude')
+  await h.advance(2 * HOUR)
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0]!.message, RESTART_RESUME_MESSAGE)
 })

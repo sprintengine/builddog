@@ -1500,6 +1500,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: (hostOptions) => createConversationHost(hostOptions),
     beforeSubagentResume: (chat, task) => resumeSubagentRound(chat, task),
+    stopAskedAt: (sessionId) => conversationRuntime.stopAskedAt(sessionId),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Usage limits', message })
     },

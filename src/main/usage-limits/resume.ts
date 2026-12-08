@@ -242,7 +242,12 @@ export type UsageLimitResumeChatRecord = {
   subagentOf?: string
   /** When its parent last gave it a task, for a sub-agent given another since the limit stopped it. */
   roundStartedAt?: number
+  /** The provider that the chat runs on, as its record has it, for a chat with no session listed. */
+  providerId?: string
 }
+
+/** A chat whose turn the last run left open, and when its log last heard from it. */
+export type UsageLimitResumeInterruptedChat = UsageLimitResumeChat & { lastEventAt?: number }
 
 export type UsageLimitResumeSendResult = { ok: boolean; code?: string; message?: string; retryAfterMs?: number }
 
@@ -265,6 +270,12 @@ export type UsageLimitResumerDeps = {
    * starts, so that its end and its result are its parent's news again.
    */
   beforeSubagentResume?: (chat: UsageLimitResumeChat, task: string) => void
+  /**
+   * When someone last asked a session to stop: its Stop, or its end. A quit
+   * that comes while the CLI is still confirming a Stop finds the turn
+   * running, and must not take it for work that the quit cut short.
+   */
+  stopAskedAt?: (sessionId: string) => number | undefined
   /** Send a turn through the chat's normal send path, resuming its session when none is live. */
   send: (chat: UsageLimitResumeChat, message: string, commandId: string) => Promise<UsageLimitResumeSendResult>
   now?: () => number
@@ -296,7 +307,7 @@ export type UsageLimitResumer = {
    * app crashed or was killed while they worked. Each is sent on once, and one
    * whose resume was itself under way when that happened is not sent again.
    */
-  noteInterruptedTurns(chats: readonly UsageLimitResumeChat[]): void
+  noteInterruptedTurns(chats: readonly UsageLimitResumeInterruptedChat[]): void
   /** Settles once every change made so far is written to the file. */
   flush(): Promise<void>
   /** Stop the timer and the listeners, and let the last write land. */
@@ -345,7 +356,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   // The app is stopping: what is written down stays as it is.
   let frozen = false
   // Chats whose turn the last run left open, heard before the file was read.
-  let interruptedBeforeLoad: UsageLimitResumeChat[] = []
+  let interruptedBeforeLoad: UsageLimitResumeInterruptedChat[] = []
 
   const fireTimeFor = (resetsAt: number): number =>
     resetsAt + RESUME_BUFFER_MS + Math.floor(random() * RESUME_JITTER_MS)
@@ -589,18 +600,35 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   async function recordRestart(): Promise<void> {
     if (frozen) return
     const at = now()
+    const sessions = deps.listSessions()
+    // When someone last asked each chat to stop. A Stop that the CLI has not
+    // confirmed yet leaves the turn and its sub-agents reading as running,
+    // and a quit in that moment is not what stopped them.
+    const stopAsked = new Map<string, number>()
+    for (const session of sessions) {
+      const asked = deps.stopAskedAt?.(session.sessionId)
+      if (asked === undefined) continue
+      const key = chatKey(session)
+      stopAsked.set(key, Math.max(asked, stopAsked.get(key) ?? 0))
+    }
     const working = new Map<string, ConversationSessionSummary>()
-    for (const session of deps.listSessions()) {
+    for (const session of sessions) {
       if (session.status === 'stopped' || session.status === 'failed') continue
       // Its own turn, not the background work that keeps a finished chat reading as busy.
       if (session.turnStartedAt === undefined && !(session.phase && BUSY_PHASES.has(session.phase))) continue
+      const asked = deps.stopAskedAt?.(session.sessionId)
+      if (asked !== undefined && asked >= (session.turnStartedAt ?? 0)) continue
       working.set(chatKey(session), session)
     }
     // A chat whose turn is over but whose CLI still runs sub-agents of its own:
-    // the stop ends them, and the chat is told which.
+    // the stop ends them, and the chat is told which. Not the ones that were
+    // already running when someone asked the chat to stop.
     const runningLanes = new Map<string, string[]>()
     for (const [key, chatLanes] of lanes) {
-      const names = [...chatLanes.values()].filter((lane) => lane.status === 'running').map((lane) => lane.name)
+      const asked = stopAsked.get(key)
+      const names = [...chatLanes.values()]
+        .filter((lane) => lane.status === 'running' && (asked === undefined || lane.at > asked))
+        .map((lane) => lane.name)
       if (names.length) runningLanes.set(key, unique(names))
     }
     for (const key of new Set([...working.keys(), ...runningLanes.keys()])) {
@@ -613,7 +641,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       if (before && before.inFlight === undefined && before.reason !== 'restart') continue
       const session = working.get(key)
       const providerId =
-        session?.providerId ?? deps.listSessions().find((candidate) => chatKey(candidate) === key)?.providerId
+        session?.providerId ?? sessions.find((candidate) => chatKey(candidate) === key)?.providerId ?? record.providerId
       const cliSubagents = runningLanes.get(key) ?? []
       pending.set(key, {
         ...chat,
@@ -637,7 +665,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     await writing
   }
 
-  function noteInterruptedTurns(chats: readonly UsageLimitResumeChat[]): void {
+  function noteInterruptedTurns(chats: readonly UsageLimitResumeInterruptedChat[]): void {
     if (frozen || chats.length === 0) return
     if (!loaded) {
       interruptedBeforeLoad.push(...chats)
@@ -645,7 +673,11 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     }
     const at = now()
     let moved = false
+    const sessions = deps.listSessions()
     for (const chat of chats) {
+      // A turn that a crash left open long ago is not work to send on now:
+      // the person has long since moved past it.
+      if (chat.lastEventAt !== undefined && at - chat.lastEventAt > RESTART_MAX_AGE_MS) continue
       const key = chatKey(chat)
       const before = pending.get(key)
       // Its resume was under way when the app went down: it was sent once
@@ -660,11 +692,14 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       if (before) continue
       const record = deps.chat(chat)
       if (!record || record.settled) continue
+      // Its provider, so that a limit still in force holds its resume back
+      // instead of spending a try on it.
+      const providerId = sessions.find((session) => chatKey(session) === key)?.providerId ?? record.providerId
       pending.set(key, {
         workspaceId: chat.workspaceId,
         agentId: chat.agentId,
         reason: 'restart',
-        provider: null,
+        provider: usageLimitProviderOfConversation(providerId),
         limit: null,
         resetsAt: null,
         hitAt: at,

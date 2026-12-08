@@ -98,7 +98,13 @@ test('interrupt persists one terminal event when a provider closes only its send
     f.runtime.onEvent((value) => observed.push(value))
     const sending = f.runtime.sendTurn({ sessionId: f.sessionId, message: 'wait' })
     await streaming
-    assert.ok((await f.runtime.interrupt({ sessionId: f.sessionId })).ok)
+    assert.equal(f.runtime.stopAskedAt(f.sessionId), undefined)
+    const asked = Date.now()
+    const interrupting = f.runtime.interrupt({ sessionId: f.sessionId })
+    // Noted as the Stop is asked, before the CLI confirms it: a quit in that
+    // moment must not take the turn for work that the quit cut short.
+    assert.ok(f.runtime.stopAskedAt(f.sessionId)! >= asked)
+    assert.ok((await interrupting).ok)
     await sending
     const terminal = observed.filter((value) => value.type === 'turn_failed')
     assert.equal(terminal.length, 1)
@@ -468,6 +474,7 @@ test('a start closes every turn the last run left open, without anyone opening t
         if (value.type === 'turn_started') resolve()
       }),
     )
+    const sentAt = Date.now()
     void first.sendTurn({ sessionId: started.session.sessionId, commandId: 'phone-1', message: 'one effect' })
     await committed
     assert.deepEqual(
@@ -480,8 +487,11 @@ test('a start closes every turn the last run left open, without anyone opening t
     const closed: ConversationEvent[] = []
     restarted.onEvent((value) => closed.push(value))
     const interrupted = await restarted.recoverInterruptedTurns()
-    // The chats whose turn it closed, which Studio sends on (usage-limits/resume.ts).
-    assert.deepEqual(interrupted, [key])
+    // The chats whose turn it closed, which Studio sends on (usage-limits/resume.ts),
+    // each with when its log last heard from it, so that an old one is let go.
+    const { lastEventAt, ...closedKey } = interrupted[0] ?? { lastEventAt: undefined }
+    assert.deepEqual([closedKey], [key])
+    assert.ok(lastEventAt !== undefined && lastEventAt >= sentAt && lastEventAt <= Date.now())
     assert.deepEqual(
       closed.map((value) => [value.type, value.payload?.reason]),
       [['turn_failed', 'interrupted']],
