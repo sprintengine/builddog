@@ -182,6 +182,13 @@ answers each CLI's catalog. A BuildDog that also serves `new-chat-folder`
 (2026-11-25) takes `folder` in place of `workspaceId`: New chat's folder on
 another machine, browsed or typed, that no workspace there names yet; a client
 offers a typed folder only to a BuildDog that says it. A BuildDog that serves
+`new-chat-folder-browse` (2026-12-08) answers `files.listFolders`: the folders
+inside a folder there, with `~` read as its home folder, which New chat's
+folder field lists as a path is typed in it. It is held as a create in that
+folder is (`conversation:create`; any folder for an owner, and only a folder
+BuildDog knows it may change for any other client), so no client lists where it
+could not start a chat. A BuildDog before it is not asked: the field there
+takes a typed path and lists nothing, as it did. A BuildDog that serves
 `new-chat-mode` (2026-11-28) takes `mode` (`plan` or `ask`; `default` is the
 same as none) on `conversation.create` and holds it on the chat for every
 turn. A BuildDog before it reads the create without the member and would start

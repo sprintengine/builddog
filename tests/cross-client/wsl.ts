@@ -23,7 +23,7 @@ import { machineSpellingOf } from '../../src/shared/machine-spelling'
 import { routeStudioClient } from '../../src/shared/machine-studio-client'
 import { GATE_WINDOW_ORIGIN, MOCK_PROVIDER, type GateClient } from './client'
 import { approvalAfter, Feed, isReplyTo, isUserMessage, resolvedAfter, type GateEvent } from './feed'
-import { followChat, newChatThere, okOf, until, windowWebSocket } from './machine-chat'
+import { foldersWalkedThere, followChat, newChatThere, okOf, until, windowWebSocket } from './machine-chat'
 import type { Matrix } from './matrix'
 import {
   agentTidyReadsBack,
@@ -448,6 +448,7 @@ export async function runWslLeg(input: {
       const listed = await client.request('files.listDirectory', { path: key.workspaceRoot })
       if (!listed.entries.some((entry) => entry.name === 'README.md'))
         throw new Error("wsl: the window's listing of the project has no README.md")
+      await foldersWalkedThere('wsl', client, repo)
     })
 
     // The distribution's server is killed with the window on it. The window's

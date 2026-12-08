@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, realpath, stat } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
@@ -10,9 +10,11 @@ import type {
   StudioCopyConflict,
   StudioDirectoryEntry,
   StudioFileSearchResult,
+  StudioListedFolder,
   StudioPathStat,
   WorkspaceFolderCheckResult,
 } from '../../../packages/studio-protocol/src/public'
+import { STUDIO_MAX_LISTED_FOLDERS } from '../../../packages/studio-protocol/src/public'
 import { writeAttachmentImageFile } from '../../main/attachment-image-file'
 import { copyConfined, moveConfined, realFolderPath, writeConfinedFile } from '../../main/confined-file'
 import { resolveEditorSaveTarget } from '../../main/editor-save-target'
@@ -63,6 +65,12 @@ export type StudioFileSystem = {
   readableRoots(): Promise<readonly string[]>
   writableRoots(): Promise<readonly string[]>
   listDirectory(path: string): Promise<StudioDirectoryEntry[]>
+  /**
+   * The folders inside a folder, with `~` read as the home folder: its full
+   * path, and each folder's name with whether it is a git repository. Throws
+   * for a folder that is not there or cannot be read.
+   */
+  listFolders(path: string): Promise<{ path: string; folders: StudioListedFolder[]; truncated?: true }>
   /** `confined`: `path` is a real path checked to be inside a folder; a link put there since is not followed. */
   readText(path: string, options?: { confined?: boolean }): Promise<string>
   /** `purpose: 'attach'`: read to be attached to a message, under the attachment's ceiling rather than the preview's. */
@@ -153,6 +161,54 @@ function defaultParent(): string | null {
   return existsSync(documents) ? documents : home
 }
 
+/** How many of a folder's entries are looked at together while its folders are listed. */
+const FOLDER_LISTING_BATCH = 64
+
+/** Each item's answer, in order, asking a batch at a time so a large folder does not open every entry at once. */
+async function inBatches<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const answers: R[] = []
+  for (let at = 0; at < items.length; at += FOLDER_LISTING_BATCH)
+    answers.push(...(await Promise.all(items.slice(at, at + FOLDER_LISTING_BATCH).map(work))))
+  return answers
+}
+
+/**
+ * The folders inside `path`, in name order, each marked when it holds a
+ * `.git` (a repository, or a worktree of one). `~` and `~/…` are the home
+ * folder. A link is listed when it leads to a folder. The mark costs one
+ * look per folder on this disk and nothing more on the wire.
+ */
+export async function listFoldersIn(
+  path: string,
+  home: string = homedir(),
+): Promise<{ path: string; folders: StudioListedFolder[]; truncated?: true }> {
+  const expanded = path === '~' ? home : /^~[\\/]/u.test(path) ? join(home, path.slice(2)) : path
+  // not-copy: Only a broken caller sends a path that is not a full one; the router answers it as not there.
+  if (!isAbsolute(expanded)) throw new Error('A folder is listed by its full path.')
+  const folder = resolve(expanded)
+  const entries = await readdir(folder, { withFileTypes: true })
+  const names = (
+    await inBatches(entries, async (entry) => {
+      if (entry.isDirectory()) return entry.name
+      if (!entry.isSymbolicLink()) return null
+      const target = await stat(join(folder, entry.name)).catch(() => null)
+      return target?.isDirectory() ? entry.name : null
+    })
+  )
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => a.localeCompare(b))
+  const listed = names.slice(0, STUDIO_MAX_LISTED_FOLDERS)
+  const folders = await inBatches(listed, async (name): Promise<StudioListedFolder> =>
+    (await lstat(join(folder, name, '.git')).then(
+      () => true,
+      () => false,
+    ))
+      ? { name, repository: true }
+      : { name },
+  )
+  return { path: folder, folders, ...(names.length > listed.length ? { truncated: true as const } : {}) }
+}
+
 // The searches load on first use: they bring packages (an ignore-file parser)
 // that a server bundle loads from beside it, and a server checks what it
 // needs before it loads anything else.
@@ -166,6 +222,7 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
     readableRoots: async () => [...(await options.readableRoots())],
     writableRoots: async () => [...(await options.writableRoots())],
     listDirectory: (path) => reads.readDirectory(path),
+    listFolders: (path) => listFoldersIn(path),
     readText: (path, readOptions) => reads.readTextFile(path, readOptions),
     readImage: (path, readOptions) => reads.readImageDataUrl(path, readOptions),
     exists: (path) => pathExists(path),

@@ -16,7 +16,7 @@ import { machineSpellingOf } from '../../src/shared/machine-spelling'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS } from '../../src/shared/ssh-environments'
 import { GATE_WINDOW_ORIGIN, MOCK_PROVIDER } from './client'
 import { approvalAfter, Feed, isReplyTo, isUserMessage, resolvedAfter, type GateEvent } from './feed'
-import { followChat, newChatThere, okOf, until, windowWebSocket } from './machine-chat'
+import { foldersWalkedThere, followChat, newChatThere, okOf, until, windowWebSocket } from './machine-chat'
 import type { Matrix } from './matrix'
 import {
   agentTidyReadsBack,
@@ -262,6 +262,8 @@ export async function runSshLeg(input: {
       stopFollowing = followChat(parts, key, feed)
     }
     await matrix.run('ssh', 'create', async () => {
+      // New chat finds the folder on build-box by walking its folders.
+      await foldersWalkedThere('ssh', await windowStudio(), '/home/dev/repo')
       sessionId = await newChatThere({ leg: 'ssh', label: 'build-box', client: await windowStudio(), parts, key })
       follow()
       await feed.until((each) => each.syncs > 0, 'the chat followed', 30_000)

@@ -455,6 +455,16 @@ export const STUDIO_BROWSER_TABS_CAPABILITY = 'browser-tabs' as const
 export const STUDIO_NEW_CHAT_FOLDER_CAPABILITY = 'new-chat-folder' as const
 
 /**
+ * `files.listFolders`: the folders inside a folder on that machine, each
+ * marked when it is a git repository, with `~` read as the home folder. New
+ * chat walks the machine's disk with it to find the folder a chat starts in.
+ * It is held as a create in that folder is (`conversation:create`): an owner
+ * names any folder, and any other client only one that Studio knows it may
+ * change. Served with `file-system`.
+ */
+export const STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY = 'new-chat-folder-browse' as const
+
+/**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
  * the new chat runs in, its first included, kept on the chat, as a create on
  * that machine's own window or gateway applies it. A Studio before it reads
@@ -632,6 +642,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
+  STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
 ] as const
 
 /**

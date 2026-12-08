@@ -182,6 +182,20 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
       if (!at.ok) return unplaced(at)
       return ok({ entries: await fileSystem.listDirectory(at.path) })
     },
+    // Where a chat may start is where its folders are listed: the path is
+    // placed as a create's folder is, so an owner names any and anyone else
+    // only a folder Studio knows it may change. One that is not there or
+    // cannot be read is answered so, in words New chat shows.
+    'files.listFolders': async ({ path }, asking) => {
+      if (!fileSystem) return unserved('files.listFolders')
+      const at = await placePath(fileSystem, path, asking, 'write')
+      if (!at.ok) return unplaced(at)
+      try {
+        return ok(await fileSystem.listFolders(at.path))
+      } catch {
+        return refuse('not_found', copy.server.rpc.studioFileSystem.thatFolderCannotBeRead)
+      }
+    },
     'files.readText': async ({ path }, asking) => {
       if (!fileSystem) return unserved('files.readText')
       const at = await placePath(fileSystem, path, asking, 'read')

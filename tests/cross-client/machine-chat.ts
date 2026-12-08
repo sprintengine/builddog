@@ -40,6 +40,24 @@ export async function until(check: () => boolean, ms: number): Promise<boolean> 
 }
 
 /**
+ * New chat's walk of that machine's folders, as its folder field asks them of
+ * the machine's own Studio (`files.listFolders`): the home folder is answered
+ * as a full path, and the project's folder is among the folders of the folder
+ * that holds it.
+ */
+export async function foldersWalkedThere(leg: string, client: StudioClient, projectFolder: string): Promise<void> {
+  if (!client.supports('new-chat-folder-browse')) throw new Error(`${leg}: its Studio does not list folders`)
+  const home = await client.request('files.listFolders', { path: '~' })
+  if (!/^(\/|[A-Za-z]:[\\/])/u.test(home.path))
+    throw new Error(`${leg}: the home folder was answered as "${home.path}"`)
+  const at = projectFolder.replace(/[\\/]+$/u, '')
+  const cut = Math.max(at.lastIndexOf('/'), at.lastIndexOf('\\'))
+  const inside = await client.request('files.listFolders', { path: at.slice(0, cut + 1) })
+  if (!inside.folders.some((folder) => folder.name === at.slice(cut + 1)))
+    throw new Error(`${leg}: the folders beside the project do not list it`)
+}
+
+/**
  * The window's New chat on that machine: the chat's record made in the
  * machine's own registry (as this desktop's copy forwards it), on the fake
  * provider, then its session. Answers the session's id.

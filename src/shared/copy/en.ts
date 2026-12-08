@@ -15570,6 +15570,7 @@ export const en = {
         aWorkspacesOwnFolderIs: 'A workspace’s own folder is not renamed, moved or removed from here.',
         thisBuildDogDoesNotServe2: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatPathIsNotIn: 'That path is not in a folder BuildDog knows.',
+        thatFolderCannotBeRead: 'That folder cannot be read.',
       },
       // src/server/rpc/studio-file-views.ts
       studioFileViews: {
@@ -18049,6 +18050,12 @@ export const en = {
         noMatchingProjects: 'No matching projects.',
         noProjectsOpenThere: 'No projects open on that machine.',
         loadingProjects: 'Loading projects…',
+        homeFolder: 'Home folder',
+        loadingFolders: 'Loading folders…',
+        cannotOpenThisFolder: 'Can’t open this folder.',
+        noFoldersInHere: 'No folders in here.',
+        noMatchingFolders: 'No matching folders.',
+        onlyTheFirstFolders: (count: unknown) => `Only the first ${count} folders are listed.`,
       },
       schedule: {
         // src/renderer/src/components/workspace/agentComposer/schedule/SchedulePicker.tsx

@@ -144,6 +144,11 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // Starting a chat, or a fork of one: `conversation:operate` carries `conversation:create`.
   'conversation.create': CHAT_OPERATE,
   'conversation.fork': CHAT_OPERATE,
+  // The folders inside a folder, for New chat's field: reached with starting
+  // a chat, and held by its path to where this device could start one (a
+  // folder Studio knows it may change). The files' own scope is not asked,
+  // and a device that only reads files does not reach it.
+  'files.listFolders': CHAT_OPERATE,
   // Stopping an agent's watch on a pull request it opened.
   'pullRequests.unwatch': CHAT_OPERATE,
   // Publishing a server the chat linked, one that listens on this machine's

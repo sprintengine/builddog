@@ -15,6 +15,7 @@ import { startCutter, type Cutter } from './cutter'
 import { approvalAfter, isReplyTo, isUserMessage, resolvedAfter, type Feed, type GateEvent } from './feed'
 import type { HostConfig, HostReady } from './host'
 import { listedAtItsAddress, markReadsBack, settleReadsBack, staleSettleRefused, type ListReach } from './list'
+import { foldersWalkedThere } from './machine-chat'
 import { linkTo, openedByLink } from './open'
 import { Matrix } from './matrix'
 import { runSshLeg } from './ssh'
@@ -608,6 +609,8 @@ async function main(): Promise<number> {
     await matrix.run('peer', 'list', async () => {
       await markReadsBack(byPeer, reaches, listed.workspaceId)
       await staleSettleRefused(byPeer, reaches, listed.workspaceId)
+      // The paired desktop's New chat walks this machine's folders to find where a chat starts.
+      await byPeer.ask((studio) => foldersWalkedThere('peer', studio, project.workspaceRoot))
     })
     await matrix.run('phone', 'list', async () => {
       await staleSettleRefused(byPhone, reaches, listed.workspaceId)

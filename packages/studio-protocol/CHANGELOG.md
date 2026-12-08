@@ -17,6 +17,23 @@
   `STUDIO_RESERVED_TOOLSET_NAMES`, so that no app's tool takes a name that an
   old chat or a saved approval holds.
 
+### Added (the folders inside a folder, for New chat)
+
+- Capability `new-chat-folder-browse` and the method `files.listFolders`
+  (`file-system.ts`). It answers the folders inside a folder on the Studio's
+  machine, in name order and without files: each folder's `name`, and
+  `repository: true` when it holds a `.git`. `~` and `~/…` name the home
+  folder, and `path` answers the folder as a full path, which is how a client
+  learns where `~` is. A link to a folder is listed as a folder. An answer
+  carries at most `STUDIO_MAX_LISTED_FOLDERS` folders and says `truncated`
+  when the folder holds more. New chat lists them under its folder field as a
+  path is typed for another machine.
+- It is under `conversation:create` and its path is held as
+  `conversation.create`'s `folder` is: an owner names any folder, and any
+  other client only a folder that the Studio knows it may change, so a client
+  lists only where it could start a chat. A folder that is not there, or
+  cannot be read, is `not_found`.
+
 ### Added (the surfaces that a chat's agent draws)
 
 - Capability `agent-surfaces`, the push `agentSurfaces.surface` and the method
