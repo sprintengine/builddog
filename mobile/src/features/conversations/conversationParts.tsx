@@ -140,7 +140,10 @@ export const ToolStepRow = memo(function ToolStepRow({
     void request({ type: "getToolDetail", toolUseId: tool.id })
       .then((value) => {
         const read = readToolDetail(value);
-        if (!read) throw new Error(stringValue(recordValue(value).message) || "Tool detail unavailable.");
+        if (!read)
+          throw new Error(
+            stringValue(recordValue(value).message) || copy.phone.conversations.conversationParts.toolDetailUnavailable,
+          );
         if (!current) return;
         toolDetails.set(cacheKey, read);
         setDetail(read);
@@ -247,7 +250,9 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
             <Text numberOfLines={1} style={styles.groupHead}>
               {group.head}
               {group.rest.length ? <Text style={styles.groupRest}> · {group.rest.join(" · ")}</Text> : null}
-              {group.failed ? <Text style={styles.errorInk}> · {group.failed} failed</Text> : null}
+              {group.failed ? (
+                <Text style={styles.errorInk}> · {copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
+              ) : null}
             </Text>
             <View style={styles.end}>
               <DisclosureGlyph open={open} color={colors.textDisabled} />

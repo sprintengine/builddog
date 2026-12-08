@@ -39,18 +39,19 @@ export function chatSubagentStatus(
   const startedAt = resumed ? subagent.roundStartedAt! : subagent.startedAt;
   const lead = resumed ? `${copy.panels.agentChat.chatSubagents.round(subagent.round!)} · ` : "";
   const words = (text: string, tone: SubagentTone) => ({ text: `${lead}${text}`, tone });
-  if (status === "needs_input") return words("Waiting on you", "waiting");
+  const statusWords = copy.phone.conversations.subagentLogic;
+  if (status === "needs_input") return words(statusWords.waitingOnYou, "waiting");
   if (!subagentEnded(status)) {
     // A task that ended and works again on a follow-up has no clock of its
     // task's to count.
     return endedAt === undefined
-      ? words(`Working · ${formatElapsed(now - startedAt)}`, "working")
-      : words("Working", "working");
+      ? words(statusWords.workingFor(formatElapsed(now - startedAt)), "working")
+      : words(statusWords.working, "working");
   }
   const took = endedAt === undefined ? undefined : formatDuration(Math.max(0, endedAt - startedAt));
-  if (status === "failed") return words(took ? `Failed after ${took}` : "Failed", "failed");
-  if (status === "stopped") return words(took ? `Stopped after ${took}` : "Stopped", "quiet");
-  return words(took ? `Done in ${took}` : "Done", "quiet");
+  if (status === "failed") return words(took ? statusWords.failedAfter(took) : statusWords.failed, "failed");
+  if (status === "stopped") return words(took ? statusWords.stoppedAfter(took) : statusWords.stopped, "quiet");
+  return words(took ? statusWords.doneIn(took) : statusWords.done, "quiet");
 }
 
 /** What a subagent chat is called on its row and its screen. */
@@ -316,14 +317,15 @@ function laneDurationMs(lane: AgentLane): number | undefined {
  */
 export function laneStatus(lane: AgentLane, now: number): { text: string; tone: 'working' | 'failed' | 'quiet' } {
   const state = laneGlyphState(lane)
-  if (state === 'working') return { text: `Working · ${formatElapsed(now - lane.startedAt)}`, tone: 'working' }
-  if (state === 'unknown') return { text: 'Ran in the background', tone: 'quiet' }
+  const statusWords = copy.phone.conversations.subagentLogic
+  if (state === 'working') return { text: statusWords.workingFor(formatElapsed(now - lane.startedAt)), tone: 'working' }
+  if (state === 'unknown') return { text: statusWords.ranInTheBackground, tone: 'quiet' }
   const duration = laneDurationMs(lane)
   const took = duration !== undefined ? formatDuration(duration) : undefined
-  if (lane.outcome === 'declined') return { text: 'Declined', tone: 'quiet' }
-  if (state === 'failed') return { text: took ? `Failed after ${took}` : 'Failed', tone: 'failed' }
-  if (state === 'stopped') return { text: took ? `Stopped after ${took}` : 'Stopped', tone: 'quiet' }
-  return { text: took ? `Done in ${took}` : 'Done', tone: 'quiet' }
+  if (lane.outcome === 'declined') return { text: statusWords.declined, tone: 'quiet' }
+  if (state === 'failed') return { text: took ? statusWords.failedAfter(took) : statusWords.failed, tone: 'failed' }
+  if (state === 'stopped') return { text: took ? statusWords.stoppedAfter(took) : statusWords.stopped, tone: 'quiet' }
+  return { text: took ? statusWords.doneIn(took) : statusWords.done, tone: 'quiet' }
 }
 
 /** What it is doing right now, while it runs: its own summary, else its latest tool. */
@@ -346,7 +348,7 @@ export function reportPreview(report: string | undefined): string {
 export function laneDetail(lane: AgentLane): { text: string; error: boolean } {
   if (lane.status === 'running') {
     const now = laneNow(lane)
-    return { text: now ? `Now: ${now}` : '', error: false }
+    return { text: now ? copy.phone.conversations.subagentLogic.now(now) : '', error: false }
   }
   if (lane.agent?.error) return { text: lane.agent.error, error: laneGlyphState(lane) === 'failed' }
   return { text: reportPreview(lane.report), error: false }

@@ -429,7 +429,7 @@ export function NewChatScreen({
       return;
     }
     setState({ status: "editing" });
-    toast.show(`Scheduled on ${target.desktopName} · ${result.data?.scheduleWords ?? "on its schedule"}`, "success");
+    toast.show(appCopy.phone.conversations.newChatScreen.scheduledOn(target.desktopName, result.data?.scheduleWords), "success");
     onScheduled?.();
   };
 
@@ -713,7 +713,7 @@ export function NewChatScreen({
               >
                 <WorktreeGlyph size={iconSize.xs} tone={worktreeOn ? "textPrimary" : "textSubtle"} />
                 <Text numberOfLines={1} style={[styles.stripText, worktreeOn ? styles.stripTextOn : null]}>
-                  {worktreeOn ? "Worktree" : "No worktree"}
+                  {worktreeOn ? appCopy.phone.conversations.newChatScreen.worktree : appCopy.phone.conversations.newChatScreen.noWorktree}
                 </Text>
               </Pressable>
             ),
@@ -730,7 +730,7 @@ export function NewChatScreen({
               overflowLabel: appCopy.phone.conversations.newChatScreen.from(fromBranch),
               render: (label: string) => (
                 <View accessible accessibilityLabel={appCopy.phone.conversations.newChatScreen.aNewWorktreeFrom(fromBranch)} style={styles.stripItem}>
-                  <Text style={styles.stripText}>from</Text>
+                  <Text style={styles.stripText}>{appCopy.phone.conversations.newChatScreen.fromLabel}</Text>
                   <Text ellipsizeMode="head" numberOfLines={1} style={[styles.stripText, styles.mono]}>
                     {label}
                   </Text>
@@ -992,7 +992,7 @@ export function NewChatScreen({
           );
         })}
         {machineState.status === "finding" ? (
-          <Text style={styles.kvNote}>{appCopy.phone.conversations.newChatScreen.lookingFor}{target.projectName}{appCopy.phone.conversations.newChatScreen.there}</Text>
+          <Text style={styles.kvNote}>{appCopy.phone.conversations.newChatScreen.lookingFor(target.projectName)}</Text>
         ) : machineState.status === "error" ? (
           <Text accessibilityRole="alert" style={styles.sheetError}>
             {machineState.message}

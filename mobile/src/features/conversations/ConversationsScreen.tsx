@@ -422,16 +422,16 @@ export function ConversationsScreen({
         ListEmptyComponent={
           <Text style={styles.empty}>
             {!streamingDesktops
-              ? "Update BuildDog on the desktop and pair over your tailnet with conversation access to read chats here."
+              ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
               : !loaded
-                ? "Loading chats…"
+                ? appCopy.phone.conversations.conversationsScreen.loadingChats
                 : trimmed
-                  ? `No chats match “${trimmed}”.`
+                  ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : failures.length
                     ? null
                     : canStart
-                      ? "No chats yet. Start one with New."
-                      : "No chats yet. Start one in BuildDog on your desktop and it appears here."}
+                      ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
+                      : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
           </Text>
         }
         ListHeaderComponent={
@@ -454,7 +454,8 @@ export function ConversationsScreen({
             </View>
           ) : failures.length ? (
             <Text accessibilityRole="alert" style={styles.failure}>
-              {failures.length === 1 ? `${failures[0]} is` : `${failures.join(", ")} are`}{appCopy.phone.conversations.conversationsScreen.unavailableCheckTheTailnetThen}</Text>
+              {appCopy.phone.conversations.conversationsScreen.unavailableCheckTheTailnetThen(failures)}
+            </Text>
           ) : null
         }
         refreshControl={refreshControl}

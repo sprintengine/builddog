@@ -58,7 +58,7 @@ export const CopyButton = memo(function CopyButton({
     if (outcome !== "copied") {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
       toast.show(
-        outcome === "unavailable" ? "Copying needs the latest build of the app." : "Could not copy to the clipboard.",
+        outcome === "unavailable" ? appCopy.phone.components.copyButton.copyingNeedsTheLatestBuild : appCopy.phone.components.copyButton.couldNotCopyToThe,
         "error",
       );
       return;

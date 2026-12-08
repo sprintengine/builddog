@@ -670,7 +670,7 @@ export function ConversationScreen({
       return true;
     } catch (error) {
       chat.setNotice(
-        error instanceof Error ? error.message : "Could not send the action.",
+        error instanceof Error ? error.message : appCopy.phone.conversations.conversationScreen.couldNotSendTheAction,
       );
       return false;
     }
@@ -711,7 +711,7 @@ export function ConversationScreen({
         // whether or not this phone is awake then. Words alone, as the
         // desktop's Schedule takes them.
         if (sendAt <= Date.now()) {
-          chat.setNotice("That time has passed. Pick one ahead.");
+          chat.setNotice(appCopy.phone.conversations.conversationScreen.thatTimeHasPassedPick);
           return;
         }
         const result = await chat.scheduleMessage(messageForDesktop(message.trim(), chat.quoteTokens), sendAt);
@@ -753,7 +753,7 @@ export function ConversationScreen({
         chat.setNotice(
           error instanceof Error
             ? error.message
-            : "Could not queue the message.",
+            : appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage,
         );
     } finally {
       sendHeld.current = false;
@@ -851,7 +851,7 @@ export function ConversationScreen({
   const uploadFile = async (): Promise<{ id: string; name: string; file: true } | null> => {
     const picked = await pickChatFile();
     if (!picked) return null;
-    if (!chat.api) throw new Error("Desktop unavailable.");
+    if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
     const id = await chat.api.uploadFile({
       uri: picked.uri,
       name: picked.name,
@@ -862,7 +862,7 @@ export function ConversationScreen({
     return { id, name: picked.name, file: true };
   };
   const uploadImage = async (image: PickedImage): Promise<{ id: string; name: string }> => {
-    if (!chat.api) throw new Error("Desktop unavailable.");
+    if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
     const id = await chat.api.uploadImage({
       uri: image.uri,
       name: image.name,
@@ -897,7 +897,7 @@ export function ConversationScreen({
     } catch (error) {
       if (mounted.current)
         chat.setNotice(
-          error instanceof Error ? error.message : source === "file" ? "File upload failed." : "Image upload failed.",
+          error instanceof Error ? error.message : source === "file" ? appCopy.phone.conversations.conversationScreen.fileUploadFailed : appCopy.phone.conversations.conversationScreen.imageUploadFailed,
         );
     } finally {
       if (mounted.current) setUploading(false);
@@ -1075,7 +1075,7 @@ export function ConversationScreen({
   const followUpLabel = followUpSendLabel({ action: followUp, steerable, behavior: followUpBehavior });
   const agentName = /claude/i.test(activeThread.models?.cli ?? activeThread.providerId ?? "")
     ? "Claude"
-    : "The agent";
+    : appCopy.phone.conversations.conversationScreen.theAgent;
   const chatCli = activeThread.models?.cli ?? cliForChatProvider(activeThread.providerId);
   // The model sheet, New's picker: the model, and the access in its sheet (the
   // desktop's engine picker keeps it there). An open chat reaches it from the
@@ -1540,7 +1540,12 @@ export function ConversationScreen({
                 hitSlop={space.sm}
                 onPress={onOpenParent}
               >
-                <Text numberOfLines={1} style={styles.floatStatus}>{appCopy.phone.conversations.conversationScreen.subagentOf2}<Text style={styles.link}>{parent.name}</Text>
+                <Text numberOfLines={1} style={styles.floatStatus}>
+                  {appCopy.phone.conversations.conversationScreen.subagentOf2(
+                    <Text key="parent" style={styles.link}>
+                      {parent.name}
+                    </Text>,
+                  )}
                 </Text>
               </Pressable>
             ) : null}
@@ -1642,8 +1647,8 @@ export function ConversationScreen({
           ListEmptyComponent={
             <Text style={styles.meta}>
               {chat.state === "live"
-                ? "Send a message to continue this conversation."
-                : "Loading conversation…"}
+                ? appCopy.phone.conversations.conversationScreen.sendAMessageToContinue
+                : appCopy.phone.conversations.conversationScreen.loadingConversation}
             </Text>
           }
           renderItem={renderRow}
@@ -1669,7 +1674,7 @@ export function ConversationScreen({
                       ) : null}
                       {item.text || !item.uploads?.length ? (
                         <QuotedWords
-                          text={item.text || "Image attachment"}
+                          text={item.text || appCopy.phone.conversations.conversationScreen.imageAttachment}
                           style={styles.userText}
                           onOpenQuote={openSentQuote}
                         />
@@ -1679,7 +1684,7 @@ export function ConversationScreen({
                         style={styles.meta}
                       >
                         {item.failed !== undefined
-                          ? `Not sent: ${item.failed}`
+                          ? appCopy.phone.conversations.conversationScreen.notSent(item.failed)
                           : pendingLine(item, Date.now())}
                       </Text>
                       {item.failed !== undefined ? (
@@ -1850,10 +1855,10 @@ export function ConversationScreen({
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
               {chat.state === "revoked"
-                ? "This desktop revoked this phone. Pair again to continue."
+                ? appCopy.phone.conversations.conversationScreen.thisDesktopRevokedThisPhone
                 : chat.notice === PEER_MISMATCH_SENTENCE
                   ? chat.notice
-                  : "This phone no longer has access to this conversation. Pair again with conversation access to read it."}
+                  : appCopy.phone.conversations.conversationScreen.thisPhoneNoLongerHas}
             </Text>
             {onPairAgain ? (
               <PrimaryButton label={appCopy.phone.conversations.conversationScreen.pairAgain} onPress={onPairAgain} />
@@ -1862,7 +1867,7 @@ export function ConversationScreen({
         ) : chat.state === "unavailable" ? (
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
-              {chat.notice || "The desktop could not open this conversation."}
+              {chat.notice || appCopy.phone.conversations.conversationScreen.theDesktopCouldNotOpen}
             </Text>
             <PrimaryButton label={appCopy.phone.conversations.conversationScreen.tryAgain} onPress={chat.retry} />
           </>
@@ -2055,7 +2060,7 @@ export function ConversationScreen({
         ) : parent ? (
           // No box where a message would not go: the way to the parent instead.
           <View style={styles.blockedBar}>
-            <Text style={styles.blockedText}>{appCopy.phone.conversations.conversationScreen.toReachThisSubagentSpeak}{parent.name}.</Text>
+            <Text style={styles.blockedText}>{appCopy.phone.conversations.conversationScreen.toReachThisSubagentSpeak(parent.name)}</Text>
             <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.thisPairingMayFollowThe}</Text>
             {onOpenParent ? (
               <PrimaryButton label={appCopy.phone.conversations.conversationScreen.goTo(parent.main ? appCopy.phone.conversations.conversationScreen.theMainChat : appCopy.phone.conversations.conversationScreen.theParentAgent)} onPress={onOpenParent} />
@@ -2179,8 +2184,8 @@ export function ConversationScreen({
                 if (!row) {
                   chat.setNotice(
                     chat.page.hasMore
-                      ? "That reply is in an earlier part of the chat. Scroll up to load it, then try again."
-                      : "That reply is no longer in this chat.",
+                      ? appCopy.phone.conversations.conversationScreen.thatReplyIsInAn
+                      : appCopy.phone.conversations.conversationScreen.thatReplyIsNoLonger,
                   );
                   return;
                 }
@@ -2532,7 +2537,7 @@ const ConversationItem = memo(function ConversationItem({
       onPress={() => onOpenChanges(turnSeq)}
       style={({ pressed }) => [styles.changes, pressed ? styles.changesPressed : null, live ? null : styles.changesDisabled]}
     >
-      <Text style={styles.changesText}>{changed ?? "View changed files"}</Text>
+      <Text style={styles.changesText}>{changed ?? appCopy.phone.conversations.conversationScreen.viewChangedFiles}</Text>
       <ChevronIcon direction="right" size={iconSize.xs} tone="textSubtle" />
     </Pressable>
   );
@@ -2717,7 +2722,7 @@ function PlanCard({
       <View style={styles.planHead}>
         <Text style={styles.badge}>{appCopy.phone.conversations.conversationScreen.pLAN}</Text>
         <Text numberOfLines={2} style={styles.planTitle}>
-          {planTitle(row.plan) ?? "Proposed plan"}
+          {planTitle(row.plan) ?? appCopy.phone.conversations.conversationScreen.proposedPlan}
         </Text>
       </View>
       {body ? (
@@ -2799,7 +2804,8 @@ function PendingCard({
       <View style={styles.planDock}>
         <Text accessibilityRole="header" style={styles.planDockTitle}>{appCopy.phone.conversations.conversationScreen.reviewThePlan}</Text>
         <Text style={styles.noticeText}>
-          {agentName}{appCopy.phone.conversations.conversationScreen.willStartOnItOnce}</Text>
+          {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
+        </Text>
         {p.originAgentId ? (
           <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
         ) : null}
@@ -2824,7 +2830,7 @@ function PendingCard({
   return (
     <ScrollView ref={scroll} style={styles.pending} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" style={styles.text}>
-        {p.requestKind === "question" ? "Your input is needed" : "Permission needed"}
+        {p.requestKind === "question" ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded : appCopy.phone.conversations.conversationScreen.permissionNeeded}
       </Text>
       {/* A question's summary is one of its questions, which the part below
           already says; above a later part it named the first part instead. */}

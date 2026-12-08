@@ -181,7 +181,7 @@ export async function readCanvasDesktop(input: {
     if (!answer.ok) return { boards: null, notes: [], error: canvasRefusalWords(machine, answer, "list") };
     return { boards: answer.data.boards, notes: answer.data.note ? [answer.data.note] : [], error: null };
   } catch {
-    return { boards: null, notes: [], error: `${machine} did not answer.` };
+    return { boards: null, notes: [], error: copy.phone.canvas.canvasLogic.didNotAnswer(machine) };
   }
 }
 

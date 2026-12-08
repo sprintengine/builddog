@@ -375,7 +375,7 @@ export function SessionDataProvider({
   const sendBacklogUpdate = useCallback(
     async (input: BacklogUpdateInput) => {
       const activeSession = effectiveSession;
-      if (!activeSession) throw new Error("Reconnect to a desktop session before submitting commands.");
+      if (!activeSession) throw new Error(appCopy.phone.navigation.sessionDataProvider.reconnectToADesktopSession);
       if (!canUpdateBacklog) throw new Error(REPAIR_REQUIRED_MESSAGE);
 
       await withCommandHaptics({ toast, label: appCopy.phone.navigation.sessionDataProvider.backlogUpdate, successMessage: appCopy.phone.navigation.sessionDataProvider.backlogItemUpdatedOnDesktop }, async () => {
@@ -524,6 +524,7 @@ export function SnapshotWatch(): null {
 export function useSessionData(): SessionDataValue {
   const value = useContext(SessionDataContext);
   if (!value) {
+    // not-copy: only a programming mistake, a hook used outside its provider, can raise this.
     throw new Error("useSessionData must be called inside a SessionDataProvider.");
   }
   return value;
@@ -543,7 +544,10 @@ async function withCommandHaptics<T>(feedback: CommandFeedback, run: () => Promi
     return result;
   } catch (error) {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
-    feedback.toast.show(error instanceof Error ? error.message : `${feedback.label} failed.`, "error");
+    feedback.toast.show(
+      error instanceof Error ? error.message : appCopy.phone.navigation.sessionDataProvider.failed(feedback.label),
+      "error",
+    );
     throw error;
   }
 }

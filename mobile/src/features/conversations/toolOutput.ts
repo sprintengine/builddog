@@ -4,6 +4,7 @@ import {
   type PresentableTool,
 } from "../../../../packages/conversation-protocol/src/public";
 import { formatHunkHeader, parseUnifiedDiff } from "../diff/unifiedDiff";
+import { copy } from "../../../../src/shared/copy";
 
 // What an opened tool step shows: the step's output read the way its kind
 // reads, as the desktop's tool rows read it (ToolRow.tsx), rather than the
@@ -323,7 +324,7 @@ export function lineDiff(before: string, after: string): EditRow[] {
       return;
     }
     const hidden = lines.length - CONTEXT_LINES;
-    const gap: EditRow = { kind: "gap", text: `${hidden} unchanged ${hidden === 1 ? "line" : "lines"}` };
+    const gap: EditRow = { kind: "gap", text: copy.phone.conversations.toolOutput.unchangedLines(hidden) };
     if (keep === "end") {
       rows.push(gap);
       for (const line of lines.slice(-CONTEXT_LINES)) rows.push({ kind: "ctx", text: line });
@@ -369,7 +370,10 @@ function counted(path: string, rows: EditRow[], newFile: boolean, contentsOnly: 
   }
   const kept =
     rows.length > MAX_EDIT_ROWS
-      ? [...rows.slice(0, MAX_EDIT_ROWS), { kind: "gap" as const, text: `${rows.length - MAX_EDIT_ROWS} more lines` }]
+      ? [
+          ...rows.slice(0, MAX_EDIT_ROWS),
+          { kind: "gap" as const, text: copy.phone.conversations.toolOutput.moreLines(rows.length - MAX_EDIT_ROWS) },
+        ]
       : rows;
   return { path, rows: kept, added, removed, newFile, contentsOnly };
 }
@@ -483,8 +487,10 @@ export function toolOutputView(tool: ToolSummary, detail: ToolDetail | null): To
   const status = detail?.status ?? tool.status;
   const clipped = detail?.clipped === true;
   const failed = status === "error";
-  if (status === "declined") return { view: { kind: "note", text: "The request to run this was declined." }, clipped };
-  if (status === "stopped" && !output.trim()) return { view: { kind: "note", text: "Stopped before it finished." }, clipped };
+  if (status === "declined")
+    return { view: { kind: "note", text: copy.phone.conversations.toolOutput.theRequestToRunThis }, clipped };
+  if (status === "stopped" && !output.trim())
+    return { view: { kind: "note", text: copy.phone.conversations.toolOutput.stoppedBeforeItFinished }, clipped };
   switch (kind) {
     case "command": {
       const exitCode = detail?.exitCode ?? tool.exitCode;
@@ -508,7 +514,7 @@ export function toolOutputView(tool: ToolSummary, detail: ToolDetail | null): To
       // change: it is drawn once the detail is here.
       if (tool.inputTruncated && !detail)
         return {
-          view: { kind: "note", text: "The change shows in full once it is read from the desktop." },
+          view: { kind: "note", text: copy.phone.conversations.toolOutput.theChangeShowsInFull },
           clipped,
         };
       return {

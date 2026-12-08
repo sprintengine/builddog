@@ -205,7 +205,7 @@ export function createScheduledAgentsApi(
       const data = await Promise.race([
         desktopStudio(options, studio).then(work),
         new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => reject(new Error("The desktop did not answer in time.")), timeoutMs);
+          timer = setTimeout(() => reject(new Error(copy.phone.api.scheduledAgents.theDesktopDidNotAnswer)), timeoutMs);
         }),
       ]);
       return { ok: true, data };

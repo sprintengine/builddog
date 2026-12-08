@@ -132,10 +132,10 @@ function VisualPage({ source, onFail }: { source: string; onFail: (note: string)
       lastOffered.current = now;
       // The app cannot tell a tap from the visual's own script asking, so
       // nothing opens until the person says so.
-      Alert.alert(`Open ${linkHost(href)}?`, href, [
-        { text: "Cancel", style: "cancel" },
+      Alert.alert(appCopy.phone.components.document.rich.visualBlock.openHost(linkHost(href)), href, [
+        { text: appCopy.phone.components.document.rich.visualBlock.cancel, style: "cancel" },
         {
-          text: "Open",
+          text: appCopy.phone.components.document.rich.visualBlock.open,
           onPress: () => {
             void Linking.openURL(href).catch(() => {
               /* No browser to hand it to. */

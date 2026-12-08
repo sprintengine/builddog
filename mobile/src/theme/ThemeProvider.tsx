@@ -131,6 +131,7 @@ export function ThemeProvider({ store, children }: { store: ThemePreferenceStore
 function useThemeContext(): ThemeContextValue {
   const value = useContext(ThemeContext);
   if (!value) {
+    // not-copy: only a programming mistake, a hook used outside its provider, can raise this.
     throw new Error("useTheme must be called inside a ThemeProvider.");
   }
   return value;

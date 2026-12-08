@@ -13,6 +13,7 @@ import {
   type MachineKind,
 } from "../../components/glyphs/machineMarks";
 import type { ThemeColors } from "../../theme/tokens";
+import { copy } from "../../../../src/shared/copy";
 
 /** The id the desktop gives its own machine: a chat there wears no machine mark. */
 export const CONVERSATION_LOCAL_HOST_ID = "local";
@@ -155,5 +156,5 @@ export function stripPullRequest(
 ): { mark: PullRequestMarkView; text: string } | null {
   const mark = pullRequestMark(pullRequests, { includeClosed: false });
   if (!mark) return null;
-  return { mark, text: `${mark.state === "merged" ? "Merged" : "Open"} PR #${mark.number}` };
+  return { mark, text: copy.phone.conversations.chatMarks.pullRequestStrip(mark.state === "merged", mark.number) };
 }

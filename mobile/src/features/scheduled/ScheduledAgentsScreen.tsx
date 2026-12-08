@@ -83,7 +83,10 @@ export function ScheduledAgentsScreen({
       for (const { session, result } of answers) {
         next[session.deviceId] = result.ok
           ? { read: result.data ?? { agents: [], pausedAll: null }, error: null }
-          : { read: current[session.deviceId]?.read ?? null, error: result.message ?? "The desktop did not answer." };
+          : {
+              read: current[session.deviceId]?.read ?? null,
+              error: result.message ?? copy.phone.scheduled.scheduledAgentsScreen.theDesktopDidNotAnswer,
+            };
       }
       return next;
     });
@@ -124,7 +127,10 @@ export function ScheduledAgentsScreen({
     setPicked(null);
     if (!target) return;
     void target.desktop.api.act(target.agent.id, action).then((result) => {
-      toast.show(result.ok ? ACTION_DONE[action] : (result.message ?? "The desktop refused it."), result.ok ? "success" : "error");
+      toast.show(
+        result.ok ? ACTION_DONE[action] : (result.message ?? copy.phone.scheduled.scheduledAgentsScreen.theDesktopRefusedIt),
+        result.ok ? "success" : "error",
+      );
       void load();
     });
   };

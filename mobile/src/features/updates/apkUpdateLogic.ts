@@ -114,6 +114,7 @@ export function isTrustedApkUrl(url: unknown): url is string {
 }
 
 /** The manifest the publish job writes, checked field by field. */
+// not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
 export function parseUpdateManifest(raw: unknown): ManifestResult {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, reason: "not an object" };
   const record = raw as Record<string, unknown>;

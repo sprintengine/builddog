@@ -65,7 +65,7 @@ export function ConversationAgentScreen({
   // Held, so what the agent said is not parsed again for each tick or delta.
   const setNotice = live?.setNotice;
   const onLinkBlocked = useCallback(
-    () => setNotice?.("This link cannot be opened from a conversation."),
+    () => setNotice?.(copy.phone.conversations.conversationAgentScreen.thisLinkCannotBeOpened),
     [setNotice],
   );
   const request = live?.request;
@@ -83,7 +83,7 @@ export function ConversationAgentScreen({
     return (
       <Screen title={copy.phone.conversations.conversationAgentScreen.subagent} onBack={onBack} backLabel={copy.phone.conversations.conversationAgentScreen.back}>
         <Text style={styles.meta}>
-          {live ? "This subagent is in an earlier part of the chat." : "Open the chat to follow its subagents."}
+          {live ? copy.phone.conversations.conversationAgentScreen.thisSubagentIsInAn : copy.phone.conversations.conversationAgentScreen.openTheChatToFollow}
         </Text>
       </Screen>
     );
@@ -140,9 +140,9 @@ export function ConversationAgentScreen({
         <CliLogo cli={chatThreadCli(live?.effectiveThread)} size={44} />
         <View style={styles.heroText}>
           <Text style={[styles.who, status.tone === "failed" ? styles.errorInk : null]}>
-            {laneLabel(lane)} · {running ? "Working" : status.text}
+            {laneLabel(lane)} · {running ? copy.phone.conversations.conversationAgentScreen.working : status.text}
           </Text>
-          <Text style={styles.task}>{lane.task || "Agent"}</Text>
+          <Text style={styles.task}>{lane.task || copy.phone.conversations.conversationAgentScreen.agent}</Text>
         </View>
       </View>
       {running || took || steps || tokens ? (
@@ -156,12 +156,21 @@ export function ConversationAgentScreen({
           ) : null}
           {steps ? (
             <Text style={styles.fact}>
-              <Text style={styles.factValue}>{steps}</Text> {steps === 1 ? "step" : "steps"}
+              {copy.phone.conversations.conversationAgentScreen.stepCount(
+                <Text key="count" style={styles.factValue}>
+                  {steps}
+                </Text>,
+                steps,
+              )}
             </Text>
           ) : null}
           {tokens ? (
             <Text style={styles.fact}>
-              <Text style={styles.factValue}>{formatTokens(tokens).replace(/ tokens$/, "")}</Text> tokens
+              {copy.phone.conversations.conversationAgentScreen.tokenCount(
+                <Text key="count" style={styles.factValue}>
+                  {formatTokens(tokens).replace(/ tokens$/, "")}
+                </Text>,
+              )}
             </Text>
           ) : null}
         </View>
@@ -201,7 +210,7 @@ export function ConversationAgentScreen({
         </View>
       ) : afterSteps.length ? null : (
         <Text style={styles.meta}>
-          {running ? "No steps yet; it is still getting started." : "It took no steps of its own."}
+          {running ? copy.phone.conversations.conversationAgentScreen.noStepsYetItIs : copy.phone.conversations.conversationAgentScreen.itTookNoStepsOf}
         </Text>
       )}
       {afterSteps.map((text, index) => said(text, index))}
@@ -213,7 +222,8 @@ export function ConversationAgentScreen({
       ))}
       {children.length ? (
         <>
-          <Text accessibilityRole="header" style={styles.group}>{copy.phone.conversations.conversationAgentScreen.subagents}{children.length}
+          <Text accessibilityRole="header" style={styles.group}>
+            {copy.phone.conversations.conversationAgentScreen.subagents(children.length)}
           </Text>
           <View style={styles.children}>
             {children.map((child, index) => (
@@ -238,8 +248,8 @@ export function ConversationAgentScreen({
             ) : (
               <Text style={styles.meta}>
                 {lane.agent?.state === "unknown"
-                  ? "It ran in the background, and its report was not recorded."
-                  : "It came back with nothing to report."}
+                  ? copy.phone.conversations.conversationAgentScreen.itRanInTheBackground
+                  : copy.phone.conversations.conversationAgentScreen.itCameBackWithNothing}
               </Text>
             )}
           </View>
@@ -306,7 +316,12 @@ function RunningFor({ since }: { since: number }) {
   const now = useSecondsClock(true);
   return (
     <Text style={styles.fact}>
-      <Text style={styles.factValue}>{formatElapsed(now - since)}</Text>{copy.phone.conversations.conversationAgentScreen.soFar}</Text>
+      {copy.phone.conversations.conversationAgentScreen.soFar(
+        <Text key="elapsed" style={styles.factValue}>
+          {formatElapsed(now - since)}
+        </Text>,
+      )}
+    </Text>
   );
 }
 

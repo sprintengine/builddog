@@ -108,18 +108,18 @@ export function chatWorksInBackground(thread: Pick<ConversationThread, "phase" |
 export type ChatActivity = { tone: "working" | "warn" | "failed" | "quiet"; text: string };
 
 export function chatActivity(thread: ConversationThread): ChatActivity {
-  if (chatWorksInBackground(thread)) return { tone: "working", text: "Working in background" };
+  if (chatWorksInBackground(thread)) return { tone: "working", text: copy.phone.conversations.conversationListLogic.workingInBackground };
   switch (thread.phase) {
     case "running":
-      return { tone: "working", text: "Thinking" };
+      return { tone: "working", text: copy.phone.conversations.conversationListLogic.thinking };
     case "starting":
-      return { tone: "working", text: "Starting" };
+      return { tone: "working", text: copy.phone.conversations.conversationListLogic.starting };
     case "waiting_for_approval":
-      return { tone: "warn", text: "Needs approval" };
+      return { tone: "warn", text: copy.phone.conversations.conversationListLogic.needsApproval };
     case "waiting_for_input":
-      return { tone: "warn", text: "Asked a question" };
+      return { tone: "warn", text: copy.phone.conversations.conversationListLogic.askedAQuestion };
     case "failed":
-      return { tone: "failed", text: "Failed" };
+      return { tone: "failed", text: copy.phone.conversations.conversationListLogic.failed };
     default:
       return { tone: "quiet", text: "" };
   }
@@ -800,12 +800,15 @@ export function chatLaunchAvailability(
   offers: Pick<PhoneChatOffers, "said" | "follow" | "operate"> | null,
   input: { machineName: string },
 ): ChatLaunchAvailability {
-  const machine = input.machineName.trim() || "This desktop";
+  const machine = input.machineName.trim();
   if (!offers?.said) return { available: true };
   if (!offers.follow)
-    return { available: false, reason: `This phone may not use chats on ${machine}. Pair again with chat control.` };
+    return { available: false, reason: copy.phone.conversations.conversationListLogic.thisPhoneMayNotUse(machine) };
   if (!offers.operate)
-    return { available: false, reason: `This phone may read chats on ${machine} but not start them. Pair again with chat control.` };
+    return {
+      available: false,
+      reason: copy.phone.conversations.conversationListLogic.thisPhoneMayReadChats(machine),
+    };
   return { available: true };
 }
 

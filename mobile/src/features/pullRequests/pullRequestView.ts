@@ -1,4 +1,5 @@
 import type { PullRequestDetail, PullRequestDiffPage } from "../../api/pullRequests";
+import { copy } from "../../../../src/shared/copy";
 
 // What the pull request viewer says, as words: the state, the checks, the
 // reviews and comments. Kept free of React Native so the regression suite
@@ -11,9 +12,11 @@ export function pullRequestStateWords(detail: Pick<PullRequestDetail, "state" | 
   text: string;
   tone: PullRequestTone;
 } {
-  if (detail.state === "merged") return { text: "Merged", tone: "toneMerged" };
-  if (detail.state === "closed") return { text: "Closed", tone: "toneError" };
-  return detail.isDraft ? { text: "Draft", tone: "textMuted" } : { text: "Open", tone: "toneGood" };
+  if (detail.state === "merged") return { text: copy.phone.pullRequests.pullRequestView.merged, tone: "toneMerged" };
+  if (detail.state === "closed") return { text: copy.phone.pullRequests.pullRequestView.closed, tone: "toneError" };
+  return detail.isDraft
+    ? { text: copy.phone.pullRequests.pullRequestView.draft, tone: "textMuted" }
+    : { text: copy.phone.pullRequests.pullRequestView.open, tone: "toneGood" };
 }
 
 /** The checks in one line: "2 failing, 1 running, 12 passed", or "No checks". */
@@ -22,14 +25,17 @@ export function checksSummaryWords(checks: PullRequestDetail["checks"]): {
   tone: "good" | "warn" | "danger" | "neutral";
 } {
   const total = checks.passed + checks.failed + checks.pending;
-  if (total === 0) return { text: "No checks", tone: "neutral" };
+  if (total === 0) return { text: copy.phone.pullRequests.pullRequestView.noChecks, tone: "neutral" };
   const parts = [
     checks.failed ? `${checks.failed} failing` : null,
     checks.pending ? `${checks.pending} running` : null,
     checks.passed ? `${checks.passed} passed` : null,
   ].filter(Boolean);
   const tone = checks.failed ? "danger" : checks.pending ? "warn" : "good";
-  return { text: checks.failed || checks.pending ? parts.join(", ") : `All ${total} passed`, tone };
+  return {
+    text: checks.failed || checks.pending ? parts.join(", ") : copy.phone.pullRequests.pullRequestView.allPassed(total),
+    tone,
+  };
 }
 
 /** The review state in one line: GitHub's decision, then the counts behind it. */

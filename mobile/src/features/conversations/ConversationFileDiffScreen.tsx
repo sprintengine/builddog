@@ -108,8 +108,8 @@ export function ConversationFileDiffScreen({
           <View style={styles.state}>
             <Text style={styles.meta}>
               {view.closed
-                ? "Open the chat to see what this turn changed."
-                : "This chat isn't connected to the desktop right now. The diff loads when it reconnects."}
+                ? copy.phone.conversations.conversationFileDiffScreen.openTheChatToSee
+                : copy.phone.conversations.conversationFileDiffScreen.thisChatIsntConnectedTo}
             </Text>
           </View>
         ) : view.status === "error" ? (
@@ -121,7 +121,7 @@ export function ConversationFileDiffScreen({
           </View>
         ) : view.value.patch === null ? (
           <View style={styles.state}>
-            <Text style={styles.message}>{"Binary file, can't be shown as text."}</Text>
+            <Text style={styles.message}>{copy.phone.conversations.conversationFileDiffScreen.binaryFileCantBeShown}</Text>
           </View>
         ) : (
           <UnifiedDiff key={path} patch={view.value.patch} bottomInset={pager ? space.xl : inset + space.xl} />
@@ -136,7 +136,7 @@ export function ConversationFileDiffScreen({
             onPress={() => onOpenFile(files[index - 1].path)}
           />
           <Text style={styles.position}>
-            {index + 1} of {files.length}
+            {copy.phone.conversations.conversationFileDiffScreen.position(index + 1, files.length)}
           </Text>
           <PrimaryButton
             variant="ghost"
@@ -185,7 +185,7 @@ export function UnifiedDiff({ patch, bottomInset }: { patch: string; bottomInset
   if (binary)
     return (
       <View style={styles.state}>
-        <Text style={styles.message}>{"Binary file, can't be shown as text."}</Text>
+        <Text style={styles.message}>{copy.phone.conversations.conversationFileDiffScreen.binaryFileCantBeShown}</Text>
       </View>
     );
   if (!rows.length)

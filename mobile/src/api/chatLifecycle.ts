@@ -111,7 +111,7 @@ export function createChatLifecycleApi(
       const data = await Promise.race([
         desktopStudio(target, studio).then(work),
         new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => reject(new Error("The desktop did not answer in time.")), timeoutMs);
+          timer = setTimeout(() => reject(new Error(copy.phone.api.chatLifecycle.theDesktopDidNotAnswer)), timeoutMs);
         }),
       ]);
       return { ok: true, data };
