@@ -43,6 +43,21 @@ Object.defineProperty(globalThis, 'navigator', {
   configurable: true,
 })
 
+// jsdom's Blob has no `stream()`, which the window's Chromium has. Shiki reads
+// its inlined grammar engine through it, so without it no code block is
+// highlighted in a suite that runs in a jsdom.
+if (typeof Blob !== 'undefined' && typeof Blob.prototype.stream !== 'function') {
+  Blob.prototype.stream = function (this: Blob) {
+    const bytes = this.arrayBuffer()
+    return new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(new Uint8Array(await bytes))
+        controller.close()
+      },
+    })
+  } as Blob['stream']
+}
+
 // Most suites predate Vitest and report failure the way a plain Node script
 // does. `process.exit(n)` is already a failure under Vitest; `process.exitCode`
 // is not, so a test that sets it fails here instead of passing silently.
