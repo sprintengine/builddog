@@ -427,8 +427,10 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `docs/extension-authors/permissions.md`. Tests: `src/main/module-host/main-host.gate.test.ts`,
 `src/main/modules/extension-approvals.test.ts`.
 
-**Extension frames** (a panel, door, settings section or custom editor drawn in a sandboxed frame, on every client): the
-document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, the web listener's
+**Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
+frame in the desktop's own window only; a browser tab, a paired window and the phone do not draw one, and
+`drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says so): the
+document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, and the web listener's
 `frame-route.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
 `src/renderer/src/modules/extension-frame-host.ts` and mount
 `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`; a frame's host calls in
@@ -437,37 +439,21 @@ Wire: `extension.frame`, `extension.call`, `extension.contributions` (capability
 `src/server/extensions/frames/frame-document.test.ts`, `src/renderer/src/modules/extension-frame-host.test.ts`,
 `src/main/module-host/extension-frame-calls.test.ts`.
 
-**Components panels** (a panel with `"ui": "components"`: its module renders a tree of BuildDog's components, which the
-window checks and draws with its own controls, on every client but the phone): the module a panel imports,
-`packages/extension-sdk/src/components/` (atoms, `setup`, the host facades, the catalogue and its limits in
-`catalog.ts`, the tree check in `tree.ts`, the guest's `ui.*` messages in `messages.ts`); bundled for the frame by
-`scripts/build-components-runtime.mjs` into `src/server/extensions/frames/components-runtime.generated.ts` and booted
-by `src/server/extensions/frames/frame-bootstrap.ts`; drawn by the window's
-`src/renderer/src/components/extensions/components/` (`ComponentsPanelHost.tsx`, the run in
-`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`,
-catalogue 6's menus and card context menus in `componentsMenu.tsx`, its Dialog and Drawer in
-`componentsOverlays.tsx` (drawn in a layer that `ComponentsPanelHost.tsx` puts over the panel's frame, with the
-contained variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/components/ui/Drawer.tsx`),
-its DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
-`src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), its AgentPicker in
+**The window's controls for a surface panel** (the catalogue's components, drawn with the app's own controls from
+the tree that the surface reader makes): `src/renderer/src/components/extensions/components/` (`ComponentsView.tsx`,
+the edit protocol in `componentValue.ts`, the stationary rule for presses in `componentGestures.ts`, the menus and
+card context menus in `componentsMenu.tsx`, the Dialog and Drawer in `componentsOverlays.tsx` (drawn in a layer that
+`src/renderer/src/components/extensions/surfaces/SurfacePanelView.tsx` puts over the panel, with the contained
+variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/components/ui/Drawer.tsx`), the
+DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
+`src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), the AgentPicker in
 `componentsAgentPicker.tsx` (the app's `src/renderer/src/components/ui/CliModelPicker.tsx`, listing the chat runtimes
-that `useLaunchableCliOptions` gives the composer),
-a board's drag and keyboard moves in `componentsBoard.tsx`, drawn with the shared
-`src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`, which the
-workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too);
-persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind the frame methods `atoms.read`,
-`atoms.write` (`src/main/module-host/extension-frame-calls.ts`). The testing kit
-`packages/extension-sdk/src/testing-components.ts` (`mountPanel`, `defineCheck`), `check`'s child
-`packages/extension-sdk/src/check-panel.ts`, and a shot drawn by `src/main/extension-frames/extension-shot.ts`
-(the window's side of the run in `components-shot-exchange.ts`, the tree drawn by
-`src/renderer/src/components/extensions/components/ComponentsShotApp.tsx`). Wire:
-`extension.frame`, `extension.call` (capability `extension-frames`). Guide
-`packages/extension-sdk/guide/components.md`; template `packages/extension-sdk/templates/components/`; sample
-`packages/extension-sdk/examples/components-sample/`. Tests: `packages/extension-sdk/test/components-runtime.test.ts`,
-`packages/extension-sdk/test/components-tree.test.ts`, `packages/extension-sdk/test/components-testing.test.ts`,
-`packages/extension-sdk/test/components-sample.test.ts`, `src/server/extensions/frames/components-frame.test.ts`,
-`src/main/module-host/extension-panel-atoms.test.ts`,
-`src/renderer/src/components/extensions/components/componentsPanelSession.test.ts`,
+that `useLaunchableCliOptions` gives the composer), and a board's drag and keyboard moves in `componentsBoard.tsx`,
+drawn with the shared `src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`,
+which the workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too). The
+catalogue and its limits in `packages/extension-sdk/src/components/catalog.ts`, and the tree check in `tree.ts`.
+Guide `packages/extension-sdk/guide/components.md`. Tests:
+`packages/extension-sdk/test/components-tree.test.ts`,
 `src/renderer/src/components/extensions/components/componentGestures.test.ts`,
 `src/renderer/src/components/extensions/components/componentsBoard.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsMenu.test.tsx`,
@@ -633,7 +619,7 @@ extension's id in `src/main/module-host/main-host.ts`, and the extension and its
 the window that shows it, or else held as a tab behind in a window that holds it. The window keeps each tab's
 argument in memory only (`src/renderer/src/modules/extension-panel-args.ts`), sends it in a frame's `hello` and
 as an `open` event (`src/renderer/src/modules/extension-frame-host.ts`,
-`src/server/extensions/frames/frame-bootstrap.ts`), and a components panel reads it as `ctx.args`. Tests:
+`src/server/extensions/frames/frame-bootstrap.ts`), and a surface panel's viewer has it in its view model. Tests:
 `packages/extension-sdk/test/panels.test.ts`, `src/main/module-host/main-host.open-panel.test.ts`,
 `src/main/modules/extension-panel-open.test.ts`, `src/renderer/src/modules/extension-panel-args.test.ts`,
 `src/server/extensions/frames/frame-open-args.test.ts`.

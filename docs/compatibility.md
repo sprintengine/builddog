@@ -549,8 +549,7 @@ brings that chat forward in that window alone, only once the chat or file
 tab is found, and only while the person can see the surface that asked.
 Anything else answers `{ focused: false }`. Before any of that, the window
 refuses a call that no press of the person's set off (`not_permitted`): a
-components panel spends a gesture, and a frame that draws itself needs the
-person's activation while it holds the keyboard, and is admitted once and
+frame needs the person's activation while it holds the keyboard, and is admitted once and
 then not again for a second (`LINK_OPEN_COOLDOWN_MS`), as a sealed visual's
 link is. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,

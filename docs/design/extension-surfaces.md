@@ -149,7 +149,7 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
 | `openFile` | `path`, `line?`, `column?` | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
 
 `openChat` and `openFile` take what the window's `tabs.focus` takes, so a
-client brings a chat or a file forward as a code panel does today. The reader
+client brings a chat or a file forward as a frame's `tabs.focus` does. The reader
 checks their arguments and hands them to its host (`openChat`, `openFile`),
 which knows the surface's workspace and refuses a path outside it.
 
@@ -657,11 +657,9 @@ and it works on the reader's data with no round trip.
   `dispatch` was given the window's gesture grant for, so only a press that
   the window's stationary rule accepts opens anything.
 
-The window's board (`componentsBoard.tsx`) no longer lets a sent move go after
-a moment: a move lives until a render says that the panel has handled it.
-Over a surface, the reader's tree already shows the move, so the board's own
-list of moves is let go at once. It stays for the code panels, whose module
-renders after each move, and goes with them (section 12).
+The window's board (`componentsBoard.tsx`) keeps no moves of its own. It
+sends each move numbered, and the reader's tree already shows the move as a
+pending edit, so the board draws the tree that it is given.
 
 ## 9. The wire and the clients (built)
 
@@ -862,16 +860,22 @@ dependencies from the phone's own `node_modules`. If it does not run there, the
 phone gets a small reader of its own (the flat list, pointers, templates,
 functions and checks), tested against the same fixtures.
 
-## 12. What is removed (not yet done)
+## 12. What is removed (built)
 
 Nobody uses extensions yet, so there is no transition.
 
-- The components panel kind that runs JSX in a hidden frame is removed, with
-  its runtime. The catalogue's definitions, its checker and the window's
-  controls stay.
+- The components panel kind that ran JSX in a hidden frame is removed, with
+  its runtime, its persisted atoms, its own images, its shots and scenarios,
+  and its testing kit (`mountPanel`, `defineCheck`). The catalogue's
+  definitions, its checker and the window's controls stay, since the reader
+  draws with them.
 - `ui: "html"` stays as a desktop-only kind for custom file editors, and for a
-  panel that says that it is desktop-only. Nothing portable depends on it.
-- Sprint Engine and Reviews are ported to surfaces.
+  panel that says that it is desktop-only. Only the desktop's own window draws
+  a frame (`drawsExtensionFrames`): a browser tab, a paired window and the
+  phone list surface panels only. Nothing portable depends on it. The web
+  listener's route for a browser tab's frame (`frame-route.ts`) is still
+  there, though no client uses it.
+- Sprint Engine and Reviews are ported to surfaces, in their own repositories.
 
 ## 13. The worker's side (built)
 
@@ -959,7 +963,7 @@ on `close()`, as the server does, under the ids `<id>~2`, `<id>~3` and so on.
 **The testing kit.** `openSurface` in `@builddog/extension-sdk/testing` is a
 headless viewer. It subscribes through the fake main host (or to a panel
 directly), applies what comes down to the real reader, draws the reader's tree
-in the test window that `mountPanel` uses too (`testing-window.ts`), and sends
+in the kit's test window (`testing-window.ts`), and sends
 the reader's actions up. A press that a test makes is granted a gesture, as a
 person's press on a still control is, so `openUrl`, `openChat` and `openFile`
 run and are recorded. `check` opens each surface panel the same way, once for
