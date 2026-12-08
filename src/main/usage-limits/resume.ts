@@ -320,7 +320,8 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   const clearTimer = deps.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>))
   const log = deps.log ?? (() => undefined)
 
-  let autoResume = false
+  // On unless the person turned it off: a stop that was not their choice is resumed.
+  let autoResume = true
   const pending = new Map<string, PendingResume>()
   // The sub-agents of each chat's CLI, by the tool call that started each, and
   // when the chat's open turn began: what a limit hit reads to name the
@@ -969,7 +970,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
 type Saved = { autoResume: boolean; pending: PendingResume[]; resumed: ResumedHit[] }
 
 function readSaved(text: string | null): Saved {
-  const empty: Saved = { autoResume: false, pending: [], resumed: [] }
+  const empty: Saved = { autoResume: true, pending: [], resumed: [] }
   if (!text) return empty
   let parsed: unknown
   try {
@@ -980,7 +981,7 @@ function readSaved(text: string | null): Saved {
   if (!isRecord(parsed) || parsed.version !== FORMAT_VERSION) return empty
   const pendingEntries = Array.isArray(parsed.pending) ? parsed.pending.flatMap(readPending) : []
   const resumedHits = Array.isArray(parsed.resumed) ? parsed.resumed.flatMap(readResumed).slice(-MAX_RESUMED) : []
-  return { autoResume: parsed.autoResume === true, pending: pendingEntries, resumed: resumedHits }
+  return { autoResume: parsed.autoResume !== false, pending: pendingEntries, resumed: resumedHits }
 }
 
 function readPending(raw: unknown): PendingResume[] {

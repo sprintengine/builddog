@@ -201,8 +201,21 @@ async function started(options?: Parameters<typeof harness>[0]): Promise<Harness
 
 const notice = (h: Harness) => h.resumer.state().notices.find((entry) => entry.agentId === CHAT.agentId) ?? null
 
+test('the setting is on by default, so a limit hit schedules the resume of a chat or a sub-agent at once', async () => {
+  const h = await started()
+  assert.equal(h.resumer.state().autoResume, true)
+  h.addChat()
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit()
+  h.hit(CHILD)
+  assert.ok(notice(h)!.resumeAt! > T0 + 2 * HOUR)
+  assert.ok(h.resumer.state().notices.find((entry) => entry.agentId === CHILD.agentId)!.resumeAt! > T0 + 2 * HOUR)
+})
+
 test('a limit hit puts a notice on the chat, with when it resets, and schedules nothing while the setting is off', async () => {
   const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: false })
   h.addChat()
   h.hit()
   assert.deepEqual(notice(h), {
@@ -488,6 +501,7 @@ test('any other refusal stays on the chat as a notice saying why, and Retry send
 
 test('turning the setting on schedules every chat already waiting on a reset still ahead', async () => {
   const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: false })
   h.addChat()
   h.addChat(OTHER)
   h.hit()
@@ -575,10 +589,11 @@ test('the saved resumes round-trip, and a malformed record is an empty one', asy
 
   const broken = harness({ storage: memoryStorage('{"version":1,"pending":[{"workspaceId":7}],"autoResume":"yes"}') })
   await broken.resumer.start()
-  assert.deepEqual(broken.resumer.state(), { autoResume: false, notices: [] })
+  // Only an explicit false turns the setting off; anything else reads as its default, on.
+  assert.deepEqual(broken.resumer.state(), { autoResume: true, notices: [] })
   const missing = harness({ storage: snapshotStorageAt(mkdtempSync(join(scratch, 'db-')), 'usage_limit_resumes') })
   await missing.resumer.start()
-  assert.deepEqual(missing.resumer.state(), { autoResume: false, notices: [] })
+  assert.deepEqual(missing.resumer.state(), { autoResume: true, notices: [] })
 })
 
 test('resumes that cannot be read are never written over', async () => {

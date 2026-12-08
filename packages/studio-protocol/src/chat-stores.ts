@@ -106,7 +106,11 @@ export type UsageLimitResumeNotice = UsageLimitResumeChat & {
 }
 
 export type UsageLimitResumeState = {
-  /** Schedule the resume for every chat a usage limit stops. Off by default: a resume spends the person's plan. */
+  /**
+   * Schedule the resume for every chat and sub-agent that a usage limit stops.
+   * On by default: the stop was not the person's choice. Each notice keeps its
+   * Cancel, and the person can turn this off.
+   */
   autoResume: boolean
   notices: UsageLimitResumeNotice[]
 }
