@@ -6,7 +6,7 @@ import { accessApi } from '../../studio/access'
 import { IconButton, InlineNotice, Tooltip } from '../ui'
 import { CopyIcon } from '../AppIcons'
 import { McpHttpSettings } from './McpHttpSettings'
-import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
+import { SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // Settings → MCPs: read-only diagnostics for the always-on SprintEngine Studio
@@ -36,44 +36,48 @@ export function AutomationServerSettings() {
 
   // Two rows, no prose: the server and where it listens, and the one command
   // an outside MCP client needs — behind a copy glyph, since a path nobody can
-  // retype is a thing to copy rather than to read.
+  // retype is a thing to copy rather than to read. They lead the one card of
+  // the section, which the gateway over HTTP continues.
   return (
     // No top rule on the section: the card draws its own edge, and a section
     // rule above it doubled the boundary.
     <section className="space-y-3 pt-2">
       <SettingsSectionTitle>{appCopy.settings.automationServerSettings.automation}</SettingsSectionTitle>
-      <SettingCard>
-        <SettingsRow
-          label={STUDIO_MCP_SERVER_NAME}
-          help={
-            status.running && status.socketPath ? (
-              <span className="break-all font-mono text-meta">{status.socketPath}</span>
-            ) : (
-              appCopy.settings.automationServerSettings.notRunning
-            )
-          }
-        >
-          <span className="text-body text-[color:var(--text-muted)]">
-            {status.running
-              ? appCopy.settings.automationServerSettings.alwaysOn
-              : appCopy.settings.automationServerSettings.off}
-          </span>
-        </SettingsRow>
-        {bridgeCommand ? (
-          <SettingsRow label={appCopy.settings.automationServerSettings.bridgeCommand}>
-            <Tooltip content={appCopy.settings.automationServerSettings.copyTheBridgeCommand}>
-              <IconButton
-                aria-label={appCopy.settings.automationServerSettings.copyTheBridgeCommand}
-                onClick={() => void window.api.clipboardWriteText(bridgeCommand)}
-              >
-                <CopyIcon className="icon-sm" />
-              </IconButton>
-            </Tooltip>
-          </SettingsRow>
-        ) : null}
-      </SettingCard>
+      <McpHttpSettings
+        rows={
+          <>
+            <SettingsRow
+              label={STUDIO_MCP_SERVER_NAME}
+              help={
+                status.running && status.socketPath ? (
+                  <span className="break-all font-mono text-meta">{status.socketPath}</span>
+                ) : (
+                  appCopy.settings.automationServerSettings.notRunning
+                )
+              }
+            >
+              <span className="text-body text-[color:var(--text-muted)]">
+                {status.running
+                  ? appCopy.settings.automationServerSettings.alwaysOn
+                  : appCopy.settings.automationServerSettings.off}
+              </span>
+            </SettingsRow>
+            {bridgeCommand ? (
+              <SettingsRow label={appCopy.settings.automationServerSettings.bridgeCommand}>
+                <Tooltip content={appCopy.settings.automationServerSettings.copyTheBridgeCommand}>
+                  <IconButton
+                    aria-label={appCopy.settings.automationServerSettings.copyTheBridgeCommand}
+                    onClick={() => void window.api.clipboardWriteText(bridgeCommand)}
+                  >
+                    <CopyIcon className="icon-sm" />
+                  </IconButton>
+                </Tooltip>
+              </SettingsRow>
+            ) : null}
+          </>
+        }
+      />
       {status.lastError ? <InlineNotice tone="error">{status.lastError}</InlineNotice> : null}
-      <McpHttpSettings />
     </section>
   )
 }

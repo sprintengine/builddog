@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 
 import { MCP_HTTP_CLIENT_NAME_MAX, mcpHttpClientConfig, type McpHttpStatus } from '../../../../shared/mcp-http'
 import { STUDIO_MCP_SERVER_ID } from '../../../../shared/product-identity'
@@ -17,8 +17,12 @@ import { copy } from '../../../../shared/copy'
 // A token is minted at Studio's own desktop window only (`mcpHttp.create` is
 // a window's): a web tab lists and revokes the clients, and says where a new
 // one is made.
+//
+// The rows sit in the Automation card, under the rows it is handed (`rows`:
+// the gateway and its bridge command), so the section is one list. "Copy MCP
+// URL" is the HTTP row's own control.
 
-export function McpHttpSettings() {
+export function McpHttpSettings({ rows }: { rows?: ReactNode }) {
   const [status, setStatus] = useState<McpHttpStatus | null>(null)
   const [name, setName] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
@@ -38,7 +42,7 @@ export function McpHttpSettings() {
     void refresh()
   }, [refresh])
 
-  if (!status) return null
+  if (!status) return rows ? <SettingCard>{rows}</SettingCard> : null
   // The desktop's own window, which alone may mint a token.
   const mints = clientSupports('tailnet-admin')
 
@@ -76,6 +80,7 @@ export function McpHttpSettings() {
   return (
     <>
       <SettingCard>
+        {rows}
         <SettingsRow
           label={copy.settings.mcpHttpSettings.mCPOverHTTP}
           help={status.url ? <span className="break-all font-mono text-meta">{status.url}</span> : undefined}
@@ -83,6 +88,17 @@ export function McpHttpSettings() {
           <span className="text-body text-[color:var(--text-muted)]">
             {status.running ? copy.settings.mcpHttpSettings.on : copy.settings.mcpHttpSettings.off}
           </span>
+          {name === null && mints ? (
+            <OutlineButton
+              onClick={() => {
+                setCopied(null)
+                setError(null)
+                setName('')
+              }}
+            >
+              {copy.settings.mcpHttpSettings.copyMCPURL}
+            </OutlineButton>
+          ) : null}
         </SettingsRow>
         {status.clients.map((client) => (
           <SettingsRow
@@ -129,17 +145,6 @@ export function McpHttpSettings() {
           {copy.settings.mcpHttpSettings.makeANewMCPURL}{' '}
           <code>{copy.settings.mcpHttpSettings.studioServerMcpTokenName}</code>.
         </p>
-      ) : null}
-      {name === null && mints ? (
-        <OutlineButton
-          onClick={() => {
-            setCopied(null)
-            setError(null)
-            setName('')
-          }}
-        >
-          {copy.settings.mcpHttpSettings.copyMCPURL}
-        </OutlineButton>
       ) : null}
       {copied ? (
         <p role="status" className="text-meta text-[color:var(--text-muted)]">
