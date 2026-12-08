@@ -4,6 +4,7 @@ import type { TerminalLaunchPreparation } from '../server/terminals/terminal-lau
 import type { Notifier } from '../server/platform/notifier'
 import { safeStorageProtects } from './platform/safe-storage-protects'
 import { utf8Bytes, utf8Text, type ShellBridge, type ShellRevealTarget } from '../server/shell-bridge/shell-bridge'
+import { copy } from '../shared/copy'
 
 // The shell's own `ShellBridge`: each member is the shell service that does
 // the thing. The shell serves it to the Studio server over the control
@@ -28,7 +29,7 @@ export type ShellBridgeDeps = {
   integrationsReady: () => Promise<void>
 }
 
-const LAUNCHES_NOT_READY = 'BuildDog is still starting, so this agent’s launch could not be prepared yet.'
+const LAUNCHES_NOT_READY = copy.main.shellBridge.buildDogIsStillStartingSo
 
 export function createShellBridge(deps: ShellBridgeDeps): ShellBridge {
   return {

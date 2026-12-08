@@ -1,3 +1,4 @@
+import { copy } from '../shared/copy'
 import { execFile } from 'node:child_process'
 import { basename } from 'node:path'
 import type { ProcessMetricKind, ProcessMetricSample } from '../shared/electron-api'
@@ -54,27 +55,27 @@ export function classifyChildProcess(row: PsProcessRow): ChildProcessClassificat
     // (the Claude Agent SDK's wire format); label them distinctly so the
     // process tree tells terminals and chat agents apart.
     if (args.includes('stream-json')) {
-      return { kind: 'agent', name: 'Claude conversation' }
+      return { kind: 'agent', name: copy.main.childProcessMetrics.claudeConversation }
     }
-    return { kind: 'agent', name: 'Claude CLI' }
+    return { kind: 'agent', name: copy.main.childProcessMetrics.claudeCLI }
   }
   if (command === 'codex' || args.startsWith('codex ') || args.includes('/codex ')) {
-    return { kind: 'agent', name: 'Codex CLI' }
+    return { kind: 'agent', name: copy.main.childProcessMetrics.codexCLI }
   }
   if (args.includes('playwright-mcp') || args.includes('@playwright/mcp')) {
-    return { kind: 'helper', name: 'Playwright MCP' }
+    return { kind: 'helper', name: copy.main.childProcessMetrics.playwrightMCP }
   }
   if (args.includes('/terminal-startup/') || ['zsh', 'bash', 'fish', 'sh'].includes(command)) {
-    return { kind: 'terminal', name: 'Terminal shell' }
+    return { kind: 'terminal', name: copy.main.childProcessMetrics.terminalShell }
   }
   if (
     ['node', 'npm', 'npx', 'python', 'python3'].some(
       (runtime) => command === runtime || command.startsWith(`${runtime}.`),
     )
   ) {
-    return { kind: 'helper', name: `${command} helper` }
+    return { kind: 'helper', name: copy.main.childProcessMetrics.helper(command) }
   }
-  return { kind: 'other', name: command || 'child process' }
+  return { kind: 'other', name: command || copy.main.childProcessMetrics.childProcess }
 }
 
 export function collectChildProcessMetrics(

@@ -265,7 +265,7 @@ function EpicGroupHeader({ group, onOpenEpic }: { group: BacklogEpicGroup; onOpe
           is what is left when it does not cover this epic (a member pointing at
           another workspace's epic, or an older desktop). */}
       <Text numberOfLines={1} style={styles.groupTitle}>
-        {group.meta?.title ?? group.meta?.displayId ?? group.epicSlug ?? "No epic"}
+        {group.meta?.title ?? group.meta?.displayId ?? group.epicSlug ?? copy.phone.backlog.backlogScreen.noEpic}
       </Text>
       {rollup ? <Text style={styles.groupRollup}>{rollup}</Text> : null}
     </View>

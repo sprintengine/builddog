@@ -309,7 +309,9 @@ export function CanvasTab({ workspaceId, tab, active }: CanvasTabProps) {
         setExportOpen(false)
         showToast({ tone: 'good', ...canvasExportedToast(result.value) })
       } catch (error) {
-        setExportError(error instanceof Error ? error.message : 'The board could not be exported.')
+        setExportError(
+          error instanceof Error ? error.message : appCopy.workspace.pane.canvas.canvasTab.theBoardCouldNotBe,
+        )
       } finally {
         setExportPending(false)
       }
@@ -381,7 +383,7 @@ export function CanvasTab({ workspaceId, tab, active }: CanvasTabProps) {
                 ? (known.reason ?? null)
                 : known.canEdit
                   ? null
-                  : `This pairing can look at boards on ${source.machineName} but not add or change them.`,
+                  : appCopy.workspace.pane.canvas.canvasTab.thisPairingCanLookAt(source.machineName),
             }
           : {})}
       />
@@ -408,7 +410,7 @@ export function CanvasTab({ workspaceId, tab, active }: CanvasTabProps) {
   const linkNote =
     link?.message ??
     (state.kind === 'ready' && !state.board.canEdit && far
-      ? `This pairing can look at boards on ${source.machineName} but not change them.`
+      ? appCopy.workspace.pane.canvas.canvasTab.thisPairingCanLookAt2(source.machineName)
       : null)
 
   // No band of chrome above the editor. The pane's tab strip already carries

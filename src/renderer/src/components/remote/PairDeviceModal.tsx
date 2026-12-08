@@ -127,7 +127,7 @@ export function PairDeviceModal({
           {copy.remote.pairDeviceModal.cancel}
         </GhostButton>
         <PrimaryButton size="md" onClick={create} disabled={busy || scopes.length === 0}>
-          {chosen.kind === 'peer' ? 'Ask to pair' : 'Create link'}
+          {chosen.kind === 'peer' ? copy.remote.pairDeviceModal.askToPair : copy.remote.pairDeviceModal.createLink}
         </PrimaryButton>
       </ModalFooter>
     </Modal>

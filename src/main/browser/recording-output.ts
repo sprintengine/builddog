@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { access, appendFile, open, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
@@ -111,18 +112,14 @@ export function createWorkspaceRecordingOutputs(deps: WorkspaceRecordingOutputsD
   return {
     async create({ workspaceId, stem }) {
       const root = deps.resolveWorkspaceRoot(workspaceId)
-      if (!root) return fail('no_workspace_folder', 'This workspace has no folder to save a recording in.')
+      if (!root) return fail('no_workspace_folder', copy.main.browser.recordingOutput.thisWorkspaceHasNoFolder)
       if (isMachinePath(root)) {
         const machine = parseMachinePath(root)
-        const name = (machine && deps.machineLabel?.(machine.id)) || 'an SSH machine'
-        return fail(
-          'recording_unavailable',
-          `Recordings are kept on the machine a workspace is on, and BuildDog cannot write files on ${name} yet. ` +
-            'Recording works for workspaces on this computer and in WSL.',
-        )
+        const name = machine && deps.machineLabel?.(machine.id)
+        return fail('recording_unavailable', copy.main.browser.recordingOutput.recordingsAreKeptOnThe(name))
       }
       if (!isAbsolute(root) || !(await fs.exists(root))) {
-        return fail('no_workspace_folder', 'The workspace folder is not available to save a recording in.')
+        return fail('no_workspace_folder', copy.main.browser.recordingOutput.theWorkspaceFolderIsNot)
       }
 
       let directory: string
@@ -140,10 +137,12 @@ export function createWorkspaceRecordingOutputs(deps: WorkspaceRecordingOutputsD
       } catch (error) {
         return fail(
           'write_failed',
-          `The recording could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+          copy.main.browser.recordingOutput.theRecordingCouldNotBe(
+            error instanceof Error ? error.message : String(error),
+          ),
         )
       }
-      if (name === null) return fail('write_failed', 'The recording could not be saved: no free file name was left.')
+      if (name === null) return fail('write_failed', copy.main.browser.recordingOutput.theRecordingCouldNotBe2)
       const file = join(directory, name)
       const partial = file + PARTIAL_SUFFIX
 

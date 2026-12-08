@@ -29,6 +29,7 @@ import {
   visualThemeFrom,
   type VisualTheme,
 } from '../../../../shared/visual-document'
+import { copy } from '../../../../shared/copy'
 
 type Purify = typeof import('dompurify').default
 
@@ -148,7 +149,7 @@ export function buildVisualDocument(purify: Purify, source: string, theme: Visua
   const title =
     textOf(head?.querySelector('title')) ||
     textOf(body.querySelector('h1, h2, h3, h4, h5, h6, figcaption, caption, svg > title')) ||
-    'Visual'
+    copy.lib.visual.visualDocument.visual
   const html = inertHtml(
     `<!doctype html><html><head><style>${baseStylesheet(theme)}</style>${styles}</head><body>${body.innerHTML}</body></html>`,
   )
@@ -196,7 +197,7 @@ export async function drawVisual(appearance: string, source: string): Promise<Vi
     return refused
   }
   const purify = await loadPurify().catch(() => null)
-  if (!purify) return { error: 'the visual renderer could not be loaded', retry: true }
+  if (!purify) return { error: copy.lib.visual.visualDocument.theVisualRendererCouldNot, retry: true }
   const result = buildVisualDocument(purify, source, readVisualTheme())
   remember(key, result)
   return result

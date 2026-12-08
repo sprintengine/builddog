@@ -22,6 +22,7 @@ import type { UsageSpeedRow } from './usage-aggregate'
 import { buildUsageReport } from './usage-report'
 import type { UsageSpeed } from './usage-scan'
 import { invalidWindow, type UsageService } from './usage-service'
+import { copy } from '../../shared/copy'
 
 // The usage dashboard across the person's machines: this machine's rows, and
 // what each Studio paired over the tailnet answers for its own over the
@@ -190,7 +191,7 @@ export function encodeUsageAnswer(input: {
     sources: input.sources.map((source) => ({
       id: source.id,
       found: source.found,
-      error: source.error === null ? null : 'Could not be read on that machine.',
+      error: source.error === null ? null : copy.main.usage.usageMesh.couldNotBeReadOn,
     })),
     sessions,
     rows,
@@ -484,7 +485,7 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
       if (!decoded) {
         states.set(peer.id, {
           status: figures.has(peer.id) ? 'cached' : 'error',
-          detail: `${peer.machineName} answered with usage this build cannot read. Update BuildDog on both machines.`,
+          detail: copy.main.usage.usageMesh.answeredWithUsageThisBuild(peer.machineName),
           scanning: false,
         })
         return

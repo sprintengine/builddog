@@ -43,7 +43,7 @@ export type SkillScanLoad =
 export type SkillSourcesLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready' }
 
 export function pluralSkills(count: number): string {
-  return `${count} ${count === 1 ? 'skill' : 'skills'}`
+  return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.skillCount(count)
 }
 
 /**
@@ -212,13 +212,25 @@ export type SkillInstallFailure = { skillId: string; message: string }
 /** One sentence for what a batch install actually did, failures named. */
 export function summarizeInstallRun(installed: number, failures: readonly SkillInstallFailure[]): string {
   const total = installed + failures.length
-  if (failures.length === 0) return `Installed ${pluralSkills(installed)}.`
+  if (failures.length === 0)
+    return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.installedSkills(pluralSkills(installed))
   if (installed === 0) {
     return failures.length === 1
-      ? `${skillDirName(failures[0].skillId)} did not install: ${failures[0].message}`
-      : `None of the ${total} skills installed. ${failures[0].message}`
+      ? appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.didNotInstall(
+          skillDirName(failures[0].skillId),
+          failures[0].message,
+        )
+      : appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.noneOfTheSkillsInstalled(
+          total,
+          failures[0].message,
+        )
   }
-  return `Installed ${installed} of ${total}. ${skillDirName(failures[0].skillId)} did not install: ${failures[0].message}`
+  return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.installedSomeOf(
+    installed,
+    total,
+    skillDirName(failures[0].skillId),
+    failures[0].message,
+  )
 }
 
 // ── Syncing ──────────────────────────────────────────────────────────────────
@@ -244,25 +256,32 @@ export type SkillSyncReport = {
  */
 export function summarizeSyncRun(report: SkillSyncReport): string {
   const parts: string[] = []
-  if (report.added > 0) parts.push(`${report.added} new ${report.added === 1 ? 'skill' : 'skills'}`)
-  if (report.removed > 0) parts.push(`${report.removed} removed upstream`)
-  if (parts.length === 0) parts.push('no new skills')
+  if (report.added > 0)
+    parts.push(appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.newSkills(report.added))
+  if (report.removed > 0)
+    parts.push(appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.removedUpstream(report.removed))
+  if (parts.length === 0) parts.push(appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.noNewSkills)
   if (report.refreshed > 0) {
-    parts.push(`${report.refreshed} installed ${report.refreshed === 1 ? 'skill' : 'skills'} updated`)
+    parts.push(
+      appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.installedSkillsUpdated(report.refreshed),
+    )
   }
   // An MCP server a source installed is refreshed by the same press, so the
   // line says so; silence would leave the person to discover a rewritten
   // command by running an agent against it.
   const mcpChanged = report.mcpChanged ?? 0
   const mcpMissing = report.mcpMissing ?? 0
-  if (mcpChanged > 0) parts.push(`${mcpChanged} MCP ${mcpChanged === 1 ? 'server' : 'servers'} updated`)
+  if (mcpChanged > 0)
+    parts.push(appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.mcpServersUpdated(mcpChanged))
   if (mcpMissing > 0) {
-    parts.push(`${mcpMissing} MCP ${mcpMissing === 1 ? 'server is' : 'servers are'} no longer in this source`)
+    parts.push(
+      appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.mcpServersNoLongerInThisSource(mcpMissing),
+    )
   }
-  const line = `Synced · ${parts.join(' · ')}`
+  const line = appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.synced(parts.join(' · '))
   if (report.failures.length === 0) return line
   const first = report.failures[0]
-  return `${line} · ${skillDirName(first.skillId)} did not update: ${first.message}`
+  return `${line} · ${appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.didNotUpdate(skillDirName(first.skillId), first.message)}`
 }
 
 /** The repository's own commit history — the answer to "what changed?". */
@@ -369,7 +388,7 @@ export function resolveSkillLink(
 
 /** What a dead link says on hover. States the fact, not a failure. */
 export function describeDeadSkillLink(target: string): string {
-  return `${target} is not one of this skill's files.`
+  return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.isNotOneOfThisSkillsFiles(target)
 }
 
 /** Collapse `.` and `..` so `../scripts/run.sh` resolves the way a reader reads it. */

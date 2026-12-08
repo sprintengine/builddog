@@ -42,6 +42,7 @@ import type {
 import { normalizeExecutionHostId, workspaceHostIdOf } from '../shared/execution-host'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../shared/launch-settings'
 import type { ConversationTerminalHandoffTarget } from './conversation-runtime'
+import { copy } from '../shared/copy'
 
 export type ConversationTerminalHandoffDeps = {
   runtime: {
@@ -72,7 +73,7 @@ export type ConversationTerminalHandoffDeps = {
   chatStart?: (workspaceId: string, agentId: string) => ConversationStartSessionInput | null
 }
 
-const CANNOT_RESUME = 'A terminal cannot resume this kind of chat yet.'
+const CANNOT_RESUME = copy.main.conversationTerminalHandoff.aTerminalCannotResumeThis
 
 export function createConversationTerminalHandoff(deps: ConversationTerminalHandoffDeps) {
   // The session a chat asked for by its identity is handed over through. After
@@ -90,7 +91,7 @@ export function createConversationTerminalHandoff(deps: ConversationTerminalHand
     if (live) return { ok: true, sessionId: live.sessionId, started: false }
     const start = deps.chatStart?.(input.workspaceId, input.agentId)
     if (!start || !deps.runtime.startSession)
-      return { ok: false, message: 'This chat has no CLI session yet. Send it a message first.' }
+      return { ok: false, message: copy.main.conversationTerminalHandoff.thisChatHasNoCLI }
     // Refused before anything starts: for an ACP agent a start spawns it.
     const cli = cliForConversationProvider(start.providerId)
     if (!cli || !deps.cliResumesSessions(cli)) return { ok: false, message: CANNOT_RESUME }
@@ -249,15 +250,5 @@ export type TerminalHandoffStopped = { turn: boolean; agents: number }
  * starts none of it again.
  */
 export function handoffNotice(stopped: TerminalHandoffStopped): string {
-  const after = 'A message sent here picks it up from wherever the terminal leaves it.'
-  const agents = stopped.agents === 1 ? 'the agent it started' : `the ${stopped.agents} agents it started`
-  const what =
-    stopped.turn && stopped.agents > 0
-      ? `The agent was stopped, with ${agents}, so this conversation could continue in a terminal.`
-      : stopped.agents > 0
-        ? `${stopped.agents === 1 ? 'The agent this chat started was' : `The ${stopped.agents} agents this chat started were`} stopped, so this conversation could continue in a terminal.`
-        : stopped.turn
-          ? 'The agent was stopped, so this conversation could continue in a terminal.'
-          : 'This conversation continues in a terminal.'
-  return `${what} ${after}`
+  return copy.main.conversationTerminalHandoff.handoffNotice(stopped.turn, stopped.agents)
 }

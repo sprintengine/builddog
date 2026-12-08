@@ -8,6 +8,7 @@
 // is left out with the reason, and the rest are added. The camera takes one.
 
 import { readPickedImage, type PickedImage } from "./composerOptions";
+import { copy } from "../../../../src/shared/copy";
 
 /** What the library is opened with: as many as the tray has room for, one at a time when that is one. */
 export function librarySelection(
@@ -54,11 +55,12 @@ export function readPickedImages(
   const problems: string[] = [];
   if (refused) {
     // A pick of one says only why, as it always has.
-    const count = refused === 1 ? `One of the ${picks.length} photos was` : `${refused} of the ${picks.length} photos were`;
-    problems.push(picks.length === 1 ? reasons.join(" ") : `${count} left out. ${reasons.join(" ")}`);
+    problems.push(
+      picks.length === 1 ? reasons.join(" ") : copy.phone.conversations.photoPicks.photosLeftOut(refused, picks.length, reasons.join(" ")),
+    );
   }
   if (over > 0) {
-    problems.push(`${over === 1 ? "One photo was" : `${over} photos were`} left out: the message had room for ${kept.length} more.`);
+    problems.push(copy.phone.conversations.photoPicks.noRoomFor(over, kept.length));
   }
   return { images: kept, problem: problems.length ? problems.join(" ") : null };
 }
@@ -78,13 +80,16 @@ export async function uploadEach<Picked extends { name: string }, Uploaded>(
     try {
       added(await upload(image));
     } catch (error) {
-      failures.push({ name: image.name, reason: error instanceof Error && error.message ? error.message : "Image upload failed." });
+      failures.push({
+        name: image.name,
+        reason: error instanceof Error && error.message ? error.message : copy.phone.conversations.photoPicks.imageUploadFailed,
+      });
     }
   }
   if (!failures.length) return null;
   if (images.length === 1) return failures[0].reason;
   const reasons = [...new Set(failures.map((failure) => failure.reason))].join(" ");
   return failures.length === images.length
-    ? `None of the ${images.length} photos uploaded: ${reasons}`
-    : `${failures.map((failure) => failure.name).join(", ")} did not upload: ${reasons}`;
+    ? copy.phone.conversations.photoPicks.noneOfThePhotosUploaded(images.length, reasons)
+    : copy.phone.conversations.photoPicks.didNotUpload(failures.map((failure) => failure.name).join(", "), reasons);
 }

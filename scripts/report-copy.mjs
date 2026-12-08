@@ -22,12 +22,35 @@
 // (`title`, `label`, `text`, `message`, `reason`, `error`, …), JSX text, a
 // string inside a JSX expression, a string or object handed to a function
 // that shows text (a toast, a dialog, a setter for a shown error), an error's
-// message (`new …Error(…, '…')`, the `errorMessage(e, '…')` fallback). Not
+// message (`new …Error(…, '…')`, the `errorMessage(e, '…')` fallback), and
+// the argument of a helper that refuses or fails (`refuse(…)`, `notFound(…)`).
+// Where a string's place does not say that it is shown (a returned value, a
+// constant, a default value, a class field, a list's item, a map's value, any
+// other JSX attribute, any other call's argument), it
+// counts when it reads as a sentence or a capitalised word rather than code.
+// A string joined with `+` counts as one piece of text. Not
 // counted: what goes only to a log (`console.*`, `logger.*`, `deps.log(…)`,
 // diagnostics), ids and class lists, test files, the published packages under
 // `packages/` (which cannot import the catalog), and the definitions of the
 // agents' tools (a tool's `description` in a `*-tools.ts` or `mcp-dispatch`
 // file, and any `inputSchema`): an agent reads those, not a person.
+//
+// Text that a person never reads but that sits where words usually do, such
+// as an error that only a broken caller can raise, or a value that a protocol
+// compares, is marked with a comment that gives the reason:
+//
+//   // not-copy: only a caller that skips the schema can send this
+//   throw new Error(`Unknown frame kind ${kind}.`)
+//
+// The marker covers the statement, property, argument or element that starts
+// right after it, and nothing else. A marker without a reason covers nothing.
+// One that would reach a function, a class or more than MAX_MARKED_LINES lines
+// is refused, and `--check` fails, so that a sentence added inside it later
+// cannot hide there. A block that is not copy as a whole (a table of names, a
+// script, a prompt built in one place) takes the explicit form
+// `// not-copy-block: <reason>`, which covers the whole node and is listed
+// separately with its line count. What the markers cover is listed in the
+// report, not counted by the gate.
 //
 // The gate is a strict ratchet. `scripts/report-copy-baseline.json` holds how
 // many inline strings each file has, exactly: `--check` fails when a file has
@@ -97,6 +120,17 @@ const SHOWING_RECEIVER = /toast|notice|notif/i
 const LOG_FUNCTIONS =
   /^(log|logLine|logEvent|writeDiagnosticLog|publishDiagnostic|publishDiagnosticSync|recordDiagnostic)$/
 const LOG_RECEIVERS = /^(console|logger|log|diagnostics)$/
+
+// Helpers that refuse or fail with a sentence: their arguments are words
+// whatever their shape.
+const REFUSES =
+  /^(refuse|refused|refusal|notFound|fail|failure|failed|toolError|canvasFail|invalid|invalidGrant|conflict|unreadable|hold|holdIdle|step|say|badRequest|reject)$/
+// Calls that compare or take text apart, not show it.
+const READS_TEXT =
+  /^(includes|startsWith|endsWith|indexOf|lastIndexOf|match|matchAll|test|replace|replaceAll|split|search|localeCompare|querySelector|querySelectorAll|getElementById|addEventListener|removeEventListener|setAttribute|getAttribute|removeAttribute|getItem|setItem|removeItem|createElement|require|get|has|delete|getPropertyValue|setProperty)$/
+// JSX attributes that never hold words, whatever their value looks like.
+const NOT_WORDS_ATTRIBUTES =
+  /^(className|class|style|id|key|ref|href|src|srcSet|type|name|role|rel|target|method|action|accept|autoComplete|inputMode|pattern|htmlFor|lang|dir|form|d|viewBox|fill|stroke|transform|xmlns|sandbox|allow|referrerPolicy|loading|decoding|testId|data-.*)$/
 
 // An agent tool's definition: its description is read by an agent.
 const TOOL_DEFINITION_FILE = /(-tools|mcp-dispatch)\.tsx?$/
@@ -234,28 +268,87 @@ function templateText(node, source) {
 }
 
 // The literal strings a value can evaluate to: both arms of a conditional,
-// either side of `??` / `||`, and the value itself.
+// either side of `??` / `||`, and the value itself. A string built with `+` is
+// one piece of text, as it reads.
 function literals(node, source) {
   if (!node) return []
+  const inner = (child) => literals(child, source)
   switch (node.type) {
     case 'Literal':
       return typeof node.value === 'string' ? [{ text: node.value, start: node.start }] : []
     case 'TemplateLiteral':
       // Formatting alone (`${a} · ${b}`) is not words; its branches may be.
       if (!/[A-Za-z]{2}/.test(node.quasis.map((q) => q.value.cooked ?? q.value.raw).join(' ')))
-        return node.expressions.flatMap((expr) => literals(expr, source))
-      return [{ text: templateText(node, source), start: node.start }]
+        return node.expressions.flatMap(inner)
+      return [{ text: templateText(node, source), start: node.start, words: wordsOf(node) }]
     case 'JSXExpressionContainer':
     case 'ParenthesizedExpression':
     case 'TSAsExpression':
-      return literals(node.expression, source)
+    case 'TSSatisfiesExpression':
+      return inner(node.expression)
     case 'ConditionalExpression':
-      return [...literals(node.consequent, source), ...literals(node.alternate, source)]
+      return [...inner(node.consequent), ...inner(node.alternate)]
     case 'LogicalExpression':
-      return [...literals(node.left, source), ...literals(node.right, source)]
+      return [...inner(node.left), ...inner(node.right)]
+    case 'BinaryExpression':
+      if (node.operator === '+' && (hasString(node.left) || hasString(node.right)))
+        return [{ text: source.slice(node.start, node.end), start: node.start, words: wordsOf(node) }]
+      return []
     default:
       return []
   }
+}
+
+// The text that a template or a string joined with `+` reads as, with each
+// value replaced by a placeholder: what `sentenceLike` judges, so that the
+// code inside a value (`${a || b}`, a closing `}`) does not make it code.
+function wordsOf(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node?.type === 'TemplateLiteral')
+    return node.quasis.map((q) => q.value.cooked ?? q.value.raw).join(VALUE_PLACEHOLDER)
+  if (node?.type === 'BinaryExpression' && node.operator === '+') return wordsOf(node.left) + wordsOf(node.right)
+  return VALUE_PLACEHOLDER
+}
+const VALUE_PLACEHOLDER = '0'
+
+function hasString(node) {
+  if (node?.type === 'Literal') return typeof node.value === 'string'
+  if (node?.type === 'TemplateLiteral') return true
+  if (node?.type === 'BinaryExpression' && node.operator === '+') return hasString(node.left) || hasString(node.right)
+  return false
+}
+
+// A sentence or a capitalised word, as opposed to code, a command, a query, a
+// list of classes or flags, or an identifier. Used where a string is not
+// shown by its position alone: a returned value, a constant, a map's value, a
+// list's item or a function's argument.
+export function sentenceLike(text) {
+  const t = text.trim()
+  if (/^(SELECT|INSERT|UPDATE|DELETE|CREATE|PRAGMA|WITH|ALTER|DROP|BEGIN|COMMIT|ROLLBACK)\b/.test(t)) return false
+  // Code, markup, a flag, or a shell line.
+  if (/=>|[{};]\s*$|\$\(|^--?[a-z]|^</.test(t)) return false
+  if (/(\|\||&&|2>&1|>\/dev\/null|\$\{?[A-Z_]{2,}\}?|\becho\b|^#!|^(unset|export|if|then|fi|set|cd) )/.test(t))
+    return false
+  // A media query, a font stack, an identifier in CamelCase or a dotted name.
+  if (/^\(.*:.*\)$/.test(t) || /\b(monospace|sans-serif)\b/.test(t)) return false
+  if (/^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+$/.test(t) || /^[\w$]+(\.[\w$]+)+$/.test(t)) return false
+  // A keyboard accelerator such as `CmdOrCtrl+Shift+G`, or a header such as `Content-Type`.
+  if (/^(CmdOrCtrl|CommandOrControl|Cmd|Ctrl|Primary|Alt|Option|Shift|Meta|Super|Mod)\+\S/.test(t)) return false
+  if (/^[A-Z][a-z]*(-[A-Z][A-Za-z]*)+$/.test(t)) return false
+  if (
+    /^(git|gh|glab|tea|npm|npx|pnpm|yarn|bun|deno|pip|uv|cargo|make|node|docker|podman|ssh|scp|sh|bash|zsh|wsl|tar|curl|wget|brew|winget|osascript|open|xdg-open|claude|codex)\s/.test(
+      t,
+    )
+  )
+    return false
+  if (/(^|\s)(for|while|case|done|esac)\s.*(;\s*do|\bin)\b|;\s*(do|then)$/.test(t)) return false
+  // Mostly tokens such as `px-2`, `hover:bg-x`, `--flag` or `w-[3px]`: classes or flags.
+  const tokens = t.split(/\s+/)
+  if (tokens.length > 1 && !/[A-Z]/.test(t)) {
+    const coded = tokens.filter((w) => /[-:[\]/0-9]/.test(w) && !/[.,;!?]$/.test(w)).length
+    if (coded * 2 >= tokens.length) return false
+  }
+  return /[A-Za-z]{2,}[,.;:!?’']?\s+[A-Za-z]/.test(t) || /^[A-Z][a-z]/.test(t)
 }
 
 function isClassList(t) {
@@ -292,21 +385,149 @@ function visit(node, fn, parent = null) {
   }
 }
 
-/** The inline words in one file's source. */
-export function scanSource(path, source) {
-  const file = toPosix(path)
-  const { program } = parseSync(file, source)
-  const toolDefinitions = TOOL_DEFINITION_FILE.test(file)
-  const found = []
-  const add = (kind, hit, plain = false) => {
-    const text = hit.text.replace(/\s+/g, ' ').trim()
-    if (looksLikeCopy(text, plain)) found.push({ file, line: lineOf(source, hit.start), kind, text })
+const NOT_COPY = /^\s*not-copy(-block)?:\s*(\S.*?)\s*$/s
+// How far a plain `not-copy:` marker may reach. Past this, or on a function or
+// a class, a sentence added later would hide under it, so the gate refuses it.
+const MAX_MARKED_LINES = 12
+const FUNCTION_LIKE = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'ClassDeclaration',
+  'ClassExpression',
+  'MethodDefinition',
+])
+
+// Whether a node is, or declares, a function or a class.
+function declaresCode(node) {
+  if (FUNCTION_LIKE.has(node.type)) return true
+  if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration')
+    return node.declaration ? declaresCode(node.declaration) : false
+  if (node.type === 'VariableDeclaration')
+    return node.declarations.some((d) => d.init && FUNCTION_LIKE.has(unwrap(d.init).type))
+  return false
+}
+
+function unwrap(node) {
+  let inner = node
+  while (['TSAsExpression', 'TSSatisfiesExpression', 'ParenthesizedExpression'].includes(inner.type))
+    inner = inner.expression
+  return inner
+}
+
+// What each marker covers: the outermost node that starts first after it.
+// A plain marker that reaches a function, a class or more than
+// MAX_MARKED_LINES lines covers nothing and is refused; `not-copy-block:` is
+// the explicit form for a block that is not copy as a whole.
+function notCopyRanges(program, comments, source) {
+  const markers = comments
+    .map((comment) => {
+      const match = NOT_COPY.exec(comment.value)
+      return match
+        ? { end: comment.end, line: lineOf(source, comment.start), block: Boolean(match[1]), reason: match[2] }
+        : null
+    })
+    .filter(Boolean)
+  if (markers.length === 0) return { ranges: [], refused: [] }
+  const ranges = markers.map((marker) => ({ ...marker, start: Infinity, stop: -1, node: null }))
+  visit(program, (node) => {
+    if (typeof node.start !== 'number' || node.type === 'Program') return
+    // The blank text between JSX elements is not what a marker is about.
+    if (node.type === 'JSXText' && !node.value.trim()) return
+    for (const range of ranges) {
+      if (node.start < range.end) continue
+      // The first node after the comment, or a wider one that starts there too.
+      if (node.start < range.start || (node.start === range.start && node.end > range.stop)) {
+        range.start = node.start
+        range.stop = node.end
+        range.node = node
+      }
+    }
+  })
+  const kept = []
+  const refused = []
+  for (const range of ranges) {
+    if (range.stop < 0) continue
+    const lines = lineOf(source, range.stop) - lineOf(source, range.start) + 1
+    const wide = declaresCode(range.node) ? 'a function or a class' : lines > MAX_MARKED_LINES ? `${lines} lines` : null
+    if (!range.block && wide) refused.push({ line: range.line, reason: range.reason, wide })
+    else
+      kept.push({
+        start: range.start,
+        stop: range.stop,
+        line: range.line,
+        lines,
+        block: range.block,
+        reason: range.reason,
+      })
   }
+  return { ranges: kept, refused }
+}
+
+// The inline words in one file's source, and those that a `not-copy:` marker covers.
+// The shapes that hold words without saying so by where they sit: a refusal's
+// argument, a returned value, a constant, a default value, a class field, a
+// list's item, a map's value, any JSX attribute and a function's argument. Except for refusals, only text that reads as a
+// sentence or a capitalised word counts.
+function sentenceShapes(node, lit, add) {
+  const name = node.type === 'CallExpression' || node.type === 'NewExpression' ? (calleeName(node.callee) ?? '') : ''
+  if (node.type === 'CallExpression' && REFUSES.test(name)) {
+    for (const argument of node.arguments) for (const hit of lit(argument)) add('refusal', hit)
+  } else if (node.type === 'NewExpression' && name.endsWith('Refusal')) {
+    for (const argument of node.arguments) for (const hit of lit(argument)) add('refusal', hit)
+  }
+  if (node.type === 'ReturnStatement' && node.argument) {
+    for (const hit of lit(node.argument)) add('returned', hit, false, true)
+  } else if (node.type === 'ArrowFunctionExpression' && node.expression) {
+    for (const hit of lit(node.body)) add('returned', hit, false, true)
+  } else if (node.type === 'VariableDeclarator' && node.init) {
+    for (const hit of lit(node.init)) add('assigned', hit, false, true)
+  } else if (node.type === 'AssignmentExpression') {
+    for (const hit of lit(node.right)) add('assigned', hit, false, true)
+  } else if (node.type === 'AssignmentPattern') {
+    for (const hit of lit(node.right)) add('default', hit, false, true)
+  } else if (node.type === 'PropertyDefinition' && node.value) {
+    for (const hit of lit(node.value)) add('field', hit, false, true)
+  } else if (node.type === 'JSXAttribute' && node.name?.type === 'JSXIdentifier') {
+    const attribute = node.name.name
+    if (!isCopyKey(attribute) && !NOT_WORDS_ATTRIBUTES.test(attribute))
+      for (const hit of lit(node.value)) add('attribute', hit, false, true)
+  } else if (node.type === 'ArrayExpression') {
+    for (const element of node.elements) for (const hit of lit(element)) add('listed', hit, false, true)
+  } else if (node.type === 'Property' && !node.computed) {
+    const key = propertyName(node.key)
+    if (typeof key === 'string' && !isCopyKey(key) && !NOT_WORDS.has(key))
+      for (const hit of lit(node.value)) add('value', hit, false, true)
+  }
+  if ((node.type === 'CallExpression' || node.type === 'NewExpression') && !READS_TEXT.test(name)) {
+    for (const argument of node.arguments) for (const hit of lit(argument)) add('argument', hit, false, true)
+  }
+}
+
+export function scanSourceMarked(path, source) {
+  const file = toPosix(path)
+  const { program, comments } = parseSync(file, source)
+  const toolDefinitions = TOOL_DEFINITION_FILE.test(file)
+  const { ranges: covered, refused } = notCopyRanges(program, comments ?? [], source)
+  const found = []
+  const marked = []
+  const seen = new Set()
+  const add = (kind, hit, plain = false, sentence = false) => {
+    const text = hit.text.replace(/\s+/g, ' ').trim()
+    if (seen.has(hit.start) || !looksLikeCopy(text, plain)) return
+    if (sentence && !sentenceLike(hit.words ?? text)) return
+    seen.add(hit.start)
+    const entry = { file, line: lineOf(source, hit.start), kind, text }
+    const range = covered.find((r) => hit.start >= r.start && hit.start < r.stop)
+    if (range) marked.push({ ...entry, reason: range.reason, ...(range.block ? { block: range.line } : {}) })
+    else found.push(entry)
+  }
+  const lit = (node) => literals(node, source)
   visit(program, (node, parent) => {
     if (isLogCall(node)) return false
     if (node.type === 'Property' && !node.computed && TOOL_SCHEMA_KEYS.has(propertyName(node.key))) return false
     if (node.type === 'JSXExpressionContainer' && (parent?.type === 'JSXElement' || parent?.type === 'JSXFragment')) {
-      for (const hit of literals(node.expression, source)) add('jsx', hit, true)
+      for (const hit of lit(node.expression)) add('jsx', hit, true)
     } else if (isShowCall(node)) {
       for (const argument of node.arguments) {
         if (argument.type === 'ObjectExpression') {
@@ -314,32 +535,41 @@ export function scanSource(path, source) {
           for (const prop of argument.properties) {
             const key = prop.type === 'Property' && !prop.computed ? propertyName(prop.key) : null
             if (prop.type === 'Property' && !(key !== null && (isCopyKey(key) || NOT_WORDS.has(key))))
-              for (const hit of literals(prop.value, source)) add('shown', hit)
+              for (const hit of lit(prop.value)) add('shown', hit)
           }
         } else {
-          for (const hit of literals(argument, source)) add('shown', hit)
+          for (const hit of lit(argument)) add('shown', hit)
         }
       }
     } else if (node.type === 'NewExpression' && (calleeName(node.callee) ?? '').endsWith('Error')) {
-      for (const argument of node.arguments) for (const hit of literals(argument, source)) add('error', hit)
+      for (const argument of node.arguments) for (const hit of lit(argument)) add('error', hit)
     }
+    sentenceShapes(node, lit, add)
     if (node.type === 'JSXAttribute' && node.name?.type === 'JSXIdentifier' && isCopyKey(node.name.name)) {
-      for (const hit of literals(node.value, source)) add(node.name.name, hit, PLAIN_WORDS.has(node.name.name))
+      for (const hit of lit(node.value)) add(node.name.name, hit, PLAIN_WORDS.has(node.name.name))
     } else if (node.type === 'JSXText') {
       // An entity's name is not a word: `&rdquo;.` is two marks.
       add('text', { text: node.value.replace(/&[a-zA-Z]+;/g, '…'), start: node.start }, true)
     } else if (node.type === 'Property' && !node.computed) {
       const key = propertyName(node.key)
       if (typeof key === 'string' && isCopyKey(key) && !(toolDefinitions && key === 'description')) {
-        for (const hit of literals(node.value, source)) add(key, hit, key === 'text')
+        for (const hit of lit(node.value)) add(key, hit, key === 'text')
       }
     }
   })
-  return found
+  const blocks = covered
+    .filter((range) => range.block)
+    .map((range) => ({ file, line: range.line, lines: range.lines, reason: range.reason }))
+  return { found, marked, blocks, refused: refused.map((r) => ({ file, ...r })) }
 }
 
-function inlineCopy(file) {
-  return scanSource(file, readFileSync(join(repoRoot, file), 'utf8'))
+/** The inline words in one file's source. */
+export function scanSource(path, source) {
+  return scanSourceMarked(path, source).found
+}
+
+function scanFile(file) {
+  return scanSourceMarked(file, readFileSync(join(repoRoot, file), 'utf8'))
 }
 
 const total = (counts) => Object.values(counts).reduce((sum, n) => sum + n, 0)
@@ -438,9 +668,19 @@ function cell(text) {
 function main() {
   const min = Number.parseInt(argValue('--min') ?? '0', 10) || 0
   const catalog = catalogCopy().sort((a, b) => b.text.length - a.text.length)
-  const inline = ROOTS.flatMap(walkFiles)
-    .flatMap(inlineCopy)
-    .sort((a, b) => b.text.length - a.text.length)
+  const scanned = ROOTS.flatMap(walkFiles).map(scanFile)
+  const inline = scanned.flatMap((s) => s.found).sort((a, b) => b.text.length - a.text.length)
+  const byPlace = (a, b) => a.file.localeCompare(b.file) || a.line - b.line
+  const allMarked = scanned.flatMap((s) => s.marked).sort(byPlace)
+  const marked = allMarked.filter((entry) => entry.block === undefined)
+  const blocks = scanned
+    .flatMap((s) => s.blocks)
+    .sort(byPlace)
+    .map((block) => ({
+      ...block,
+      strings: allMarked.filter((entry) => entry.file === block.file && entry.block === block.line).length,
+    }))
+  const refused = scanned.flatMap((s) => s.refused).sort(byPlace)
   const keep = (entry) => entry.text.length >= min
 
   const counts = {}
@@ -467,7 +707,18 @@ function main() {
       return
     }
     const problems = compareBaseline(counts, baseline, base.baseline)
+    for (const marker of refused)
+      console.error(
+        `${marker.file}:${marker.line}  a not-copy marker reaches ${marker.wide}, so it covers nothing. ` +
+          'Put it above the one statement, property, argument or element that holds the text, ' +
+          'or use `not-copy-block:` for a block that is not copy as a whole.',
+      )
+    if (refused.length > 0) process.exitCode = 1
     if (problems.length === 0) {
+      if (refused.length > 0) {
+        console.error('\nreport-copy: see AGENTS.md, "Words live in one file".')
+        return
+      }
       console.log(`report-copy: no new inline words (${inline.length} left to move into ${CATALOG}).`)
       return
     }
@@ -499,7 +750,17 @@ function main() {
   }
 
   if (process.argv.includes('--json')) {
-    const json = JSON.stringify({ catalog: catalog.filter(keep), inline: inline.filter(keep) }, null, 2)
+    const json = JSON.stringify(
+      {
+        catalog: catalog.filter(keep),
+        inline: inline.filter(keep),
+        notCopy: marked.filter(keep),
+        notCopyBlocks: blocks,
+        refusedMarkers: refused,
+      },
+      null,
+      2,
+    )
     emit(json + '\n')
     return
   }
@@ -508,7 +769,8 @@ function main() {
   const lines = [
     '# The app’s words',
     '',
-    `${catalog.length} in the catalog (${CATALOG}), ${inline.length} still inline. ` +
+    `${catalog.length} in the catalog (${CATALOG}), ${inline.length} still inline, ` +
+      `${marked.length} marked as not copy, ${blocks.length} blocks marked as not copy. ` +
       `⚠ marks anything over ${LONG} characters.`,
     '',
     '## Catalog',
@@ -524,6 +786,18 @@ function main() {
     ...inline
       .filter(keep)
       .map((e) => `| ${e.text.length}${long(e)} | ${e.file}:${e.line} | ${e.kind} | ${cell(e.text)} |`),
+    '',
+    '## Marked as not copy',
+    '',
+    '| Where | Text | Why |',
+    '| --- | --- | --- |',
+    ...marked.filter(keep).map((e) => `| ${e.file}:${e.line} | ${cell(e.text)} | ${cell(e.reason)} |`),
+    '',
+    '## Blocks marked as not copy',
+    '',
+    '| Where | Lines | Strings | Why |',
+    '| --- | ---: | ---: | --- |',
+    ...blocks.map((b) => `| ${b.file}:${b.line} | ${b.lines} | ${b.strings} | ${cell(b.reason)} |`),
     '',
   ]
   emit(lines.join('\n'))

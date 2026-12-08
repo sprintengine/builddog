@@ -26,6 +26,7 @@ import { machineRouteOfPath } from '../../../shared/machine-spelling'
 import { askStudioAtPath, askStudioOfPaths } from './paneStudio'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to the worktrees its chats run in: the Studio protocol's
 // `worktrees.*` and `settledChats.*` and their streams, as every other client
@@ -79,7 +80,7 @@ export type WorktreesApi = {
   deleteSettledChats(workspaceIds: string[]): Promise<SettledChatDeletionOutcome[]>
 }
 
-const UNSERVED = 'This copy of BuildDog does not serve its worktrees to this window.'
+const UNSERVED = copy.studio.worktrees.thisCopyOfBuildDogDoes
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

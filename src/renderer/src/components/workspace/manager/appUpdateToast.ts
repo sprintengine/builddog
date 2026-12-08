@@ -227,12 +227,12 @@ function showRestartRefused(message: string): void {
 export function showAppUpdateOutcomeToast(outcome: AppUpdateInstallOutcome): void {
   const title =
     outcome.kind === 'updated'
-      ? `Updated to ${APP_NAME} ${outcome.version}`
-      : `Update to ${outcome.version} did not install`
+      ? copy.workspace.manager.appUpdateToast.updatedTo(APP_NAME, outcome.version)
+      : copy.workspace.manager.appUpdateToast.updateToDidNotInstall(outcome.version)
   const description =
     outcome.kind === 'updated'
-      ? `${APP_NAME} was updated from ${outcome.fromVersion}.`
-      : (outcome.message ?? `${APP_NAME} is still on ${outcome.fromVersion}.`)
+      ? copy.workspace.manager.appUpdateToast.wasUpdatedFrom(APP_NAME, outcome.fromVersion)
+      : (outcome.message ?? copy.workspace.manager.appUpdateToast.isStillOn(APP_NAME, outcome.fromVersion))
   // Only the failure is a report for the log; an update that went fine is the
   // toast below and nothing more.
   if (outcome.kind !== 'updated') {

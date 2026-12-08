@@ -33,10 +33,10 @@ export type StudioAgentSetupHandlerOptions = {
   mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
+const UNKNOWN_FOLDER = copy.server.rpc.studioAgentSetup.thatFolderIsNotOne
 
 function onMachine(method: string): string {
-  return `Not available for SSH machines yet (BuildDog's ${method}).`
+  return copy.server.rpc.studioAgentSetup.notAvailableForSSHMachines(method)
 }
 
 type Refused<C extends 'unavailable' | 'not_found'> = { ok: false; error: { code: C; message: string } }
@@ -52,7 +52,8 @@ function ok<T>(result: T): { ok: true; result: T } {
 
 export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerOptions): StudioAgentSetupHandlers {
   const { setup } = options
-  const unserved = (method: StudioAgentSetupMethod) => refuse('unavailable', `This BuildDog does not serve ${method}.`)
+  const unserved = (method: StudioAgentSetupMethod) =>
+    refuse('unavailable', copy.server.rpc.studioAgentSetup.thisBuildDogDoesNotServe(method))
 
   /**
    * Answer from the domain about a workspace the asker may name, or why not.

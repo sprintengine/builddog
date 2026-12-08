@@ -6,6 +6,7 @@ import {
   type ComponentNode,
   type UnsupportedNode,
 } from '../../../packages/extension-sdk/src/components/tree'
+import { copy } from '../../shared/copy'
 
 // A shot of a components panel (extension-shot.ts): the frame draws nothing
 // of its own, because its hidden module only renders a tree and posts it to
@@ -85,10 +86,10 @@ export function createComponentsShotExchange() {
         const posted = field(payload, 'tree')
         const checked = parseComponentTree(posted)
         if (!checked.ok) {
-          note(`BuildDog did not draw the panel’s view: ${checked.error}`)
+          note(copy.main.extensionFrames.componentsShotExchange.buildDogDidNotDrawThe2(checked.error))
           return [{ event: M.ack, payload: { document, revision, accepted: false } }]
         }
-        for (const warning of checked.warnings) note(`Warning: ${warning}`)
+        for (const warning of checked.warnings) note(copy.main.extensionFrames.componentsShotExchange.warning(warning))
         drawn = true
         tree = checked.tree
         raw = posted
@@ -115,7 +116,8 @@ export function componentsShotReplay(
   posted: unknown,
 ): { ok: true; drawing: ComponentsShotDrawing; errors: string[] } | { ok: false; error: string } {
   const checked = parseComponentTree(posted)
-  if (!checked.ok) return { ok: false, error: `BuildDog did not draw the scenario’s view: ${checked.error}` }
+  if (!checked.ok)
+    return { ok: false, error: copy.main.extensionFrames.componentsShotExchange.buildDogDidNotDrawThe(checked.error) }
   const errors: string[] = []
   for (const warning of checked.warnings) {
     const line = `Warning: ${warning}`.slice(0, MAX_MESSAGE_LENGTH)

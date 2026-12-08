@@ -371,7 +371,10 @@ export function AgentClisSection({
           all: every row simply read "Not found". */}
       {cliAvailabilityStatus === 'error' && cliAvailabilityError ? (
         <InlineNotice tone="warn">
-          {`Agent CLIs could not be checked${showMachine ? ` on ${machine.label}` : ''}: ${cliAvailabilityError}`}
+          {appCopy.settings.agentClisSection.agentClisCouldNotBeChecked(
+            showMachine ? machine.label : null,
+            cliAvailabilityError,
+          )}
         </InlineNotice>
       ) : null}
 
@@ -473,7 +476,12 @@ export function AgentClisSection({
                       {/* Provenance, only where it distinguishes: a plugin
                         the user installed from a folder is the one this list
                         cannot otherwise explain. */}
-                      {plugin.source === 'bundled' ? null : ' · installed from a folder'}
+                      {plugin.source === 'bundled' ? null : (
+                        <>
+                          {' · '}
+                          {appCopy.settings.agentClisSection.installedFromAFolder}
+                        </>
+                      )}
                       {/* The version advisory: the newest the registry
                         publishes. Nothing here for a CLI that is current or
                         unknown. */}
@@ -718,7 +726,7 @@ function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; 
     if (result.ok) {
       setStatus(result)
       setDraft('')
-      setMessage('API key saved.')
+      setMessage(appCopy.settings.agentClisSection.aPIKeySaved)
       noteCliKeyChanged()
     } else {
       setMessage(result.message)
@@ -733,7 +741,7 @@ function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; 
     setBusy(false)
     if (result.ok) {
       setStatus(result)
-      setMessage('API key removed.')
+      setMessage(appCopy.settings.agentClisSection.aPIKeyRemoved)
       noteCliKeyChanged()
     } else {
       setMessage(result.message)
@@ -760,7 +768,7 @@ function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; 
             />
             {canClear ? (
               <GhostButton size="md" onClick={() => void clear()} disabled={busy} className="shrink-0">
-                {busy ? 'Removing…' : 'Remove'}
+                {busy ? appCopy.settings.agentClisSection.removing : appCopy.settings.agentClisSection.remove}
               </GhostButton>
             ) : null}
           </div>
@@ -791,7 +799,7 @@ function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; 
               className={`min-w-0 flex-1 ${MONO_FIELD}`}
             />
             <PrimaryButton size="md" onClick={() => void save()} disabled={busy || !draft.trim()} className="shrink-0">
-              {busy ? 'Saving…' : 'Save'}
+              {busy ? appCopy.settings.agentClisSection.saving : appCopy.settings.agentClisSection.save}
             </PrimaryButton>
           </div>
         )}

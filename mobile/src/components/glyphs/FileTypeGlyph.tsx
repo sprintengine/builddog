@@ -20,6 +20,7 @@ import { GlyphFrame, iconSize, type GlyphProps } from "./Glyph";
 const FRAME = 1.2;
 const LINE = 1.3;
 
+// not-copy: these are the names of theme colour tokens, which code looks up and no person reads.
 const KIND_INK: Record<AttachedFileKind, keyof ThemeColors> = {
   pdf: "markRed",
   document: "markBlue",

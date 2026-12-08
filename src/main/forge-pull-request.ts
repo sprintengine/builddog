@@ -28,6 +28,7 @@ import { pullRequestNoun, type ForgeRemote } from '../shared/git/pull-request-cr
 import { isRecord } from '../shared/records'
 import { parseJsonDocument } from './github/branch-pull-request'
 import { sharedHostCliRunner, type GhResult, type GhRunner } from './github/gh'
+import { copy } from '../shared/copy'
 
 /** The forges driven here, and the CLI each is driven through. */
 export type DrivenForge = 'gitlab' | 'gitea'
@@ -130,12 +131,12 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
       setEnv: GLAB_ENV,
     })
     if (!status.found) return { ok: false, hold: true, reason: missingReason('glab') }
-    if (status.timedOut) return { ok: false, hold: false, reason: 'glab did not answer in time.' }
+    if (status.timedOut) return { ok: false, hold: false, reason: copy.main.forgePullRequest.glabDidNotAnswerIn }
     if (status.code !== 0) {
       return {
         ok: false,
         hold: true,
-        reason: `glab is not signed in to ${host}: run \`glab auth login --hostname ${host}\` to open merge requests from here.`,
+        reason: copy.main.forgePullRequest.glabIsNotSignedIn(host),
       }
     }
     return { ok: true, login: null }
@@ -145,7 +146,7 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
     const tea = runnerOf('tea')
     const version = await tea.run(['--version'], { timeoutMs: READ_TIMEOUT_MS })
     if (!version.found) return { ok: false, hold: true, reason: missingReason('tea') }
-    if (version.timedOut) return { ok: false, hold: false, reason: 'tea did not answer in time.' }
+    if (version.timedOut) return { ok: false, hold: false, reason: copy.main.forgePullRequest.teaDidNotAnswerIn }
     // tea 1.0 renamed every command this drives (`pulls` became `pr`, logins
     // became `auth`) with no aliases, so a 0.x command line would only fail.
     const major = /(\d+)\.\d+\.\d+/.exec(`${version.stdout}\n${version.stderr}`)?.[1]
@@ -153,13 +154,17 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
       return {
         ok: false,
         hold: true,
-        reason: `This tea (${major}.x) changed its commands, and BuildDog opens pull requests with tea 0.x so far.`,
+        reason: copy.main.forgePullRequest.thisTeaXChangedIts(major),
       }
     }
     const listed = await tea.run(['logins', 'list', '--output=json'], { timeoutMs: READ_TIMEOUT_MS })
-    if (listed.timedOut) return { ok: false, hold: false, reason: 'tea did not answer in time.' }
+    if (listed.timedOut) return { ok: false, hold: false, reason: copy.main.forgePullRequest.teaDidNotAnswerIn }
     if (!listed.found || listed.code !== 0) {
-      return { ok: false, hold: false, reason: `tea could not list its logins: ${failureDetail(listed, 'tea')}` }
+      return {
+        ok: false,
+        hold: false,
+        reason: copy.main.forgePullRequest.teaCouldNotListLogins(failureDetail(listed, 'tea')),
+      }
     }
     const login = teaLoginFor(parseJsonDocument(listed.stdout), remote.webUrl)
     if (!login) {
@@ -167,7 +172,7 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
       return {
         ok: false,
         hold: true,
-        reason: `tea has no login for ${hostOf(remote.webUrl)}: run \`tea login add --url ${origin}\` to open pull requests from here.`,
+        reason: copy.main.forgePullRequest.teaHasNoLoginFor(hostOf(remote.webUrl), origin),
       }
     }
     return { ok: true, login }
@@ -243,14 +248,14 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
     text: { title: string; body: string },
   ): Promise<ForgeCreateOutcome> {
     const { remote, branch, base, gitRoot } = target
-    if (!isDriven(remote.forge)) return { kind: 'unavailable', reason: 'BuildDog has no CLI to drive for this forge.' }
+    if (!isDriven(remote.forge)) return { kind: 'unavailable', reason: copy.main.forgePullRequest.buildDogHasNoCLITo }
     const cli = cliOf(remote.forge)
     const noun = pullRequestNoun(remote.forge)
     const pushedTo = target.pushedTo ?? null
     if (pushedTo && hostOf(pushedTo.webUrl) !== hostOf(remote.webUrl)) {
       return {
         kind: 'unavailable',
-        reason: `The branch is pushed to a repository on another host, which ${cli} cannot open a ${noun} from.`,
+        reason: copy.main.forgePullRequest.theBranchIsPushedTo(cli, noun),
       }
     }
     const allowed = await accessOf(remote, { fresh: true })
@@ -296,7 +301,7 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
       if (url) return { kind: 'created', url }
       return {
         kind: 'address-unknown',
-        reason: `${cli} did not answer in time, so the ${noun} may or may not be open.`,
+        reason: copy.main.forgePullRequest.didNotAnswerInTime(cli, noun),
       }
     }
     const output = `${result.stdout}\n${result.stderr}`
@@ -309,7 +314,7 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
           ? ((await openRequestOf(target)) ?? lastRequestUrl(output, remote))
           : (lastRequestUrl(output, remote) ?? (await openRequestOf(target)))
       if (url) return { kind: 'created', url }
-      return { kind: 'address-unknown', reason: `${cli} opened the ${noun} without saying its address.` }
+      return { kind: 'address-unknown', reason: copy.main.forgePullRequest.openedTheWithoutSayingIts(cli, noun) }
     }
     // The branch already has one, whoever opened it: shown, not claimed, as
     // gh's refusal is.
@@ -318,7 +323,10 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
       const existing = await openRequestOf(target)
       if (existing) return { kind: 'existing', url: existing }
     }
-    return { kind: 'unavailable', reason: `${cli} could not open the ${noun}: ${failureDetail(result, cli)}` }
+    return {
+      kind: 'unavailable',
+      reason: copy.main.forgePullRequest.couldNotOpenThe(cli, noun, failureDetail(result, cli)),
+    }
   }
 
   return { listBranch, create }
@@ -335,9 +343,7 @@ function cliOf(forge: DrivenForge): ForgeCli {
 }
 
 function missingReason(cli: ForgeCli): string {
-  return cli === 'glab'
-    ? 'Install glab and run `glab auth login` to open merge requests from here.'
-    : 'Install tea and run `tea login add` to open pull requests from here.'
+  return cli === 'glab' ? copy.main.forgePullRequest.installGlab : copy.main.forgePullRequest.installTea
 }
 
 /**
@@ -483,5 +489,5 @@ function failureDetail(result: GhResult, cli: ForgeCli): string {
     .filter(Boolean)
     .slice(-3)
     .join(' ')
-  return text || `${cli} exited ${result.code}.`
+  return text || copy.main.forgePullRequest.cliExited(cli, result.code)
 }

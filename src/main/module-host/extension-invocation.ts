@@ -35,6 +35,7 @@ import {
 import type { AgentStarter } from '../../shared/agent-state'
 import { isMostPermissiveCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { clampPresetToCeiling } from '../../shared/permission-ceiling'
+import { copy } from '../../shared/copy'
 
 export type ExtensionInvoker = {
   /** What the invoker holds, and whether it is the person at this machine. */
@@ -78,7 +79,9 @@ export function ownerInvoker(
  * permission, and a chat it starts runs on Manual. What an action no one
  * known set off runs as.
  */
-export function nobodyInvoker(label = 'someone BuildDog no longer knows'): ExtensionInvoker {
+export function nobodyInvoker(
+  label = copy.main.moduleHost.extensionInvocation.someoneBuildDogNoLongerKnows,
+): ExtensionInvoker {
   return {
     principal: studioPrincipal({ owner: false, permissions: [] }),
     permissionCeiling: 'manual',
@@ -117,10 +120,10 @@ export function boundToRegistrant<A extends unknown[], R>(listener: (...args: A)
  * short of the loosest preset.
  */
 export function narrowerThanThePerson(invoker: ExtensionInvoker): string | null {
-  if (!invoker.principal.owner) return `${invoker.label} is not the person at this machine`
+  if (!invoker.principal.owner) return copy.main.moduleHost.extensionInvocation.isNotThePersonAt(invoker.label)
   const ceiling = invoker.permissionCeiling
   if (ceiling !== null && !isMostPermissiveCliPermissionPreset(ceiling))
-    return `${invoker.label} runs on ${ceiling}, and asks before it runs a command`
+    return copy.main.moduleHost.extensionInvocation.runsOnAndAsksBefore(invoker.label, ceiling)
   return null
 }
 

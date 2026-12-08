@@ -61,6 +61,7 @@ function send(request: IncomingMessage, response: ServerResponse, html: string, 
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Length': String(body.byteLength),
     // Content-addressed: the same hash is always the same bytes.
+    // not-copy: An HTTP header value, which a browser reads and no person does.
     'Cache-Control': 'private, max-age=31536000, immutable',
   })
   response.end(request.method === 'HEAD' ? undefined : body)
@@ -72,6 +73,7 @@ export function createExtensionFrameRoute(cache: ExtensionFrameCache): WebExtraR
     if (!wrapper && !url.pathname.startsWith(EXTENSION_FRAME_PATH_PREFIX)) return false
     const method = request.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') {
+      // not-copy: An HTTP Allow header that lists methods, which a browser reads and no person does.
       sendText(response, 405, 'method_not_allowed', { Allow: 'GET, HEAD' })
       return true
     }

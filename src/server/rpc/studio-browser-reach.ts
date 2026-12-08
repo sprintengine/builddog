@@ -1,3 +1,5 @@
+import { copy } from '../../shared/copy'
+
 // What a client may do is decided by the grant that it holds, never by what
 // kind of client it is (owner ruling 2026-12-07): an owner's browser tab
 // reaches the terminals and Resume in terminal as the desktop's own window
@@ -11,7 +13,7 @@
 // else is refused, an owner's web tab (a browser, whatever its session), a
 // script or app holding the owner's credential, and the shell included.
 
-export const WINDOW_ONLY = 'This is served only to BuildDog’s own desktop windows.'
+export const WINDOW_ONLY = copy.server.rpc.studioBrowserReach.thisIsServedOnlyTo
 
 /** Whether a method or stream the table holds to Studio's own windows is refused to this connection. */
 export function refusedOutsideWindow(

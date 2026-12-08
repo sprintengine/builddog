@@ -55,7 +55,7 @@ import type { InternalRendererHost, RendererKernel } from './renderer-host'
 
 export type ExtensionContributionsState = { status: 'loaded' } | { status: 'error'; message: string }
 
-const LOAD_FAILURE_FALLBACK = 'The extension’s contributions could not be added.'
+const LOAD_FAILURE_FALLBACK = copy.modules.extensionContributions.theExtensionsContributionsCouldNot
 
 // Each key is registered once per version it is served at. An extension added
 // after install and approval joins live, and one served changed (its
@@ -502,7 +502,7 @@ export function loadExtensionContributions(
   const loaded: CapabilityManifest[] = []
   for (const entry of served.extensions) {
     if (entry.manifest.id !== entry.id) {
-      recordError(entry.id, 'The served extension does not match its install key.')
+      recordError(entry.id, copy.modules.extensionContributions.theServedExtensionDoesNot)
       continue
     }
     // The server keys extensions by folder, so a duplicate should never

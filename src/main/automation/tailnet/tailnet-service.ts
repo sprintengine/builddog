@@ -44,6 +44,7 @@ import {
 import { readSelfDnsName } from './tailscale-serve'
 import { TAILNET_MCP_PATH } from './tailnet-routes'
 import { readStudioEnvironmentId } from '../../../server/environment/environment-id'
+import { copy } from '../../../shared/copy'
 
 // Lifecycle for tailnet remote control: settings, paired devices, and the
 // listener itself.
@@ -539,7 +540,12 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
             ? { enabled: true, state: 'on', origin: published.origin, message: null }
             : { enabled: true, state: 'error', origin: null, message: published.message }
         } catch (error) {
-          https = { enabled: true, state: 'error', origin: null, message: `HTTPS could not start: ${message(error)}` }
+          https = {
+            enabled: true,
+            state: 'error',
+            origin: null,
+            message: copy.main.automation.tailnet.tailnetService.hTTPSCouldNotStart(message(error)),
+          }
         }
         if (https.state !== 'on') await current.closeServeListener().catch(() => {})
         if (server === current) emit({ kind: 'listener', running: true })
@@ -602,8 +608,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     if ((options.insideWsl ?? isInsideWsl)() && process.env[TAILNET_IN_WSL_ENV] !== '1') {
       // Mirrored networking shows the PC's Tailscale address in here too, and
       // the Windows desktop already listens on it for this machine.
-      lastError =
-        'Remote control does not listen from inside WSL: the Windows desktop serves this PC on the tailnet, WSL chats included.'
+      lastError = copy.main.automation.tailnet.tailnetService.remoteControlDoesNotListen
       options.log?.(lastError)
       emit({ kind: 'listener', running: false, error: lastError })
       return true
@@ -615,8 +620,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       //
       // A refusal, not a verdict: the interface may simply not be up YET, so
       // this also arms the watcher that binds the moment one appears.
-      lastError =
-        'Tailnet remote control is enabled but no Tailscale interface was found on this machine. Waiting for Tailscale to come up.'
+      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlIsEnabled
       options.log?.(lastError)
       watchForInterface()
       emit({ kind: 'listener', running: false, error: lastError })
@@ -682,7 +686,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       // A port already taken is not a "not yet": nothing about the interface
       // will change it, so the beat stops rather than re-announcing forever.
       stopWatchingForInterface()
-      lastError = `Tailnet remote control failed to start: ${message(error)}`
+      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo(message(error))
       options.log?.(lastError)
       emit({ kind: 'listener', running: false, error: lastError })
     }
@@ -751,8 +755,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     // Whatever the gateway was holding cannot be holding it any more: the
     // address those sockets arrived on is gone.
     live.clear()
-    lastError =
-      'Tailnet remote control stopped: Tailscale is no longer up on this machine. Waiting for it to come back.'
+    lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlStoppedTailscale
     options.log?.(lastError)
     emit({ kind: 'listener', running: false, error: lastError })
   }
@@ -775,7 +778,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     try {
       await current.stop()
     } catch (error) {
-      lastError = `Tailnet remote control failed to stop cleanly: ${message(error)}`
+      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo2(message(error))
       options.log?.(lastError)
     }
     // The gateway's close path announced every socket teardown; whatever is
@@ -806,7 +809,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
         writeTailnetSettings(options.resolveUserDataDir(), settings)
         lastError = null
       } catch (error) {
-        lastError = `Could not persist the tailnet remote setting: ${message(error)}`
+        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheTailnet(message(error))
         options.log?.(lastError)
       }
       let announced: boolean
@@ -939,7 +942,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       try {
         writeTailnetSettings(options.resolveUserDataDir(), settings)
       } catch (error) {
-        lastError = `Could not persist the HTTPS setting: ${message(error)}`
+        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheHTTPS(message(error))
         options.log?.(lastError)
       }
       https = { ...https, enabled: settings.https === true }

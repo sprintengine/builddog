@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { relativeNowClocks } from '../../../hooks/useRelativeNow'
 import { inHiddenRegion, observeLiveVisibility } from './liveVisibility'
 import { clockFormatter } from '../../../utils/clockFormat'
+import { copy } from '../../../../../shared/copy'
 
 // Seconds since a step started, ticking once a second only while the row is on
 // screen in a visible window. It writes the text node directly so a tick never
@@ -85,7 +86,7 @@ export function formatMessageTime(
   const clock = formatClockTime(timestamp)
   const days = calendarDaysBetween(timestamp, now)
   if (days === 0) return clock
-  if (days === 1) return `${options.midSentence ? 'yesterday' : 'Yesterday'} ${clock}`
+  if (days === 1) return copy.panels.agentChat.liveElapsed.yesterdayAt(clock, options.midSentence === true)
   if (days > 1 && days < 7) return `${WEEKDAY.format(timestamp)} ${clock}`
   const sameYear = new Date(timestamp).getFullYear() === new Date(now).getFullYear()
   return `${(sameYear ? DAY_THIS_YEAR : DAY_OTHER_YEAR).format(timestamp)}, ${clock}`

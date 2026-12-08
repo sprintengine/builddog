@@ -13,6 +13,7 @@ import {
 } from '../../../studio/environmentStudio'
 import { pairedScheduledAgents, scheduledAgentsOf } from '../../../studio/pairedSchedules'
 import { environmentConversationTransport } from '../../panels/agentChat/environmentChat'
+import { copy } from '../../../../../shared/copy'
 
 // Each other machine's scheduled agents, for the sidebar's Scheduled section:
 // every environment in the environment list that
@@ -51,13 +52,13 @@ export type RemoteScheduledMachine = {
 export function remoteScheduleActionWords(action: MeshScheduledAgentAction, machineName: string): string {
   switch (action) {
     case 'run':
-      return `Its chat is starting on ${machineName}.`
+      return copy.workspace.sidebar.useRemoteScheduledAgents.itsChatIsStartingOn(machineName)
     case 'pause':
-      return `It starts no runs on ${machineName} until resumed.`
+      return copy.workspace.sidebar.useRemoteScheduledAgents.itStartsNoRunsOn(machineName)
     case 'resume':
-      return `It runs on ${machineName} at its next time.`
+      return copy.workspace.sidebar.useRemoteScheduledAgents.itRunsOnAtIts(machineName)
     case 'delete':
-      return `It will not run on ${machineName} again.`
+      return copy.workspace.sidebar.useRemoteScheduledAgents.itWillNotRunOn(machineName)
   }
 }
 

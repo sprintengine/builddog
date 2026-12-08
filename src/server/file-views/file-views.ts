@@ -13,6 +13,7 @@ import { withFileWriteTurn } from '../../main/file-write-queue'
 import { expandHomePath } from '../../main/home-path'
 import type { StudioDatabase } from '../db/database'
 import { createRecordTable } from '../db/record-table'
+import { copy } from '../../shared/copy'
 
 // The files a chat's agent showed the person in the chat (`file.view`), and
 // their reads and saves (`fileViews.*` on the Studio protocol).
@@ -185,18 +186,22 @@ export function createFileViews(deps: FileViewsDeps) {
       return {
         ok: false,
         code: 'not_found',
-        message: errorCode(error) === 'ENOENT' ? 'The file is gone.' : String(error),
+        message: errorCode(error) === 'ENOENT' ? copy.server.fileViews.fileViews.theFileIsGone : String(error),
       }
     }
-    if (!info.isFile()) return { ok: false, code: 'not_found', message: 'Not a file.' }
+    if (!info.isFile()) return { ok: false, code: 'not_found', message: copy.server.fileViews.fileViews.notAFile }
     if (info.size > STUDIO_FILE_VIEW_MAX_BYTES)
       return {
         ok: false,
         code: 'too_large',
-        message: `The file is ${Math.ceil(info.size / 1024)} KB; a view opens files up to ${STUDIO_FILE_VIEW_MAX_BYTES / 1024 / 1024} MB.`,
+        message: copy.server.fileViews.fileViews.theFileIsKBA(
+          Math.ceil(info.size / 1024),
+          STUDIO_FILE_VIEW_MAX_BYTES / 1024 / 1024,
+        ),
       }
     const bytes = await readFile(path)
-    if (!looksLikeText(bytes)) return { ok: false, code: 'unavailable', message: 'The file is not text.' }
+    if (!looksLikeText(bytes))
+      return { ok: false, code: 'unavailable', message: copy.server.fileViews.fileViews.theFileIsNotText }
     return {
       ok: true,
       bytes,
@@ -218,7 +223,7 @@ export function createFileViews(deps: FileViewsDeps) {
     for (const file of files) {
       const at = placed(chat, file.path)
       if (!at) {
-        failed.push({ path: file.path, reason: 'A relative path needs the chat’s folder, and this chat has none.' })
+        failed.push({ path: file.path, reason: copy.server.fileViews.fileViews.aRelativePathNeedsThe })
         continue
       }
       let real: string
@@ -227,7 +232,7 @@ export function createFileViews(deps: FileViewsDeps) {
       } catch (error) {
         failed.push({
           path: file.path,
-          reason: errorCode(error) === 'ENOENT' ? `There is no file at ${at}.` : String(error),
+          reason: errorCode(error) === 'ENOENT' ? copy.server.fileViews.fileViews.thereIsNoFileAt(at) : String(error),
         })
         continue
       }
@@ -258,7 +263,7 @@ export function createFileViews(deps: FileViewsDeps) {
     const refused: FileViewRefusal = {
       ok: false,
       code: 'not_found',
-      message: 'This chat did not show that file. Ask its agent to show it again.',
+      message: copy.server.fileViews.fileViews.thisChatDidNotShow,
     }
     if (!(await shown(chat, path))) return refused
     // Followed again: a link put at the path since is not the file that was shown.
@@ -287,7 +292,7 @@ export function createFileViews(deps: FileViewsDeps) {
     if (!own.ok) return own
     const bytes = Buffer.from(text, 'utf8')
     if (bytes.length > STUDIO_FILE_VIEW_MAX_BYTES)
-      return { ok: false, code: 'too_large', message: 'A view saves files up to 2 MB.' }
+      return { ok: false, code: 'too_large', message: copy.server.fileViews.fileViews.aViewSavesFilesUp }
     // In the file's turn with every other Studio writer of it (file-write-queue.ts).
     return withFileWriteTurn(
       own.path,
@@ -301,7 +306,11 @@ export function createFileViews(deps: FileViewsDeps) {
         try {
           await writeFileAtomically(own.path, text)
         } catch (error) {
-          return { ok: false, code: 'unavailable', message: `The file could not be saved: ${String(error)}` }
+          return {
+            ok: false,
+            code: 'unavailable',
+            message: copy.server.fileViews.fileViews.theFileCouldNotBe(String(error)),
+          }
         }
         const info = await stat(own.path)
         return { ok: true, written: { ok: true, hash: sha256(bytes), size: bytes.length, mtimeMs: info.mtimeMs } }

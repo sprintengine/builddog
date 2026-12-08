@@ -29,6 +29,7 @@ import type {
   ConversationEnvironments,
   EnvironmentLaunchRequest,
 } from '../../main/automation/conversation-tools'
+import { copy } from '../../shared/copy'
 
 // A chat another environment holds, acted on from this desktop's own callers
 // (the gateway's conversation tools, modules): the same protocol method a
@@ -61,11 +62,16 @@ export async function environmentCommand(
 ): Promise<ConversationGatewayCommandResult> {
   const method = COMMAND_METHOD_OF.get(command.kind)
   if (!method)
-    return { ok: false, code: 'invalid_frame', message: `A chat on another machine cannot ${command.kind} from here.` }
+    return {
+      ok: false,
+      code: 'invalid_frame',
+      message: copy.server.core.environmentChatCalls.aChatOnAnotherMachine(command.kind),
+    }
   // A machine too old to hold the limit is said so as it is, as an update
   // to make, never as a chat running looser than the caller.
   const reached = await clients?.clientFor(route, limit ? STUDIO_CALLER_LIMIT_CAPABILITY : null)
-  if (!reached) return { ok: false, code: 'unavailable', message: 'That machine cannot be reached from this computer.' }
+  if (!reached)
+    return { ok: false, code: 'unavailable', message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
   if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
   const { kind: _kind, ...members } = command
   try {
@@ -95,7 +101,7 @@ export async function environmentPage(
   { ok: true; events: ConversationEvent[]; hasMore: boolean; before: number | null } | { ok: false; message: string }
 > {
   const reached = await clients?.clientFor(route)
-  if (!reached) return { ok: false, message: 'That machine cannot be reached from this computer.' }
+  if (!reached) return { ok: false, message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
   if (!reached.ok) return { ok: false, message: reached.message }
   const read = await reached.client.conversations
     .loadEarlier(
@@ -116,11 +122,9 @@ export async function environmentPage(
   }
 }
 
-const UNREACHABLE = 'That machine cannot be reached from this computer.'
-const PAIRED_DESKTOP =
-  "That chat is on a paired desktop, which an agent here cannot reach: open it on that desktop, or from this computer's window."
-const DEVICE_RELAY =
-  'That chat is on another machine this computer connects to, and a paired device cannot reach it through this computer. Ask that machine, or use one of this computer’s own projects.'
+const UNREACHABLE = copy.server.core.environmentChatCalls.thatMachineCannotBeReached
+const PAIRED_DESKTOP = copy.server.core.environmentChatCalls.thatChatIsOnA
+const DEVICE_RELAY = copy.server.core.environmentChatCalls.thatChatIsOnAnother
 
 /**
  * The other environments this computer reaches, as the agents' conversation
@@ -160,7 +164,7 @@ export function chatEnvironments(deps: {
         return {
           ok: false,
           code: 'unknown_environment',
-          message: `This computer knows no machine whose environment id is "${environmentId}".`,
+          message: copy.server.core.environmentChatCalls.thisComputerKnowsNoMachine(environmentId),
         }
       route =
         routes.find((each) => {

@@ -1,5 +1,6 @@
 import { isRecord } from '../records'
 import type { DesignSystemManifest } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../copy'
 export type { DesignSystemManifest, DesignSystemProvenance } from '../../../packages/studio-protocol/src/public'
 
 export const DESIGN_SYSTEM_MANIFEST_FILENAME = 'design-system.json'
@@ -20,7 +21,7 @@ function isStringArray(value: unknown): value is string[] {
 
 function requireStringMap(value: unknown, field: string): Record<string, string> {
   if (!isRecord(value) || Object.values(value).some((entry) => typeof entry !== 'string')) {
-    throw new Error(`design-system.json: "${field}" must be an object of string values`)
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonMustBe(field))
   }
   return value as Record<string, string>
 }
@@ -36,37 +37,37 @@ export function parseDesignSystemManifest(json: string): DesignSystemManifest {
   try {
     parsed = JSON.parse(json)
   } catch (error) {
-    throw new Error(`design-system.json is not valid JSON: ${(error as Error).message}`)
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonIsNot((error as Error).message))
   }
   if (!isRecord(parsed)) {
-    throw new Error('design-system.json: top level must be an object')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonTopLevel)
   }
 
   const { schemaVersion, name, version, summary, modes } = parsed
   if (!Number.isInteger(schemaVersion) || (schemaVersion as number) < 1) {
-    throw new Error('design-system.json: "schemaVersion" must be a positive integer')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonSchemaVersionMust)
   }
   if (typeof name !== 'string' || !NAME_PATTERN.test(name)) {
-    throw new Error('design-system.json: "name" must be a non-empty kebab-case string')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonNameMust)
   }
   if (typeof version !== 'string' || !SEMVER_PATTERN.test(version)) {
-    throw new Error('design-system.json: "version" must be a semver string')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonVersionMust)
   }
   if (typeof summary !== 'string' || summary.trim() === '') {
-    throw new Error('design-system.json: "summary" must be a non-empty string')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonSummaryMust)
   }
   if (!isStringArray(modes) || !modes.includes('light') || !modes.includes('dark')) {
-    throw new Error('design-system.json: "modes" must be a string array including "light" and "dark"')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonModesMust)
   }
   requireStringMap(parsed.namingGrammar, 'namingGrammar')
 
   const contents = parsed.contents
   if (!isRecord(contents)) {
-    throw new Error('design-system.json: "contents" must be an object')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonContentsMust)
   }
   for (const key of ['foundations', 'components', 'patterns', 'glyphs', 'assets']) {
     if (!isStringArray(contents[key])) {
-      throw new Error(`design-system.json: "contents.${key}" must be an array of strings`)
+      throw new Error(copy.shared.designSystem.manifest.designSystemJsonContentsKeyMust(key))
     }
   }
 
@@ -76,7 +77,7 @@ export function parseDesignSystemManifest(json: string): DesignSystemManifest {
     parsed.derived = {}
   }
   if (!isRecord(parsed.provenance)) {
-    throw new Error('design-system.json: "provenance" must be an object')
+    throw new Error(copy.shared.designSystem.manifest.designSystemJsonProvenanceMust)
   }
 
   return parsed as DesignSystemManifest

@@ -8,6 +8,7 @@ import type {
   ConversationJsonValue,
 } from '../shared/conversation-runtime'
 import { normalizeApiKeySource } from '../shared/conversation/apiKeySource'
+import { copy as appCopy } from '../shared/copy'
 
 /** The most a tool's detail keeps (its streamed output too). */
 const MAX_DETAIL_BYTES = 5 * 1024 * 1024
@@ -58,13 +59,15 @@ export class ToolDetailStore {
   /** A tool's detail, with the output that streamed in joined to it. */
   async read(_workspaceRoot: string, path: string): Promise<ConversationToolDetailResult> {
     const database = this.database
-    if (!database) return { ok: false, code: 'not_found', message: 'Tool detail is unavailable.' }
+    if (!database)
+      return { ok: false, code: 'not_found', message: appCopy.main.conversationToolDetails.toolDetailIsUnavailable }
     try {
       const key = detailKey(path)
       const row = await database.get<{ body: string }>('SELECT body FROM tool_details WHERE detail_key = ?', [
         key.detail,
       ])
-      if (!row) return { ok: false, code: 'not_found', message: 'Tool detail is unavailable.' }
+      if (!row)
+        return { ok: false, code: 'not_found', message: appCopy.main.conversationToolDetails.toolDetailIsUnavailable }
       const detail = JSON.parse(row.body) as ConversationToolDetail
       if (detail.output === '') {
         const streamed = await this.output(key.detail)
@@ -72,7 +75,7 @@ export class ToolDetailStore {
       }
       return { ok: true, detail }
     } catch {
-      return { ok: false, code: 'unavailable', message: 'Tool detail is unavailable.' }
+      return { ok: false, code: 'unavailable', message: appCopy.main.conversationToolDetails.toolDetailIsUnavailable }
     }
   }
 

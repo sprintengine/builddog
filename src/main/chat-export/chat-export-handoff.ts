@@ -15,10 +15,12 @@ import { writeChatExportMarkdown } from './chat-export-markdown'
 // than the reader's budget comes back as its newest part.
 
 /** What the file says about itself under the title. */
+// not-copy: the handoff file is the input of the new session's agent, and no person reads it.
 const HANDOFF_INTRO =
   'This is the text of an earlier session of this conversation, handed off to a new session to save cost: ' +
   'the messages only, without the tool calls or what they returned.'
 
+// not-copy: the handoff file is the input of the new session's agent, and no person reads it.
 const TRUNCATED_NOTE =
   'The conversation was too long to keep whole, so this file holds its most recent part. ' +
   'The earliest messages are not in it.'

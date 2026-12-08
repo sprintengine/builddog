@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { copy } from '../../shared/copy'
 
 export type StoredAtoms = Record<string, { version: number; value: unknown }>
 
@@ -83,7 +84,7 @@ function serialized<T>(file: string, run: () => Promise<T>): Promise<T> {
 function workspaceIdOf(value: unknown): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'string' || value.length === 0 || value.length > 400)
-    throw new PanelAtomsRefusal('"workspaceId" is the workspace the panel was opened in.')
+    throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.workspaceIdIsTheWorkspaceThe)
   return value
 }
 
@@ -123,20 +124,20 @@ export async function writePanelAtoms(
   const workspaceId = workspaceIdOf(params.workspaceId)
   const entries = params.entries
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > PANEL_ATOMS_MAX_KEYS)
-    throw new PanelAtomsRefusal(`"entries" lists 1-${PANEL_ATOMS_MAX_KEYS} atoms that changed.`)
+    throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.entriesLists1AtomsThat(PANEL_ATOMS_MAX_KEYS))
   const byScope = new Map<'plugin' | 'workspace', StoredAtoms>()
   for (const raw of entries) {
     const entry = (raw ?? {}) as Record<string, unknown>
     const { scope, key, version } = entry
     if (scope !== 'plugin' && scope !== 'workspace')
-      throw new PanelAtomsRefusal('An atom’s scope is plugin or workspace.')
+      throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.anAtomsScopeIsPlugin)
     if (scope === 'workspace' && workspaceId === undefined)
-      throw new PanelAtomsRefusal('A workspace atom is stored for the workspace its panel was opened in.')
+      throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.aWorkspaceAtomIsStored)
     if (typeof key !== 'string' || !ATOM_KEY.test(key))
-      throw new PanelAtomsRefusal('An atom key is 1-128 letters, digits or . _ : -')
+      throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.anAtomKeyIs1)
     if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
-      throw new PanelAtomsRefusal('An atom’s version is a whole number from 1.')
-    if (!('value' in entry)) throw new PanelAtomsRefusal('An atom carries its value.')
+      throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.anAtomsVersionIsA)
+    if (!('value' in entry)) throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.anAtomCarriesItsValue)
     let changes = byScope.get(scope)
     if (!changes) byScope.set(scope, (changes = {}))
     changes[key] = { version, value: entry.value }
@@ -151,11 +152,11 @@ export async function writePanelAtoms(
         const current = await readScope(file)
         const next = { ...current.raw, ...changes }
         if (Object.keys(next).length > PANEL_ATOMS_MAX_KEYS)
-          throw new PanelAtomsRefusal(`A panel keeps at most ${PANEL_ATOMS_MAX_KEYS} persisted atoms in a scope.`)
+          throw new PanelAtomsRefusal(copy.main.moduleHost.extensionPanelAtoms.aPanelKeepsAtMost(PANEL_ATOMS_MAX_KEYS))
         const text = JSON.stringify(next)
         if (Buffer.byteLength(text, 'utf8') > PANEL_ATOMS_MAX_BYTES)
           throw new PanelAtomsRefusal(
-            `A panel’s persisted atoms are at most ${PANEL_ATOMS_MAX_BYTES / 1024} KiB in a scope.`,
+            copy.main.moduleHost.extensionPanelAtoms.aPanelsPersistedAtomsAre(PANEL_ATOMS_MAX_BYTES / 1024),
           )
         // The read took its time: the extension may have gone meanwhile.
         where.stillAdmitted?.()

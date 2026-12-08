@@ -123,11 +123,14 @@ const BUNDLED_AGENT_MODEL_CATALOGS: Record<AgentCli, PluginModelSelection> = {
 }
 
 export function labelForCliRuntime(cli: AgentCli): string {
+  // not-copy: a product name, which stays as the product spells it.
   if (cli === 'codex') return 'Codex'
+  // not-copy: a product name, which stays as the product spells it.
   if (cli === 'claude-code') return 'Claude Code'
   if (cli === 'opencode') return 'OpenCode'
   // Title-casing would render this id as "Kimi Claude"; keep the registry
   // displayName so the loading/error fallback catalog reads the same.
+  // not-copy: a product name, which stays as the product spells it.
   if (cli === 'kimi-claude') return 'Kimi K3'
   return (
     cli

@@ -206,14 +206,14 @@ export function CliInstallControl({
       available.find((method) => method.id === fallbackId) ??
       null
     if (!chosen) {
-      setInstallError(`No automatic installer is available for ${displayName} on this platform.`)
+      setInstallError(copy.settings.cliInstallControl.noAutomaticInstallerFor(displayName))
       return
     }
     if (!chosen.available) {
       setInstallError(
         chosen.unavailableReason
-          ? `${chosen.label} is unavailable — ${chosen.unavailableReason}`
-          : `${chosen.label} is unavailable on this machine.`,
+          ? copy.settings.cliInstallControl.isUnavailableBecause(chosen.label, chosen.unavailableReason)
+          : copy.settings.cliInstallControl.isUnavailableOnThisMachine(chosen.label),
       )
       return
     }
@@ -248,7 +248,7 @@ export function CliInstallControl({
         setExpanded(false)
         onInstalled?.(result)
       } else {
-        setInstallError(result.error ?? 'Install did not complete. See the log above.')
+        setInstallError(result.error ?? copy.settings.cliInstallControl.installDidNotCompleteSee)
       }
     } catch (error) {
       if (mountedRef.current) {
@@ -294,20 +294,23 @@ export function CliInstallControl({
   const versionSuffix = detect?.version ? ` · ${detect.version}` : ''
   // The surrounding row names the CLI when showName is false, so the status
   // text stays terse ("Detected · 1.2.3") instead of repeating the name.
+  const words = copy.settings.cliInstallControl
   const statusText = detecting
     ? showName
-      ? `Checking for ${binary}…`
-      : 'Detecting…'
+      ? words.checkingFor(binary)
+      : words.detecting
     : installed
       ? showName
-        ? `${displayName} detected${versionSuffix}`
-        : `Detected${versionSuffix}`
+        ? words.nameDetected(displayName, versionSuffix)
+        : words.detectedVersion(versionSuffix)
       : showName
-        ? `${displayName} not found`
-        : 'Not found'
+        ? words.notFound(displayName)
+        : words.notFoundAlone
   const methodItems: SelectItem[] = (methods ?? []).map((method) => ({
     value: method.id,
-    label: method.available ? method.label : `${method.label} — ${method.unavailableReason ?? 'unavailable'}`,
+    label: method.available
+      ? method.label
+      : `${method.label} — ${method.unavailableReason ?? copy.settings.cliInstallControl.unavailable}`,
     disabled: !method.available,
   }))
   const selectedMethod = (methods ?? []).find((method) => method.id === selectedMethodId) ?? null
@@ -378,9 +381,12 @@ export function CliInstallControl({
             </div>
           ) : methods.length === 0 ? (
             <p className="text-body leading-5 text-[color:var(--text-muted)]">
-              {copy.settings.cliInstallControl.noInstallerForThisPlatform}{' '}
-              <span className="font-mono text-[color:var(--text-default)]">{binary}</span>
-              {copy.settings.cliInstallControl.yourselfThenSetItsPath} {hostDriven ? 'in Settings → Agents.' : 'above.'}
+              {copy.settings.cliInstallControl.noInstallerForThisPlatform(
+                <span key="binary" className="font-mono text-[color:var(--text-default)]">
+                  {binary}
+                </span>,
+                hostDriven,
+              )}
             </p>
           ) : (
             <>
@@ -404,7 +410,9 @@ export function CliInstallControl({
                       disabled={installing || !selectedMethod?.available}
                       className="h-control-md"
                     >
-                      {installing ? 'Installing…' : 'Run install'}
+                      {installing
+                        ? copy.settings.cliInstallControl.installing
+                        : copy.settings.cliInstallControl.runInstall}
                     </PrimaryButton>
                     {!installing && (
                       <GhostButton
@@ -432,7 +440,7 @@ export function CliInstallControl({
 
               {(installing || log) && (
                 <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] bg-[color:var(--bg-app)] px-2.5 py-1.5 font-mono text-meta leading-[1.5] text-[color:var(--text-muted)]">
-                  {plainLog || 'Starting…'}
+                  {plainLog || copy.settings.cliInstallControl.starting}
                 </pre>
               )}
 

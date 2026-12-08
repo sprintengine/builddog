@@ -55,6 +55,7 @@ import {
   WORKTREE_EXCLUDE_FILE,
   WORKTREE_EXCLUDE_START,
 } from './worktree-exclude'
+import { copy } from '../../shared/copy'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
@@ -192,38 +193,39 @@ const KIND_ORDER: readonly IntegrationLedgerEntry['kind'][] = [
 ]
 
 function describe(entry: IntegrationLedgerEntry): string {
-  const cli = entry.cli ? ` (${entry.cli})` : ''
   switch (entry.kind) {
     case 'agent-state-hooks':
-      return `Agent-state hooks${cli}`
+      return copy.main.integrations.removeIntegrations.agentStateHooks(entry.cli)
     case 'status-line':
-      return `Status line${cli}`
+      return copy.main.integrations.removeIntegrations.statusLine(entry.cli)
     case 'hook-script':
-      return 'Copied hook script'
+      return copy.main.integrations.removeIntegrations.copiedHookScript
     case 'mcp-gateway':
-      return `BuildDog MCP server entry${cli}`
+      return copy.main.integrations.removeIntegrations.mcpServerEntry(entry.cli)
     case 'mcp-approval':
-      return 'BuildDog MCP server approval'
+      return copy.main.integrations.removeIntegrations.mcpServerApproval
     case 'studio-plugin-copy':
-      return 'BuildDog plugin copy'
+      return copy.main.integrations.removeIntegrations.pluginCopy
     case 'claude-plugin-setting':
-      return `BuildDog plugin setting (${entry.marker.split('.')[0]})`
+      return copy.main.integrations.removeIntegrations.pluginSetting(entry.marker.split('.')[0] ?? '')
     case 'claude-known-marketplace':
-      return 'BuildDog marketplace in Claude Code’s plugin list'
+      return copy.main.integrations.removeIntegrations.marketplaceInPluginList
     case 'skill-copy':
-      return `BuildDog skill ${basename(entry.path)}`
+      return copy.main.integrations.removeIntegrations.skill(basename(entry.path))
     case 'git-exclude':
-      return entry.marker === 'owned' ? 'Worktree git excludes' : 'Git exclude lines'
+      return entry.marker === 'owned'
+        ? copy.main.integrations.removeIntegrations.worktreeGitExcludes
+        : copy.main.integrations.removeIntegrations.gitExcludeLines
     case 'worktree-lock':
-      return 'Worktree lock'
+      return copy.main.integrations.removeIntegrations.worktreeLock
     case 'tailnet-share':
-      return `Tailnet share of localhost:${String(entry.detail?.localPort ?? '?')}`
+      return copy.main.integrations.removeIntegrations.tailnetShareOf(String(entry.detail?.localPort ?? '?'))
     case 'protocol-handler':
-      return `${entry.marker}:// link handler`
+      return copy.main.integrations.removeIntegrations.linkHandler(entry.marker)
     case 'launcher':
-      return 'BuildDog launcher'
+      return copy.main.integrations.removeIntegrations.launcher
     case 'wsl-data':
-      return 'BuildDog’s files in the distribution'
+      return copy.main.integrations.removeIntegrations.filesInTheDistribution
   }
 }
 
@@ -264,10 +266,10 @@ type Result = { status: 'removed' } | { status: 'skipped'; reason: string } | { 
 
 const removed: Result = { status: 'removed' }
 const skip = (reason: string): Result => ({ status: 'skipped', reason })
-const ALREADY_GONE = 'Already gone.'
-const NOT_OURS_BY_PATH = 'That path is not one BuildDog writes, so it was left alone.'
-const TRACKED = 'The repository has it committed, so it was left for the project to remove.'
-const COMMITTED = 'The repository has this entry committed, so it was left for the project to change.'
+const ALREADY_GONE = copy.main.integrations.removeIntegrations.alreadyGone
+const NOT_OURS_BY_PATH = copy.main.integrations.removeIntegrations.notOursByPath
+const TRACKED = copy.main.integrations.removeIntegrations.repositoryHasItCommitted
+const COMMITTED = copy.main.integrations.removeIntegrations.repositoryHasThisEntryCommitted
 
 // What a file's committed version holds when the project committed an entry of
 // this kind: the launcher command, a reporter's name, the server id.
@@ -343,9 +345,9 @@ async function editJson(
     try {
       parsed = raw.trim() === '' ? {} : JSON.parse(raw)
     } catch {
-      return skip('The file is not valid JSON, so it was left as it is.')
+      return skip(copy.main.integrations.removeIntegrations.fileIsNotValidJson)
     }
-    if (!isRecord(parsed)) return skip('The file is not a JSON object, so it was left as it is.')
+    if (!isRecord(parsed)) return skip(copy.main.integrations.removeIntegrations.fileIsNotAJsonObject)
     if (!change(parsed)) return skip(ALREADY_GONE)
     if (Object.keys(parsed).length === 0 && (await deleteIfEmpty())) {
       await rm(path, { force: true })
@@ -443,7 +445,7 @@ const LAUNCHER_TEMP_FILE = new RegExp(
  * A ledger entry naming any other directory is refused outright.
  */
 async function removeOwnedLauncherDir(dir: string): Promise<Result> {
-  if (!isLauncherDirPath(dir)) return skip('That is not a BuildDog launcher folder, so it was left alone.')
+  if (!isLauncherDirPath(dir)) return skip(copy.main.integrations.removeIntegrations.notALauncherFolder)
   const names = await readdir(dir).catch(() => null)
   if (names === null) return skip(ALREADY_GONE)
   for (const name of names) {
@@ -455,7 +457,7 @@ async function removeOwnedLauncherDir(dir: string): Promise<Result> {
   // goes with it, once it leads nowhere.
   await rmdir(dirname(dir)).catch(() => undefined)
   removeDanglingLegacyHomeLink(dirname(dirname(dir)))
-  return existsSync(dir) ? skip('Files that are not BuildDog’s are in the folder, so it was kept.') : removed
+  return existsSync(dir) ? skip(copy.main.integrations.removeIntegrations.otherFilesAreInTheFolder) : removed
 }
 
 async function removeGitExclude(entry: IntegrationLedgerEntry, runGit: RunGit): Promise<Result> {
@@ -502,22 +504,28 @@ async function turnOffWorktreeConfigIfUnused(worktree: string, runGit: RunGit): 
 
 async function removeWorktreeLock(entry: IntegrationLedgerEntry, runGit: RunGit): Promise<Result> {
   const repo = entry.repo
-  if (!repo || !existsSync(repo)) return skip('The repository is gone.')
+  if (!repo || !existsSync(repo)) return skip(copy.main.integrations.removeIntegrations.theRepositoryIsGone)
   const listing = await runGitWorktreeListPorcelain(runGit, repo)
-  if (!listing.ok) return { status: 'failed', reason: listing.message ?? 'git could not list the worktrees.' }
+  if (!listing.ok)
+    return { status: 'failed', reason: listing.message ?? copy.main.integrations.removeIntegrations.gitCouldNotListThe }
   const records = listing.stdout.split('\0\0')
   const target = entry.path.split('\\').join('/')
   const record = records.find((chunk) =>
     chunk.split('\0').some((line) => line === `worktree ${target}` || line === `worktree ${entry.path}`),
   )
-  if (!record) return skip('The worktree is gone.')
+  if (!record) return skip(copy.main.integrations.removeIntegrations.theWorktreeIsGone)
   const lockLine = record.split('\0').find((line) => line.startsWith('locked'))
-  if (!lockLine) return skip('Already unlocked.')
+  if (!lockLine) return skip(copy.main.integrations.removeIntegrations.alreadyUnlocked)
   const reason = lockLine === 'locked' ? '' : lockLine.slice('locked '.length)
   // Only a lock this profile placed; a person's own, or another profile's, stays.
-  if (agentWorktreeLockOwner(reason) !== 'this-profile') return skip('The lock is not this profile’s.')
+  if (agentWorktreeLockOwner(reason) !== 'this-profile')
+    return skip(copy.main.integrations.removeIntegrations.theLockIsNotThisProfiles)
   const unlocked = await runGit(repo, ['worktree', 'unlock', entry.path])
-  if (!unlocked.ok) return { status: 'failed', reason: unlocked.message ?? 'git could not unlock the worktree.' }
+  if (!unlocked.ok)
+    return {
+      status: 'failed',
+      reason: unlocked.message ?? copy.main.integrations.removeIntegrations.gitCouldNotUnlockThe,
+    }
   return removed
 }
 
@@ -525,16 +533,18 @@ async function removeTailnetShare(entry: IntegrationLedgerEntry, deps: Integrati
   const servePort = Number(entry.detail?.servePort)
   const localPort = Number(entry.detail?.localPort)
   if (!deps.readServedPorts || !deps.unsharePort) {
-    return { status: 'failed', reason: 'Tailscale could not be asked from here.' }
+    return { status: 'failed', reason: copy.main.integrations.removeIntegrations.tailscaleCouldNotBeAsked }
   }
   const served = await deps.readServedPorts()
   // "Could not ask" is not "nothing is served": the share stays listed, so the
   // next run can take it down.
-  if (served === null) return { status: 'failed', reason: 'Tailscale did not answer, so the share was left as it is.' }
+  if (served === null)
+    return { status: 'failed', reason: copy.main.integrations.removeIntegrations.tailscaleDidNotAnswerSo }
   // Only the mapping this app published, still pointing where it pointed: a
   // port someone has since re-pointed is theirs now.
   if (!served.has(servePort)) return skip(ALREADY_GONE)
-  if (served.get(servePort) !== localPort) return skip('The port now serves something else, so it was left alone.')
+  if (served.get(servePort) !== localPort)
+    return skip(copy.main.integrations.removeIntegrations.thePortNowServesSomethingElse)
   const result = await deps.unsharePort(servePort)
   return result.ok ? removed : { status: 'failed', reason: result.message }
 }
@@ -564,14 +574,15 @@ async function removeLaunchSkillCopy(entry: IntegrationLedgerEntry): Promise<Res
   const { path } = entry
   if (!existsSync(path)) return skip(ALREADY_GONE)
   const manifest = await readManagedSkillManifest(path)
-  if (!manifest || manifest.id !== basename(path)) return skip('It is no longer BuildDog’s copy.')
+  if (!manifest || manifest.id !== basename(path))
+    return skip(copy.main.integrations.removeIntegrations.noLongerBuildDogsCopy)
   // A Studio sharing the home with this one (a release and a dev build) may
   // have replaced it with a copy of its own since: that one is left alone.
   const owner = entry.detail?.owner
   if (typeof owner === 'string' && manifest.owner !== owner)
-    return skip('It is another BuildDog’s copy now, so it was left alone.')
+    return skip(copy.main.integrations.removeIntegrations.anotherBuildDogsCopyNow)
   const current = await hashSkillDirectory(path, new Set([MANAGED_SKILL_MANIFEST_FILE]))
-  if (current !== manifest.installedSkillHash) return skip('It was changed since BuildDog copied it, so it was kept.')
+  if (current !== manifest.installedSkillHash) return skip(copy.main.integrations.removeIntegrations.changedSinceCopied)
   await rm(path, { recursive: true, force: true })
   return removed
 }
@@ -585,7 +596,7 @@ async function removeUrlHandlerEntry(entry: IntegrationLedgerEntry): Promise<Res
   if (!isAbsolute(entry.path)) return skip(NOT_OURS_BY_PATH)
   const text = await readFile(entry.path, 'utf8').catch(() => null)
   if (text === null) return skip(ALREADY_GONE)
-  if (!isOwnUrlHandlerEntry(text)) return skip('It is no longer BuildDog’s link handler, so it was left alone.')
+  if (!isOwnUrlHandlerEntry(text)) return skip(copy.main.integrations.removeIntegrations.noLongerTheLinkHandler)
   await rm(entry.path, { force: true })
   return removed
 }
@@ -608,7 +619,7 @@ async function removeEntry(
       const outcome = await removeAgentStateRegistrationAt(entry.path, kind, { deleteIfEmpty: await deleteIfEmpty() })
       if (outcome === 'removed') return removed
       return skip(
-        outcome === 'absent' ? ALREADY_GONE : 'The file could not be read or is not ours, so it was left as it is.',
+        outcome === 'absent' ? ALREADY_GONE : copy.main.integrations.removeIntegrations.couldNotBeReadOrNotOurs,
       )
     }
     case 'hook-script': {
@@ -665,7 +676,7 @@ async function removeEntry(
       const key = rest.join('.')
       // A key the project committed is the project's now, whoever first wrote it.
       if (await committedVersionMentions(entry.path, key, runGit)) {
-        return skip('The repository has this setting committed, so it was left for the project to change.')
+        return skip(copy.main.integrations.removeIntegrations.repositoryHasThisSettingCommitted)
       }
       const changed = await removeSettingsKey(entry.path, record, key)
       if (!changed) return skip(ALREADY_GONE)
@@ -690,7 +701,9 @@ async function removeEntry(
     case 'skill-copy': {
       if (entry.marker === LAUNCH_SKILL_COPY_MARKER) return removeLaunchSkillCopy(entry)
       if ((await readSkillProvenance(entry.path))?.sourceId !== STUDIO_PLUGIN_SOURCE_ID) {
-        return skip(existsSync(entry.path) ? 'It is no longer BuildDog’s copy.' : ALREADY_GONE)
+        return skip(
+          existsSync(entry.path) ? copy.main.integrations.removeIntegrations.noLongerBuildDogsCopy : ALREADY_GONE,
+        )
       }
       if (await isTrackedByGit(entry.path, runGit)) return skip(TRACKED)
       await rm(entry.path, { recursive: true, force: true })
@@ -704,7 +717,7 @@ async function removeEntry(
       return removeTailnetShare(entry, deps)
     case 'protocol-handler': {
       if (entry.path.endsWith('.desktop')) return removeUrlHandlerEntry(entry)
-      if (!deps.removeProtocolClient) return skip('Only the app itself can unregister the link handler.')
+      if (!deps.removeProtocolClient) return skip(copy.main.integrations.removeIntegrations.onlyTheAppCanUnregister)
       return deps.removeProtocolClient(entry.marker) ? removed : skip(ALREADY_GONE)
     }
     case 'launcher':
@@ -742,9 +755,9 @@ export async function removeIntegrations(
   async function removeOne(entry: IntegrationLedgerEntry): Promise<void> {
     let result: Result
     if (entry.kind === 'launcher' && failedAbove) {
-      result = skip('Kept, because an entry above that runs it could not be removed.')
+      result = skip(copy.main.integrations.removeIntegrations.keptBecauseAnEntryAbove)
     } else if (entry.kind === 'launcher' && (options.keepLauncher || keptRunners.has(entry.hostId))) {
-      result = skip('Kept, because an entry left in place still runs it.')
+      result = skip(copy.main.integrations.removeIntegrations.keptBecauseAnEntryLeftInPlace)
     } else {
       try {
         result = await removeEntry(entry, deps, options)

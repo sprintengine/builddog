@@ -5,15 +5,17 @@
 // than EPERM or "Operation not permitted" — which reads as the CLI's fault.
 // When that is the likely cause, the failure says what to change and where.
 
+import { copy } from '../copy'
+
 /** Said after the CLI's own failure, so the error's words stay first. */
-export const MACOS_PRIVACY_FOLDER_HINT =
-  'macOS may be blocking access to this folder. Allow it in System Settings › Privacy & Security › Files and Folders.'
+export const MACOS_PRIVACY_FOLDER_HINT = copy.shared.conversation.macosPrivacyFolders.macOSMayBeBlockingAccess
 
 /** System Settings, open on Privacy & Security › Files and Folders. The one non-web link the app opens. */
 export const MACOS_FILES_AND_FOLDERS_SETTINGS_URL =
   'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'
 
 // Relative to the home folder. iCloud Drive is `Library/Mobile Documents`.
+// not-copy: these are folder names on disk that a path is compared against.
 const PROTECTED_FOLDERS = ['Desktop', 'Documents', 'Downloads', 'Library/Mobile Documents']
 
 const normalize = (path: string) => path.replace(/\/+$/u, '').toLowerCase()

@@ -73,6 +73,7 @@ const RESTING_INK: Record<ChipTone, string> = {
   warn:
     'text-[color:var(--tone-warn)] hover:text-[color:var(--tone-warn)] ' +
     'disabled:hover:text-[color:var(--tone-warn)]',
+  // not-copy: Tailwind class names, which the stylesheet reads and no person does.
   error:
     'text-[color:var(--tone-error)] hover:text-[color:var(--tone-error)] ' +
     'disabled:hover:text-[color:var(--tone-error)]',
@@ -171,6 +172,7 @@ const THROWN: Record<ChipTone, string> = {
   warn:
     'bg-[color:var(--tone-warn-soft)] text-[color:var(--tone-warn-on-tint)] ' +
     'hover:bg-[color:var(--tone-warn-soft)] disabled:hover:bg-[color:var(--tone-warn-soft)]',
+  // not-copy: Tailwind class names, which the stylesheet reads and no person does.
   error:
     'bg-[color:var(--tone-error-soft)] text-[color:var(--tone-error-on-tint)] ' +
     'hover:bg-[color:var(--tone-error-soft)] disabled:hover:bg-[color:var(--tone-error-soft)]',
@@ -224,6 +226,7 @@ export const ChipButton = React.forwardRef<HTMLButtonElement, ChipButtonProps>(f
               // 12% is the same weight the tone-soft tokens carry, so an epic
               // pill and a warn chip sit at the same depth on the surface.
               color: tint,
+              // not-copy: a CSS colour value, which the browser reads and no person does.
               backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)`,
               ...style,
             }

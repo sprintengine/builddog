@@ -23,22 +23,22 @@ const FRAME = 'rounded-md border border-[color:var(--border-default)] bg-[color:
 
 function titleFor(request: SshPromptRequest): string {
   // Words a remote could have written itself never get a title of Studio's own.
-  if (request.unverified) return `ssh or ${request.label} asks`
+  if (request.unverified) return appCopy.environments.sshPromptDialog.sshOrAsksTitle(request.label)
   switch (request.kind) {
     case 'host-key':
-      return `New machine: ${request.label}`
+      return appCopy.environments.sshPromptDialog.newMachine(request.label)
     case 'passphrase':
-      return 'The passphrase for your SSH key'
+      return appCopy.environments.sshPromptDialog.thePassphraseForYourSSHKey
     case 'password':
-      return `Your password on ${request.label}`
+      return appCopy.environments.sshPromptDialog.yourPasswordOn(request.label)
     case 'confirm':
-      return 'Use your SSH key?'
+      return appCopy.environments.sshPromptDialog.useYourSSHKey
     case 'touch':
-      return 'Touch your security key'
+      return appCopy.environments.sshPromptDialog.touchYourSecurityKey
     case 'remote':
-      return `${request.label} asks`
+      return appCopy.environments.sshPromptDialog.asksTitle(request.label)
     case 'sign-in':
-      return `Sign in on ${request.label}`
+      return appCopy.environments.sshPromptDialog.signInOn(request.label)
   }
 }
 
@@ -77,18 +77,11 @@ export function SshPromptDialogBody({
         <ModalBody className="flex flex-col gap-3">
           {request.kind === 'host-key' && hostKey ? (
             <>
-              <p className={TEXT}>
-                {appCopy.environments.sshPromptDialog.studioHasnTConnectedTo}
-                {request.label}
-                {appCopy.environments.sshPromptDialog.beforeCheckThisFingerprintWith}
-              </p>
+              <p className={TEXT}>{appCopy.environments.sshPromptDialog.studioHasnTConnectedTo(request.label)}</p>
               <dl className="flex flex-col gap-1">
                 <dt className={MUTED}>{appCopy.environments.sshPromptDialog.host}</dt>
                 <dd className={`${TEXT} font-mono`}>{hostKey.host}</dd>
-                <dt className={MUTED}>
-                  {hostKey.keyType}
-                  {appCopy.environments.sshPromptDialog.keyFingerprint}
-                </dt>
+                <dt className={MUTED}>{appCopy.environments.sshPromptDialog.keyFingerprint(hostKey.keyType)}</dt>
                 <dd className={`${TEXT} break-all font-mono`} data-testid="ssh-fingerprint">
                   {hostKey.fingerprint}
                 </dd>
@@ -97,38 +90,29 @@ export function SshPromptDialogBody({
           ) : null}
           {request.unverified ? (
             <>
-              <p className={MUTED}>
-                {appCopy.environments.sshPromptDialog.sshOr}
-                {request.label} asks:
-              </p>
+              <p className={MUTED}>{appCopy.environments.sshPromptDialog.sshOr(request.label)}</p>
               <div className={FRAME}>
                 <p className={`${TEXT} whitespace-pre-wrap break-words`} data-testid="ssh-unverified-text">
                   {request.text}
                 </p>
               </div>
-              <p className={MUTED}>
-                {appCopy.environments.sshPromptDialog.thisComputerSOpenSSHIs} {request.label}
-                {appCopy.environments.sshPromptDialog.answerOnlyIfYouExpected}
-              </p>
+              <p className={MUTED}>{appCopy.environments.sshPromptDialog.thisComputerSOpenSSHIs(request.label)}</p>
             </>
           ) : request.kind === 'passphrase' || request.kind === 'password' || request.kind === 'confirm' ? (
             <p className={TEXT}>{request.text}</p>
           ) : null}
           {request.kind === 'touch' ? (
-            <p className={TEXT}>
-              {appCopy.environments.sshPromptDialog.touchYourSecurityKeyTo}
-              {request.label}.
-            </p>
+            <p className={TEXT}>{appCopy.environments.sshPromptDialog.touchYourSecurityKeyTo(request.label)}</p>
           ) : null}
           {request.kind === 'sign-in' && request.signIn ? (
             <>
               <p className={TEXT}>{request.text}</p>
               <p className={MUTED}>
                 {request.signIn.code
-                  ? 'Open the link in your browser here, sign in, and enter this code there:'
+                  ? appCopy.environments.sshPromptDialog.openTheLinkInYour
                   : request.signIn.paste
-                    ? 'Open the link in your browser here, sign in, and paste the code the page shows below.'
-                    : 'Open the link in your browser here and sign in. This closes by itself when the machine is signed in.'}
+                    ? appCopy.environments.sshPromptDialog.openTheLinkAndPasteTheCode
+                    : appCopy.environments.sshPromptDialog.openTheLinkAndSignIn}
               </p>
               <div className={FRAME}>
                 <p className={`${TEXT} break-all font-mono`} data-testid="ssh-sign-in-url">
@@ -147,7 +131,7 @@ export function SshPromptDialogBody({
           ) : null}
           {request.kind === 'remote' ? (
             <>
-              <p className={MUTED}>{request.label} asks:</p>
+              <p className={MUTED}>{appCopy.environments.sshPromptDialog.asks(request.label)}</p>
               <div className={FRAME}>
                 <p className={`${TEXT} whitespace-pre-wrap break-words`} data-testid="ssh-remote-text">
                   {request.text}
@@ -191,7 +175,11 @@ export function SshPromptDialogBody({
               // A login waiting for a pasted code is not sent an empty one.
               disabled={request.kind === 'sign-in' && !value.trim()}
             >
-              {request.kind === 'host-key' ? 'Trust and connect' : request.kind === 'confirm' ? 'Allow' : 'Continue'}
+              {request.kind === 'host-key'
+                ? appCopy.environments.sshPromptDialog.trustAndConnect
+                : request.kind === 'confirm'
+                  ? appCopy.environments.sshPromptDialog.allow
+                  : appCopy.environments.sshPromptDialog.continue}
             </ModalButton>
           )}
         </ModalFooter>

@@ -1,4 +1,5 @@
 import { dirname } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // The ways a data folder's database stops a start, each in words that say
 // what to do. None is ever read as "no records": a database that cannot be
@@ -15,10 +16,7 @@ export class StudioDatabaseError extends Error {
 /** The file is damaged, or is not a SQLite database. */
 export class StudioDatabaseDamagedError extends StudioDatabaseError {
   constructor(path: string, cause: unknown) {
-    super(
-      `BuildDog's database at ${path} is damaged or is not a SQLite database, so BuildDog cannot start. To recover, quit BuildDog and move that file, with any -wal and -shm files beside it, out of the folder. BuildDog makes a new, empty database at the next start.`,
-      { cause },
-    )
+    super(copy.server.db.errors.buildDogsDatabaseAtIsDamaged(path), { cause })
     this.name = 'StudioDatabaseDamagedError'
   }
 }
@@ -27,7 +25,7 @@ export class StudioDatabaseDamagedError extends StudioDatabaseError {
 export class StudioDatabaseFolderError extends StudioDatabaseError {
   constructor(path: string, detail: string, cause?: unknown) {
     super(
-      `BuildDog cannot keep its database in ${dirname(path)}: ${detail}. That usually means the folder is on a network drive or a share. Start BuildDog with a data folder on a local disk: for the desktop app, set SPRINTENGINE_USER_DATA_DIR before it starts; for a BuildDog server, pass --data-dir.`,
+      copy.server.db.errors.buildDogCannotKeepItsDatabase(dirname(path), detail),
       cause === undefined ? undefined : { cause },
     )
     this.name = 'StudioDatabaseFolderError'
@@ -37,9 +35,7 @@ export class StudioDatabaseFolderError extends StudioDatabaseError {
 /** A newer Studio changed this database's layout; this one does not know it. */
 export class StudioDatabaseTooNewError extends StudioDatabaseError {
   constructor(path: string, detail: string) {
-    super(
-      `BuildDog's database at ${path} was changed by a newer BuildDog (${detail}). Update this BuildDog, or move the database aside to go back to the records as they were before it.`,
-    )
+    super(copy.server.db.errors.buildDogsDatabaseAtWasChanged(path, detail))
     this.name = 'StudioDatabaseTooNewError'
   }
 }

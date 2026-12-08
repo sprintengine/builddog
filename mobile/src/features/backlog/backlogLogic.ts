@@ -119,12 +119,12 @@ function normalizeBacklogItem(
 }
 
 export const backlogStatusLabel: Record<StudioBacklogItemStatus, string> = {
-  idea: "Idea",
-  ready: "Ready",
-  in_progress: "In progress",
-  needs_input: "Needs input",
-  completed: "Completed",
-  archived: "Archived",
+  idea: copy.phone.backlog.backlogLogic.idea,
+  ready: copy.phone.backlog.backlogLogic.ready,
+  in_progress: copy.phone.backlog.backlogLogic.inProgress,
+  needs_input: copy.phone.backlog.backlogLogic.needsInput,
+  completed: copy.phone.backlog.backlogLogic.completed,
+  archived: copy.phone.backlog.backlogLogic.archived,
 };
 
 export function backlogStatusTone(
@@ -196,28 +196,28 @@ export type BacklogGroup = "none" | "by_epic";
 export type BacklogRisk = "low" | "normal" | "high";
 
 export const backlogViewLabel: Record<BacklogView, string> = {
-  active: "Active",
-  all: "All items",
-  epics: "Epics",
-  quick_wins: "Quick wins",
-  strategic_bets: "Strategic bets",
-  defer: "Defer candidates",
-  unestimated: "Unestimated",
-  completed: "Completed",
-  archived: "Archived",
+  active: copy.phone.backlog.backlogLogic.active,
+  all: copy.phone.backlog.backlogLogic.allItems,
+  epics: copy.phone.backlog.backlogLogic.epics,
+  quick_wins: copy.phone.backlog.backlogLogic.quickWins,
+  strategic_bets: copy.phone.backlog.backlogLogic.strategicBets,
+  defer: copy.phone.backlog.backlogLogic.deferCandidates,
+  unestimated: copy.phone.backlog.backlogLogic.unestimated,
+  completed: copy.phone.backlog.backlogLogic.completed,
+  archived: copy.phone.backlog.backlogLogic.archived,
 };
 export const backlogSortLabel: Record<BacklogSort, string> = {
-  best: "Best",
-  recent: "Recently updated",
-  created: "Recently created",
-  status: "Status",
-  priority: "Priority",
-  largest: "Largest first",
-  smallest: "Smallest first",
+  best: copy.phone.backlog.backlogLogic.best,
+  recent: copy.phone.backlog.backlogLogic.recentlyUpdated,
+  created: copy.phone.backlog.backlogLogic.recentlyCreated,
+  status: copy.phone.backlog.backlogLogic.status,
+  priority: copy.phone.backlog.backlogLogic.priority,
+  largest: copy.phone.backlog.backlogLogic.largestFirst,
+  smallest: copy.phone.backlog.backlogLogic.smallestFirst,
 };
 export const backlogGroupLabel: Record<BacklogGroup, string> = {
-  none: "None",
-  by_epic: "By epic",
+  none: copy.phone.backlog.backlogLogic.none,
+  by_epic: copy.phone.backlog.backlogLogic.byEpic,
 };
 
 export const backlogViewOptions: readonly BacklogView[] = [

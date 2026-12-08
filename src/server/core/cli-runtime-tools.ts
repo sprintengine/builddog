@@ -1,5 +1,6 @@
 import type { McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
 import type { StudioCliRuntimes } from './studio-cli-runtimes'
+import { copy } from '../../shared/copy'
 
 // The agents' `cli.runtime.list`: the agent CLIs this Studio runs, from its
 // own core (`studio-cli-runtimes.ts`), as `cliRuntimes.list` answers on the
@@ -82,7 +83,7 @@ function optionalString(value: unknown): string | undefined {
 function firstInvalidOptionalString(args: Record<string, unknown>, keys: string[]): McpToolResult | null {
   for (const key of keys) {
     if (args[key] !== undefined && typeof args[key] !== 'string') {
-      return failure('invalid_arguments', `"${key}" must be a string when provided.`)
+      return failure('invalid_arguments', copy.server.core.cliRuntimeTools.mustBeAStringWhen(key))
     }
   }
   return null

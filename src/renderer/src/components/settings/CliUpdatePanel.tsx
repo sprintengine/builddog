@@ -155,8 +155,21 @@ function failureSentence(displayName: string, run: CliUpdateRun | undefined, pla
   if (result?.failure && kind !== 'unknown' && kind !== 'cli_outdated')
     return presentAgentFailure({ failure: result.failure }, { agentName: displayName }).sentence
   if (result?.outcome === 'unchanged') return result.error ?? words.didNotFinish
-  if (plainLog.trim() && result?.error?.startsWith('Update command exited')) return words.commandStopped
+  if (plainLog.trim() && exitedWithCode(result)) return words.commandStopped
   return result?.error ?? words.didNotFinish
+}
+
+/**
+ * Whether the update command ran and exited with a code other than 0. A
+ * Studio built before `exitCode` sends only the sentence, so for it the lead
+ * of that sentence, up to the code, is taken from the catalogue entry that
+ * words it.
+ */
+function exitedWithCode(result: CliInstallResult | null | undefined): boolean {
+  if (!result) return false
+  if (result.exitCode !== undefined) return true
+  const [lead = ''] = copy.main.cliRuntimeInstall.updateCommandExitedWithCode('\u0000', '').split('\u0000')
+  return Boolean(lead && result.error?.startsWith(lead))
 }
 
 function RunYourself({ command, label }: { command: string; label: string }) {

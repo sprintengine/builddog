@@ -30,6 +30,7 @@ import {
   type HostedSourcesFeed,
 } from '../../shared/hosted-sources-feed'
 import { readStudioEnv } from '../../shared/studio-env'
+import { copy } from '../../shared/copy'
 
 const SOURCES_FEED_CACHE_FILENAME = 'sources-feed-cache.json'
 const SOURCES_FEED_SEED_FILENAME = 'sources.json'
@@ -144,7 +145,12 @@ export class HostedSourcesFeedClient {
       return this.serveLocal(feedUrl, cache, seed, undefined)
     }
     if (!force && this.lastFailureAtMs !== null && nowMs - this.lastFailureAtMs < this.retryMs) {
-      return this.serveLocal(feedUrl, cache, seed, 'Waiting before trying GitHub again.')
+      return this.serveLocal(
+        feedUrl,
+        cache,
+        seed,
+        copy.main.hostedFeed.sourcesFeedClient.waitingBeforeTryingGitHubAgain,
+      )
     }
 
     let response: Response
@@ -152,7 +158,13 @@ export class HostedSourcesFeedClient {
       response = await this.fetchWithTimeout(parsedUrl.url, cache, force)
     } catch (error) {
       this.lastFailureAtMs = nowMs
-      return this.serveLocal(feedUrl, cache, seed, `Couldn't reach GitHub. ${formatError(error)}`, 'offline')
+      return this.serveLocal(
+        feedUrl,
+        cache,
+        seed,
+        copy.main.hostedFeed.sourcesFeedClient.couldntReachGitHub(formatError(error)),
+        'offline',
+      )
     }
 
     if (response.status === 304) {
@@ -163,7 +175,7 @@ export class HostedSourcesFeedClient {
           state: 'fetch-error',
           feedUrl,
           statusCode: 304,
-          message: 'GitHub answered 304 Not Modified, but there is no cached copy.',
+          message: copy.main.hostedFeed.sourcesFeedClient.gitHubAnswered304NotModified,
         }
       }
       const touched: CacheFile = { ...cache, fetchedAt: this.now().toISOString() }
@@ -188,7 +200,7 @@ export class HostedSourcesFeedClient {
         feedUrl,
         cache,
         seed,
-        `GitHub answered HTTP ${response.status}.`,
+        copy.main.hostedFeed.sourcesFeedClient.gitHubAnsweredHTTP(response.status),
         'fetch-error',
         response.status,
       )
@@ -203,7 +215,7 @@ export class HostedSourcesFeedClient {
         feedUrl,
         cache,
         seed,
-        `The sources feed could not be read. ${formatError(error)}`,
+        copy.main.hostedFeed.sourcesFeedClient.theFeedCouldNotBeRead(formatError(error)),
         'offline',
       )
     }
@@ -275,7 +287,7 @@ export class HostedSourcesFeedClient {
       state: failureState,
       feedUrl,
       ...(statusCode ? { statusCode } : {}),
-      message: message ?? 'No sources feed is available.',
+      message: message ?? copy.main.hostedFeed.sourcesFeedClient.noSourcesFeedIsAvailable,
     }
   }
 
@@ -329,14 +341,16 @@ export class HostedSourcesFeedClient {
 function parseHttpsUrl(value: string): { ok: true; url: URL } | { ok: false; message: string } {
   try {
     const url = new URL(value)
-    if (url.protocol !== 'https:') return { ok: false, message: 'The sources feed URL must use HTTPS.' }
+    if (url.protocol !== 'https:')
+      return { ok: false, message: copy.main.hostedFeed.sourcesFeedClient.theSourcesFeedURLMust }
     return { ok: true, url }
   } catch {
-    return { ok: false, message: 'The sources feed URL is invalid.' }
+    return { ok: false, message: copy.main.hostedFeed.sourcesFeedClient.theSourcesFeedURLIs }
   }
 }
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
+  // not-copy: The Electron main process always has fetch, so this guard fires only in a runtime that the app does not ship.
   if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available in this runtime.')
   return globalThis.fetch(url, init)
 }

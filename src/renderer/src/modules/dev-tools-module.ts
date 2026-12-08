@@ -1,6 +1,7 @@
 import React from 'react'
 
 import type { RendererModule } from './renderer-host'
+import { copy } from '../../../shared/copy'
 
 // Lazy so the editor panel's own code only loads when the panel renders —
 // never, when the module is disabled. Monaco is not behind this boundary: it is
@@ -22,12 +23,11 @@ const EditorPanel = React.lazy(() => import('../components/panels/EditorPanel'))
 export const devToolsRendererModule: RendererModule = {
   manifest: {
     id: 'dev-tools',
-    displayName: 'Dev Tools',
+    displayName: copy.modules.devToolsModule.devTools,
     version: 1,
     publisher: 'sprintengine',
     category: 'dev-tools',
-    summary:
-      'File explorer and code editor. Disabling hides these panels; the filesystem backend stays available to agents and the search palette.',
+    summary: copy.modules.devToolsModule.fileExplorerAndCodeEditor,
     defaultEnabled: true,
   },
   registerRenderer(host) {

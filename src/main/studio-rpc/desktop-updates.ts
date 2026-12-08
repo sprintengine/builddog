@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import type { StudioUpdates, StudioUpdateSide, StudioUpdateStart } from '../../server/update/studio-updates'
 import { writeFileAtomicSync } from '../../server/platform/atomic-file'
+import { copy } from '../../shared/copy'
 
 // A desktop's Studio updates itself: its app updater checks, downloads, then
 // runs the app's ordered shutdown (which drains the turns that are running)
@@ -22,12 +23,10 @@ export type DesktopUpdater = {
 }
 
 /** What a build that does not update itself says: one run from a source checkout. */
-export const DEV_BUILD_UPDATE_WORDS =
-  'This BuildDog is a development build, which does not update itself. Update its checkout and build it again.'
+export const DEV_BUILD_UPDATE_WORDS = copy.main.studioRpc.desktopUpdates.thisBuildDogIsADevelopment
 
 /** What an installation that needs an administrator says: the elevation is asked for at that PC. */
-export const ADMIN_UPDATE_WORDS =
-  'This BuildDog needs an administrator to install updates, which Windows asks for at that PC. Update it there, from Settings.'
+export const ADMIN_UPDATE_WORDS = copy.main.studioRpc.desktopUpdates.thisBuildDogNeedsAnAdministrator
 
 /**
  * How long a client's `update.start` waits for the check before saying so: the
@@ -118,13 +117,16 @@ export function desktopUpdateFailureOf(state: AppUpdateState, at: number): Deskt
   if (state.status === 'error')
     return {
       ...(state.updateVersion ? { version: state.updateVersion } : {}),
-      message: cut(state.errorMessage ?? 'The update did not finish.'),
+      message: cut(state.errorMessage ?? copy.main.studioRpc.desktopUpdates.theUpdateDidNotFinish),
       at,
     }
   if (state.installOutcome?.kind === 'failed')
     return {
       version: state.installOutcome.version,
-      message: cut(state.installOutcome.message ?? `The update to ${state.installOutcome.version} did not install.`),
+      message: cut(
+        state.installOutcome.message ??
+          copy.main.studioRpc.desktopUpdates.theUpdateToDidNot(state.installOutcome.version),
+      ),
       at,
     }
   return null
@@ -215,18 +217,18 @@ export function desktopStudioUpdates(
       if (!before.downloaded && before.status !== 'downloading') {
         const checked = await within(updater.checkForUpdates(true), options.checkWaitMs ?? UPDATE_CHECK_WAIT_MS)
         if (checked === 'late')
-          return { ok: false, message: 'BuildDog could not check for an update in time. Try again in a moment.' }
+          return { ok: false, message: copy.main.studioRpc.desktopUpdates.buildDogCouldNotCheckFor }
         if (!checked.ok) return { ok: false, message: checked.message }
         const after = updater.getState()
         if (!after.downloaded && after.status !== 'available' && after.status !== 'downloading')
-          return { ok: false, message: `This BuildDog is up to date: it runs ${after.version}.` }
+          return { ok: false, message: copy.main.studioRpc.desktopUpdates.thisBuildDogIsUpTo(after.version) }
       }
       const target = updater.getState().updateVersion
       // A desktop installs what its channel offers; another version is not a choice it has.
       if (input.targetVersion !== undefined && input.targetVersion !== target)
         return {
           ok: false,
-          message: `This BuildDog's update channel offers ${target ?? 'no update'}, not ${input.targetVersion}.`,
+          message: copy.main.studioRpc.desktopUpdates.thisBuildDogsUpdateChannelOffers(target, input.targetVersion),
         }
       const accepted = accept(input.commandId, target)
       begin()

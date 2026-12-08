@@ -125,6 +125,7 @@ import type {
   StudioEnvironmentAccess,
   StudioWorkBudget,
 } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The Studio RPC as one piece: the owner socket, a connection per client, and
 // the router behind them. Main constructs it with the conversations it serves
@@ -513,7 +514,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
   return {
     ...listener,
     async stop(retryAfterMs = 1_000) {
-      for (const connection of [...attached]) connection.bye('shutting_down', 'BuildDog is closing.', retryAfterMs)
+      for (const connection of [...attached])
+        connection.bye('shutting_down', copy.server.rpc.studioRpcServer.buildDogIsClosing, retryAfterMs)
       attached.clear()
       await listener.stop(retryAfterMs)
       router.close()

@@ -1,4 +1,5 @@
 import { cliForConversationProvider } from './conversation-harness'
+import { copy } from './copy'
 
 // The usage dashboard's contract: what a window asks its Studio for (`usage.report`)
 // and the answer, already priced. Main reads every agent's session logs on
@@ -38,6 +39,7 @@ export function usageAgentOf(providerId: string): UsageAgentId {
   return cliForConversationProvider(providerId) ?? (providerId || 'other')
 }
 
+// not-copy: the table holds the agents' product names, which are names rather than words; its one word reads from the catalogue
 const AGENT_LABELS: Readonly<Record<string, string>> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
@@ -45,7 +47,7 @@ const AGENT_LABELS: Readonly<Record<string, string>> = {
   cursor: 'Cursor',
   grok: 'Grok',
   gemini: 'Gemini',
-  other: 'Other',
+  other: copy.shared.usageReport.other,
 }
 
 export function usageAgentLabel(agent: UsageAgentId): string {

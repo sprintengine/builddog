@@ -961,7 +961,8 @@ function WorkspaceSidebar({
   // The name a row's toasts call it by.
   const rowName = useCallback(
     (id: WorkspaceId) =>
-      openAgentSourcesRef.current.workspaces.find((candidate) => candidate.id === id)?.name ?? 'This chat',
+      openAgentSourcesRef.current.workspaces.find((candidate) => candidate.id === id)?.name ??
+      appCopy.workspace.workspaceSidebar.thisChat,
     [],
   )
   const quietSettledWorkspace = useCallback(
@@ -1502,8 +1503,18 @@ function WorkspaceSidebar({
         action,
       )
         .then((result) => {
-          const titles = { run: 'Started', pause: 'Paused', resume: 'Resumed', delete: 'Scheduled agent closed' }
-          const failed = { run: 'Did not run', pause: 'Not paused', resume: 'Not resumed', delete: 'Not closed' }
+          const titles = {
+            run: appCopy.workspace.workspaceSidebar.started,
+            pause: appCopy.workspace.workspaceSidebar.paused,
+            resume: appCopy.workspace.workspaceSidebar.resumed,
+            delete: appCopy.workspace.workspaceSidebar.scheduledAgentClosed,
+          }
+          const failed = {
+            run: appCopy.workspace.workspaceSidebar.didNotRun,
+            pause: appCopy.workspace.workspaceSidebar.notPaused,
+            resume: appCopy.workspace.workspaceSidebar.notResumed,
+            delete: appCopy.workspace.workspaceSidebar.notClosed,
+          }
           showToast(
             result.ok
               ? {
@@ -2131,7 +2142,7 @@ function WorkspaceSidebar({
       const group = groupByKey.get(groupKey)
       const folderPath = group?.fullPath ?? workspace.folderPath ?? null
       return {
-        name: group?.displayName ?? 'No folder',
+        name: group?.displayName ?? appCopy.workspace.workspaceSidebar.noFolder,
         folderPath,
         color: projectColorOf(groupKey),
         // No folder is not a project: the dashed grey outline, so
@@ -2666,7 +2677,7 @@ function WorkspaceSidebar({
 
       const syntheticTemplate: LayoutTemplate = {
         id: `extracted-tab-${Date.now()}`,
-        name: payload.name || 'Workspace',
+        name: payload.name || appCopy.workspace.workspaceSidebar.workspace,
         description: '',
         previewSlots: [],
         layout: buildSingleTabLayoutModel(spec),
@@ -3145,8 +3156,7 @@ function WorkspaceSidebar({
               <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
                 <span aria-hidden="true">{snoozeWakeLabel(asleepUntil, now)}</span>
                 <span className="sr-only">
-                  {appCopy.workspace.workspaceSidebar.wakesIn}
-                  {snoozeWakeLabel(asleepUntil, now)}
+                  {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
                 </span>
               </span>
             </RowTooltip>
@@ -3165,8 +3175,7 @@ function WorkspaceSidebar({
               <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
                 <span aria-hidden="true">{idleText}</span>
                 <span className="sr-only">
-                  {appCopy.workspace.workspaceSidebar.idle2}
-                  {formatRelativeMsAgo(idleSince, now)}
+                  {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(idleSince, now))}
                 </span>
               </span>
             </RowTooltip>
@@ -3271,9 +3280,7 @@ function WorkspaceSidebar({
               />
             ) : null}
             <span className="sr-only">
-              {appCopy.workspace.workspaceSidebar.on}
-              {conversation.machineName}
-              {conversation.layerId === null ? appCopy.workspace.workspaceSidebar.notOpenHere : null}
+              {appCopy.workspace.workspaceSidebar.onMachine(conversation.machineName, conversation.layerId === null)}
             </span>
             {asleepUntil !== null ? (
               <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
@@ -4096,7 +4103,9 @@ function WorkspaceSidebar({
               >
                 <NewChatIcon className="icon-sm pointer-events-none shrink-0" />
                 <span className="min-w-0 flex-1 truncate">
-                  {tabDropTarget?.kind === 'new' ? 'Drop to extract' : 'New chat'}
+                  {tabDropTarget?.kind === 'new'
+                    ? appCopy.workspace.workspaceSidebar.dropToExtract
+                    : appCopy.workspace.workspaceSidebar.newChat}
                 </span>
               </RowButton>
             </Tooltip>
@@ -4615,7 +4624,7 @@ function WorkspaceSidebar({
                   />
                   <ModalFooter>
                     <ModalButton onClick={() => setPendingTypeAction(null)} disabled={typeActionBusy}>
-                      {copy.cancelLabel ?? 'Cancel'}
+                      {copy.cancelLabel ?? appCopy.workspace.workspaceSidebar.cancel}
                     </ModalButton>
                     <ModalButton
                       variant="danger"
@@ -4662,10 +4671,7 @@ function WorkspaceSidebar({
                   <ModalHeader
                     titleId="ws-forget-title"
                     title={appCopy.workspace.workspaceSidebar.forgetFolder(folderDisplayName(confirmForget))}
-                    subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(
-                      count,
-                      count === 1 ? '' : 's',
-                    )}
+                    subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
                     onClose={() => setConfirmForget(null)}
                   />
                   <ModalFooter>
@@ -4925,7 +4931,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   const runGlyphRecencyAgo =
     runGlyph && typeof recency?.lastInputAt === 'number' ? formatRelativeMsAgo(recency.lastInputAt, now) : null
   const runGlyphLabel = runGlyph
-    ? `${runGlyph.label}${runGlyphRecencyAgo ? ` · last typed ${runGlyphRecencyAgo}` : ''}`
+    ? appCopy.workspace.workspaceSidebar.lastTyped(runGlyph.label, runGlyphRecencyAgo)
     : null
   const idleRecencyText = typeof recency?.idleSince === 'number' ? formatRelativeMs(recency.idleSince, now) : ''
   // The countdown a sleeping row wears in the shelf, and the mark a woken one
@@ -5283,8 +5289,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
               <span aria-hidden="true">{snoozeWakeLabel(asleepUntil, now)}</span>
               <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.wakesIn}
-                {snoozeWakeLabel(asleepUntil, now)}
+                {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
               </span>
             </span>
           </RowTooltip>
@@ -5319,8 +5324,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             >
               <span aria-hidden="true">{idleRecencyText}</span>
               <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.idle2}
-                {formatRelativeMsAgo(recency!.idleSince!, now)}
+                {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(recency!.idleSince!, now))}
               </span>
             </span>
           </RowTooltip>
@@ -5807,7 +5811,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             emphasis === 'quiet' ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
           }`}
         >
-          +{rowLines.overflow} more {rowLines.overflow === 1 ? 'terminal' : 'terminals'}
+          {appCopy.workspace.workspaceSidebar.moreTerminals(rowLines.overflow)}
         </div>
       ) : null}
       {/* The number key that opens this row, while its modifier is held.
@@ -5876,26 +5880,28 @@ export default React.memo(WorkspaceSidebar)
 function remoteChangeRefusedTitle(change: MeshConversationChange, title: string): string {
   switch (change.kind) {
     case 'snooze':
-      return change.until === null ? `${title} was not woken` : `${title} was not snoozed`
+      return change.until === null
+        ? appCopy.workspace.workspaceSidebar.wasNotWoken(title)
+        : appCopy.workspace.workspaceSidebar.wasNotSnoozed(title)
     case 'highlight':
       return change.starred === undefined
-        ? `${title}'s highlight was not changed`
+        ? appCopy.workspace.workspaceSidebar.highlightWasNotChanged(title)
         : change.starred
-          ? `${title} was not starred`
-          : `${title} was not unstarred`
+          ? appCopy.workspace.workspaceSidebar.wasNotStarred(title)
+          : appCopy.workspace.workspaceSidebar.wasNotUnstarred(title)
     case 'auto-settle':
-      return `Auto-settle was not changed for ${title}`
+      return appCopy.workspace.workspaceSidebar.autoSettleWasNotChangedFor(title)
     case 'mark-unread':
-      return 'Not marked unread'
+      return appCopy.workspace.workspaceSidebar.notMarkedUnread
     case 'rename':
-      return `${title} was not renamed`
+      return appCopy.workspace.workspaceSidebar.wasNotRenamed(title)
     case 'auto-compact':
-      return `Auto compact was not changed for ${title}`
+      return appCopy.workspace.workspaceSidebar.autoCompactWasNotChangedFor(title)
     case 'unwatch-pull-request':
-      return `${title}'s pull request is still watched`
+      return appCopy.workspace.workspaceSidebar.pullRequestIsStillWatched(title)
     case 'delete':
-      return `${title} was not deleted`
+      return appCopy.workspace.workspaceSidebar.wasNotDeleted(title)
     case 'move':
-      return `${title} was not moved`
+      return appCopy.workspace.workspaceSidebar.wasNotMoved(title)
   }
 }

@@ -10,6 +10,7 @@ import {
   subscribeLiveTerminalSessionSnapshots,
   subscribeTerminalSessions,
 } from './terminalSessionsStore'
+import { copy } from '../../../shared/copy'
 
 export type { TerminalSessionsChange } from './terminalSessionsStore'
 
@@ -368,9 +369,9 @@ export function pickAgentTabRecency(
 }
 
 export function tabRecencyLabel(source: TabRecencySource): string {
-  if (source === 'idle') return 'Idle'
-  if (source === 'input') return 'Last typed'
-  if (source === 'persisted') return 'Last activity'
+  if (source === 'idle') return copy.hooks.useTerminalSessions.idle
+  if (source === 'input') return copy.hooks.useTerminalSessions.lastTyped
+  if (source === 'persisted') return copy.hooks.useTerminalSessions.lastActivity
   if (source === 'finished') return ''
-  return 'Exited'
+  return copy.hooks.useTerminalSessions.exited
 }

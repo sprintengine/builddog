@@ -6,12 +6,11 @@ import { blockedMessage } from '../worktree-leases'
 import { type PoolContext, type PoolRuntime, holdIdle, messageOf } from './pool-context'
 import { unlockIfOurs } from './pool-slot-steps'
 import { returnSlot } from './pool-return'
+import { copy } from '../../shared/copy'
 
 /** What a person can do with a held slot (worktree-pool-service.ts): commit, stash, discard or keep its work. */
 
 // ── Held-slot actions ────────────────────────────────────────────────────
-
-const ACTING = { commit: 'committing', stash: 'stashing', discard: 'discarding', keep: 'keeping' } as const
 
 export async function heldAction(
   ctx: PoolContext,
@@ -20,15 +19,21 @@ export async function heldAction(
   action: 'commit' | 'stash' | 'discard' | 'keep',
   message: string | undefined,
 ): Promise<WorktreePoolActionResult> {
-  if (slot.state !== 'held') return { ok: false, message: 'That worktree is not held.' }
+  if (slot.state !== 'held') return { ok: false, message: copy.main.worktreePool.poolHeldActions.thatWorktreeIsNotHeld }
   // Held until the action is done; the return after it takes its own.
-  if (pool.busy.has(slot.id)) return { ok: false, message: 'That worktree is busy.' }
-  const pathHold = await holdIdle(ctx, slot.path, `the pool is ${ACTING[action]} the work in this worktree`)
+  if (pool.busy.has(slot.id)) return { ok: false, message: copy.main.worktreePool.poolHeldActions.thatWorktreeIsBusy }
+  const pathHold = await holdIdle(
+    ctx,
+    slot.path,
+    copy.main.worktreePool.poolHeldActions.thePoolIsActingOnTheWork(action),
+  )
   if (!('release' in pathHold)) {
     return {
       ok: false,
       message:
-        'blockedBy' in pathHold ? blockedMessage(pathHold) : 'Something is running or starting in that worktree.',
+        'blockedBy' in pathHold
+          ? blockedMessage(pathHold)
+          : copy.main.worktreePool.poolHeldActions.somethingIsRunningOrStarting,
     }
   }
   // From here every way out gives up the hold and, once it is set, the busy
@@ -44,7 +49,7 @@ export async function heldAction(
       await ctx.persist(pool)
       return true
     })
-    if (!began) return { ok: false, message: 'That worktree is busy.' }
+    if (!began) return { ok: false, message: copy.main.worktreePool.poolHeldActions.thatWorktreeIsBusy }
     const gitDir = await readSlotGitDir(ctx.git, slot.path)
     const operation = gitDir ? await operationInProgress(gitDir) : null
     if (action === 'keep') {
@@ -59,11 +64,11 @@ export async function heldAction(
         await ctx.persist(pool)
       })
       ctx.log(`${slot.path}: kept as an ordinary worktree`)
-      return { ok: true, message: 'Kept as an ordinary worktree. It is no longer part of the pool.' }
+      return { ok: true, message: copy.main.worktreePool.poolHeldActions.keptAsAnOrdinaryWorktree }
     }
     if (action === 'commit' || action === 'stash') {
       if (operation) {
-        outcome = { ok: false, message: `A ${operation} is in progress. Finish it in a terminal, or discard.` }
+        outcome = { ok: false, message: copy.main.worktreePool.poolHeldActions.aIsInProgressFinish(operation) }
         return outcome
       }
       const status = await readSlotStatus(ctx.git, slot.path)
@@ -72,18 +77,30 @@ export async function heldAction(
         if (status.status.branch === null && status.status.oid) {
           const name = `${slot.held?.branch ?? worktreeBranchName(ctx.branchPrefix(), slot.id)}-held-${status.status.oid.slice(0, 7)}`
           const onBranch = await ctx.git(slot.path, ['switch', '--quiet', '-c', name])
-          if (!onBranch.ok) return (outcome = { ok: false, message: onBranch.message ?? 'Could not create a branch.' })
+          if (!onBranch.ok)
+            return (outcome = {
+              ok: false,
+              message: onBranch.message ?? copy.main.worktreePool.poolHeldActions.couldNotCreateABranch,
+            })
           await ctx.recordBranch(pool.record.repoRoot, name)
         }
         const added = await ctx.git(slot.path, ['add', '--all'])
-        if (!added.ok) return (outcome = { ok: false, message: added.message ?? 'git add failed.' })
+        if (!added.ok)
+          return (outcome = {
+            ok: false,
+            message: added.message ?? copy.main.worktreePool.poolHeldActions.gitAddFailed,
+          })
         const committed = await ctx.git(slot.path, [
           'commit',
           '--quiet',
           '-m',
-          message?.trim() || 'Work left in a pooled worktree',
+          message?.trim() || copy.main.worktreePool.poolHeldActions.workLeftInAPooled,
         ])
-        if (!committed.ok) return (outcome = { ok: false, message: committed.message ?? 'git commit failed.' })
+        if (!committed.ok)
+          return (outcome = {
+            ok: false,
+            message: committed.message ?? copy.main.worktreePool.poolHeldActions.gitCommitFailed,
+          })
       } else {
         const stashed = await ctx.git(slot.path, [
           'stash',
@@ -92,7 +109,11 @@ export async function heldAction(
           '-m',
           `worktree pool ${slot.id}: ${slot.held?.branch ?? 'held changes'}`,
         ])
-        if (!stashed.ok) return (outcome = { ok: false, message: stashed.message ?? 'git stash failed.' })
+        if (!stashed.ok)
+          return (outcome = {
+            ok: false,
+            message: stashed.message ?? copy.main.worktreePool.poolHeldActions.gitStashFailed,
+          })
       }
     } else if (action === 'discard') {
       if (operation) {
@@ -100,12 +121,23 @@ export async function heldAction(
           operation === 'bisect' ? ['bisect', 'reset'] : [operation === 'revert' ? 'revert' : operation, '--abort']
         const aborted = await ctx.git(slot.path, abort)
         if (!aborted.ok)
-          return (outcome = { ok: false, message: aborted.message ?? `Could not abort the ${operation}.` })
+          return (outcome = {
+            ok: false,
+            message: aborted.message ?? copy.main.worktreePool.poolHeldActions.couldNotAbortThe(operation),
+          })
       }
       const reset = await ctx.git(slot.path, ['reset', '--hard', '--quiet', 'HEAD', '--'])
-      if (!reset.ok) return (outcome = { ok: false, message: reset.message ?? 'git reset failed.' })
+      if (!reset.ok)
+        return (outcome = {
+          ok: false,
+          message: reset.message ?? copy.main.worktreePool.poolHeldActions.gitResetFailed,
+        })
       const cleaned = await ctx.git(slot.path, ['clean', '-fd', '--quiet'])
-      if (!cleaned.ok) return (outcome = { ok: false, message: cleaned.message ?? 'git clean failed.' })
+      if (!cleaned.ok)
+        return (outcome = {
+          ok: false,
+          message: cleaned.message ?? copy.main.worktreePool.poolHeldActions.gitCleanFailed,
+        })
     }
   } finally {
     try {
@@ -126,9 +158,12 @@ export async function heldAction(
     const returned = await returnSlot(ctx, pool, slot)
     if (returned !== 'returned') {
       const after = ctx.slotById(pool, slot.id)
-      return { ok: true, message: `Done, but the worktree is still held (${after?.held?.reason ?? returned}).` }
+      return {
+        ok: true,
+        message: copy.main.worktreePool.poolHeldActions.doneButTheWorktreeIs(after?.held?.reason ?? returned),
+      }
     }
-    return { ok: true, message: 'Returned to the pool.' }
+    return { ok: true, message: copy.main.worktreePool.poolHeldActions.returnedToThePool }
   }
   return outcome
 }

@@ -239,16 +239,9 @@ export function countWorkingTerminalAgents(
 /** How many names a list in the question spells out before "and N more". */
 const NAMED = 3
 
-function named(kind: [string, string], names: readonly string[]): string {
+function named(kind: (count: number, list: string) => string, names: readonly string[]): string {
   const shown = names.slice(0, NAMED).map((name) => `“${name}”`)
-  const more = names.length - shown.length
-  const list =
-    more > 0
-      ? `${shown.join(', ')} and ${more} more`
-      : shown.length > 1
-        ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
-        : (shown[0] ?? '')
-  return `${names.length === 1 ? kind[0] : kind[1]} ${list}`
+  return kind(names.length, copy.main.quitConfirmation.namedList(shown, names.length - shown.length))
 }
 
 /** The question's words. Something stops: at least one agent, schedule or watch. */
@@ -259,10 +252,9 @@ export function quitConfirmationDetail(stopping: QuitStopping): string {
   if (terminals > 0) lines.push(copy.server.quitConfirmation.agentsStop(terminals, chats > 0))
   if (chats > 0) lines.push(copy.server.quitConfirmation.chatsCarryOn(chats))
   const background = [
-    ...(stopping.schedules.length > 0 ? [named(['the schedule', 'the schedules'], stopping.schedules)] : []),
-    ...(stopping.watches.length > 0 ? [named(['the watch on', 'the watches on'], stopping.watches)] : []),
+    ...(stopping.schedules.length > 0 ? [named(copy.main.quitConfirmation.theSchedule, stopping.schedules)] : []),
+    ...(stopping.watches.length > 0 ? [named(copy.main.quitConfirmation.theWatchOn, stopping.watches)] : []),
   ]
-  if (background.length > 0)
-    lines.push(`Quitting also stops ${background.join(' and ')} until ${STUDIO_PRODUCT_NAME} opens again.`)
+  if (background.length > 0) lines.push(copy.main.quitConfirmation.quittingAlsoStops(background, STUDIO_PRODUCT_NAME))
   return lines.join('\n\n')
 }

@@ -139,7 +139,7 @@ function permissionAccessibleName(
   preset: CliPermissionPreset,
   mode: string | null | undefined,
 ): string {
-  return `Permissions: ${agentPermissionChipLabel(options, preset, mode)}`
+  return appCopy.workspace.agentComposer.spawnFooter.permissions2(agentPermissionChipLabel(options, preset, mode))
 }
 
 /**

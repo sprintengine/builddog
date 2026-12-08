@@ -9,6 +9,8 @@
 //
 // The ids are persisted (the remembered target), so one is never renamed or
 // reused: a build that does not know an id reads it as no remembered target.
+import { copy } from './copy'
+
 export const FOLDER_OPEN_TARGET_IDS = [
   'vscode',
   'vscode-insiders',
@@ -91,14 +93,14 @@ export function sshRemoteFolderUrl(
   remotePath: string,
 ): { ok: true; url: string } | { ok: false; message: string } {
   const scheme = SSH_REMOTE_URL_SCHEMES[target]
-  if (!scheme) return { ok: false, message: 'This editor cannot open a folder on an SSH machine.' }
+  if (!scheme) return { ok: false, message: copy.shared.folderOpenTargets.thisEditorCannotOpenA }
   const host = destination.trim()
   if (!SSH_URL_HOST.test(host))
     return {
       ok: false,
-      message: `"${host}" names a port or something else an editor's link cannot carry. Save the machine as a Host in your SSH config and open it by that name.`,
+      message: copy.shared.folderOpenTargets.namesAPortOrSomething(host),
     }
-  if (!remotePath.startsWith('/')) return { ok: false, message: 'The folder on the SSH machine has no absolute path.' }
+  if (!remotePath.startsWith('/')) return { ok: false, message: copy.shared.folderOpenTargets.theFolderOnTheSSH }
   const encoded = remotePath
     .split('/')
     .map((segment) => encodeURIComponent(segment))

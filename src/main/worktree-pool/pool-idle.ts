@@ -14,6 +14,7 @@ import type { PoolContext, PoolRuntime } from './pool-context'
 import { isOurLock, lockReasonOf, slotWork } from './pool-slot-steps'
 import { evictSlot } from './pool-eviction'
 import { recheckHeld, returnSlot } from './pool-return'
+import { copy } from '../../shared/copy'
 
 /**
  * Giving back a leased slot whose chat still exists (worktree-pool-service.ts).
@@ -209,9 +210,9 @@ export async function judgeIdle(
   const no = (reason: string): IdleVerdict => ({ ok: false, reason })
   const slotSpellings = await pathSpellings(slot.path)
   const inSlot = (spellings: readonly string[]): boolean => insideAny(spellings, slotSpellings)
-  if (facts.sessions.some(inSlot)) return no('a turn or a background agent is running in it')
-  if (facts.live.some(inSlot)) return no('a terminal is open in it')
-  if (!facts.chats) return no('the chats on record could not be read')
+  if (facts.sessions.some(inSlot)) return no(copy.main.worktreePool.poolIdle.aTurnOrABackground)
+  if (facts.live.some(inSlot)) return no(copy.main.worktreePool.poolIdle.aTerminalIsOpenIn)
+  if (!facts.chats) return no(copy.main.worktreePool.poolIdle.theChatsOnRecordCould)
 
   // The chats whose records name a folder in it, and, for a slot an agent
   // leased itself, that agent's chat, which works from its own folder.
@@ -228,22 +229,25 @@ export async function judgeIdle(
   if (agentId !== null && lease.workspaceId === null) {
     const agents = facts.chats.map(({ chat }) => chat.agentIds)
     const gone = agents.every((ids) => ids !== undefined && !ids.includes(agentId!))
-    if (!gone) return no('leased by an agent whose chat was not recorded')
+    if (!gone) return no(copy.main.worktreePool.poolIdle.leasedByAnAgentWhose)
     agentId = null
   }
   for (const { chat, folder } of chats) {
     // Brought back only as a worktree chat is: its folder, on its branch.
     const ownFolder = folder !== null && inSlot(folder) && insideAny(slotSpellings, folder)
-    if (!ownFolder) return no('an agent of a chat in another folder works in it')
-    if (chat.branch === null) return no('a chat is opened on it as a folder, not as its worktree')
-    if (chat.branch !== lease.branch) return no(`its chat records ${chat.branch}, not ${lease.branch}`)
+    if (!ownFolder) return no(copy.main.worktreePool.poolIdle.anAgentOfAChat)
+    if (chat.branch === null) return no(copy.main.worktreePool.poolIdle.aChatIsOpenedOn)
+    if (chat.branch !== lease.branch)
+      return no(copy.main.worktreePool.poolIdle.itsChatRecordsNot(chat.branch, lease.branch))
   }
-  if (chats.some(({ chat }) => chat.open) || agentChat?.chat.open) return no('its chat is open on screen')
+  if (chats.some(({ chat }) => chat.open) || agentChat?.chat.open)
+    return no(copy.main.worktreePool.poolIdle.itsChatIsOpenOn)
   if (agentChat?.folder && facts.sessions.some((session) => insideAny(session, agentChat.folder!))) {
-    return no('its agent’s chat has a turn running')
+    return no(copy.main.worktreePool.poolIdle.itsAgentsChatHasA)
   }
   const now = ctx.now()
-  if (!lease.claimed && now - lease.leasedAt < UNCLAIMED_LEASE_MS) return no('leased moments ago')
+  if (!lease.claimed && now - lease.leasedAt < UNCLAIMED_LEASE_MS)
+    return no(copy.main.worktreePool.poolIdle.leasedMomentsAgo)
   // Nobody on record can come back to it: no chat works in it, and the chat
   // of the agent that leased it is gone (settled and off screen, or deleted).
   const nobody = chats.length === 0 && agentChat === undefined
@@ -258,26 +262,34 @@ export async function judgeIdle(
       ...chats.map(({ chat }) => chat.lastActiveAt ?? 0),
     )
     if (now - touched < idleMs) {
-      return { ok: false, reason: `used ${span(now - touched)} ago`, readyInMs: idleMs - (now - touched) }
+      return {
+        ok: false,
+        reason: copy.main.worktreePool.poolIdle.usedAgo(span(now - touched)),
+        readyInMs: idleMs - (now - touched),
+      }
     }
     const gitUsedAt = await worktreeLastUsedAt(slot.path, ctx.git)
     if (gitUsedAt !== null && now - gitUsedAt < idleMs) {
-      return { ok: false, reason: `git used it ${span(now - gitUsedAt)} ago`, readyInMs: idleMs - (now - gitUsedAt) }
+      return {
+        ok: false,
+        reason: copy.main.worktreePool.poolIdle.gitUsedItAgo(span(now - gitUsedAt)),
+        readyInMs: idleMs - (now - gitUsedAt),
+      }
     }
   }
 
   // Everything a return and an eviction check, asked before either runs.
   const lock = await lockReasonOf(ctx, pool, slot.path)
-  if (lock === undefined) return no('its lock could not be read')
-  if (lock !== null && !isOurLock(lock)) return no(`locked by someone else (${lock || 'no reason given'})`)
+  if (lock === undefined) return no(copy.main.worktreePool.poolIdle.itsLockCouldNotBe)
+  if (lock !== null && !isOurLock(lock)) return no(copy.main.worktreePool.poolIdle.lockedBySomeoneElse(lock))
   const gitDir = await readSlotGitDir(ctx.git, slot.path)
-  if (!gitDir) return no('it is no longer a git worktree')
+  if (!gitDir) return no(copy.main.worktreePool.poolIdle.itIsNoLongerA)
   const operation = await operationInProgress(gitDir)
-  if (operation) return no(`a ${operation} is in progress`)
+  if (operation) return no(copy.main.worktreePool.poolIdle.aIsInProgress(operation))
   const status = await readSlotStatus(ctx.git, slot.path)
-  if (!status.ok) return no(`git status failed: ${status.message}`)
+  if (!status.ok) return no(copy.main.worktreePool.poolIdle.gitStatusFailed(status.message))
   const { changes } = await slotWork(ctx, pool, slot.path, status.status, { keeping: !nobody })
-  if (changes > 0) return no(`${changes} uncommitted change${changes === 1 ? '' : 's'}`)
+  if (changes > 0) return no(copy.main.worktreePool.poolIdle.uncommittedChanges(changes))
   // On another branch than the lease's, it is given back on that one: the
   // branch its agent moved to is where the work is, and where the chat comes
   // back to (`giveBack`). A detached HEAD has no branch to come back to.
@@ -288,21 +300,23 @@ export async function judgeIdle(
     // which first puts any commit only that HEAD has on a branch of its own,
     // and is kept for nobody.
     if (nobody) return { ok: true, keeper: null }
-    return no(`it is on a detached HEAD, not ${lease.branch}`)
+    return no(copy.main.worktreePool.poolIdle.itIsOnADetachedHead(lease.branch))
   }
   const oid = status.status.oid
-  if (!oid || !(await workIsElsewhere(ctx, pool, slot.path, oid))) return no('it has commits not pushed')
+  if (!oid || !(await workIsElsewhere(ctx, pool, slot.path, oid)))
+    return no(copy.main.worktreePool.poolIdle.itHasCommitsNotPushed)
   const hidden = await hiddenEditPaths(slot.path, ctx.git)
   if (!hidden.ok) return no(hidden.message)
-  if (hidden.paths.length > 0) return no(`edits hidden from git status: ${hidden.paths.slice(0, 3).join(', ')}`)
+  if (hidden.paths.length > 0)
+    return no(copy.main.worktreePool.poolIdle.editsHiddenFromGitStatus(hidden.paths.slice(0, 3).join(', ')))
   const ignored = await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git, {
     knownWorkspaceIds: ctx.deps.knownWorkspaceIds ?? null,
   })
-  if (!ignored.ok) return no(`its ignored files could not be checked (${ignored.message})`)
+  if (!ignored.ok) return no(copy.main.worktreePool.poolIdle.itsIgnoredFilesCouldNot(ignored.message))
   // Only a chat's history: the rest of a slot's ignored files are the pool's,
   // which a lease hands on as they are and an eviction lets go
   // (pool-eviction.ts `evictSlot`).
-  if (ignored.paths.some(isChatTranscriptPath)) return no('it holds the history of a chat that is not settled')
+  if (ignored.paths.some(isChatTranscriptPath)) return no(copy.main.worktreePool.poolIdle.itHoldsTheHistoryOf)
   return {
     ok: true,
     keeper: { branch, agentId, workspaceId: lease.workspaceId, since: now },
@@ -337,6 +351,7 @@ export async function giveBack(
   const leaseBranch = slot.lease?.branch ?? keeper.branch
   const outcome = await returnSlot(ctx, pool, slot, false, keeper)
   if (outcome !== 'returned') return outcome
+  // not-copy: This goes only into the worktree pool's log line, which no window shows.
   const moved = leaseBranch !== keeper.branch ? `; it comes back on ${keeper.branch}, not ${leaseBranch}` : ''
   ctx.log(
     `${slot.path}: given back while its ${keeper.agentId ? 'agent' : 'chat'} still exists (${options.why})${moved}`,
@@ -370,16 +385,17 @@ function holderOf(slot: SlotRecord, facts: IdleFacts | null): string | null {
   const lease = slot.lease
   const chats = facts?.chats
   if (slot.state !== 'leased' || !lease || !chats) return null
-  const named = (name: string | null | undefined): string => (name?.trim() ? `“${name.trim()}”` : 'its chat')
+  const named = (name: string | null | undefined): string =>
+    name?.trim() ? `“${name.trim()}”` : copy.main.worktreePool.poolIdle.itsChat
   if (lease.agentId !== null) {
     const chat = chats.find(({ chat }) => chat.workspaceId === lease.workspaceId)?.chat
-    return `agent ${lease.agentId}${chat ? ` in ${named(chat.name)}` : ', whose chat is gone'}`
+    return copy.main.worktreePool.poolIdle.agentInChat(lease.agentId, chat ? named(chat.name) : null)
   }
   const chat = chats.find(
     ({ chat }) => chat.folderPath !== null && comparablePath(chat.folderPath) === comparablePath(slot.path),
   )?.chat
-  if (!chat) return 'no chat on record'
-  return chat.name?.trim() ? `chat ${named(chat.name)}` : null
+  if (!chat) return copy.main.worktreePool.poolIdle.noChatOnRecord
+  return chat.name?.trim() ? copy.main.worktreePool.poolIdle.chatNamed(named(chat.name)) : null
 }
 
 /** Why a slot no lease could take is where it is, for the refusal that lists them. */
@@ -387,12 +403,12 @@ function standing(slot: SlotRecord): string {
   if (slot.state === 'held') {
     const held = slot.held
     if (held?.reason === 'dirty') {
-      return `held with ${held.changedPaths ? `${held.changedPaths} changes` : 'changes'} for you to commit, stash or discard`
+      return copy.main.worktreePool.poolIdle.heldWithChanges(held.changedPaths)
     }
-    return `held for you to look at (${held?.detail ?? held?.reason ?? 'no reason given'})`
+    return copy.main.worktreePool.poolIdle.heldForYouToLookAt(held?.detail ?? held?.reason)
   }
-  if (slot.state === 'idle') return 'a terminal is open in it'
-  return `busy (${slot.state})`
+  if (slot.state === 'idle') return copy.main.worktreePool.poolIdle.aTerminalIsOpenIn
+  return copy.main.worktreePool.poolIdle.busyState(slot.state)
 }
 
 /**
@@ -414,6 +430,7 @@ export async function makeRoom(
   { ok: true; idle?: true } | { ok: false; reasons: string[]; soonest: { slot: string; inMs: number } | null }
 > {
   const reasons = new Map<string, string>()
+  // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
   const why = 'to make room for a new lease'
   // A held slot is looked at again as it is now: what held it may be gone
   // (`recheckHeld`). One that comes back idle is leased as it stands, which
@@ -458,10 +475,7 @@ export async function makeRoom(
     }
     const outcome = await giveBack(ctx, pool, slot, verdict.keeper, { evict: true, why })
     if (outcome === 'returned' && !pool.record.slots.includes(slot)) return { ok: true }
-    reasons.set(
-      slot.id,
-      `${name}: ${outcome === 'returned' ? (slot.kept ?? 'it could not be removed') : outcome === 'held' ? 'it changed, and is held now' : 'busy'}`,
-    )
+    reasons.set(slot.id, `${name}: ${copy.main.worktreePool.poolIdle.afterGivingBack(outcome, slot.kept)}`)
   }
   for (const slot of pool.record.slots) {
     if (!reasons.has(slot.id)) reasons.set(slot.id, `${label(slot, facts)}: ${standing(slot)}`)

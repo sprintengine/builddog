@@ -2,6 +2,7 @@ import { agentWorktreeLockOwner } from './agent-worktree-lock'
 import type { GitWorktreeEntry, GitWorktreeListSnapshot, GitWorktreeOperationResult } from './git'
 import { runGitCommand } from './git-utils'
 import { resolveRepoRoot } from './git-worktree-validation'
+import { copy } from '../shared/copy'
 
 function normalizeWorktreeBranch(refName: string): { branch: string; branchRef: string } {
   const branchPrefix = 'refs/heads/'
@@ -111,7 +112,7 @@ export async function listGitWorktrees(
   if (!result.ok) {
     return {
       ok: false,
-      message: result.message ?? 'Unable to list Git worktrees.',
+      message: result.message ?? copy.main.gitWorktreeList.unableToListGitWorktrees,
       stdout: result.stdout,
       stderr: result.stderr,
     }

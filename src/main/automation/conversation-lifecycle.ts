@@ -18,6 +18,7 @@ import type { HighlightColor } from '../../shared/workspace'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { conversationSessionWorking, conversationTurnInProgress } from '../../shared/conversation/phase'
 import { backgroundTasksWakeAgent } from '../../shared/conversation/backgroundTasks'
+import { copy } from '../../shared/copy'
 
 // A chat's rest and its two person-clocks, decided here for every caller.
 //
@@ -195,7 +196,7 @@ export function createConversationLifecycle(deps: ConversationLifecycleDeps) {
   const unknown = (workspaceId: string): ConversationLifecycleFailure => ({
     ok: false,
     code: 'unknown_workspace',
-    message: `There is no chat "${workspaceId}" on this machine.`,
+    message: copy.main.automation.conversationLifecycle.thereIsNoChatOn(workspaceId),
   })
   const write = (
     workspaceId: string,
@@ -208,7 +209,7 @@ export function createConversationLifecycle(deps: ConversationLifecycleDeps) {
   const stale = (): ConversationLifecycleFailure => ({
     ok: false,
     code: 'stale',
-    message: 'This chat changed since that was decided. Look at it again.',
+    message: copy.main.automation.conversationLifecycle.thisChatChangedSinceThat,
   })
   const decidedOnStale = (record: WorkspaceRegistryRecord, decided: LifecycleDecision | undefined): boolean =>
     decided?.seen !== undefined && chatRestSeenIsStale(record, decided.seen, now())
@@ -256,7 +257,7 @@ export function createConversationLifecycle(deps: ConversationLifecycleDeps) {
       return {
         ok: false,
         code: 'working',
-        message: 'An agent in this chat is still working, or waiting on an answer. Settle it once it has finished.',
+        message: copy.main.automation.conversationLifecycle.anAgentInThisChat,
       }
     const at = now()
     // The record is the Settle's undo: a snooze still ahead is kept under the
@@ -311,7 +312,7 @@ export function createConversationLifecycle(deps: ConversationLifecycleDeps) {
       isStarred(record.highlight) ||
       isSnoozeUnexpired(record, at)
     )
-      return { ok: false, code: 'not_applicable', message: 'This chat is not one the rest sweep settles now.' }
+      return { ok: false, code: 'not_applicable', message: copy.main.automation.conversationLifecycle.thisChatIsNotOne }
     const patch = settleWorkspacePatch(record, at, null)
     const failed = write(workspaceId, patch, 'system')
     if (failed) return failed
@@ -364,7 +365,7 @@ export function createConversationLifecycle(deps: ConversationLifecycleDeps) {
       return {
         ok: false,
         code: 'nothing_finished',
-        message: 'No agent in this chat has finished anything yet, so there is nothing to mark unread.',
+        message: copy.main.automation.conversationLifecycle.noAgentInThisChat,
       }
     const stored = typeof record.lastVisitedAt === 'number' ? record.lastVisitedAt : null
     // Already unread from further back, the clock stays there; the stamp is
@@ -398,14 +399,18 @@ export function createConversationLifecycle(deps: ConversationLifecycleDeps) {
       return failed ?? { ok: true, workspaceId, snoozedUntil: null }
     }
     if (!Number.isFinite(until) || until <= now())
-      return { ok: false, code: 'invalid_arguments', message: 'A chat sleeps until a time that is still ahead.' }
+      return {
+        ok: false,
+        code: 'invalid_arguments',
+        message: copy.main.automation.conversationLifecycle.aChatSleepsUntilA,
+      }
     if (isSettledWorkspace(record))
-      return { ok: false, code: 'settled', message: 'This chat is settled. Bring it back before snoozing it.' }
+      return { ok: false, code: 'settled', message: copy.main.automation.conversationLifecycle.thisChatIsSettledBring }
     if (!asleep && atWork(workspaceId))
       return {
         ok: false,
         code: 'working',
-        message: 'An agent in this chat is still working. Snooze it once it has finished.',
+        message: copy.main.automation.conversationLifecycle.anAgentInThisChat2,
       }
     const at = Math.trunc(until)
     const failed = write(workspaceId, { snoozedUntil: at }, actor)
@@ -459,11 +464,15 @@ export function createConversationLifecycle(deps: ConversationLifecycleDeps) {
       return {
         ok: false,
         code: 'invalid_arguments',
-        message: `A chat's name is between 1 and ${MAX_CHAT_NAME_LENGTH} characters.`,
+        message: copy.main.automation.conversationLifecycle.aChatsNameIsBetween(MAX_CHAT_NAME_LENGTH),
       }
     if (record.name === trimmed && record.titleLocked === true) return { ok: true, workspaceId, name: trimmed }
     if (!deps.renameWorkspace)
-      return { ok: false, code: 'write_failed', message: 'This machine cannot rename its chats from elsewhere.' }
+      return {
+        ok: false,
+        code: 'write_failed',
+        message: copy.main.automation.conversationLifecycle.thisMachineCannotRenameIts,
+      }
     const written = deps.renameWorkspace(workspaceId, trimmed, actor)
     if (!written.ok) return { ok: false, code: 'write_failed', message: written.message }
     return { ok: true, workspaceId, name: trimmed }

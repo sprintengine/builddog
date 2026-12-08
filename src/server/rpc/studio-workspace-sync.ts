@@ -6,6 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioRequestContext } from './studio-rpc-types'
 import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the desktop's own windows' registry methods, once it
 // has held the grant (an owner's alone). A change is carried out once per
@@ -38,7 +39,10 @@ export type StudioWorkspaceSyncHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioWorkspaceSyncMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioWorkspaceSync.thisBuildDogDoesNotServe(method) },
+  }) as const
 const ok = <R>(result: R): Answer<R> => ({ ok: true, result })
 
 export function createStudioWorkspaceSyncHandlers<A extends Asking>(

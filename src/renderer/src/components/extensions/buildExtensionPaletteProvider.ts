@@ -17,6 +17,7 @@ export function createBuildExtensionPaletteProvider(): PaletteResultProvider {
       const command: PaletteCommand = {
         id: BUILD_EXTENSION_PALETTE_ROW_ID,
         label: copy.extensions.buildExtensionPaletteProvider.buildYourOwnExtension,
+        // not-copy: these are search words that the palette matches a typed query against, and nothing shows them.
         keywords:
           'new extension, create extension, make an extension, write a module, plugin, sdk, template, scaffold, agent, chat',
         group: 'extensions',

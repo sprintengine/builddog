@@ -351,6 +351,7 @@ export function indexedDbImageVault(factory: IDBFactory, name: string = VAULT_DB
         if (!request.result.objectStoreNames.contains(VAULT_STORE)) request.result.createObjectStore(VAULT_STORE)
       }
       request.onsuccess = () => resolve(request.result)
+      // not-copy: Every caller of the image store swallows its errors, so no person reads this one.
       request.onerror = () => reject(request.error ?? new Error('The image store did not open.'))
     }).catch((error: unknown) => {
       opened = null
@@ -363,7 +364,9 @@ export function indexedDbImageVault(factory: IDBFactory, name: string = VAULT_DB
           const transaction = db.transaction(VAULT_STORE, mode)
           const request = work(transaction.objectStore(VAULT_STORE))
           transaction.oncomplete = () => resolve(request ? request.result : undefined)
+          // not-copy: Every caller of the image store swallows its errors, so no person reads this one.
           transaction.onerror = () => reject(transaction.error ?? new Error('The image store refused the change.'))
+          // not-copy: Every caller of the image store swallows its errors, so no person reads this one.
           transaction.onabort = () => reject(transaction.error ?? new Error('The image store refused the change.'))
         }),
     )

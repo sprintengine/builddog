@@ -23,6 +23,7 @@ import type {
   CanvasWorkerResponse,
   CanvasWorkerSuccess,
 } from '../../shared/canvas/worker-protocol'
+import { copy } from '../../shared/copy'
 
 /** Most calls are geometry over an array already in memory. */
 export const CANVAS_WORKER_DEADLINE_MS = 20_000
@@ -166,7 +167,7 @@ export function createCanvasWorkerHost(deps: CanvasWorkerHostDeps): CanvasWorker
       started = false
       return canvasFail(
         'worker_unavailable',
-        `The canvas worker did not start: ${error instanceof Error ? error.message : String(error)}`,
+        copy.main.canvas.canvasWorkerHost.theCanvasWorkerDidNot(error instanceof Error ? error.message : String(error)),
       )
     }
     starting = null
@@ -203,7 +204,7 @@ export function createCanvasWorkerHost(deps: CanvasWorkerHostDeps): CanvasWorker
           finish(
             canvasFail(
               'worker_unavailable',
-              `The canvas worker answered a ${request.kind} request with a ${response.kind} result.`,
+              copy.main.canvas.canvasWorkerHost.theCanvasWorkerAnsweredA(request.kind, response.kind),
             ),
           )
           return
@@ -247,10 +248,7 @@ export function createCanvasWorkerHost(deps: CanvasWorkerHostDeps): CanvasWorker
         // one, not retried, and the next call gets a fresh worker.
         log('The canvas worker did not answer in time; it is replaced for the next call', { kind: request.kind })
         stopWorker()
-        return canvasFail(
-          'timeout',
-          `The canvas worker did not answer a ${request.kind} request in time. The board is unchanged.`,
-        )
+        return canvasFail('timeout', copy.main.canvas.canvasWorkerHost.theCanvasWorkerDidNot2(request.kind))
       }
       if (answer !== 'crashed') return answer
       // A crashed or never-started worker gets exactly one more chance: the
@@ -260,10 +258,7 @@ export function createCanvasWorkerHost(deps: CanvasWorkerHostDeps): CanvasWorker
       if (attemptNumber === 1 || disposed) break
       log('The canvas worker went away; starting it again for one retry', { kind: request.kind })
     }
-    return canvasFail(
-      'worker_unavailable',
-      'The canvas worker is not available. The board is unchanged; try again in a moment.',
-    )
+    return canvasFail('worker_unavailable', copy.main.canvas.canvasWorkerHost.theCanvasWorkerIsNot)
   }
 
   function pump(): void {
@@ -288,7 +283,7 @@ export function createCanvasWorkerHost(deps: CanvasWorkerHostDeps): CanvasWorker
   // which is what makes the assertion true rather than hopeful.
   const call = ((request: CanvasWorkerRequestBody): Promise<CanvasResult<CanvasWorkerSuccess>> => {
     if (disposed) {
-      return Promise.resolve(canvasFail('worker_unavailable', 'The canvas worker has been shut down.'))
+      return Promise.resolve(canvasFail('worker_unavailable', copy.main.canvas.canvasWorkerHost.theCanvasWorkerHasBeen))
     }
     idleTimer?.cancel()
     idleTimer = null
@@ -304,7 +299,7 @@ export function createCanvasWorkerHost(deps: CanvasWorkerHostDeps): CanvasWorker
         // A caller waiting behind a request when the app quits must be
         // answered, not left holding a promise nothing will ever settle.
         abandon: () =>
-          settle(canvasFail('worker_unavailable', 'The canvas worker was shut down before this request ran.')),
+          settle(canvasFail('worker_unavailable', copy.main.canvas.canvasWorkerHost.theCanvasWorkerWasShut)),
       })
       pump()
     })

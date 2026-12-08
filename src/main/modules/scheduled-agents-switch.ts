@@ -2,6 +2,7 @@ import type { CapabilityModule } from '../module-host/load-modules'
 import { ScheduledAgentsModuleServiceToken, ScheduledAgentsServiceToken } from '../module-host/service-tokens'
 import type { CapabilityManifest } from '../../shared/modules/manifest'
 import type { StudioScheduledAgents } from '../../server/core/studio-scheduled-agents'
+import { copy } from '../../shared/copy'
 
 // The person's Scheduled agents switch, where a module kernel runs (the
 // desktop, in process and out).
@@ -16,11 +17,11 @@ import type { StudioScheduledAgents } from '../../server/core/studio-scheduled-a
 
 const SCHEDULED_AGENTS_MANIFEST: CapabilityManifest = {
   id: 'scheduled-agents',
-  displayName: 'Scheduled agents',
+  displayName: copy.main.modules.scheduledAgentsSwitch.scheduledAgents,
   version: 1,
   publisher: 'sprintengine',
   category: 'orchestration',
-  summary: 'Start a chat agent with a prompt on a schedule.',
+  summary: copy.main.modules.scheduledAgentsSwitch.startAChatAgentWith,
   defaultEnabled: true,
   dependsOn: ['agent-runtime'],
 }
@@ -39,7 +40,7 @@ export function scheduledAgentsSwitchModule(
         {
           id: 'scheduled-agents-scheduler',
           kind: 'scheduler',
-          description: 'Starts each scheduled agent’s chat when its schedule comes round.',
+          description: copy.main.modules.scheduledAgentsSwitch.startsEachScheduledAgentsChat,
           startOn: 'startup',
         },
         {

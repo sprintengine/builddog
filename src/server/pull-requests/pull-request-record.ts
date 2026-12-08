@@ -558,7 +558,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         const hold = Math.min(Math.max(resetAt - now(), RATE_LIMIT_MIN_HOLD_MS), RATE_LIMIT_MAX_HOLD_MS)
         quota.hold(host, now() + hold)
       })
-      .catch((error) => warn('could not read when the rate limit resets', error))
+      .catch((error) =>
+        // not-copy: A warning that goes only to the server's log, so no person reads it.
+        warn('could not read when the rate limit resets', error),
+      )
       .finally(() => rateLimitLookups.delete(host))
     rateLimitLookups.set(host, lookup)
   }
@@ -842,6 +845,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (!entry) {
       if (paid) refundRead(holder, paidAt!)
       letGo(holder, token)
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request hold found no room that was kept for it', new Error(target.url))
       return
     }
@@ -975,6 +979,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     try {
       listener(reading)
     } catch (error) {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request hold listener failed', error)
     }
   }
@@ -1018,6 +1023,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     try {
       options.onRecordChanged(change)
     } catch (error) {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request record listener failed', error)
     }
   }
@@ -1034,6 +1040,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         })
       } catch (error) {
         unreadable = true
+        // not-copy: A warning that goes only to the server's log, so no person reads it.
         warn('could not read the pull request record; keeping what is recorded this run in memory only', error)
       }
       if (disposed) return
@@ -1050,7 +1057,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       trim()
       for (const entry of entries.values()) if (isWatchable(entry)) watch.arm(entry.url)
       loaded = true
-    })().catch((error) => warn('could not load the pull request record', error))
+    })().catch((error) =>
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
+      warn('could not load the pull request record', error),
+    )
     return load
   }
 
@@ -1099,14 +1109,23 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return {
         ok: false,
         code: 'not_a_pull_request',
-        message: 'That is not a pull request or merge request URL this app can read.',
+        message: copy.server.pullRequests.pullRequestRecord.thatIsNotAPull,
       }
     }
     if (!validKey(key)) {
-      return { ok: false, code: 'not_a_pull_request', message: 'A pull request is recorded for a conversation.' }
+      return {
+        ok: false,
+        code: 'not_a_pull_request',
+        message: copy.server.pullRequests.pullRequestRecord.aPullRequestIsRecorded,
+      }
     }
     await whenLoaded()
-    if (disposed) return { ok: false, code: 'not_a_pull_request', message: 'The pull request record is closed.' }
+    if (disposed)
+      return {
+        ok: false,
+        code: 'not_a_pull_request',
+        message: copy.server.pullRequests.pullRequestRecord.thePullRequestRecordIs,
+      }
     const id = conversationId(key)
     touchActivity(openedAt, id)
     const existing = entries.get(classified.url)
@@ -1117,7 +1136,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         return {
           ok: false,
           code: 'opened_by_another_conversation',
-          message: 'Another conversation opened that pull request, and it stays on that conversation.',
+          message: copy.server.pullRequests.pullRequestRecord.anotherConversationOpenedThatPull,
         }
       }
       // A capture from before the agent was known names the workspace alone:
@@ -1267,6 +1286,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         applyWatchRead(url, full)
       }
     })().catch((error) => {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('could not refresh a pull request state', error)
     })
     refreshesInFlight.set(url, read)
@@ -1285,6 +1305,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
    * settles it.
    */
   function sweep(urls: readonly string[]): Promise<void> {
+    // not-copy: A warning that goes only to the server's log, so no person reads it.
     const run = runSweep(urls).catch((error) => warn('could not sweep the watched pull requests', error))
     sweepsInFlight.add(run)
     void run.finally(() => sweepsInFlight.delete(run))
@@ -1464,6 +1485,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     try {
       options.onWatchNews({ conversation, wake })
     } catch (error) {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request watch listener failed', error)
     }
   }
@@ -1482,7 +1504,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return {
         ok: false,
         code: 'not_github',
-        message: 'BuildDog reads pull requests on GitHub only, so it cannot watch one on another forge.',
+        message: copy.server.pullRequests.pullRequestRecord.buildDogReadsPullRequestsOn,
       }
     }
     // A state read once already (`stateAt`) that says it landed: nothing is left to watch.
@@ -1490,7 +1512,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return {
         ok: false,
         code: 'not_open',
-        message: `Pull request #${entry.number} is ${entry.state}, so there is nothing to watch.`,
+        message: copy.server.pullRequests.pullRequestRecord.pullRequestIsSoThere(entry.number, entry.state),
       }
     }
     const alreadyWatching = watches.has(entry.url)
@@ -1671,6 +1693,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         // under another after a restart, and the chat told twice. A record
         // that could not be read keeps everything in memory, and sends.
         if (disposed) return null
+        // not-copy: The wake sender only logs this and tries again later.
         if (!unreadable && !lastWriteOk) throw new Error('The pull request record could not be written.')
         return { commandId: message.commandId, wakes: message.wakes }
       },

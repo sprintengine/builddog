@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 
 import { killProcessTree } from './process-tree-kill'
+import { copy } from '../shared/copy'
 
 /**
  * A process to start: the executable, its argv, and optionally a script fed to
@@ -99,7 +100,7 @@ export function runSpawnDescriptor(desc: SpawnDescriptor, options: RunOptions = 
       settle({
         code: timedOutCode,
         stdout: '',
-        stderr: `${stderrText()}\nprocess timed out after ${timeoutMs}ms`,
+        stderr: copy.main.processRun.processTimedOutAfter(stderrText(), timeoutMs),
         timedOut: true,
       })
     if (desc.stdin !== undefined && child.stdin) {

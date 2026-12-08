@@ -11,6 +11,7 @@ import {
   createAutoCompactScheduler,
   type AutoCompactScheduler,
 } from '../../main/conversation-auto-compact'
+import { copy } from '../../shared/copy'
 
 // The Studio core's auto compaction (main/conversation-auto-compact.ts), wired
 // to what the core holds: its chats and their events, the registry's records,
@@ -40,7 +41,7 @@ export async function sendStudioCompaction(
   commandId: string,
 ): Promise<{ ok: boolean; message?: string }> {
   const key = host.resolveKey(session.workspaceId, session.agentId)
-  if (!key) return { ok: false, message: 'The chat has no folder on this machine' }
+  if (!key) return { ok: false, message: copy.server.core.studioAutoCompact.theChatHasNoFolder }
   const answer = await host.command(key, AUTO_COMPACT_CLIENT_ID, commandId, {
     kind: 'send',
     message: COMPACT_COMMAND,

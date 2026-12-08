@@ -15,7 +15,13 @@ import {
   probeCodexConversationCommands,
   type CodexConversationProviderOptions,
 } from './codex-conversation-provider'
-import { CodexRpcError, createCodexRpcTransport, type CodexRpcOptions, type RpcMessage } from './codex-json-rpc'
+import {
+  CodexRpcError,
+  CodexRpcTimeoutError,
+  createCodexRpcTransport,
+  type CodexRpcOptions,
+  type RpcMessage,
+} from './codex-json-rpc'
 import type {
   ConversationEvent,
   ConversationMcpServer,
@@ -90,7 +96,7 @@ function fixture(
         pid: 123,
         async request(method, params) {
           calls.push({ method, params })
-          if (method === 'initialize' && setup.initializeTimesOut) throw new Error('Codex initialize timed out.')
+          if (method === 'initialize' && setup.initializeTimesOut) throw new CodexRpcTimeoutError('initialize')
           if (method === 'initialize' && setup.initializeError) throw new Error(setup.initializeError)
           if (method === 'account/read')
             return setup.account ?? { requiresOpenaiAuth: true, account: { type: 'chatgpt' } }

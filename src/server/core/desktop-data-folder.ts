@@ -12,6 +12,7 @@ import {
   type DataDirLock,
 } from './data-dir'
 import { prepareDataFolder, type PreparedDataFolder } from '../environment/data-format'
+import { copy } from '../../shared/copy'
 
 // The desktop's data folder is Electron's `userData`, which the shell's own
 // services read as they are built, before the desktop's server is started.
@@ -58,7 +59,7 @@ export function prepareDesktopDataFolder(
         try {
           ;(deps.recordDisplaced ?? recordDisplacedServer)(dataDir, server)
         } catch (error) {
-          lockProblem = `the BuildDog server it took the folder from (pid ${server.pid}) could not be recorded, so its exit could not be waited for: ${errorMessage(error)}`
+          lockProblem = copy.server.core.desktopDataFolder.theBuildDogServerItTook(server.pid, errorMessage(error))
         }
     } else lockProblem = taken.message
   } catch (error) {
@@ -80,7 +81,7 @@ export function prepareDesktopDataFolder(
     return { ok: true, prepared }
   } catch (error) {
     const message = lockProblem
-      ? `${errorMessage(error)} Its run lock could not be taken: ${lockProblem}`
+      ? copy.server.core.desktopDataFolder.itsRunLockCouldNot(errorMessage(error), lockProblem)
       : errorMessage(error)
     log({ level: 'error', source: 'workspace', title: 'Data folder not prepared', message })
     return { ok: false, message }

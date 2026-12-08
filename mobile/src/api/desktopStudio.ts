@@ -11,6 +11,7 @@ import {
 import type { StudioWelcomeFrame } from "../../../packages/studio-protocol/src/public";
 import type { ApiErrorCode } from "./types";
 import { readPeerRefusal } from "./tailnetTransport";
+import { copy } from "../../../src/shared/copy";
 
 // The phone's one connection to a paired desktop's Studio: the Studio protocol
 // every client speaks, on the desktop's tailnet listener at `/tailnet/v1/studio`,
@@ -62,7 +63,7 @@ export type DesktopStudioOptions = {
 };
 
 /** The words a desktop from before the Studio protocol earns. */
-export const DESKTOP_STUDIO_OUTDATED = "Update BuildDog on the desktop to use this here.";
+export const DESKTOP_STUDIO_OUTDATED = copy.phone.api.desktopStudio.updateBuildDogOnTheDesktop;
 
 /**
  * A ticket for one connection, refused in the runtime's terms: `unauthorized`
@@ -76,12 +77,13 @@ async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promi
   try {
     response = await fetchImpl(`${target.baseUrl}${TICKET_PATH}`, {
       method: "POST",
+      // not-copy: an HTTP authorization header that the desktop parses, which no person reads.
       headers: { authorization: `Bearer ${target.deviceToken}`, "content-type": "application/json" },
       body: "{}",
       signal: controller.signal,
     });
   } catch {
-    throw new StudioError("unavailable", "The desktop did not answer. Is Tailscale up on both devices?");
+    throw new StudioError("unavailable", copy.phone.api.desktopStudio.theDesktopDidNotAnswer);
   } finally {
     clearTimeout(timer);
   }
@@ -92,10 +94,10 @@ async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promi
     // phone for a moment (try again), or knows the pairing from another node.
     if (refusal?.code === "peer_unverified") throw new StudioError("unavailable", refusal.message);
     if (refusal) throw new StudioError("peer_mismatch", refusal.message);
-    throw new StudioError("unauthorized", "This phone is no longer paired with the desktop.");
+    throw new StudioError("unauthorized", copy.phone.api.desktopStudio.thisPhoneIsNoLonger);
   }
   if (!response.ok || !body || typeof body.ticket !== "string")
-    throw new StudioError("unavailable", `The desktop answered ${response.status}.`);
+    throw new StudioError("unavailable", copy.phone.api.desktopStudio.theDesktopAnswered(response.status));
   if (typeof body.studioPath !== "string") throw new StudioError("outdated", DESKTOP_STUDIO_OUTDATED);
   const socketBase = target.baseUrl.replace(/^http(s?):/u, "ws$1:");
   return { url: `${socketBase}${body.studioPath}?ticket=${encodeURIComponent(body.ticket)}`, token: body.ticket };
@@ -130,6 +132,7 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
   const fetchImpl = options.fetchImpl ?? fetch;
   let connected: StudioClient | null = null;
   const opening = connect({
+    // not-copy: this is the name that the phone gives itself in the Studio handshake, and the desktop shows a paired phone under the name it was paired with.
     client: { name: "BuildDog phone" },
     onStateChange: (state, error) => {
       // Each connection's welcome says again what this pairing may use there.
@@ -230,7 +233,7 @@ export function studioFailure(error: unknown): { errorCode: ApiErrorCode; messag
   const code = error instanceof StudioError ? error.code : null;
   const failure = presentStudioFailure(error);
   const message =
-    isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message) ? failure.message : "The desktop could not answer.";
+    isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message) ? failure.message : copy.phone.api.desktopStudio.theDesktopCouldNotAnswer;
   switch (failure.kind) {
     case "server-outdated":
       // A desktop whose Studio predates what was asked: said about the desktop.

@@ -38,6 +38,7 @@ import type {
 } from '../../shared/modules/brokers'
 import { openSecret, sealSecret, type SecretCipher } from '../../server/platform/secret-cipher'
 import { brokerRequest, brokerTimeout, redactSecret, type BrokerFetch } from './broker-http'
+import { copy } from '../../shared/copy'
 
 export type ModuleSecretsDeps = {
   /** The app's data directory; secrets live under `module-secrets/` in it. */
@@ -82,7 +83,8 @@ function secretsDir(userDataDir: string): string {
 }
 
 function secretsPath(userDataDir: string, moduleId: string): string {
-  if (!moduleId || UNSAFE_SEGMENT.test(moduleId)) throw new TypeError(`Module id "${moduleId}" is not a valid id.`)
+  if (!moduleId || UNSAFE_SEGMENT.test(moduleId))
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.moduleIdIsNotA(moduleId))
   return join(secretsDir(userDataDir), `${encodeURIComponent(moduleId)}.bin`)
 }
 
@@ -122,14 +124,11 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
     }
   }
   function unavailable(): Failure {
-    return failure('storage_unavailable', 'This system cannot encrypt secrets, so none can be stored.')
+    return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.thisSystemCannotEncryptSecrets)
   }
   function invalidName(name: unknown): Failure | null {
     if (typeof name === 'string' && SECRET_NAME_PATTERN.test(name)) return null
-    return failure(
-      'invalid_name',
-      'A secret name is 1-64 letters, digits, ".", "_" or "-", starting with a letter or digit.',
-    )
+    return failure('invalid_name', copy.main.moduleHost.moduleSecrets.aSecretNameIs1)
   }
 
   async function readRecord(moduleId: string): Promise<StoredRecord> {
@@ -165,6 +164,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
       await unlink(path).catch(() => {})
       return
     }
+    // not-copy: Every write first checks that encryption is available, so only a programming mistake can raise this.
     if (!deps.cipher) throw new Error('No cipher.')
     await mkdir(secretsDir(deps.userDataDir), { recursive: true })
     const temporary = `${path}.${process.pid}.${Date.now()}.tmp`
@@ -194,18 +194,17 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
       async set(name, value, options) {
         const badName = invalidName(name)
         if (badName) return badName
-        if (typeof value !== 'string') throw new TypeError(`Secret "${name}" needs a string value.`)
+        if (typeof value !== 'string')
+          throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsAStringValue(name))
         const trimmed = value.trim()
         if (!trimmed || trimmed.length > SECRET_VALUE_LIMIT || HEADER_VALUE_UNSAFE.test(trimmed)) {
-          throw new TypeError(
-            `Secret "${name}" needs a non-empty value of at most ${SECRET_VALUE_LIMIT} characters without line breaks or control characters.`,
-          )
+          throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsANonEmpty(name, SECRET_VALUE_LIMIT))
         }
         const requested: unknown = options?.allowedOrigins
         if (!Array.isArray(requested) || requested.length === 0 || requested.length > MAX_ALLOWED_ORIGINS) {
           return failure(
             'origin_not_allowed',
-            `Secret "${name}" needs 1-${MAX_ALLOWED_ORIGINS} allowed origins, each an https origin such as "https://api.example.com".`,
+            copy.main.moduleHost.moduleSecrets.secretNeeds1AllowedOrigins(name, MAX_ALLOWED_ORIGINS),
           )
         }
         const allowedOrigins: string[] = []
@@ -214,7 +213,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
           if (!origin) {
             return failure(
               'origin_not_allowed',
-              `${JSON.stringify(String(candidate)).slice(0, 200)} is not an https origin; name each origin as "https://host[:port]" with no path.`,
+              copy.main.moduleHost.moduleSecrets.isNotAnHttpsOrigin(JSON.stringify(String(candidate)).slice(0, 200)),
             )
           }
           if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin)
@@ -227,7 +226,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
             await writeRecord(moduleId, record)
           })
         } catch {
-          return failure('storage_unavailable', `Secret "${name}" could not be stored.`)
+          return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeStored(name))
         }
         return { ok: true }
       },
@@ -248,7 +247,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
             await writeRecord(moduleId, record)
           })
         } catch {
-          return failure('storage_unavailable', `Secret "${name}" could not be removed.`)
+          return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeRemoved(name))
         }
         return { ok: true }
       },
@@ -262,13 +261,13 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
         try {
           target = new URL(url)
         } catch {
-          return failure('origin_not_allowed', 'The request URL is not an absolute URL.')
+          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.theRequestURLIsNot)
         }
         if (target.protocol !== 'https:') {
-          return failure('origin_not_allowed', 'A secret is only ever sent over https.')
+          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.aSecretIsOnlyEver)
         }
         if (target.username || target.password) {
-          return failure('origin_not_allowed', 'The request URL may not carry credentials of its own.')
+          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.theRequestURLMayNot)
         }
 
         if (!encryptionAvailable()) return unavailable()
@@ -276,11 +275,15 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
         // Own names only: `constructor` or `toString` would otherwise read
         // the object's inherited function as a stored secret.
         const stored = Object.hasOwn(record.secrets, name) ? record.secrets[name] : undefined
-        if (!stored) return failure('not_set', `Secret "${name}" is not set.`)
+        if (!stored) return failure('not_set', copy.main.moduleHost.moduleSecrets.secretIsNotSet(name))
         if (!stored.allowedOrigins.includes(target.origin)) {
           return failure(
             'origin_not_allowed',
-            `Secret "${name}" may not be sent to ${target.origin}; it was stored for ${stored.allowedOrigins.join(', ')}.`,
+            copy.main.moduleHost.moduleSecrets.secretMayNotBeSent(
+              name,
+              target.origin,
+              stored.allowedOrigins.join(', '),
+            ),
           )
         }
 
@@ -364,48 +367,53 @@ type NormalizedInit = {
 }
 
 function normalizeInit(init: ModuleSecretFetchInit): NormalizedInit {
-  if (typeof init !== 'object' || init === null) throw new TypeError('fetchWithSecret needs an init with a placement.')
+  if (typeof init !== 'object' || init === null)
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAnInitWith)
   const method = (init.method ?? 'GET').toUpperCase()
-  if (!METHODS.has(method)) throw new TypeError(`Method "${init.method}" is not one fetchWithSecret sends.`)
+  if (!METHODS.has(method))
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.methodIsNotOneFetchWithSecret(init.method))
 
   const headers: Record<string, string> = {}
   if (init.headers !== undefined) {
-    if (typeof init.headers !== 'object' || init.headers === null) throw new TypeError('headers must be an object.')
+    if (typeof init.headers !== 'object' || init.headers === null)
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.headersMustBeAnObject)
     for (const [name, value] of Object.entries(init.headers)) {
-      if (!HEADER_NAME_PATTERN.test(name)) throw new TypeError(`"${name}" is not a valid header name.`)
+      if (!HEADER_NAME_PATTERN.test(name))
+        throw new TypeError(copy.main.moduleHost.moduleSecrets.isNotAValidHeader(name))
       if (typeof value !== 'string' || HEADER_VALUE_UNSAFE.test(value)) {
-        throw new TypeError(`Header "${name}" needs a string value without line breaks.`)
+        throw new TypeError(copy.main.moduleHost.moduleSecrets.headerNeedsAStringValue(name))
       }
       headers[name] = value
     }
   }
 
-  if (init.body !== undefined && typeof init.body !== 'string') throw new TypeError('body must be a string.')
+  if (init.body !== undefined && typeof init.body !== 'string')
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.bodyMustBeAString)
   if (init.body !== undefined && (method === 'GET' || method === 'HEAD')) {
-    throw new TypeError(`A ${method} request carries no body.`)
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.aRequestCarriesNoBody(method))
   }
 
   const placement = init.placement as NormalizedInit['placement'] | undefined
   if (typeof placement !== 'object' || placement === null) {
-    throw new TypeError('fetchWithSecret needs a placement: { header } or { query }.')
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAPlacementHeader)
   }
   let normalizedPlacement: NormalizedInit['placement']
   if ('header' in placement) {
     if (typeof placement.header !== 'string' || !HEADER_NAME_PATTERN.test(placement.header)) {
-      throw new TypeError('placement.header must be a valid header name.')
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementHeaderMustBeA)
     }
     const scheme = placement.scheme ?? ''
     if (scheme !== '' && scheme !== 'Bearer' && scheme !== 'token' && scheme !== 'Basic') {
-      throw new TypeError('placement.scheme must be "Bearer", "token", "Basic" or "".')
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementSchemeMustBeBearer)
     }
     normalizedPlacement = { header: placement.header, scheme }
   } else if ('query' in placement) {
     if (typeof placement.query !== 'string' || placement.query.trim() === '') {
-      throw new TypeError('placement.query must name a query parameter.')
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementQueryMustNameA)
     }
     normalizedPlacement = { query: placement.query }
   } else {
-    throw new TypeError('fetchWithSecret needs a placement: { header } or { query }.')
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAPlacementHeader)
   }
 
   return {

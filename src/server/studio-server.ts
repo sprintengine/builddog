@@ -26,6 +26,7 @@ import { readStudioEnvironmentId } from './environment/environment-id'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
 import type { SignIns } from './machine/machine-sign-in'
+import { copy } from '../shared/copy'
 
 // A Studio server under plain Node: the core and its gateway, with nothing of
 // Electron. The `studio-server` entry (main.ts) runs it from a shell; a later
@@ -181,18 +182,17 @@ export function missingRuntimePackages(resolve: (name: string) => unknown = requ
 export async function startStudioServer(options: StudioServerOptions): Promise<StudioServer> {
   const missing = missingRuntimePackages()
   if (missing.length > 0) {
-    throw new StudioServerStartError(
-      `${missing.join(' and ')} cannot be found from ${__dirname}. The server loads its dependencies from the ` +
-        'node_modules beside the checkout or app it was built in; run it from there (or point NODE_PATH at one).',
-      EXIT_FAILED,
-    )
+    throw new StudioServerStartError(copy.server.studioServer.cannotBeFoundFrom(missing, __dirname), EXIT_FAILED)
   }
   try {
     mkdirSync(options.dataDir, { recursive: true, mode: 0o700 })
     mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
   } catch (error) {
     throw new StudioServerStartError(
-      `The data directory ${options.dataDir} cannot be used: ${error instanceof Error ? error.message : String(error)}`,
+      copy.server.studioServer.theDataDirectoryCannotBe(
+        options.dataDir,
+        error instanceof Error ? error.message : String(error),
+      ),
       EXIT_DATA_DIR_UNUSABLE,
     )
   }
@@ -206,8 +206,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   const desktopSealed = readDataDirSecrets(options.dataDir) === 'desktop-keychain'
   if (desktopSealed && !options.shareDesktopDataDir) {
     throw new StudioServerStartError(
-      `${options.dataDir} is the desktop app's data directory, whose secrets its keychain sealed and a server cannot open. ` +
-        'Give the server a directory of its own, or pass --share-desktop-data-dir to run here with saved keys switched off.',
+      copy.server.studioServer.isTheDesktopAppsDataDirectory(options.dataDir),
       EXIT_DATA_DIR_UNUSABLE,
     )
   }
@@ -221,9 +220,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     appRoot: options.appRoot ?? null,
     ...(desktopSealed
       ? {
-          secrets: createUnavailableSecretCipher(
-            "This data directory's secrets are sealed by the desktop app's keychain, which a server cannot open.",
-          ),
+          secrets: createUnavailableSecretCipher(copy.server.studioServer.thisDataDirectorysSecretsAre),
         }
       : {}),
   })
@@ -328,7 +325,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       await started.shutdown().catch(() => undefined)
       await core.shutdown()
       throw new StudioServerStartError(
-        `The web listener did not start: ${error instanceof Error ? error.message : String(error)}`,
+        copy.server.studioServer.theWebListenerDidNot(error instanceof Error ? error.message : String(error)),
         EXIT_FAILED,
       )
     }
@@ -341,6 +338,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       [
         // First, while every chat still works: the chats and sub-agents that
         // the stop cuts short are written down, to be sent on at the next start.
+        // not-copy: A shutdown leg's name, which the leg table reports by and only the log shows.
         ['stopped work', () => core.usageLimitResumes.recordRestart()],
         ...(web ? ([['web', () => web?.stop()]] as const) : []),
         ['studio-rpc', () => rpc.stop()],

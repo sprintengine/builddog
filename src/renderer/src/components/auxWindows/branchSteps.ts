@@ -179,11 +179,11 @@ export function scopeNote(snapshot: BranchStepsSnapshot | null): string | null {
     case 'worktree':
       return null
     case 'branch':
-      return `This chat shares its checkout, so these are ${snapshot.branch ?? 'the branch'}’s changes — a person or another chat may have made some of them.`
+      return copy.auxWindows.branchSteps.thisChatSharesItsCheckout(snapshot.branch)
     case 'folder':
       return snapshot.branch
-        ? `Working on ${snapshot.branch}. There is no branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.`
-        : 'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.'
+        ? copy.auxWindows.branchSteps.workingOnThereIsNo(snapshot.branch)
+        : copy.auxWindows.branchSteps.noBranchToMeasureSo
     default:
       return null
   }

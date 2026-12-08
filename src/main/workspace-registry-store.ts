@@ -87,6 +87,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
       )
     } catch (error) {
       const details = error instanceof Error ? error.message : 'unknown_read_error'
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       deps.logDiagnostic?.({
         level: 'warning',
         title: 'Workspace registry read failed',
@@ -117,6 +118,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
       parsed = parseWorkspaceRegistryFile({ ...(JSON.parse(head[0]!.body) as object), workspaces, chatViews })
     } catch (error) {
       const details = error instanceof Error ? error.message : 'unknown_parse_error'
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       deps.logDiagnostic?.({
         level: 'warning',
         title: 'Workspace registry parse failed',
@@ -126,6 +128,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
       return { status: 'unreadable', details }
     }
     if (!parsed) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       deps.logDiagnostic?.({
         level: 'warning',
         title: 'Workspace registry schema not recognised',
@@ -134,6 +137,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
       return { status: 'unreadable', details: 'unrecognised_schema' }
     }
     for (const dropped of parsed.droppedRecords) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       deps.logDiagnostic?.({
         level: 'warning',
         title: 'Workspace registry record dropped',
@@ -142,6 +146,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
       })
     }
     for (const dropped of parsed.droppedViews) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       deps.logDiagnostic?.({
         level: 'warning',
         title: 'Workspace registry view dropped',
@@ -181,6 +186,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
     } catch (error) {
       // Never a silent success: in-memory state stays authoritative for the
       // session, and the next write writes every row that differs again.
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       deps.logDiagnostic?.({
         level: 'warning',
         title: 'Workspace registry not persisted',

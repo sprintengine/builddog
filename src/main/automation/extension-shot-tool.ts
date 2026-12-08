@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path'
 
 import { parseComponentTree } from '../../../packages/extension-sdk/src/components/tree'
 import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { copy } from '../../shared/copy'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces as
 // Studio draws it, for its author and their agent (`builddog-extension
@@ -50,6 +51,7 @@ export function createExtensionShotTool(
 ): McpToolRegistration {
   return {
     name: 'visual.extension_shot',
+    // not-copy: a tool's description is read by the agent that calls it, not by a person.
     description:
       'Save a PNG of one of an extension’s surfaces (a panel, a door or a settings section) as BuildDog draws it: ' +
       'its own frame document, with its host calls answered by BuildDog now, in a hidden window of this desktop. ' +
@@ -80,10 +82,7 @@ export function createExtensionShotTool(
     mutates: true,
     handler: async (args, context) => {
       if (isGuestDevice(context))
-        return toolError(
-          'not_permitted',
-          'A picture is written to this machine’s disk; a paired device cannot take one.',
-        )
+        return toolError('not_permitted', copy.main.automation.extensionShotTool.aPictureIsWrittenTo)
       const { moduleId, point, id, out } = args
       if (
         typeof moduleId !== 'string' ||
@@ -91,18 +90,23 @@ export function createExtensionShotTool(
         typeof point !== 'string' ||
         !SURFACE_POINTS.has(point)
       )
-        return toolError('invalid_arguments', 'Name the extension, the surface’s point and its id.')
+        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.nameTheExtensionTheSurfaces)
       if (typeof out !== 'string' || !isAbsolute(out) || !out.toLowerCase().endsWith('.png'))
-        return toolError('invalid_arguments', '"out" is an absolute path ending in .png.')
+        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.outIsAnAbsolutePath)
       if (args.scenario !== undefined && (typeof args.scenario !== 'string' || args.scenario.length > 200))
-        return toolError('invalid_arguments', '"scenario" is the name of the scenario, at most 200 characters.')
+        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.scenarioIsTheNameOf)
       if (args.tree !== undefined) {
-        if (point !== 'panels') return toolError('invalid_arguments', '"tree" is drawn for a components panel only.')
+        if (point !== 'panels')
+          return toolError('invalid_arguments', copy.main.automation.extensionShotTool.treeIsDrawnForA)
         // Checked here, as the window checks a tree a panel posts, before anything draws it.
         const checked = parseComponentTree(args.tree)
-        if (!checked.ok) return toolError('invalid_arguments', `"tree" is not one BuildDog draws: ${checked.error}`)
+        if (!checked.ok)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.extensionShotTool.treeIsNotOneBuildDog(checked.error),
+          )
       } else if (args.scenario !== undefined)
-        return toolError('invalid_arguments', '"scenario" names the scenario "tree" was drawn in.')
+        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.scenarioNamesTheScenarioTree)
       const size = (value: unknown, fallback: number, low: number) =>
         typeof value === 'number' && Number.isInteger(value) ? Math.min(2000, Math.max(low, value)) : fallback
       try {

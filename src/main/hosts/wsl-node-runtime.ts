@@ -24,6 +24,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 import { WslSetupError } from './wsl-setup-error'
+import { copy } from '../../shared/copy'
 
 export const WSL_NODE_VERSION = 'v24.21.0'
 
@@ -149,14 +150,17 @@ export async function ensureWslNodeArchive(pkg: WslNodePackage, deps: NodeDownlo
   // waiting: the whole thing has a deadline, and so does each silence.
   const controller = new AbortController()
   const total = setTimeout(
-    () => controller.abort(new Error('the download took too long')),
+    () => controller.abort(new Error(copy.main.hosts.wslNodeRuntime.theDownloadTookTooLong)),
     deps.totalTimeoutMs ?? DOWNLOAD_TIMEOUT_MS,
   )
   let stall: ReturnType<typeof setTimeout> | null = null
   const stallMs = deps.stallTimeoutMs ?? DOWNLOAD_STALL_MS
   const armStall = () => {
     if (stall) clearTimeout(stall)
-    stall = setTimeout(() => controller.abort(new Error('the download stopped receiving data')), stallMs)
+    stall = setTimeout(
+      () => controller.abort(new Error(copy.main.hosts.wslNodeRuntime.theDownloadStoppedReceivingData)),
+      stallMs,
+    )
   }
   armStall()
   try {
@@ -164,14 +168,14 @@ export async function ensureWslNodeArchive(pkg: WslNodePackage, deps: NodeDownlo
     try {
       response = await doFetch(pkg.url, { signal: controller.signal })
     } catch (error) {
-      throw new WslSetupError(
-        `Couldn't set up ${subject}: no network to download Node.js (${describe(error)}). It is needed once, on first use.`,
-        { fatal: true, code: 'node-download' },
-      )
+      throw new WslSetupError(copy.main.hosts.wslNodeRuntime.couldntSetUpNoNetwork(subject, describe(error)), {
+        fatal: true,
+        code: 'node-download',
+      })
     }
     if (!response.ok || !response.body) {
       throw new WslSetupError(
-        `Couldn't set up ${subject}: downloading Node.js failed (${response.status} ${response.statusText}).`,
+        copy.main.hosts.wslNodeRuntime.couldntSetUpDownloadingNode(subject, response.status, response.statusText),
         { fatal: true, code: 'node-download' },
       )
     }
@@ -184,19 +188,15 @@ export async function ensureWslNodeArchive(pkg: WslNodePackage, deps: NodeDownlo
     try {
       await pipeline(body, createWriteStream(temp))
     } catch (error) {
-      throw new WslSetupError(
-        `Couldn't set up ${subject}: the Node.js download was interrupted (${describe(error)}).`,
-        {
-          fatal: true,
-          code: 'node-download',
-        },
-      )
+      throw new WslSetupError(copy.main.hosts.wslNodeRuntime.couldntSetUpTheNode(subject, describe(error)), {
+        fatal: true,
+        code: 'node-download',
+      })
     }
     const digest = hash.digest('hex')
     if (digest !== pkg.sha256) {
       throw new WslSetupError(
-        `Couldn't set up ${subject}: the Node.js download did not match its checksum (got ${digest.slice(0, 12)}…). ` +
-          'Something between this computer and nodejs.org changed it.',
+        copy.main.hosts.wslNodeRuntime.downloadDidNotMatchChecksum(subject, digest.slice(0, 12)),
         { fatal: true, code: 'node-checksum' },
       )
     }

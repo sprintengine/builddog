@@ -91,9 +91,9 @@ export async function popOutPaneTabs(
       bounds: readAuxWindowBounds('pane'),
       ...(options.focus === false ? { focus: false } : {}),
     })
-    if (!result?.ok) failure = result?.message ?? 'The window did not open.'
+    if (!result?.ok) failure = result?.message ?? copy.workspace.pane.popout.panePopOutHost.theWindowDidNotOpen
   } catch (error) {
-    failure = error instanceof Error ? error.message : 'The window did not open.'
+    failure = error instanceof Error ? error.message : copy.workspace.pane.popout.panePopOutHost.theWindowDidNotOpen
   }
   if (failure !== null) {
     popOuts.delete(popOutId)

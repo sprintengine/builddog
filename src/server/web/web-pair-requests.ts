@@ -3,6 +3,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import type { WebRoute, WebSession, WebSessionStore } from './web-sessions'
 import { browserNameFromUserAgent } from './web-sessions'
+import { copy } from '../../shared/copy'
 
 // Pairing a browser by approval (phase 9 spec, 6.2): a browser on another
 // device opens the pairing page, names itself and is shown six digits; the
@@ -83,7 +84,7 @@ export function createPairRequests(options: { sessions: WebSessionStore; now?: (
     create(input) {
       prune()
       if (requests.filter((request) => request.state === 'pending').length >= MAX_PENDING)
-        return { ok: false, message: 'BuildDog has too many browsers waiting to pair. Try again in a few minutes.' }
+        return { ok: false, message: copy.server.web.webPairRequests.buildDogHasTooManyBrowsers }
       const name =
         typeof input.name === 'string' && input.name.trim()
           ? input.name
@@ -117,15 +118,15 @@ export function createPairRequests(options: { sessions: WebSessionStore; now?: (
     approve(requestId, code) {
       prune()
       const request = requests.find((entry) => entry.requestId === requestId && entry.state === 'pending')
-      if (!request) return { ok: false, message: 'That request has gone: it was answered, or it expired.' }
+      if (!request) return { ok: false, message: copy.server.web.webPairRequests.thatRequestHasGoneIt }
       if (!secretsMatch(request.code, code.trim())) {
         request.tries++
         if (request.tries >= MAX_TRIES) {
           request.state = 'declined'
           changed()
-          return { ok: false, message: 'Three wrong codes: the request was declined.' }
+          return { ok: false, message: copy.server.web.webPairRequests.threeWrongCodesTheRequest }
         }
-        return { ok: false, message: 'That is not the code the browser shows.' }
+        return { ok: false, message: copy.server.web.webPairRequests.thatIsNotTheCode }
       }
       request.state = 'approved'
       changed()

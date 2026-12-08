@@ -59,6 +59,7 @@ export function createDistributionMachine(
       const problem = checkRunRequest(request)
       if (problem) throw new Error(problem)
       const stdin = decodeStdin(ask.stdinB64)
+      // not-copy: Only a desktop that breaks the machine protocol sends stdin that is not base64.
       if (stdin === null) throw new Error('stdinB64 must be base64 text.')
       return runArgv({ ...request, env: { ...env(), ...ask.env }, ...(stdin ? { stdin } : {}) })
     },

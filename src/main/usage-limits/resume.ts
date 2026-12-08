@@ -166,6 +166,7 @@ const MAX_LANES_PER_CHAT = 64
  * which reads nothing else. Like every prompt sent to an agent, the words live
  * here and not in the copy catalog (src/shared/copy/en.ts says why).
  */
+// not-copy: This is the turn that resumes a chat, which its agent reads as its input.
 export const USAGE_LIMIT_RESUME_MESSAGE = `${STUDIO_NOTICE_PREFIX} Continue where you left off, because your usage limit has reset. Your last turn stopped part way through, and a command may have stopped half way, so first check what is already done.`
 
 /**
@@ -177,10 +178,12 @@ export function usageLimitResumeMessage(input: { stopped: boolean; subagents: re
   const named = namedSubagents(input.subagents)
   if (!named) return USAGE_LIMIT_RESUME_MESSAGE
   if (input.stopped) return `${USAGE_LIMIT_RESUME_MESSAGE}\n\n${named}`
+  // not-copy: This is the turn that resumes a chat, which its agent reads as its input.
   return `${STUDIO_NOTICE_PREFIX} Your usage limit has reset.\n\n${named}`
 }
 
 /** What a resume after a restart says: to a chat whose turn the restart stopped. */
+// not-copy: This is the turn that resumes a chat, which its agent reads as its input.
 export const RESTART_RESUME_MESSAGE = `${STUDIO_NOTICE_PREFIX} ${STUDIO_PRODUCT_NAME} restarted while you were working, so your last turn stopped part way through. A command may have stopped half way, so first check what is already done, then continue where you left off.`
 
 /**
@@ -188,9 +191,11 @@ export const RESTART_RESUME_MESSAGE = `${STUDIO_NOTICE_PREFIX} ${STUDIO_PRODUCT_
  * stopped, or only to the parent of sub-agents of its CLI that were running.
  */
 export function restartResumeMessage(input: { stopped: boolean; subagents: readonly string[] }): string {
+  // not-copy: This heads the list of sub-agents in the turn that resumes a chat, which its agent reads as its input.
   const named = namedSubagents(input.subagents, 'These sub-agents that you started stopped when it restarted:')
   if (!named) return RESTART_RESUME_MESSAGE
   if (input.stopped) return `${RESTART_RESUME_MESSAGE}\n\n${named}`
+  // not-copy: This is the turn that resumes a chat, which its agent reads as its input.
   return `${STUDIO_NOTICE_PREFIX} ${STUDIO_PRODUCT_NAME} restarted.\n\n${named}`
 }
 
@@ -201,6 +206,7 @@ function namedSubagents(
   if (names.length === 0) return null
   const lines = names.slice(0, MAX_NAMED_SUBAGENTS).map((name) => `- ${name}`)
   if (names.length > MAX_NAMED_SUBAGENTS) lines.push(`- and ${names.length - MAX_NAMED_SUBAGENTS} more`)
+  // not-copy: This list is part of the turn that resumes a chat, which its agent reads as its input.
   return [lead, ...lines, 'Check what each one did, then continue the ones that did not finish.'].join('\n')
 }
 
@@ -605,6 +611,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     let chatLanes = lanes.get(key)
     if (!chatLanes) lanes.set(key, (chatLanes = new Map()))
     const before = chatLanes.get(status.toolUseId)
+    // not-copy: A sub-agent's name goes only into the turn that resumes its parent, which the agent reads as its input.
     const name =
       subagentName(status.description ?? status.subagentType) ?? before?.name ?? 'a sub-agent with no description'
     chatLanes.delete(status.toolUseId)
@@ -813,6 +820,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
 
   function fire(entry: PendingResume, at: number): void {
     const key = chatKey(entry)
+    // not-copy: This goes only into the log line that a dropped resume writes, which no window shows.
     const what = entry.reason === 'restart' ? 'a restart of the app' : 'its usage limit'
     const drop = (why: string): void => {
       pending.delete(key)
@@ -820,13 +828,17 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       changed()
     }
     const record = deps.chat(entry)
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if (!record) return drop('the chat was deleted')
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if (record.settled) return drop('the chat was put to rest')
     // A sub-agent whose parent gave it another task since: that is its next
     // step. The round that this resume began itself is not that.
     if (record.roundStartedAt !== undefined && record.roundStartedAt > (entry.round ?? entry.hitAt))
+      // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
       return drop('its parent gave it another task since')
     // Resumed as often as one stop is: what stopped it each time needs the person.
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if ((entry.attempts ?? 0) >= MAX_RESUME_ATTEMPTS) return drop(`it was resumed ${MAX_RESUME_ATTEMPTS} times already`)
     // This chat's own sessions: another chat in its workspace being written to
     // is not this one's next step.
@@ -834,12 +846,14 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       .listSessions()
       .filter((session) => session.workspaceId === entry.workspaceId && session.agentId === entry.agentId)
     const lastSent = Math.max(0, ...sessions.map((session) => session.lastUserMessageAt ?? 0))
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if (lastSent > entry.hitAt) return drop('the person has written to it since')
     // A sub-agent works for its parent: a parent that has gone has nobody to
     // tell, and one that the person has written to since has a new next step,
     // which may not want this sub-agent's work any more.
     if (record.subagentOf) {
       const parent = { workspaceId: entry.workspaceId, agentId: record.subagentOf }
+      // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
       if (deps.chat(parent) === null) return drop('its parent was deleted')
       const parentSent = Math.max(
         0,
@@ -848,6 +862,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
           .filter((session) => session.workspaceId === parent.workspaceId && session.agentId === parent.agentId)
           .map((session) => session.lastUserMessageAt ?? 0),
       )
+      // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
       if (parentSent > entry.hitAt) return drop('the person has written to its parent since')
     }
     // Still held back by a window that resets later: wait for that one.
@@ -862,6 +877,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     const live = sessions.filter((session) => session.status !== 'stopped' && session.status !== 'failed')
     if (live.some((session) => BUSY_PHASES.has(conversationSummaryPhase(session)))) {
       entry.dueSince ??= at
+      // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
       if (at - entry.dueSince > BUSY_GIVE_UP_MS) return drop('the chat stayed busy')
       entry.fireAt = at + BUSY_RETRY_MS
       return changed()
@@ -1213,7 +1229,7 @@ function unique(names: readonly string[]): string[] {
 /** A refusal in a few words, one line, as the notice shows it. */
 function failureWords(message: string | undefined): string {
   const flat = (message ?? '').replace(/\s+/gu, ' ').trim().replace(/\.$/u, '')
-  if (!flat) return 'the chat refused it'
+  if (!flat) return copy.main.usageLimits.resume.theChatRefusedIt
   return flat.length > MAX_FAILURE_LENGTH ? `${flat.slice(0, MAX_FAILURE_LENGTH - 1).trimEnd()}…` : flat
 }
 

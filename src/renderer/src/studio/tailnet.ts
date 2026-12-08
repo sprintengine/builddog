@@ -18,6 +18,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to who reaches its Studio over the tailnet, and to the
 // machines it drives: the listener (`tailnet.*`, with the `tailnet.changed`
@@ -97,8 +98,7 @@ function commandId(): string {
 
 async function served() {
   const client = await windowStudioClient()
-  if (!client.supports(STUDIO_TAILNET_CAPABILITY))
-    throw new Error('This copy of BuildDog does not serve tailnet remote control.')
+  if (!client.supports(STUDIO_TAILNET_CAPABILITY)) throw new Error(copy.studio.tailnet.thisCopyOfBuildDogDoes)
   return client
 }
 

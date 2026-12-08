@@ -58,14 +58,14 @@ export const CopyButton = memo(function CopyButton({
     if (outcome !== "copied") {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
       toast.show(
-        outcome === "unavailable" ? "Copying needs the latest build of the app." : "Could not copy to the clipboard.",
+        outcome === "unavailable" ? appCopy.phone.components.copyButton.copyingNeedsTheLatestBuild : appCopy.phone.components.copyButton.couldNotCopyToThe,
         "error",
       );
       return;
     }
     // Haptics are unsupported on web; a rejected promise there is not a failed copy.
     void Haptics.selectionAsync().catch(() => undefined);
-    AccessibilityInfo.announceForAccessibility("Copied");
+    AccessibilityInfo.announceForAccessibility(appCopy.phone.components.copyButton.copied);
     if (!mounted.current) return;
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);

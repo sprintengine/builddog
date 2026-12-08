@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { copy } from '../../../shared/copy'
 
 // How Studio runs the system `ssh` for an SSH machine (phase 8 spec, 5.1).
 //
@@ -51,14 +52,15 @@ export type DestinationCheck = { ok: true; destination: SshDestination } | { ok:
  */
 export function parseDestination(input: string): DestinationCheck {
   const text = input.trim()
-  const refuse = (why: string): DestinationCheck => ({ ok: false, message: `"${text}" ${why}` })
-  if (!text) return { ok: false, message: 'Type an SSH host or an alias from your SSH config.' }
-  if (text.length > 300) return refuse('is too long to be a host.')
-  if (text.startsWith('-')) return refuse('starts with "-", which ssh would read as an option.')
-  if (CONTROL.test(text)) return refuse('has control characters in it.')
+  const refuse = (message: string): DestinationCheck => ({ ok: false, message })
+  if (!text) return { ok: false, message: copy.main.environments.ssh.sshCommand.typeAnSSHHostOr }
+  if (text.length > 300) return refuse(copy.main.environments.ssh.sshCommand.isTooLongToBeAHost(text))
+  if (text.startsWith('-')) return refuse(copy.main.environments.ssh.sshCommand.startsWithWhichSshWould(text))
+  if (CONTROL.test(text)) return refuse(copy.main.environments.ssh.sshCommand.hasControlCharactersInIt(text))
   if (text.includes('%')) {
     // Only an IPv6 zone may carry one, and only inside brackets.
-    if (!/^(?:[^@\s]+@)?\[[^\]]+%[A-Za-z0-9_.-]+\](?::\d+)?$/u.test(text)) return refuse('has a "%" in it.')
+    if (!/^(?:[^@\s]+@)?\[[^\]]+%[A-Za-z0-9_.-]+\](?::\d+)?$/u.test(text))
+      return refuse(copy.main.environments.ssh.sshCommand.hasAPercentInIt(text))
   }
   let user: string | null = null
   let rest = text
@@ -66,32 +68,36 @@ export function parseDestination(input: string): DestinationCheck {
   if (at !== -1) {
     user = rest.slice(0, at)
     rest = rest.slice(at + 1)
-    if (!USER.test(user)) return refuse('has a user name ssh would not take.')
+    if (!USER.test(user)) return refuse(copy.main.environments.ssh.sshCommand.hasAUserNameSshWould(text))
   }
   let host = rest
   let port: number | null = null
   const bracketed = /^\[([^\]]+)\](?::(\d+))?$/u.exec(rest)
   if (bracketed) {
     host = bracketed[1]!
-    if (!IPV6.test(host)) return refuse('has an address in brackets that is not IPv6.')
+    if (!IPV6.test(host)) return refuse(copy.main.environments.ssh.sshCommand.hasAnAddressInBrackets(text))
     if (bracketed[2]) port = Number(bracketed[2])
   } else {
     const colon = rest.lastIndexOf(':')
     if (colon !== -1 && rest.indexOf(':') === colon) {
       host = rest.slice(0, colon)
       const portText = rest.slice(colon + 1)
-      if (!/^\d{1,5}$/u.test(portText)) return refuse('has a port that is not a number.')
+      if (!/^\d{1,5}$/u.test(portText)) return refuse(copy.main.environments.ssh.sshCommand.hasAPortThatIsNot(text))
       port = Number(portText)
     } else if (colon !== -1) {
       // A bare IPv6 address: no port can be told apart from it.
-      if (!IPV6.test(rest)) return refuse('is not a host ssh can reach.')
+      if (!IPV6.test(rest)) return refuse(copy.main.environments.ssh.sshCommand.isNotAHostSshCan(text))
       host = rest
     }
-    if (!host.includes(':') && FORBIDDEN.test(host)) return refuse('has characters a host name cannot have.')
-    if (!host.includes(':') && !HOST.test(host)) return refuse('is not a host name.')
+    if (!host.includes(':') && FORBIDDEN.test(host))
+      return refuse(copy.main.environments.ssh.sshCommand.hasCharactersAHostName(text))
+    if (!host.includes(':') && !HOST.test(host))
+      return refuse(copy.main.environments.ssh.sshCommand.isNotAHostName(text))
   }
-  if (port !== null && (port < 1 || port > 65_535)) return refuse('has a port outside 1–65535.')
-  if (host.startsWith('-') || host.startsWith('.')) return refuse('is not a host name.')
+  if (port !== null && (port < 1 || port > 65_535))
+    return refuse(copy.main.environments.ssh.sshCommand.hasAPortOutside(text))
+  if (host.startsWith('-') || host.startsWith('.'))
+    return refuse(copy.main.environments.ssh.sshCommand.isNotAHostName(text))
   const hostPart = host.includes(':') ? `[${host}]` : host
   // ssh takes a port only as `-p` or in a URI; the URI keeps it one argv word after `--`.
   const argv = port !== null ? `ssh://${user ? `${user}@` : ''}${hostPart}:${port}` : `${user ? `${user}@` : ''}${host}`
@@ -99,6 +105,7 @@ export function parseDestination(input: string): DestinationCheck {
 }
 
 /** The fixed options every Studio session runs with, before the destination. */
+// not-copy-block: These are ssh's own command-line options.
 export const SSH_FIXED_OPTIONS = [
   '-T',
   '-o',
@@ -131,6 +138,7 @@ export function buildSshArgs(
   return [
     ...(options.configFile ? ['-F', options.configFile] : []),
     ...SSH_FIXED_OPTIONS,
+    // not-copy: This is one of ssh's own command-line options.
     ...(options.batch ? ['-o', 'BatchMode=yes'] : []),
     '--',
     destination.argv,
@@ -186,6 +194,7 @@ export function findSshBinary(
   if (options.override) return options.override
   if (platform === 'win32') {
     const root = (options.env ?? process.env).SystemRoot ?? 'C:\\Windows'
+    // not-copy: These are the names of Windows folders, which make a path.
     const system = join(root, 'System32', 'OpenSSH', 'ssh.exe')
     return exists(system) ? system : 'ssh.exe'
   }
@@ -249,7 +258,7 @@ export function resolveDestination(
     child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')))
     child.on('error', (error) => {
       clearTimeout(timer)
-      resolve({ ok: false, message: `BuildDog couldn't run ssh (${error.message}). Is OpenSSH installed?` })
+      resolve({ ok: false, message: copy.main.environments.ssh.sshCommand.buildDogCouldntRunSshIs(error.message) })
     })
     child.on('close', (code) => {
       clearTimeout(timer)
@@ -258,7 +267,10 @@ export function resolveDestination(
       else
         resolve({
           ok: false,
-          message: `${destination.display} isn't in your SSH config and isn't a host name${stderr.trim() ? ` (${stderr.trim().split('\n').at(-1)})` : ''}.`,
+          message: copy.main.environments.ssh.sshCommand.isntInYourSSHConfig(
+            destination.display,
+            stderr.trim().split('\n').at(-1) ?? '',
+          ),
         })
     })
   })
@@ -311,7 +323,10 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
   const last = text.trim().split('\n').filter(Boolean).at(-1) ?? ''
   if (/REMOTE HOST IDENTIFICATION HAS CHANGED/u.test(text)) {
     const line = /Offending \S+ key in (\S+):(\d+)/u.exec(text)
-    const knownHosts = line && SAFE_PATH.test(line[1]!) ? `${line[1]} line ${line[2]}` : 'your known_hosts file'
+    const knownHosts =
+      line && SAFE_PATH.test(line[1]!)
+        ? `${line[1]} line ${line[2]}`
+        : copy.main.environments.ssh.sshCommand.yourKnownHostsFile
     // Only a plain host name goes into the command to copy: the banner a
     // remote prints shares this stream, and could otherwise put a second
     // command after it.
@@ -319,10 +334,7 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
     const host = named && SAFE_HOST.test(named) ? named : null
     return {
       code: 'host-key-changed',
-      message:
-        `${label}'s host key has changed since you last connected, so BuildDog did not connect: someone may be ` +
-        `intercepting the connection, or the machine was reinstalled. Check with whoever runs it. If the new key is ` +
-        `right, remove the old one (${knownHosts}) with: ssh-keygen -R ${host ?? '<its host name>'}`,
+      message: copy.main.environments.ssh.sshCommand.hostKeyHasChanged(label, knownHosts, host),
       detail: knownHosts,
     }
   }
@@ -330,17 +342,17 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
     if (options.batch)
       return {
         code: 'needs-sign-in',
-        message: `${label} isn't a known host yet. Connect to check its fingerprint.`,
+        message: copy.main.environments.ssh.sshCommand.isntAKnownHostYet(label),
       }
-    return { code: 'host-key-refused', message: `${label}'s host key was not trusted, so BuildDog did not connect.` }
+    return { code: 'host-key-refused', message: copy.main.environments.ssh.sshCommand.sHostKeyWasNot(label) }
   }
   if (/Permission denied \(([^)]*)\)/u.test(text)) {
     const methods = /Permission denied \(([^)]*)\)/u.exec(text)![1]!
     if (options.batch && /password|keyboard-interactive/u.test(methods))
-      return { code: 'needs-sign-in', message: `${label} needs you to sign in.` }
+      return { code: 'needs-sign-in', message: copy.main.environments.ssh.sshCommand.needsYouToSignIn(label) }
     return {
       code: 'permission-denied',
-      message: `${label} turned the sign-in down (it accepts: ${methods.split(',').join(', ')}). Check the user name and that your key or password is the right one.`,
+      message: copy.main.environments.ssh.sshCommand.turnedTheSignInDown(label, methods.split(',').join(', ')),
     }
   }
   // A jump host forwards with stdio (`-W`): its refusals come back as a
@@ -348,38 +360,38 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
   if (/channel \d+: open failed|UNKNOWN port 65535/u.test(text))
     return {
       code: 'jump-failed',
-      message: `The jump host on the way to ${label} did not let BuildDog through: ${last}`,
+      message: copy.main.environments.ssh.sshCommand.theJumpHostOnThe(label, last),
     }
   if (/Could not resolve hostname|Name or service not known|nodename nor servname provided/u.test(text))
     return {
       code: 'name-not-resolved',
-      message: `${label}'s address could not be found. Check the host name, or your network or VPN.`,
+      message: copy.main.environments.ssh.sshCommand.sAddressCouldNotBe(label),
     }
   if (/Connection refused/u.test(text))
     return {
       code: 'connection-refused',
-      message: `${label} refused the connection. Is SSH running there, on that port?`,
+      message: copy.main.environments.ssh.sshCommand.refusedTheConnectionIsSSH(label),
     }
   if (/Connection timed out|Operation timed out|Timeout, server .* not responding/u.test(text))
     return {
       code: 'timed-out',
-      message: `${label} did not answer in time. It may be off, asleep, or behind a network you are not on.`,
+      message: copy.main.environments.ssh.sshCommand.didNotAnswerInTime(label),
     }
   if (/No route to host|Network is unreachable/u.test(text))
-    return { code: 'unreachable', message: `${label} can't be reached from this network.` }
+    return { code: 'unreachable', message: copy.main.environments.ssh.sshCommand.cantBeReachedFromThis(label) }
   if (/Cannot execute command-line and remote command/u.test(text))
     return {
       code: 'remote-command',
-      message: `${label}'s SSH config runs a command of its own (RemoteCommand) that BuildDog could not turn off.`,
+      message: copy.main.environments.ssh.sshCommand.sSSHConfigRunsA(label),
     }
   if (/stdio forwarding failed/u.test(text))
     return {
       code: 'stdio-forwarding',
-      message: `${label} does not allow forwarding to a socket (AllowStreamLocalForwarding).`,
+      message: copy.main.environments.ssh.sshCommand.doesNotAllowForwardingTo(label),
     }
   if (/Connection closed|Connection reset|Broken pipe|closed by remote host/u.test(text))
-    return { code: 'closed', message: `The connection to ${label} was lost.` }
-  return { code: 'unknown', message: `BuildDog could not reach ${label}${last ? `: ${last}` : '.'}` }
+    return { code: 'closed', message: copy.main.environments.ssh.sshCommand.theConnectionToWasLost(label) }
+  return { code: 'unknown', message: copy.main.environments.ssh.sshCommand.buildDogCouldNotReach(label, last) }
 }
 
 /** What a spawned session needs from the askpass broker (askpass.ts), kept structural here. */

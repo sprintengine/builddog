@@ -10,6 +10,7 @@ import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../shared/data-folder-n
 import { PROJECTLESS_CHATS_DIR, projectlessScopeOf } from '../shared/projectless-chats'
 import { repoRootFromWorktreePath } from '../shared/worktree-paths'
 import { distributionHomeDirName, studioHomeDir } from './studio-home'
+import { copy } from '../shared/copy'
 
 // Where Studio keeps what it knows about a project: the chats' transcripts and
 // tool output, the backlog's config and link cache, the browser pane's
@@ -221,7 +222,7 @@ function resolveStore(root: string): Resolved {
   const known = resolved.get(cacheKey)
   if (known) return known
   if (!root.trim() || isMachinePath(root) || !isAbsolute(root)) {
-    throw new Error(`A workspace store is kept for a folder on this computer, not for ${JSON.stringify(root)}.`)
+    throw new Error(copy.main.workspaceStore.aWorkspaceStoreIsKept(JSON.stringify(root)))
   }
   let answer: Resolved
   if (distro) {

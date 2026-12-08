@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { win32 } from 'node:path'
 import { resolveWindowsProgramOnPathSync, windowsPowerShellPath } from '../command-on-path'
 import { killProcessTree } from '../process-tree-kill'
+import { copy } from '../../shared/copy'
 
 type CliSpawnTarget = { file: string; args: string[]; windowsVerbatimArguments?: boolean }
 
@@ -53,16 +54,13 @@ export function cliSpawnTarget(
       resolveWindowsProgramOnPathSync('node', { pathValue: env.PATH ?? env.Path ?? '', exists }),
     )
     if (target) return { file: target.file, args: [...target.args, ...args] }
-    throw new Error(
-      `${command} is a batch file, and Windows cannot start one in ${deps.cwd}: it would run in the Windows folder instead. ` +
-        "Set the CLI's command to its .exe in Settings › Agents, or run this chat on its WSL machine.",
-    )
+    throw new Error(copy.main.providers.cliChildProcess.isABatchFileAndWindows(command, deps.cwd))
   }
   if (lower.endsWith('.cmd') || lower.endsWith('.bat')) {
     const line = [command, ...args]
       .map((value) => {
         if (/["%\r\n]/.test(value))
-          throw new Error(`Cannot start ${command} safely: an argument contains a quote, percent sign or line break.`)
+          throw new Error(copy.main.providers.cliChildProcess.cannotStartSafelyAnArgument(command))
         return `"${value}"`
       })
       .join(' ')
@@ -126,6 +124,7 @@ function readTextOrNull(path: string): string | null {
 function powerShellTarget(script: string, args: string[], env: NodeJS.ProcessEnv): CliSpawnTarget {
   return {
     file: windowsPowerShellPath(env),
+    // not-copy: arguments that PowerShell reads, not words that a person reads.
     args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
   }
 }

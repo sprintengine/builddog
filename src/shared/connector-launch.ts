@@ -22,6 +22,7 @@
  * installed. Everything else is refused loudly.
  */
 import type { McpServerConfig, McpSettings } from './electron-api'
+import { copy } from './copy'
 
 type ResolvedConnectorLaunch = {
   /** Identity for naming the launched chat (workspace title, kickoff prompt). */
@@ -59,14 +60,14 @@ export function resolveConnectorLaunchFrom(input: {
     if (installedEntry) {
       return {
         ok: false,
-        title: `${name} is disabled`,
-        message: `${name} is disabled in MCP settings. Enable it to launch a connector chat.`,
+        title: copy.shared.connectorLaunch.isDisabled(name),
+        message: copy.shared.connectorLaunch.isDisabledInMCPSettings(name),
       }
     }
     return {
       ok: false,
-      title: 'Connector unavailable',
-      message: `The ${connectorId} MCP is not in MCP settings. Install the plugin that carries it to launch a chat.`,
+      title: copy.shared.connectorLaunch.connectorUnavailable,
+      message: copy.shared.connectorLaunch.theMCPIsNotIn(connectorId),
     }
   }
 

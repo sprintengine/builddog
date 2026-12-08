@@ -12,10 +12,13 @@ import {
   formatBytes,
   isCodexInitializeTimeout,
 } from './codex-start-failure'
+import { CodexRpcTimeoutError } from './codex-json-rpc'
 
 test('only the initialize timeout is explained', () => {
-  expect(isCodexInitializeTimeout(new Error('Codex initialize timed out.'))).toBe(true)
-  expect(isCodexInitializeTimeout(new Error('Codex thread/resume timed out.'))).toBe(false)
+  expect(isCodexInitializeTimeout(new CodexRpcTimeoutError('initialize'))).toBe(true)
+  expect(isCodexInitializeTimeout(new CodexRpcTimeoutError('thread/resume'))).toBe(false)
+  // The same words without the class are some other failure, not the timeout.
+  expect(isCodexInitializeTimeout(new Error(new CodexRpcTimeoutError('initialize').message))).toBe(false)
   expect(isCodexInitializeTimeout('Codex initialize timed out.')).toBe(false)
 })
 

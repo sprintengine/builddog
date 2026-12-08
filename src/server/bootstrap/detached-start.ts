@@ -19,6 +19,7 @@ import { ensurePrivateDirectory } from '../rpc/studio-rpc-listener'
 import type { ServerBootstrapEnvelope } from './envelope'
 import { FAILED_UPDATE_FILENAME, readHostId, readServerRecordFile, type FailedUpdateRecord } from './server-record'
 import { writeFileAtomicSync } from '../platform/atomic-file'
+import { copy } from '../../shared/copy'
 
 // `studio-server start --detach`: how an SSH session starts a managed server
 // that outlives it (phase 8 spec, 5.7; decision R32).
@@ -147,7 +148,7 @@ async function takeStartLock(
       continue
     }
     if (Date.now() > deadline)
-      throw new DetachedStartError('busy', 'Another start of the BuildDog server here has not finished.')
+      throw new DetachedStartError('busy', copy.server.bootstrap.detachedStart.anotherStartOfTheBuildDog)
     await sleep(250)
   }
 }
@@ -175,10 +176,7 @@ async function replaceServer(
   }
   for (let waited = 0; waited < 5_000 && isRunning(pid); waited += 250) await sleep(250)
   if (isRunning(pid))
-    throw new DetachedStartError(
-      'replace',
-      `The old BuildDog server (pid ${pid}) did not stop, so it was not replaced.`,
-    )
+    throw new DetachedStartError('replace', copy.server.bootstrap.detachedStart.theOldBuildDogServerPid(pid))
 }
 
 function envelopeFor(options: DetachedStartOptions, tree: ServerTree, tokenHash: string): ServerBootstrapEnvelope {
@@ -281,10 +279,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       // network). Its pid means nothing here, so it is never signalled.
       const record = readRecord(runDir)
       if (record && record.hostId !== readHostId() && holder.hostname !== hostname())
-        return fail(
-          'other-host',
-          `A BuildDog server is already running for this home on ${holder.hostname}. One server serves one home; give this machine its own data directory to run another.`,
-        )
+        return fail('other-host', copy.server.bootstrap.detachedStart.aBuildDogServerIsAlready(holder.hostname))
       if (isRunning(holder.pid)) {
         if (!options.replace) {
           options.print(`${READY_MARKER} ${JSON.stringify({ attached: true, record: readRecord(runDir) })}`)
@@ -339,12 +334,17 @@ async function fallBack(
   const previous = previousTree(options, update.from)
   const again = previous
     ? await launch(previous)
-    : { ok: false as const, message: `Its tree (server-${update.from}) is no longer on this machine.` }
+    : { ok: false as const, message: copy.server.bootstrap.detachedStart.itsTreeServerIsNo(update.from) }
   return fail(
     'update-failed',
     again.ok
-      ? `BuildDog server ${update.to} did not start, so ${update.from} runs again. ${update.reason}`
-      : `BuildDog server ${update.to} did not start, and ${update.from} did not start again either. ${update.reason} ${again.message}`,
+      ? copy.server.bootstrap.detachedStart.buildDogServerDidNotStart(update.to, update.from, update.reason)
+      : copy.server.bootstrap.detachedStart.buildDogServerDidNotStart2(
+          update.to,
+          update.from,
+          update.reason,
+          again.message,
+        ),
   )
 }
 
@@ -366,6 +366,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
   renameSync(stagedToken, tokenPath)
   const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex')
 
+  // not-copy: The log file's name on disk, which no person reads as words.
   const logPath = join(options.logsDir, `server-${new Date().toISOString().slice(0, 10)}.log`)
   const logFd = openSync(logPath, 'a', 0o600)
   const child = spawn(options.execPath, [tree.entry, '--bootstrap', 'stdio'], {
@@ -388,7 +389,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
   )
   if (!boot) {
     child.kill('SIGKILL')
-    return { ok: false, message: `The BuildDog server did not start. ${logTail(logPath)}` }
+    return { ok: false, message: copy.server.bootstrap.detachedStart.theBuildDogServerDidNot(logTail(logPath)) }
   }
   stdin.write(`${JSON.stringify(envelopeFor(options, tree, tokenHash))}\n`)
   const ready = await nextFrame(
@@ -400,7 +401,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
   if (!ready || ready.t !== 'ready') {
     child.kill('SIGKILL')
     const said = ready && typeof ready.message === 'string' ? ready.message : logTail(logPath)
-    return { ok: false, message: `The BuildDog server did not become ready. ${said}` }
+    return { ok: false, message: copy.server.bootstrap.detachedStart.theBuildDogServerDidNot2(said) }
   }
   // Let it go: the server's own session, nothing of ours holding it.
   stdout.destroy()

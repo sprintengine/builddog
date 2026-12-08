@@ -21,6 +21,7 @@ import {
 import type { MarketplaceResourceResolver } from './resources'
 import { trustPinsMatch, type TrustGrant } from './trust-tokens'
 import { isRecord } from '../../shared/records'
+import { copy } from '../../shared/copy'
 
 const MARKETPLACE_PLUGIN_INSTALLS_FILENAME = 'marketplace-plugin-installs.json'
 // A receipt records the skill copies a Claude Code plugin install wrote; a
@@ -113,7 +114,7 @@ async function installOrUpdateMarketplacePlugin(
   const entry = validateRegistryEntry(rawInput.entry)
   if (!entry.ok) return { ok: false, message: entry.message, issues: entry.issues }
   if (rawInput.grant && rawInput.grant.entryId !== entry.entry.id) {
-    return { ok: false, message: 'The trust approval is for a different extension.' }
+    return { ok: false, message: copy.main.marketplace.pluginLifecycle.theTrustApprovalIsFor }
   }
   // Only the harnesses the app writes skills for: a name outside that set is
   // a path segment nobody chose (`join(workspaceRoot, '.' + harness, …)`).
@@ -130,7 +131,7 @@ async function installOrUpdateMarketplacePlugin(
   // their content is Claude's plugin format, routed through the claude-plugin
   // adapter (skills copied into workspace harness dirs) behind the trust gate.
   if (!isClaudeCodePluginEntry(entry.entry)) {
-    return { ok: false, message: `${entry.entry.name} is not a Claude Code plugin, so there is nothing to install.` }
+    return { ok: false, message: copy.main.marketplace.pluginLifecycle.isNotAClaudeCode(entry.entry.name) }
   }
   return installClaudeCodePluginEntry(entry.entry, input, services, store, previous)
 }
@@ -212,8 +213,8 @@ async function installClaudeCodePluginEntry(
       trust: 'unsigned',
       loadEligible: false,
       updated,
-      message: 'Claude Code plugin requires trust approval before install.',
-      issues: [{ path: 'source', message: 'Grant trust in the marketplace trust gate before installing this plugin.' }],
+      message: copy.main.marketplace.pluginLifecycle.claudeCodePluginRequiresTrust,
+      issues: [{ path: 'source', message: copy.main.marketplace.pluginLifecycle.grantTrustInTheMarketplace }],
     }
   }
   const workspaceRoot = input.workspaceRoot?.trim()
@@ -223,7 +224,7 @@ async function installClaudeCodePluginEntry(
       sourceUrl,
       classification: 'unsigned',
       updated,
-      message: 'Workspace root is required to install Claude Code plugin skills.',
+      message: copy.main.marketplace.pluginLifecycle.workspaceRootIsRequiredTo,
     }
   }
 
@@ -282,7 +283,7 @@ async function installClaudeCodePluginEntry(
             sourceUrl,
             classification: 'unsigned',
             updated,
-            message: `A skill folder named "${dir}" already exists in ${SKILL_HARNESS_DIR[harness]}/skills and is not owned by this plugin. Remove or rename it, then install again.`,
+            message: copy.main.marketplace.pluginLifecycle.aSkillFolderNamedAlready(dir, SKILL_HARNESS_DIR[harness]),
           }
         }
       }
@@ -297,7 +298,7 @@ async function installClaudeCodePluginEntry(
         sourceUrl,
         classification: 'unsigned',
         updated,
-        message: `Could not snapshot previous marketplace plugin install: ${previousSnapshot.message}`,
+        message: copy.main.marketplace.pluginLifecycle.couldNotSnapshotPreviousMarketplace(previousSnapshot.message),
       }
     }
 
@@ -321,7 +322,7 @@ async function installClaudeCodePluginEntry(
           id: dir,
           installedDirName: dir,
           harnesses: attempted,
-          message: 'Partial copy rolled back.',
+          message: copy.main.marketplace.pluginLifecycle.partialCopyRolledBack,
         }
         const rollback = await rollbackInstalledComponents(entry.id, [...components, partial], input)
         const restored = previousSnapshot.snapshot
@@ -337,7 +338,7 @@ async function installClaudeCodePluginEntry(
               loadEligible: false,
               installed: components,
               updated,
-              message: `Could not copy plugin skill "${dir}": ${formatError(error)}`,
+              message: copy.main.marketplace.pluginLifecycle.couldNotCopyPluginSkill(dir, formatError(error)),
             },
             rollback,
           ),
@@ -349,7 +350,7 @@ async function installClaudeCodePluginEntry(
         id: dir,
         installedDirName: dir,
         harnesses,
-        message: `Installed for ${harnesses.join(', ')}.`,
+        message: copy.main.marketplace.pluginLifecycle.installedFor(harnesses.join(', ')),
       })
     }
 
@@ -395,7 +396,7 @@ async function installClaudeCodePluginEntry(
                 loadEligible: false,
                 installed: receipt.components,
                 updated: true,
-                message: `Could not remove previous marketplace plugin components: ${removed.message}`,
+                message: copy.main.marketplace.pluginLifecycle.couldNotRemovePreviousMarketplace(removed.message),
               },
               rollback,
             ),
@@ -423,7 +424,7 @@ async function installClaudeCodePluginEntry(
             loadEligible: false,
             installed: receipt.components,
             updated,
-            message: `Could not write marketplace plugin install receipt: ${formatError(error)}`,
+            message: copy.main.marketplace.pluginLifecycle.couldNotWriteMarketplacePlugin(formatError(error)),
           },
           rollback,
         ),
@@ -439,9 +440,7 @@ async function installClaudeCodePluginEntry(
     })
     const notices =
       download.metadataOnlySkills.length > 0
-        ? [
-            `${download.metadataOnlySkills.length} skill${download.metadataOnlySkills.length === 1 ? '' : 's'} in this plugin (${download.metadataOnlySkills.join(', ')}) ${download.metadataOnlySkills.length === 1 ? 'ships' : 'ship'} without bundled content and ${download.metadataOnlySkills.length === 1 ? 'was' : 'were'} not installed.`,
-          ]
+        ? [copy.main.marketplace.pluginLifecycle.skillsShipWithoutBundledContent(download.metadataOnlySkills)]
         : []
     return {
       ok: true,
@@ -467,13 +466,14 @@ async function uninstallMarketplacePlugin(
   services: MarketplacePluginLifecycleServices,
 ): Promise<MarketplacePluginUninstallResult> {
   const pluginId = input.pluginId?.trim()
-  if (!pluginId) return { ok: false, message: 'Plugin id is required.' }
+  if (!pluginId) return { ok: false, message: copy.main.marketplace.pluginLifecycle.pluginIdIsRequired }
 
   const storeResult = await loadInstallStore(services.receiptStorePath)
   if (!storeResult.ok) return { ok: false, message: storeResult.message }
   const store = storeResult.store
   const receipt = store.plugins[pluginId]
-  if (!receipt) return { ok: false, message: `Marketplace plugin ${pluginId} is not installed.` }
+  if (!receipt)
+    return { ok: false, message: copy.main.marketplace.pluginLifecycle.marketplacePluginIsNotInstalled(pluginId) }
 
   const result = await uninstallReceipt(receipt, input)
   if (!result.ok) return result
@@ -506,7 +506,7 @@ async function removeSkillComponent(
   input: MarketplacePluginUninstallInput,
 ): Promise<void> {
   const workspaceRoot = input.workspaceRoot?.trim()
-  if (!workspaceRoot) throw new Error('Workspace root is required to uninstall skill components.')
+  if (!workspaceRoot) throw new Error(copy.main.marketplace.pluginLifecycle.workspaceRootIsRequiredTo2)
   const dirName = component.installedDirName ?? component.id
   const result = await uninstallSkill({
     workspaceRoot,
@@ -597,7 +597,7 @@ function knownSkillHarnesses(harnesses: readonly string[]): SkillHarness[] {
 }
 
 function rollbackMessage(name: string, offered: number, installed: number): string {
-  return `${name} version ${offered} is older than the installed version ${installed}, so it was not installed.`
+  return copy.main.marketplace.pluginLifecycle.versionIsOlderThanThe(name, offered, installed)
 }
 
 function pinMismatchResult(
@@ -610,8 +610,8 @@ function pinMismatchResult(
     sourceUrl,
     ...(classification ? { classification } : {}),
     updated,
-    message: 'This extension changed after you reviewed it, so nothing was installed. Review it again.',
-    issues: [{ path: 'source', message: 'Installed content does not match the reviewed content.' }],
+    message: copy.main.marketplace.pluginLifecycle.thisExtensionChangedAfterYou,
+    issues: [{ path: 'source', message: copy.main.marketplace.pluginLifecycle.installedContentDoesNotMatch }],
   }
 }
 
@@ -654,7 +654,7 @@ function appendRollbackFailure<T extends Extract<MarketplacePluginRegistryInstal
   if (rollback.ok) return result
   return {
     ...result,
-    message: `${result.message} Rollback after failed marketplace install also failed: ${rollback.message}`,
+    message: copy.main.marketplace.pluginLifecycle.rollbackAfterFailedMarketplace(result.message, rollback.message),
   }
 }
 
@@ -665,7 +665,7 @@ function appendRestoreFailure<T extends Extract<MarketplacePluginRegistryInstall
   if (restore.ok) return result
   return {
     ...result,
-    message: `${result.message} Restore of previous marketplace install also failed: ${restore.message}`,
+    message: copy.main.marketplace.pluginLifecycle.restoreOfPreviousMarketplaceInstall(result.message, restore.message),
   }
 }
 
@@ -687,7 +687,12 @@ function validateRegistryEntry(
   | { ok: true; entry: MarketplacePluginEntry }
   | { ok: false; message: string; issues?: Array<{ path: string; message: string }> } {
   const result = validateMarketplaceIndex({ schemaVersion: 1, plugins: [entry] })
-  if (!result.ok) return { ok: false, message: 'Marketplace plugin registry entry is invalid.', issues: result.issues }
+  if (!result.ok)
+    return {
+      ok: false,
+      message: copy.main.marketplace.pluginLifecycle.marketplacePluginRegistryEntryIs,
+      issues: result.issues,
+    }
   return { ok: true, entry: result.marketplace.plugins[0] }
 }
 
@@ -699,7 +704,10 @@ async function loadInstallStore(
     return { ok: true, store: validateInstallStore(JSON.parse(await readFile(path, 'utf8'))) }
   } catch (error) {
     if (isMissingFileError(error)) return { ok: true, store: empty }
-    return { ok: false, message: `Marketplace plugin install receipt store is invalid: ${formatError(error)}` }
+    return {
+      ok: false,
+      message: copy.main.marketplace.pluginLifecycle.marketplacePluginInstallReceiptStore(formatError(error)),
+    }
   }
 }
 
@@ -711,38 +719,41 @@ async function writeInstallStore(path: string, store: MarketplacePluginInstallSt
 
 function validateInstallStore(value: unknown): MarketplacePluginInstallStore {
   if (!isRecord(value) || value.schemaVersion !== INSTALL_STORE_SCHEMA_VERSION || !isRecord(value.plugins)) {
-    throw new Error(`schemaVersion must be ${INSTALL_STORE_SCHEMA_VERSION} and plugins must be an object.`)
+    throw new Error(copy.main.marketplace.pluginLifecycle.schemaVersionMustBeAndPlugins(INSTALL_STORE_SCHEMA_VERSION))
   }
   const plugins: Record<string, MarketplacePluginInstallReceipt> = {}
   for (const [pluginId, receipt] of Object.entries(value.plugins)) {
-    if (!isSafeIdentifier(pluginId)) throw new Error(`plugins.${pluginId}: plugin id is not safe.`)
+    if (!isSafeIdentifier(pluginId))
+      throw new Error(copy.main.marketplace.pluginLifecycle.pluginsPluginIdIsNot(pluginId))
     plugins[pluginId] = validateReceipt(receipt, `plugins.${pluginId}`)
   }
   return { schemaVersion: INSTALL_STORE_SCHEMA_VERSION, plugins }
 }
 
 function validateReceipt(value: unknown, path: string): MarketplacePluginInstallReceipt {
-  if (!isRecord(value)) throw new Error(`${path}: receipt must be an object.`)
-  if (!isSafeIdentifier(value.id)) throw new Error(`${path}.id: id is required and must be a safe identifier.`)
+  if (!isRecord(value)) throw new Error(copy.main.marketplace.pluginLifecycle.receiptMustBeAnObject(path))
+  if (!isSafeIdentifier(value.id)) throw new Error(copy.main.marketplace.pluginLifecycle.idIdIsRequiredAnd(path))
   if (typeof value.displayName !== 'string' || value.displayName.trim().length === 0) {
-    throw new Error(`${path}.displayName: displayName is required.`)
+    throw new Error(copy.main.marketplace.pluginLifecycle.displayNameDisplayNameIsRequired(path))
   }
   const version = value.version
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
-    throw new Error(`${path}.version: version must be a non-negative integer.`)
+    throw new Error(copy.main.marketplace.pluginLifecycle.versionVersionMustBeA(path))
   }
-  if (typeof value.sourceUrl !== 'string') throw new Error(`${path}.sourceUrl: sourceUrl must be a string.`)
+  if (typeof value.sourceUrl !== 'string')
+    throw new Error(copy.main.marketplace.pluginLifecycle.sourceUrlSourceUrlMustBeA(path))
   if (
     value.classification !== 'verified' &&
     value.classification !== 'community' &&
     value.classification !== 'unsigned'
   ) {
-    throw new Error(`${path}.classification: classification must be verified, community, or unsigned.`)
+    throw new Error(copy.main.marketplace.pluginLifecycle.classificationClassificationMustBe(path))
   }
   if (typeof value.installedAt !== 'string' || value.installedAt.trim().length === 0) {
-    throw new Error(`${path}.installedAt: installedAt is required.`)
+    throw new Error(copy.main.marketplace.pluginLifecycle.installedAtInstalledAtIsRequired(path))
   }
-  if (!Array.isArray(value.components)) throw new Error(`${path}.components: components must be an array.`)
+  if (!Array.isArray(value.components))
+    throw new Error(copy.main.marketplace.pluginLifecycle.componentsComponentsMustBeAn(path))
   const receipt: MarketplacePluginInstallReceipt = {
     id: value.id,
     displayName: value.displayName,
@@ -758,11 +769,11 @@ function validateReceipt(value: unknown, path: string): MarketplacePluginInstall
 }
 
 function validateReceiptComponent(value: unknown, path: string): MarketplacePluginInstalledComponent {
-  if (!isRecord(value)) throw new Error(`${path}: component must be an object.`)
+  if (!isRecord(value)) throw new Error(copy.main.marketplace.pluginLifecycle.componentMustBeAnObject(path))
   if (typeof value.kind !== 'string' || !RECEIPT_COMPONENT_KINDS.has(value.kind)) {
-    throw new Error(`${path}.kind: unsupported component kind.`)
+    throw new Error(copy.main.marketplace.pluginLifecycle.kindUnsupportedComponentKind(path))
   }
-  if (!isSafeIdentifier(value.id)) throw new Error(`${path}.id: component id must be safe.`)
+  if (!isSafeIdentifier(value.id)) throw new Error(copy.main.marketplace.pluginLifecycle.idComponentIdMustBe(path))
   const component: MarketplacePluginInstalledComponent = {
     kind: value.kind as MarketplacePluginInstalledComponent['kind'],
     id: value.id,
@@ -770,7 +781,7 @@ function validateReceiptComponent(value: unknown, path: string): MarketplacePlug
   }
   if (value.installedDirName !== undefined) {
     if (!isSafeIdentifier(value.installedDirName))
-      throw new Error(`${path}.installedDirName: installed directory name must be safe.`)
+      throw new Error(copy.main.marketplace.pluginLifecycle.installedDirNameInstalledDirectory(path))
     component.installedDirName = value.installedDirName
   }
   if (value.harnesses !== undefined)
@@ -783,9 +794,9 @@ function validateReceiptComponent(value: unknown, path: string): MarketplacePlug
 }
 
 function validateStringArray(value: unknown, path: string, predicate: (entry: unknown) => entry is string): string[] {
-  if (!Array.isArray(value)) throw new Error(`${path}: must be an array.`)
+  if (!Array.isArray(value)) throw new Error(copy.main.marketplace.pluginLifecycle.mustBeAnArray(path))
   return value.map((entry, index) => {
-    if (!predicate(entry)) throw new Error(`${path}[${index}]: value must be a safe string.`)
+    if (!predicate(entry)) throw new Error(copy.main.marketplace.pluginLifecycle.valueMustBeASafe(path, index))
     return entry
   })
 }

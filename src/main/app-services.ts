@@ -171,6 +171,7 @@ import {
   installIntegrationLedger,
   INTEGRATION_LEDGER_FILE,
 } from './integrations/ledger'
+import { copy } from '../shared/copy'
 
 /** How long a chat the shell asks the server to start may take: a worktree lease, then the launch. */
 const CONVERSATION_LAUNCH_TIMEOUT_MS = 120_000
@@ -777,7 +778,7 @@ export function createAppServices(
       if (!workspace || (workspace.mode && workspace.mode !== 'standard')) return null
       const agents = Object.values(workspace.agents ?? {})
       const agentName = agents.length > 1 ? workspace.agents?.[agentId]?.name : undefined
-      return { title: workspace.name || 'Chat', ...(agentName ? { agentName } : {}) }
+      return { title: workspace.name || copy.main.appServices.chat, ...(agentName ? { agentName } : {}) }
     },
     show: (notice) => shellBridge.notify(notice),
   })
@@ -1220,7 +1221,7 @@ export function createAppServices(
       // owner connection; the window's socket goes to main's loopback route.
       if (route.kind === 'ssh') {
         if (!ssh)
-          return { ok: false, code: 'unsupported_route', message: 'SSH machines are not turned on in this app.' }
+          return { ok: false, code: 'unsupported_route', message: copy.main.appServices.sSHMachinesAreNotTurned }
         return ssh.environments.windowTicket(route.machine, { windowKey, origin })
       }
       // A WSL distribution's own window listener, asked over the owner
@@ -1233,7 +1234,7 @@ export function createAppServices(
           origin,
         })
       if (route.kind !== 'tailnet')
-        return { ok: false, code: 'unsupported_route', message: 'This window reaches that machine through this one.' }
+        return { ok: false, code: 'unsupported_route', message: copy.main.appServices.thisWindowReachesThatMachine }
       return server.rpc.call<EnvironmentTicketResult>(SERVER_METHODS.meshWindowTicket, {
         connectionId: route.connection,
         origin,
@@ -1315,6 +1316,7 @@ export function createAppServices(
   // `update.status` follows its state, sent whole on every change.
   server.rpc.handle(SHELL_METHODS.updateStart, (payload) => {
     const { commandId, targetVersion } = (payload ?? {}) as { commandId?: unknown; targetVersion?: unknown }
+    // not-copy: every client sends a command id with update.start, so only a broken caller reaches this.
     if (typeof commandId !== 'string' || !commandId)
       return { ok: false, message: 'The update was asked for without a command id.' }
     return desktopUpdates.start({ commandId, ...(typeof targetVersion === 'string' ? { targetVersion } : {}) })
@@ -1572,7 +1574,9 @@ export function createAppServices(
         .catch((error: unknown): ConversationLaunchResult => ({
           ok: false,
           code: 'server_unavailable',
-          message: `The BuildDog server did not start the chat: ${error instanceof Error ? error.message : String(error)}`,
+          message: copy.main.appServices.theBuildDogServerDidNot(
+            error instanceof Error ? error.message : String(error),
+          ),
         })),
     updateService,
     withIpcDiagnostics,

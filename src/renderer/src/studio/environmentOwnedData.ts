@@ -63,8 +63,11 @@ function forgetWindowMemory(environmentIds: ReadonlySet<string>): void {
     const environmentId = chatMemoryEnvironmentOf(key)
     return environmentId !== null && environmentIds.has(environmentId)
   }
+  // not-copy: this names the store in a console warning only, which no person reads in the app.
   settle('drafts and pending sends', () => composerDraftStore().getState().forgetChats(isGone))
+  // not-copy: this names the store in a console warning only, which no person reads in the app.
   settle('conversation views', () => forgetConversationViews(isGone))
+  // not-copy: this names the store in a console warning only, which no person reads in the app.
   settle("forks' pictures", () => forgetForkedAttachments(isGone))
 }
 

@@ -304,7 +304,7 @@ export type ServerInfo = {
   version: string
   gatewaySocket: string | null
   tailnetBound: string | null
-  /** Which cipher seals the server's secrets. */
-  cipher: 'desktop keychain (through the shell)' | 'key file'
+  /** Which cipher seals the server's secrets, in words that Settings shows. */
+  cipher: string
   rssMb: number
 }

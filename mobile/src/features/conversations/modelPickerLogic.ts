@@ -88,13 +88,13 @@ export type PickerProvider = {
 export type PickerSelection = { cli: string | null; model: string | null };
 
 /** The trigger's words while nothing is picked on New, and the sheet's row for it. */
-export const DESKTOP_DEFAULT_LABEL = "Desktop default";
+export const DESKTOP_DEFAULT_LABEL = copy.phone.conversations.modelPickerLogic.desktopDefault;
 /** The effort ramp's first stop: no level passed, the CLI's own default effort. The desktop's word. */
-export const EFFORT_UNSET_LABEL = "Auto";
+export const EFFORT_UNSET_LABEL = copy.phone.conversations.modelPickerLogic.auto;
 /** The note a chat whose model cannot change wears over its list, in the desktop's words. */
-export const MODEL_SET_ONCE_NOTE = "model is set once the chat starts";
+export const MODEL_SET_ONCE_NOTE = copy.phone.conversations.modelPickerLogic.modelIsSetOnceThe;
 /** The note on a model the chat runs that the catalog no longer lists. */
-export const NOT_LISTED_NOTE = "Not listed";
+export const NOT_LISTED_NOTE = copy.phone.conversations.modelPickerLogic.notListed;
 
 const WINDOW_SUFFIX = /^(.+)\[([^\]]+)\]$/u;
 

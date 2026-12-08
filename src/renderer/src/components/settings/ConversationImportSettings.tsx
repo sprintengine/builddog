@@ -81,7 +81,9 @@ function ConversationImportReady({
             })
           }}
         >
-          {importing ? 'Importing…' : selected.size === 1 ? 'Import 1 session' : `Import ${selected.size} sessions`}
+          {importing
+            ? copy.settings.conversationImportSettings.importing
+            : copy.settings.conversationImportSettings.importSessions(selected.size)}
         </ModalButton>
       </ModalFooter>
     </>

@@ -35,12 +35,15 @@ export function restRefusalToast(
   answer: Extract<WorkspaceLifecycleResult, { ok: false }>,
 ): ShowToastInput {
   if (gesture === 'snooze' && answer.code === 'working') return stillWorkingToast(name)
-  const title = gesture === 'settle' ? `${name} was not settled` : `${name} was not snoozed`
+  const title =
+    gesture === 'settle'
+      ? copy.workspace.sidebar.restGesture.wasNotSettled(name)
+      : copy.workspace.sidebar.restGesture.wasNotSnoozed(name)
   const description =
     answer.code === 'working'
-      ? 'An agent in it is working. Settle it once it has finished.'
+      ? copy.workspace.sidebar.restGesture.anAgentInItIs
       : answer.code === 'stale'
-        ? 'It changed just now. Look at it again.'
+        ? copy.workspace.sidebar.restGesture.itChangedJustNowLook
         : answer.message
   return { tone: 'neutral', title, description }
 }

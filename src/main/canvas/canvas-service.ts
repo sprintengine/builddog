@@ -60,6 +60,7 @@ import { checkCanvasExport, writeCanvasExport } from './canvas-export'
 import { canvasReaderKey } from './canvas-service-types'
 import type { CanvasActor, CanvasService } from './canvas-service-types'
 import { errorMessage } from '../../shared/errors'
+import { copy } from '../../shared/copy'
 
 /** Main → renderer pushes. The invoke channels live in `ipc/canvas-ipc.ts`. */
 export const CANVAS_SCENE_CHANNEL = 'canvas:scene'
@@ -474,14 +475,11 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       if (!normalized.ok) return normalized
       return locateForeign(workspaceId, ref.store, normalized.value)
     }
-    if (!workspaceId) return canvasFail('no_workspace', 'This call named no workspace.')
+    if (!workspaceId) return canvasFail('no_workspace', copy.main.canvas.canvasService.thisCallNamedNoWorkspace)
     if (!normalized.ok) return normalized
     const root = deps.resolveWorkspaceRoot(workspaceId)
     if (!root) {
-      return canvasFail(
-        'unknown_workspace',
-        `Workspace ${workspaceId} is not open, or has no project folder to keep boards in.`,
-      )
+      return canvasFail('unknown_workspace', copy.main.canvas.canvasService.workspaceIsNotOpenOr(workspaceId))
     }
     // A board with no folder is one of the store's, which lives outside the
     // project; one with a folder is that file in the project.
@@ -490,22 +488,22 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     // spelled `ssh://…`): resolved here it would name a folder under this
     // process's working directory, so a board inside it is refused.
     if (!inStore && !projectRootIsHere(root)) {
-      return canvasFail(
-        'forbidden',
-        "Boards inside a folder on an SSH machine are not available yet. Name the board without a folder to keep it in this computer's board store.",
-      )
+      return canvasFail('forbidden', copy.main.canvas.canvasService.boardsInsideAFolderOn)
     }
     const base = inStore ? deps.resolveBoardStore?.(workspaceId, root) : root
     if (!base) {
-      return canvasFail('unknown_workspace', `Workspace ${workspaceId} has no board store to keep ${ref.path} in.`)
+      return canvasFail(
+        'unknown_workspace',
+        copy.main.canvas.canvasService.workspaceHasNoBoardStore(workspaceId, ref.path),
+      )
     }
     const absolutePath = paths.resolve(base, normalized.value)
     if (!strictlyInside(base, absolutePath)) {
       return canvasFail(
         'forbidden',
         inStore
-          ? `A board must live inside the board store: ${ref.path}`
-          : `A board must live inside the project: ${ref.path}`,
+          ? copy.main.canvas.canvasService.aBoardMustLiveInside(ref.path)
+          : copy.main.canvas.canvasService.aBoardMustLiveInside2(ref.path),
       )
     }
     return canvasOk({
@@ -528,22 +526,22 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
    * still checked to be inside the folder it was made from.
    */
   function locateForeign(workspaceId: string, store: string, path: string): CanvasResult<Located> {
-    if (!isCanvasStoreKey(store)) return canvasFail('invalid_path', 'That is not a board store.')
+    if (!isCanvasStoreKey(store)) return canvasFail('invalid_path', copy.main.canvas.canvasService.thatIsNotABoard)
     const catalogue = deps.storeCatalogue
-    if (!catalogue) return canvasFail('forbidden', 'This BuildDog cannot reach the boards of another project.')
+    if (!catalogue) return canvasFail('forbidden', copy.main.canvas.canvasService.thisBuildDogCannotReachThe)
     const inStore = canvasBoardIsInStore(path)
     const base = inStore ? catalogue.storeDirectory(store) : catalogue.projectFolder(store)
     if (!base) {
       return canvasFail(
         'not_found',
         inStore
-          ? `There is no board store ${store} on this machine.`
-          : `The project of ${store} is not known on this machine, so ${path} cannot be found.`,
+          ? copy.main.canvas.canvasService.thereIsNoBoardStore(store)
+          : copy.main.canvas.canvasService.theProjectOfIsNot(store, path),
       )
     }
     const absolutePath = paths.resolve(base, path)
     if (!strictlyInside(base, absolutePath)) {
-      return canvasFail('forbidden', `A board must live inside the folder of its id: ${path}`)
+      return canvasFail('forbidden', copy.main.canvas.canvasService.aBoardMustLiveInside3(path))
     }
     return canvasOk({
       workspaceId,
@@ -681,9 +679,9 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     try {
       text = await deps.fs.readFile(board.absolutePath)
     } catch (error) {
-      if (!isMissing(error)) return fsFailure('The board file could not be read', error)
+      if (!isMissing(error)) return fsFailure(copy.main.canvas.canvasService.theBoardFileCouldNot, error)
       if (!create) {
-        return canvasFail('not_found', `There is no board at ${board.path}.`)
+        return canvasFail('not_found', copy.main.canvas.canvasService.thereIsNoBoardAt(board.path))
       }
       const scene = emptyScene()
       board.elements = []
@@ -711,7 +709,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
   }
 
   async function ensureBoard(ref: CanvasBoardRef, opts: { create?: boolean } = {}): Promise<CanvasResult<BoardEntry>> {
-    if (disposed) return canvasFail('worker_unavailable', 'The canvas service is shutting down.')
+    if (disposed) return canvasFail('worker_unavailable', copy.main.canvas.canvasService.theCanvasServiceIsShutting)
     const located = locate(ref)
     if (!located.ok) return located
     const board = entryFor(located.value)
@@ -731,7 +729,9 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       return loaded.error.code === 'not_found' && located.value.foreignStore
         ? canvasFail(
             'not_found',
-            `There is no board ${canvasBoardId(located.value.foreignStore, located.value.path)}. A board named by its id is never created.`,
+            copy.main.canvas.canvasService.thereIsNoBoardA(
+              canvasBoardId(located.value.foreignStore, located.value.path),
+            ),
           )
         : loaded
     }
@@ -778,7 +778,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
   async function writeScene(board: BoardEntry): Promise<CanvasResult<void>> {
     // The last line of defence for a worker answering after the app decided to
     // quit: nothing writes into the person's project once the service is down.
-    if (disposed) return canvasFail('worker_unavailable', 'The canvas service is shutting down.')
+    if (disposed) return canvasFail('worker_unavailable', copy.main.canvas.canvasService.theCanvasServiceIsShutting)
     board.elements = dropStaleTombstones(board.elements, deps.now())
     board.files = referencedFiles(board)
     const text = serializeSceneFile({
@@ -790,7 +790,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     try {
       await deps.fs.mkdir(board.directory)
     } catch (error) {
-      return fsFailure(`The folder for ${board.path} could not be created`, error)
+      return fsFailure(copy.main.canvas.canvasService.theFolderForCouldNot(board.path), error)
     }
     if (deps.fs.writeFileAtomic) {
       // Someone else's disk: one write, made only if the file is still what
@@ -798,9 +798,10 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       // the caller reads and merges before it tries again.
       try {
         const written = await deps.fs.writeFileAtomic(board.absolutePath, text, { ifMatch: board.lastSeenHash })
-        if (!written.ok) return canvasFail('fs_conflict', `${board.path} changed on disk while it was being written.`)
+        if (!written.ok)
+          return canvasFail('fs_conflict', copy.main.canvas.canvasService.changedOnDiskWhileIt(board.path))
       } catch (error) {
-        return fsFailure(`The board ${board.path} could not be written`, error)
+        return fsFailure(copy.main.canvas.canvasService.theBoardCouldNotBe(board.path), error)
       }
     } else {
       // The temp file shares the board's directory so the rename is on one
@@ -811,7 +812,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
         await deps.fs.rename(temp, board.absolutePath)
       } catch (error) {
         await deps.fs.unlink(temp).catch(() => {})
-        return fsFailure(`The board ${board.path} could not be written`, error)
+        return fsFailure(copy.main.canvas.canvasService.theBoardCouldNotBe(board.path), error)
       }
     }
     board.lastSeenHash = contentHash(text)
@@ -1060,20 +1061,14 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     if (!board.diskDirty && !(await changedOnDisk(board))) return canvasOk(undefined)
     const state = await reloadFromDisk(board)
     if (state === 'unparseable') {
-      return canvasFail(
-        'invalid_scene',
-        `${board.path} has been changed on disk into something this app cannot read, so nothing was written and that file is untouched. Fix or revert it and try again.`,
-      )
+      return canvasFail('invalid_scene', copy.main.canvas.canvasService.hasBeenChangedOnDisk(board.path))
     }
     return canvasOk(undefined)
   }
 
   /** A board whose file changed under two writes in a row: a failed write, as any other. */
   function keptChanging<T>(board: BoardEntry): CanvasResult<T> {
-    return canvasFail(
-      'forbidden',
-      `The board ${board.path} could not be written: it kept changing on disk. Read it again and retry.`,
-    )
+    return canvasFail('forbidden', copy.main.canvas.canvasService.theBoardCouldNotBe2(board.path))
   }
 
   function armIdleSweep(board: BoardEntry): void {
@@ -1121,7 +1116,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     actor: CanvasActor,
     touched: string[],
   ): Promise<CanvasResult<void>> {
-    if (disposed) return canvasFail('worker_unavailable', 'The canvas service is shutting down.')
+    if (disposed) return canvasFail('worker_unavailable', copy.main.canvas.canvasService.theCanvasServiceIsShutting)
     const before = board.elements
     const beforeFiles = board.files
     board.elements = dropStaleTombstones(
@@ -1222,7 +1217,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       }>
     >,
   ): Promise<CanvasResult<T>> {
-    const entry = beginAction(board, action, 'in progress', actor)
+    const entry = beginAction(board, action, copy.main.canvas.canvasService.inProgress, actor)
     let attempts = 0
     for (;;) {
       const base = board.elements
@@ -1270,7 +1265,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
         // fight for the element.
         const error = {
           code: 'interrupted' as const,
-          message: 'The person edited the same elements while this ran. Read the board again and retry.',
+          message: copy.main.canvas.canvasService.thePersonEditedTheSame,
         }
         finishAction(entry, 'interrupted', { summary: 'interrupted', error: error.message })
         return { ok: false, error }
@@ -1297,7 +1292,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
         errors: report.errors.join(' '),
       })
     }
-    return `Text was measured with a fallback font: the board's own ${report.missing.join(', ')} did not load, so label sizes may be a little off. Restart the app if the text looks wrong.`
+    return copy.main.canvas.canvasService.textWasMeasuredWithA(report.missing.join(', '))
   }
 
   function withFontWarning(warnings: string[]): string[] {
@@ -1309,10 +1304,10 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
 
   async function listBoards(workspaceId: string): Promise<CanvasResult<CanvasBoardSummary[]>> {
     const id = typeof workspaceId === 'string' ? workspaceId.trim() : ''
-    if (!id) return canvasFail('no_workspace', 'This call named no workspace.')
+    if (!id) return canvasFail('no_workspace', copy.main.canvas.canvasService.thisCallNamedNoWorkspace)
     const root = deps.resolveWorkspaceRoot(id)
     if (!root) {
-      return canvasFail('unknown_workspace', `Workspace ${id} is not open, or has no project folder to keep boards in.`)
+      return canvasFail('unknown_workspace', copy.main.canvas.canvasService.workspaceIsNotOpenOr2(id))
     }
     const found: FoundBoard[] = []
     // The store first: it is where every board made since the move lives. It
@@ -1352,7 +1347,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
    */
   async function listAllBoards(workspaceId?: string): Promise<CanvasResult<CanvasMachineListing>> {
     const catalogue = deps.storeCatalogue
-    if (!catalogue) return canvasFail('forbidden', 'This BuildDog cannot list the boards of other projects.')
+    if (!catalogue) return canvasFail('forbidden', copy.main.canvas.canvasService.thisBuildDogCannotListThe)
     const asker = typeof workspaceId === 'string' && workspaceId.trim() ? workspaceId.trim() : null
     const askerRoot = asker ? deps.resolveWorkspaceRoot(asker) : null
     const askerStore = askerRoot ? catalogue.storeKeyOf(askerRoot) : null
@@ -1382,7 +1377,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     )
     const note =
       found.length >= LIST_MAX_SCANNED
-        ? `These are the most recent of more than ${LIST_MAX_SCANNED} boards.`
+        ? copy.main.canvas.canvasService.theseAreTheMostRecent(LIST_MAX_SCANNED)
         : (catalogue.listNote ?? null)
     return canvasOk({ boards, note })
   }
@@ -1492,10 +1487,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
   async function confineBoard(ref: CanvasBoardRef): Promise<CanvasResult<void>> {
     const located = locate(ref)
     if (!located.ok) return located
-    const outside = canvasFail<void>(
-      'not_found',
-      `There is no board at ${located.value.path} inside its folder. A link that leads out of the folder is not followed for another device.`,
-    )
+    const outside = canvasFail<void>('not_found', copy.main.canvas.canvasService.thereIsNoBoardAt2(located.value.path))
     const realPath = deps.fs.realPath
     if (!realPath) return outside
     try {
@@ -1515,7 +1507,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       return canvasOk(stat.isFile)
     } catch (error) {
       if (isMissing(error)) return canvasOk(false)
-      return fsFailure(`${located.value.path} could not be checked`, error)
+      return fsFailure(copy.main.canvas.canvasService.couldNotBeChecked(located.value.path), error)
     }
   }
 
@@ -1545,7 +1537,11 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
           tempIds: result.tempIds,
           warnings: withFontWarning(result.warnings),
         },
-        summary: `created ${result.created.length}, updated ${result.updated.length}, deleted ${result.deleted.length}`,
+        summary: copy.main.canvas.canvasService.createdUpdatedDeleted(
+          result.created.length,
+          result.updated.length,
+          result.deleted.length,
+        ),
       })
     })
     if (!applied.ok) return applied
@@ -1566,12 +1562,12 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     if (!board.ok) return board
     const entry = board.value
     if (!request || typeof request.op !== 'string' || !Array.isArray(request.elementIds)) {
-      return canvasFail('invalid_edit', 'A layout needs an op and the elements to apply it to.')
+      return canvasFail('invalid_edit', copy.main.canvas.canvasService.aLayoutNeedsAnOp)
     }
     const known = new Set(liveIds(entry.elements))
     const missing = request.elementIds.filter((id) => typeof id !== 'string' || !known.has(id))
     if (missing.length > 0) {
-      return canvasFail('unknown_element', `These elements are not on this board: ${missing.join(', ')}`)
+      return canvasFail('unknown_element', copy.main.canvas.canvasService.theseElementsAreNotOn(missing.join(', ')))
     }
     const applied = await runAgentMutation(entry, 'canvas.layout', actor, async (base, _files) => {
       const response = await deps.worker.call({ kind: 'layout', elements: base, request })
@@ -1584,7 +1580,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
         // because the elements are freehand strokes is a result the agent has
         // to see, or it will believe the board is straight.
         value: withFontWarning(response.value.warnings ?? []),
-        summary: `${request.op} over ${request.elementIds.length} element(s)`,
+        summary: copy.main.canvas.canvasService.overElementS(request.op, request.elementIds.length),
       })
     })
     if (!applied.ok) return applied
@@ -1603,10 +1599,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     const hasMermaid = typeof request?.mermaid === 'string' && request.mermaid.trim().length > 0
     const hasScene = request?.scene !== undefined && request.scene !== null
     if (hasMermaid === hasScene) {
-      return canvasFail(
-        'invalid_edit',
-        'An import takes either a mermaid definition or a scene, not both and not neither.',
-      )
+      return canvasFail('invalid_edit', copy.main.canvas.canvasService.anImportTakesEitherA)
     }
 
     const applied = await runAgentMutation(entry, 'canvas.import', actor, async (base, _files) => {
@@ -1640,7 +1633,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
           tempIds: {},
           warnings: withFontWarning([]),
         } satisfies CanvasEditResult,
-        summary: `${mode} import of ${imported.length} element(s)`,
+        summary: copy.main.canvas.canvasService.importOfElementS(mode, imported.length),
       })
     })
     if (!applied.ok) return applied
@@ -1665,8 +1658,8 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       return canvasFail(
         'invalid_scene',
         wanted
-          ? 'None of those elements are on this board; there is nothing to capture.'
-          : 'The board is empty; there is nothing to capture.',
+          ? copy.main.canvas.canvasService.noneOfThoseElementsAre
+          : copy.main.canvas.canvasService.theBoardIsEmptyThere,
       )
     }
     const requested =
@@ -1712,10 +1705,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     })
     if (!smaller.ok) return smaller
     if (smaller.value.image.data.length <= SCREENSHOT_JPEG_BUDGET) return canvasOk(smaller.value.image)
-    return canvasFail(
-      'too_large',
-      'This board does not fit in one image at a readable size. Capture a frame or a selection instead.',
-    )
+    return canvasFail('too_large', copy.main.canvas.canvasService.thisBoardDoesNotFit)
   }
 
   async function requestOpen(ref: CanvasBoardRef): Promise<CanvasResult<{ revealed: boolean }>> {
@@ -1872,7 +1862,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     // change what survives. It stays on the wire because the ANSWER is about
     // it — a tab whose base is behind is told so by getting elements back.
     return enqueue(entry, async () => {
-      if (disposed) return canvasFail('worker_unavailable', 'The canvas service is shutting down.')
+      if (disposed) return canvasFail('worker_unavailable', copy.main.canvas.canvasService.theCanvasServiceIsShutting)
       let merged: CanvasElement[] = []
       // Twice at most: a write another client's change got in ahead of is
       // merged again over what it wrote; a second in a row is a failed write.
@@ -1905,7 +1895,9 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       touch(entry)
       recordHumanAction(
         entry,
-        `${merged.filter((element) => element.isDeleted !== true).length} element(s) on the board`,
+        copy.main.canvas.canvasService.elementSOnTheBoard(
+          merged.filter((element) => element.isDeleted !== true).length,
+        ),
       )
       // The sender already has what it sent; echoing it back would fight the
       // person's own cursor. Every OTHER window hears about it.

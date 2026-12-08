@@ -43,6 +43,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient, windowStudioIsAnotherMachine } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to what its Studio is extended with: the marketplace and
 // installing from it or from GitHub (`marketplace.*`), the agent CLIs' plugin
@@ -131,7 +132,7 @@ async function call<M extends StudioMethod>(
   params: StudioMethodParams<M>,
 ): Promise<StudioMethodResult<M>> {
   const client = await windowStudioClient()
-  if (!client.supports(capability)) throw new Error(`This copy of BuildDog does not serve ${method}.`)
+  if (!client.supports(capability)) throw new Error(copy.studio.extensions.thisCopyOfBuildDogDoes(method))
   return client.request(method, params)
 }
 

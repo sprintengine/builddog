@@ -14,6 +14,7 @@ import {
   type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to what its Studio's agents are set up with beyond their
 // CLIs: the Studio protocol's `knowledge.resolveRoot`, `mcp.sync`,
@@ -33,8 +34,7 @@ export type AgentSetupApi = {
   builtinSkillStatus(input: { workspaceRoot: string | null; skillId: string }): Promise<BuiltinSkillStatus>
 }
 
-const UNSERVED =
-  'This copy of BuildDog is older than this app and does not serve its agents’ setup. Update it to use it here.'
+const UNSERVED = copy.studio.agentSetup.thisCopyOfBuildDogIs
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

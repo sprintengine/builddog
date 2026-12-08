@@ -14,8 +14,9 @@ import type {
   ConversationRevertResult,
 } from '../shared/conversation-runtime'
 import { errorMessage } from '../shared/errors'
+import { copy } from '../shared/copy'
 
-const CHECKPOINT_FAILED = 'Checkpoint operation failed.'
+const CHECKPOINT_FAILED = copy.main.conversationCheckpoints.checkpointOperationFailed
 
 export type ConversationCheckpointResult = { ok: true; ref: string } | { ok: false; message: string; skipped?: boolean }
 
@@ -30,6 +31,7 @@ const LSTAT_BATCH = 64
 const SIDECARS = ['.sprintengine', '.multi-code']
 // The line a checkpoint's message records HEAD on, so a turn can tell its own
 // work from what a pull or rebase brought in (see `authoredPaths`).
+// not-copy: The trailer goes into a checkpoint commit's message and is read back with a regular expression, so no person reads it.
 const HEAD_TRAILER = 'Head:'
 // The most nested repositories with no commit a snapshot looks for and leaves out.
 const MAX_UNBORN_REPOSITORIES = 64
@@ -122,7 +124,7 @@ export class ConversationCheckpoints {
       return {
         ok: false,
         skipped: true,
-        message: 'Checkpoints paused: capturing in this repository keeps failing or is slow.',
+        message: copy.main.conversationCheckpoints.checkpointsPausedCapturingInThis,
       }
     const started = Date.now()
     const result = await this.captureIn(root, key, turnSeq, point)
@@ -183,10 +185,10 @@ export class ConversationCheckpoints {
       const after = this.ref(input.key, input.turnSeq, 'post')
       const diff = await this.diff(root, before, after, (await this.authoredPaths(root, before, after)) ?? undefined)
       if (input.path !== undefined && !diff.files.some((file) => file.path === input.path))
-        return { ok: false, message: 'File is not part of this turn.' }
+        return { ok: false, message: copy.main.conversationCheckpoints.fileIsNotPartOf }
       if (input.path !== undefined) {
         const file = diff.files.find((file) => file.path === input.path)!
-        if (file.binary) return { ok: false, message: 'Binary checkpoint files cannot be displayed as text.' }
+        if (file.binary) return { ok: false, message: copy.main.conversationCheckpoints.binaryCheckpointFilesCannotBe }
         const original = file.status === 'added' ? '' : await this.readText(root, before, input.path)
         const modified = file.status === 'deleted' ? '' : await this.readText(root, after, input.path)
         const patch = await this.git(root, [
@@ -230,7 +232,7 @@ export class ConversationCheckpoints {
       const target = input.undo
         ? await this.latestRecovery(root, input.key, input.turnSeq, 'undo')
         : this.ref(input.key, input.turnSeq, 'pre')
-      if (!target) return { ok: false, message: 'There is no revert to undo for this turn.' }
+      if (!target) return { ok: false, message: copy.main.conversationCheckpoints.thereIsNoRevertTo }
       // A file the target holds may be ignored now; capture it anyway so the
       // diff shows it and the recovery ref can bring back what is replaced.
       const current = await this.worktreeTree(root, await this.blobPaths(root, target))
@@ -243,7 +245,7 @@ export class ConversationCheckpoints {
         return {
           ok: false,
           changed: true,
-          message: 'The files to restore changed since they were shown. Review the new list and confirm again.',
+          message: copy.main.conversationCheckpoints.theFilesToRestoreChanged,
         }
       // Record the exact state about to be replaced before changing any path,
       // for an undo as much as for a revert: work done after a revert is as
@@ -265,7 +267,8 @@ export class ConversationCheckpoints {
         // and never through a symlinked parent that leads out of the work tree.
         const info = await lstat(path).catch(() => null)
         if (!info) continue
-        if (info.isDirectory()) throw new Error(`Cannot remove directory ${file.path} during revert.`)
+        if (info.isDirectory())
+          throw new Error(copy.main.conversationCheckpoints.cannotRemoveDirectoryDuringRevert(file.path))
         safePath(await realpath(root), join(await realpath(dirname(path)), basename(path)))
         await rm(path, { force: true })
       }
@@ -343,6 +346,7 @@ export class ConversationCheckpoints {
     point: string,
     head: string | null = null,
   ): Promise<string> {
+    // not-copy: the message of a hidden checkpoint commit, which no branch or window shows.
     const message = ['-m', `Conversation checkpoint ${turnSeq} ${point}`]
     if (head) message.push('-m', `${HEAD_TRAILER} ${head}`)
     return (await this.git(root, ['commit-tree', tree, ...message], IDENTITY)).trim()
@@ -440,7 +444,8 @@ export class ConversationCheckpoints {
     return createHash('sha256').update(`${key.workspaceId}\0${key.agentId}`).digest('hex').slice(0, 24)
   }
   private ref(key: ConversationKey, turnSeq: number, point: string): string {
-    if (!Number.isSafeInteger(turnSeq) || turnSeq < 1) throw new Error('Turn sequence is invalid.')
+    if (!Number.isSafeInteger(turnSeq) || turnSeq < 1)
+      throw new Error(copy.main.conversationCheckpoints.turnSequenceIsInvalid)
     return `${PREFIX}${this.identity(key)}/${turnSeq}-${point}`
   }
   private async root(cwd: string): Promise<string> {
@@ -450,7 +455,7 @@ export class ConversationCheckpoints {
     const object = `${ref}:${path}`
     const size = Number((await this.git(root, ['cat-file', '-s', object])).trim())
     if (!Number.isFinite(size) || size > 2 * 1024 * 1024)
-      throw new Error('Checkpoint file exceeds the 2 MB text preview limit.')
+      throw new Error(copy.main.conversationCheckpoints.checkpointFileExceedsThe2)
     return this.git(root, ['show', object])
   }
 
@@ -458,14 +463,14 @@ export class ConversationCheckpoints {
     const paths = (await this.git(root, [...LONG_PATHS_CONFIG, 'ls-files', '--others', '--exclude-standard', '-z']))
       .split('\0')
       .filter((path) => path && !isSidecar(path))
-    if (paths.length > this.limits.files) return 'Checkpoints skipped: too many untracked files.'
+    if (paths.length > this.limits.files) return copy.main.conversationCheckpoints.checkpointsSkippedTooManyUntracked
     let bytes = 0
     for (let start = 0; start < paths.length; start += LSTAT_BATCH) {
       const sizes = await Promise.all(
         paths.slice(start, start + LSTAT_BATCH).map(async (path) => (await lstatIn(root, path))?.size ?? 0),
       )
       bytes += sizes.reduce((sum, size) => sum + size, 0)
-      if (bytes > this.limits.bytes) return 'Checkpoints skipped: untracked files exceed the size limit.'
+      if (bytes > this.limits.bytes) return copy.main.conversationCheckpoints.checkpointsSkippedUntrackedFiles
     }
     return null
   }
@@ -708,7 +713,7 @@ export class ConversationCheckpoints {
   ): Promise<string> {
     const result = await runGitCommand(cwd, args, env, { ...(stdin !== undefined ? { stdin } : {}), ...options })
     if (!result.ok) {
-      const message = result.message || result.stderr || 'Checkpoint git operation failed.'
+      const message = result.message || result.stderr || copy.main.conversationCheckpoints.checkpointGitOperationFailed
       throw result.timedOut ? new CheckpointGitTimeout(message) : new Error(message)
     }
     return result.stdout
@@ -739,7 +744,7 @@ function safePath(root: string, path: string): string {
   const rel = relative(root, absolute)
   // A parent step, not a name: `..env` is a file in the work tree.
   if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
-    throw new Error('Checkpoint path escapes the work tree.')
+    throw new Error(copy.main.conversationCheckpoints.checkpointPathEscapesTheWork)
   return absolute
 }
 /**

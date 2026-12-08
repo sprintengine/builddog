@@ -15,6 +15,7 @@ import {
   LOGINS_SEEDS,
   LOGINS_VOLUME,
 } from './container-logins'
+import { copy } from '../../../shared/copy'
 
 // The shell scripts a container's host runs (docs/design/container-chats.md),
 // as pure functions of what they act on, so each is read and tested here.
@@ -32,6 +33,7 @@ export const CONTAINER_HOME = '/home/node'
 export const CONTAINER_WORK = '/home/node/work'
 
 function checkName(name: string): string {
+  // not-copy: Container names are the ones that BuildDog made, so only a programming mistake reaches this.
   if (!CONTAINER_NAME.test(name)) throw new Error(`Not a container name BuildDog made: ${name}`)
   return name
 }
@@ -45,7 +47,8 @@ function checkName(name: string): string {
  */
 export function dockerCommand(context: string | null | undefined): string {
   if (!context || context === 'default') return 'docker'
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(context)) throw new Error(`Not a Docker context name: ${context}`)
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(context))
+    throw new Error(copy.main.environments.container.containerScripts.notADockerContextName(context))
   return `docker --context ${context}`
 }
 
@@ -53,6 +56,7 @@ export function dockerCommand(context: string | null | undefined): string {
 const DOCKERFILE_END = 'SPRINTENGINE_DOCKERFILE_END_7f3a'
 
 function checkImage(image: string): string {
+  // not-copy: The image tag is one that BuildDog computed, so only a programming mistake reaches this.
   if (!/^[a-z0-9][a-z0-9._/-]{0,127}:[A-Za-z0-9._-]{1,128}$/u.test(image)) throw new Error(`Not an image tag: ${image}`)
   return image
 }
@@ -99,7 +103,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
     const via = context === 'colima' || context?.startsWith('colima-') ? ' (Colima)' : ''
     return {
       state: 'ready',
-      words: `Docker${version ? ` ${version}` : ''} is running on ${where}${via}.`,
+      words: copy.main.environments.container.containerScripts.dockerIsRunningOn(version, where, via),
       imageReady,
       canStart: null,
       context,
@@ -108,7 +112,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
   if (state === 'stopped')
     return {
       state: 'stopped',
-      words: `Colima is installed on ${where}, but it is stopped.`,
+      words: copy.main.environments.container.containerScripts.colimaIsInstalledOnBut(where),
       imageReady: false,
       canStart: 'colima',
     }
@@ -117,8 +121,8 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
       state: 'not-running',
       words:
         parts[1] === 'colima-up'
-          ? `Colima is running on ${where}, but Docker does not answer.`
-          : `Docker is installed on ${where}, but it is not running.`,
+          ? copy.main.environments.container.containerScripts.colimaIsRunningOnBut(where)
+          : copy.main.environments.container.containerScripts.dockerIsInstalledOnBut(where),
       imageReady: false,
       canStart: null,
     }
@@ -127,14 +131,14 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
       state: 'missing',
       words:
         parts[1] === 'colima'
-          ? `Colima is on ${where}, but Docker's command is not.`
-          : `Docker was not found on ${where}.`,
+          ? copy.main.environments.container.containerScripts.colimaIsOnButDockers(where)
+          : copy.main.environments.container.containerScripts.dockerWasNotFoundOn(where),
       imageReady: false,
       canStart: null,
     }
   return {
     state: 'unreachable',
-    words: `BuildDog could not ask ${where} about Docker.`,
+    words: copy.main.environments.container.containerScripts.buildDogCouldNotAskAbout(where),
     imageReady: false,
     canStart: null,
   }
@@ -142,6 +146,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
 
 /** Start Colima with its own saved settings; nothing about its size is changed. */
 export function startColimaScript(): string {
+  // not-copy: This is the shell command that starts Colima.
   return 'colima start'
 }
 
@@ -151,6 +156,7 @@ export function startColimaScript(): string {
  */
 export function buildImageScript(image: string, dockerfile: string, context: string | null = null): string {
   if (dockerfile.split('\n').some((line) => line.trim() === DOCKERFILE_END))
+    // not-copy: The Dockerfile is BuildDog's own, so only a programming mistake puts the heredoc's end line in it.
     throw new Error('The Dockerfile holds the line that ends it.')
   return [
     `${dockerCommand(context)} build -q -t ${checkImage(image)} --label ${IMAGE_LABEL}=agent - <<'${DOCKERFILE_END}'`,
@@ -182,10 +188,12 @@ export function runContainerScript(input: {
   loginsVolume?: string
 }): string {
   const name = checkName(input.name)
+  // not-copy: The machine id is one that BuildDog minted, so only a programming mistake reaches this.
   if (!/^[a-f0-9]{16}$/u.test(input.machineId)) throw new Error('Not a machine id BuildDog minted.')
   const docker = dockerCommand(input.context)
   const home = homeVolumeName(name)
   const logins = input.loginsVolume ?? LOGINS_VOLUME
+  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
   if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
   return [
     `${docker} volume create --label ${CONTAINER_LABEL}=1 --label ${CONTAINER_MACHINE_LABEL}=${input.machineId} ${home} >/dev/null || exit 4`,
@@ -356,6 +364,7 @@ export function cloneScript(input: { name: string; address: string; folder: stri
   const name = checkName(input.name)
   const docker = dockerCommand(input.context)
   if (!/^[A-Za-z0-9._-]{1,64}$/u.test(input.folder) || input.folder.startsWith('.'))
+    // not-copy: The folder name is one that BuildDog derived from the address, so only a programming mistake reaches this.
     throw new Error('Not a folder name BuildDog chose.')
   const path = `${CONTAINER_WORK}/${input.folder}`
   const inside = [
@@ -440,13 +449,22 @@ export function removalOutcome(
   const said = /^@@removed (\S+)/mu.exec(result.stdout)?.[1]
   if (said === 'yes' || said === 'absent') return { ok: true }
   if (said === 'not-ours')
-    return { ok: false, message: `${name} is not a container BuildDog made, so it was left alone.` }
+    return { ok: false, message: copy.main.environments.container.containerScripts.isNotAContainerBuildDog(name) }
   // Nothing removes it later: the person deletes it again once Docker answers, or forgets its record.
-  const after = `Delete it again once Docker answers there, or forget only its record.`
+  const after = copy.main.environments.container.containerScripts.deleteItAgainOnceDocker
   if (said === 'no-docker')
-    return { ok: false, message: `Docker is not running on ${where}, so ${name} is still there. ${after}` }
+    return {
+      ok: false,
+      message: copy.main.environments.container.containerScripts.dockerIsNotRunningOn(where, name, after),
+    }
   const last = result.stderr.trim().split('\n').filter(Boolean).pop()?.trim()
   if (result.code === null)
-    return { ok: false, message: `${where} did not answer in time, so ${name} is still there. ${after}` }
-  return { ok: false, message: `${name} could not be removed on ${where}${last ? `: ${last}` : '.'} ${after}` }
+    return {
+      ok: false,
+      message: copy.main.environments.container.containerScripts.didNotAnswerInTime(where, name, after),
+    }
+  return {
+    ok: false,
+    message: copy.main.environments.container.containerScripts.couldNotBeRemovedOn(name, where, last, after),
+  }
 }

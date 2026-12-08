@@ -69,19 +69,24 @@ export function parseCliModelManifest(source: unknown): CliModelManifestParse {
     try {
       raw = JSON.parse(source)
     } catch {
+      // not-copy: the only caller catches this refusal and keeps the manifest it already holds, so no person or agent reads it.
       return { ok: false, message: 'The model manifest is not valid JSON.' }
     }
   }
+  // not-copy: the only caller catches this refusal and keeps the manifest it already holds, so no person or agent reads it.
   if (!isRecord(raw)) return { ok: false, message: 'The model manifest is not an object.' }
   if (raw.schemaVersion !== SCHEMA_VERSION) {
+    // not-copy: the only caller catches this refusal and keeps the manifest it already holds, so no person or agent reads it.
     return {
       ok: false,
       message: `The model manifest's schema version (${String(raw.schemaVersion)}) is not one this build reads.`,
     }
   }
   if (typeof raw.updatedAt !== 'string' || Number.isNaN(Date.parse(raw.updatedAt))) {
+    // not-copy: the only caller catches this refusal and keeps the manifest it already holds, so no person or agent reads it.
     return { ok: false, message: 'The model manifest has no readable updatedAt.' }
   }
+  // not-copy: the only caller catches this refusal and keeps the manifest it already holds, so no person or agent reads it.
   if (!isRecord(raw.clis)) return { ok: false, message: 'The model manifest lists no CLIs.' }
   const clis: Record<string, CliModelManifestCli> = {}
   for (const [cli, entry] of Object.entries(raw.clis)) {

@@ -1,4 +1,5 @@
 import type { PullRequestDetail, PullRequestDiffPage } from "../../api/pullRequests";
+import { copy } from "../../../../src/shared/copy";
 
 // What the pull request viewer says, as words: the state, the checks, the
 // reviews and comments. Kept free of React Native so the regression suite
@@ -11,9 +12,11 @@ export function pullRequestStateWords(detail: Pick<PullRequestDetail, "state" | 
   text: string;
   tone: PullRequestTone;
 } {
-  if (detail.state === "merged") return { text: "Merged", tone: "toneMerged" };
-  if (detail.state === "closed") return { text: "Closed", tone: "toneError" };
-  return detail.isDraft ? { text: "Draft", tone: "textMuted" } : { text: "Open", tone: "toneGood" };
+  if (detail.state === "merged") return { text: copy.phone.pullRequests.pullRequestView.merged, tone: "toneMerged" };
+  if (detail.state === "closed") return { text: copy.phone.pullRequests.pullRequestView.closed, tone: "toneError" };
+  return detail.isDraft
+    ? { text: copy.phone.pullRequests.pullRequestView.draft, tone: "textMuted" }
+    : { text: copy.phone.pullRequests.pullRequestView.open, tone: "toneGood" };
 }
 
 /** The checks in one line: "2 failing, 1 running, 12 passed", or "No checks". */
@@ -22,40 +25,43 @@ export function checksSummaryWords(checks: PullRequestDetail["checks"]): {
   tone: "good" | "warn" | "danger" | "neutral";
 } {
   const total = checks.passed + checks.failed + checks.pending;
-  if (total === 0) return { text: "No checks", tone: "neutral" };
+  if (total === 0) return { text: copy.phone.pullRequests.pullRequestView.noChecks, tone: "neutral" };
   const parts = [
     checks.failed ? `${checks.failed} failing` : null,
     checks.pending ? `${checks.pending} running` : null,
     checks.passed ? `${checks.passed} passed` : null,
   ].filter(Boolean);
   const tone = checks.failed ? "danger" : checks.pending ? "warn" : "good";
-  return { text: checks.failed || checks.pending ? parts.join(", ") : `All ${total} passed`, tone };
+  return {
+    text: checks.failed || checks.pending ? parts.join(", ") : copy.phone.pullRequests.pullRequestView.allPassed(total),
+    tone,
+  };
 }
 
 /** The review state in one line: GitHub's decision, then the counts behind it. */
 export function reviewSummaryWords(detail: Pick<PullRequestDetail, "reviewDecision" | "reviews">): string {
   const decision =
     detail.reviewDecision === "approved"
-      ? "Approved"
+      ? copy.phone.pullRequests.pullRequestView.approved
       : detail.reviewDecision === "changes-requested"
-        ? "Changes requested"
+        ? copy.phone.pullRequests.pullRequestView.changesRequested
         : detail.reviewDecision === "review-required"
-          ? "Review required"
+          ? copy.phone.pullRequests.pullRequestView.reviewRequired
           : null;
   const { approved, changesRequested, commented } = detail.reviews;
   const counts = [
-    approved ? `${approved} ${approved === 1 ? "approval" : "approvals"}` : null,
-    changesRequested ? `${changesRequested} asking for changes` : null,
-    commented ? `${commented} commented` : null,
+    approved ? copy.phone.pullRequests.pullRequestView.approvals(approved) : null,
+    changesRequested ? copy.phone.pullRequests.pullRequestView.askingForChanges(changesRequested) : null,
+    commented ? copy.phone.pullRequests.pullRequestView.commented(commented) : null,
   ].filter(Boolean);
-  if (!decision && !counts.length) return "No reviews yet";
+  if (!decision && !counts.length) return copy.phone.pullRequests.pullRequestView.noReviewsYet;
   return [decision, counts.join(", ")].filter(Boolean).join(" · ");
 }
 
 /** "3 comments and reviews", "1 comment or review", "No comments yet". */
 export function remarksSummaryWords(remarks: PullRequestDetail["remarks"]): string {
-  if (remarks.total === 0) return "No comments yet";
-  return remarks.total === 1 ? "1 comment or review" : `${remarks.total} comments and reviews`;
+  if (remarks.total === 0) return copy.phone.pullRequests.pullRequestView.noCommentsYet;
+  return remarks.total === 1 ? copy.phone.pullRequests.pullRequestView.n1CommentOrReview : copy.phone.pullRequests.pullRequestView.commentsAndReviews(remarks.total);
 }
 
 /** The base and head as the header's subtitle: "main ← feature". */

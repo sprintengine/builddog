@@ -172,7 +172,7 @@ export function AddSkillSourceModal({
         {phase.kind === 'scanning' ? (
           <div className="flex items-center gap-2 text-body text-[color:var(--text-muted)]">
             <Spinner size={14} />
-            {`Walking ${repo.trim()}…`}
+            {appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.walking(repo.trim())}
           </div>
         ) : null}
 
@@ -202,7 +202,9 @@ export function AddSkillSourceModal({
             aria-expanded={discovering}
             className="self-start"
           >
-            {discovering ? 'Hide search' : "Don't have one in mind? Search GitHub"}
+            {discovering
+              ? appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.hideSearch
+              : appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.dontHaveOneInMind}
           </LinkButton>
         ) : null}
         {phase.kind === 'idle' && discovering ? (
@@ -227,7 +229,9 @@ export function AddSkillSourceModal({
                 so the button's only possible outcome is a failure. */}
             {phase.mergedIntoBuiltin ? null : (
               <GhostButton size="md" disabled={removing} onClick={() => void remove(phase.source.id)}>
-                {removing ? 'Removing…' : 'Remove source'}
+                {removing
+                  ? appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.removing
+                  : appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.removeSource}
               </GhostButton>
             )}
             <PrimaryButton size="md" onClick={onClose}>
@@ -244,7 +248,9 @@ export function AddSkillSourceModal({
               onClick={() => void scan()}
               disabled={repo.trim().length === 0 || phase.kind === 'scanning'}
             >
-              {phase.kind === 'scanning' ? 'Adding…' : 'Add'}
+              {phase.kind === 'scanning'
+                ? appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.adding
+                : appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.add}
             </PrimaryButton>
           </>
         )}
@@ -277,8 +283,7 @@ function ScanSummary({ scan }: { scan: ScanResult }): JSX.Element {
             {appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.plugins}
           </dt>
           <dd className="text-[color:var(--text-strong)]">
-            {plugins.length}
-            {linked > 0 ? ` · ${linked} of them link to other repositories, read when opened` : ''}
+            {appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.pluginCount(plugins.length, linked)}
           </dd>
         </>
       ) : null}

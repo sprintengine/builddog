@@ -53,6 +53,7 @@ export const LOGINS_HOME_LINKS: Readonly<Record<string, string>> = {
  * Claude Code's first-run answers, and git's use of the GitHub CLI for GitHub.
  * Neither holds a credential.
  */
+// not-copy: The seeds are configuration files for the CLIs and for git, not words that a person reads.
 export const LOGINS_SEEDS: Readonly<Record<string, string>> = {
   'claude/.claude.json': '{"hasCompletedOnboarding":true,"bypassPermissionsModeAccepted":true}\n',
   'config/git/config': [

@@ -23,6 +23,7 @@ export const ReplyContext = createContext<{ streaming: boolean } | null>(null);
 // and drawn in another: Android's sans-serif (Roboto) is both the WebView's
 // and react-native-svg's; on iOS the system face has no name the page and
 // react-native-svg agree on, and Helvetica is in both.
+// not-copy: these are font family names that the drawing looks up, not words that a person reads.
 const DIAGRAM_FACE = Platform.OS === "ios" ? "Helvetica" : "sans-serif";
 const DIAGRAM_TEXT_SIZE = 14;
 // The reply's body size, which KaTeX sets its formulas a fifth larger than.

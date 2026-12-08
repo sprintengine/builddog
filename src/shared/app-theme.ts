@@ -23,6 +23,8 @@
 // Nothing else needs to change; `appTheme.registry.test.ts` fails if a step is
 // missed.
 
+import { copy } from './copy'
+
 export type AppTheme =
   | 'system'
   | 'dark'
@@ -82,15 +84,15 @@ type AppThemeDescriptor = {
 export const APP_THEMES: readonly AppThemeDescriptor[] = [
   {
     id: 'system',
-    label: 'Match system',
+    label: copy.shared.appTheme.matchSystem,
     resolved: null,
-    description: 'Follows your OS preference',
+    description: copy.shared.appTheme.followsYourOSPreference,
   },
   {
     id: 'dark',
-    label: 'Dark',
+    label: copy.shared.appTheme.dark,
     resolved: 'dark',
-    description: 'Calm neutral ink, green accent',
+    description: copy.shared.appTheme.calmNeutralInkGreenAccent,
     swatches: {
       bgApp: '#040404',
       bgSurface: '#080808',
@@ -101,9 +103,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'light',
-    label: 'Light',
+    label: copy.shared.appTheme.light,
     resolved: 'light',
-    description: 'Cool-neutral white, green accent',
+    description: copy.shared.appTheme.coolNeutralWhiteGreenAccent,
     swatches: {
       bgApp: '#eaeef2',
       bgSurface: '#ffffff',
@@ -114,9 +116,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'paper',
-    label: 'Paper',
+    label: copy.shared.appTheme.paper,
     resolved: 'paper',
-    description: 'Warm cream and sage, green accent',
+    description: copy.shared.appTheme.warmCreamAndSageGreen,
     swatches: {
       bgApp: '#f4f1e8',
       bgSurface: '#fbf9f2',
@@ -127,9 +129,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'vellum',
-    label: 'Vellum',
+    label: copy.shared.appTheme.vellum,
     resolved: 'vellum',
-    description: 'Warm vintage parchment',
+    description: copy.shared.appTheme.warmVintageParchment,
     swatches: {
       bgApp: '#e8e0d0',
       bgSurface: '#f4ece0',
@@ -140,9 +142,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'herbarium',
-    label: 'Herbarium',
+    label: copy.shared.appTheme.herbarium,
     resolved: 'herbarium',
-    description: 'Sage-green parchment, warm cards',
+    description: copy.shared.appTheme.sageGreenParchmentWarmCards,
     swatches: {
       bgApp: '#d4dcc0',
       bgSurface: '#f4ece0',
@@ -153,9 +155,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'herbarium-dark',
-    label: 'Herbarium Dark',
+    label: copy.shared.appTheme.herbariumDark,
     resolved: 'herbarium-dark',
-    description: 'Dark slate, sage-green accent',
+    description: copy.shared.appTheme.darkSlateSageGreenAccent,
     swatches: {
       bgApp: '#181c14',
       bgSurface: '#1c2018',
@@ -166,9 +168,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'slate',
-    label: 'Slate',
+    label: copy.shared.appTheme.slate,
     resolved: 'slate',
-    description: 'Neutral editor grey',
+    description: copy.shared.appTheme.neutralEditorGrey,
     swatches: {
       bgApp: '#202020',
       bgSurface: '#242424',
@@ -179,9 +181,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'sage',
-    label: 'Sage',
+    label: copy.shared.appTheme.sage,
     resolved: 'sage',
-    description: 'Muted gray-green, terracotta accent',
+    description: copy.shared.appTheme.mutedGrayGreenTerracottaAccent,
     swatches: {
       bgApp: '#20241c',
       bgSurface: '#282c20',
@@ -192,9 +194,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'lantern',
-    label: 'Lantern',
+    label: copy.shared.appTheme.lantern,
     resolved: 'lantern',
-    description: 'Late-night warm amber',
+    description: copy.shared.appTheme.lateNightWarmAmber,
     lowBlueLight: true,
     swatches: {
       bgApp: '#181408',
@@ -206,9 +208,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'tokyo-night',
-    label: 'Tokyo Night',
+    label: copy.shared.appTheme.tokyoNight,
     resolved: 'tokyo-night',
-    description: 'Muted blue night coding',
+    description: copy.shared.appTheme.mutedBlueNightCoding,
     swatches: {
       bgApp: '#181824',
       bgSurface: '#1c1c28',
@@ -219,9 +221,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'rose-pine',
-    label: 'Rose Pine',
+    label: copy.shared.appTheme.rosePine,
     resolved: 'rose-pine',
-    description: 'Soft mauve and rose',
+    description: copy.shared.appTheme.softMauveAndRose,
     swatches: {
       bgApp: '#181420',
       bgSurface: '#1c1828',
@@ -232,9 +234,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'nord',
-    label: 'Nord',
+    label: copy.shared.appTheme.nord,
     resolved: 'nord',
-    description: 'Arctic blue-grey, frost accent',
+    description: copy.shared.appTheme.arcticBlueGreyFrostAccent,
     swatches: {
       bgApp: '#242c38',
       bgSurface: '#283040',
@@ -245,9 +247,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'dracula',
-    label: 'Dracula',
+    label: copy.shared.appTheme.dracula,
     resolved: 'dracula',
-    description: 'Dark violet, neon pink accent',
+    description: copy.shared.appTheme.darkVioletNeonPinkAccent,
     swatches: {
       bgApp: '#181820',
       bgSurface: '#20202c',
@@ -258,9 +260,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'catppuccin-mocha',
-    label: 'Catppuccin Mocha',
+    label: copy.shared.appTheme.catppuccinMocha,
     resolved: 'catppuccin-mocha',
-    description: 'Deep pastel night, mauve accent',
+    description: copy.shared.appTheme.deepPastelNightMauveAccent,
     swatches: {
       bgApp: '#10101c',
       bgSurface: '#181824',
@@ -271,9 +273,9 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
   },
   {
     id: 'catppuccin-latte',
-    label: 'Catppuccin Latte',
+    label: copy.shared.appTheme.catppuccinLatte,
     resolved: 'catppuccin-latte',
-    description: 'Soft pastel day, mauve accent',
+    description: copy.shared.appTheme.softPastelDayMauveAccent,
     swatches: {
       bgApp: '#dce0e8',
       bgSurface: '#e4e8f0',

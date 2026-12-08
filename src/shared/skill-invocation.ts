@@ -20,6 +20,7 @@ export function renderSkillInvocationTemplate(
  * absent — one wording, shared by the resolver and the renderer.
  */
 export function plainSkillInvocation(skillId: string): string {
+  // not-copy: the line is a prompt that tells an agent to use a skill
   return `Use the ${skillId} skill.`
 }
 

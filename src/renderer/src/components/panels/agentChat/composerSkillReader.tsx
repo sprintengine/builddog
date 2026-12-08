@@ -6,6 +6,7 @@ import { Modal, ModalHeader } from '../../ui/Modal'
 import { SkillReader } from '../../workspace/globalSurface/extensions/skills/SkillReader'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { filesApi } from '../../../studio/files'
+import { copy } from '../../../../../shared/copy'
 
 type ReaderTarget = { source: SkillSource; skill: ScannedSkill; readFile?: (path: string) => Promise<string> }
 
@@ -33,7 +34,8 @@ export async function resolveComposerSkill(workspaceRoot: string | null, skill: 
           if (entry.isDir) {
             if (path.split('/').length < 8 && !entry.name.startsWith('.')) pending.push(path)
           } else files.push({ path, isEntry: path === 'SKILL.md', size: 0, blobSha: '' })
-          if (files.length + pending.length > 2000) throw new Error('This skill contains too many files to preview.')
+          if (files.length + pending.length > 2000)
+            throw new Error(copy.panels.agentChat.composerSkillReader.thisSkillContainsTooMany)
         }
       }
       const allowed = new Set(files.map((file) => file.path))
@@ -59,7 +61,7 @@ export async function resolveComposerSkill(workspaceRoot: string | null, skill: 
           hasExecutables: false,
         },
         readFile: async (path) => {
-          if (!allowed.has(path)) throw new Error('The requested file is not part of this skill.')
+          if (!allowed.has(path)) throw new Error(copy.panels.agentChat.composerSkillReader.theRequestedFileIsNot)
           return filesApi.readfile(`${root}/${path}`)
         },
       }
@@ -75,7 +77,7 @@ export async function resolveComposerSkill(workspaceRoot: string | null, skill: 
     )
     if (scanned) return { source, skill: scanned }
   }
-  throw new Error('The source files for this skill are no longer available.')
+  throw new Error(copy.panels.agentChat.composerSkillReader.theSourceFilesForThis)
 }
 
 export function useComposerSkillReader(workspaceRoot: string | null) {
@@ -114,7 +116,7 @@ export function useComposerSkillReader(workspaceRoot: string | null) {
           <SkillReader key={state.target.source.id + state.target.skill.id} {...state.target} />
         ) : (
           <p role="status" className="p-4 text-meta">
-            {state.error ?? 'Reading skill…'}
+            {state.error ?? copy.panels.agentChat.composerSkillReader.readingSkill}
           </p>
         )}
       </div>

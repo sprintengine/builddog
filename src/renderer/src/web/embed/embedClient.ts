@@ -1,4 +1,5 @@
 import { connect, type StudioClient, type StudioTransport } from '../../../../../packages/client-runtime/src/public'
+import { copy } from '../../../../shared/copy'
 
 // The embed page's Studio connection (phase 9 spec, 5.4). The page holds the
 // embed's token, never a session: before each connection it trades the token
@@ -25,7 +26,7 @@ async function exchange(embedId: string, token: string): Promise<EmbedSession> {
   })
   const body = (await response.json().catch(() => ({}))) as Partial<EmbedSession> & { message?: string }
   if (!response.ok || typeof body.ticket !== 'string' || !body.conversation)
-    throw new EmbedUnavailable(body.message ?? 'This conversation is no longer shared.')
+    throw new EmbedUnavailable(body.message ?? copy.web.embed.embedClient.thisConversationIsNoLonger)
   return { ticket: body.ticket, conversation: body.conversation }
 }
 
@@ -34,7 +35,9 @@ function socketTransport(url: string): Promise<StudioTransport> {
     const socket = new WebSocket(url)
     const messages: Array<(frame: string) => void> = []
     const closes: Array<(error?: Error) => void> = []
-    socket.addEventListener('error', () => reject(new Error('BuildDog could not be reached.')), { once: true })
+    socket.addEventListener('error', () => reject(new Error(copy.web.embed.embedClient.buildDogCouldNotBeReached)), {
+      once: true,
+    })
     socket.addEventListener('message', (event) => {
       if (typeof event.data === 'string') for (const listener of messages) listener(event.data)
     })
@@ -67,7 +70,7 @@ export async function connectEmbed(
   const first = await exchange(embedId, token)
   let pending: string | null = first.ticket
   const client = await connect({
-    client: { name: 'Embedded conversation' },
+    client: { name: copy.web.embed.embedClient.embeddedConversation },
     transport: async () => {
       const ticket = pending ?? (await exchange(embedId, token)).ticket
       pending = null

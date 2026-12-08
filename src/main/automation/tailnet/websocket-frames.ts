@@ -167,12 +167,14 @@ export function createWebSocketFrameDecoder(
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_PROTOCOL_ERROR,
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             reason: 'Reserved frame bits are set but no extension was negotiated.',
           }
         }
         if (!masked && role === 'server') {
           // RFC 6455 §5.1: a client MUST mask. An unmasked client frame is a
           // protocol violation the spec requires the server to fail on.
+          // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
           return { kind: 'error', code: WEBSOCKET_CLOSE_PROTOCOL_ERROR, reason: 'Client frames must be masked.' }
         }
         if (length === 126) {
@@ -186,6 +188,7 @@ export function createWebSocketFrameDecoder(
             return {
               kind: 'error',
               code: WEBSOCKET_CLOSE_MESSAGE_TOO_BIG,
+              // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
               reason: `Frame exceeds the ${maxMessageBytes}-byte limit.`,
             }
           }
@@ -194,14 +197,18 @@ export function createWebSocketFrameDecoder(
         }
         const control = opcode >= 0x8
         if (opcode !== 0x0 && opcode !== 0x1 && opcode !== 0x8 && opcode !== 0x9 && opcode !== 0xa) {
+          // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
           return fail(
             WEBSOCKET_CLOSE_UNSUPPORTED_DATA,
             `Opcode 0x${opcode.toString(16)} is not supported; this transport carries JSON-RPC text frames.`,
           )
         }
+        // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
         if (control && !fin) return fail(WEBSOCKET_CLOSE_PROTOCOL_ERROR, 'Control frames must not be fragmented.')
+        // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
         if (opcode === 0x0 && !message)
           return fail(WEBSOCKET_CLOSE_PROTOCOL_ERROR, 'A continuation frame arrived with no message to continue.')
+        // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
         if (opcode === 0x1 && message)
           return fail(WEBSOCKET_CLOSE_PROTOCOL_ERROR, 'A new message began before the fragmented one ended.')
         const maskLength = masked ? 4 : 0
@@ -210,6 +217,7 @@ export function createWebSocketFrameDecoder(
           // One fragment of a text message (RFC 6455 §5.4).
           const total = (message?.bytes ?? 0) + length
           if (total > hardLimit) {
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             return fail(WEBSOCKET_CLOSE_MESSAGE_TOO_BIG, `Message exceeds the ${maxMessageBytes}-byte limit.`)
           }
           const gathering = message ?? { bytes: 0, parts: [], skipped: false, prefix: Buffer.alloc(0) }
@@ -254,6 +262,7 @@ export function createWebSocketFrameDecoder(
           }
           message = null
           const whole = Buffer.concat(gathering.parts)
+          // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
           if (!isUtf8(whole)) return fail(WEBSOCKET_CLOSE_INVALID_PAYLOAD, 'Text messages must be valid UTF-8.')
           frames.push({ kind: 'text', text: whole.toString('utf8') })
           continue
@@ -263,6 +272,7 @@ export function createWebSocketFrameDecoder(
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_MESSAGE_TOO_BIG,
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             reason: `Frame exceeds the ${maxMessageBytes}-byte limit.`,
           }
         }
@@ -270,6 +280,7 @@ export function createWebSocketFrameDecoder(
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_PROTOCOL_ERROR,
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             reason: 'Control frame exceeds the 125-byte limit.',
           }
         }
@@ -299,6 +310,7 @@ export function createWebSocketFrameDecoder(
 
         switch (opcode) {
           case 0x1:
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             if (!isUtf8(payload)) return fail(WEBSOCKET_CLOSE_INVALID_PAYLOAD, 'Text messages must be valid UTF-8.')
             frames.push({ kind: 'text', text: payload.toString('utf8') })
             break

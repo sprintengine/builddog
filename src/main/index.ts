@@ -45,6 +45,7 @@ guardIpcSenders(
   (channel, event) => {
     // The document, not its query or fragment, which may carry a page's data.
     const url = event.senderFrame?.url
+    // not-copy: This only reaches the console warning below.
     const from = url ? url.split(/[?#]/u, 1)[0] : 'a frame that is gone'
     const key = `${channel}\0${from}`
     if (refusedIpc.has(key)) return
@@ -82,6 +83,7 @@ installStudioPlatform(platform)
 const headlessRemoval = process.argv.includes(REMOVE_INTEGRATIONS_FLAG)
 
 if (!claimAppInstance(app)) {
+  // not-copy: This is tab-separated output that the uninstaller parses.
   if (headlessRemoval) process.stdout.write(`failed\tremoval\t${STUDIO_PRODUCT_NAME} is running. Quit it first.\n`)
   // `exit`, not `quit`: nothing has been built, so there is nothing for the
   // quit path to shut down, and no window may flash up on the way out.

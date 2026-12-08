@@ -198,7 +198,12 @@ export function PluginInstallDialog({
               <section className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-meta font-semibold text-[color:var(--text-muted)]">
-                    {skills.length === 1 ? 'Skill' : `Skills · ${selection.skillIds.size} of ${skills.length}`}
+                    {skills.length === 1
+                      ? appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.skill
+                      : appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.skillsOf(
+                          selection.skillIds.size,
+                          skills.length,
+                        )}
                   </h3>
                   {skills.length > 1 ? (
                     <GhostButton
@@ -212,7 +217,9 @@ export function PluginInstallDialog({
                         })
                       }
                     >
-                      {allSkillsTicked ? 'Select none' : 'Select all'}
+                      {allSkillsTicked
+                        ? appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.selectNone
+                        : appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.selectAll}
                     </GhostButton>
                   ) : null}
                 </div>
@@ -233,7 +240,9 @@ export function PluginInstallDialog({
                 </DescribedCheckRowList>
                 {collapsible ? (
                   <GhostButton size="inline" tone="subtle" onClick={() => setAllSkills(!allSkills)}>
-                    {allSkills ? 'Show fewer' : `Show all ${skills.length}`}
+                    {allSkills
+                      ? appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.showFewer
+                      : appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.showAll(skills.length)}
                   </GhostButton>
                 ) : null}
               </section>
@@ -257,7 +266,9 @@ export function PluginInstallDialog({
       <ModalFooter>
         <ModalButton onClick={onClose}>{appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.cancel}</ModalButton>
         <ModalButton variant="primary" disabled={!plugin || chosen === 0 || busy} onClick={() => void install()}>
-          {busy ? 'Installing…' : 'Trust & install'}
+          {busy
+            ? appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.installing
+            : appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.trustInstall}
         </ModalButton>
       </ModalFooter>
     </Modal>

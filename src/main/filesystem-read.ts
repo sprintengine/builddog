@@ -39,7 +39,7 @@ export type FileOpener = {
 export function createFilesystemReadHandlers(options: { opener?: FileOpener; projectLogoIo?: ProjectLogoIo } = {}) {
   const { opener } = options
   const os = (): FileOpener => {
-    if (!opener) throw new Error('Opening a file on screen is the desktop window’s, not the BuildDog server’s.')
+    if (!opener) throw new Error(copy.server.filesystemRead.openingAFileOnScreen)
     return opener
   }
   // One resolver per handler set, so the hit cache outlives a single project
@@ -68,11 +68,14 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
     async readTextFile(filePath: string, options: { confined?: boolean } = {}) {
       const targetStats = await stat(filePath)
       if (!targetStats.isFile()) {
-        throw new Error('Only files can be read.')
+        throw new Error(copy.server.filesystemRead.onlyFilesCanBeRead)
       }
       if (targetStats.size > MAX_TEXT_FILE_READ_BYTES) {
         throw new Error(
-          `File is too large to open in BuildDog (${formatBytes(targetStats.size)}; limit ${formatBytes(MAX_TEXT_FILE_READ_BYTES)}).`,
+          copy.server.filesystemRead.fileIsTooLargeTo(
+            formatBytes(targetStats.size),
+            formatBytes(MAX_TEXT_FILE_READ_BYTES),
+          ),
         )
       }
 
@@ -81,7 +84,7 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
         ? await readConfinedFile(filePath, { maxBytes: MAX_TEXT_FILE_READ_BYTES })
         : await readFile(filePath)
       if (looksLikeBinary(content)) {
-        throw new Error('File appears to be binary and cannot be opened as text.')
+        throw new Error(copy.server.filesystemRead.fileAppearsToBeBinary)
       }
 
       return content.toString('utf-8')
@@ -95,13 +98,13 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
       // Refused before the disk is asked: on Windows a stat of a UNC path is a
       // connection to that server offering it the person's credentials.
       if (typeof requested !== 'string' || namesNetworkLocation(requested))
-        throw new Error('Images on another computer are not previewed.')
+        throw new Error(copy.server.filesystemRead.imagesOnAnotherComputerAre)
       const filePath = expandHomePath(requested)
       const mimeType = imageMimeType(filePath)
-      if (!mimeType) throw new Error('Unsupported image file type.')
+      if (!mimeType) throw new Error(copy.server.filesystemRead.unsupportedImageFileType)
       const targetStats = await stat(filePath)
       if (!targetStats.isFile()) {
-        throw new Error('Only files can be read.')
+        throw new Error(copy.server.filesystemRead.onlyFilesCanBeRead)
       }
       if (options.purpose === 'attach') {
         if (targetStats.size > MAX_ATTACH_IMAGE_READ_BYTES)
@@ -113,7 +116,10 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
           )
       } else if (targetStats.size > MAX_IMAGE_DATA_URL_BYTES) {
         throw new Error(
-          `Image is too large to preview in BuildDog (${formatBytes(targetStats.size)}; limit ${formatBytes(MAX_IMAGE_DATA_URL_BYTES)}).`,
+          copy.server.filesystemRead.imageIsTooLargeTo(
+            formatBytes(targetStats.size),
+            formatBytes(MAX_IMAGE_DATA_URL_BYTES),
+          ),
         )
       }
       const content = await readFile(filePath)
@@ -138,12 +144,12 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
     async openHtmlFileInBrowser(targetPath: string) {
       const extension = extname(targetPath).toLowerCase()
       if (extension !== '.html' && extension !== '.htm') {
-        throw new Error('Only HTML files can be opened in the browser.')
+        throw new Error(copy.server.filesystemRead.onlyHTMLFilesCanBe)
       }
 
       const targetStats = await stat(targetPath)
       if (!targetStats.isFile()) {
-        throw new Error('Only files can be opened in the browser.')
+        throw new Error(copy.server.filesystemRead.onlyFilesCanBeOpened)
       }
 
       await os().openExternal(pathToFileURL(targetPath).toString())

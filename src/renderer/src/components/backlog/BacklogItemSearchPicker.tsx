@@ -37,8 +37,8 @@ export function BacklogItemSearchPicker({
   selectedValues = [],
   onSelect,
   ariaLabel,
-  placeholder = 'Search by ID or name…',
-  noOptionsMessage = 'No items available.',
+  placeholder = copy.backlog.backlogItemSearchPicker.searchByIDOrName,
+  noOptionsMessage = copy.backlog.backlogItemSearchPicker.noItemsAvailable,
   multiple = false,
   resultRole = 'menu',
 }: {

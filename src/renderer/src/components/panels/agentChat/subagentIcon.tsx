@@ -5,6 +5,7 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import CliIcon from '../../CliIcon'
 import { useConversationLinkContext } from './conversationLinks'
 
+// not-copy: A table of product names for each harness, which are names rather than words.
 const CLI_NAMES: Readonly<Record<string, string>> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',

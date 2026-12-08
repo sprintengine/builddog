@@ -158,7 +158,7 @@ export function changedFilesPhrase(files: ChangedFileCounts): string {
       [files.removed, 'removed'],
     ] as Array<[number, string]>
   ).filter(([count]) => count > 0)
-  if (present.length === 0) return 'No files changed'
+  if (present.length === 0) return copy.workspace.terminalLines.noFilesChanged
   return present
     .map(([count, verb], index) =>
       index === 0 ? `${count} file${count === 1 ? '' : 's'} ${verb}` : `${count} ${verb}`,
@@ -190,7 +190,7 @@ export function diffScopeCopy(line: Pick<TerminalLine, 'diffScope' | 'branch' | 
 } {
   // A line with no breakdown draws nothing, so these words are never seen; the
   // phrase still degrades to something true rather than to "undefined files".
-  const claim = line.files ? changedFilesPhrase(line.files) : 'No files changed'
+  const claim = line.files ? changedFilesPhrase(line.files) : copy.workspace.terminalLines.noFilesChanged
   const said = (clause: string, dim: boolean) => ({
     tooltip: `${claim} — ${clause}`,
     srText: `${claim} — ${clause}`,
@@ -208,23 +208,19 @@ export function diffScopeCopy(line: Pick<TerminalLine, 'diffScope' | 'branch' | 
     // branch — so the tooltip can never name a pull request the agent opened
     // in another repository as the reason this branch's number shrank.
     const primary = primaryPullRequest(line.pullRequests.filter((pr) => pr.onSessionBranch === true))
-    const named = primary ? `pull request #${primary.number} was merged` : 'its pull request was merged'
     // Attributable work: it is what is still outstanding in this checkout, not
     // the repo's anonymous state, so it draws at full strength.
-    return said(`uncommitted here since ${named}`, false)
+    return said(copy.workspace.terminalLines.uncommittedHereSince(primary ? primary.number : null), false)
   }
   if (line.diffScope === 'worktree') {
-    return said('changed by this terminal, which has a worktree of its own', false)
+    return said(copy.workspace.terminalLines.changedByThisTerminalWhich, false)
   }
   if (line.diffScope === 'branch') {
-    return said(
-      `changed on ${line.branch ?? 'this branch'}; this terminal shares the checkout, so a person or another terminal may have made some of it`,
-      false,
-    )
+    return said(copy.workspace.terminalLines.changedOnBranch(line.branch), false)
   }
   // A folder reading is the repo's state, not this terminal's work: the numbers
   // are real but nobody can say who made them, so they step back.
-  return said('uncommitted in this folder; this terminal has no branch of its own', true)
+  return said(copy.workspace.terminalLines.uncommittedInThisFolderThis, true)
 }
 
 /**
@@ -244,9 +240,9 @@ export function branchChipCopy(input: {
   agent: { name: string; runtime: string | null } | null
   files: ChangedFileCounts | null
 }): { tooltip: string; spoken: string } {
-  const branch = input.branch ?? 'Detached HEAD'
+  const branch = input.branch ?? copy.workspace.terminalLines.detachedHEAD
   const worktreeOf = input.agent
-    ? `${input.agent.name}’s worktree${input.agent.runtime ? ` (${input.agent.runtime})` : ''}`
+    ? copy.workspace.terminalLines.agentsWorktree(input.agent.name, input.agent.runtime)
     : null
   // No breakdown, or a clean checkout: the chip says the branch and stops.
   const phrase = input.files && changedFilesTotal(input.files) > 0 ? changedFilesPhrase(input.files) : null
@@ -425,7 +421,9 @@ function lineOfSession(
     key: session.sessionId,
     kind: isAgent ? 'agent' : 'shell',
     cli: session.cli ?? null,
-    name: isAgent ? (agent?.name ?? session.agentName ?? 'Agent') : 'Terminal',
+    name: isAgent
+      ? (agent?.name ?? session.agentName ?? copy.workspace.terminalLines.agent)
+      : copy.workspace.terminalLines.terminal,
     machineName: null,
     branch: checkoutBranch ?? summary?.branch ?? null,
     worktree: checkout?.kind === 'worktree',

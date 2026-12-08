@@ -77,7 +77,7 @@ export function sourceUpdateCheckLine(check: SkillSourceUpdateCheck, sourceId: s
   const failure = check.failures.find((entry) => entry.sourceId === sourceId)
   if (failure) return failure.message
   const entry = check.sources.find((row) => row.sourceId === sourceId)
-  if (!entry) return 'This source is not one the studio checks for updates.'
+  if (!entry) return copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.thisSourceIsNotOne
   return entry.changed
     ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.updateAvailable
     : copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.upToDate
@@ -204,7 +204,11 @@ export function SourceTabActions({
   return (
     <>
       <OutlineButton size="sm" onClick={() => void sync.run(source)} disabled={syncing}>
-        {sync.syncingId === source.id ? 'Syncing…' : sourceHasUpdate(source) ? 'Sync — update available' : 'Sync'}
+        {sync.syncingId === source.id
+          ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncing
+          : sourceHasUpdate(source)
+            ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncUpdateAvailable
+            : copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.sync}
       </OutlineButton>
       <OverflowMenu
         ariaLabel={copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.moreActionsFor(

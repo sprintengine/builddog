@@ -106,6 +106,7 @@ try {
           durationMs: Math.round(entry.duration),
           startTimeMs: Math.round(entry.startTime),
         })
+        // not-copy: a category for the performance log, which no person reads in the app.
         logPerfEvent('Renderer', 'long-task', {
           name: entry.name,
           durationMs: Math.round(entry.duration),

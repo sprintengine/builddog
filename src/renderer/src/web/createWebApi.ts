@@ -60,7 +60,7 @@ export async function writeClipboardText(text: string): Promise<void> {
   document.body.append(field)
   field.select()
   try {
-    if (!document.execCommand('copy')) throw new Error('The browser did not copy the text.')
+    if (!document.execCommand('copy')) throw new Error(appCopy.web.createWebApi.theBrowserDidNotCopy)
   } finally {
     field.remove()
   }

@@ -105,6 +105,7 @@ export type ExtensionShotDeps = {
 }
 
 import type { ExtensionShotInput, ExtensionShotResult } from '../automation/extension-shot-tool'
+import { copy } from '../../shared/copy'
 
 function commandId(): string {
   return `extension-shot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -115,14 +116,12 @@ export async function shootExtensionSurface(
   input: ExtensionShotInput,
 ): Promise<ExtensionShotResult> {
   const client = deps.client()
-  if (!client) throw new Error('This desktop is not connected to its BuildDog yet; try again in a moment.')
+  if (!client) throw new Error(copy.main.extensionFrames.extensionShot.thisDesktopIsNotConnected)
   // Only a development folder's extension is pictured: its author's working
   // copy, never one the person installed.
   const { folders } = await client.request('extension.devFolders', {})
   if (!folders.some((folder) => folder.moduleId === input.moduleId && !folder.waiting))
-    throw new Error(
-      `${input.moduleId} is not a development folder's extension here. Shots are taken of development folders only; installed extensions are refused.`,
-    )
+    throw new Error(copy.main.extensionFrames.extensionShot.isNotADevelopmentFolders(input.moduleId))
   if (input.tree !== undefined) return shootScenario(client, input)
   const document = await client.request('extension.frame', {
     moduleId: input.moduleId,
@@ -131,7 +130,7 @@ export async function shootExtensionSurface(
     theme: input.theme,
   })
   if (Buffer.byteLength(document.html, 'utf8') > MAX_DOCUMENT_BYTES)
-    throw new Error('The surface’s document is too large to picture here (over 1.5 MiB).')
+    throw new Error(copy.main.extensionFrames.extensionShot.theSurfacesDocumentIsToo)
   const window = new BrowserWindow({
     show: false,
     width: input.width,
@@ -243,7 +242,7 @@ export async function shootExtensionSurface(
     const image = components.components
       ? await shootComponentsView(client, input, document.hash, components, failed)
       : await contents.capturePage()
-    if (image.isEmpty()) throw new Error('The surface drew nothing to capture.')
+    if (image.isEmpty()) throw new Error(copy.main.extensionFrames.extensionShot.theSurfaceDrewNothingTo)
     const size = image.getSize()
     mkdirSync(dirname(input.out), { recursive: true })
     writeFileSync(input.out, image.toPNG())
@@ -271,7 +270,7 @@ async function shootScenario(client: StudioClient, input: ExtensionShotInput): P
           ?.extension.contributes.panels.find((each) => each.id === input.id)
       : undefined
   if (panel?.ui !== 'components')
-    throw new Error(`${input.moduleId} has no components panel ${input.id}: a scenario is drawn for one only.`)
+    throw new Error(copy.main.extensionFrames.extensionShot.hasNoComponentsPanelA(input.moduleId, input.id))
   const replay = componentsShotReplay(input.tree)
   if (!replay.ok) throw new Error(replay.error)
   // Only built, never loaded: its hash is what the panel's images are read through, as the window reads them.
@@ -282,7 +281,7 @@ async function shootScenario(client: StudioClient, input: ExtensionShotInput): P
     theme: input.theme,
   })
   const image = await shootComponentsView(client, input, document.hash, replay.drawing, null)
-  if (image.isEmpty()) throw new Error('The scenario drew nothing to capture.')
+  if (image.isEmpty()) throw new Error(copy.main.extensionFrames.extensionShot.theScenarioDrewNothingTo)
   const size = image.getSize()
   mkdirSync(dirname(input.out), { recursive: true })
   writeFileSync(input.out, image.toPNG())
@@ -375,10 +374,11 @@ async function shootComponentsView(
     }
     // The view mounts behind a lazily loaded chunk: wait for its hand-over, then for it to draw.
     const draw = contents.executeJavaScript(
+      // not-copy: This is a script that runs in the hidden window, and its one sentence comes from the catalogue.
       `(async function () {
   var until = Date.now() + ${VIEW_DRAW_MS}
   while (!window.__seComponentsShot) {
-    if (Date.now() > until) throw new Error('The components view did not start.')
+    if (Date.now() > until) throw new Error(${JSON.stringify(copy.main.extensionFrames.extensionShot.theComponentsViewDidNotStart)})
     await new Promise(function (resolve) { setTimeout(resolve, 20) })
   }
   await window.__seComponentsShot(${JSON.stringify(shot)})
@@ -390,7 +390,10 @@ async function shootComponentsView(
     await Promise.race([
       draw,
       new Promise((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('The components view did not finish drawing.')), VIEW_DRAW_MS)
+        timer = setTimeout(
+          () => reject(new Error(copy.main.extensionFrames.extensionShot.theComponentsViewDidNot)),
+          VIEW_DRAW_MS,
+        )
       }),
     ]).finally(() => clearTimeout(timer))
     return await contents.capturePage()

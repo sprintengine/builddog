@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 import { terminateCliChild } from './cli-child-process'
 import { spawnCliHostChild } from './cli-host-child'
+import { copy } from '../../shared/copy'
 
 export type RpcMessage = {
   id?: string | number
@@ -42,6 +43,14 @@ export class CodexRpcError extends Error {}
 
 /** The Codex process could not be started at all. */
 export class CodexSpawnError extends Error {}
+
+/** Codex never answered a request in time. It names the method, so a caller
+ * can tell which step stalled without reading the message. */
+export class CodexRpcTimeoutError extends Error {
+  constructor(readonly method: string) {
+    super(copy.main.providers.codexJsonRpc.codexTimedOut(method))
+  }
+}
 
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
 
@@ -143,14 +152,14 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
     void delivery.then(() => options.onClose(error))
   }
   const write = (message: RpcMessage) => {
-    if (closed || child.stdin.destroyed) throw new Error('Codex connection is closed.')
+    if (closed || child.stdin.destroyed) throw new Error(copy.main.providers.codexJsonRpc.codexConnectionIsClosed)
     child.stdin.write(`${JSON.stringify(message)}\n`)
   }
   child.stdin.on('error', (error) => finish(error))
   child.on('error', (error) =>
     finish(
       child.pid === undefined
-        ? new CodexSpawnError(`Codex could not be started from ${options.command}: ${error.message}`)
+        ? new CodexSpawnError(copy.main.providers.codexJsonRpc.codexCouldNotBeStarted(options.command, error.message))
         : error,
     ),
   )
@@ -184,7 +193,7 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
   // A start that failed says why in the exit: the last line Codex wrote, or
   // the unterminated one it was writing.
   child.on('close', (code) => {
-    const status = `Codex process exited${code === null ? '' : ` (${code})`}`
+    const status = copy.main.providers.codexJsonRpc.codexProcessExited(code)
     const said = !started ? (startupLine ?? (stderrLine ? codexStartupStderrLine(stderrLine) : null)) : null
     finish(new Error(said ? `${status}: ${said}${/[.!?]$/u.test(said) ? '' : '.'}` : `${status}.`))
   })
@@ -201,13 +210,14 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
       if (!request) return
       clearTimeout(request.timer)
       pending.delete(message.id)
-      if (message.error) request.reject(new CodexRpcError(message.error.message ?? 'Codex request failed.'))
+      if (message.error)
+        request.reject(new CodexRpcError(message.error.message ?? copy.main.providers.codexJsonRpc.codexRequestFailed))
       else request.resolve(message.result)
     } else if (typeof message.method === 'string') {
       delivery = delivery
         .then(() => options.onMessage(message))
         .catch((error: unknown) => {
-          finish(error instanceof Error ? error : new Error('Codex event handling failed.'))
+          finish(error instanceof Error ? error : new Error(copy.main.providers.codexJsonRpc.codexEventHandlingFailed))
           child.kill()
         })
     }
@@ -237,7 +247,7 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
     if (partialBytes > MAX_FRAME_BYTES) {
       partial = []
       partialBytes = 0
-      finish(new Error('Codex protocol frame exceeds the size limit.'))
+      finish(new Error(copy.main.providers.codexJsonRpc.codexProtocolFrameExceedsThe))
       child.kill()
     }
   })
@@ -250,7 +260,7 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
         const id = ++sequence
         const timer = setTimeout(() => {
           pending.delete(id)
-          reject(new Error(`Codex ${method} timed out.`))
+          reject(new CodexRpcTimeoutError(method))
         }, options.timeoutMs ?? CODEX_RPC_TIMEOUT_MS)
         pending.set(id, { resolve, reject, timer })
         try {
@@ -266,7 +276,7 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
     respond: (id, result) => write({ id, result }),
     reject: (id, message) => write({ id, error: { code: -32601, message } }),
     close() {
-      finish(new Error('Codex connection closed.'))
+      finish(new Error(copy.main.providers.codexJsonRpc.codexConnectionClosed))
     },
   }
 }

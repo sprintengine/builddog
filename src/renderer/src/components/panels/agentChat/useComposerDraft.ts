@@ -10,6 +10,7 @@ import {
 import { restoreRefusedText } from './composerQueue'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
+import { copy } from '../../../../../shared/copy'
 
 type DraftValue = Omit<ComposerDraft, 'updatedAt'>
 export type ComposerDraftMetadata = Pick<DraftValue, 'skillIds' | 'mentions' | 'files'>
@@ -117,9 +118,7 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
   // Storage writes land shortly after an edit, so a refused write is reported
   // by the store rather than thrown from the edit that caused it.
   const writeFailed = useSyncExternalStore(store.subscribeDraftWrites, store.draftWriteFailed)
-  const persistenceError = writeFailed
-    ? 'This draft could not be saved on this device. Keep this tab open or copy the text before closing it.'
-    : null
+  const persistenceError = writeFailed ? copy.panels.agentChat.useComposerDraft.thisDraftCouldNotBe : null
   const write = useCallback(
     (target: string, workspace: string, agent: string) => {
       store.getState().put(workspace, agent, values.current.get(target) ?? empty())

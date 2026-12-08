@@ -16,6 +16,7 @@ import {
 } from './conversationTransport'
 import { retryLabel } from './conversationTimeline'
 import { compactTokenRuns, SeqRanges } from './sessionEventLog'
+import { copy } from '../../../../../shared/copy'
 
 const TURN_LIMIT = 10
 type SessionState = {
@@ -475,10 +476,14 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
           // Tokens stay silent; announce message lifecycle once, independently
           // from the virtualized transcript's aria-live=off subtree.
           if (!session.joining) {
-            if (frame.event.type === 'turn_started') session.state.announcement = 'Assistant is replying.'
-            else if (frame.event.type === 'turn_completed') session.state.announcement = 'Assistant reply complete.'
-            else if (frame.event.type === 'turn_failed') session.state.announcement = 'Assistant reply stopped.'
-            else if (frame.event.type === 'user_message') session.state.announcement = 'Message sent.'
+            if (frame.event.type === 'turn_started')
+              session.state.announcement = copy.panels.agentChat.useConversationSession.assistantIsReplying
+            else if (frame.event.type === 'turn_completed')
+              session.state.announcement = copy.panels.agentChat.useConversationSession.assistantReplyComplete
+            else if (frame.event.type === 'turn_failed')
+              session.state.announcement = copy.panels.agentChat.useConversationSession.assistantReplyStopped
+            else if (frame.event.type === 'user_message')
+              session.state.announcement = copy.panels.agentChat.useConversationSession.messageSent
             else if (frame.event.type === 'turn_retrying') {
               const said = retryAnnouncement(session, frame.event.payload)
               if (said) session.state.announcement = said

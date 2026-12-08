@@ -9,6 +9,7 @@ import type { GitCommandResult } from './git'
 import { toFilesystemPath } from './git-utils'
 import { SKILL_PROVENANCE_FILE } from './skills/install'
 import { PER_AGENT_IGNORED_FILES } from './worktree-pool/slot-git'
+import { copy } from '../shared/copy'
 
 /**
  * The on-disk checks the agent worktree cleanup (agent-worktree-cleanup.ts)
@@ -158,7 +159,7 @@ export async function hiddenEditPaths(
   runGit: RunGit,
 ): Promise<{ ok: true; paths: string[] } | { ok: false; message: string }> {
   const listed = await runGit(worktreePath, ['ls-files', '-v', '-z'])
-  if (!listed.ok) return { ok: false, message: listed.message ?? 'git ls-files failed' }
+  if (!listed.ok) return { ok: false, message: listed.message ?? copy.main.agentWorktreeKeepChecks.gitLsFilesFailed }
   const paths: string[] = []
   for (const record of listed.stdout.split('\0')) {
     if (record.length < 3) continue
@@ -528,7 +529,8 @@ export async function ignoredPathsAtRisk(
     '--porcelain=v1',
     '-z',
   ])
-  if (!status.ok) return { ok: false, message: status.message ?? 'git status --ignored failed' }
+  if (!status.ok)
+    return { ok: false, message: status.message ?? copy.main.agentWorktreeKeepChecks.gitStatusIgnoredFailed }
   const ignored = status.stdout
     .split('\0')
     .filter((record) => record.startsWith('!! '))

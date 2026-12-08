@@ -8,6 +8,7 @@ import type {
   MockAdapterSessionInput,
   MockAdapterTurnInput,
 } from './conversation-provider-adapter'
+import { copy } from '../../shared/copy'
 
 export type ProviderSecretResolver = (
   providerId: string,
@@ -33,7 +34,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleProvider
   const fetchImpl = options.fetch ?? fetch
   return {
     id: 'openai-compatible-api',
-    displayName: 'OpenAI-compatible API',
+    displayName: copy.main.providers.openaiCompatibleProvider.openAICompatibleAPI,
     capabilities: {
       tools: false,
       approvals: false,
@@ -79,7 +80,11 @@ async function* streamTurn(
   yield event(input, 'turn_started', { turnId: input.turnId })
   const provider = options.getProviderById(input.providerId)
   if (!provider?.manifest.openaiCompatible) {
-    yield failure(input, 'invalid_endpoint', 'OpenAI-compatible provider descriptor is unavailable.')
+    yield failure(
+      input,
+      'invalid_endpoint',
+      copy.main.providers.openaiCompatibleProvider.openAICompatibleProviderDescriptorIs,
+    )
     return
   }
 
@@ -89,7 +94,7 @@ async function* streamTurn(
   if (provider.manifest.auth) {
     const secret = await options.resolveSecret(input.providerId)
     if (!secret.ok) {
-      yield failure(input, 'auth', 'Provider API key is not configured.')
+      yield failure(input, 'auth', copy.main.providers.openaiCompatibleProvider.providerAPIKeyIsNot)
       return
     }
     apiKey = secret.value
@@ -125,14 +130,14 @@ async function* streamTurn(
       return
     }
     if (!response.body) {
-      yield failure(input, 'malformed_stream', 'Provider did not return a streaming response body.')
+      yield failure(input, 'malformed_stream', copy.main.providers.openaiCompatibleProvider.providerDidNotReturnA)
       return
     }
 
     let sawDone = false
     for await (const chunk of parseSse(response.body, input.signal)) {
       if (input.signal?.aborted) {
-        yield failure(input, 'interrupted', 'Provider stream was interrupted.')
+        yield failure(input, 'interrupted', copy.main.providers.openaiCompatibleProvider.providerStreamWasInterrupted)
         return
       }
       if (chunk === '[DONE]') {
@@ -143,7 +148,11 @@ async function* streamTurn(
       try {
         payload = JSON.parse(chunk)
       } catch {
-        yield failure(input, 'malformed_stream', 'Provider returned malformed streaming data.')
+        yield failure(
+          input,
+          'malformed_stream',
+          copy.main.providers.openaiCompatibleProvider.providerReturnedMalformedStreaming,
+        )
         return
       }
       const content = readStreamContentDelta(payload)
@@ -161,16 +170,20 @@ async function* streamTurn(
       }
     }
     if (!sawDone) {
-      yield failure(input, 'malformed_stream', 'Provider stream ended before completion.')
+      yield failure(
+        input,
+        'malformed_stream',
+        copy.main.providers.openaiCompatibleProvider.providerStreamEndedBeforeCompletion,
+      )
       return
     }
     yield event(input, 'turn_completed', { turnId: input.turnId })
   } catch {
     if (input.signal?.aborted) {
-      yield failure(input, 'interrupted', 'Provider stream was interrupted.')
+      yield failure(input, 'interrupted', copy.main.providers.openaiCompatibleProvider.providerStreamWasInterrupted)
       return
     }
-    yield failure(input, 'network', 'Provider endpoint could not be reached.')
+    yield failure(input, 'network', copy.main.providers.openaiCompatibleProvider.providerEndpointCouldNotBe)
   }
 }
 
@@ -211,7 +224,8 @@ function resolveEndpoint(
   provider: LoadedConversationProvider,
 ): { ok: true; url: string } | { ok: false; message: string } {
   const config = provider.manifest.openaiCompatible
-  if (!config) return { ok: false, message: 'OpenAI-compatible provider config is missing.' }
+  if (!config)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.openAICompatibleProviderConfigIs }
   return originBoundUrl(config.baseUrl, config.chatCompletionsPath ?? '/v1/chat/completions')
 }
 
@@ -224,12 +238,12 @@ function originBoundUrl(baseUrl: string, path: string): { ok: true; url: string 
   try {
     const base = new URL(baseUrl)
     if (base.protocol !== 'https:' && base.protocol !== 'http:') {
-      return { ok: false, message: 'Provider endpoint must use http or https.' }
+      return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerEndpointMustUseHttp }
     }
     const url = providerEndpoint(baseUrl, path)
     return { ok: true, url: url.toString() }
   } catch {
-    return { ok: false, message: `Provider endpoint ${path} is not on ${baseUrl}.` }
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerEndpointIsNotOn(path, baseUrl) }
   }
 }
 
@@ -242,6 +256,7 @@ const ATTRIBUTION_HEADERS: Record<string, string> = {
 
 function buildHeaders(apiKey: string | null): Record<string, string> {
   return {
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
     'Content-Type': 'application/json',
     ...ATTRIBUTION_HEADERS,
@@ -260,34 +275,43 @@ export async function listOpenAiCompatibleModels(input: {
   fetch?: typeof fetch
 }): Promise<{ ok: true; models: ConversationProviderModel[] } | { ok: false; message: string }> {
   const provider = input.getProviderById(input.providerId)
-  if (!provider) return { ok: false, message: 'Conversation provider is not installed.' }
+  if (!provider)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.conversationProviderIsNotInstalled }
   const config = provider.manifest.openaiCompatible
-  if (!config?.modelsPath) return { ok: false, message: 'Provider does not expose a model catalog.' }
+  if (!config?.modelsPath)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerDoesNotExposeA }
 
   const endpoint = originBoundUrl(config.baseUrl, config.modelsPath)
-  if (!endpoint.ok) return { ok: false, message: 'Provider models endpoint URL is invalid.' }
+  if (!endpoint.ok)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerModelsEndpointURLIs }
   const url = endpoint.url
 
   const headers: Record<string, string> = { Accept: 'application/json', ...ATTRIBUTION_HEADERS }
   if (provider.manifest.auth) {
     const secret = await input.resolveSecret(input.providerId)
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     if (secret.ok) headers.Authorization = `Bearer ${secret.value}`
   }
 
   try {
     const response = await (input.fetch ?? fetch)(url, { method: 'GET', headers, redirect: 'error' })
-    if (!response.ok) return { ok: false, message: `Model catalog request failed (${response.status}).` }
+    if (!response.ok)
+      return {
+        ok: false,
+        message: copy.main.providers.openaiCompatibleProvider.modelCatalogRequestFailed(response.status),
+      }
     let payload: unknown
     try {
       payload = await response.json()
     } catch {
-      return { ok: false, message: 'Provider returned a malformed model catalog.' }
+      return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerReturnedAMalformedModel }
     }
     const models = parseModelsPayload(payload)
-    if (!models) return { ok: false, message: 'Provider returned a malformed model catalog.' }
+    if (!models)
+      return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerReturnedAMalformedModel }
     return { ok: true, models }
   } catch {
-    return { ok: false, message: 'Model catalog endpoint could not be reached.' }
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.modelCatalogEndpointCouldNot }
   }
 }
 
@@ -323,12 +347,12 @@ function mapHttpTurnFailure(status: number): ChatCompletionErrorKind {
 function httpFailureMessage(status: number, detail?: string): string {
   const base =
     status === 401 || status === 403
-      ? 'Provider rejected the API key.'
+      ? copy.main.providers.openaiCompatibleProvider.providerRejectedTheAPIKey
       : status === 429
-        ? 'Provider rate limit was reached.'
+        ? copy.main.providers.openaiCompatibleProvider.providerRateLimitWasReached
         : status === 400
-          ? 'Provider rejected the selected model or request.'
-          : 'Provider endpoint did not accept the chat-completions request.'
+          ? copy.main.providers.openaiCompatibleProvider.providerRejectedTheSelectedModel
+          : copy.main.providers.openaiCompatibleProvider.providerEndpointDidNotAccept
   // Include the provider's own error text (e.g. OpenRouter "No endpoints found
   // for <model>") so an opaque status becomes actionable.
   return detail ? `${base} (${status}: ${detail})` : `${base} (${status})`

@@ -45,18 +45,25 @@ const FIELD = 'w-60 max-w-full'
 /** "this Mac", "this PC" or "this computer", as the window's platform says. */
 export function thisComputerWords(): string {
   const platform = typeof navigator === 'undefined' ? '' : navigator.platform
-  return platform.startsWith('Mac') ? 'this Mac' : platform.startsWith('Win') ? 'this PC' : 'this computer'
+  const words = copy.settings.containerMachinesSection
+  return platform.startsWith('Mac') ? words.thisMac : platform.startsWith('Win') ? words.thisPC : words.thisComputer
 }
 
 /** Where a container runs, in words: "this Mac", or its SSH machine's name. */
 export function containerHostWords(host: ContainerHost, machines: readonly SshEnvironmentSummary[]): string {
   if (host.kind === 'local') return thisComputerWords()
-  return machines.find((machine) => machine.id === host.machine)?.label ?? 'an SSH machine no longer saved'
+  return (
+    machines.find((machine) => machine.id === host.machine)?.label ??
+    copy.settings.containerMachinesSection.anSSHMachineNoLongerSaved
+  )
 }
 
 /** The machines a container can be made on: this computer (not Windows itself, which Studio does not drive Docker on yet), and every SSH machine. */
 function containerHosts(machines: readonly SshEnvironmentSummary[]): Array<{ value: string; label: string }> {
-  const local = thisComputerWords() === 'this PC' ? [] : [{ value: 'local', label: thisComputerWords() }]
+  const local =
+    thisComputerWords() === copy.settings.containerMachinesSection.thisPC
+      ? []
+      : [{ value: 'local', label: thisComputerWords() }]
   return [
     ...local.map((each) => ({ ...each, label: each.label.replace(/^this/u, 'This') })),
     ...machines
@@ -289,7 +296,7 @@ export function NewContainerForm({
       value={label}
       onChange={(event) => setLabel(event.target.value)}
       onKeyDown={makeOnEnter}
-      placeholder="sandbox"
+      placeholder={copy.settings.containerMachinesSection.sandbox}
       size={compact ? 'sm' : 'md'}
       variant="well"
       fullWidth={compact}
@@ -409,17 +416,13 @@ export function NewContainerForm({
 }
 
 const homePath = (path: string) => path.replace(/^\/home\/node\//u, '~/')
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 /** What deleting a container would lose, in words: only what was looked at, and what was found. */
 function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.Element {
   if (!work.ok)
     return (
       <>
-        <p>
-          {copy.settings.containerMachinesSection.studioCouldNotLookInside}
-          {work.message}
-        </p>
+        <p>{copy.settings.containerMachinesSection.couldNotCheckForUnsavedWork(work.message)}</p>
         <p className="mt-2">{copy.settings.containerMachinesSection.deletingItRemovesItsRepositories}</p>
       </>
     )
@@ -428,9 +431,15 @@ function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.El
       key: `b:${each.repo}:${each.branch}`,
       what: (
         <>
-          <span className="font-mono">{each.branch}</span> in <span className="font-mono">{homePath(each.repo)}</span>:{' '}
-          {plural(each.commits, 'commit', 'commits')}
-          {copy.settings.containerMachinesSection.onNoRemote}
+          {copy.settings.containerMachinesSection.branchCommitsOnNoRemote(
+            <span key="branch" className="font-mono">
+              {each.branch}
+            </span>,
+            <span key="repo" className="font-mono">
+              {homePath(each.repo)}
+            </span>,
+            each.commits,
+          )}
         </>
       ),
     })),
@@ -438,8 +447,12 @@ function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.El
       key: `d:${each.worktree}`,
       what: (
         <>
-          <span className="font-mono">{homePath(each.worktree)}</span>: {plural(each.files, 'file', 'files')}
-          {copy.settings.containerMachinesSection.changedAndNotCommitted}
+          {copy.settings.containerMachinesSection.filesChangedNotCommitted(
+            <span key="worktree" className="font-mono">
+              {homePath(each.worktree)}
+            </span>,
+            each.files,
+          )}
         </>
       ),
     })),
@@ -447,8 +460,12 @@ function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.El
       key: `h:${each.worktree}`,
       what: (
         <>
-          <span className="font-mono">{homePath(each.worktree)}</span>: {plural(each.commits, 'commit', 'commits')}
-          {copy.settings.containerMachinesSection.onADetachedHEADOn}
+          {copy.settings.containerMachinesSection.commitsOnDetachedHead(
+            <span key="worktree" className="font-mono">
+              {homePath(each.worktree)}
+            </span>,
+            each.commits,
+          )}
         </>
       ),
     })),
@@ -456,17 +473,22 @@ function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.El
       key: `s:${each.repo}`,
       what: (
         <>
-          <span className="font-mono">{homePath(each.repo)}</span>: {plural(each.count, 'stash', 'stashes')}
+          {copy.settings.containerMachinesSection.stashCount(
+            <span key="repo" className="font-mono">
+              {homePath(each.repo)}
+            </span>,
+            each.count,
+          )}
         </>
       ),
     })),
   ]
   const chats =
     work.chatsRunning === null
-      ? 'BuildDog could not ask its server whether a chat is running in it.'
+      ? copy.settings.containerMachinesSection.studioCouldNotAskIts
       : work.chatsRunning > 0
-        ? `${plural(work.chatsRunning, 'chat is', 'chats are')} running in it now, and stop with it.`
-        : 'No chat is running in it.'
+        ? copy.settings.containerMachinesSection.chatsRunningInItNow(work.chatsRunning)
+        : copy.settings.containerMachinesSection.noChatIsRunningIn
   return (
     <>
       {found.length > 0 ? (
@@ -573,11 +595,7 @@ export function ContainerMachineDetail({
           running === null
             ? copy.settings.containerMachinesSection.studioCouldNotAskIts
             : running > 0
-              ? copy.settings.containerMachinesSection.runningInItNowAnd(
-                  running === 1
-                    ? copy.settings.containerMachinesSection.n1ChatIs
-                    : copy.settings.containerMachinesSection.chatsAre(running),
-                )
+              ? copy.settings.containerMachinesSection.chatsCurrentlyRunning(running)
               : copy.settings.containerMachinesSection.noChatIsRunningIn,
         ),
         confirmLabel: copy.settings.containerMachinesSection.rebuild2,
@@ -586,7 +604,7 @@ export function ContainerMachineDetail({
       const rebuilt = await api.containerRebuild(machine.id)
       setSaid(
         rebuilt.ok
-          ? { tone: 'good', text: `${machine.label} is made again on the new image, with its repositories and logins.` }
+          ? { tone: 'good', text: copy.settings.containerMachinesSection.isMadeAgainOnThe(machine.label) }
           : { tone: 'warn', text: rebuilt.message },
       )
     } finally {
@@ -602,7 +620,10 @@ export function ContainerMachineDetail({
         signed.ok
           ? {
               tone: 'good',
-              text: `Signed in to ${name}. Every container on ${containerHostWords(container.host, machines)} has it.`,
+              text: copy.settings.containerMachinesSection.signedInToEveryContainer(
+                name,
+                containerHostWords(container.host, machines),
+              ),
             }
           : { tone: 'warn', text: signed.message },
       )
@@ -616,7 +637,9 @@ export function ContainerMachineDetail({
     try {
       const cloned = await api.containerClone(machine.id, clone)
       setSaid(
-        cloned.ok ? { tone: 'good', text: `Cloned into ${cloned.folder}.` } : { tone: 'warn', text: cloned.message },
+        cloned.ok
+          ? { tone: 'good', text: copy.settings.containerMachinesSection.clonedInto(cloned.folder) }
+          : { tone: 'warn', text: cloned.message },
       )
       if (cloned.ok) setClone('')
     } finally {
@@ -631,16 +654,21 @@ export function ContainerMachineDetail({
             {containerHostWords(container.host, machines)}
           </span>
         </SettingsRow>
-        <SettingsRow label={copy.settings.containerMachinesSection.dockerName} help={`Image ${container.image}`}>
+        <SettingsRow
+          label={copy.settings.containerMachinesSection.dockerName}
+          help={copy.settings.containerMachinesSection.image2(container.image)}
+        >
           <span className="font-mono text-body text-[color:var(--text-default)]">{container.name}</span>
         </SettingsRow>
         {outdated ? (
           <SettingsRow
             label={copy.settings.containerMachinesSection.image}
-            help="The agents set up in BuildDog have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins."
+            help={copy.settings.containerMachinesSection.theAgentsSetUpIn}
           >
             <OutlineButton size="sm" disabled={busy !== null} onClick={() => void rebuild()}>
-              {busy === 'rebuilding' ? 'Rebuilding…' : 'Rebuild'}
+              {busy === 'rebuilding'
+                ? copy.settings.containerMachinesSection.rebuilding
+                : copy.settings.containerMachinesSection.rebuild2}
             </OutlineButton>
           </SettingsRow>
         ) : null}
@@ -684,7 +712,9 @@ export function ContainerMachineDetail({
               disabled={busy !== null}
             />
             <OutlineButton size="sm" disabled={busy !== null || !clone.trim()} onClick={() => void cloneNow()}>
-              {busy === 'cloning' ? 'Cloning…' : 'Clone'}
+              {busy === 'cloning'
+                ? copy.settings.containerMachinesSection.cloning
+                : copy.settings.containerMachinesSection.clone}
             </OutlineButton>
           </span>
         </SettingsRow>
@@ -712,7 +742,9 @@ export function ContainerMachineDetail({
               .finally(() => setBusy(null))
           }}
         >
-          {busy === 'deleting' ? 'Looking for unpushed work…' : 'Delete container'}
+          {busy === 'deleting'
+            ? copy.settings.containerMachinesSection.lookingForUnpushedWork
+            : copy.settings.containerMachinesSection.deleteContainer}
         </GhostButton>
       </div>
       {diagnostics ? (

@@ -63,6 +63,12 @@ export type UsageLimitWindow = {
    * holds back every turn.
    */
   scope?: 'model'
+  /**
+   * The model family that a `model` window meters, in lower case (`opus`),
+   * when the source named it. The label says the same in words; code reads
+   * this instead, so the label can change without losing the model.
+   */
+  model?: string
   status: UsageLimitStatus
   /** When this window was last reported (epoch ms). */
   observedAt: number

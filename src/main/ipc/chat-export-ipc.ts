@@ -7,6 +7,7 @@ import {
   type ChatExportResult,
 } from '../../shared/chat-export'
 import { assertAppSender } from './ipc-sender'
+import { copy } from '../../shared/copy'
 
 // Export chat's channel: the shell's half. The window hands over the chat as
 // its Studio read it (`conversation.exportPage`) and what to make of it, and
@@ -29,14 +30,17 @@ export function registerChatExportIpc(
   ipcMain.handle(CHAT_EXPORT_CHANNEL, async (event: IpcMainInvokeEvent, raw: unknown): Promise<ChatExportResult> => {
     assertSender(event)
     const { action, source: unread } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-    if (!isChatExportAction(action)) return { ok: false, message: 'That is not a format a chat exports as.' }
+    if (!isChatExportAction(action)) return { ok: false, message: copy.main.ipc.chatExportIpc.thatIsNotAFormat }
     const { parseChatExportSource } = await import('../chat-export/chat-export-source')
     const source = parseChatExportSource(unread)
-    if (!source) return { ok: false, message: "That chat's transcript could not be read." }
+    if (!source) return { ok: false, message: copy.main.ipc.chatExportIpc.thatChatsTranscriptCouldNot }
     try {
       return await deps.run({ action, source }, event.sender)
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The chat could not be exported.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.ipc.chatExportIpc.theChatCouldNotBe,
+      }
     }
   })
 }

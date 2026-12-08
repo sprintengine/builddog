@@ -97,6 +97,7 @@ function fromWorkerError(error: WorkerError): Error {
 /** What went wrong in something the extension could not be told about directly, for its log. */
 function report(what: string, error: unknown): void {
   const place = placeOf(error)
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
   process.stderr.write(
     `[studio] ${what}: ${place ? `${place} ` : ''}${error instanceof Error ? error.message : String(error)}\n`,
   )
@@ -197,6 +198,7 @@ function materialize(ref: WorkerHandleRef, shape: readonly string[]): unknown {
  */
 function unsubscriber(target: WorkerHostTarget, args: unknown[]): () => void {
   const pending = hostCall(target, args)
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
   pending.catch((error: unknown) => report(`${describe(target)} was refused`, error))
   let stopped = false
   return () => {
@@ -235,23 +237,28 @@ function assetPath(root: string, verified: Record<string, string>, relativePath:
     /[\\\0?#]/.test(relativePath) ||
     relativePath.split('/').some((part) => !part || part === '.' || part === '..')
   ) {
+    // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
     throw new Error(`Asset path must be a path inside the extension, got "${relativePath}".`)
   }
   const expected = verified[relativePath]
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
   if (expected === undefined) throw new Error(`"${relativePath}" is not among the extension's verified files.`)
   const realRoot = realpathSync(root)
   const real = realpathSync(resolve(root, relativePath))
   const within = relative(realRoot, real)
   if (!within || within.startsWith('..') || isAbsolute(within)) {
+    // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
     throw new Error(`Asset "${relativePath}" resolves outside the extension.`)
   }
   if (createHash('sha256').update(readFileSync(real)).digest('hex') !== expected) {
+    // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
     throw new Error(`Asset "${relativePath}" changed after it was verified.`)
   }
   return real
 }
 
 function fireAndForget(name: string, args: unknown[]): void {
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
   void hostCall({ host: name }, args).catch((error: unknown) => report(`studio.${name} was refused`, error))
 }
 
@@ -259,11 +266,14 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
   const services = new Map<string, Record<string, unknown>>()
   const resolveService = (token: unknown, required: boolean): unknown => {
     const key = (token as { key?: unknown } | null)?.key
+    // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
     if (typeof key !== 'string') throw new Error('A service is resolved with its token.')
     const shape = Object.hasOwn(start.services, key) ? start.services[key] : undefined
+    // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
     if (!shape) throw new Error(`Service "${key}" is not available to extensions.`)
     if (!start.provided.includes(key)) {
       if (required)
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         throw new Error(`Extension "${start.extensionId}" requires service "${key}", which no enabled module provides.`)
       return undefined
     }
@@ -280,16 +290,20 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
     listChatRuntimes: () => hostCall({ host: 'listChatRuntimes' }, []),
     registerMethods: (batch: unknown) => {
       if (batch === null || typeof batch !== 'object' || Array.isArray(batch)) {
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         throw new Error(`Extension "${start.extensionId}" declares its methods as an object of name to method.`)
       }
       const entries = Object.entries(batch as Record<string, MethodRegistration>)
       for (const [name, registration] of entries) {
         if (typeof registration?.params !== 'function')
+          // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
           throw new Error(
             `Extension "${start.extensionId}" method "${name}" has no params validator; every method reads its params.`,
           )
         if (typeof registration.handler !== 'function')
+          // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
           throw new Error(`Extension "${start.extensionId}" method "${name}" has no handler.`)
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         if (methods.has(name)) throw new Error(`Extension "${start.extensionId}" already declares "${name}".`)
       }
       const described = Object.fromEntries(
@@ -299,11 +313,14 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         for (const [name, registration] of entries) methods.set(name, registration)
       })
       registrations.push(accepted)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       accepted.catch((error: unknown) => report('studio.registerMethods was refused', error))
     },
     registerMcpTools: (list: unknown) => {
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
       if (!Array.isArray(list)) throw new Error('registerMcpTools takes a list of tools.')
       for (const tool of list as ToolRegistration[]) {
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         if (typeof tool?.handler !== 'function') throw new Error(`MCP tool "${String(tool?.name)}" has no handler.`)
       }
       const described = (list as ToolRegistration[]).map(({ name, description, inputSchema, mutates }) => ({
@@ -316,15 +333,18 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         for (const tool of list as ToolRegistration[]) tools.set(tool.name, tool.handler)
       })
       registrations.push(accepted)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       accepted.catch((error: unknown) => report('studio.registerMcpTools was refused', error))
     },
     // Several handlers may serve one point; they run in the order they were
     // registered. What it answers takes them back out.
     registerHooks: (handlers: unknown) => {
       if (handlers === null || typeof handlers !== 'object' || Array.isArray(handlers))
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         throw new Error(`Extension "${start.extensionId}" registers its hooks as an object of point to handler.`)
       const entries = Object.entries(handlers as Record<string, unknown>) as Array<[string, Fn]>
       for (const [point, handler] of entries)
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         if (typeof handler !== 'function') throw new Error(`Hook "${point}" has no handler.`)
       let disposed = false
       const accepted = hostCall({ host: 'registerHooks' }, [entries.map(([point]) => point)]).then(() => {
@@ -332,6 +352,7 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         for (const [point, handler] of entries) hooks.set(point, [...(hooks.get(point) ?? []), handler])
       })
       registrations.push(accepted)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       accepted.catch((error: unknown) => report('studio.registerHooks was refused', error))
       return () => {
         disposed = true
@@ -348,9 +369,11 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
     events: Object.freeze({
       on: (event: unknown, handler: unknown) => {
         if (typeof event !== 'string' || !start.events.includes(event))
+          // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
           throw new Error(
             `Event "${String(event)}" is not listed in extension "${start.extensionId}"'s extension.json (contributes.events).`,
           )
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         if (typeof handler !== 'function') throw new Error(`The handler for event "${event}" is not a function.`)
         const registration = { handler: handler as Fn }
         let list = eventHandlers.get(event)
@@ -391,6 +414,7 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         state: 'declared' as const,
       })
       return {
+        // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
         start: () =>
           Promise.reject(new Error(`Sidecar "${spec.id}" was registered without a lifecycle and cannot be started.`)),
         stop: () => Promise.resolve(),
@@ -410,6 +434,7 @@ function resolveActivate(entry: Record<string, unknown>): Fn {
   const fallback = entry.default as { activate?: unknown } | undefined
   if (fallback && typeof fallback === 'object' && typeof fallback.activate === 'function')
     return fallback.activate as Fn
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
   throw new Error('main must export activate(studio), as a named export or its default.')
 }
 
@@ -418,6 +443,7 @@ async function runHooks(hooks: readonly Hook[], label: string): Promise<void> {
     try {
       await hook()
     } catch (error) {
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       report(`a ${label} hook failed`, error)
     }
   }
@@ -458,6 +484,7 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
   switch (call.kind) {
     case 'method': {
       const registration = methods.get(call.name)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
       if (!registration) throw new Error(`The worker serves no method "${call.name}".`)
       const parsed = (await registration.params(call.params)) as { ok: boolean; params?: unknown; message?: unknown }
       if (!parsed || parsed.ok !== true) {
@@ -471,11 +498,13 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
     }
     case 'tool': {
       const handler = tools.get(call.name)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
       if (!handler) throw new Error(`The worker serves no MCP tool "${call.name}".`)
       return await handler(call.args, call.context)
     }
     case 'hook': {
       const handlers = hooks.get(call.point)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
       if (!handlers) throw new Error(`The worker registered no hook for "${call.point}".`)
       // One answer for them all; Studio reads it (readExtensionHookAnswer).
       return await chainHookHandlers(handlers, call.event)
@@ -487,6 +516,7 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
         try {
           await handler(call.payload)
         } catch (error) {
+          // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
           report(`a handler of event ${call.event} failed`, error)
         }
       }
@@ -494,6 +524,7 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
     }
     case 'callback': {
       const callback = callbacks.get(call.callback)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
       if (!callback) throw new Error('That listener is not the worker’s.')
       // Its answer goes back: a validator's verdict is what Studio waits for.
       return await callback(...call.args)
@@ -517,6 +548,7 @@ function answer(call: WorkerCallMessage): void {
           t: 'answer',
           id: call.id,
           ok: false,
+          // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue.
           error: { message: `Its answer cannot be sent to BuildDog: ${toWorkerError(error).message}` },
         })
       }
@@ -558,6 +590,7 @@ process.on('message', (raw: unknown) => {
 process.on('disconnect', () => process.exit(0))
 // A call into Studio nobody awaited (a handle's `dispose()`, say) that Studio
 // refused is the extension's to hear in its log, not a crash.
+// not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
 process.on('unhandledRejection', (error) => report('a call nobody awaited failed', error))
 
 /**

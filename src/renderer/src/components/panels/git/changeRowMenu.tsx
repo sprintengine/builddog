@@ -133,10 +133,6 @@ export type ChangeRowMenuContext = ChangelistActions & {
   onRefresh: () => void
 }
 
-function filesPhrase(count: number): string {
-  return count > 1 ? `${count} selected files` : 'file'
-}
-
 /**
  * The changelist half of both menus. Identical on a row and on a group band —
  * "New changelist" means the same thing
@@ -219,12 +215,12 @@ function changelistEntries(
  * The one sentence both controls that offer the move spend on why it is
  * unavailable. Short enough to sit in a menu label and in a tooltip.
  */
-export const UNTRACKED_MOVE_REASON = 'tracked files only'
+export const UNTRACKED_MOVE_REASON = appCopy.panels.git.changeRowMenu.trackedFilesOnly
 
 /** And the one a guest row spends, for the same reason and in the same place:
  *  in the LABEL, because a disabled control receives no pointer events and a
  *  tooltip on one is a sentence nobody can read. */
-export const PARTIAL_ROW_REASON = 'use the file’s own row'
+export const PARTIAL_ROW_REASON = appCopy.panels.git.changeRowMenu.useTheFilesOwnRow
 
 /** "Move to another changelist…" and its list of destinations. The list the
  *  files are already in is present and disabled — moving a file to where it
@@ -280,7 +276,6 @@ function moveEntry(context: ChangelistActions, busy: boolean, label: string, una
 
 export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenuEntry[] {
   const many = context.selectedCount > 1
-  const scope = filesPhrase(context.selectedCount)
   return [
     {
       kind: 'item',
@@ -309,7 +304,9 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
     moveEntry(
       context,
       context.busy,
-      many ? `Move ${scope} to another changelist…` : 'Move to another changelist…',
+      many
+        ? appCopy.panels.git.changeRowMenu.moveSelectedFilesToAnotherChangelist(context.selectedCount)
+        : appCopy.panels.git.changeRowMenu.moveToAnotherChangelist,
       context.untrackedOnly,
     ),
     {
@@ -491,7 +488,7 @@ export function buildChangeGroupMenu(context: ChangeGroupMenuContext): ChangeRow
             disabled: empty,
             onSelect: context.onShowChangelistDiff,
           },
-          moveEntry(context, context.busy, `Move ${count === 1 ? 'the file' : 'these files'} to another changelist…`),
+          moveEntry(context, context.busy, appCopy.panels.git.changeRowMenu.moveTheFileToAnotherChangelist(count)),
           ...changelistEntries(context, context.busy, { showEditHint: false }),
         ]
       : []

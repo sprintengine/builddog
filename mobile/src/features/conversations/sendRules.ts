@@ -6,6 +6,7 @@ import {
   type ConversationWireEvent as ConversationEvent,
 } from "../../../../packages/conversation-protocol/src/public";
 import { STUDIO_MAX_CLIENT_FRAME_BYTES } from "../../../../packages/studio-protocol/src/public";
+import { copy } from "../../../../src/shared/copy";
 
 // The phone's own rules for what it sends a chat and how it reads the answer:
 // what a message may hold, how the person's line breaks go, and how a send
@@ -61,7 +62,8 @@ export function heldSendLanded(
  * `unavailable` carrying the runtime's own sentence, which says this and
  * nothing else; the desktop's chat view reads it the same way.
  */
-const LOST_SESSION_WORDS = "Conversation session is invalid.";
+// An older desktop sends only the runtime's words, so the code is checked first and the words after.
+const LOST_SESSION_WORDS = copy.main.conversationRuntime.conversationSessionIsInvalid;
 export function conversationSessionWasLost(result: { ok: boolean; code?: string; message?: string }): boolean {
   if (result.ok) return false;
   if (result.code === CONVERSATION_SESSION_NOT_FOUND) return true;
@@ -69,7 +71,7 @@ export function conversationSessionWasLost(result: { ok: boolean; code?: string;
 }
 /** What an answer to a request on a lost session is told: nothing waits for it now. */
 export const LOST_REQUEST_SENTENCE =
-  "This request ended with the session it belonged to (the server running the chat restarted). Send a message to carry on.";
+  copy.phone.conversations.sendRules.thisRequestEndedWithThe;
 
 /**
  * Line and paragraph separators as one plain line break. The phone's
@@ -93,13 +95,16 @@ export function conversationSendProblem(
 ): string | null {
   // The desktop refuses the frame whole, so it is never offered at all.
   if (command.steer === true && (command.queue === true || command.uploadIds !== undefined))
-    return "A message steered into the turn carries its words alone.";
+    return copy.phone.conversations.sendRules.aMessageSteeredIntoThe;
   if (command.message.length > CONVERSATION_MAX_MESSAGE_CHARS)
-    return `This message is ${command.message.length.toLocaleString("en-US")} characters; the desktop accepts at most ${CONVERSATION_MAX_MESSAGE_CHARS.toLocaleString("en-US")}.`;
+    return copy.phone.conversations.sendRules.thisMessageIsCharacters(
+      command.message.length.toLocaleString("en-US"),
+      CONVERSATION_MAX_MESSAGE_CHARS.toLocaleString("en-US"),
+    );
   // As the request that carries it: the method, its id and its params.
   const { kind, ...members } = command;
   const request = { t: "req", id: commandId, method: `conversation.${kind}`, params: { key: OVERSIZED_KEY, commandId, ...members } };
   if (conversationUtf8Length(JSON.stringify(request)) > STUDIO_MAX_CLIENT_FRAME_BYTES)
-    return "This message is too large to send to the desktop.";
+    return copy.phone.conversations.sendRules.thisMessageIsTooLarge;
   return null;
 }

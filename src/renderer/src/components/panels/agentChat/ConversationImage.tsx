@@ -47,7 +47,7 @@ async function openImage(source: ImageSource, dataUrl: string | undefined, name:
     }
     if (source.kind === 'path' && open) return open()
     const match = dataUrl ? DATA_IMAGE.exec(dataUrl) : null
-    if (!match) throw new Error('The image could not be read')
+    if (!match) throw new Error(copy.panels.agentChat.conversationImage.theImageCouldNotBe)
     await window.api.openImageAttachment({ mediaType: match[1], dataBase64: match[2].replace(/\s/gu, ''), name })
   } catch (error) {
     showToast({
@@ -87,16 +87,22 @@ export function ConversationImage({
   // made before anyone has read the line. Local files and inline data make no
   // request, so they show at once.
   const [revealed, setRevealed] = useState<string>()
-  const name = alt || (source?.kind === 'path' ? (source.path.split(/[\\/]/u).at(-1) ?? source.path) : 'Image')
+  const name =
+    alt ||
+    (source?.kind === 'path'
+      ? (source.path.split(/[\\/]/u).at(-1) ?? source.path)
+      : copy.panels.agentChat.conversationImage.image3)
   const unavailable = (reason: string) => (
     <span className="text-[color:var(--text-muted)]" title={source?.kind === 'path' ? source.path : undefined}>
-      {alt ? `[Image: ${alt}]` : '[Image]'}
+      {alt ? copy.panels.agentChat.conversationImage.image(alt) : copy.panels.agentChat.conversationImage.image2}
       <span className="sr-only">{` — ${reason}`}</span>
     </span>
   )
-  if (!source) return unavailable('not an image this app can show')
-  if (source.kind === 'path' && !local.resolved) return unavailable('the image is not on this machine')
-  if (source.kind === 'path' && local.failed) return unavailable('the image is no longer available')
+  if (!source) return unavailable(copy.panels.agentChat.conversationImage.notAnImageThisApp)
+  if (source.kind === 'path' && !local.resolved)
+    return unavailable(copy.panels.agentChat.conversationImage.theImageIsNotOn)
+  if (source.kind === 'path' && local.failed)
+    return unavailable(copy.panels.agentChat.conversationImage.theImageIsNoLonger)
   if (source.kind === 'web' && revealed !== source.url) {
     let host = source.url
     try {
@@ -104,7 +110,7 @@ export function ConversationImage({
     } catch {
       /* The full URL is a readable fallback. */
     }
-    const label = `${alt ? `[Image: ${alt}]` : '[Image]'} · load from ${host}`
+    const label = copy.panels.agentChat.conversationImage.imageLoadFrom(alt, host)
     return inLink ? (
       <span className="text-[color:var(--text-muted)]">{label}</span>
     ) : (
@@ -114,8 +120,13 @@ export function ConversationImage({
     )
   }
   const url = source.kind === 'path' ? local.src : source.url
-  if (!url) return <span className="text-[color:var(--text-muted)]">{alt || 'Loading image…'}</span>
-  if (broken === url) return unavailable('the image could not be loaded')
+  if (!url)
+    return (
+      <span className="text-[color:var(--text-muted)]">
+        {alt || copy.panels.agentChat.conversationImage.loadingImage}
+      </span>
+    )
+  if (broken === url) return unavailable(copy.panels.agentChat.conversationImage.theImageCouldNotBe2)
   const image = (
     <img
       src={url}

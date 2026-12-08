@@ -122,7 +122,10 @@ export function defaultNewChatHostId(
 export function hostRefusesFolder(host: ExecutionHostId, folder: string | null | undefined): string | null {
   const folderHost = hostIdForFolder(folder)
   if (!folderHost || !isWslHostId(host) || host === folderHost) return null
-  return `WSL: ${distroOfHostId(host)} cannot open a folder inside ${distroOfHostId(folderHost)}.`
+  return appCopy.workspace.agentComposer.newChatMachines.wSLCannotOpenAFolder(
+    distroOfHostId(host),
+    distroOfHostId(folderHost),
+  )
 }
 
 /**

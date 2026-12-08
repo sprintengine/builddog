@@ -14,6 +14,7 @@ import {
   type ApprovalRuleRequest,
   type ConversationApprovalRule,
 } from '../shared/conversation/approvalRules'
+import { copy } from '../shared/copy'
 
 /**
  * Grants live in the data folder's database (`approval_rules`, in the order
@@ -68,7 +69,7 @@ export class ConversationApprovalRuleStore {
     await this.load()
     const candidate = approvalRuleCandidate(request, workspaceRoot)
     if (!candidate || !(await safeFileScope(request, workspaceRoot)))
-      throw new Error('This request can only be allowed once.')
+      throw new Error(copy.main.conversationApprovalRules.thisRequestCanOnlyBe)
     const rule = { ...candidate, id: randomUUID(), createdAt: Date.now() }
     if (scope === 'conversation')
       this.sessions.set(sessionId, [
@@ -76,7 +77,7 @@ export class ConversationApprovalRuleStore {
         rule,
       ])
     else {
-      if (!this.database) throw new Error('Persistent conversation permissions are unavailable.')
+      if (!this.database) throw new Error(copy.main.conversationApprovalRules.persistentConversationPermissionsAre)
       await this.mutate((rules) => [
         ...rules.filter((entry) => !matchesApprovalRule(entry, request, workspaceRoot)),
         rule,
@@ -143,7 +144,7 @@ export class ConversationApprovalRuleStore {
   }
   /** The rules, whole, in one transaction: there are few, and their order is the order they were made. */
   private async save(rules: ConversationApprovalRule[]): Promise<void> {
-    if (!this.database) throw new Error('Persistent conversation permissions are unavailable.')
+    if (!this.database) throw new Error(copy.main.conversationApprovalRules.persistentConversationPermissionsAre)
     await this.database.batch([
       { sql: 'DELETE FROM approval_rules' },
       ...rules.map((rule) => ({

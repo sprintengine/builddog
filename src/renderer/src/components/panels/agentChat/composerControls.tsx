@@ -100,7 +100,7 @@ export function ComposerContextMenu({
       onClose={onClose}
       surfaceClassName="min-w-[200px]"
     >
-      <MenuItem disabled={send.disabled} shortcut="Enter" onClick={run(onSend)}>
+      <MenuItem disabled={send.disabled} shortcut={copy.panels.agentChat.composerControls.enter} onClick={run(onSend)}>
         {send.label}
       </MenuItem>
       <MenuDivider />

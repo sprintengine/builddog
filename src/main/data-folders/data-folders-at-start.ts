@@ -74,6 +74,7 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
   const pinned = deps.pinnedUserData ?? null
   if (pinned) {
     const legacy = legacyDevProfileName(basename(pinned))
+    // not-copy: The folder's name only goes into the sentences that the diagnostics log records about the move.
     const profile = legacy
       ? move('the development profile', {
           from: join(dirname(pinned), legacy),
@@ -85,6 +86,7 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
   } else {
     const appData = app.getPath('appData')
     const from = join(appData, LEGACY_USER_DATA_DIR_NAME)
+    // not-copy: The folder's name only goes into the sentences that the diagnostics log records about the move.
     const moved = move('the app data folder', {
       from,
       to: join(appData, userDataDirName(platform)),
@@ -101,6 +103,7 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
   // The key that the chats without a project keep their history under, when
   // the move would change it (`workspace-store.ts`).
   keepProjectlessStoreKey(home)
+  // not-copy: The folder's name only goes into the sentences that the diagnostics log records about the move.
   const studioHome = move('the home folder', {
     from: legacyHome,
     to: join(home, STUDIO_HOME_DIR),
@@ -112,6 +115,7 @@ export function settleDataFoldersAtStart(app: StartApp, deps: DataFoldersAtStart
   // The managed Node on Windows.
   if (platform === 'win32') {
     const localAppData = deps.localAppData ?? windowsLocalAppData()
+    // not-copy: The folder's name only goes into the sentences that the diagnostics log records about the move.
     const local = move('the managed Node folder', {
       from: join(localAppData, LEGACY_WINDOWS_LOCAL_DIR_NAME),
       to: join(localAppData, WINDOWS_LOCAL_DIR_NAME),

@@ -14,6 +14,7 @@ import type {
 import { copyConfinedDirectory, realFolderPath, writeConfinedFile } from '../confined-file'
 import { findEscapingSymlink } from './bundle-copy-confinement'
 import { readDesignSystemLibraryEntry, type LibraryPaths } from './library-registry'
+import { copy } from '../../shared/copy'
 
 // Attach materializes a library bundle into a consuming workspace at
 // <workspace>/design-system/ — a one-time copy, with provenance stamped into
@@ -70,7 +71,7 @@ async function resolveAttachSource(
       failure: {
         ok: false,
         stage: 'source',
-        message: `Not a folder: ${source.path}`,
+        message: copy.main.designSystem.attach.notAFolder(source.path),
       },
     }
   }
@@ -82,9 +83,10 @@ async function resolveAttachSource(
       failure: {
         ok: false,
         stage: 'source',
-        message: `The folder is not a design-system bundle (${DESIGN_SYSTEM_MANIFEST_FILENAME} is missing or invalid): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        message: copy.main.designSystem.attach.theFolderIsNotA(
+          DESIGN_SYSTEM_MANIFEST_FILENAME,
+          error instanceof Error ? error.message : String(error),
+        ),
       },
     }
   }
@@ -118,7 +120,7 @@ export async function attachDesignSystemBundle(
     return {
       ok: false,
       stage: 'source',
-      message: `The bundle contains a symlink that points outside the bundle (${escapingLink}). Attach refuses bundles with escaping symlinks — nothing was copied.`,
+      message: copy.main.designSystem.attach.theBundleContainsASymlink(escapingLink),
     }
   }
 
@@ -126,7 +128,7 @@ export async function attachDesignSystemBundle(
     return {
       ok: false,
       stage: 'target',
-      message: `The target workspace folder does not exist: ${workspaceRoot}`,
+      message: copy.main.designSystem.attach.theTargetWorkspaceFolderDoes(workspaceRoot),
     }
   }
 
@@ -135,7 +137,7 @@ export async function attachDesignSystemBundle(
     return {
       ok: false,
       stage: 'conflict',
-      message: `${DESIGN_SYSTEM_ATTACH_DIRNAME}/ already exists in this project. Attach never overwrites or merges — move it aside first if you want to replace it.`,
+      message: copy.main.designSystem.attach.alreadyExistsInThisProject(DESIGN_SYSTEM_ATTACH_DIRNAME),
     }
   }
 
@@ -155,7 +157,9 @@ export async function attachDesignSystemBundle(
     return {
       ok: false,
       stage: 'source',
-      message: `Could not stamp attach provenance: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.main.designSystem.attach.couldNotStampAttachProvenance(
+        error instanceof Error ? error.message : String(error),
+      ),
     }
   }
 
@@ -179,13 +183,15 @@ export async function attachDesignSystemBundle(
       return {
         ok: false,
         stage: 'conflict',
-        message: `${DESIGN_SYSTEM_ATTACH_DIRNAME}/ appeared in this project while attaching. Attach never overwrites or merges.`,
+        message: copy.main.designSystem.attach.appearedInThisProjectWhile(DESIGN_SYSTEM_ATTACH_DIRNAME),
       }
     }
     return {
       ok: false,
       stage: 'copy',
-      message: `Could not copy the bundle into the project: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.main.designSystem.attach.couldNotCopyTheBundle(
+        error instanceof Error ? error.message : String(error),
+      ),
     }
   }
 
@@ -195,7 +201,9 @@ export async function attachDesignSystemBundle(
     return {
       ok: false,
       stage: 'copy',
-      message: `The attached copy failed read-back verification: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.main.designSystem.attach.theAttachedCopyFailedRead(
+        error instanceof Error ? error.message : String(error),
+      ),
     }
   }
 
@@ -211,7 +219,7 @@ export async function attachDesignSystemBundle(
  */
 export async function detachDesignSystemBundle(workspaceRoot: string): Promise<DesignSystemDetachResult> {
   if ((await statKind(workspaceRoot)) !== 'dir') {
-    return { ok: false, message: `The workspace folder does not exist: ${workspaceRoot}` }
+    return { ok: false, message: copy.main.designSystem.attach.theWorkspaceFolderDoesNot(workspaceRoot) }
   }
   const targetDir = join(workspaceRoot, DESIGN_SYSTEM_ATTACH_DIRNAME)
   let kind: 'missing' | 'dir' | 'link' | 'other'
@@ -232,9 +240,10 @@ export async function detachDesignSystemBundle(workspaceRoot: string): Promise<D
   } catch (error) {
     return {
       ok: false,
-      message: `Could not remove ${DESIGN_SYSTEM_ATTACH_DIRNAME}/: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
+      message: copy.main.designSystem.attach.couldNotRemove(
+        DESIGN_SYSTEM_ATTACH_DIRNAME,
+        error instanceof Error ? error.message : String(error),
+      ),
     }
   }
 }

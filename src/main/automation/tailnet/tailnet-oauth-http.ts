@@ -24,6 +24,7 @@ import {
   TAILNET_OAUTH_TOKEN_PATH,
   TAILNET_OAUTH_WAIT_PATH,
 } from './tailnet-routes'
+import { copy } from '../../../shared/copy'
 
 // The HTTP face of Studio's OAuth authorization server, for the MCP endpoint
 // (the state it keeps is `tailnet-oauth.ts`). Served on the tailnet listener,
@@ -139,6 +140,7 @@ export function createTailnetOAuthHttp(options: {
     const route = ROUTES.get(path)
     if (!route) return false
     if (!route.methods.includes(method)) {
+      // not-copy: an HTTP header and the methods it lists, which the client's code reads.
       response.setHeader('Allow', route.methods.join(', '))
       writeJson(response, 405, {
         error: 'invalid_request',
@@ -162,8 +164,8 @@ export function createTailnetOAuthHttp(options: {
         response,
         403,
         errorPage(
-          'Open this sign-in from your MCP client.',
-          'BuildDog starts a sign-in only when your MCP client opens it, not from a link on a web page. Start it again from your MCP client.',
+          copy.main.automation.tailnet.tailnetOauthHttp.openThisSignInFrom,
+          copy.main.automation.tailnet.tailnetOauthHttp.buildDogStartsASignIn,
         ),
       )
       return true
@@ -178,7 +180,11 @@ export function createTailnetOAuthHttp(options: {
         error_description: MISDIRECTED,
       }
       if (route.kind === 'page')
-        writePage(response, 421, errorPage('This BuildDog does not answer to that name.', MISDIRECTED))
+        writePage(
+          response,
+          421,
+          errorPage(copy.main.automation.tailnet.tailnetOauthHttp.thisBuildDogDoesNotAnswer, MISDIRECTED),
+        )
       else writeJson(response, 421, answer)
       return true
     }
@@ -240,15 +246,22 @@ export function createTailnetOAuthHttp(options: {
     const repeated = AUTHORIZE_PARAMS.find((name) => query.getAll(name).length > 1)
     const clientId = query.get('client_id') ?? ''
     if (!clientId)
-      return writePage(response, 400, errorPage('The sign-in link names no client.', 'It has no client_id.'))
+      return writePage(
+        response,
+        400,
+        errorPage(
+          copy.main.automation.tailnet.tailnetOauthHttp.theSignInLinkNames,
+          copy.main.automation.tailnet.tailnetOauthHttp.itHasNoClientId,
+        ),
+      )
     const client = options.store.clientFor(clientId)
     if (!client)
       return writePage(
         response,
         400,
         errorPage(
-          'BuildDog does not know this client.',
-          'Remove this server from the client and add it again, so it registers with this BuildDog afresh.',
+          copy.main.automation.tailnet.tailnetOauthHttp.buildDogDoesNotKnowThis,
+          copy.main.automation.tailnet.tailnetOauthHttp.removeThisServerFromThe,
         ),
       )
     const asked = query.get('redirect_uri')
@@ -258,8 +271,8 @@ export function createTailnetOAuthHttp(options: {
         response,
         400,
         errorPage(
-          'The sign-in link names no return address.',
-          'It has no redirect_uri, and the client registered more than one.',
+          copy.main.automation.tailnet.tailnetOauthHttp.theSignInLinkNames2,
+          copy.main.automation.tailnet.tailnetOauthHttp.itHasNoRedirectUri,
         ),
       )
     if (!redirectUriRegistered(redirectUri, client.redirectUris))
@@ -267,8 +280,8 @@ export function createTailnetOAuthHttp(options: {
         response,
         400,
         errorPage(
-          'The sign-in link returns somewhere the client did not register.',
-          'BuildDog sends a sign-in only back to an address the client registered, so this one is not followed.',
+          copy.main.automation.tailnet.tailnetOauthHttp.theSignInLinkReturns,
+          copy.main.automation.tailnet.tailnetOauthHttp.buildDogSendsASignIn,
         ),
       )
     const redirectKind = checkRedirectUri(redirectUri)!
@@ -280,30 +293,30 @@ export function createTailnetOAuthHttp(options: {
     const state = rawState !== null && rawState.length <= MAX_STATE_LENGTH ? rawState : null
     const refuse = (error: string, description: string): void =>
       redirect(response, redirectUri, { error, error_description: description, state, iss: origin })
-    if (repeated) return refuse('invalid_request', `${repeated} is given more than once.`)
-    if (rawState !== null && state === null) return refuse('invalid_request', 'state is too long.')
+    if (repeated)
+      return refuse('invalid_request', copy.main.automation.tailnet.tailnetOauthHttp.isGivenMoreThanOnce(repeated))
+    if (rawState !== null && state === null)
+      return refuse('invalid_request', copy.main.automation.tailnet.tailnetOauthHttp.stateIsTooLong)
     if (query.get('response_type') !== 'code')
-      return refuse('unsupported_response_type', 'Only response_type=code is offered.')
+      return refuse('unsupported_response_type', copy.main.automation.tailnet.tailnetOauthHttp.onlyResponseTypeCodeIs)
     const challenge = query.get('code_challenge') ?? ''
     if (!challenge)
-      return refuse('invalid_request', 'PKCE is required: send code_challenge with code_challenge_method=S256.')
+      return refuse('invalid_request', copy.main.automation.tailnet.tailnetOauthHttp.pKCEIsRequiredSendCode)
     if (query.get('code_challenge_method') !== 'S256')
-      return refuse('invalid_request', 'Only code_challenge_method=S256 is offered.')
+      return refuse('invalid_request', copy.main.automation.tailnet.tailnetOauthHttp.onlyCodeChallengeMethodS256)
     if (!PKCE_S256_CHALLENGE_SHAPE.test(challenge))
-      return refuse('invalid_request', 'code_challenge is not an S256 challenge.')
+      return refuse('invalid_request', copy.main.automation.tailnet.tailnetOauthHttp.codeChallengeIsNotAn)
     const named = query.get('resource')
     const resource = named === null ? `${canonicalOrigin(origin) ?? origin}${TAILNET_MCP_PATH}` : ownResource(named)
-    if (!resource) return refuse('invalid_target', 'resource is not this BuildDog’s MCP endpoint.')
+    if (!resource)
+      return refuse('invalid_target', copy.main.automation.tailnet.tailnetOauthHttp.resourceIsNotThisBuildDogs)
     const requested = readScopeParameter(query.get('scope'))
     // An app that names no scopes is granted every family, but not this
     // machine as the owner's own: that is a device's, asked for by name.
     const scopes: TailnetScope[] = requested.length > 0 ? requested : [...TAILNET_FAMILY_SCOPES]
 
     if (!allowAttempt(context.peerAddress))
-      return refuse(
-        'temporarily_unavailable',
-        'Too many sign-ins were started from this machine recently. Wait ten minutes, or answer the one waiting in BuildDog.',
-      )
+      return refuse('temporarily_unavailable', copy.main.automation.tailnet.tailnetOauthHttp.tooManySignInsWere)
     const peer = await context.identify()
     const key = randomBytes(24).toString('base64url')
     const raised = options.devices.requestPairing({
@@ -364,6 +377,7 @@ export function createTailnetOAuthHttp(options: {
     next.searchParams.set('id', raised.request.id)
     next.searchParams.set('key', key)
     response.statusCode = 303
+    // not-copy: an HTTP header that the browser follows, which no person reads.
     response.setHeader('Location', `${next.pathname}${next.search}`)
     setPageHeaders(response)
     response.end()
@@ -377,7 +391,10 @@ export function createTailnetOAuthHttp(options: {
       return writePage(
         response,
         404,
-        errorPage('This sign-in is no longer waiting.', 'Start again from your MCP client; it will open a new page.'),
+        errorPage(
+          copy.main.automation.tailnet.tailnetOauthHttp.thisSignInIsNo,
+          copy.main.automation.tailnet.tailnetOauthHttp.startAgainFromYourMCP,
+        ),
       )
     const outcome = options.devices.collectPairRequest(id, key, null, { oauth: true })
     const back = (params: Record<string, string>): void => {
@@ -398,9 +415,9 @@ export function createTailnetOAuthHttp(options: {
         return back({ code })
       }
       case 'denied':
-        return refuseBack('The person at this BuildDog declined this sign-in.')
+        return refuseBack(copy.main.automation.tailnet.tailnetOauthHttp.thePersonAtThisBuildDog)
       case 'expired':
-        return refuseBack('Nobody answered the sign-in in BuildDog in time.')
+        return refuseBack(copy.main.automation.tailnet.tailnetOauthHttp.nobodyAnsweredTheSignIn)
     }
   }
 
@@ -412,13 +429,22 @@ export function createTailnetOAuthHttp(options: {
     const form = await readBody(request, response, 'form')
     if (form === undefined) return
     const repeated = TOKEN_PARAMS.find((name) => form.getAll(name).length > 1)
-    if (repeated) return tokenError(response, 'invalid_request', `${repeated} is given more than once.`)
+    if (repeated)
+      return tokenError(
+        response,
+        'invalid_request',
+        copy.main.automation.tailnet.tailnetOauthHttp.isGivenMoreThanOnce(repeated),
+      )
     const basic = basicClientId(request)
     const clientId = form.get('client_id') ?? basic
     const namedResource = form.get('resource')
     const resource = namedResource === null ? null : ownResource(namedResource)
     if (namedResource !== null && !resource)
-      return tokenError(response, 'invalid_target', 'resource is not this BuildDog’s MCP endpoint.')
+      return tokenError(
+        response,
+        'invalid_target',
+        copy.main.automation.tailnet.tailnetOauthHttp.resourceIsNotThisBuildDogs,
+      )
     const peer = await context.identify()
     const grantType = form.get('grant_type')
     if (grantType === 'authorization_code') {
@@ -426,7 +452,11 @@ export function createTailnetOAuthHttp(options: {
       const verifier = form.get('code_verifier') ?? ''
       const redirectUri = form.get('redirect_uri') ?? ''
       if (!code || !clientId || !verifier || !redirectUri)
-        return tokenError(response, 'invalid_request', 'code, redirect_uri, client_id and code_verifier are required.')
+        return tokenError(
+          response,
+          'invalid_request',
+          copy.main.automation.tailnet.tailnetOauthHttp.codeRedirectUriClientId,
+        )
       const outcome = options.store.redeemCode({
         code,
         clientId,
@@ -453,7 +483,11 @@ export function createTailnetOAuthHttp(options: {
       const refreshToken = form.get('refresh_token') ?? ''
       // A public client names itself on a refresh (OAuth 2.1 4.3.1).
       if (!refreshToken || !clientId)
-        return tokenError(response, 'invalid_request', 'refresh_token and client_id are required.')
+        return tokenError(
+          response,
+          'invalid_request',
+          copy.main.automation.tailnet.tailnetOauthHttp.refreshTokenAndClientId,
+        )
       const outcome = options.store.refresh({
         refreshToken,
         clientId,
@@ -468,7 +502,11 @@ export function createTailnetOAuthHttp(options: {
       options.devices.recordSeen(outcome.deviceId, peer?.name ?? null)
       return tokenSuccess(response, outcome.tokens)
     }
-    return tokenError(response, 'unsupported_grant_type', 'Only authorization_code and refresh_token are offered.')
+    return tokenError(
+      response,
+      'unsupported_grant_type',
+      copy.main.automation.tailnet.tailnetOauthHttp.onlyAuthorizationCodeAndRefresh,
+    )
   }
 
   async function revoke(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -500,8 +538,7 @@ export function createTailnetOAuthHttp(options: {
   }
 }
 
-const UNNAMED_PEER =
-  'BuildDog could not confirm through Tailscale which machine is signing in, so the sign-in is not completed. Check that Tailscale is running on both machines and sign in again.'
+const UNNAMED_PEER = copy.main.automation.tailnet.tailnetOauthHttp.buildDogCouldNotConfirmThrough
 
 function headerValue(request: IncomingMessage, name: string): string | null {
   const value = request.headers[name]
@@ -601,6 +638,7 @@ function redirect(response: ServerResponse, redirectUri: string, params: Record<
   const target = new URL(redirectUri)
   for (const [name, value] of Object.entries(params)) if (value !== null) target.searchParams.set(name, value)
   response.statusCode = 303
+  // not-copy: an HTTP header that the browser follows, which no person reads.
   response.setHeader('Location', target.toString())
   setPageHeaders(response)
   response.end()
@@ -610,9 +648,11 @@ function tokenSuccess(
   response: ServerResponse,
   tokens: { accessToken: string; refreshToken: string; expiresInSeconds: number; scopes: TailnetScope[] },
 ): void {
+  // not-copy: an HTTP header, which the client's code reads.
   response.setHeader('Pragma', 'no-cache')
   writeJson(response, 200, {
     access_token: tokens.accessToken,
+    // not-copy: the token type that OAuth defines, which the client's code compares.
     token_type: 'Bearer',
     expires_in: tokens.expiresInSeconds,
     refresh_token: tokens.refreshToken,
@@ -621,6 +661,7 @@ function tokenSuccess(
 }
 
 function tokenError(response: ServerResponse, error: string, description: string): void {
+  // not-copy: an HTTP header, which the client's code reads.
   response.setHeader('Pragma', 'no-cache')
   writeJson(response, 400, { error, error_description: description })
 }
@@ -658,7 +699,10 @@ async function readBody(
       const buffer = chunk as Buffer
       size += buffer.length
       if (size > MAX_FORM_BYTES) {
-        writeJson(response, 413, { error: 'invalid_request', error_description: 'The request body is too large.' })
+        writeJson(response, 413, {
+          error: 'invalid_request',
+          error_description: copy.main.automation.tailnet.tailnetOauthHttp.theRequestBodyIsToo,
+        })
         await new Promise<void>((resolve) => {
           response.once('finish', resolve)
           response.once('close', resolve)
@@ -668,7 +712,10 @@ async function readBody(
       chunks.push(buffer)
     }
   } catch {
-    writeJson(response, 400, { error: 'invalid_request', error_description: 'The request body could not be read.' })
+    writeJson(response, 400, {
+      error: 'invalid_request',
+      error_description: copy.main.automation.tailnet.tailnetOauthHttp.theRequestBodyCouldNot,
+    })
     return undefined
   }
   const text = Buffer.concat(chunks).toString('utf8')
@@ -679,7 +726,10 @@ async function readBody(
     if (type.startsWith('application/json')) {
       const parsed = parseJsonObject(text)
       if (!parsed) {
-        writeJson(response, 400, { error: 'invalid_request', error_description: 'The request body is not valid.' })
+        writeJson(response, 400, {
+          error: 'invalid_request',
+          error_description: copy.main.automation.tailnet.tailnetOauthHttp.theRequestBodyIsNot,
+        })
         return undefined
       }
       const form = new URLSearchParams()
@@ -693,7 +743,7 @@ async function readBody(
   } catch {
     writeJson(response, 400, {
       error: 'invalid_client_metadata',
-      error_description: 'The registration is not valid JSON.',
+      error_description: copy.main.automation.tailnet.tailnetOauthHttp.theRegistrationIsNotValid,
     })
     return undefined
   }
@@ -765,16 +815,19 @@ function waitingPage(pending: OAuthPendingAuthorization, comparisonCode: string,
     }
   })()
   const minutes = Math.max(1, Math.round((Date.parse(expiresAt) - Date.now()) / 60_000))
+  const words = copy.main.automation.tailnet.tailnetOauthHttp
+  const client = escapeHtml(pending.clientName)
+  const code = escapeHtml(comparisonCode.replace(/(\d{3})(\d{3})/u, '$1 $2'))
   return {
-    title: 'Approve in BuildDog',
-    body:
-      `<h1>Approve this sign-in in BuildDog</h1>` +
-      `<p><strong>${escapeHtml(pending.clientName)}</strong> is asking for access to this BuildDog. ` +
-      `Open the BuildDog window on that machine and type this code where it asks:</p>` +
-      `<p class="code" aria-label="Code">${escapeHtml(comparisonCode.replace(/(\d{3})(\d{3})/u, '$1 $2'))}</p>` +
-      `<dl><dt>Client</dt><dd>${escapeHtml(pending.clientName)}</dd><dt>Returns to</dt><dd>${escapeHtml(redirectHost)}</dd></dl>` +
-      `<p class="note">This page cannot approve anything; only the BuildDog window can. It moves on by itself once BuildDog has answered, ` +
-      `and the request lapses in about ${minutes} minute${minutes === 1 ? '' : 's'}. If you did not start this, decline it in BuildDog.</p>`,
+    title: words.approveInBuildDog,
+    body: [
+      `<h1>${escapeHtml(words.approveThisSignInIn)}</h1>`,
+      `<p>${words.isAskingForAccessTo(`<strong>${client}</strong>`)}</p>`,
+      `<p class="code" aria-label="${escapeHtml(words.code)}">${code}</p>`,
+      `<dl><dt>${escapeHtml(words.client)}</dt><dd>${client}</dd>`,
+      `<dt>${escapeHtml(words.returnsTo)}</dt><dd>${escapeHtml(redirectHost)}</dd></dl>`,
+      `<p class="note">${escapeHtml(words.thisPageCannotApproveAnything(minutes))}</p>`,
+    ].join(''),
   }
 }
 
@@ -782,8 +835,7 @@ function errorPage(heading: string, detail: string): Page {
   return { title: heading, body: `<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(detail)}</p>` }
 }
 
-const MISDIRECTED =
-  'This BuildDog does not answer to that host name. Use the MCP URL from Settings → Remote, and start the sign-in again from your MCP client.'
+const MISDIRECTED = copy.main.automation.tailnet.tailnetOauthHttp.thisBuildDogDoesNotAnswer2
 
 export function escapeHtml(value: string): string {
   return value

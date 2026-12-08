@@ -25,6 +25,7 @@ import {
   pathSpellings,
   worktreeLastUsedAt,
 } from './agent-worktree-keep-checks'
+import { copy } from '../shared/copy'
 
 /**
  * Removes the agent worktrees nobody needs any more, and nothing else.
@@ -203,7 +204,7 @@ async function resolveDefaultRef(
 
 /** Some local or remote branch holds `head`, so removing a detached worktree loses none of its commits. */
 /** What the report says of an agent worktree whose folder was already gone when the cleanup came to it. */
-const MISSING_FOLDER_DETAIL = 'its folder was already gone; git no longer holds its branch'
+const MISSING_FOLDER_DETAIL = copy.main.agentWorktreeCleanup.itsFolderWasAlreadyGone
 
 async function headOnSomeRef(
   cwd: string,
@@ -315,12 +316,13 @@ export async function cleanupAgentWorktrees(
    * again under the hold, the last thing before it goes.
    */
   const holdForRemoval = async (path: string): Promise<WorktreeHold | null> => {
-    const hold = await holdIfIdle(leases, path, 'the cleanup is removing this worktree', deps.livePaths)
+    const hold = await holdIfIdle(leases, path, copy.main.agentWorktreeCleanup.theCleanupIsRemovingThis, deps.livePaths)
     return 'release' in hold ? hold : null
   }
   const entries: AgentWorktreeCleanupEntry[] = []
   const record = (entry: AgentWorktreeCleanupEntry): void => {
     entries.push(entry)
+    // not-copy: these facts go only into the cleanup's log line.
     const facts = [
       entry.uniqueCommits !== undefined ? `${entry.uniqueCommits} commit(s) not on ${defaultRef}` : null,
       entry.changedPaths !== undefined ? `${entry.changedPaths} changed path(s)` : null,
@@ -359,7 +361,7 @@ export async function cleanupAgentWorktrees(
     // to anything outside the app, and nothing on disk says which: it is left
     // for a person to judge from the Worktree manager's cleanup report.
     if (agent && input.ownedOnly === true && !ownLock) {
-      record({ ...base, verdict: 'not-owned', detail: 'not locked by this profile; left to a manual cleanup' })
+      record({ ...base, verdict: 'not-owned', detail: copy.main.agentWorktreeCleanup.notLockedByThisProfile })
       continue
     }
     if (worktree.prunable || !(await exists(worktree.path))) {
@@ -399,7 +401,11 @@ export async function cleanupAgentWorktrees(
         record(
           forgotten.ok
             ? { ...base, verdict: 'removed', detail: MISSING_FOLDER_DETAIL }
-            : { ...base, verdict: 'missing', detail: forgotten.message ?? 'git could not forget it' },
+            : {
+                ...base,
+                verdict: 'missing',
+                detail: forgotten.message ?? copy.main.agentWorktreeCleanup.gitCouldNotForgetIt,
+              },
         )
       } finally {
         forgetHold.release()
@@ -408,11 +414,11 @@ export async function cleanupAgentWorktrees(
     }
     const writtenAt = await lastWrittenAt(worktree.path)
     if (writtenAt === null) {
-      record({ ...base, verdict: 'error', detail: 'could not read when git last used it' })
+      record({ ...base, verdict: 'error', detail: copy.main.agentWorktreeCleanup.couldNotReadWhenGit })
       continue
     }
     if (now() - writtenAt < AGENT_WORKTREE_MIN_IDLE_MS) {
-      record({ ...base, verdict: 'recent', detail: 'git used it within the last hour' })
+      record({ ...base, verdict: 'recent', detail: copy.main.agentWorktreeCleanup.gitUsedItWithinThe })
       continue
     }
     let otherUsedAt: number | null = null
@@ -420,17 +426,17 @@ export async function cleanupAgentWorktrees(
       const usedAt = await lastUsedAt(worktree.path)
       otherUsedAt = usedAt
       if (usedAt === null) {
-        record({ ...base, verdict: 'error', detail: 'could not read when it was last used' })
+        record({ ...base, verdict: 'error', detail: copy.main.agentWorktreeCleanup.couldNotReadWhenIt })
         continue
       }
       if (now() - usedAt < OTHER_WORKTREE_MIN_IDLE_MS) {
-        record({ ...base, verdict: 'recent', detail: 'used within the last day' })
+        record({ ...base, verdict: 'recent', detail: copy.main.agentWorktreeCleanup.usedWithinTheLastDay })
         continue
       }
     }
     const status = await runGit(worktree.path, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
     if (!status.ok) {
-      record({ ...base, verdict: 'error', detail: status.message ?? 'git status failed' })
+      record({ ...base, verdict: 'error', detail: status.message ?? copy.main.agentWorktreeCleanup.gitStatusFailed })
       continue
     }
     const changedPaths = status.stdout.split('\0').filter(Boolean).length
@@ -446,7 +452,11 @@ export async function cleanupAgentWorktrees(
     const unique = await runGit(worktree.path, ['rev-list', '--count', `${defaultRef}..${head}`])
     const uniqueCommits = unique.ok ? Number.parseInt(unique.stdout.trim(), 10) : Number.NaN
     if (!Number.isFinite(uniqueCommits)) {
-      record({ ...base, verdict: 'error', detail: unique.message ?? 'could not count commits' })
+      record({
+        ...base,
+        verdict: 'error',
+        detail: unique.message ?? copy.main.agentWorktreeCleanup.couldNotCountCommits,
+      })
       continue
     }
     // Commits the default branch lacks by hash may still be there by content:
@@ -487,6 +497,7 @@ export async function cleanupAgentWorktrees(
       record({ ...base, verdict: 'ignored-files', changedPaths: ignored.paths.length, detail: listed(ignored.paths) })
       continue
     }
+    // not-copy: this detail of a removed worktree reaches only the log, and the Worktree manager says a removal in its own words.
     const how = mergedByContent
       ? 'changes already on the default branch (squash-merged)'
       : uniqueCommits > 0
@@ -508,7 +519,11 @@ export async function cleanupAgentWorktrees(
       if (ownLock) {
         const unlocked = await runGit(root, ['worktree', 'unlock', worktree.path])
         if (!unlocked.ok) {
-          record({ ...base, verdict: 'error', detail: unlocked.message ?? 'git worktree unlock failed' })
+          record({
+            ...base,
+            verdict: 'error',
+            detail: unlocked.message ?? copy.main.agentWorktreeCleanup.gitWorktreeUnlockFailed,
+          })
           continue
         }
       }
@@ -534,7 +549,11 @@ export async function cleanupAgentWorktrees(
           ? { ...base, verdict: 'removed', detail: how }
           : removal.outcome === 'kept'
             ? { ...base, ...submoduleVerdict(removal.why) }
-            : { ...base, verdict: 'error', detail: removal.result.message ?? 'git worktree remove failed' },
+            : {
+                ...base,
+                verdict: 'error',
+                detail: removal.result.message ?? copy.main.agentWorktreeCleanup.gitWorktreeRemoveFailed,
+              },
       )
     } finally {
       removalHold.release()
@@ -592,19 +611,19 @@ function poolEntry(entry: WorktreePoolSweepEntry): AgentWorktreeCleanupEntry {
       return {
         ...base,
         verdict: 'returned',
-        detail: entry.detail ? `given back to the worktree pool: ${entry.detail}` : 'given back to the worktree pool',
+        detail: copy.main.agentWorktreeCleanup.givenBackToTheWorktree(entry.detail),
       }
     case 'held':
       return { ...base, verdict: 'held', detail: entry.detail }
     case 'unclaimed':
       return { ...base, verdict: 'recent', detail: entry.detail }
     case 'postponed':
-      return { ...base, verdict: 'in-use', detail: 'something still runs in it' }
+      return { ...base, verdict: 'in-use', detail: copy.main.agentWorktreeCleanup.somethingStillRunsInIt }
     case 'in-use':
       return {
         ...base,
         verdict: 'in-use',
-        detail: entry.detail ? `worktree pool slot: ${entry.detail}` : 'worktree pool slot',
+        detail: copy.main.agentWorktreeCleanup.worktreePoolSlot(entry.detail),
       }
   }
 }

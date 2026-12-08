@@ -45,6 +45,7 @@ import { join, posix, resolve, win32 } from 'node:path'
 import { STUDIO_HOME_DIR, STUDIO_HOME_DIR_PATTERN } from '../../shared/data-folder-names'
 import { writeFileAtomically } from '../config-file-write'
 import { studioHomeDir, studioHomeDirName } from '../studio-home'
+import { copy } from '../../shared/copy'
 export const POSIX_LAUNCHER_NAME = 'studio-run'
 export const WINDOWS_LAUNCHER_NAME = 'studio-run.cmd'
 /** The PowerShell companion the Windows launcher runs as its no-tools MCP server. */
@@ -201,7 +202,7 @@ export type LauncherPointer = {
 
 export function renderLauncherPointer(pointer: LauncherPointer): string {
   for (const value of [pointer.node, pointer.payload]) {
-    if (/[\r\n]/u.test(value)) throw new Error('A launcher pointer path cannot contain a line break.')
+    if (/[\r\n]/u.test(value)) throw new Error(copy.main.integrations.launcher.aLauncherPointerPathCannot)
   }
   return [
     `node=${pointer.node}`,
@@ -312,6 +313,7 @@ exec "$node" "$payload/$script" "$@"
  * it, because cmd.exe cannot read JSON.
  */
 export function renderWindowsLauncher(): string {
+  // not-copy-block: This is a batch file that the agent CLIs run, and its rem lines are comments in it.
   const lines = [
     '@echo off',
     'rem BuildDog launcher. Written by the app; rewritten on every start.',
@@ -365,6 +367,7 @@ export function renderWindowsLauncher(): string {
 
 /** The Windows launcher's no-tools MCP server, for when the app is gone. */
 export function renderWindowsEmptyMcp(): string {
+  // not-copy-block: This is a PowerShell script that answers an agent CLI over MCP when the app is gone, so its words are protocol and instructions that only an agent reads.
   return [
     '# BuildDog: an MCP server with no tools, run when the app is not installed.',
     '# Written by the app beside studio-run.cmd; see that file.',

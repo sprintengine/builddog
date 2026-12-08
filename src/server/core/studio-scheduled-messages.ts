@@ -25,6 +25,7 @@ import {
   releaseTailnetUpload,
   TAILNET_UPLOADS_DIRNAME,
 } from '../../main/automation/tailnet/tailnet-file-uploads'
+import { copy } from '../../shared/copy'
 
 // The Studio core's scheduled messages (main/scheduled-messages), wired to
 // what the core holds: its chats and their events, the registry's records, and
@@ -105,7 +106,7 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
     send: async (chat, text, commandId, carried) => {
       host ??= deps.createHost()
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
-      if (!key) return { ok: false, message: 'The chat has no folder on this machine' }
+      if (!key) return { ok: false, message: copy.server.core.studioScheduledMessages.theChatHasNoFolder }
       const [command, held] = heldMessageSend(text, carried)
       return host.command(key, STUDIO_SCHEDULED_MESSAGE_CLIENT_ID, commandId, command, undefined, { carried: held })
     },
@@ -186,7 +187,9 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
         await rm(folder, { recursive: true, force: true }).catch(() => undefined)
         return {
           ok: false,
-          message: `The message could not be kept here: ${error instanceof Error ? error.message : String(error)}`,
+          message: copy.server.core.studioScheduledMessages.theMessageCouldNotBe(
+            error instanceof Error ? error.message : String(error),
+          ),
         }
       }
       const held = scheduled().hold(chat, text, source, carried)
@@ -209,8 +212,9 @@ export function studioHeldMessages(scheduled: () => ScheduledMessages, dataDir: 
     },
     cancel(chat, id) {
       const message = heldIn(chat).find((entry) => entry.id === id)
-      if (!message) return { ok: false, message: 'That message is no longer queued: it was sent or taken back.' }
-      if (message.sending) return { ok: false, message: 'That message is already on its way into the chat.' }
+      if (!message) return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsNoLonger }
+      if (message.sending)
+        return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsAlreadyOn }
       scheduled().update({ kind: 'delete', id })
       return { ok: true }
     },
@@ -255,7 +259,7 @@ export function studioScheduledSends(scheduled: () => ScheduledMessages): Conver
       .messages.filter(
         (message) => !message.queued && message.workspaceId === chat.workspaceId && message.agentId === chat.agentId,
       )
-  const gone = { ok: false as const, message: 'That message is no longer scheduled: it was sent or deleted.' }
+  const gone = { ok: false as const, message: copy.server.core.studioScheduledMessages.thatMessageIsNoLonger2 }
   return {
     schedule(chat, text, sendAt, source, untilLimitReset) {
       // A provider this Studio does not meter is a plain time.
@@ -266,14 +270,16 @@ export function studioScheduledSends(scheduled: () => ScheduledMessages): Conver
     sendNow(chat, id) {
       const message = scheduledIn(chat).find((entry) => entry.id === id)
       if (!message) return gone
-      if (message.sending) return { ok: false, message: 'That message is already on its way into the chat.' }
+      if (message.sending)
+        return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsAlreadyOn }
       scheduled().update({ kind: 'send-now', id })
       return { ok: true }
     },
     cancel(chat, id) {
       const message = scheduledIn(chat).find((entry) => entry.id === id)
       if (!message) return gone
-      if (message.sending) return { ok: false, message: 'That message is already on its way into the chat.' }
+      if (message.sending)
+        return { ok: false, message: copy.server.core.studioScheduledMessages.thatMessageIsAlreadyOn }
       scheduled().update({ kind: 'delete', id })
       return { ok: true }
     },

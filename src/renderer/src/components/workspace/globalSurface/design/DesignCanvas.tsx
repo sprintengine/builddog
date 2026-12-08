@@ -137,9 +137,7 @@ export function DesignCanvas({
           broken; both are the door's to admit. */}
       {view.specimen.problems.length > 0 ? (
         <p className="px-3 pt-2 text-meta text-[color:var(--text-muted)]">
-          {view.specimen.problems.length} token
-          {view.specimen.problems.length === 1 ? '' : 's'}
-          {copy.workspace.globalSurface.design.designCanvas.couldNotBeRead}
+          {copy.workspace.globalSurface.design.designCanvas.tokensCouldNotBeRead(view.specimen.problems.length)}
         </p>
       ) : null}
       {view.assetBudgetExhausted ? (
@@ -184,16 +182,24 @@ export function designCanvasTabs(view: DesignSystemBundleView): TabItem<DesignCa
   const push = (id: DesignCanvasTabId, label: string, count: number): void => {
     if (count > 0) items.push({ id, label, count })
   }
-  push('colour', 'Colour', view.specimen.ramp.length)
+  push('colour', copy.workspace.globalSurface.design.designCanvas.colour, view.specimen.ramp.length)
   push(
     'type',
-    'Type',
+    copy.workspace.globalSurface.design.designCanvas.type,
     tokens.fontSize.length + tokens.fontWeight.length + tokens.fontLine.length + tokens.fontTracking.length,
   )
-  push('spacing', 'Spacing', tokens.space.length + tokens.size.length + tokens.radius.length + tokens.shadow.length)
-  push('components', 'Components', groupOf(view, 'components')?.count ?? 0)
-  push('patterns', 'Patterns', groupOf(view, 'patterns')?.count ?? 0)
-  push('glyphs', 'Glyphs', groupOf(view, 'glyphs')?.count ?? 0)
+  push(
+    'spacing',
+    copy.workspace.globalSurface.design.designCanvas.spacing,
+    tokens.space.length + tokens.size.length + tokens.radius.length + tokens.shadow.length,
+  )
+  push(
+    'components',
+    copy.workspace.globalSurface.design.designCanvas.components,
+    groupOf(view, 'components')?.count ?? 0,
+  )
+  push('patterns', copy.workspace.globalSurface.design.designCanvas.patterns, groupOf(view, 'patterns')?.count ?? 0)
+  push('glyphs', copy.workspace.globalSurface.design.designCanvas.glyphs2, groupOf(view, 'glyphs')?.count ?? 0)
   return items
 }
 
@@ -283,7 +289,7 @@ function ComponentsPanel({
       <MissingEntries declared={group?.entries ?? []} present={rendered.map((component) => component.name)} />
       <SpecimenPager
         tab="components"
-        noun="Components"
+        noun={copy.workspace.globalSurface.design.designCanvas.components}
         systemName={view.identity.name}
         total={rendered.length}
         page={page}
@@ -339,9 +345,7 @@ function ComponentSpecimen({
       )}
       {component.unresolvedRefs.length > 0 ? (
         <p className="text-meta text-[color:var(--text-muted)]">
-          {component.unresolvedRefs.length} reference
-          {component.unresolvedRefs.length === 1 ? '' : 's'}
-          {copy.workspace.globalSurface.design.designCanvas.couldNotBeLoaded}
+          {copy.workspace.globalSurface.design.designCanvas.referencesCouldNotBeLoaded(component.unresolvedRefs.length)}
         </p>
       ) : null}
     </Section>
@@ -395,7 +399,7 @@ function PatternsPanel({
       <MissingEntries declared={group?.entries ?? []} present={rendered.map((pattern) => pattern.name)} />
       <SpecimenPager
         tab="patterns"
-        noun="Patterns"
+        noun={copy.workspace.globalSurface.design.designCanvas.patterns}
         systemName={view.identity.name}
         total={rendered.length}
         page={page}
@@ -805,9 +809,7 @@ function MissingEntries({
   if (missing.length === 0) return null
   return (
     <p className="px-3 pt-3 text-meta text-[color:var(--text-muted)]">
-      {missing.length}
-      {copy.workspace.globalSurface.design.designCanvas.declaredButNotOnDisk}
-      {missing.join(', ')}
+      {copy.workspace.globalSurface.design.designCanvas.declaredButNotOnDiskList(missing.length, missing.join(', '))}
     </p>
   )
 }

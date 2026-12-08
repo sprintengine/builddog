@@ -136,6 +136,7 @@ export function installedByWinGet(...paths: Array<string | null | undefined>): b
   return paths.some((path) => !!path && WINGET_PATH.test(path))
 }
 
+// not-copy: the names of package managers, which code compares and which sentences take as names.
 const FOREIGN_PACKAGE_MANAGERS: ReadonlyArray<readonly [name: string, segment: RegExp]> = [
   ['Volta', /[\\/]\.?volta[\\/]/i],
   ['pnpm', /[\\/]\.?pnpm[\\/]/i],
@@ -330,6 +331,7 @@ export function outdatedClis(advisories: CliVersionAdvisoryMap): CliVersionAdvis
 }
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
+  // not-copy: the registry lookup swallows this error and reads it as no version, so no person reads it.
   if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available in this runtime.')
   return globalThis.fetch(url, init)
 }

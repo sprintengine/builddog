@@ -17,6 +17,7 @@ import type { DiscoveredCliModel } from '../../shared/cli-model-catalog'
 import { defaultProbeEnv } from '../cli-runtime-install'
 import { stripAnthropicAuthEnv } from '../providers/claude-agent-provider'
 import { CliModelProbeError, type CliModelProbeContext } from './probe-types'
+import { copy } from '../../shared/copy'
 
 type SupportedModelsQuery = {
   supportedModels: () => Promise<ModelInfo[]>
@@ -97,10 +98,10 @@ export async function probeAgentSdkModels(
   deps: AgentSdkProbeDeps = {},
 ): Promise<DiscoveredCliModel[]> {
   if (isWslHostId(context.hostId)) {
-    throw new CliModelProbeError(`${context.displayName} models cannot be listed under WSL yet.`)
+    throw new CliModelProbeError(copy.main.modelDiscovery.agentSdkProbe.modelsCannotBeListedUnder(context.displayName))
   }
   if (!isAbsolute(context.binary)) {
-    throw new CliModelProbeError(`${context.displayName} was found, but its path could not be resolved.`)
+    throw new CliModelProbeError(copy.main.modelDiscovery.agentSdkProbe.wasFoundButItsPath(context.displayName))
   }
   const loadQuery = deps.loadQuery ?? defaultLoadQuery
   const abort = new AbortController()
@@ -123,7 +124,10 @@ export async function probeAgentSdkModels(
         () =>
           reject(
             new CliModelProbeError(
-              `${context.displayName} did not list its models within ${Math.round(context.timeoutMs / 1000)} s.`,
+              copy.main.modelDiscovery.agentSdkProbe.didNotListItsModels(
+                context.displayName,
+                Math.round(context.timeoutMs / 1000),
+              ),
             ),
           ),
         context.timeoutMs,
@@ -132,13 +136,17 @@ export async function probeAgentSdkModels(
     const rows: unknown = await Promise.race([session.supportedModels(), deadline])
     // A build older than the SDK's handshake answers without a list at all.
     if (!Array.isArray(rows)) {
-      throw new CliModelProbeError(`${context.displayName} answered without a model list.`)
+      throw new CliModelProbeError(
+        copy.main.modelDiscovery.agentSdkProbe.answeredWithoutAModelList(context.displayName),
+      )
     }
     return mapAgentSdkModels(rows as ModelInfo[])
   } catch (error) {
     if (error instanceof CliModelProbeError) throw error
     const detail = error instanceof Error ? error.message : String(error)
-    throw new CliModelProbeError(`${context.displayName} did not list its models: ${detail}`)
+    throw new CliModelProbeError(
+      copy.main.modelDiscovery.agentSdkProbe.didNotListItsModels2(context.displayName, detail),
+    )
   } finally {
     if (timer) clearTimeout(timer)
     // close() ends the child; the abort is the backstop that kills it if close

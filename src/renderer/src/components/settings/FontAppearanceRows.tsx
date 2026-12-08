@@ -25,6 +25,7 @@ export function FontAppearanceRows(): JSX.Element {
           label={copy.settings.fontAppearanceRows.interfaceFont}
           value={interfaceFont}
           onChange={setInterfaceFont}
+          // not-copy: a font family name that the picker matches against the installed fonts.
           defaultFamily="Inter"
           defaultStack={UI_FONT_STACK}
         />
@@ -34,6 +35,7 @@ export function FontAppearanceRows(): JSX.Element {
           label={copy.settings.fontAppearanceRows.codeFont}
           value={codeFont}
           onChange={setCodeFont}
+          // not-copy: a font family name that the picker matches against the installed fonts.
           defaultFamily="JetBrains Mono"
           defaultStack={MONO_FONT_STACK}
           monospace

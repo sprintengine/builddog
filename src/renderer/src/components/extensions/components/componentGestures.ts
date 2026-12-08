@@ -23,6 +23,7 @@ import type { ComponentsTree } from './componentsViewTypes'
 export const COMPONENT_SETTLE_MS = 500
 
 /** The controls whose press may grant a gesture, and Markdown, whose links open only once it is still. */
+// not-copy: these are component type names that code compares, not words.
 const TRACKED: ReadonlySet<string> = new Set(['Button', 'IconButton', 'ListItem', 'Link', 'Markdown', 'MenuItem'])
 
 /**

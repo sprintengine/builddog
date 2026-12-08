@@ -30,6 +30,7 @@
 // by a later install once nothing names its original path.
 
 import { WSL_NODE_VERSION } from './wsl-node-runtime'
+import { copy } from '../../shared/copy'
 
 /** The data root, relative to the remote home. One layout for WSL and SSH. */
 export const REMOTE_DATA_REL = '.local/share/sprintengine-studio'
@@ -44,17 +45,20 @@ const TOKEN = /^[A-Za-z0-9._+-]+$/u
 const HEX = /^[a-f0-9]+$/u
 
 export function plainToken(value: string, what: string): string {
+  // not-copy: The values checked here are names that the app makes itself, such as its version, a stage id or its data directory's name, so only a programming mistake fails this check.
   if (!TOKEN.test(value)) throw new Error(`${what} is not a plain token: ${JSON.stringify(value)}`)
   return value
 }
 
 export function hexToken(value: string, what: string): string {
+  // not-copy: The values checked here are digests that the app computes itself, so only a programming mistake fails this check.
   if (!HEX.test(value)) throw new Error(`${what} is not hex.`)
   return value
 }
 
 /** The server tree's directory under the data root, for one app version. */
 export function serverTreeName(appVersion: string): string {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   return `server-${plainToken(appVersion, 'The app version')}`
 }
 
@@ -197,6 +201,7 @@ export function checkLines(
       `out="$("${stage}/bin/node" --version 2>&1)" || fail "node-run $out"`,
       `[ "$out" = '${WSL_NODE_VERSION}' ] || fail "node-version $out"`,
     ]
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const version = plainToken(input.appVersion ?? '', 'The app version')
   return [
     `{ [ -f "${stage}/server.cjs" ] && [ -f "${stage}/bridge.mjs" ]; } || fail "payload incomplete"`,
@@ -246,7 +251,7 @@ const INSTALL_DIR = /^\/[A-Za-z0-9._/-]+$/u
 export function remoteBase(installDir?: string | null): string {
   if (!installDir) return `"$HOME/${REMOTE_DATA_REL}"`
   if (!INSTALL_DIR.test(installDir) || installDir.split('/').includes('..'))
-    throw new Error(`The install directory must be an absolute path of plain characters: ${JSON.stringify(installDir)}`)
+    throw new Error(copy.main.hosts.remoteInstall.theInstallDirectoryMustBe(JSON.stringify(installDir)))
   return `'${installDir.replace(/\/+$/u, '')}'`
 }
 
@@ -276,12 +281,15 @@ export type StreamInstallInput = {
  * `server-<appVersion>/…` when the server is.
  */
 export function streamInstallLines(input: StreamInstallInput & { beforeUnpack?: readonly string[] }): string[] {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const id = plainToken(input.stageId, 'The stage id')
   const server = serverTreeName(input.appVersion)
+  // not-copy: These labels only go into an error that a programming mistake raises (see plainToken and hexToken).
   const nodeDigest =
     typeof input.nodeDigest === 'string'
       ? `'${hexToken(input.nodeDigest, 'The Node digest')}'`
       : `"$${plainToken(input.nodeDigest.shellVar, 'The digest variable')}"`
+  // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
   const serverDigest = hexToken(input.serverDigest, 'The server digest')
   return [
     `id='${id}'`,

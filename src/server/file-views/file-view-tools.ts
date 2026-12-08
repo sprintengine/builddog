@@ -7,6 +7,7 @@ import {
   type FileViewRequest,
   type FileViews,
 } from './file-views'
+import { copy } from '../../shared/copy'
 
 // `file.view`: an agent shows the person files in its chat, as a small
 // editor of each, in tabs (server/file-views/file-views.ts). The person reads
@@ -24,15 +25,16 @@ function json(structured: Record<string, unknown>): McpToolResult {
 
 /** The files a call names, read leniently: a path is text; anything else is dropped or refused. */
 function requestsOf(value: unknown): FileViewRequest[] | string {
-  if (!Array.isArray(value) || value.length === 0) return '"files" lists the files to show, each { path }.'
-  if (value.length > FILE_VIEW_MAX_FILES) return `Show at most ${FILE_VIEW_MAX_FILES} files in one call.`
+  if (!Array.isArray(value) || value.length === 0) return copy.server.fileViews.fileViewTools.filesListsTheFilesTo
+  if (value.length > FILE_VIEW_MAX_FILES)
+    return copy.server.fileViews.fileViewTools.showAtMostFilesInOneCall(FILE_VIEW_MAX_FILES)
   const files: FileViewRequest[] = []
   for (const item of value) {
     const entry = typeof item === 'string' ? { path: item } : item
     if (!entry || typeof entry !== 'object' || typeof (entry as { path?: unknown }).path !== 'string')
-      return 'Each file is { path, highlights? }.'
+      return copy.server.fileViews.fileViewTools.eachFileIsPathHighlights
     const { path, highlights } = entry as { path: string; highlights?: unknown }
-    if (!path.trim()) return 'Each file names its path.'
+    if (!path.trim()) return copy.server.fileViews.fileViewTools.eachFileNamesItsPath
     files.push({
       path,
       ...(Array.isArray(highlights) ? { highlights: highlights as FileViewRequest['highlights'] } : {}),
@@ -99,25 +101,22 @@ export function createFileViewTools(deps: FileViewToolsDeps): McpToolRegistratio
       mutates: false,
       handler: async (args, context) => {
         const chat = launchingAgentOf(context)
-        if (!chat)
-          return toolError(
-            'not_an_agent',
-            'file.view draws in the calling agent’s chat, and this call came from no agent of this app.',
-          )
+        if (!chat) return toolError('not_an_agent', copy.server.fileViews.fileViewTools.fileViewDrawsInThe)
         const files = requestsOf(args.files)
         if (typeof files === 'string') return toolError('invalid_arguments', files)
         const { shown, failed } = await deps.views.show(chat, files)
         if (shown.length === 0)
           return toolError(
             'not_shown',
-            `No file could be shown. ${failed.map((entry) => `${entry.path}: ${entry.reason}`).join(' ')}`,
+            copy.server.fileViews.fileViewTools.noFileCouldBeShown(
+              failed.map((entry) => `${entry.path}: ${entry.reason}`).join(' '),
+            ),
           )
         return json({
           ok: true,
           files: shown,
           ...(failed.length > 0 ? { notShown: failed } : {}),
-          shown:
-            'The files are open in the chat, in tabs, for the person to read and edit. Their edits save to the files.',
+          shown: copy.server.fileViews.fileViewTools.theFilesAreOpenIn,
         })
       },
     },

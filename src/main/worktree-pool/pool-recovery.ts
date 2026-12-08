@@ -18,6 +18,7 @@ import { forgetRegistration } from './pool-slot-steps'
 import { returnSlot } from './pool-return'
 import { evictSlot } from './pool-eviction'
 import { freeWithoutRecord } from './pool-idle'
+import { copy } from '../../shared/copy'
 
 /** Crash recovery (worktree-pool-service.ts): finishing or holding what a previous run left mid-step. */
 
@@ -33,6 +34,7 @@ import { freeWithoutRecord } from './pool-idle'
 export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<void> {
   const record = pool.record
   const listed = await runGitWorktreeListPorcelain(ctx.git, record.repoRoot)
+  // not-copy: The pool service catches this and only logs it before it tries the recovery again.
   if (!listed.ok) throw new Error(`git worktree list failed: ${tail(listed.message) ?? 'no reason given'}`)
   const registered = new Map<string, GitWorktreeEntry>()
   for (const entry of parseGitWorktreePorcelain(listed.stdout)) registered.set(comparablePath(entry.path), entry)
@@ -105,7 +107,7 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
           slot.state = 'held'
           slot.held = {
             reason: 'recovery',
-            detail: 'the app stopped during an action on this slot',
+            detail: copy.main.worktreePool.poolRecovery.theAppStoppedDuringAn,
             changedPaths: null,
             branch: entry.branch,
             since: ctx.now(),
@@ -189,7 +191,7 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
           ? null
           : {
               reason: 'recovery',
-              detail: 'found in the pool container without a record',
+              detail: copy.main.worktreePool.poolRecovery.foundInThePoolContainer,
               changedPaths: null,
               branch: entry.branch,
               since: ctx.now(),

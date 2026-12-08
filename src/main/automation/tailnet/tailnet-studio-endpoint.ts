@@ -5,6 +5,7 @@ import type { StudioGrant } from '../../../../packages/studio-protocol/src/publi
 import type { StudioAuthenticator, StudioWorkBudget } from '../../../server/rpc/studio-rpc-types'
 import { tailnetDeviceIsOwners, tailnetDeviceStudioScopes, type TailnetDevice } from '../../../shared/tailnet'
 import type { TailnetDeviceStore } from './tailnet-devices'
+import { copy } from '../../../shared/copy'
 
 // A paired device on the Studio protocol (`/tailnet/v1/studio`): the phone and
 // another desktop's window speak the one contract every client speaks, to the
@@ -100,9 +101,10 @@ export function createTailnetDeviceAuthenticator(input: {
   return {
     authenticate(auth) {
       if (spent || !('token' in auth) || !sameSecret(auth.token, input.ticket))
-        return { ok: false, message: 'This connection’s ticket is spent or wrong. Reconnect.' }
+        return { ok: false, message: copy.main.automation.tailnet.tailnetStudioEndpoint.thisConnectionsTicketIsSpent }
       const device = current()
-      if (!device) return { ok: false, message: 'This device is no longer paired with this machine. Pair it again.' }
+      if (!device)
+        return { ok: false, message: copy.main.automation.tailnet.tailnetStudioEndpoint.thisDeviceIsNoLonger }
       spent = true
       return { ok: true, grant: tailnetDeviceGrant(device) }
     },

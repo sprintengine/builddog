@@ -169,8 +169,8 @@ export function missingScopes(scopes: readonly TailnetScope[]): TailnetScope[] {
 export function conversationGapNote(scopes: readonly TailnetScope[]): string | null {
   const held = new Set(scopes)
   if (held.has('conversation:operate')) return null
-  if (held.has('conversation:read')) return 'It can read chats here but not send to them.'
-  return "It can't see chats here."
+  if (held.has('conversation:read')) return appCopy.remote.scopePickerModel.itCanReadChatsHere
+  return appCopy.remote.scopePickerModel.itCantSeeChatsHere
 }
 
 /**

@@ -165,6 +165,7 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
   }
 
   function stopChildren(parent: ChatRef): void {
+    // not-copy: this only goes to the log, which no window shows.
     for (const child of childrenOf(parent)) quietly(stop(child), `Sub-agent ${child.agentId} was not stopped`)
   }
 
@@ -190,6 +191,7 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
   function onSessionIdle(summary: Pick<ConversationSessionSummary, 'sessionId' | 'workspaceId' | 'agentId'>): void {
     const agent = agentOf(summary)
     if (!agent?.subagentOf || !agent.subagentEnd) return
+    // not-copy: this only goes to the log, which no window shows.
     quietly(deps.rest(summary.sessionId), `Sub-agent ${summary.agentId} did not rest`)
   }
 
@@ -204,6 +206,7 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
           await deps.deleteTranscript(chat)
           deps.removeAgent(chat)
         }),
+        // not-copy: this only goes to the log, which no window shows.
         `Sub-agent ${agentId} outlived its parent`,
       )
     }

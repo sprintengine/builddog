@@ -106,6 +106,11 @@ export type CliInstallResult = {
   latestVersion?: string | null
   /** What kind of failure it was, when known; `error` stays the words. */
   failure?: AgentFailure
+  /**
+   * The code that an update's command exited with, when it ran and exited
+   * with a code other than 0. Absent from a Studio built before it.
+   */
+  exitCode?: number
 }
 
 /** Where one CLI's update stands. */

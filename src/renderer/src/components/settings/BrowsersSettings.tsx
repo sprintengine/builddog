@@ -50,7 +50,8 @@ export function BrowsersSettings() {
     setError(null)
     try {
       const result = await work()
-      if (typeof result === 'object' && !result.ok) setError(result.message ?? 'That did not work.')
+      if (typeof result === 'object' && !result.ok)
+        setError(result.message ?? copy.settings.browsersSettings.thatDidNotWork)
       await refresh()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
@@ -83,8 +84,10 @@ export function BrowsersSettings() {
               key={request.requestId}
               label={copy.settings.browsersSettings.asksToPair(request.name)}
               help={[
-                request.route === 'tailnet' ? 'Over the tailnet' : 'On this machine',
-                'type the six digits it shows',
+                request.route === 'tailnet'
+                  ? copy.settings.browsersSettings.overTheTailnet
+                  : copy.settings.browsersSettings.onThisMachine,
+                copy.settings.browsersSettings.typeTheSixDigitsItShows,
               ].join(' · ')}
             >
               <form
@@ -127,9 +130,13 @@ export function BrowsersSettings() {
             key={device.id}
             label={device.current ? copy.settings.browsersSettings.thisBrowser(device.name) : device.name}
             help={[
-              device.route === 'tailnet' ? 'Over the tailnet' : 'On this machine',
-              device.lastSeenAt ? `last seen ${relativeFromNow(Date.parse(device.lastSeenAt), now)}` : null,
-              `pairing ends ${relativeFromNow(Date.parse(device.expiresAt), now)}`,
+              device.route === 'tailnet'
+                ? copy.settings.browsersSettings.overTheTailnet
+                : copy.settings.browsersSettings.onThisMachine,
+              device.lastSeenAt
+                ? copy.settings.browsersSettings.lastSeen(relativeFromNow(Date.parse(device.lastSeenAt), now))
+                : null,
+              copy.settings.browsersSettings.pairingEnds(relativeFromNow(Date.parse(device.expiresAt), now)),
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -144,7 +151,7 @@ export function BrowsersSettings() {
       <SettingCard>
         <SettingsRow
           label={copy.settings.browsersSettings.pairAnotherBrowser}
-          help={`Open ${status.origins[0] ?? 'this server'} in it and ask to pair; it shows six digits to type here. Or run studio-server pair on this machine.`}
+          help={copy.settings.browsersSettings.openThisServerToPair(status.origins[0])}
         >
           {null}
         </SettingsRow>

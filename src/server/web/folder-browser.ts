@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 
 import { isMachinePath } from '../../shared/machine-paths'
 import type { FolderBrowserEntry, FolderBrowserListing } from '../../shared/web-client'
+import { copy } from '../../shared/copy'
 
 // The server-side folder browser (phase 9 spec, 6.5): what replaces the native
 // folder picker in a browser, which has no paths of the server's machine to
@@ -33,18 +34,19 @@ export async function browseFolders(
   // folders are that machine's, and this server's disk has none of them.
   const onMachine: boolean = isMachinePath(asked)
   if (onMachine) {
-    return { ok: false, message: 'That folder is on an SSH machine. Choose its folders in the desktop app.' }
+    return { ok: false, message: copy.server.web.folderBrowser.thatFolderIsOnAn }
   }
   const expanded = asked === '~' ? home : asked.startsWith('~/') ? join(home, asked.slice(2)) : asked
   if (!isAbsolute(expanded) || expanded.includes('\0')) {
-    return { ok: false, message: 'Type a full path, starting from / (or ~ for your home folder).' }
+    return { ok: false, message: copy.server.web.folderBrowser.typeAFullPathStarting }
   }
   let path: string
   try {
     path = await realpath(expanded)
-    if (!(await stat(path)).isDirectory()) return { ok: false, message: `${asked} is not a folder.` }
+    if (!(await stat(path)).isDirectory())
+      return { ok: false, message: copy.server.web.folderBrowser.isNotAFolder(asked) }
   } catch {
-    return { ok: false, message: `${asked} does not exist, or BuildDog cannot open it.` }
+    return { ok: false, message: copy.server.web.folderBrowser.doesNotExistOrBuildDog(asked) }
   }
   let names: string[]
   try {
@@ -52,7 +54,7 @@ export async function browseFolders(
       .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
       .map((entry) => entry.name)
   } catch {
-    return { ok: false, message: `BuildDog cannot list ${path}.` }
+    return { ok: false, message: copy.server.web.folderBrowser.buildDogCannotList(path) }
   }
   const showHidden = input.showHidden === true
   const visible = names

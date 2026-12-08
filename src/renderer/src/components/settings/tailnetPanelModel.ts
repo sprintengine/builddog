@@ -106,14 +106,14 @@ export function tailnetReadiness(status: TailnetRemoteStatus | null): TailnetRea
  */
 export function pairingExpiry(expiresAt: string, now: number): string {
   const remainingMs = Date.parse(expiresAt) - now
-  if (!Number.isFinite(remainingMs) || remainingMs <= 0) return 'Expired'
+  if (!Number.isFinite(remainingMs) || remainingMs <= 0) return copy.settings.tailnetPanelModel.expired
   const days = Math.floor(remainingMs / 86_400_000)
-  if (days >= 1) return `Expires in ${days} ${days === 1 ? 'day' : 'days'}`
+  if (days >= 1) return copy.settings.tailnetPanelModel.expiresInDays(days)
   const hours = Math.floor(remainingMs / 3_600_000)
-  if (hours >= 1) return `Expires in ${hours} ${hours === 1 ? 'hour' : 'hours'}`
+  if (hours >= 1) return copy.settings.tailnetPanelModel.expiresInHours(hours)
   const minutes = Math.floor(remainingMs / 60_000)
-  if (minutes >= 1) return `Expires in ${minutes} min`
-  return `Expires in ${Math.max(1, Math.ceil(remainingMs / 1000))}s`
+  if (minutes >= 1) return copy.settings.tailnetPanelModel.expiresInMin(minutes)
+  return copy.settings.tailnetPanelModel.expiresInS(Math.max(1, Math.ceil(remainingMs / 1000)))
 }
 
 /**
@@ -125,7 +125,7 @@ export function pairingExpiry(expiresAt: string, now: number): string {
  * pills: everything the old three-sentence version explained is now drawn.
  */
 export function outstandingPairingNote(pairing: { scopes: string[]; expiresAt: string }, now: number): string {
-  return `A code is already active — ${pairingExpiry(pairing.expiresAt, now).toLowerCase()}. Create a new one if you no longer have it.`
+  return copy.settings.tailnetPanelModel.aCodeIsAlreadyActive(pairingExpiry(pairing.expiresAt, now).toLowerCase())
 }
 
 // `deviceOriginText` and `deviceSummary` went with the device list they were
@@ -147,8 +147,8 @@ export function outstandingPairingNote(pairing: { scopes: string[]; expiresAt: s
  * address and a caveat.
  */
 export function pairRequestSummary(request: TailnetPairRequest): string {
-  const from = request.peerNode ?? `${request.peerAddress || 'an unknown address'} · name unverified`
-  return `Asking from ${from}`
+  const from = request.peerNode ?? copy.settings.tailnetPanelModel.unverifiedPeer(request.peerAddress)
+  return copy.settings.tailnetPanelModel.askingFrom(from)
 }
 
 /**
@@ -162,7 +162,7 @@ export function pairRequestAnswerable(
 ): { canAnswer: boolean; note: string | null } {
   const expiresAtMs = Date.parse(request.expiresAt)
   if (Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs) {
-    return { canAnswer: false, note: 'This request lapsed before it was answered.' }
+    return { canAnswer: false, note: copy.settings.tailnetPanelModel.thisRequestLapsedBeforeIt }
   }
   return { canAnswer: true, note: null }
 }
@@ -173,20 +173,20 @@ export function pairRequestAnswerable(
  * over plain HTTP.
  */
 export function mcpUrlHelp(mcp: TailnetMcpAccess | null): string | null {
-  if (!mcp?.url) return 'Turn on remote control to get the URL an MCP client connects to.'
+  if (!mcp?.url) return copy.settings.tailnetPanelModel.turnOnRemoteControlTo
   if (mcp.https.state === 'on') return null
-  return 'Most MCP clients can finish signing in only over HTTPS, so turn HTTPS on below.'
+  return copy.settings.tailnetPanelModel.mostMCPClientsCanFinish
 }
 
 /** The help line under the HTTPS switch, by what last happened when it was applied; nothing while it is off. */
 export function mcpHttpsHelp(https: TailnetHttpsState | null): string | undefined {
   switch (https?.state) {
     case 'on':
-      return `Published at ${https.origin ?? 'this machine’s tailnet name'}.`
+      return copy.settings.tailnetPanelModel.publishedAt(https.origin)
     case 'starting':
-      return 'Asking Tailscale to publish it…'
+      return copy.settings.tailnetPanelModel.askingTailscaleToPublishIt
     case 'error':
-      return https.message ?? 'Tailscale did not publish it.'
+      return https.message ?? copy.settings.tailnetPanelModel.tailscaleDidNotPublishIt
     default:
       return undefined
   }
@@ -197,6 +197,6 @@ export function signInEnds(iso: string | null, now: number): string | null {
   const endsAt = iso ? Date.parse(iso) : Number.NaN
   if (!Number.isFinite(endsAt)) return null
   const days = Math.ceil((endsAt - now) / (24 * 60 * 60 * 1000))
-  if (days <= 0) return 'Sign-in ended'
-  return days === 1 ? 'Ends tomorrow' : `Ends in ${days} days`
+  if (days <= 0) return copy.settings.tailnetPanelModel.signInEnded
+  return days === 1 ? copy.settings.tailnetPanelModel.endsTomorrow : copy.settings.tailnetPanelModel.endsInDays(days)
 }

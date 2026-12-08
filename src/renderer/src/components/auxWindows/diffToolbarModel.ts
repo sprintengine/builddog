@@ -21,6 +21,7 @@ import type { HunkInclusionSummary } from '../../../../shared/git/hunks'
 import type { DiffViewMode } from '../../store/slices/settingsSlice'
 import type { DiffFileItem } from './diffFileList'
 import type { BranchDiffItem } from './branchSteps'
+import { copy } from '../../../../shared/copy'
 
 /* ------------------------------------------------------------------ *
  * Monaco options
@@ -217,9 +218,9 @@ export function differenceCounterLabel(input: IncludedHunkCountInput): string {
   const { fileInclude } = input
   const included = includedHunkCount(input)
   const total = differenceTotal(input)
-  if (total <= 0) return 'No differences'
-  const noun = total === 1 ? '1 difference' : `${total} differences`
-  if (included !== null) return `${noun}, ${included} included`
+  if (total <= 0) return copy.auxWindows.diffToolbarModel.noDifferences
+  const noun = copy.auxWindows.diffToolbarModel.differenceCount(total)
+  if (included !== null) return copy.auxWindows.diffToolbarModel.someIncluded(noun, included)
   // A branch step has no index behind it, so the working tree's stage flags say
   // nothing about it: a historical diff of a file that happens to be staged
   // right now must not claim its own differences are "included".
@@ -227,7 +228,7 @@ export function differenceCounterLabel(input: IncludedHunkCountInput): string {
   // No hunk count for this file — binary, untracked, or the read has not landed
   // yet. The only "included" fact in the building is then the whole file's, so
   // that is the only claim the counter makes.
-  if (fileInclude.checked && !fileInclude.indeterminate) return `${noun}, all included`
+  if (fileInclude.checked && !fileInclude.indeterminate) return copy.auxWindows.diffToolbarModel.allIncluded(noun)
   return noun
 }
 
@@ -279,29 +280,45 @@ export function headerStripModel(item: DiffFileItem | null): HeaderStripModel | 
     const branch = item as BranchDiffItem
     const base: DiffSideLabel =
       branch.originalRev === null
-        ? { text: 'New file', mono: false }
+        ? { text: copy.auxWindows.diffToolbarModel.newFile, mono: false }
         : { text: shortRev(branch.originalRev), mono: true }
     const current: DiffSideLabel =
       branch.modifiedRev === null
-        ? { text: 'Deleted', mono: false }
+        ? { text: copy.auxWindows.diffToolbarModel.deleted, mono: false }
         : branch.modifiedRev === 'worktree'
-          ? { text: 'Current version', mono: false }
+          ? { text: copy.auxWindows.diffToolbarModel.currentVersion, mono: false }
           : { text: shortRev(branch.modifiedRev), mono: true }
     return { base, current, includable }
   }
 
   if (item.kind === 'staged') {
     return {
-      base: item.status === 'new' ? { text: 'New file', mono: false } : { text: 'HEAD', mono: true },
-      current: item.status === 'deleted' ? { text: 'Deleted', mono: false } : { text: 'Staged version', mono: false },
+      base:
+        item.status === 'new'
+          ? { text: copy.auxWindows.diffToolbarModel.newFile, mono: false }
+          : {
+              // not-copy: HEAD is git's own name for the commit, shown as a revision like the short hashes beside it.
+              text: 'HEAD',
+              mono: true,
+            },
+      current:
+        item.status === 'deleted'
+          ? { text: copy.auxWindows.diffToolbarModel.deleted, mono: false }
+          : { text: copy.auxWindows.diffToolbarModel.stagedVersion, mono: false },
       includable,
     }
   }
 
   // unstaged: the index is the baseline. An untracked file has nothing there.
   return {
-    base: item.status === 'new' ? { text: 'New file', mono: false } : { text: 'Staged version', mono: false },
-    current: item.status === 'deleted' ? { text: 'Deleted', mono: false } : { text: 'Current version', mono: false },
+    base:
+      item.status === 'new'
+        ? { text: copy.auxWindows.diffToolbarModel.newFile, mono: false }
+        : { text: copy.auxWindows.diffToolbarModel.stagedVersion, mono: false },
+    current:
+      item.status === 'deleted'
+        ? { text: copy.auxWindows.diffToolbarModel.deleted, mono: false }
+        : { text: copy.auxWindows.diffToolbarModel.currentVersion, mono: false },
     includable,
   }
 }

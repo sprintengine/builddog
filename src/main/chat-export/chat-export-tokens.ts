@@ -30,6 +30,7 @@ export function solidTokenColor(name: string, css: string = tokensCss): string {
   const short = value ? /^#([0-9a-f])([0-9a-f])([0-9a-f])$/iu.exec(value) : null
   if (short) return `${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toUpperCase()
   const rgba = value ? /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/iu.exec(value) : null
+  // not-copy: only a broken colour token in the app's own style sheet, a programming mistake, raises this.
   if (!rgba) throw new Error(`${name} is not a colour the exports can write.`)
   const alpha = rgba[4] === undefined ? 1 : Number(rgba[4])
   return [rgba[1], rgba[2], rgba[3]]

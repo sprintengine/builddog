@@ -35,6 +35,7 @@ const FONT_POLL_MS = 50
  * ranges a document asks for, so a bootstrap of one word would leave the digits
  * and the punctuation of every later label to the fallback face.
  */
+// not-copy: this is a sample of characters that makes the browser fetch every font subset, and nobody sees it.
 const FONT_WARMUP_TEXT =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 .,:;!?()[]{}<>/\\|-_=+*&%$#@"\'`~^'
 
@@ -53,6 +54,7 @@ export async function bootstrapCanvasWorker(host: HTMLElement): Promise<Bootstra
   try {
     mountEditor(host)
   } catch (error) {
+    // not-copy: the worker's report errors only reach the console and the app's log.
     report.errors.push(`The hidden editor did not mount: ${message(error)}`)
   }
   await waitForFonts(report)
@@ -124,6 +126,7 @@ async function waitForFonts(report: BootstrapReport): Promise<void> {
   const fonts = typeof document !== 'undefined' ? document.fonts : undefined
   if (!fonts) {
     report.missing.push(...families)
+    // not-copy: the worker's report errors only reach the console and the app's log.
     report.errors.push('This document has no font set, so text will be measured in whatever face is available.')
     return
   }
@@ -161,6 +164,7 @@ async function waitForFonts(report: BootstrapReport): Promise<void> {
     else report.missing.push(family)
   }
   if (report.missing.length > 0) {
+    // not-copy: the worker's report errors only reach the console and the app's log.
     report.errors.push(
       `These scene fonts did not load, so text set in them is measured in a fallback face: ${report.missing.join(', ')}.`,
     )

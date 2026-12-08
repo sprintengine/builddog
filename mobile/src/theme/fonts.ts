@@ -13,6 +13,7 @@ import { Platform } from "react-native";
 // app does not bundle, and RN's platform default (SF on iOS, Roboto on Android) is
 // the right answer for a phone anyway. Naming a family that is not loaded would
 // silently fall back while claiming otherwise.
+// not-copy: this is the name of a font family that the platform looks up, not words.
 export const monoFontFamily = Platform.OS === "ios" ? "Menlo" : "monospace";
 
 // The wordmark's face, and nothing else's: the product's name, "BuildDog", is set
@@ -22,4 +23,5 @@ export const monoFontFamily = Platform.OS === "ios" ? "Menlo" : "monospace";
 // Android finds by this name, and ios/SprintEngine/YoungSerif-Regular.ttf, listed
 // under UIAppFonts in Info.plist, which iOS finds by its PostScript name, the
 // same string. Without it the wordmark falls back to the system face.
+// not-copy: this is the name of a font family that the platform looks up, not words.
 export const wordmarkFontFamily = "YoungSerif-Regular";

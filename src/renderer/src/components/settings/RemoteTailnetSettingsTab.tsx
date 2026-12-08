@@ -89,7 +89,10 @@ export function RemoteTailnetSettingsTab() {
 
   useEffect(() => {
     void refresh().catch((error: unknown) => {
-      setAction({ tone: 'error', message: describe(error, 'Could not read tailnet remote control.') })
+      setAction({
+        tone: 'error',
+        message: describe(error, appCopy.settings.remoteTailnetSettingsTab.couldNotReadTailnetRemote),
+      })
     })
   }, [refresh])
 
@@ -162,7 +165,7 @@ export function RemoteTailnetSettingsTab() {
       mergeMachines({
         // Only used when the scan produced no self row — Tailscale absent or
         // down — so the tab still says which machine you are sitting at.
-        self: { name: 'This machine', os: hostPlatform() },
+        self: { name: appCopy.settings.remoteTailnetSettingsTab.thisMachine, os: hostPlatform() },
         // MCP clients are programs, not machines: they are listed in their own
         // section below, and several may sign in from one laptop.
         devices: (status?.devices ?? []).filter((device) => device.origin.kind !== 'oauth'),
@@ -195,24 +198,29 @@ export function RemoteTailnetSettingsTab() {
       await work()
       setAction((current) => (current.tone === 'busy' ? { tone: 'idle', message: '' } : current))
     } catch (error) {
-      setAction({ tone: 'error', message: describe(error, 'That did not work.') })
+      setAction({ tone: 'error', message: describe(error, appCopy.settings.remoteTailnetSettingsTab.thatDidNotWork) })
     }
   }
 
   const toggleEnabled = (next: boolean): Promise<void> =>
-    run(next ? 'Starting the listener.' : 'Stopping the listener.', async () => {
-      setStatus(await tailnetApi.tailnetSetEnabled(next))
-      // Turning it off drops any outstanding pairing in the main process; the
-      // panel must not keep showing a code that no longer works.
-      if (!next) setOffer(null)
-    })
+    run(
+      next
+        ? appCopy.settings.remoteTailnetSettingsTab.startingTheListener
+        : appCopy.settings.remoteTailnetSettingsTab.stoppingTheListener,
+      async () => {
+        setStatus(await tailnetApi.tailnetSetEnabled(next))
+        // Turning it off drops any outstanding pairing in the main process; the
+        // panel must not keep showing a code that no longer works.
+        if (!next) setOffer(null)
+      },
+    )
 
   const createPairing = (scopes: TailnetScope[], target: PairDeviceTarget): void => {
     setPairTarget(null)
     if (target.kind === 'peer') {
       // Both ways, always (owner ruling 2026-09-10): the same set is what we
       // ask for over there and what we grant back here.
-      void run(`Asking ${target.machineName} to pair.`, async () => {
+      void run(appCopy.settings.remoteTailnetSettingsTab.askingToPair(target.machineName), async () => {
         const result = await tailnetApi.meshRequestPairing(target.endpoint, {
           scopes,
           reverseScopes: scopes,
@@ -221,7 +229,7 @@ export function RemoteTailnetSettingsTab() {
       })
       return
     }
-    void run('Creating a pairing code.', async () => {
+    void run(appCopy.settings.remoteTailnetSettingsTab.creatingAPairingCode, async () => {
       setPasteOpen(false)
       setOffer(await tailnetApi.tailnetOfferPairing(scopes))
       setNow(Date.now())
@@ -230,7 +238,7 @@ export function RemoteTailnetSettingsTab() {
   }
 
   const cancelPairing = (): Promise<void> =>
-    run('Cancelling the pairing code.', async () => {
+    run(appCopy.settings.remoteTailnetSettingsTab.cancellingThePairingCode, async () => {
       setStatus(await tailnetApi.tailnetCancelPairing())
       setOffer(null)
     })
@@ -241,7 +249,7 @@ export function RemoteTailnetSettingsTab() {
   // pairing's chats' views, and what every window keeps of them, go once the
   // pairing does: the Studio records it, whoever asked.
   const forgetMachine = (machine: TailnetMachine): Promise<void> =>
-    run(`Revoking ${machine.name}.`, async () => {
+    run(appCopy.settings.remoteTailnetSettingsTab.revoking(machine.name), async () => {
       const result = await tailnetApi.tailnetForgetMachine({
         deviceId: machine.inbound?.deviceId,
         connectionId: machine.outbound?.connectionId,
@@ -255,7 +263,7 @@ export function RemoteTailnetSettingsTab() {
     const inbound = machine.inbound
     if (!inbound) return Promise.resolve()
     const scopes = GRANT_SCOPES.reduce((held, scope) => toggleScope(held, scope, true), inbound.scopes)
-    return run(`Widening what ${machine.name} may do.`, async () => {
+    return run(appCopy.settings.remoteTailnetSettingsTab.wideningWhatMayDo(machine.name), async () => {
       setStatus(await tailnetApi.tailnetUpdateDeviceScopes(inbound.deviceId, scopes))
     })
   }
@@ -266,7 +274,9 @@ export function RemoteTailnetSettingsTab() {
     if (!inbound) return Promise.resolve()
     const scopes = toggleScope(inbound.scopes, 'machine:operate', next)
     return run(
-      next ? `Granting machine:operate to ${machine.name}.` : `Taking machine:operate back from ${machine.name}.`,
+      next
+        ? appCopy.settings.remoteTailnetSettingsTab.grantingMachineOperateTo(machine.name)
+        : appCopy.settings.remoteTailnetSettingsTab.takingMachineOperateBackFrom(machine.name),
       async () => {
         setStatus(await tailnetApi.tailnetUpdateDeviceScopes(inbound.deviceId, scopes))
       },
@@ -274,12 +284,17 @@ export function RemoteTailnetSettingsTab() {
   }
 
   const setHttps = (next: boolean): Promise<void> =>
-    run(next ? 'Turning on HTTPS.' : 'Turning off HTTPS.', async () => {
-      setStatus(await tailnetApi.tailnetSetHttps(next))
-    })
+    run(
+      next
+        ? appCopy.settings.remoteTailnetSettingsTab.turningOnHTTPS
+        : appCopy.settings.remoteTailnetSettingsTab.turningOffHTTPS,
+      async () => {
+        setStatus(await tailnetApi.tailnetSetHttps(next))
+      },
+    )
 
   const resetRegistrations = (): Promise<void> =>
-    run('Resetting MCP client registrations.', async () => {
+    run(appCopy.settings.remoteTailnetSettingsTab.resettingMCPClientRegistrations, async () => {
       setStatus(await tailnetApi.tailnetResetMcpRegistrations())
       setAction({
         tone: 'idle',
@@ -288,12 +303,12 @@ export function RemoteTailnetSettingsTab() {
     })
 
   const revokeClient = (device: TailnetDevice): Promise<void> =>
-    run(`Revoking ${device.name}.`, async () => {
+    run(appCopy.settings.remoteTailnetSettingsTab.revoking(device.name), async () => {
       setStatus(await tailnetApi.tailnetRevokeDevice(device.id))
     })
 
   const updateClientScopes = (device: TailnetDevice, scopes: TailnetScope[]): Promise<void> =>
-    run(`Changing what ${device.name} may do.`, async () => {
+    run(appCopy.settings.remoteTailnetSettingsTab.changingWhatMayDo(device.name), async () => {
       setStatus(await tailnetApi.tailnetUpdateDeviceScopes(device.id, scopes))
     })
 
@@ -302,7 +317,7 @@ export function RemoteTailnetSettingsTab() {
   const pairByLink = (): Promise<void> => {
     const link = pairingLink.trim()
     if (!link) return Promise.resolve()
-    return run('Pairing with that machine.', async () => {
+    return run(appCopy.settings.remoteTailnetSettingsTab.pairingWithThatMachine, async () => {
       const result = await tailnetApi.meshPair(link)
       if (!result.ok) {
         setAction({ tone: 'error', message: result.message })
@@ -379,7 +394,7 @@ export function RemoteTailnetSettingsTab() {
           // Turning it OFF stays available whatever the state; only turning it
           // ON is refused, and only when there is no tailnet to bind to.
           disabled={busy || (!enabled && !readiness.canTurnOn)}
-          requirement={readiness.canTurnOn ? undefined : 'Needs Tailscale'}
+          requirement={readiness.canTurnOn ? undefined : appCopy.settings.remoteTailnetSettingsTab.needsTailscale}
         />
       </SettingCard>
 
@@ -485,7 +500,7 @@ export function RemoteTailnetSettingsTab() {
           </MachineList>
         ) : (
           <p className="text-body leading-5 text-[color:var(--text-muted)]">
-            {scan?.unavailableReason ?? 'No machines yet.'}
+            {scan?.unavailableReason ?? appCopy.settings.remoteTailnetSettingsTab.noMachinesYet}
           </p>
         )}
       </section>
@@ -591,7 +606,7 @@ function PairingCodeCard({
             // glyphs (design-system/components/link-button → Variants).
             <LinkButton
               underline="never"
-              onClick={() => onCopy(url, 'Pairing link')}
+              onClick={() => onCopy(url, appCopy.settings.remoteTailnetSettingsTab.pairingLink)}
               className="break-all font-mono"
               aria-label={appCopy.settings.remoteTailnetSettingsTab.copyThePairingLink}
             >
@@ -625,7 +640,7 @@ function PairingCodeCard({
         ) : null}
         {url ? (
           <div>
-            <OutlineButton size="sm" onClick={() => onCopy(url, 'Pairing link')}>
+            <OutlineButton size="sm" onClick={() => onCopy(url, appCopy.settings.remoteTailnetSettingsTab.pairingLink)}>
               {appCopy.settings.remoteTailnetSettingsTab.copyLink}
             </OutlineButton>
           </div>

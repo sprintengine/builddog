@@ -99,7 +99,7 @@ function MinimapPreview({
   index: number
   count: number
 }): JSX.Element {
-  const prompt = turnPreviewText(mark.prompt, 160) ?? 'Prompt with attachments only'
+  const prompt = turnPreviewText(mark.prompt, 160) ?? copy.panels.agentChat.timelineMinimap.promptWithAttachmentsOnly
   // The reply is markdown and the preview has no room to render it, so it
   // shows the words. The prompt is what the person typed, shown as typed.
   const reply = useMemo(
@@ -236,6 +236,7 @@ export function TimelineMinimap({ navigation }: { navigation: TurnNavigation }):
   }
   const spacing = open ? TICK_SPACING_EXPANDED_PX : TICK_SPACING_PX
   const pointerEvents = passThrough ? 'pointer-events-none' : 'pointer-events-auto'
+  // not-copy: Tailwind class names, which the browser reads and no person does.
   const stepClass = `${pointerEvents} opacity-0 transition-opacity duration-150 group-hover/minimap:opacity-100 group-focus-within/minimap:opacity-100 group-data-[open]/minimap:opacity-100`
   // The step buttons are part of the strip's hover zone: on one of them the
   // strip stays open, but the preview goes, since the button names the turn.

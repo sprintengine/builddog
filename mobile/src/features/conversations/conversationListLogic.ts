@@ -108,18 +108,18 @@ export function chatWorksInBackground(thread: Pick<ConversationThread, "phase" |
 export type ChatActivity = { tone: "working" | "warn" | "failed" | "quiet"; text: string };
 
 export function chatActivity(thread: ConversationThread): ChatActivity {
-  if (chatWorksInBackground(thread)) return { tone: "working", text: "Working in background" };
+  if (chatWorksInBackground(thread)) return { tone: "working", text: copy.phone.conversations.conversationListLogic.workingInBackground };
   switch (thread.phase) {
     case "running":
-      return { tone: "working", text: "Thinking" };
+      return { tone: "working", text: copy.phone.conversations.conversationListLogic.thinking };
     case "starting":
-      return { tone: "working", text: "Starting" };
+      return { tone: "working", text: copy.phone.conversations.conversationListLogic.starting };
     case "waiting_for_approval":
-      return { tone: "warn", text: "Needs approval" };
+      return { tone: "warn", text: copy.phone.conversations.conversationListLogic.needsApproval };
     case "waiting_for_input":
-      return { tone: "warn", text: "Asked a question" };
+      return { tone: "warn", text: copy.phone.conversations.conversationListLogic.askedAQuestion };
     case "failed":
-      return { tone: "failed", text: "Failed" };
+      return { tone: "failed", text: copy.phone.conversations.conversationListLogic.failed };
     default:
       return { tone: "quiet", text: "" };
   }
@@ -127,7 +127,7 @@ export function chatActivity(thread: ConversationThread): ChatActivity {
 
 /** The model as its pill names it, beside the CLI's logo: "Opus 5.5", or "Default". */
 export function chatModelName(thread: ConversationThread): string {
-  if (!thread.modelId || thread.modelId === DEFAULT_MODEL_ID) return "Default";
+  if (!thread.modelId || thread.modelId === DEFAULT_MODEL_ID) return copy.phone.conversations.conversationListLogic.default;
   return modelLabel(thread);
 }
 
@@ -157,7 +157,7 @@ export function groupChatsByProject(rows: readonly ChatListRow[], now: number): 
     if (!group) {
       group = {
         key,
-        projectName: row.projectName ?? "Other",
+        projectName: row.projectName ?? copy.phone.conversations.conversationListLogic.other,
         projectHue: row.projectHue ?? null,
         ...(row.projectless ? { projectless: true } : {}),
         rows: [],
@@ -579,8 +579,8 @@ export function formatChatElapsed(since: number, now: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+const WEEKDAYS = [copy.phone.conversations.conversationListLogic.sun, copy.phone.conversations.conversationListLogic.mon, copy.phone.conversations.conversationListLogic.tue, copy.phone.conversations.conversationListLogic.wed, copy.phone.conversations.conversationListLogic.thu, copy.phone.conversations.conversationListLogic.fri, copy.phone.conversations.conversationListLogic.sat] as const;
+const MONTHS = [copy.phone.conversations.conversationListLogic.jan, copy.phone.conversations.conversationListLogic.feb, copy.phone.conversations.conversationListLogic.mar, copy.phone.conversations.conversationListLogic.apr, copy.phone.conversations.conversationListLogic.may, copy.phone.conversations.conversationListLogic.jun, copy.phone.conversations.conversationListLogic.jul, copy.phone.conversations.conversationListLogic.aug, copy.phone.conversations.conversationListLogic.sep, copy.phone.conversations.conversationListLogic.oct, copy.phone.conversations.conversationListLogic.nov, copy.phone.conversations.conversationListLogic.dec] as const;
 
 /**
  * When a settled chat last moved, bare: "now", "2m", "3h", then the weekday
@@ -646,11 +646,11 @@ export type ChatDateSection = "today" | "yesterday" | "week" | "month" | "older"
 
 /** The headings, newest section first. */
 export const CHAT_DATE_SECTION_LABEL: Record<ChatDateSection, string> = {
-  today: "Today",
-  yesterday: "Yesterday",
-  week: "Previous 7 days",
-  month: "Previous 30 days",
-  older: "Older",
+  today: copy.phone.conversations.conversationListLogic.today,
+  yesterday: copy.phone.conversations.conversationListLogic.yesterday,
+  week: copy.phone.conversations.conversationListLogic.previous7Days,
+  month: copy.phone.conversations.conversationListLogic.previous30Days,
+  older: copy.phone.conversations.conversationListLogic.older,
 };
 
 /** The start of the local day `daysBack` days before the one `now` falls in. */
@@ -800,12 +800,15 @@ export function chatLaunchAvailability(
   offers: Pick<PhoneChatOffers, "said" | "follow" | "operate"> | null,
   input: { machineName: string },
 ): ChatLaunchAvailability {
-  const machine = input.machineName.trim() || "This desktop";
+  const machine = input.machineName.trim();
   if (!offers?.said) return { available: true };
   if (!offers.follow)
-    return { available: false, reason: `This phone may not use chats on ${machine}. Pair again with chat control.` };
+    return { available: false, reason: copy.phone.conversations.conversationListLogic.thisPhoneMayNotUse(machine) };
   if (!offers.operate)
-    return { available: false, reason: `This phone may read chats on ${machine} but not start them. Pair again with chat control.` };
+    return {
+      available: false,
+      reason: copy.phone.conversations.conversationListLogic.thisPhoneMayReadChats(machine),
+    };
   return { available: true };
 }
 

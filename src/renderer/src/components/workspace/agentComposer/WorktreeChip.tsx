@@ -55,7 +55,9 @@ export function WorktreeChip({
               mark steps down to disabled ink as well, so the two states read
               apart at a glance rather than by the word alone. */}
           <WorktreeGlyph className={`icon-xs shrink-0${on ? '' : ' text-[color:var(--text-disabled)]'}`} />
-          {on ? 'Worktree' : 'No worktree'}
+          {on
+            ? copy.workspace.agentComposer.worktreeChip.worktree
+            : copy.workspace.agentComposer.worktreeChip.noWorktree}
         </ChipButton>
       </Tooltip>
       {on ? (
@@ -68,7 +70,7 @@ export function WorktreeChip({
           fullWidth={false}
           value={name ?? ''}
           onChange={(event) => onChange(event.currentTarget.value)}
-          placeholder="auto-named"
+          placeholder={copy.workspace.agentComposer.worktreeChip.autoNamed}
           aria-label={copy.workspace.agentComposer.worktreeChip.worktreeNameLeaveEmptyTo}
           className="field-sizing-content h-control-xs min-w-[8ch] max-w-[160px] px-1 font-mono text-meta"
         />

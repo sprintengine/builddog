@@ -66,7 +66,9 @@ export function ConversationApprovalSettings() {
                 disabled={Boolean(busy)}
                 onClick={() => void revoke(rule)}
               >
-                {busy === rule.id ? 'Removing…' : 'Revoke'}
+                {busy === rule.id
+                  ? copy.settings.conversationApprovalSettings.removing
+                  : copy.settings.conversationApprovalSettings.revoke2}
               </GhostButton>
             </SettingRow>
           ))}
@@ -156,7 +158,9 @@ function PairedMachineApprovalRules() {
                       disabled={Boolean(busy)}
                       onClick={() => void revoke(machine, rule.id)}
                     >
-                      {busy === `${machine.connectionId}:${rule.id}` ? 'Removing…' : 'Revoke'}
+                      {busy === `${machine.connectionId}:${rule.id}`
+                        ? copy.settings.conversationApprovalSettings.removing
+                        : copy.settings.conversationApprovalSettings.revoke2}
                     </GhostButton>
                   </SettingRow>
                 ))}

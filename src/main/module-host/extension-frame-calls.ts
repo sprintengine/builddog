@@ -38,6 +38,7 @@ import { moduleEventPayloadProblem } from '../../shared/modules/events'
 import { extensionDevEvents } from '../../server/extensions/dev/dev-events'
 import { PanelAtomsRefusal, readPanelAtoms, writePanelAtoms } from './extension-panel-atoms'
 import { FRAME_LOG_LIMIT, FRAME_LOG_WINDOW_MS } from '../../server/extensions/frames/frame-bootstrap'
+import { copy } from '../../shared/copy'
 
 /** One frame call, as the router hands it over. */
 export type ExtensionFrameCallRequest = {
@@ -125,13 +126,14 @@ const invalid = (message: string) => new CallRefusal('invalid_params', message)
 function record(params: unknown): Record<string, unknown> {
   if (params === undefined) return {}
   if (params === null || typeof params !== 'object' || Array.isArray(params))
-    throw invalid('A host call takes its params as an object.')
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.aHostCallTakesIts)
   return params as Record<string, unknown>
 }
 
 function text(params: Record<string, unknown>, name: string, max = 4096): string {
   const value = params[name]
-  if (typeof value !== 'string' || value.length === 0 || value.length > max) throw invalid(`"${name}" is a string.`)
+  if (typeof value !== 'string' || value.length === 0 || value.length > max)
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.isAString(name))
   return value
 }
 
@@ -139,10 +141,10 @@ function text(params: Record<string, unknown>, name: string, max = 4096): string
 function saveOf(value: unknown): { languageId: string | null } | undefined {
   if (value === undefined) return undefined
   if (value === null || typeof value !== 'object' || Array.isArray(value))
-    throw invalid('"save" is { languageId? }, for a person’s save of text.')
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.saveIsLanguageIdForA)
   const languageId = (value as { languageId?: unknown }).languageId
   if (languageId !== undefined && (typeof languageId !== 'string' || languageId.length > 100))
-    throw invalid('"save.languageId" is a language’s id.')
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.saveLanguageIdIsALanguages)
   return { languageId: languageId ?? null }
 }
 
@@ -151,22 +153,25 @@ type Registry = Record<string, (...args: unknown[]) => Promise<unknown>>
 export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   function registry(key: string): Registry {
     const found = deps.service(key) as Registry | undefined
-    if (!found) throw new CallRefusal('unavailable', 'This BuildDog does not provide that to extensions.')
+    if (!found)
+      throw new CallRefusal('unavailable', copy.main.moduleHost.extensionFrameCalls.thisBuildDogDoesNotProvide)
     return found
   }
   function workspaces(): WorkspaceContextService {
     return registry('core.workspace-context') as unknown as WorkspaceContextService
   }
   async function workspace(workspaceId: unknown): Promise<ModuleWorkspaceView & { folderPath: string }> {
-    if (typeof workspaceId !== 'string' || workspaceId.length === 0) throw invalid('"workspaceId" is a workspace’s id.')
+    if (typeof workspaceId !== 'string' || workspaceId.length === 0)
+      throw invalid(copy.main.moduleHost.extensionFrameCalls.workspaceIdIsAWorkspacesId)
     const found = await workspaces().get(workspaceId)
-    if (!found?.folderPath) throw new CallRefusal('action_failed', 'That workspace is not open here, or has no folder.')
+    if (!found?.folderPath)
+      throw new CallRefusal('action_failed', copy.main.moduleHost.extensionFrameCalls.thatWorkspaceIsNotOpen)
     return found as ModuleWorkspaceView & { folderPath: string }
   }
   function dataDir(moduleId: string): string {
     const storage = registry('core.module-storage') as unknown as { dataDir?: (moduleId: string) => string }
     if (typeof storage.dataDir !== 'function')
-      throw new CallRefusal('unavailable', 'This BuildDog keeps no data folder for extensions.')
+      throw new CallRefusal('unavailable', copy.main.moduleHost.extensionFrameCalls.thisBuildDogKeepsNoData)
     return storage.dataDir(moduleId)
   }
   async function storageInput(params: Record<string, unknown>, more: Record<string, unknown>) {
@@ -180,7 +185,8 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   }
   function settings() {
     const store = deps.appState()
-    if (!store) throw new CallRefusal('unavailable', 'This BuildDog keeps no Settings values for extensions.')
+    if (!store)
+      throw new CallRefusal('unavailable', copy.main.moduleHost.extensionFrameCalls.thisBuildDogKeepsNoSettings)
     return store
   }
   async function worker(
@@ -239,7 +245,8 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
       if (value !== null && value !== undefined) {
         const problem = moduleEventPayloadProblem(value, 'value')
         if (problem) throw invalid(problem)
-        if (JSON.stringify(value).length > MAX_SETTING_VALUE_BYTES) throw invalid('A Settings value is at most 64 KiB.')
+        if (JSON.stringify(value).length > MAX_SETTING_VALUE_BYTES)
+          throw invalid(copy.main.moduleHost.extensionFrameCalls.aSettingsValueIsAt)
       }
       try {
         settings().setValue(request.moduleId, key, value === null ? undefined : value)
@@ -354,14 +361,17 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   function admission(request: ExtensionFrameCallRequest): { code: string; message: string } | null {
     const requirement = extensionFrameMethod(request.method)
     if (!requirement)
-      return { code: 'unknown_method', message: `"${request.method}" is not a host method a frame may call.` }
+      return {
+        code: 'unknown_method',
+        message: copy.main.moduleHost.extensionFrameCalls.isNotAHostMethod(request.method),
+      }
     const held = deps.grantOf(request.moduleId, request.frame)
     // A document built before the extension's access grew uses none of it:
     // the client draws the surface again from the extension as it is now.
     if (held?.outdated)
       return {
         code: 'frame_outdated',
-        message: `This surface of extension "${request.moduleId}" was drawn before it changed; it is drawn again.`,
+        message: copy.main.moduleHost.extensionFrameCalls.thisSurfaceOfExtensionWas(request.moduleId),
       }
     const decision = gateExtensionHostCall({
       extensionId: request.moduleId,
@@ -384,12 +394,12 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
     if (!isExtensionFrameEventName(event))
       return {
         code: 'invalid_params',
-        message: `"event" names one of BuildDog's events: ${EXTENSION_FRAME_EVENTS.join(', ')}.`,
+        message: copy.main.moduleHost.extensionFrameCalls.eventNamesOneOfBuildDogs(EXTENSION_FRAME_EVENTS.join(', ')),
       }
     const spec = EXTENSION_EVENT_SPECS[event]
     const decision = gateExtensionHostCall({
       extensionId: request.moduleId,
-      method: `the event ${event}`,
+      method: copy.main.moduleHost.extensionFrameCalls.theEvent(event),
       requirement: { extension: spec.permission, invoker: spec.invoker, refusal: 'answer' },
       grant,
       invoker: request.invoker,
@@ -403,7 +413,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
       return {
         ok: false,
         code: 'unknown_method',
-        message: `"${request.method}" is not a host method a frame may call.`,
+        message: copy.main.moduleHost.extensionFrameCalls.isNotAHostMethod(request.method),
       }
     const refusal = admission(request)
     if (refusal) return { ok: false, ...refusal }

@@ -8,6 +8,7 @@ import type {
 } from '../shared/conversation-runtime'
 import { slugify } from '../shared/paths'
 import { ConversationAttachmentStore } from './conversation-attachment-store'
+import { copy } from '../shared/copy'
 
 // The plans an agent proposed, as files the workspace pane opens. The
 // transcript holds every plan's text; this turns one into a path.
@@ -49,14 +50,15 @@ export class ConversationPlanStore {
 
   async document(input: ConversationPlanDocumentInput): Promise<ConversationPlanDocumentResult> {
     const plan = input.plan
-    if (!plan.trim()) return { ok: false, message: 'The plan is empty.' }
-    if (Buffer.byteLength(plan) > MAX_PLAN_DOCUMENT_BYTES) return { ok: false, message: 'The plan is too large.' }
+    if (!plan.trim()) return { ok: false, message: copy.main.conversationPlanStore.thePlanIsEmpty }
+    if (Buffer.byteLength(plan) > MAX_PLAN_DOCUMENT_BYTES)
+      return { ok: false, message: copy.main.conversationPlanStore.thePlanIsTooLarge }
 
     const own = await this.agentFileHolding(input.planFilePath, plan)
     if (own) return { ok: true, path: own }
 
     const root = this.root
-    if (!root) return { ok: false, message: 'Plans cannot be kept on this machine.' }
+    if (!root) return { ok: false, message: copy.main.conversationPlanStore.plansCannotBeKeptOn }
     const folder = join(root, ConversationAttachmentStore.folderFor(input))
     const hash = createHash('sha256').update(plan).digest('hex').slice(0, 12)
     const path = join(folder, `${fileStem(input.title)}-${hash}.md`)
@@ -65,7 +67,10 @@ export class ConversationPlanStore {
       await writeFile(path, `${plan.trim()}\n`, { flag: 'wx' })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        return { ok: false, message: error instanceof Error ? error.message : 'The plan could not be saved.' }
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.conversationPlanStore.thePlanCouldNotBe,
+        }
       }
     }
     return { ok: true, path }

@@ -35,6 +35,7 @@ import { resolveModuleEnablement } from '../../shared/modules/resolve'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
 import type { StudioPlatform } from '../platform/platform'
+import { copy } from '../../shared/copy'
 
 // The module kernel in the desktop's Studio server (phase 6 spec, 12.2):
 // every module's server half, its MCP tools on the server's gateway, its
@@ -91,7 +92,7 @@ export function createServerModules(deps: {
       : {
           ok: false,
           code: 'extension_unavailable',
-          message: `Extension "${request.moduleId}" is not running on this BuildDog.`,
+          message: copy.server.desktop.serverModules.extensionIsNotRunningOn(request.moduleId),
         },
   )
   // The host calls an extension's frames make, over the Studio RPC's `extension.call`.
@@ -101,7 +102,7 @@ export function createServerModules(deps: {
       : {
           ok: false,
           code: 'unavailable',
-          message: `Extension "${request.moduleId}" is not running on this BuildDog.`,
+          message: copy.server.desktop.serverModules.extensionIsNotRunningOn(request.moduleId),
         },
   )
   let load: LoadMainModulesResult | null = null

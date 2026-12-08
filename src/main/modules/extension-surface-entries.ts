@@ -20,6 +20,7 @@ import { isExtensionRunnable } from './module-signature'
 import type { InstalledModule } from './user-module-registry'
 import { COMPONENTS_RUNTIME_SOURCE } from '../../server/extensions/frames/components-runtime.generated'
 import { isComponentImagePath } from '../../../packages/extension-sdk/src/components/catalog'
+import { copy } from '../../shared/copy'
 
 // What an approved extension adds to a client, and the code its surfaces are
 // drawn from. Clients register its commands, menus, top bar items, panels,
@@ -31,8 +32,8 @@ import { isComponentImagePath } from '../../../packages/extension-sdk/src/compon
 // are ever read for a frame, and the extension's folder is never exposed to a
 // client.
 
-const READ_FAILURE_MESSAGE = 'A surface’s entry could not be read.'
-const CHANGED_MESSAGE = 'A surface’s entry changed after the extension was verified, so it was not drawn.'
+const READ_FAILURE_MESSAGE = copy.main.modules.extensionSurfaceEntries.aSurfacesEntryCouldNot
+const CHANGED_MESSAGE = copy.main.modules.extensionSurfaceEntries.aSurfacesEntryChangedAfter
 
 type EntryResolution = { path: string; absolute: string; expectedSha256: string }
 
@@ -57,7 +58,7 @@ function resolveRendererEntries(installed: InstalledModule): RendererEntriesReso
     if (declared.length === 0) return { servable: false, view: { availability: 'none' } }
     return {
       servable: false,
-      view: { availability: 'blocked', message: 'Its surfaces are held back until you approve the extension.' },
+      view: { availability: 'blocked', message: copy.main.modules.extensionSurfaceEntries.itsSurfacesAreHeldBack },
     }
   }
   const entries: EntryResolution[] = []
@@ -73,7 +74,13 @@ function resolveRendererEntries(installed: InstalledModule): RendererEntriesReso
       }
     }
     if (!existsSync(absolute)) {
-      return { servable: false, view: { availability: 'error', message: `The surface entry ${path} is missing.` } }
+      return {
+        servable: false,
+        view: {
+          availability: 'error',
+          message: copy.main.modules.extensionSurfaceEntries.theSurfaceEntryIsMissing(path),
+        },
+      }
     }
     // Runnable means the files were verified; an entry outside that set was
     // never vouched for, whatever is on disk under its name now. A
@@ -82,7 +89,7 @@ function resolveRendererEntries(installed: InstalledModule): RendererEntriesReso
     if (expectedSha256 === undefined) {
       return {
         servable: false,
-        view: { availability: 'error', message: `The surface entry ${path} is not among the verified files.` },
+        view: { availability: 'error', message: copy.main.modules.extensionSurfaceEntries.theSurfaceEntryIsNot(path) },
       }
     }
     entries.push({ path, absolute, expectedSha256 })
@@ -149,10 +156,15 @@ export async function readSurfaceModules(
   id: string,
 ): Promise<SurfaceModulesAnswer> {
   const contribution = installed.extension.contributes[point].find((surface) => surface.id === id)
-  if (!contribution) return { ok: false, message: `Extension "${installed.key}" has no ${point} "${id}".` }
+  if (!contribution)
+    return { ok: false, message: copy.main.modules.extensionSurfaceEntries.extensionHasNo(installed.key, point, id) }
   const resolution = resolveRendererEntries(installed)
   if (!resolution.servable)
-    return { ok: false, message: resolution.view.message ?? `Extension "${installed.key}" draws nothing now.` }
+    return {
+      ok: false,
+      message:
+        resolution.view.message ?? copy.main.modules.extensionSurfaceEntries.extensionDrawsNothingNow(installed.key),
+    }
   const verified = installed.standing.verifiedFiles ?? {}
   const development = installed.development !== undefined
   let changed = false

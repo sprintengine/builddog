@@ -15,6 +15,7 @@ import {
   type McpToolRegistration,
 } from '../../shared/modules/mcp-tools'
 import { runAsInvoker, type ExtensionInvoker } from '../module-host/extension-invocation'
+import { copy } from '../../shared/copy'
 
 const APP_MUTATION_TOOLS = new Set([
   ...BROWSER_MUTATION_TOOL_NAMES,
@@ -106,6 +107,7 @@ export function createStudioGatewayTools(options: {
   const coreNames = new Set<string>()
   const requireUnique = (name: string): void => {
     if (coreNames.has(name)) {
+      // not-copy: only a programming mistake, two registrations of one tool name in the code, raises this.
       throw new Error(`Duplicate BuildDog MCP tool registration: ${name}`)
     }
     coreNames.add(name)
@@ -128,6 +130,7 @@ export function createStudioGatewayTools(options: {
         const collisionKey = `${contribution.moduleId}:${registration.name}`
         if (!warnedCollisions.has(collisionKey)) {
           warnedCollisions.add(collisionKey)
+          // not-copy: the warning goes only to the diagnostics log, which no window shows.
           options.warn?.(
             `MCP tool "${registration.name}" from module "${contribution.moduleId}" collides with a core gateway tool and is not served.`,
           )
@@ -178,7 +181,7 @@ function gateOnModuleEnablement(
         ? runAsInvoker(callerInvoker(context), () => registration.handler(args, withVerifiedIdentity(context)))
         : toolError(
             `${moduleId}_module_disabled`,
-            `The ${moduleDisplayName} extension is disabled. Enable it in Settings → Extensions to use ${moduleId} tools.`,
+            copy.main.automation.studioGatewayTools.theExtensionIsDisabledEnable(moduleDisplayName, moduleId),
           ),
   }
 }

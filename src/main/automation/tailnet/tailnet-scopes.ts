@@ -1,6 +1,7 @@
 import type { StudioAccess } from '../../../../packages/studio-protocol/src/permissions'
 import type { TailnetScope } from '../../../shared/tailnet'
 import { EXTENSION_READ_TOOLS } from '../../../shared/extension-read-tools'
+import { copy } from '../../../shared/copy'
 
 // What everything a paired device can ask of this machine requires, in the
 // permissions every remote method declares
@@ -179,59 +180,59 @@ function needsCallingAgent(toolName: string): boolean {
  */
 export function localOnlyGatewayToolReason(toolName: string, ownersDevice = false): string | null {
   if (toolName.startsWith('tailnet.')) {
-    return `"${toolName}" configures who may drive this machine and is served only on its owner-only local socket, never over the tailnet. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.configuresWhoMayDriveThis(toolName)
   }
   if (ownersDevice && !needsCallingAgent(toolName)) return null
   if (TERMINAL_LAUNCH_TOOLS.has(toolName)) {
-    return `"${toolName}" starts an agent in a terminal on this machine, and terminals are not served over the tailnet. Start a chat agent with conversation.create instead, or run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.startsAnAgentInA(toolName)
   }
   if (toolName.startsWith('pull_request.')) {
-    return `"${toolName}" acts on a pull request as the calling agent's conversation's, and a paired device is not an agent. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.actsOnAPullRequest(toolName)
   }
   if (toolName.startsWith('local_server.')) {
-    return `"${toolName}" records a local server as the calling agent's conversation's, and a paired device is not an agent. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.recordsALocalServerAs(toolName)
   }
   if (toolName === 'artifacts.setup') {
-    return `"${toolName}" changes where this machine publishes, and asks the person at it to confirm; it is served only on its local socket. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.changesWhereThisMachinePublishes(toolName)
   }
   if (toolName === 'artifacts.publish' || toolName === 'artifacts.update' || toolName === 'artifacts.delete') {
-    return `"${toolName}" publishes files from this machine's disk with its credentials, and is served only on its local socket. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.publishesFilesFromThisMachines(toolName)
   }
   if (toolName.startsWith('extension.') && !EXTENSION_READ_TOOLS.has(toolName)) {
-    return `"${toolName}" makes and explains an extension project on this machine's disk, for an agent working there. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.makesAndExplainsAnExtension(toolName)
   }
   if (toolName.startsWith('plugin.')) {
-    return `"${toolName}" offers the person at this machine a plugin to install, in the calling agent's chat, and a paired device is not an agent. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.offersThePersonAtThis(toolName)
   }
   if (toolName.startsWith('file.')) {
-    return `"${toolName}" shows files in the calling agent's own chat, and a paired device is not an agent. A paired device opens and saves the files a chat showed through this machine's BuildDog (\`fileViews.*\`) instead.`
+    return copy.main.automation.tailnet.tailnetScopes.showsFilesInTheCalling(toolName)
   }
   if (toolName === 'conversation.compact') {
-    return `"${toolName}" compacts the calling agent's own chat once its turn ends, and a paired device is not an agent. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.compactsTheCallingAgentsOwn(toolName)
   }
   if (toolName.startsWith('worktree.')) {
-    return `"${toolName}" hands the calling agent a worktree on this machine and holds it for that agent, and a paired device is not an agent. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.handsTheCallingAgentA(toolName)
   }
   if (CHAT_TO_CHAT_TOOLS.has(toolName)) {
-    return `"${toolName}" lets an agent on this machine drive another chat here. A paired device follows and drives this machine's chats through this machine's BuildDog (\`conversation.*\`) instead.`
+    return copy.main.automation.tailnet.tailnetScopes.letsAnAgentOnThis(toolName)
   }
   if (toolName.startsWith('browser.')) {
-    return `"${toolName}" drives the in-app browser pane on this machine, which holds the person's own pages and sign-ins, and is served only on its local socket. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.drivesTheInAppBrowser(toolName)
   }
   if (toolName.startsWith('visual.')) {
-    return `"${toolName}" draws an agent's visual in a hidden window on this machine, for a reply it is writing here. Run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.drawsAnAgentsVisualIn(toolName)
   }
   if (CHAT_LIFECYCLE_TOOLS.has(toolName)) {
-    return `"${toolName}" is an agent's way to a chat's record here. A paired device settles, marks, snoozes and highlights this machine's chats through this machine's BuildDog (\`conversation.settle\`, \`conversation.markUnread\` and the rest) instead.`
+    return copy.main.automation.tailnet.tailnetScopes.isAnAgentsWayTo(toolName)
   }
   if (toolName.startsWith('schedule.')) {
-    return `"${toolName}" is an agent's way to this machine's scheduled agents. A paired device lists and changes them through this machine's BuildDog (\`schedules.*\`) instead.`
+    return copy.main.automation.tailnet.tailnetScopes.isAnAgentsWayTo2(toolName)
   }
   if (toolName.startsWith('canvas.')) {
-    return `"${toolName}" is an agent's way to this machine's boards. A paired device lists, shows and draws on them through this machine's BuildDog (\`canvas.*\`) instead.`
+    return copy.main.automation.tailnet.tailnetScopes.isAnAgentsWayTo3(toolName)
   }
   if (toolName.startsWith('terminal.')) {
-    return `"${toolName}" reads the terminals on this machine, and terminals are not served over the tailnet. A paired device follows this machine's chats instead; run it from an agent on that machine.`
+    return copy.main.automation.tailnet.tailnetScopes.readsTheTerminalsOnThis(toolName)
   }
   return null
 }

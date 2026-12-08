@@ -30,6 +30,7 @@ import {
   type CloudflarePagesFile,
 } from './cloudflare-pages-client'
 import { ensurePages, waitForPagesBuild, type GhApi } from './github-pages'
+import { copy } from '../../shared/copy'
 
 // Where artifacts are hosted, behind one shape the service, the tools and the
 // set-up use whatever the person chose on Settings ▸ Artifacts. A host keeps
@@ -93,10 +94,10 @@ export type ArtifactsHostDeps = GitStoreDeps & {
 export type ResolvedArtifactsHost =
   { ok: true; host: ArtifactsHost } | { ok: false; code: 'not_configured'; message: string }
 
-export const NOT_CONFIGURED_MESSAGE =
-  `Artifacts have nowhere to be published yet. The person chooses GitHub Pages or Cloudflare Pages on ${ARTIFACTS_SETTINGS_PAGE}, ` +
-  `or you can offer to set it up with ${ARTIFACTS_SETUP_TOOL} (a GitHub repository, or a Cloudflare API token, ` +
-  'from the person); BuildDog asks the person to confirm before anything is changed.'
+export const NOT_CONFIGURED_MESSAGE = copy.main.artifacts.artifactsHosts.nowhereToPublishYet(
+  ARTIFACTS_SETTINGS_PAGE,
+  ARTIFACTS_SETUP_TOOL,
+)
 
 /** The host Settings ▸ Artifacts names, or why there is none. */
 export function resolveArtifactsHost(settings: ArtifactsSettings, deps: ArtifactsHostDeps): ResolvedArtifactsHost {
@@ -131,7 +132,7 @@ export function createGitHubPagesHost(input: {
     if (!deps.ghApi) return null
     const pages = await ensurePages(deps.ghApi, repository)
     if (!pages.ok) {
-      steps.push({ label: 'Pages', status: 'fail', detail: pages.message })
+      steps.push({ label: copy.main.artifacts.artifactsHosts.pages, status: 'fail', detail: pages.message })
       return pages.message
     }
     if (pages.site.url !== siteUrl || !input.siteUrl) {
@@ -141,17 +142,17 @@ export function createGitHubPagesHost(input: {
     steps.push(
       pages.turnedOn
         ? {
-            label: 'Pages',
+            label: copy.main.artifacts.artifactsHosts.pages,
             status: 'pass',
-            detail: `Turned on GitHub Pages for ${repositoryLabel(repository)}, from main.`,
+            detail: copy.main.artifacts.artifactsHosts.turnedOnGitHubPagesFor(repositoryLabel(repository)),
           }
         : {
-            label: 'Pages',
+            label: copy.main.artifacts.artifactsHosts.pages,
             status: pages.site.branch && pages.site.branch !== 'main' ? 'warn' : 'pass',
             detail:
               pages.site.branch && pages.site.branch !== 'main'
-                ? `GitHub Pages is on but builds ${pages.site.branch}; set it to deploy from main, / (root), in the repository’s Settings ▸ Pages.`
-                : 'Found GitHub Pages on, serving main.',
+                ? copy.main.artifacts.artifactsHosts.gitHubPagesIsOnBut(pages.site.branch)
+                : copy.main.artifacts.artifactsHosts.foundGitHubPagesOnServing,
           },
     )
     // The first build: a new site answers 404 until it is done.
@@ -161,24 +162,28 @@ export function createGitHubPagesHost(input: {
         ...(deps.pagesBuildIntervalMs !== undefined ? { intervalMs: deps.pagesBuildIntervalMs } : {}),
       })
       if (built === 'errored') {
-        const message = `GitHub Pages could not build the site; its error is under the repository’s Actions (the “pages build and deployment” run).`
-        steps.push({ label: 'Build', status: 'fail', detail: message })
+        const message = copy.main.artifacts.artifactsHosts.githubPagesCouldNotBuild
+        steps.push({ label: copy.main.artifacts.artifactsHosts.build, status: 'fail', detail: message })
         return message
       }
       if (built === 'timeout') {
-        const message = `GitHub Pages is still building the site for the first time; it will be at ${siteUrl} in a few minutes.`
-        steps.push({ label: 'Build', status: 'warn', detail: message })
+        const message = copy.main.artifacts.artifactsHosts.githubPagesStillBuilding(siteUrl)
+        steps.push({ label: copy.main.artifacts.artifactsHosts.build, status: 'warn', detail: message })
         return message
       }
-      steps.push({ label: 'Build', status: 'pass', detail: 'GitHub Pages built the site.' })
+      steps.push({
+        label: copy.main.artifacts.artifactsHosts.build,
+        status: 'pass',
+        detail: copy.main.artifacts.artifactsHosts.gitHubPagesBuiltTheSite,
+      })
     }
-    steps.push({ label: 'Site', status: 'pass', detail: siteUrl })
+    steps.push({ label: copy.main.artifacts.artifactsHosts.site, status: 'pass', detail: siteUrl })
     return null
   }
 
   return {
     kind: 'github-pages',
-    label: `GitHub Pages (${repositoryLabel(repository)})`,
+    label: copy.main.artifacts.artifactsHosts.gitHubPages(repositoryLabel(repository)),
     siteUrl: () => siteUrl,
     read: (work) => store.read(work),
     async change(work) {
@@ -191,7 +196,7 @@ export function createGitHubPagesHost(input: {
         ...(afterFailure
           ? {
               notLive: steps.some((step) => step.status === 'fail')
-                ? `Saved to ${store.label}, but not live: ${afterFailure}`
+                ? copy.main.artifacts.artifactsHosts.savedToButNotLive(store.label, afterFailure)
                 : afterFailure,
             }
           : {}),
@@ -279,30 +284,26 @@ export function createCloudflarePagesHost(input: {
     switch (synced.state) {
       case 'rebuilt':
         steps.push({
-          label: 'Copy',
+          label: copy.main.artifacts.artifactsHosts.copy,
           status: 'pass',
-          detail: `Rebuilt this machine’s copy of the site from ${siteUrl} (${synced.artifacts} artifact${synced.artifacts === 1 ? '' : 's'}).`,
+          detail: copy.main.artifacts.artifactsHosts.rebuiltThisMachinesCopy(siteUrl, synced.artifacts),
         })
         return null
       case 'merged':
         if (synced.taken.length) {
           steps.push({
-            label: 'Copy',
+            label: copy.main.artifacts.artifactsHosts.copy,
             status: 'pass',
-            detail: `Took ${synced.taken.length} artifact${synced.taken.length === 1 ? '' : 's'} published elsewhere from ${siteUrl}.`,
+            detail: copy.main.artifacts.artifactsHosts.tookArtifactsPublishedElsewhere(synced.taken.length, siteUrl),
           })
         }
         return null
       case 'empty':
         return null
       case 'behind-access':
-        return (
-          `${siteUrl} is behind Cloudflare Access, so BuildDog cannot read it back to bring this machine’s copy of the site up to date, ` +
-          'and something was published to it from elsewhere since this machine last did. Publish from the machine that did, ' +
-          `or set a source repository under Advanced on ${ARTIFACTS_SETTINGS_PAGE} so every machine shares one copy.`
-        )
+        return copy.main.artifacts.artifactsHosts.behindCloudflareAccess(siteUrl, ARTIFACTS_SETTINGS_PAGE)
       case 'unreachable':
-        return `Could not read ${siteUrl} to bring this machine’s copy of the site up to date: ${synced.message}`
+        return copy.main.artifacts.artifactsHosts.couldNotReadSiteToBringCopyUp(siteUrl, synced.message)
     }
   }
 
@@ -316,12 +317,13 @@ export function createCloudflarePagesHost(input: {
     const digest = siteDigest(files)
     if (!input.dryRun && digest === (await lastDeployed())?.digest) return null
     const deployed = await client.deploy(files, {
+      // not-copy: code finds this app's own deployments by the start of this message, so it must not change with the language.
       commitMessage: commit ? `${STUDIO_DEPLOYMENT_PREFIX} at ${commit.slice(0, 12)}` : STUDIO_DEPLOYMENT_PREFIX,
       commitHash: commit,
       dryRun: input.dryRun,
     })
     if (!deployed.ok) {
-      steps.push({ label: 'Upload', status: 'fail', detail: deployed.message })
+      steps.push({ label: copy.main.artifacts.artifactsHosts.upload, status: 'fail', detail: deployed.message })
       return deployed.message
     }
     if (!deployed.dryRun) {
@@ -330,18 +332,18 @@ export function createCloudflarePagesHost(input: {
       await writeFile(statePath, `${JSON.stringify({ ...state, commit, at: new Date().toISOString() })}\n`)
     }
     steps.push({
-      label: 'Upload',
+      label: copy.main.artifacts.artifactsHosts.upload,
       status: 'pass',
       detail: deployed.dryRun
-        ? `A dry run of the upload went through: ${deployed.files} files, ${deployed.uploaded} of them new. Nothing was deployed.`
-        : `Uploaded the site: ${deployed.uploaded} new file${deployed.uploaded === 1 ? '' : 's'} of ${deployed.files}.`,
+        ? copy.main.artifacts.artifactsHosts.aDryRunOfThe(deployed.files, deployed.uploaded)
+        : copy.main.artifacts.artifactsHosts.uploadedTheSite(deployed.uploaded, deployed.files),
     })
     return null
   }
 
   return {
     kind: 'cloudflare-pages',
-    label: `Cloudflare Pages (${projectName})`,
+    label: copy.main.artifacts.artifactsHosts.cloudflarePages(projectName),
     siteUrl: () => siteUrl,
     read: (work) => store.read(work),
     async change(work) {
@@ -353,7 +355,10 @@ export function createCloudflarePagesHost(input: {
         ? {
             ...rest,
             steps,
-            notLive: `${repository ? `Saved to ${store.label}` : 'Saved on this machine'}, but not live on Cloudflare Pages yet: ${afterFailure} The next publish or update uploads it again.`,
+            notLive: copy.main.artifacts.artifactsHosts.savedButNotLiveOnCloudflare(
+              repository ? store.label : null,
+              afterFailure,
+            ),
           }
         : { ...rest, steps }
     },

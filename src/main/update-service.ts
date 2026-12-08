@@ -104,6 +104,7 @@ type DownloadProgressLike = {
 // The public releases repo, named once in package.json `build.publish` and
 // checked against it at build time. See src/shared/releases-repo.ts.
 import { RELEASES_URL } from '../shared/releases-repo'
+import { copy } from '../shared/copy'
 
 type UpdaterModule = { autoUpdater: AppUpdater; CancellationToken: typeof CancellationToken }
 
@@ -168,28 +169,28 @@ function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve))
 }
 
-const STALE_DOWNLOAD_MESSAGE = 'The download was stopped because the update channel changed.'
+const STALE_DOWNLOAD_MESSAGE = copy.main.updateService.theDownloadWasStoppedBecause
 
 function getStatusMessage(status: AppUpdateStatus): string {
   switch (status) {
     case 'checking':
-      return 'Checking for updates.'
+      return copy.main.updateService.checkingForUpdates
     case 'available':
-      return 'Update available.'
+      return copy.main.updateService.updateAvailable
     case 'downloading':
-      return 'Downloading update.'
+      return copy.main.updateService.downloadingUpdate
     case 'downloaded':
-      return 'Update ready to install.'
+      return copy.main.updateService.updateReadyToInstall
     case 'waiting':
-      return 'Waiting for agents to finish before the update installs.'
+      return copy.main.updateService.waitingForAgentsToFinish
     case 'installing':
-      return 'Installing update.'
+      return copy.main.updateService.installingUpdate
     case 'not_available':
-      return 'BuildDog is up to date.'
+      return copy.main.updateService.buildDogIsUpToDate
     case 'error':
-      return 'Update check failed.'
+      return copy.main.updateService.updateCheckFailed
     default:
-      return 'No update check is running.'
+      return copy.main.updateService.noUpdateCheckIsRunning
   }
 }
 
@@ -269,9 +270,11 @@ function summarizeUpdateCause(cause: unknown, depth: number): string {
   if (typeof cause === 'string') return redactUpdateMessage(cause)
   if (typeof cause !== 'object' || cause === null) return typeof cause
   const error = cause as { name?: unknown; message?: unknown; code?: unknown; cause?: unknown }
+  // not-copy: This summary of an updater error goes only into the diagnostics log entry, which no window shows.
   const name = typeof error.name === 'string' && error.name ? error.name : 'Error'
   const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{0,127}$/.test(error.code) ? ` [${error.code}]` : ''
   const message = typeof error.message === 'string' ? `: ${redactUpdateMessage(error.message)}` : ''
+  // not-copy: This summary of an updater error goes only into the diagnostics log entry, which no window shows.
   const nested = error.cause === undefined ? '' : `; caused by ${summarizeUpdateCause(error.cause, depth + 1)}`
   return `${name}${code}${message}${nested}`
 }
@@ -281,6 +284,7 @@ export function describeUpdateError(error: unknown): string {
   try {
     return summarizeUpdateCause(error, 0).slice(0, 1024)
   } catch {
+    // not-copy: This summary of an updater error goes only into the diagnostics log entry, which no window shows.
     return 'Error'
   }
 }
@@ -373,6 +377,7 @@ export class SprintEngineUpdateService {
     if (!note) return null
     const outcome = installOutcomeFromNote(note, appVersion, Date.now())
     if (outcome) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       this.logStep(
         outcome.kind === 'updated' ? 'info' : 'warning',
         outcome.kind === 'updated' ? `Updated to ${outcome.version}` : `Update to ${outcome.version} did not install`,
@@ -428,6 +433,7 @@ export class SprintEngineUpdateService {
       .resolveWindowsTarget()
       .then((target) => {
         this.resolvedWindowsTarget = target
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('info', 'Installation found', `BuildDog runs from ${target.installDir}.`, target)
         if (target.requiresAdmin !== this.state.installRequiresAdmin) {
           this.updateState({ installRequiresAdmin: target.requiresAdmin })
@@ -435,6 +441,7 @@ export class SprintEngineUpdateService {
         return target
       })
       .catch((error: unknown) => {
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('warning', 'Installation not found', error instanceof Error ? error.message : String(error))
         return null
       })
@@ -482,7 +489,7 @@ export class SprintEngineUpdateService {
     // The install under way is this channel's update, and the app is already
     // on its way out; switching now would change nothing but the saved choice.
     if (this.installing) {
-      return { ok: false, state: this.getState(), message: 'An update is being installed.' }
+      return { ok: false, state: this.getState(), message: copy.main.updateService.anUpdateIsBeingInstalled }
     }
     this.channelStore?.set(track)
     this.track = track
@@ -520,7 +527,7 @@ export class SprintEngineUpdateService {
     if (!isAppPackaged()) {
       this.updateState({
         status: 'error',
-        errorMessage: 'Update checks are only available in packaged builds.',
+        errorMessage: copy.main.updateService.updateChecksAreOnlyAvailable,
         failedStep: 'check',
         lastCheckedAt: new Date().toISOString(),
       })
@@ -542,12 +549,14 @@ export class SprintEngineUpdateService {
       progress: null,
       lastCheckedAt: new Date().toISOString(),
     })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     if (isManual) this.logStep('info', 'Checking for updates', `Channel ${this.track}, version ${getAppVersion()}.`)
 
     try {
       const { autoUpdater } = await this.loadUpdater()
       const result = await autoUpdater.checkForUpdates()
       if (this.state.status === 'available') {
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('info', 'Update available', `BuildDog ${this.state.updateVersion ?? 'update'} is available.`, {
           autoDownload: this.state.autoDownload,
         })
@@ -568,17 +577,18 @@ export class SprintEngineUpdateService {
         state: this.getState(),
         message:
           info.version && info.version !== getAppVersion()
-            ? `BuildDog ${info.version} is available.`
+            ? copy.main.updateService.buildDogIsAvailable(info.version)
             : getStatusMessage(this.state.status),
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unable to check for updates.'
+      const message = error instanceof Error ? error.message : copy.main.updateService.unableToCheckForUpdates
       this.updateState({
         status: 'error',
         errorMessage: message,
         failedStep: 'check',
         lastCheckedAt: new Date().toISOString(),
       })
+      // not-copy: This title goes only to the diagnostics log on disk, which no window shows.
       await this.logUpdateError('Update check failed', message, isManual, error)
       return { ok: false, state: this.getState(), message }
     }
@@ -586,7 +596,7 @@ export class SprintEngineUpdateService {
 
   async downloadUpdate(): Promise<AppUpdateCheckResult> {
     if (!isAppPackaged()) {
-      const message = 'Update downloads are only available in packaged builds.'
+      const message = copy.main.updateService.updateDownloadsAreOnlyAvailable
       this.updateState({ status: 'error', errorMessage: message, failedStep: 'download' })
       return { ok: false, state: this.getState(), message }
     }
@@ -612,8 +622,9 @@ export class SprintEngineUpdateService {
       if (download.stale) {
         return { ok: false, state: this.getState(), message: STALE_DOWNLOAD_MESSAGE }
       }
-      const message = error instanceof Error ? error.message : 'Unable to download update.'
+      const message = error instanceof Error ? error.message : copy.main.updateService.unableToDownloadUpdate
       this.updateState({ status: 'error', errorMessage: message, failedStep: 'download' })
+      // not-copy: This title goes only to the diagnostics log on disk, which no window shows.
       await this.logUpdateError('Update download failed', message, true, error)
       return { ok: false, state: this.getState(), message }
     } finally {
@@ -630,6 +641,7 @@ export class SprintEngineUpdateService {
     const download = { token: new updater.CancellationToken(), stale: false, settled, settle }
     this.download = download
     this.loggedProgressMarks = new Set()
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     this.logStep('info', 'Downloading update', `Downloading BuildDog ${this.state.updateVersion ?? ''}.`.trim())
     return download
   }
@@ -668,7 +680,7 @@ export class SprintEngineUpdateService {
       return Promise.resolve({
         ok: false,
         state: this.getState(),
-        message: 'No downloaded update is ready to install.',
+        message: copy.main.updateService.noDownloadedUpdateIsReady,
       })
     }
     // With nothing to count agents by, nothing is waited for.
@@ -702,6 +714,7 @@ export class SprintEngineUpdateService {
       stopped = true
       wakeEarly()
     }
+    // not-copy: A step of the update's diagnostics log, which no window shows.
     this.logStep('info', 'Waiting for agents', `${agents} working; the update waits up to ten minutes for them.`)
     try {
       while (agents > 0 && !stopped && Date.now() < until) {
@@ -718,7 +731,9 @@ export class SprintEngineUpdateService {
     } finally {
       this.stopWaiting = null
     }
+    // not-copy: A step of the update's diagnostics log, which no window shows.
     const why = stopped ? 'Update now was pressed.' : agents === 0 ? 'The agents finished.' : 'The wait ran out.'
+    // not-copy: A step of the update's diagnostics log, which no window shows.
     this.logStep('info', 'Done waiting for agents', why)
     this.updateState({ agentWait: null })
   }
@@ -760,6 +775,7 @@ export class SprintEngineUpdateService {
     const fromVersion = getAppVersion()
     const toVersion = this.state.updateVersion
     this.updateState({ status: 'installing', errorMessage: null })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     this.logStep('info', 'Restart to update', `Installing ${toVersion ?? 'the update'} over ${fromVersion}.`, {
       platform: this.platform.platform,
     })
@@ -778,8 +794,8 @@ export class SprintEngineUpdateService {
       if (!installerPath || !target) {
         return this.installNotStarted(
           installerPath
-            ? 'Could not tell where BuildDog is installed, so the update was not installed.'
-            : 'The downloaded update could not be found. Check for updates to download it again.',
+            ? copy.main.updateService.couldNotTellWhereBuildDog
+            : copy.main.updateService.theDownloadedUpdateCouldNot,
         )
       }
       try {
@@ -794,6 +810,7 @@ export class SprintEngineUpdateService {
       }
 
       if (target.requiresAdmin) {
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep(
           'info',
           'Asking for administrator permission',
@@ -806,13 +823,12 @@ export class SprintEngineUpdateService {
           parentWindowHandle: this.platform.parentWindowHandle(),
         })
         if (elevated.outcome === 'declined') {
-          return this.installNotStarted(
-            `Windows did not get administrator permission, so the update was not installed. BuildDog is still on ${fromVersion}.`,
-          )
+          return this.installNotStarted(copy.main.updateService.windowsDidNotGetAdministrator(fromVersion))
         }
         if (elevated.outcome === 'failed') return this.installNotStarted(elevated.message)
         // The installer is running, and waits for this process to exit.
         installerStarted = true
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('info', 'Installer started as administrator', 'It waits for BuildDog to close.')
       }
     }
@@ -825,6 +841,7 @@ export class SprintEngineUpdateService {
     try {
       await this.prepareForInstall?.((leg) => {
         this.progressWindow?.update(updateInstallProgress({ stage: 'saving', done: leg.done, total: leg.total }))
+        // not-copy: This line goes only into the update log, which no window shows.
         this.logStep(
           leg.failed ? 'warning' : 'info',
           `Shutdown: ${leg.name}`,
@@ -832,6 +849,7 @@ export class SprintEngineUpdateService {
         )
       })
     } catch (error) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       void this.writeDiagnosticLog({
         level: 'warning',
         source: 'update',
@@ -839,6 +857,7 @@ export class SprintEngineUpdateService {
         message: error instanceof Error ? error.message : String(error),
       }).catch(() => undefined)
     }
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     this.logStep('info', 'Shutdown finished', `The app's shutdown took ${Date.now() - shutdownStarted} ms.`)
 
     // A channel switch cannot land during an install (setChannel refuses), but
@@ -847,7 +866,7 @@ export class SprintEngineUpdateService {
     if (!this.state.downloaded) {
       this.installing = null
       this.platform.relaunchApp()
-      return { ok: false, state: this.getState(), message: 'No downloaded update is ready to install.' }
+      return { ok: false, state: this.getState(), message: copy.main.updateService.noDownloadedUpdateIsReady }
     }
 
     this.progressWindow?.update(updateInstallProgress({ stage: 'starting-installer' }))
@@ -865,11 +884,12 @@ export class SprintEngineUpdateService {
       this.progressWindow?.update(
         updateInstallProgress({ stage: 'handing-over', platform: this.platform.platform, version: toVersion }),
       )
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       this.logStep('info', 'Handing over to the updater', 'Quitting so the update can install.')
       // Silent, then relaunch. macOS ignores both: Squirrel swaps the bundle
       // and relaunches on its own. The AppImage updater swaps the file.
       autoUpdater.quitAndInstall(true, true)
-      return { ok: true, state: this.getState(), message: 'Restarting to install update.' }
+      return { ok: true, state: this.getState(), message: copy.main.updateService.restartingToInstallUpdate }
     }
 
     // Windows: the app starts the installer, so electron-updater's own
@@ -877,12 +897,17 @@ export class SprintEngineUpdateService {
     autoUpdater.autoInstallOnAppQuit = false
     this.installAttempted = true
     if (!installerStarted && installerPath && installerArgs) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       this.logStep('info', 'Starting the installer', `${installerPath} ${nsisCommandLineTail(installerArgs)}`)
       try {
         const pid = await this.platform.spawnInstaller(installerPath, installerArgs)
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('info', 'Installer started', `The installer is running (pid ${pid}).`)
       } catch (error) {
-        const message = `The installer could not be started: ${error instanceof Error ? error.message : String(error)}`
+        const message = copy.main.updateService.theInstallerCouldNotBeStarted(
+          error instanceof Error ? error.message : String(error),
+        )
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep('error', 'Installer did not start', message)
         // The services are down; come back on the current version, and let
         // the next start say why.
@@ -893,9 +918,10 @@ export class SprintEngineUpdateService {
       }
     }
     this.progressWindow?.update(updateInstallProgress({ stage: 'handing-over', platform: 'win32', version: toVersion }))
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     this.logStep('info', 'Handing over to the installer', 'Quitting; the installer restarts BuildDog.')
     this.platform.quitApp()
-    return { ok: true, state: this.getState(), message: 'Restarting to install update.' }
+    return { ok: true, state: this.getState(), message: copy.main.updateService.restartingToInstallUpdate }
   }
 
   /**
@@ -905,6 +931,7 @@ export class SprintEngineUpdateService {
   private installNotStarted(message: string): AppUpdateCheckResult {
     this.installing = null
     this.updateState({ status: 'downloaded', errorMessage: message })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     this.logStep('warning', 'Update not installed', message)
     return { ok: false, state: this.getState(), message }
   }
@@ -913,6 +940,7 @@ export class SprintEngineUpdateService {
     try {
       this.installNotes?.write(note)
     } catch (error) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       this.logStep('warning', 'Update note not written', error instanceof Error ? error.message : String(error))
     }
   }
@@ -957,6 +985,7 @@ export class SprintEngineUpdateService {
       const installerPath = downloadedInstallerPath(autoUpdater)
       const target = this.resolvedWindowsTarget
       if (!installerPath || !target || target.requiresAdmin) {
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         this.logStep(
           'info',
           'Update not installed at quit',
@@ -1032,6 +1061,7 @@ export class SprintEngineUpdateService {
       for (const mark of LOGGED_PROGRESS_MARKS) {
         if (percent >= mark && !this.loggedProgressMarks.has(mark)) {
           this.loggedProgressMarks.add(mark)
+          // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
           this.logStep('info', 'Download progress', `${mark}% of ${progress.total ?? 0} bytes.`)
         }
       }
@@ -1047,6 +1077,7 @@ export class SprintEngineUpdateService {
       // feed and, on Windows, its signature was checked against the publisher.
       autoUpdater.autoInstallOnAppQuit = this.electronUpdaterInstallsAtQuit()
       this.registerInstallAtQuit(autoUpdater)
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       this.logStep('info', 'Update downloaded', `BuildDog ${info.version ?? ''} downloaded and verified.`.trim())
       this.updateState({
         status: 'downloaded',
@@ -1061,7 +1092,7 @@ export class SprintEngineUpdateService {
     })
 
     autoUpdater.on('error', (error: Error) => {
-      const message = error.message || 'Updater failed.'
+      const message = error.message || copy.main.updateService.updaterFailed
       // An install under way owns the state until it hands over or says why not.
       // What failed is what was under way: a download in flight, else a check.
       if (this.state.status !== 'installing') {
@@ -1071,6 +1102,7 @@ export class SprintEngineUpdateService {
           failedStep: this.state.status === 'downloading' ? 'download' : 'check',
         })
       }
+      // not-copy: This title goes only to the diagnostics log on disk, which no window shows.
       void this.logUpdateError('Updater error', message, false, error)
     })
   }

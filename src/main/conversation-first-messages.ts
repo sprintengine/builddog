@@ -121,6 +121,7 @@ export function createPendingFirstMessages(options: {
       // Said below.
     }
     // Left in place rather than deleted: it is the owner's to look at.
+    // not-copy: This warning only reaches the diagnostics log.
     options.warn?.(`The first message kept for the launch ${commandId} does not read, so it is not sent.`)
     return null
   }
@@ -241,18 +242,21 @@ export async function recoverFirstMessages(deps: {
         .catch((error: unknown): FirstMessageSendResult => ({ ok: false, message: describe(error) }))
         .then(async (sent) => {
           if (!(await firstMessageSettled(sent, () => deps.answered(chat, commandId)))) {
+            // not-copy: this warning only reaches the diagnostics log.
             deps.warn(
               `The first message of chat "${chat.agentId}", cut off by BuildDog stopping, could not be sent yet; it is sent again at the next start: ${sent.ok ? '' : sent.message}`,
             )
             return
           }
           if (!sent.ok)
+            // not-copy: this warning only reaches the diagnostics log.
             deps.warn(
               `The first message of chat "${chat.agentId}", cut off by BuildDog stopping, was refused: ${sent.message}`,
             )
           await deps.store.done(commandId)
         })
         .catch((error: unknown) =>
+          // not-copy: this warning only reaches the diagnostics log.
           deps.warn(`A first message cut off by BuildDog stopping could not be finished: ${describe(error)}`),
         ),
     )

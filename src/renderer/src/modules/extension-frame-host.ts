@@ -221,12 +221,12 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     if (method === 'shell.openExternal') {
       const url = typeof given.url === 'string' ? given.url : ''
       if (url.length > 2048 || !/^(https?:\/\/|mailto:)/iu.test(url))
-        throw new Error('"shell.openExternal" opens an https:, http: or mailto: URL of at most 2048 characters.')
+        throw new Error(copy.modules.extensionFrameHost.shellOpenExternalOpensAnHttps)
       return { opened: await options.client.openExternal(url) }
     }
     if (method === 'events.subscribe') {
       const event = given.event
-      if (typeof event !== 'string') throw new Error('"events.subscribe" takes an event.')
+      if (typeof event !== 'string') throw new Error(copy.modules.extensionFrameHost.eventsSubscribeTakesAnEvent)
       // Once per event: more listeners in the frame share it.
       if (!followed.has(event))
         followed.set(
@@ -240,7 +240,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     if (method === 'tabs.focus') {
       const { workspaceId, kind, id } = given
       if (typeof workspaceId !== 'string' || (kind !== 'chat' && kind !== 'file') || typeof id !== 'string')
-        throw new Error('"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.')
+        throw new Error(copy.modules.extensionFrameHost.tabsFocusTakesAWorkspaceId)
       // Bringing a chat forward closes an open door or Settings, so only a
       // surface the person is looking at may do it. A panel in a hidden tab,
       // a door that is not open, or a minimized window answers false
@@ -248,7 +248,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       if (options.shown?.() !== true) return { focused: false }
       return { focused: options.client.focusTab({ workspaceId, kind, id }) }
     }
-    throw new Error(`"${method}" is not carried out in a window.`)
+    throw new Error(copy.modules.extensionFrameHost.isNotCarriedOutIn(method))
   }
 
   async function request(id: number, method: string, params: unknown): Promise<void> {
@@ -407,7 +407,9 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
           options.onLeaving?.()
         } else if (message.event === EXTENSION_FRAME_EVENTS.failed) {
           const words = (message.payload as { message?: unknown } | null)?.message
-          options.onFailed(typeof words === 'string' ? words.slice(0, 500) : 'The extension could not draw this.')
+          options.onFailed(
+            typeof words === 'string' ? words.slice(0, 500) : copy.modules.extensionFrameHost.theExtensionCouldNotDraw,
+          )
         }
       }
     },

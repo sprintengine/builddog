@@ -3,6 +3,7 @@ import type { IpcMain } from 'electron'
 import { isRecord } from '../../shared/records'
 import type { TourPlayback } from '../../shared/tours/tour-types'
 import type { TourService } from '../tours/tour-service'
+import { copy } from '../../shared/copy'
 
 // The Diff viewer's side of diff tours. Every payload is read as input, not as
 // the shape the preload promises: these handlers type into an agent's terminal
@@ -31,7 +32,7 @@ export function registerToursIpc(ipcMain: IpcMain, service: TourService): void {
   ipcMain.handle('tours:read', async (_event, workspaceId: unknown, tourId: unknown) => {
     const ws = str(workspaceId)
     const tour = str(tourId)
-    if (!ws || !tour) return { ok: false, message: 'No such tour.' }
+    if (!ws || !tour) return { ok: false, message: copy.main.ipc.toursIpc.noSuchTour }
     return service.read(ws, tour)
   })
   ipcMain.handle('tours:playback', async (_event, workspaceId: unknown, tourId: unknown, playback: unknown) => {
@@ -47,7 +48,7 @@ export function registerToursIpc(ipcMain: IpcMain, service: TourService): void {
       const tour = str(tourId)
       const step = str(stepId)
       const text = str(question, 8_000)
-      if (!ws || !tour || !step || !text) return { ok: false, message: 'Nothing to ask.' }
+      if (!ws || !tour || !step || !text) return { ok: false, message: copy.main.ipc.toursIpc.nothingToAsk }
       return service.ask(ws, tour, step, text)
     },
   )
@@ -64,7 +65,7 @@ export function registerToursIpc(ipcMain: IpcMain, service: TourService): void {
       const tour = str(tourId)
       const step = str(stepId)
       const text = str(question, 8_000)
-      if (!ws || !tour || !step || !text) return { ok: false, message: 'Nothing to ask.' }
+      if (!ws || !tour || !step || !text) return { ok: false, message: copy.main.ipc.toursIpc.nothingToAsk }
       return service.askNewAgent(ws, tour, step, text)
     },
   )

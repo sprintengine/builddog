@@ -7,6 +7,8 @@
 // as fixed sentences, never as the underlying error's text — a fetch error can
 // quote a header value, and a header value here may be the credential.
 
+import { copy } from '../../shared/copy'
+
 export type BrokerFetch = (input: string, init: RequestInit) => Promise<Response>
 
 export type BrokerHttpResponse = {
@@ -73,7 +75,7 @@ export async function brokerRequest(
       if (timedOut) return timeoutFailure(options)
       // `redirect: 'error'` rejects the fetch itself, indistinguishable by
       // type from a refused connection; neither's own text is safe to pass on.
-      return { ok: false, reason: 'failed', message: `The request to ${options.label} failed.` }
+      return { ok: false, reason: 'failed', message: copy.main.moduleHost.brokerHttp.theRequestToFailed(options.label) }
     }
     // A runtime that ignores `redirect: 'error'` (a test double, a polyfill)
     // still does not get a redirect's answer through.
@@ -89,7 +91,7 @@ export async function brokerRequest(
       return {
         ok: false,
         reason: 'redirect',
-        message: `${options.label} answered with a redirect, which the host does not follow.`,
+        message: copy.main.moduleHost.brokerHttp.answeredWithARedirectWhich(options.label),
       }
     }
     const declared = Number(response.headers.get('content-length'))
@@ -103,7 +105,11 @@ export async function brokerRequest(
     return { ok: true, response: { status: response.status, headers: headersOf(response), body } }
   } catch {
     if (timedOut) return timeoutFailure(options)
-    return { ok: false, reason: 'failed', message: `Reading the answer from ${options.label} failed.` }
+    return {
+      ok: false,
+      reason: 'failed',
+      message: copy.main.moduleHost.brokerHttp.readingTheAnswerFromFailed(options.label),
+    }
   } finally {
     clearTimeout(timer)
   }
@@ -139,7 +145,7 @@ function timeoutFailure(options: { timeoutMs: number; label: string }): BrokerHt
   return {
     ok: false,
     reason: 'timeout',
-    message: `The request to ${options.label} timed out after ${options.timeoutMs}ms.`,
+    message: copy.main.moduleHost.brokerHttp.theRequestToTimedOut(options.label, options.timeoutMs),
   }
 }
 
@@ -147,7 +153,7 @@ function tooLarge(options: { maxBytes: number; label: string }): BrokerHttpOutco
   return {
     ok: false,
     reason: 'too_large',
-    message: `The answer from ${options.label} is larger than ${formatBytes(options.maxBytes)}, so it was not read.`,
+    message: copy.main.moduleHost.brokerHttp.theAnswerFromIsLarger(options.label, formatBytes(options.maxBytes)),
   }
 }
 

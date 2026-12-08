@@ -41,6 +41,7 @@ import {
   type AgentPermissionResolver,
   type AgentStarterResolver,
 } from './launch-permission-cap'
+import { copy } from '../../shared/copy'
 
 /**
  * Starting a chat is a mutation: audited, and on the tailnet it needs
@@ -173,7 +174,7 @@ function lifecycleActor(context: McpConnectionContext | undefined): WorkspaceReg
 const NO_OTHER_ENVIRONMENTS = {
   ok: false as const,
   code: 'unknown_environment',
-  message: 'This process reaches no other machine.',
+  message: copy.main.automation.conversationTools.thisProcessReachesNoOther,
 }
 
 /** The environment `conversation.create`'s `environment` names: its id, or a chat address's or link's. */
@@ -399,18 +400,16 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         const noProject = args.noProject === true
         const workspaceId = typeof args.workspaceId === 'string' ? args.workspaceId.trim() : ''
         if (noProject && workspaceId) {
-          return toolError('invalid_arguments', '"noProject" takes the place of "workspaceId": name one of them.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.noProjectTakesThePlaceOf)
         }
         if (noProject && (args.worktree === true || args.worktreeName !== undefined || args.inWorktree !== undefined)) {
-          return toolError('invalid_arguments', 'A chat with no project has no checkout to take a worktree from.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.aChatWithNoProject)
         }
-        if (!noProject && !workspaceId) return toolError('invalid_arguments', '"workspaceId" is required.')
+        if (!noProject && !workspaceId)
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.workspaceIdIsRequired)
         const environmentId = args.environment === undefined ? null : environmentIdOf(args.environment)
         if (args.environment !== undefined && !environmentId) {
-          return toolError(
-            'invalid_arguments',
-            '"environment" must be an environment id, or the address or link of a chat on that machine.',
-          )
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.environmentMustBeAnEnvironment)
         }
         for (const key of [
           'cli',
@@ -424,7 +423,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           'inWorktree',
         ] as const) {
           if (args[key] !== undefined && typeof args[key] !== 'string') {
-            return toolError('invalid_arguments', `"${key}" must be a string when provided.`)
+            return toolError('invalid_arguments', copy.main.automation.conversationTools.mustBeAStringWhen(key))
           }
         }
         if (
@@ -433,45 +432,48 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             args.skills.length > MAX_CREATE_SKILLS ||
             !args.skills.every((skill) => typeof skill === 'string' && SKILL_ID.test(skill)))
         ) {
-          return toolError('invalid_arguments', `"skills" must be a list of at most ${MAX_CREATE_SKILLS} skill ids.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.conversationTools.skillsMustBeAList(MAX_CREATE_SKILLS),
+          )
         }
         for (const key of ['newChat', 'worktree', 'notifyParent'] as const) {
           if (args[key] !== undefined && typeof args[key] !== 'boolean') {
-            return toolError('invalid_arguments', `"${key}" must be a boolean when provided.`)
+            return toolError('invalid_arguments', copy.main.automation.conversationTools.mustBeABooleanWhen(key))
           }
         }
         // A worktree is where a new chat is born; a chat joining a workspace
         // works in that workspace's folder, which already is what it is.
         if (args.worktree === true && args.newChat !== true) {
-          return toolError('invalid_arguments', '"worktree" starts a new chat in a worktree: set "newChat" with it.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.worktreeStartsANewChat)
         }
         if (typeof args.worktreeName === 'string' && args.worktree !== true) {
-          return toolError('invalid_arguments', '"worktreeName" names a new worktree: set "worktree" with it.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.worktreeNameNamesANewWorktree)
         }
         if (typeof args.inWorktree === 'string' && args.newChat !== true) {
-          return toolError('invalid_arguments', '"inWorktree" starts a new chat in a worktree: set "newChat" with it.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.inWorktreeStartsANewChat)
         }
         if (typeof args.inWorktree === 'string' && args.worktree === true) {
-          return toolError('invalid_arguments', 'Ask for a new worktree or name one in "inWorktree", not both.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.askForANewWorktree)
         }
         // The same shape a window's turn may name an effort in
         // (conversation-ipc-inputs.ts); whether the CLI has the level is the
         // launch's to say.
         if (typeof args.effort === 'string' && !EFFORT_ID.test(args.effort.trim())) {
-          return toolError('invalid_arguments', '"effort" must be an effort level id, such as "high".')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.effortMustBeAnEffort)
         }
         const permissionPreset =
           args.permissionPreset === undefined ? undefined : parseCliPermissionPreset(args.permissionPreset)
         if (permissionPreset === null) {
-          return toolError('invalid_arguments', '"permissionPreset" must be "bypass", "auto", "manual" or "none".')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.permissionPresetMustBeBypassAuto)
         }
         if (args.mode !== undefined && args.mode !== 'default' && args.mode !== 'plan' && args.mode !== 'ask') {
-          return toolError('invalid_arguments', '"mode" must be "default", "plan" or "ask".')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.modeMustBeDefaultPlan)
         }
         let namedMode: ReturnType<typeof resolveNamedPermissionMode> | null = null
         if (typeof args.permissionMode === 'string') {
           if (typeof args.cli !== 'string') {
-            return toolError('invalid_arguments', '"permissionMode" is one CLI\'s own mode: name the "cli" with it.')
+            return toolError('invalid_arguments', copy.main.automation.conversationTools.permissionModeIsOneCLIsOwn)
           }
           // Only the modes a chat runs: the rest are its terminal's, and a chat
           // would quietly fall back to the preset's own mode.
@@ -535,7 +537,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
             projectlessFolder = await (deps.makeProjectlessFolder ?? createProjectlessChatFolder)(prompt)
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error)
-            return toolError('launch_failed', `The chat's folder could not be made: ${message}`)
+            return toolError('launch_failed', copy.main.automation.conversationTools.theChatsFolderCouldNot(message))
           }
         }
         const launched = await deps.launch({
@@ -566,7 +568,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
       },
       handler: async (args, context) => {
         if (args.settled !== undefined && typeof args.settled !== 'boolean') {
-          return toolError('invalid_arguments', '"settled" must be a boolean when provided.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.settledMustBeABoolean)
         }
         const at = await lifecycleOf(args, context)
         if (!at.ok) return toolError(at.code, at.message)
@@ -580,7 +582,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         if ('settlesWhenTurnEnds' in settled)
           return toolSuccess({
             ...settled,
-            note: 'This chat settles once your current turn completes. Finish your reply as usual; it stays as it is if the turn fails or is stopped, or if a message reaches the chat first.',
+            note: copy.main.automation.conversationTools.thisChatSettlesOnceYour,
           })
         return toolSuccess(settled)
       },
@@ -608,7 +610,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           args.visitedAt !== undefined &&
           !(typeof args.visitedAt === 'number' && Number.isFinite(args.visitedAt) && args.visitedAt >= 0)
         ) {
-          return toolError('invalid_arguments', '"visitedAt" must be a time in epoch milliseconds when provided.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.visitedAtMustBeATime)
         }
         const at = await lifecycleOf(args, context)
         if (!at.ok) return toolError(at.code, at.message)
@@ -665,7 +667,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
       },
       handler: async (args, context) => {
         if (args.until !== null && !(typeof args.until === 'number' && Number.isFinite(args.until))) {
-          return toolError('invalid_arguments', '"until" must be a time in epoch milliseconds, or null to wake.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.untilMustBeATime)
         }
         const at = await lifecycleOf(args, context)
         if (!at.ok) return toolError(at.code, at.message)
@@ -695,13 +697,16 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
       },
       handler: async (args, context) => {
         if (args.starred !== undefined && typeof args.starred !== 'boolean') {
-          return toolError('invalid_arguments', '"starred" must be a boolean when provided.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.starredMustBeABoolean)
         }
         if (args.color !== undefined && args.color !== null && !isConversationHighlightColor(args.color)) {
-          return toolError('invalid_arguments', `"color" must be one of ${HIGHLIGHT_COLORS.join(', ')}, or null.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.conversationTools.colorMustBeOneOf(HIGHLIGHT_COLORS.join(', ')),
+          )
         }
         if (args.starred === undefined && args.color === undefined) {
-          return toolError('invalid_arguments', 'Name "starred", "color", or both.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.nameStarredColorOrBoth)
         }
         const at = await lifecycleOf(args, context)
         if (!at.ok) return toolError(at.code, at.message)
@@ -735,7 +740,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
       },
       handler: async (args, context) => {
         if (typeof args.enabled !== 'boolean') {
-          return toolError('invalid_arguments', '"enabled" must be a boolean.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.enabledMustBeABoolean)
         }
         const at = await lifecycleOf(args, context)
         if (!at.ok) return toolError(at.code, at.message)
@@ -773,26 +778,25 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
       },
       handler: async (args, context) => {
         if (typeof args.folder !== 'string' || !args.folder.trim()) {
-          return toolError('invalid_arguments', '"folder" is required.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.folderIsRequired)
         }
         if (args.workspaceId !== undefined && (typeof args.workspaceId !== 'string' || !args.workspaceId.trim())) {
-          return toolError('invalid_arguments', '"workspaceId" must be a chat\'s id when provided.')
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.workspaceIdMustBeAChats)
         }
         const caller = launchingAgentOf(context)
         const workspaceId = typeof args.workspaceId === 'string' ? args.workspaceId.trim() : caller?.workspaceId
-        if (!workspaceId) return toolError('invalid_arguments', 'Name the chat to move: "workspaceId".')
-        if (!deps.moveChat) return toolError('unavailable', 'This machine cannot move its chats from here.')
+        if (!workspaceId)
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.nameTheChatToMove)
+        if (!deps.moveChat)
+          return toolError('unavailable', copy.main.automation.conversationTools.thisMachineCannotMoveIts)
         if (isGuestDevice(context) && !(await deps.deviceMayName?.(args.folder)))
-          return toolError(
-            'folder_refused',
-            'A paired device moves a chat only to a folder inside the projects this machine has open.',
-          )
+          return toolError('folder_refused', copy.main.automation.conversationTools.aPairedDeviceMovesA)
         const moved = await deps.moveChat(workspaceId, args.folder, lifecycleActor(context), caller)
         if (!moved.ok) return toolError(moved.code, moved.message)
         if (moved.movesWhenTurnEnds)
           return toolSuccess({
             ...moved,
-            note: 'This chat moves once your current turn completes, and your next turn starts in the new folder. Finish your reply as usual.',
+            note: copy.main.automation.conversationTools.thisChatMovesOnceYour,
           })
         return toolSuccess(moved)
       },
@@ -813,13 +817,14 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         'it acts on the calling chat only.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       handler: async (_args, context) => {
-        if (!deps.compactOwnChat) return toolError('unavailable', 'This machine cannot compact a chat from here.')
+        if (!deps.compactOwnChat)
+          return toolError('unavailable', copy.main.automation.conversationTools.thisMachineCannotCompactA)
         const compacted = await deps.compactOwnChat(launchingAgentOf(context))
         if (!compacted.ok) return toolError(compacted.code, compacted.message)
         if ('compactsWhenTurnEnds' in compacted)
           return toolSuccess({
             ...compacted,
-            note: 'Your chat is compacted once your current turn completes. Finish your reply as usual, saying what you are waiting for; it is left as it is if the turn fails or is stopped, or a message reaches the chat first.',
+            note: copy.main.automation.conversationTools.yourChatIsCompactedOnce,
           })
         return toolSuccess(compacted)
       },

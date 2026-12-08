@@ -25,6 +25,7 @@ import type { CliPermissionPreset } from './electron-api'
 import type { ExecutionHostId } from './execution-host'
 import type { AgentStarter } from './agent-state'
 import type { ConversationPromptHookAs } from './conversation-runtime'
+import { copy } from './copy'
 
 export type AgentLaunchRequest = {
   workspaceId: string
@@ -155,6 +156,4 @@ export function launchPromptReadsAsOption(prompt: string | null | undefined): bo
 }
 
 /** What a launch door answers when {@link launchPromptReadsAsOption} refuses its prompt. */
-export const LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE =
-  'The prompt begins with a dash, which an agent CLI would read as an option, so it was not sent. ' +
-  'Start it with a word instead.'
+export const LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE = copy.shared.agentLaunch.thePromptBeginsWithADash

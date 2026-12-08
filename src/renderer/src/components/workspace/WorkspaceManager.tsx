@@ -357,6 +357,7 @@ import { hostsApi } from '../../studio/hosts'
 import { worktreesApi } from '../../studio/worktrees'
 import { extensionsApi } from '../../studio/extensions'
 import { workspaceSyncApi } from '../../studio/workspaceSync'
+import { APP_MENU_BAR_IDS, type AppMenuBarId } from '../../../../shared/app-menu-bar'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The pre-creation New Chat panel — agent + engine chooser that creates nothing
@@ -480,9 +481,8 @@ function newChatFolderLabel(path: string): string {
 // workspace card in place of workspace content, like the New chat door.
 // Lazy so the control center + schema-driven editor stay out of the boot chunk.
 
-const MENU_BAR_ITEMS = ['File', 'Edit', 'View', 'Window', 'Help'] as const
 // A shell with no app menu (a browser tab) draws no menu button at all.
-const NO_MENUBAR_ITEMS: readonly (typeof MENU_BAR_ITEMS)[number][] = []
+const NO_MENUBAR_ITEMS: readonly AppMenuBarId[] = []
 
 const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 const NO_CONVERSATION_SESSIONS: readonly ConversationSessionEntry[] = []
@@ -521,7 +521,7 @@ export default function WorkspaceManager() {
   const sidebarDeleteSettledChat = useCallback(
     (workspaceId: string) => {
       const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)
-      const title = workspace?.name ?? 'this chat'
+      const title = workspace?.name ?? appCopy.workspace.workspaceManager.thisChat
       void deleteSettledChats([{ key: workspaceId, chatId: workspaceId, title, environment: null }])
     },
     [deleteSettledChats],
@@ -2780,14 +2780,17 @@ export default function WorkspaceManager() {
       })
 
     if (!workspace.folderPath) {
-      spawnError('Worktree needs a project', 'Open a project folder before spawning an agent on a worktree.')
+      spawnError(
+        appCopy.workspace.workspaceManager.worktreeNeedsAProject,
+        appCopy.workspace.workspaceManager.openAProjectFolderBefore,
+      )
       return null
     }
     const repoRoot = await gitApi.getGitRepoRoot(workspace.folderPath)
     if (!repoRoot) {
       spawnError(
-        'Worktree needs a git repository',
-        'This project is not a git repository, so an agent worktree cannot be created.',
+        appCopy.workspace.workspaceManager.worktreeNeedsAGitRepository,
+        appCopy.workspace.workspaceManager.thisProjectIsNotA,
       )
       return null
     }
@@ -2796,7 +2799,10 @@ export default function WorkspaceManager() {
     const name = requestedName.trim() || `${tabName}-${nanoid(4).toLowerCase()}`
     const paths = agentWorktreePaths(repoRoot, name, useWorkspaceStore.getState().appSettings.worktreeBranchPrefix)
     if (!paths) {
-      spawnError('Worktree name invalid', `"${name}" does not reduce to a usable worktree name.`)
+      spawnError(
+        appCopy.workspace.workspaceManager.worktreeNameInvalid,
+        appCopy.workspace.workspaceManager.doesNotReduceToA(name),
+      )
       return null
     }
     // From the worktree pool, on the default branch (main's git.ts): a
@@ -2812,7 +2818,7 @@ export default function WorkspaceManager() {
       fromPool: true,
     })
     if (!result.ok) {
-      spawnError('Agent worktree failed', result.message)
+      spawnError(appCopy.workspace.workspaceManager.agentWorktreeFailed, result.message)
       return null
     }
 
@@ -2978,10 +2984,18 @@ export default function WorkspaceManager() {
     if (!windowActiveWorkspaceId) return
     const newId = `terminal-${nanoid(6)}`
     // From a new-agent tab, the shell opens in that tab rather than beside it.
-    if (placement?.tabId && convertNewAgentTabToTerminal(windowActiveWorkspaceId, placement.tabId, newId, 'Terminal')) {
+    if (
+      placement?.tabId &&
+      convertNewAgentTabToTerminal(
+        windowActiveWorkspaceId,
+        placement.tabId,
+        newId,
+        appCopy.workspace.workspaceManager.terminal,
+      )
+    ) {
       return
     }
-    addTerminalTab(windowActiveWorkspaceId, newId, 'Terminal')
+    addTerminalTab(windowActiveWorkspaceId, newId, appCopy.workspace.workspaceManager.terminal)
   }
 
   // Open-in-new-chat: spawn the chosen agent in a fresh solo-chat workspace
@@ -3016,7 +3030,10 @@ export default function WorkspaceManager() {
   const openTerminalInNewChat = (folderPath?: string | null, background?: boolean): WorkspaceId | null =>
     createSoloChatWorkspace({
       folderPath,
-      seedAgent: { terminal: { terminalId: `terminal-${nanoid(6)}` }, tabName: 'Terminal' },
+      seedAgent: {
+        terminal: { terminalId: `terminal-${nanoid(6)}` },
+        tabName: appCopy.workspace.workspaceManager.terminal,
+      },
       ...(background ? { background } : {}),
     })
 
@@ -4216,7 +4233,7 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'panel.editor.toggle' && windowActiveWorkspaceId) {
-        toggleEditorTab(windowActiveWorkspaceId, 'Editor')
+        toggleEditorTab(windowActiveWorkspaceId, appCopy.workspace.workspaceManager.editor)
         return true
       }
       if (commandId === 'panel.git.toggle' && windowActiveWorkspaceId) {
@@ -4269,7 +4286,11 @@ export default function WorkspaceManager() {
           (item) => item.kind === 'terminal' && item.workspaceId === windowActiveWorkspaceId && item.terminalId,
         )
         if (!session?.terminalId) return false
-        return focusOrAddTerminalTab(windowActiveWorkspaceId, session.terminalId, 'Terminal')
+        return focusOrAddTerminalTab(
+          windowActiveWorkspaceId,
+          session.terminalId,
+          appCopy.workspace.workspaceManager.terminal,
+        )
       }
       if (commandId === 'terminal.stop' && windowActiveWorkspaceId) {
         return stopActiveTerminal(windowActiveWorkspaceId, terminalSessions)
@@ -4555,7 +4576,7 @@ export default function WorkspaceManager() {
 
   const startLogin = async () => {
     setAccountOpen(false)
-    setAuthMessage('Opening sign-in.')
+    setAuthMessage(appCopy.workspace.workspaceManager.openingSignIn)
 
     try {
       await window.api.authLogin(authState.selectedOrganization?.id ?? null)
@@ -4583,7 +4604,7 @@ export default function WorkspaceManager() {
   }
 
   const refreshAuthState = async () => {
-    setAuthMessage('Checking account.')
+    setAuthMessage(appCopy.workspace.workspaceManager.checkingAccount)
     setAuthState(await window.api.authRefreshAccount())
   }
 
@@ -4717,12 +4738,9 @@ export default function WorkspaceManager() {
     onStopGroup: stopSessionGroup,
   }
 
-  const handleShowMenubarMenu = async (
-    event: React.MouseEvent<HTMLButtonElement>,
-    label: (typeof MENU_BAR_ITEMS)[number],
-  ) => {
+  const handleShowMenubarMenu = async (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => {
     const rect = event.currentTarget.getBoundingClientRect()
-    await window.api.showMenubarMenu(label, {
+    await window.api.showMenubarMenu(menuId, {
       x: rect.left,
       y: rect.bottom + 4,
     })
@@ -4802,8 +4820,7 @@ export default function WorkspaceManager() {
     setNewChatPanelState((prev) => (prev ? { ...prev, remoteProject } : prev))
   })
   const sidebarShowMenu = useStableCallback(
-    (event: React.MouseEvent<HTMLButtonElement>, label: (typeof MENU_BAR_ITEMS)[number]) =>
-      void handleShowMenubarMenu(event, label),
+    (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void handleShowMenubarMenu(event, menuId),
   )
   const sidebarSelectWorkspace = useStableCallback((id: WorkspaceId) => {
     // Park explicitly: selecting the very workspace New chat sits over
@@ -4922,7 +4939,7 @@ export default function WorkspaceManager() {
   const nativeMacChrome = window.api.platform === 'darwin' && clientSupports('window-controls')
   const captionButtons = window.api.platform !== 'darwin' && clientSupports('window-controls')
   const menubarItems =
-    window.api.platform !== 'darwin' && clientSupports('app-menu') ? MENU_BAR_ITEMS : NO_MENUBAR_ITEMS
+    window.api.platform !== 'darwin' && clientSupports('app-menu') ? APP_MENU_BAR_IDS : NO_MENUBAR_ITEMS
   const sidebarRevealFolder = useStableCallback(handleRevealFolder)
   const sidebarOpenRemoteSession = useStableCallback(openRemoteSession)
   const openNewChatFromLayer = useStableCallback(() => openNewChatPanel())
@@ -5483,7 +5500,7 @@ export default function WorkspaceManager() {
               onOpenSearch={() => runCommand('commandPalette.open')}
               onNewChat={() => openNewChatPanel()}
               menuItems={menubarItems}
-              onShowMenu={(event, label) => void handleShowMenubarMenu(event, label)}
+              onShowMenu={(event, menuId) => void handleShowMenubarMenu(event, menuId)}
               globalSurfaceActive={activeGlobalSurfaceEntry !== null || newChatPanelOpen}
               surfaceBarSlotRef={setSurfaceBarEl}
               accountSlot={

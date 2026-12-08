@@ -9,6 +9,7 @@ import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/m
 import { gatewayConversation } from '../tools/client-tool-gateway'
 import type { LocalServerLinkOutcome } from './local-server-domain'
 import { readLocalServerUrl, type LocalServerConversationKey, type LocalServerLinkInput } from './local-server-record'
+import { copy } from '../../shared/copy'
 
 // The gateway's local server tool: how an agent says "I started this server"
 // (owner ruling 2026-10-04), so the person sees it on the conversation, can
@@ -66,11 +67,7 @@ export function createLocalServerTools(deps: LocalServerToolsDeps): McpToolRegis
         // somebody else's conversation.
         const conversation = gatewayConversation(context)
         if (!conversation) {
-          return toolError(
-            'not_a_conversation',
-            'Only an agent BuildDog started can link a local server: it is recorded as that ' +
-              "agent's conversation's.",
-          )
+          return toolError('not_a_conversation', copy.server.localServers.localServerTools.onlyAnAgentBuildDogStarted)
         }
         // The unspecified address a dev server prints (`0.0.0.0`, `[::]`) is
         // recorded as `localhost`, which a browser can open.
@@ -79,7 +76,7 @@ export function createLocalServerTools(deps: LocalServerToolsDeps): McpToolRegis
             ? readLocalServerUrl(args.url)
             : null
         if (!address) {
-          return toolError('invalid_arguments', '"url" is the server\'s http or https address, with a host.')
+          return toolError('invalid_arguments', copy.server.localServers.localServerTools.urlIsTheServersHttp)
         }
         if (
           args.title !== undefined &&
@@ -87,7 +84,7 @@ export function createLocalServerTools(deps: LocalServerToolsDeps): McpToolRegis
         ) {
           return toolError(
             'invalid_arguments',
-            `"title" must be a string of at most ${STUDIO_LOCAL_SERVER_MAX_TITLE} characters when provided.`,
+            copy.server.localServers.localServerTools.titleMustBeAString(STUDIO_LOCAL_SERVER_MAX_TITLE),
           )
         }
         if (
@@ -96,14 +93,14 @@ export function createLocalServerTools(deps: LocalServerToolsDeps): McpToolRegis
         ) {
           return toolError(
             'invalid_arguments',
-            `"command" must be a string of at most ${STUDIO_LOCAL_SERVER_MAX_COMMAND} characters when provided.`,
+            copy.server.localServers.localServerTools.commandMustBeAString(STUDIO_LOCAL_SERVER_MAX_COMMAND),
           )
         }
         if (
           args.cwd !== undefined &&
           (typeof args.cwd !== 'string' || !isAbsolute(args.cwd) || args.cwd.length > 4096)
         ) {
-          return toolError('invalid_arguments', '"cwd" must be an absolute folder path when provided.')
+          return toolError('invalid_arguments', copy.server.localServers.localServerTools.cwdMustBeAnAbsolute)
         }
         const title = typeof args.title === 'string' ? args.title.trim() : ''
         const command = typeof args.command === 'string' ? args.command.trim() : ''

@@ -154,20 +154,20 @@ export function SubagentStatusWords({ subagent }: { subagent: StudioSubagent }):
     return (
       <span className="text-[color:var(--tone-error)]">
         {lead}
-        {took ? `Failed after ${took}` : 'Failed'}
+        {took ? copy.panels.agentChat.chatSubagents.failedAfter(took) : copy.panels.agentChat.chatSubagents.failed}
       </span>
     )
   if (status === 'stopped')
     return (
       <span>
         {lead}
-        {took ? `Stopped after ${took}` : 'Stopped'}
+        {took ? copy.panels.agentChat.chatSubagents.stoppedAfter(took) : copy.panels.agentChat.chatSubagents.stopped}
       </span>
     )
   return (
     <span>
       {lead}
-      {took ? `Done in ${took}` : 'Done'}
+      {took ? copy.panels.agentChat.chatSubagents.doneIn(took) : copy.panels.agentChat.chatSubagents.done}
     </span>
   )
 }
@@ -209,7 +209,7 @@ export function useAnswerSubagentRequest(sessionId: string | undefined): {
         })
         if (!result.ok) setRefusal(result.message)
       } catch (error) {
-        setRefusal(error instanceof Error ? error.message : 'Could not record the answer.')
+        setRefusal(error instanceof Error ? error.message : copy.panels.agentChat.chatSubagents.couldNotRecordTheAnswer)
       } finally {
         setResponding(false)
       }

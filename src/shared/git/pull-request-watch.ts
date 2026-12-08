@@ -12,6 +12,9 @@ import type {
   StudioPullRequestWatch,
   StudioPullRequestWatchWaitingOn,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../copy'
+
+const words = copy.shared.git.pullRequestWatch
 
 export type PullRequestWatchView = StudioPullRequestWatch
 export type PullRequestWatchWaitingOn = StudioPullRequestWatchWaitingOn
@@ -26,28 +29,28 @@ export function pullRequestWatchIsTrouble(view: PullRequestWatchView): boolean {
  * main", "Approved · merging when green". What a line or a button says.
  */
 export function pullRequestWatchWords(view: PullRequestWatchView): string {
-  if (view.waiting) return 'Watch waiting'
-  const base = view.base?.trim() || 'its base'
+  if (view.waiting) return words.watchWaiting
+  const base = view.base?.trim()
   switch (view.waitingOn) {
     case 'checks':
-      if (view.approved) return view.autoMerge ? 'Approved · merging when green' : 'Approved · checks running'
-      return 'Watching · checks running'
+      if (view.approved) return view.autoMerge ? words.approvedMergingWhenGreen : words.approvedChecksRunning
+      return words.watchingChecksRunning
     case 'checks-failed':
-      return view.failedChecks && view.failedChecks > 1 ? `${view.failedChecks} checks failed` : 'Check failed'
+      return view.failedChecks && view.failedChecks > 1 ? words.checksFailed(view.failedChecks) : words.checkFailed
     case 'behind':
-      return `Behind ${base}`
+      return words.behind(base)
     case 'conflicts':
-      return `Conflicts with ${base}`
+      return words.conflictsWith(base)
     case 'changes-requested':
-      return 'Changes requested'
+      return words.changesRequested
     case 'review':
-      return 'Waiting for review'
+      return words.waitingForReview
     case 'merge':
-      if (view.autoMerge) return view.approved ? 'Approved · merging' : 'Merging'
-      return view.approved ? 'Approved · ready to merge' : 'Ready to merge'
+      if (view.autoMerge) return view.approved ? words.approvedMerging : words.merging
+      return view.approved ? words.approvedReadyToMerge : words.readyToMerge
     default:
       // `first-read`, and a word a newer Studio sends that this build does not know.
-      return 'Watching'
+      return words.watching
   }
 }
 
@@ -56,25 +59,23 @@ export function pullRequestWatchWords(view: PullRequestWatchView): string {
  * happens next, so the short words are never the only explanation.
  */
 export function pullRequestWatchSentence(view: PullRequestWatchView): string {
-  const wakes = 'The agent is woken when it needs a look.'
-  if (view.waiting) return `The watch is waiting: ${view.waiting}. It reads the pull request again once it can.`
+  const wakes = words.theAgentIsWoken
+  if (view.waiting) return words.theWatchIsWaiting(view.waiting)
   switch (view.waitingOn) {
     case 'checks':
-      return `BuildDog is watching it while its checks run. ${wakes}`
+      return words.watchingWhileChecksRun(wakes)
     case 'checks-failed':
-      return 'BuildDog is watching it: a check failed, and the agent was woken to fix it.'
+      return words.watchingCheckFailed
     case 'behind':
     case 'conflicts':
-      return `BuildDog is watching it: its branch needs ${view.base?.trim() || 'its base'} merged in, and the agent was woken to do it.`
+      return words.watchingBranchNeedsBase(view.base?.trim())
     case 'changes-requested':
-      return 'BuildDog is watching it: a reviewer asked for changes, and the agent was woken to make them.'
+      return words.watchingChangesRequested
     case 'review':
-      return `BuildDog is watching it until someone reviews it. ${wakes}`
+      return words.watchingUntilReviewed(wakes)
     case 'merge':
-      return view.autoMerge
-        ? 'BuildDog is watching it: GitHub merges it on its own once it may.'
-        : 'BuildDog is watching it: it is ready to merge, and the agent was woken to merge it.'
+      return view.autoMerge ? words.watchingAutoMerge : words.watchingReadyToMerge
     default:
-      return `BuildDog is watching it. ${wakes}`
+      return words.watchingIt(wakes)
   }
 }

@@ -72,8 +72,8 @@ export type VerifyOutcome =
 
 function blockedFallbackMessage(classification: BlockedClassification): string {
   return classification === 'invalid'
-    ? "This extension's signature is invalid, so it can't be installed."
-    : "This extension is unsigned, so it can't be installed."
+    ? appCopy.settings.installFlow.thisExtensionsSignatureIsInvalid
+    : appCopy.settings.installFlow.thisExtensionIsUnsignedSo
 }
 
 // What the trust prompt discloses, straight from the verify result.
@@ -219,7 +219,9 @@ export function deriveInstallView(state: InstallFlowState): InstallFlowView {
         notice: null,
       }
     case 'installed': {
-      const message = state.updated ? 'Updated to the latest version.' : 'Installed.'
+      const message = state.updated
+        ? appCopy.settings.installFlow.updatedToTheLatestVersion
+        : appCopy.settings.installFlow.installed
       return {
         action: null,
         busy: false,

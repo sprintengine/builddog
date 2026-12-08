@@ -8,6 +8,7 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `worktrees.*` and `settledChats.*`. The method
 // table holds who may run what: the pool and the agents' worktrees are an
@@ -66,14 +67,11 @@ export function createStudioWorktreesHandlers(options: StudioWorktreesHandlerOpt
   const { worktrees } = options
 
   async function answer(method: StudioWorktreesMethod, raw: Record<string, unknown>, asking: Asking) {
-    if (!worktrees) return refuse('unavailable', `This BuildDog does not serve ${method}.`)
+    if (!worktrees) return refuse('unavailable', copy.server.rpc.studioWorktrees.thisBuildDogDoesNotServe(method))
     const { commandId: _commandId, ...asked } = raw
     let params: Record<string, unknown> = asked
     if (STEPS.has(method) && namesMachine(params))
-      return refuse(
-        'unavailable',
-        `That folder is on an SSH machine: its worktrees are made and removed by that machine's own BuildDog, not this one (BuildDog's ${method}).`,
-      )
+      return refuse('unavailable', copy.server.rpc.studioWorktrees.thatFolderIsOnAn(method))
     if (method === 'worktrees.inventory')
       params = { ...params, repoRoots: (params.repoRoots as string[]).filter((root) => !isMachinePath(root)) }
     const run = worktrees.run[method] as (

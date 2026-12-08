@@ -123,7 +123,7 @@ function EmbeddedTimeline({
   }, [projection.entries, projection.activeTurn])
   const chrome = useMemo<TimelineChrome>(
     () => ({
-      assistantName: 'Agent',
+      assistantName: copy.web.embed.embeddedConversation.agent,
       onRetry: () => undefined,
       retryDisabled: true,
       conversationRunning: projection.activeTurn,

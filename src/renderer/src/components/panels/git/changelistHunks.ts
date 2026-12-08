@@ -36,6 +36,7 @@ import {
 } from '../../../../../shared/git/hunks'
 import type { GitCommandResult } from '../../../../../shared/electron-api'
 import { changeRowKey } from './gitChangesModel'
+import { copy } from '../../../../../shared/copy'
 
 /** One file a changelist owns a piece of. `relativePath` is the spelling the
  *  store's spans are keyed by; `path` is the one git took. */
@@ -114,7 +115,7 @@ export async function applyChangelistHunks(input: {
     if (read.unsupported) {
       // A binary or untracked file has no hunks to divide, so there is nothing
       // this list could own a piece of. Saying so beats a silent zero.
-      fail(`${target.relativePath} has no per-hunk changes (${read.unsupported}).`)
+      fail(copy.panels.git.changelistHunks.hasNoPerHunkChanges(target.relativePath, read.unsupported))
       continue
     }
     const owned = read.hunks.filter(
@@ -135,7 +136,8 @@ export async function applyChangelistHunks(input: {
       try {
         const result = wantIncluded ? await api.unstageGitHunk(ref) : await api.stageGitHunk(ref)
         if (result.ok) applied += 1
-        else fail(result.message ?? result.stderr ?? `Could not change ${target.relativePath}.`)
+        else
+          fail(result.message ?? result.stderr ?? copy.panels.git.changelistHunks.couldNotChange(target.relativePath))
       } catch (error) {
         fail(`${target.relativePath}: ${error instanceof Error ? error.message : String(error)}`)
       }

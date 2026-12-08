@@ -14,6 +14,7 @@ import {
   MESSAGE_HEADING_LEVEL,
   messageHeading,
 } from './chat-export-format'
+import { copy } from '../../shared/copy'
 import { escapeHtml } from './chat-export-html'
 import { lightTokenValue, exportPalette, type ExportPalette } from './chat-export-tokens'
 
@@ -39,6 +40,7 @@ function inlineStyles(colors: ExportPalette) {
   const ui = cssList(lightTokenValue('--sem-font-family-ui') ?? 'sans-serif')
   const mono = cssList(lightTokenValue('--sem-font-family-mono') ?? 'monospace')
   const hex = (value: string) => `#${value}`
+  // not-copy-block: these are inline CSS declarations for the exported HTML, not words.
   return {
     root: `font-family: ${ui}; font-size: 14px; line-height: 1.5; color: ${hex(colors.text)}; background: ${hex(colors.surface)};`,
     title: `margin: 0 0 8px; font-size: 22px; line-height: 1.25; color: ${hex(colors.strong)};`,
@@ -109,7 +111,7 @@ class ClipboardHtml {
       case 'prose':
         return this.blocks(node.blocks)
       case 'steps':
-        return `<p style="${this.styles.step}">${escapeHtml(node.text)}${node.failed ? ` <span style="${this.styles.error}">· ${node.failed} failed</span>` : ''}</p>`
+        return `<p style="${this.styles.step}">${escapeHtml(node.text)}${node.failed ? ` <span style="${this.styles.error}">· ${escapeHtml(copy.main.chatExport.chatExportFormat.failedSteps(node.failed))}</span>` : ''}</p>`
       case 'agent':
         return `<p style="${this.styles.step}">${escapeHtml(node.text)}</p>`
       case 'note':
@@ -137,6 +139,7 @@ class ClipboardHtml {
       }
       case 'code': {
         const caption = node.language ? `<p style="${s.caption}">${escapeHtml(node.language)}</p>` : ''
+        // not-copy: HTML markup around the code and its caption, with no words of its own.
         return `${caption}<pre style="${s.pre}"><code>${escapeHtml(node.text)}</code></pre>`
       }
       case 'math':
@@ -206,4 +209,10 @@ class ClipboardHtml {
   }
 }
 
-const ALERT_LABELS = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' }
+const ALERT_LABELS = {
+  note: copy.main.chatExport.chatExportClipboard.note,
+  tip: copy.main.chatExport.chatExportClipboard.tip,
+  important: copy.main.chatExport.chatExportClipboard.important,
+  warning: copy.main.chatExport.chatExportClipboard.warning,
+  caution: copy.main.chatExport.chatExportClipboard.caution,
+}

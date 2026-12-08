@@ -5,6 +5,7 @@ import CliIcon from '../../CliIcon'
 import { useChatPanelFacts } from './chatPanelStore'
 import { useSubagentFamily } from './subagentFamilyStore'
 import { useSubagentViews } from './subagentViewStack'
+import { copy } from '../../../../../shared/copy'
 
 // A chat's tab says who is on screen: the subagent the person went into, as the
 // panel beside it does, and the chat itself otherwise. Small components, because
@@ -16,8 +17,10 @@ function useViewedAgent(workspaceId: string, rootAgentId: string): { name: strin
   const facts = useChatPanelFacts(workspaceId, top?.kind === 'chat' ? top.agentId : null)
   if (!top) return null
   if (top.kind === 'lane')
-    return family.lane ? { name: family.lane.name, cli: family.lane.cli } : { name: top.label ?? 'Subagent', cli: null }
-  return { name: facts?.name ?? top.label ?? 'Subagent', cli: facts?.cli ?? null }
+    return family.lane
+      ? { name: family.lane.name, cli: family.lane.cli }
+      : { name: top.label ?? copy.panels.agentChat.viewedAgentTab.subagent, cli: null }
+  return { name: facts?.name ?? top.label ?? copy.panels.agentChat.viewedAgentTab.subagent, cli: facts?.cli ?? null }
 }
 
 export function ViewedAgentTabName({

@@ -2,6 +2,7 @@ import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../
 import type { RepositoryIdentity } from '../../../../../shared/repository-identity'
 import type { MeshWorkspace } from '../../../../../shared/tailnet-mesh'
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
+import { copy } from '../../../../../shared/copy'
 
 // The New-chat machine picker's project list, folded out of what a paired
 // machine actually serves.
@@ -81,7 +82,7 @@ export function isRemoteNoProject(project: RemoteProject | null | undefined): bo
  */
 export const REMOTE_TYPED_FOLDER: RemoteProject = {
   key: 'typed-folder',
-  name: 'A folder there',
+  name: copy.workspace.agentComposer.remoteProjects.aFolderThere,
   folderPath: '',
   repository: null,
   workspaceId: '',
