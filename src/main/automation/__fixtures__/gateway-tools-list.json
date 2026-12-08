@@ -406,11 +406,11 @@
     },
     {
       "name": "extension.create",
-      "sha256": "94d9311e099be18056ae03f0e85a2892f37e3500f69a5e0f40a1ed8131239815"
+      "sha256": "cd24016e0a04db9e1c773b572a383a7092253ba59c4fdc89b4dbae853ce0df52"
     },
     {
       "name": "extension.guide",
-      "sha256": "b07c114390cd0926e5a03d5a4f586ed871c2d601b42cd697304a00112573ec54"
+      "sha256": "db96b491619015684d83e03aee47ee3c9f75335e69006e4df4d28fabd4d835e5"
     },
     {
       "name": "extension.dev.load",
@@ -908,11 +908,11 @@
     },
     {
       "name": "extension.create",
-      "sha256": "94d9311e099be18056ae03f0e85a2892f37e3500f69a5e0f40a1ed8131239815"
+      "sha256": "cd24016e0a04db9e1c773b572a383a7092253ba59c4fdc89b4dbae853ce0df52"
     },
     {
       "name": "extension.guide",
-      "sha256": "b07c114390cd0926e5a03d5a4f586ed871c2d601b42cd697304a00112573ec54"
+      "sha256": "db96b491619015684d83e03aee47ee3c9f75335e69006e4df4d28fabd4d835e5"
     },
     {
       "name": "extension.dev.load",

@@ -81,7 +81,8 @@ IDEA.md                       what the person wants: read it first
    `surfaces` topic) and change the template toward it. Delete what the idea
    does not need. For a panel, write a surface panel: read the `panels` topic,
    and the `components` topic for the controls. BuildDog draws it with its own
-   controls on every client, in light and dark, and there is no HTML, CSS or
+   controls, in light and dark, in the desktop window, a paired window and a
+   browser tab (the phone does not draw it yet), and there is no HTML, CSS or
    theme to get right. The `surface-panel` template is a small task board:
    keep its worker, and change its panel, its model and its actions toward
    what the person asked for.
@@ -182,7 +183,7 @@ declares. Write tests in `test/*.test.ts` with `node:test`; `npm test`
 TypeScript the way BuildDog loads the extension.
 
 A panel is tested in a headless viewer, `openSurface`, that runs BuildDog's own
-surface reader as every client does, and acts on the panel as the person would
+surface reader as BuildDog's windows do, and acts on the panel as the person would
 (the `panels` topic has the whole kit):
 
 ```ts
@@ -235,7 +236,7 @@ among them.
 
 | Topic | Read it when |
 | --- | --- |
-| `panels` | A panel that the worker owns and every client draws: the manifest, `definePanel`, the model and each viewer's view, actions and refusals, boards, limits, testing with `openSurface` and check scenarios, and the desktop-only `"ui": "html"` |
+| `panels` | A panel that the worker owns and that the desktop window, a paired window and a browser tab draw: the manifest, `definePanel`, the model and each viewer's view, actions and refusals, boards, limits, testing with `openSurface` and check scenarios, and the desktop-only `"ui": "html"` |
 | `components` | The catalogue of components that a panel is made of, with an example of each family |
 | `dev-loop` | The `builddog-extension` commands: every flag, the `--json` answers, events, error and exit codes |
 | `surfaces` | Choosing what the extension adds to BuildDog, its tier, and which API does it |

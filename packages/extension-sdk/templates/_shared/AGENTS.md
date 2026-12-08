@@ -105,7 +105,8 @@ that `npm run dev` writes.
   tools. Code never registers a surface. Keep `tier` the least that carries
   what it declares, and `permissions` minimal: they are shown to the person
   installing, and BuildDog enforces many of them.
-- Prefer a surface panel: every client draws it. Use a frame only for what
+- Prefer a surface panel: the desktop window, a paired window and a browser
+  tab draw it, and the phone does not yet. Use a frame only for what
   must draw its own page, and say in its description that it is desktop-only.
 - A frame runs sandboxed: no network, no Node, and nothing of BuildDog's
   window. It reaches BuildDog only through

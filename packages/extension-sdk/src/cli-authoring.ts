@@ -226,7 +226,7 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
   for (const panel of manifest.contributes.panels)
     if (panel.ui !== 'surface')
       warnings.push(
-        `panel "${panel.id}" has "ui": "html": it runs only in the desktop's own window, and a browser tab, a paired window and the phone do not show it. A surface panel ("ui": "surface") is drawn on every client.`,
+        `panel "${panel.id}" has "ui": "html": it runs only in the desktop's own window, and a browser tab, a paired window and the phone do not show it. A surface panel ("ui": "surface") is drawn by the desktop window, a paired window and a browser tab, and not yet by the phone.`,
       )
   if (existsSync(join(root, 'extension.sig')))
     warnings.push('extension.sig is not read in a development folder; sign the folder you pack.')

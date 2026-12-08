@@ -1,4 +1,4 @@
-# Panels: drawn by every client, owned by the worker
+# Panels: drawn by BuildDog's windows, owned by the worker
 
 A panel is a tab in a workspace's pane. Make it a **surface panel**: the
 extension's worker owns it as data, and every BuildDog client that reaches the
@@ -504,8 +504,8 @@ person typed under `/view`.
 ## Testing with the headless viewer
 
 `openSurface` from `@builddog/extension-sdk/testing` opens the panel in a
-headless viewer. It runs BuildDog's own surface reader, as every client does,
-and acts on the panel as the person would. Activate the worker against the
+headless viewer. It runs BuildDog's own surface reader, as BuildDog's windows
+do, and acts on the panel as the person would. Activate the worker against the
 fake main host, then open as many viewers as you like:
 
 ```ts

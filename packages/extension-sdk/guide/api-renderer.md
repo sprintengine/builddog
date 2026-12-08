@@ -3,8 +3,8 @@
 This topic is about frames: a panel with `"ui": "html"`, a door, a settings
 section and a custom editor. A frame runs the extension's code in the
 desktop's own window, and only there: a browser tab, a desktop window paired
-with the machine and the phone do not show it. A panel that every client
-should draw is a surface panel, which runs no code in any window (the
+with the machine and the phone do not show it. A panel that a paired window
+and a browser tab should draw too is a surface panel, which runs no code in any window (the
 `panels` topic). Choose a frame only for what must own its pixels at the
 desktop, such as a custom editor.
 

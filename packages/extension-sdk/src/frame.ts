@@ -1,7 +1,8 @@
 // What a surface's code sees inside its frame.
 //
-// A panel, door, settings section or custom editor runs in a sandboxed frame of its own, on
-// every client: no Node, no network, no reach into the app's window. Its
+// A panel that draws its own page, a door, a settings section or a custom
+// editor runs in a sandboxed frame of its own, in the desktop's own window
+// only: no Node, no network, no reach into the app's window. Its
 // `mount(root, studio)` is handed the `studio` below, and that object is the
 // only way out of the frame: `studio.host.call(method, params)` asks Studio to
 // do one thing on the extension's behalf. Studio checks each call twice, at

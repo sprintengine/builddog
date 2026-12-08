@@ -86,7 +86,8 @@ made it. Commit `vendor/` with the project.
 The working method for an agent building an extension is a set of topics in
 the package's `guide/` folder, listed by `EXTENSION_GUIDE_TOPICS` in
 `@builddog/extension-sdk/guide`. It covers the project layout, a panel that the
-worker owns and every client draws (`panels`), the catalogue of components
+worker owns and that the desktop window, a paired window and a browser tab
+draw (`panels`), the catalogue of components
 (`components`), which contribution or API to reach for, choosing a tier and
 permissions, the loop of checking and loading from a folder, signing, and
 what "waits for approval", "tampered" and "needs a newer BuildDog" mean. The

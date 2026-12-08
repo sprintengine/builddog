@@ -115,7 +115,8 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       'sections, MCP tools, chats and more to BuildDog) as a project ready to build: extension/extension.json, ' +
       'TypeScript source that loads with no build step, tests against the SDK fake hosts and its headless panel ' +
       'viewer, and the check and dev-loop scripts, and IDEA.md holding the brief. An extension belongs to a ' +
-      'server: its worker owns each panel as data, and every client that reaches the server draws it.' +
+      'server: its worker owns each panel as data, and the desktop window, a paired window and a browser tab ' +
+      'draw it, while the phone does not yet.' +
       ' Use it whenever you are asked to build an extension, plugin or ' +
       'module for BuildDog, rather than writing those files yourself. It never writes over anything: ' +
       'the folder must be new or empty, and one that already holds an extension is handed back untouched. Before ' +
@@ -153,8 +154,8 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           enum: [...EXTENSION_TEMPLATE_IDS],
           description:
             'What the project starts as. "surface-panel" (the default) is a panel that the worker owns as data ' +
-            '(`definePanel`, `"ui": "surface"`) and that every client draws with BuildDog’s own controls: the ' +
-            'desktop’s window, a paired window and a browser tab. Start there for any panel. The others: blank ' +
+            '(`definePanel`, `"ui": "surface"`) and that BuildDog draws with its own controls in the desktop ' +
+            'window, a paired window and a browser tab, though not yet on the phone. Start there for any panel. The others: blank ' +
             '(a desktop-only panel that says hello: the smallest project that draws its own page), panel (a desktop-only panel that draws its own page ' +
             'in a frame, `"ui": "html"`, shown only in the desktop’s own window: choose it only when the panel ' +
             'must own its pixels), door (a desktop-only page of its own, opened from the Extensions page), ' +
@@ -246,7 +247,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
     name: EXTENSION_GUIDE_TOOL,
     description:
       'Read the guide to building BuildDog extensions with @builddog/extension-sdk, one topic at a ' +
-      'time: how to start (start), a surface panel end to end, which every client draws (panels), the ' +
+      'time: how to start (start), a surface panel end to end, which every window draws (panels), the ' +
       'catalogue of components that a panel draws with (components), the dev loop with no build step ' +
       '(dev-loop), which API adds which surface (surfaces), the manifest, permissions, the rules that bite, ' +
       'the frame API of the desktop-only kind and the worker’s API (api-renderer, api-main), chats, brokers, ' +
