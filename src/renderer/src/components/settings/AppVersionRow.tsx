@@ -15,6 +15,7 @@ import { copy } from '../../../../shared/copy'
 //   available      … · Stable · 0.7.0 available                    Download
 //   downloading    … · Stable · downloading 0.7.0 · 42%  [progress bar]
 //   downloaded     … · Stable · 0.7.0 ready to install      Restart to update
+//   waiting        … · Stable · 2 agents are working. The update waits…   Update now
 //   installing     … · Stable · installing 0.7.0…              Restarting… (busy)
 //
 // and the two ways it can go wrong: a download that failed says why and offers
@@ -32,11 +33,14 @@ import { copy } from '../../../../shared/copy'
 // One action at a time, the one the current step needs: the update is a line
 // (check → download → restart), so only the next step renders.
 
-export type AppVersionRowAction = 'check' | 'download' | 'restart' | 'installing' | 'none'
+export type AppVersionRowAction = 'check' | 'download' | 'restart' | 'updateNow' | 'installing' | 'none'
 
 /** The one action the row offers for this state. */
 export function appVersionRowAction(state: AppUpdateState | null): AppVersionRowAction {
   if (state && !state.packaged) return 'none'
+  // Restart was pressed while agents work: the install waits for them, and
+  // the button is Update now.
+  if (state?.status === 'waiting') return 'updateNow'
   // Restart was pressed: the button stays, busy, until the app hands over.
   if (state?.status === 'installing') return 'installing'
   if (state?.downloaded) return 'restart'
@@ -75,6 +79,7 @@ export function formatUpdateStatus(state: AppUpdateState | null, now: number = D
   if (!state.packaged) return 'unpackaged build'
   const next = state.updateVersion
   if (state.status === 'installing') return next ? `installing ${next}…` : 'installing…'
+  if (state.status === 'waiting') return copy.appUpdate.waiting(state.agentWait?.agents ?? 1)
   // A refused restart comes back as `downloaded` with the reason.
   if (state.downloaded) return state.errorMessage ?? (next ? `${next} ready to install` : 'ready to install')
   switch (state.status) {
@@ -143,7 +148,13 @@ export function AppVersionRow({
               <ReleaseNotesIcon className="icon-sm" />
             </IconButton>
           </Tooltip>
-          {action === 'restart' || action === 'installing' ? (
+          {action === 'updateNow' ? (
+            // The first press is still pending while the install waits: this
+            // one ends the wait.
+            <PrimaryButton size="md" onClick={onRestart}>
+              {copy.appUpdate.updateNow}
+            </PrimaryButton>
+          ) : action === 'restart' || action === 'installing' ? (
             <PrimaryButton
               size="md"
               onClick={onRestart}

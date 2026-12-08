@@ -811,6 +811,12 @@ export type ConversationSubagent = ConversationWireKey &
     roundStartedAt?: number
     /** Why it failed, when it says. */
     error?: string
+    /**
+     * When the desktop resumes it, for one that a usage limit stopped and
+     * whose resume is scheduled. Absent when none is, and from a desktop that
+     * predates resuming sub-agents after a limit.
+     */
+    resumeAt?: number
   }
 
 /**
@@ -902,6 +908,7 @@ function subagent(value: unknown): ConversationSubagent | null {
     ...(capabilities ? { capabilities } : {}),
     ...(clock(value.endedAt) ? { endedAt: value.endedAt } : {}),
     ...(text(value.error) && value.error ? { error: value.error } : {}),
+    ...(clock(value.resumeAt) ? { resumeAt: value.resumeAt } : {}),
     ...(typeof value.round === 'number' &&
     Number.isInteger(value.round) &&
     value.round > 1 &&
@@ -1013,10 +1020,19 @@ const nullableClock = (value: unknown): value is number | null => value === null
 
 /** A `usageLimits` frame's notice, or null for one this client cannot read. */
 export function parseConversationUsageLimitNotice(value: unknown): ConversationUsageLimitNotice | null {
-  if (!record(value) || typeof value.provider !== 'string' || !USAGE_TOKEN.test(value.provider)) return null
+  if (!record(value)) return null
+  const restart = value.reason === 'restart'
+  // A restart's names no provider; a limit's always does.
+  const provider = restart
+    ? null
+    : typeof value.provider === 'string' && USAGE_TOKEN.test(value.provider)
+      ? value.provider
+      : undefined
+  if (provider === undefined) return null
   if (!nullableClock(value.resetsAt) || !clock(value.hitAt) || !nullableClock(value.resumeAt)) return null
   return {
-    provider: value.provider,
+    ...(restart ? { reason: 'restart' as const } : {}),
+    provider,
     limit: value.limit === 'session' || value.limit === 'weekly' ? value.limit : null,
     resetsAt: value.resetsAt,
     hitAt: value.hitAt,

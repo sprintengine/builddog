@@ -339,6 +339,9 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     clearInterval(lockWatch)
     stopping ??= runShutdownLegs(
       [
+        // First, while every chat still works: the chats and sub-agents that
+        // the stop cuts short are written down, to be sent on at the next start.
+        ['stopped work', () => core.usageLimitResumes.recordRestart()],
         ...(web ? ([['web', () => web?.stop()]] as const) : []),
         ['studio-rpc', () => rpc.stop()],
         ['gateway', () => started.shutdown()],

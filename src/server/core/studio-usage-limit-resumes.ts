@@ -6,6 +6,7 @@ import type {
 import { usageLimitKindOf } from '../../shared/usage-limit-resume'
 import type { UsageLimitHit, UsageLimitProvider, UsageLimitsState } from '../../shared/usage-limits'
 import { isSettledWorkspace } from '../../shared/workspace-lifecycle'
+import type { AgentState } from '../../shared/agent-state'
 import type { ConversationGatewayHost, ConversationUsageLimits } from './conversation-host'
 import {
   createUsageLimitResumer,
@@ -38,7 +39,23 @@ export type StudioUsageLimitResumesDeps = {
     onEvent(listener: (event: ConversationEvent) => void): () => void
   }
   /** A workspace's record: whether it is settled, and the agents (chats) it holds. */
-  workspaceRecord: (workspaceId: string) => { settledAt?: number | null; agents: Record<string, unknown> } | null
+  workspaceRecord: (workspaceId: string) => {
+    settledAt?: number | null
+    agents: Record<string, Pick<AgentState, 'subagentOf' | 'subagentRound' | 'conversation'> | undefined>
+  } | null
+  /**
+   * A sub-agent that the app runs is about to be resumed: start its next round
+   * and let its parent hear that round's end (studio-core.ts). Answers when
+   * the round started, or null when none could start.
+   */
+  beforeSubagentResume?: (chat: { workspaceId: string; agentId: string }, task: string) => number | null
+  /** How the send of a sub-agent's resume went: sent, or refused with why. */
+  afterSubagentResume?: (
+    chat: { workspaceId: string; agentId: string },
+    result: { ok: boolean; message?: string },
+  ) => void
+  /** When someone last asked a session to stop (the conversation runtime's `stopAskedAt`). */
+  stopAskedAt?: (sessionId: string) => number | undefined
   /** A conversation host whose sends carry `origin` and stamp no one's message clock. */
   createHost: (options: {
     origin: ConversationMessageOrigin
@@ -85,8 +102,17 @@ export function createStudioUsageLimitResumes(deps: StudioUsageLimitResumesDeps)
     chat: ({ workspaceId, agentId }) => {
       const record = deps.workspaceRecord(workspaceId)
       if (!record || !Object.hasOwn(record.agents, agentId)) return null
-      return { settled: isSettledWorkspace(record) }
+      const agent = record.agents[agentId]
+      return {
+        settled: isSettledWorkspace(record),
+        ...(agent?.subagentOf ? { subagentOf: agent.subagentOf.agentId } : {}),
+        ...(agent?.subagentOf && agent.subagentRound ? { roundStartedAt: agent.subagentRound.startedAt } : {}),
+        ...(agent?.conversation?.providerId ? { providerId: agent.conversation.providerId } : {}),
+      }
     },
+    ...(deps.beforeSubagentResume ? { beforeSubagentResume: deps.beforeSubagentResume } : {}),
+    ...(deps.afterSubagentResume ? { afterSubagentResume: deps.afterSubagentResume } : {}),
+    ...(deps.stopAskedAt ? { stopAskedAt: deps.stopAskedAt } : {}),
     // Through the same send a paired device's goes, which resumes a chat with
     // no live session from its record, marked as Studio's.
     send: async (chat, message, commandId) => {
@@ -119,6 +145,7 @@ export function studioConversationUsageLimits(
       return {
         notice: notice
           ? {
+              ...(notice.reason === 'restart' ? { reason: 'restart' as const } : {}),
               provider: notice.provider,
               limit: notice.limit,
               resetsAt: notice.resetsAt,

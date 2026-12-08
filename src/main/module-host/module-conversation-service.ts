@@ -481,7 +481,9 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
   function usageLimitNotices(moduleId: string): Map<string, ModuleConversationUsageLimit> {
     const notices = new Map<string, ModuleConversationUsageLimit>()
     if (!deps.getModulePermissions(moduleId)?.includes('limits:read')) return notices
-    for (const notice of deps.usageLimitResumes?.state().notices ?? [])
+    for (const notice of deps.usageLimitResumes?.state().notices ?? []) {
+      // A restart's notice is not a usage limit's, and says nothing of a plan.
+      if (notice.provider === null) continue
       notices.set(refKey(notice), {
         cli: usageLimitCliOf(notice.provider),
         limit: notice.limit,
@@ -490,6 +492,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         resumeAt: notice.resumeAt,
         ...(notice.failure ? { failure: notice.failure } : {}),
       })
+    }
     return notices
   }
 

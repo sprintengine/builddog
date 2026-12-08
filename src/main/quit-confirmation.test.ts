@@ -289,6 +289,18 @@ test('the question says how many', () => {
   assert.equal(quitConfirmationDetail(agents(3)), '3 agents are still working. Quitting stops them.')
 })
 
+test('chats that are working are told apart: they carry on when the app next opens', () => {
+  assert.equal(
+    quitConfirmationDetail({ agents: 1, chats: 1, schedules: [], watches: [] }),
+    '1 chat is still working. It carries on when BuildDog next opens.',
+  )
+  assert.equal(
+    quitConfirmationDetail({ agents: 5, chats: 3, schedules: [], watches: [] }),
+    '2 terminal agents are still working. Quitting stops them.\n\n' +
+      '3 chats are still working. They carry on when BuildDog next opens.',
+  )
+})
+
 test('nothing working, but schedules or watches would stop: asked, naming them (owner ruling)', async () => {
   const h = harness({ count: 0, schedules: ['Nightly triage'], watches: ['Fix the login (WSL: Ubuntu)'] })
   void h.confirmation.confirm()

@@ -28,10 +28,11 @@ export function subagentEnded(status: ConversationSubagentStatus): boolean {
  * "Waiting on you" in the warn tone, "Working · 42s" in the accent while it
  * runs, then "Done in 1m 4s", "Failed after 9s" (error ink) or "Stopped after
  * 3m". One its parent resumed leads with its round ("Round 2 · Done in 40s")
- * and is timed from that round.
+ * and is timed from that round. One that a usage limit stopped, and that the
+ * desktop resumes at the reset, says until when it waits, in the warn tone.
  */
 export function chatSubagentStatus(
-  subagent: Pick<ConversationSubagent, "status" | "startedAt" | "endedAt" | "round" | "roundStartedAt">,
+  subagent: Pick<ConversationSubagent, "status" | "startedAt" | "endedAt" | "round" | "roundStartedAt" | "resumeAt">,
   now: number,
 ): { text: string; tone: SubagentTone } {
   const { status, endedAt } = subagent;
@@ -48,9 +49,20 @@ export function chatSubagentStatus(
       : words("Working", "working");
   }
   const took = endedAt === undefined ? undefined : formatDuration(Math.max(0, endedAt - startedAt));
+  // A usage limit stopped it, and the desktop resumes it when the limit resets.
+  if (subagent.resumeAt !== undefined && status !== "completed")
+    return words(copy.panels.agentChat.chatSubagents.waitsForLimit(resumeClock(subagent.resumeAt, now)), "waiting");
   if (status === "failed") return words(took ? `Failed after ${took}` : "Failed", "failed");
   if (status === "stopped") return words(took ? `Stopped after ${took}` : "Stopped", "quiet");
   return words(took ? `Done in ${took}` : "Done", "quiet");
+}
+
+/** When a resume goes out: the time today, else the day and the time. */
+function resumeClock(at: number, now: number): string {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (date.toDateString() === new Date(now).toDateString()) return time;
+  return `${date.toLocaleDateString([], { weekday: "short" })} ${time}`;
 }
 
 /** What a subagent chat is called on its row and its screen. */

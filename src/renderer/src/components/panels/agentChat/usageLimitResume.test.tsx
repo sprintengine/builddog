@@ -15,7 +15,9 @@ const HOUR = 60 * MINUTE
 // 21:27 local today, so a reset two hours on is still today, and one a few days on is not.
 const NOW = new Date(2026, 9, 7, 21, 27, 0).getTime()
 
-function notice(overrides: Partial<UsageLimitResumeNotice> = {}): UsageLimitResumeNotice {
+function notice(
+  overrides: Partial<UsageLimitResumeNotice> & { provider?: 'claude' | 'codex' } = {},
+): UsageLimitResumeNotice & { provider: 'claude' | 'codex' } {
   return {
     workspaceId: 'ws-1',
     agentId: 'agent-1',
@@ -30,7 +32,7 @@ function notice(overrides: Partial<UsageLimitResumeNotice> = {}): UsageLimitResu
 
 // The rows read the real clock, so what they draw is set against it.
 const LIVE = Date.now()
-const live = (overrides: Partial<UsageLimitResumeNotice> = {}) =>
+const live = (overrides: Partial<UsageLimitResumeNotice> & { provider?: 'claude' | 'codex' } = {}) =>
   notice({ resetsAt: LIVE + 2 * HOUR, hitAt: LIVE - MINUTE, ...overrides })
 
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -85,7 +87,10 @@ test('a reset on another day names the day', () => {
 
 // The row as a chat draws it from what its server says of it (`usageLimits`):
 // each button asks the server, which sends the resume.
-async function renderRow(said: Partial<UsageLimitResumeNotice> | null, autoResume = false) {
+async function renderRow(
+  said: (Partial<UsageLimitResumeNotice> & { provider?: 'claude' | 'codex' }) | null,
+  autoResume = false,
+) {
   const acts: Array<[string, boolean | undefined]> = []
   const row = await render(
     <UsageLimitNoticeRow
@@ -140,4 +145,23 @@ test('a resume the chat refused says why, with Retry, even after the limit has r
   expect(buttons(row)).toEqual(['Retry', 'Dismiss'])
   await click(row, 'Retry')
   expect(acts).toEqual([['retry', undefined]])
+})
+
+test('a chat that the app was working on when it restarted says so, and when it carries on, with Cancel', async () => {
+  const resumeAt = LIVE + MINUTE
+  const actions: string[] = []
+  const element = await render(
+    <UsageLimitNoticeRow
+      notice={{ ...live(), reason: 'restart', provider: null, limit: null, resetsAt: null, resumeAt }}
+      autoResume
+      onAct={(action) => actions.push(action)}
+    />,
+  )
+  expect(element.textContent).toContain(
+    `BuildDog restarted while this chat was working. It carries on at ${clock(resumeAt)} (in `,
+  )
+  expect(element.textContent).not.toMatch(/limit/)
+  expect(buttons(element)).toEqual(['Cancel'])
+  await click(element, 'Cancel')
+  expect(actions).toEqual(['cancel'])
 })

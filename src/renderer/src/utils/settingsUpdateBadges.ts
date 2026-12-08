@@ -109,7 +109,8 @@ export function outstandingCliUpdates(input: {
  */
 function appUpdateStage(state: AppUpdateState | null): AppUpdateStage | null {
   if (!state || !state.packaged) return null
-  if (state.downloaded || state.status === 'downloaded' || state.status === 'installing') return 'ready'
+  if (state.downloaded || state.status === 'downloaded' || state.status === 'waiting' || state.status === 'installing')
+    return 'ready'
   if (state.status === 'available' || state.status === 'downloading') return 'offer'
   // The hourly re-check of an update already offered: still the same offer, so
   // the badge does not blink out for the length of the check.
