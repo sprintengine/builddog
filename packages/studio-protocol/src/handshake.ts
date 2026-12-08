@@ -440,8 +440,8 @@ export const STUDIO_BROWSER_TABS_CAPABILITY = 'browser-tabs' as const
 /**
  * `conversation.create` takes `folder` in place of `workspaceId`: a new chat
  * in a folder on that machine no workspace there names yet, as New chat starts
- * one in a folder it browsed or typed. A connection held to the folders Studio
- * knows names only one of those. Served with `conversation-create`.
+ * one in a folder it browsed or typed. A client that is not an owner names only
+ * a folder that Studio knows. Served with `conversation-create`.
  */
 export const STUDIO_NEW_CHAT_FOLDER_CAPABILITY = 'new-chat-folder' as const
 

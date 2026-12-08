@@ -153,14 +153,15 @@ export type StudioRpcService = {
    */
   connectWeb(
     stream: Duplex,
-    input: { authenticator: StudioAuthenticator; ownWindow: boolean; knownFoldersOnly?: boolean },
+    input: { authenticator: StudioAuthenticator; ownWindow: boolean },
   ): { connectionId: string }
   /**
    * Serve a paired device's socket from the tailnet listener
    * (`/tailnet/v1/studio`): the phone, or another desktop's window. Its
    * authenticator is the device's, whose grant is read from the device store
-   * at every request and is never an owner's; it is a client of this server,
-   * audited, and the folders it names are held to the ones Studio knows.
+   * at every request; it is a client of this server, and audited. A device
+   * that is the owner's own (an owner's grant, `machine:operate`) is shown
+   * what an owner's web tab is shown: Studio's own view, unredacted.
    */
   connectDevice(
     stream: Duplex,
@@ -698,7 +699,6 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
         ownWindow: input.ownWindow,
         audited: true,
         browser: true,
-        ...(input.knownFoldersOnly ? { knownFoldersOnly: true } : {}),
       })
       return { connectionId: connection.connectionId }
     },
@@ -706,8 +706,9 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       const connection = hub().attach(stream, {
         authenticator,
         ownWindow: false,
+        ownViewFor: (grant) => grant.owner,
+        pairedDevice: true,
         audited: true,
-        knownFoldersOnly: true,
         ...(workBudget ? { workBudget } : {}),
       })
       return { connectionId: connection.connectionId }

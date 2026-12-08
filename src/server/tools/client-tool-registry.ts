@@ -319,7 +319,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   /** Whether an app toolset reaches this caller. Built-ins reach every caller, as today. */
   function reaches(toolset: string, caller: ClientToolCaller): boolean {
     if (isStudioBuiltInToolset(toolset) || reserved(toolset)) return true
-    if (caller.metadata.kind === 'remote-tailnet') return false
+    // A paired device reaches an app's tools only when it is the owner's own.
+    if (caller.metadata.kind === 'remote-tailnet' && caller.metadata.ownersDevice !== true) return false
     const binding = options.store.binding(toolset)
     if (!binding) return false
     const reach = reachFor(binding.clientId, toolset)

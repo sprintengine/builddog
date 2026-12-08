@@ -93,7 +93,6 @@ async function rig(clock: { now: number } | null = null, tools: McpToolRegistrat
             authenticator,
             ownWindow: false,
             audited: true,
-            knownFoldersOnly: true,
             workBudget,
           }),
       }),

@@ -664,8 +664,8 @@ export type StudioNewChatOptions = {
  * A create as the protocol takes it: in a workspace, (`noProject`) in a folder
  * of its own, or (`folder`) as a new chat in a folder on that machine that no
  * workspace there names yet, the way New chat starts one in a folder it
- * browsed or typed (`new-chat-folder`). A connection held to the folders
- * Studio knows names only one of those.
+ * browsed or typed (`new-chat-folder`). A client that is not an owner names
+ * only a folder that Studio knows.
  */
 export type StudioConversationCreate = StudioNewChatOptions &
   (

@@ -6,7 +6,7 @@ import { SCOPE_ROWS, presetFor, scopesForPreset, toggleScope, type ScopePreset }
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The permission body, once: a preset strip and the
-// six described rows, in `TAILNET_SCOPES` order.
+// seven described rows, in `TAILNET_SCOPES` order.
 //
 // It is ONE component because two surfaces put the same question and used to
 // answer it differently — the Pair a device modal ("what may this machine do

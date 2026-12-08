@@ -861,7 +861,7 @@ test('a frame changes an extension’s settings only for a client that may chang
   const hub = createStudioModuleHub()
   hub.serveFrameCallsFrom((request) => kernel.callFrameMethod(request))
 
-  // Paired with extensions and without `settings:write`, as a tailnet browser or a narrow pairing is.
+  // Paired with extensions and without `settings:write`, as a narrow pairing is.
   const paired = await caller(hub, (started) =>
     pairFakeClient(started.auth, 'narrow', ['extensions:read', 'extensions:operate']),
   )

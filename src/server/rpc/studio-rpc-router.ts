@@ -49,7 +49,7 @@ import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
 import { ceilingAllowsUnaskedTools, clampPresetToCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
 import { createStudioUploads, type StudioUploads } from './studio-uploads'
-import { BROWSER_NO_TERMINALS, refusedOutsideWindow, refusedToBrowser, WINDOW_ONLY } from './studio-browser-reach'
+import { refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import { boundConversationPage } from '../conversation-stream-shaping'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFiles } from './studio-files'
@@ -900,9 +900,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   /**
    * The connection, as an extension's host calls see whoever set them off:
    * what its grant carries, and its ceiling for the chats the extension
-   * starts for it (extension-invocation.ts). A browser's, an owner's tab
-   * included, never reaches the terminals through the extension, as it never
-   * reaches them directly (studio-browser-reach.ts).
+   * starts for it (extension-invocation.ts).
    */
   function extensionInvokerOf(grant: StudioGrant, context: StudioRequestContext): ExtensionInvoker {
     return {
@@ -916,7 +914,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           ? 'you'
           : `"${grant.name}"`,
       starter: starterOfGrant(grant),
-      ...(context.browser ? { noTerminals: true as const } : {}),
       connectionId: context.connectionId,
     }
   }
@@ -2162,7 +2159,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         : unserved('browserTabs.close'),
 
     // ── Terminals ──────────────────────────────────────────────────────────
-    // An owner's only, and never a browser's. An owner's connection other
+    // An owner's only, a browser tab of the owner's included. An owner's connection other
     // than the app's own window is sent sessions projected: never a prompt a
     // person typed or a launch's MCP secrets.
 
@@ -2252,7 +2249,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioWorkspaceSyncHandlers({
       ...(options.workspaceSync ? { sync: options.workspaceSync } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
     }),
 
     // ── What the Studio is extended with ───────────────────────────────────
@@ -2667,10 +2663,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // as the connection refuses it before it ever reaches this router.
       if (!decision.ok && decision.reason === 'unknown_method')
         return refuse('unknown_method', `No method "${method}".`)
-      if (decision.ok && refusedToBrowser(spec, context.browser))
-        answer = refuse('owner_required', BROWSER_NO_TERMINALS)
       // The shell's own: an owner's other clients are refused too.
-      else if (decision.ok && spec.shell && context.shell !== true) answer = refuse('owner_required', SHELL_ONLY)
+      if (decision.ok && spec.shell && context.shell !== true) answer = refuse('owner_required', SHELL_ONLY)
       // Studio's own desktop windows': an owner's web tab and app are refused too.
       else if (decision.ok && refusedOutsideWindow(spec, context)) answer = refuse('owner_required', WINDOW_ONLY)
       else if (!decision.ok) {
@@ -2784,9 +2778,9 @@ function oneFolderPath(folder: string): string {
   return normal.length > 1 && /[\\/]$/u.test(normal) && !/^[A-Za-z]:[\\/]$/u.test(normal) ? normal.slice(0, -1) : normal
 }
 
-/** Whether a connection names any path on this disk: an owner's, unless it is held to the folders Studio knows. */
+/** Whether a connection names any path on this disk: an owner's grant does, wherever it connects from. */
 function namesAnyPath(asking: PathAsker): boolean {
-  return asking.grant.owner && !asking.context.knownFoldersOnly
+  return asking.grant.owner
 }
 
 /**

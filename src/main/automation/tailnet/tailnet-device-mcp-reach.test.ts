@@ -62,6 +62,8 @@ import { createTailnetTools } from './tailnet-tools'
 // projects this machine has open. The second half drives the real listener.
 
 const LOCAL = 'local-only' as const
+/** Every family scope, without `machine:operate`: a device that is a guest of this machine. */
+const FAMILY_SCOPES = TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate')
 const READ = ['workspace:read', 'workspace:operate'] as const
 const OPERATE = ['workspace:operate'] as const
 const CHAT_READ = ['conversation:read', 'conversation:operate'] as const
@@ -232,14 +234,16 @@ function builtInTools(): McpToolRegistration[] {
   return factories.flatMap((factory) => factory(unused))
 }
 
-/** The device scopes that, each on its own, reach a tool; local-only when no grant does. */
+/** The family scopes that, each on its own, reach a tool; local-only when no grant does. */
 function reachOfTool(name: string, tools: McpToolRegistration[]): typeof LOCAL | TailnetScope[] {
   const access = tailnetToolAccess(
     name,
     isStudioGatewayMutation(name, () => tools),
   )
   if ('localOnly' in access && access.localOnly) return LOCAL
-  return TAILNET_SCOPES.filter((scope) => authorizeStudioAccess(tailnetDevicePrincipal([scope]), access).ok)
+  return TAILNET_SCOPES.filter(
+    (scope) => scope !== 'machine:operate' && authorizeStudioAccess(tailnetDevicePrincipal([scope]), access).ok,
+  )
 }
 
 test('every built-in tool has a device decision, and the table names no other', () => {
@@ -252,6 +256,35 @@ test('each tool is reached by exactly the scopes its row names, and a local-only
   const tools = builtInTools()
   for (const [name, expected] of Object.entries(DEVICE_TOOLS))
     assert.deepEqual(reachOfTool(name, tools), expected === LOCAL ? LOCAL : [...expected], name)
+})
+
+/**
+ * What the owner's own device is still refused: handing out access, and the
+ * tools that act for the calling agent's own chat, which a device has not got.
+ */
+const OWNERS_DEVICE_LOCAL = (name: string) =>
+  name.startsWith('tailnet.') ||
+  ['pull_request.', 'local_server.', 'file.', 'plugin.', 'worktree.', 'subagent.'].some((prefix) =>
+    name.startsWith(prefix),
+  ) ||
+  name === 'conversation.compact'
+
+test('the owner’s own device (machine:operate) reaches every tool but handing out access and an agent’s own', () => {
+  const tools = builtInTools()
+  const owners = tailnetDevicePrincipal(['machine:operate'])
+  for (const name of Object.keys(DEVICE_TOOLS)) {
+    const access = tailnetToolAccess(
+      name,
+      isStudioGatewayMutation(name, () => tools),
+      true,
+    )
+    const decision = authorizeStudioAccess(owners, access)
+    if (OWNERS_DEVICE_LOCAL(name)) assert.equal(!decision.ok && decision.reason, 'local_only', name)
+    else assert.ok(decision.ok, name)
+  }
+  // The browser pane and the terminals, which no guest reaches.
+  for (const name of ['browser.snapshot', 'terminal.create', 'agent.launch', 'artifacts.publish'])
+    assert.ok(authorizeStudioAccess(owners, tailnetToolAccess(name, true, true)).ok, name)
 })
 
 // ── The listener itself, over /mcp and /stream ──────────────────────────────
@@ -491,9 +524,12 @@ async function startListener() {
     backlogRoots,
     moved,
     paneReached,
-    // A device paired with every scope, and one paired Read only.
-    ...callsAs(await pair([...TAILNET_SCOPES], 'android-phone')),
+    devices,
+    // A device paired with every family but not as the owner's own, one
+    // paired Read only, and one paired the standard way, the owner's own.
+    ...callsAs(await pair(FAMILY_SCOPES, 'android-phone')),
     readOnly: callsAs(await pair(['workspace:read', 'backlog:read', 'conversation:read'], 'desk-b')),
+    owners: callsAs(await pair([...TAILNET_SCOPES], 'laptop')),
     close: () => server.stop(),
   }
 }
@@ -624,6 +660,45 @@ test("no device reaches this machine's browser pane, over /mcp or /stream, whate
       }
     }
     assert.deepEqual(listener.paneReached, [])
+  } finally {
+    await listener.close()
+  }
+})
+
+test('the owner’s own device is held to none of that: other machines’ chats, any folder, the browser pane', async () => {
+  const listener = await startListener()
+  try {
+    const { owners } = listener
+    for (const call of [owners.overMcp, owners.overStream]) {
+      const listed = await call('workspace.list', {})
+      assert.ok(
+        (listed.value.workspaces as Array<{ id: string }>).some((workspace) => workspace.id === 'w-ssh'),
+        'every workspace, an SSH machine’s too',
+      )
+      // Asked of that machine through this computer, as its window asks.
+      const relayed = await call('conversation.create', {
+        environment: 'env-build-box',
+        workspaceId: 'w-ssh',
+        prompt: 'Go',
+      })
+      assert.notEqual(relayed.code, 'tailnet_local_only')
+      const browsed = await call('browser.status', { workspaceId: 'w-here' })
+      assert.notEqual(browsed.code, 'tailnet_local_only')
+    }
+    assert.ok(listener.reached.includes('ssh:build-box'))
+    assert.ok(listener.paneReached.length > 0)
+    assert.ok((await owners.overMcp('workspace.create', { folderPath: listener.outside })).ok)
+    assert.ok(
+      (await owners.overMcp('conversation.change_project', { workspaceId: 'w-here', folder: listener.outside })).ok,
+    )
+    assert.ok((await owners.overMcp('backlog.list', { projectRoot: listener.outside })).ok)
+    assert.deepEqual(listener.created, [listener.outside])
+    assert.deepEqual(listener.moved, [listener.outside])
+    // Paired again as a guest, it is held to the projects from its next request.
+    const laptop = listener.devices.listDevices().find((device) => device.name === 'laptop')!
+    listener.devices.updateDeviceScopes(laptop.id, FAMILY_SCOPES)
+    assert.equal((await owners.overMcp('workspace.create', { folderPath: listener.outside })).code, 'folder_refused')
+    assert.equal((await owners.overMcp('browser.status', { workspaceId: 'w-here' })).code, 'tailnet_local_only')
   } finally {
     await listener.close()
   }

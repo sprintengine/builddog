@@ -58,7 +58,7 @@ import { TAILNET_PEER_REFUSED_AUDIT_TOOL } from '../gateway-audit'
 import { normalizeAddress } from './tailnet-peer-identity'
 import { parseTailnetEndpoint } from './tailnet-remote-client'
 import { normalizeTailnetScopes, type TailnetReverseGrant } from '../../../shared/tailnet'
-import { tailnetDevicePrincipal, type TailnetDevice } from '../../../shared/tailnet'
+import { tailnetDeviceIsOwners, tailnetDevicePrincipal, type TailnetDevice } from '../../../shared/tailnet'
 import { authorizeStudioAccess } from '../../../../packages/studio-protocol/src/permissions'
 import {
   TAILNET_ROUTE_ACCESS,
@@ -979,6 +979,14 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     }
     const id = jsonRpcIdOf(parsed)
     const isNotification = id === null && !('id' in parsed)
+    // A session's context outlives the pairing it was opened under: whether the
+    // device is the owner's own is read from the pairing as it stands now, into
+    // a copy of the metadata for this dispatch alone. A call in flight keeps the
+    // copy it was dispatched with; the connection's own is replaced, not
+    // changed, so the next list and call read the new answer.
+    if (context.metadata.kind === 'remote-tailnet')
+      context.metadata = { ...context.metadata, ownersDevice: tailnetDeviceIsOwners(device.scopes) }
+    const metadata = { ...context.metadata }
     const params = isRecord(parsed.params) ? parsed.params : {}
     const declared = declaredProtocolVersion(params, protocolHeader)
     if (declared.kind === 'unsupported') {
@@ -990,15 +998,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       return jsonRpcErrorResponse(id, JSONRPC_INVALID_PARAMS, detail)
     }
     try {
-      const outcome = await dispatcher.dispatch(
-        parsed.method,
-        params,
-        context,
-        gateFor(device),
-        requestId === undefined && signal === undefined
-          ? undefined
-          : { ...(requestId === undefined ? {} : { requestId }), ...(signal ? { signal } : {}) },
-      )
+      const outcome = await dispatcher.dispatch(parsed.method, params, context, gateFor(device), {
+        metadata,
+        ...(requestId === undefined ? {} : { requestId }),
+        ...(signal ? { signal } : {}),
+      })
       if (isNotification) return null
       if (outcome.kind === 'no_response') return { jsonrpc: '2.0', id, result: {} }
       if (outcome.kind === 'error') return jsonRpcErrorResponse(id, outcome.code, outcome.errorMessage)
@@ -1014,10 +1018,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   function gateFor(device: TailnetDevice): McpDispatchGate {
     const principal = tailnetDevicePrincipal(device.scopes)
     const decide = (toolName: string) =>
-      authorizeStudioAccess(principal, tailnetToolAccess(toolName, options.isMutation(toolName)))
+      authorizeStudioAccess(principal, tailnetToolAccess(toolName, options.isMutation(toolName), principal.owner))
     return {
-      // A local-only tool is refused whatever the grant: it is not something a
-      // wider grant unlocks, it is off this transport entirely.
+      // A local-only tool is refused whatever the family scopes: it is not
+      // something a wider family unlocks. The owner's own device is served all
+      // but the ones that hand out access or need a calling agent.
       filterTools: (tools) => tools.filter((tool) => decide(tool.name).ok),
       authorizeToolCall: (toolName) => {
         const decision = decide(toolName)
@@ -1041,6 +1046,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         deviceId: device.id,
         deviceName: device.name,
         ...(peerNode ? { peerNode } : {}),
+        ownersDevice: tailnetDeviceIsOwners(device.scopes),
         // The listener proved which paired device this is before dispatch.
         verified: true,
       },

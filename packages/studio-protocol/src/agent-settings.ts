@@ -41,9 +41,8 @@ import type { ProjectKnowledgeValue } from './agent-setup.js'
 // A title and a commit message run one of this machine's agent CLIs outside
 // any chat, for the window's own boxes (a chat's name, the commit message
 // field), and a commit message reads a checkout on this disk: an owner's by
-// declaration, under `conversation:operate`, and never a paired device's. An
-// owner's connection held to known folders (a browser tab) names a checkout
-// only inside the folders the Studio knows.
+// declaration, under `conversation:operate`, and never a paired device's that
+// does not hold the owner's grant.
 //
 // `src/shared` re-exports each type under the name the app has always used.
 

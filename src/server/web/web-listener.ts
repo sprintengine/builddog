@@ -125,9 +125,34 @@ function withHostPlatform(html: string): string {
   return html.replace('<head>', `<head>\n    <meta name="sprintengine-host-platform" content="${process.platform}" />`)
 }
 
-function routeOf(host: string, policy: WebOriginPolicy): WebRoute {
-  const loopback = /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/u.test(host.toLowerCase())
-  return loopback ? 'loopback' : policy.publicOrigins.length > 0 ? 'tailnet' : 'loopback'
+/**
+ * The headers that say a request was forwarded to this listener. `tailscale
+ * serve` removes whatever a client sent under these names and then sets
+ * `X-Forwarded-Host` on every request that it proxies, with `X-Forwarded-For`
+ * and, for a person's device, its identity headers beside it. So a request
+ * from the tailnet always arrives with them and cannot arrive without them. A
+ * program on this machine that sends them itself is only read as being on the
+ * tailnet.
+ */
+const FORWARDED_HEADERS = [
+  'forwarded',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'tailscale-funnel-request',
+  'tailscale-headers-info',
+  'tailscale-user-login',
+] as const
+
+/**
+ * Where a request came from, which decides what a browser that pairs by it
+ * holds. It is loopback only when the request names a loopback address and
+ * nothing says that it was forwarded. Anything else is the tailnet.
+ */
+function webRouteOf(headers: IncomingMessage['headers']): WebRoute {
+  if (FORWARDED_HEADERS.some((name) => headers[name] !== undefined)) return 'tailnet'
+  const host = (headers.host ?? '').toLowerCase()
+  return /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/u.test(host) ? 'loopback' : 'tailnet'
 }
 
 export function createWebListener(options: WebListenerOptions): WebListener {
@@ -230,7 +255,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       }
       const exchanged = options.sessions.exchange(code, {
         userAgent: request.headers['user-agent'] ?? null,
-        route: routeOf(host, policy()),
+        route: webRouteOf(request.headers),
       })
       if (!exchanged.ok) {
         sendJson(response, 400, { ok: false, message: exchanged.message })
@@ -261,7 +286,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       const created = options.pairRequests.create({
         name,
         userAgent: request.headers['user-agent'] ?? null,
-        route: routeOf(host, policy()),
+        route: webRouteOf(request.headers),
       })
       sendJson(response, created.ok ? 200 : 429, created)
       return

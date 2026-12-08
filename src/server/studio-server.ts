@@ -278,8 +278,8 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   // The chat surface over this core's chats (`session.*`): what a window that
   // follows and drives a chat here reaches it by, the desktop's window over
   // its loopback route to an SSH machine included.
-  // No terminal handoff: a machine's terminals are not reached from
-  // another computer (owner ruling).
+  // No terminal handoff: this server has no Resume in terminal of its own,
+  // so it offers none.
   const conversationCommands = core.conversationCommands()
   rpc.provideChat(
     createStudioChatBackend({

@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 
 import { parseComponentTree } from '../../../packages/extension-sdk/src/components/tree'
-import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces as
 // Studio draws it, for its author and their agent (`builddog-extension
@@ -79,7 +79,7 @@ export function createExtensionShotTool(
     },
     mutates: true,
     handler: async (args, context) => {
-      if (context?.metadata.kind === 'remote-tailnet')
+      if (isGuestDevice(context))
         return toolError(
           'not_permitted',
           'A picture is written to this machine’s disk; a paired device cannot take one.',

@@ -27,7 +27,7 @@ import { outstandingPairingNote, pairingExpiry, tailnetReadiness } from './tailn
 import { MachineList, MachineRow } from '../remote/MachineRow'
 import { PairDeviceModal, type PairDeviceTarget } from '../remote/PairDeviceModal'
 import { pairRoute } from '../remote/pairRouteModel'
-import { STANDARD_SCOPES } from '../remote/scopePickerModel'
+import { GRANT_SCOPES, toggleScope } from '../remote/scopePickerModel'
 import { PairRequestCard } from '../remote/PairRequestCard'
 import { OutboundPairRequestCard } from '../remote/OutboundPairRequestCard'
 import { requestIsFor } from '../remote/machineRowModel'
@@ -249,12 +249,28 @@ export function RemoteTailnetSettingsTab() {
       setStatus(result.status)
     })
 
-  const grantStandard = (machine: TailnetMachine): Promise<void> => {
-    const deviceId = machine.inbound?.deviceId
-    if (!deviceId) return Promise.resolve()
+  // Every family, and whatever else it holds: a machine that is the owner's
+  // own stays so when Grant fills in a family that it lacks.
+  const grantFamilies = (machine: TailnetMachine): Promise<void> => {
+    const inbound = machine.inbound
+    if (!inbound) return Promise.resolve()
+    const scopes = GRANT_SCOPES.reduce((held, scope) => toggleScope(held, scope, true), inbound.scopes)
     return run(`Widening what ${machine.name} may do.`, async () => {
-      setStatus(await tailnetApi.tailnetUpdateDeviceScopes(deviceId, [...STANDARD_SCOPES]))
+      setStatus(await tailnetApi.tailnetUpdateDeviceScopes(inbound.deviceId, scopes))
     })
+  }
+
+  // `machine:operate` alone, by name: the one scope that Grant never gives.
+  const setOperate = (machine: TailnetMachine, next: boolean): Promise<void> => {
+    const inbound = machine.inbound
+    if (!inbound) return Promise.resolve()
+    const scopes = toggleScope(inbound.scopes, 'machine:operate', next)
+    return run(
+      next ? `Granting machine:operate to ${machine.name}.` : `Taking machine:operate back from ${machine.name}.`,
+      async () => {
+        setStatus(await tailnetApi.tailnetUpdateDeviceScopes(inbound.deviceId, scopes))
+      },
+    )
   }
 
   const setHttps = (next: boolean): Promise<void> =>
@@ -461,7 +477,8 @@ export function RemoteTailnetSettingsTab() {
                     setPairTarget(pairablePeers.find((peer) => peer.machineName === target.name) ?? { kind: 'code' })
                   }
                   onRevoke={(target) => void forgetMachine(target)}
-                  onGrant={(target) => void grantStandard(target)}
+                  onGrant={(target) => void grantFamilies(target)}
+                  onOperate={(target, next) => void setOperate(target, next)}
                 />
               )
             })}

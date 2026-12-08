@@ -3,7 +3,12 @@ import { homedir } from 'node:os'
 import type { WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import type { TerminalSessionSnapshot } from '../../shared/electron-api'
 import type { Workspace } from '../../shared/workspace'
-import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import {
+  isGuestDevice,
+  type McpConnectionContext,
+  type McpToolRegistration,
+  type McpToolResult,
+} from '../../shared/modules/mcp-tools'
 import type { WorkspaceCreateRequest, WorkspaceCreateResult } from '../../main/workspace-registry-service'
 import type { WorkspaceMutationActor } from '../../main/workspace-sync-service'
 import { workspaceStoresRoot } from '../../main/workspace-store'
@@ -264,8 +269,9 @@ export function workspaceAgentView(
   }
 }
 
+/** A paired device that is not the owner's own: held to this machine's own workspaces and projects. */
 function isPairedDevice(context: McpConnectionContext | undefined): boolean {
-  return context?.metadata?.kind === 'remote-tailnet'
+  return isGuestDevice(context)
 }
 
 function success(structured: Record<string, unknown>): McpToolResult {

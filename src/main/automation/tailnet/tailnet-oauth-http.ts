@@ -2,7 +2,7 @@ import { STUDIO_PRODUCT_NAME } from '../../../shared/product-identity'
 import { randomBytes } from 'crypto'
 import type { IncomingMessage, ServerResponse } from 'http'
 
-import { TAILNET_SCOPES, type TailnetScope } from '../../../shared/tailnet'
+import { TAILNET_FAMILY_SCOPES, TAILNET_SCOPES, type TailnetScope } from '../../../shared/tailnet'
 import type { McpToolCallEvent } from '../mcp-dispatch'
 import { hashSecret, secretsMatch } from './secret-hash'
 import {
@@ -295,7 +295,9 @@ export function createTailnetOAuthHttp(options: {
     const resource = named === null ? `${canonicalOrigin(origin) ?? origin}${TAILNET_MCP_PATH}` : ownResource(named)
     if (!resource) return refuse('invalid_target', 'resource is not this BuildDog’s MCP endpoint.')
     const requested = readScopeParameter(query.get('scope'))
-    const scopes: TailnetScope[] = requested.length > 0 ? requested : [...TAILNET_SCOPES]
+    // An app that names no scopes is granted every family, but not this
+    // machine as the owner's own: that is a device's, asked for by name.
+    const scopes: TailnetScope[] = requested.length > 0 ? requested : [...TAILNET_FAMILY_SCOPES]
 
     if (!allowAttempt(context.peerAddress))
       return refuse(

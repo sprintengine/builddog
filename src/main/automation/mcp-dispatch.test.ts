@@ -319,3 +319,36 @@ test("every tool of the desktop's own that takes no other arguments names the on
     )
   }
 })
+
+test('a tool call keeps the metadata it was dispatched under while its connection’s changes', async () => {
+  let release: () => void = () => undefined
+  const waiting = new Promise<void>((resolve) => (release = resolve))
+  const seen: Array<boolean | undefined> = []
+  const tool: McpToolRegistration = {
+    name: 'probe.owner',
+    description: 'Reports whether its caller is the owner’s own device, before and after a wait.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    handler: async (_args, context) => {
+      seen.push(context?.metadata.ownersDevice)
+      await waiting
+      seen.push(context?.metadata.ownersDevice)
+      return { content: [{ type: 'text', text: 'ok' }] }
+    },
+  }
+  const dispatcher = createMcpDispatcher({
+    serverName: 'test',
+    serverVersion: '0.0.0-test',
+    resolveTools: () => [tool],
+  })
+  const context: McpConnectionContext = { metadata: { kind: 'remote-tailnet', deviceId: 'dev-1', ownersDevice: true } }
+  const running = dispatcher.dispatch('tools/call', { name: 'probe.owner', arguments: {} }, context, undefined, {
+    requestId: 1,
+    metadata: { ...context.metadata },
+  })
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  // The pairing is narrowed while the call waits: the transport replaces the connection's metadata.
+  context.metadata = { ...context.metadata, ownersDevice: false }
+  release()
+  await running
+  assert.deepEqual(seen, [true, true])
+})

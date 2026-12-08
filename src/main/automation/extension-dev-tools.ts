@@ -13,6 +13,7 @@ import {
   type McpConnectionContext,
   type McpToolRegistration,
   type McpToolResult,
+  isGuestDevice,
 } from '../../shared/modules/mcp-tools'
 import { currentInvoker, runAsInvoker, type ExtensionInvoker } from '../module-host/extension-invocation'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
@@ -154,7 +155,7 @@ function devError(code: string, message: string, data?: Record<string, unknown>)
 }
 
 function refusedRemote(context: McpConnectionContext | undefined): McpToolResult | null {
-  return context?.metadata.kind === 'remote-tailnet'
+  return isGuestDevice(context)
     ? toolError(
         'not_permitted',
         'Development folders are paths on the machine BuildDog runs on; a paired device cannot use them.',

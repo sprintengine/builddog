@@ -3832,6 +3832,9 @@ export const en = {
       grantedScopes: 'Granted scopes',
       notGranted: 'Not granted',
       grant: 'Grant',
+      grantScope: (scope: unknown) => `Grant ${scope}`,
+      takeBack: 'Take back',
+      takeBackScope: (scope: unknown) => `Take back ${scope}`,
       whatYouCanDoThere: 'What you can do there',
     },
     // src/renderer/src/components/remote/OutboundPairRequestCard.tsx
@@ -3899,6 +3902,9 @@ export const en = {
       readChatTranscriptsToolDetails: 'Read chat transcripts, tool details and diffs.',
       operateConversations: 'Operate conversations',
       sendMessagesStopTurnsAnswer: 'Send messages, stop turns, answer approvals and questions.',
+      operateThisMachine: 'Operate this machine',
+      runCommandsAndChangeFiles:
+        'Run commands and change files on this machine, as its own window does. The pairing controls are not offered to this device.',
     },
   },
   settings: {
@@ -5293,6 +5299,11 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/rpc/studio-rpc-connection.ts: why a connection is sent away to come back.
+    studioConnection: {
+      grantChanged: 'This app’s grant changed in BuildDog’s Settings.',
+      pairingChanged: 'This device’s pairing changed in BuildDog’s Settings.',
+    },
     // src/main/usage-limits/resume.ts: why a chat's notice waits for the person instead of resuming it.
     stoppedWork: {
       stoppedAgainEachTime: (times: number) =>

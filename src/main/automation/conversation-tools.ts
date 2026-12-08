@@ -4,6 +4,7 @@ import {
   toolSuccess,
   type McpConnectionContext,
   type McpToolRegistration,
+  isGuestDevice,
 } from '../../shared/modules/mcp-tools'
 import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
 import type { ConversationLifecycle } from './conversation-lifecycle'
@@ -781,7 +782,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         const workspaceId = typeof args.workspaceId === 'string' ? args.workspaceId.trim() : caller?.workspaceId
         if (!workspaceId) return toolError('invalid_arguments', 'Name the chat to move: "workspaceId".')
         if (!deps.moveChat) return toolError('unavailable', 'This machine cannot move its chats from here.')
-        if (context?.metadata.kind === 'remote-tailnet' && !(await deps.deviceMayName?.(args.folder)))
+        if (isGuestDevice(context) && !(await deps.deviceMayName?.(args.folder)))
           return toolError(
             'folder_refused',
             'A paired device moves a chat only to a folder inside the projects this machine has open.',

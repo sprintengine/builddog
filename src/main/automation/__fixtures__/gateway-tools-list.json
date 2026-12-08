@@ -474,7 +474,7 @@
     },
     {
       "name": "tailnet.offer_pairing",
-      "sha256": "16ffc074ce64546df05c2725ba58bbecdd4450417e6e7f9c6284fc26bc37f232"
+      "sha256": "80f4982699e302f99d0c97c8016fcd3405418eb5d169ae82f75c8626878aaf26"
     },
     {
       "name": "tailnet.cancel_pairing",
@@ -486,7 +486,7 @@
     },
     {
       "name": "tailnet.approve_pair_request",
-      "sha256": "b9fbdb69c22b08e76a1ed2e6377a4fb949e0e1e930a80e0a129355462d2056c1"
+      "sha256": "4049d518c233a162b9cb05e294674dccf39a9f78d5edb6badeb9cbcdd22287f0"
     },
     {
       "name": "tailnet.deny_pair_request",
@@ -972,7 +972,7 @@
     },
     {
       "name": "tailnet.offer_pairing",
-      "sha256": "16ffc074ce64546df05c2725ba58bbecdd4450417e6e7f9c6284fc26bc37f232"
+      "sha256": "80f4982699e302f99d0c97c8016fcd3405418eb5d169ae82f75c8626878aaf26"
     },
     {
       "name": "tailnet.cancel_pairing",
@@ -984,7 +984,7 @@
     },
     {
       "name": "tailnet.approve_pair_request",
-      "sha256": "b9fbdb69c22b08e76a1ed2e6377a4fb949e0e1e930a80e0a129355462d2056c1"
+      "sha256": "4049d518c233a162b9cb05e294674dccf39a9f78d5edb6badeb9cbcdd22287f0"
     },
     {
       "name": "tailnet.deny_pair_request",

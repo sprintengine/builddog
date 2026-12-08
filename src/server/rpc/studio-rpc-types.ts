@@ -398,12 +398,7 @@ export type StudioRequestContext = {
    * server all the same, and is audited (phase 9 spec, 14.8).
    */
   audited?: boolean
-  /**
-   * The connection reached this server over the tailnet: a folder it searches
-   * or asks about must be one Studio already knows.
-   */
-  knownFoldersOnly?: boolean
-  /** The connection is a browser's, an owner's tab included: it never reaches the terminals (`studio-browser-reach.ts`). */
+  /** The connection is a browser's, an owner's tab included: never one of Studio's own windows (`studio-browser-reach.ts`). */
   browser?: boolean
   /** The window this connection is one of Studio's own for, as main names it; absent for any other client. */
   windowKey?: string
