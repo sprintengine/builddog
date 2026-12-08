@@ -67,7 +67,10 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
       setModules(result.modules)
       setRejected(result.rejected)
     } catch (error) {
-      setMessage({ tone: 'error', text: errorMessage(error, 'Couldn’t list installed extensions.') })
+      setMessage({
+        tone: 'error',
+        text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntListInstalledExtensions),
+      })
     } finally {
       setLoaded(true)
     }
@@ -96,7 +99,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
           if (result.strippedLinks.length > 0) {
             setMessage({
               tone: 'warn',
-              text: `Symbolic links were left out: ${result.strippedLinks.join(', ')}. An extension ships regular files only.`,
+              text: copy.settings.useThirdPartyExtensions.symbolicLinksWereLeftOut(result.strippedLinks.join(', ')),
             })
           }
           await load()
@@ -134,12 +137,10 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
       }
       const notes = [
         ...(result.strippedLinks.length > 0
-          ? [`Symbolic links were left out: ${result.strippedLinks.join(', ')}.`]
+          ? [copy.settings.useThirdPartyExtensions.symbolicLinksWereLeftOut2(result.strippedLinks.join(', '))]
           : []),
         ...(result.leftOut && result.leftOut.length > 0
-          ? [
-              `BuildDog installed the Claude Code plugin’s skills and MCP servers. Left out: ${result.leftOut.join('; ')}.`,
-            ]
+          ? [copy.settings.useThirdPartyExtensions.buildDogInstalledTheClaudeCode(result.leftOut.join('; '))]
           : []),
       ]
       if (notes.length > 0) setMessage({ tone: 'warn', text: notes.join(' ') })
@@ -160,7 +161,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
       try {
         return await afterInstall(await catalogueLifecycle.installFrom(from))
       } catch (error) {
-        const text = errorMessage(error, 'Couldn’t install it.')
+        const text = errorMessage(error, copy.settings.useThirdPartyExtensions.couldntInstallIt)
         setMessage({ tone: 'error', text })
         return { ok: false, message: text }
       } finally {
@@ -199,7 +200,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
       }
       const result = await catalogueLifecycle.setEnabled(moduleId, enabled)
       if (!result.ok) {
-        setMessage({ tone: 'error', text: result.message || 'Couldn’t switch it.' })
+        setMessage({ tone: 'error', text: result.message || copy.settings.useThirdPartyExtensions.couldntSwitchIt })
         await load()
         return false
       }
@@ -226,7 +227,10 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         // An install from a browser tab is approved there too: approving names nothing on a disk.
         const result = await catalogueLifecycle.approve(id, module.approval.fingerprint)
         if (!result.ok) {
-          setMessage({ tone: 'error', text: result.message || `Couldn’t approve ${module.manifest.displayName}.` })
+          setMessage({
+            tone: 'error',
+            text: result.message || copy.settings.useThirdPartyExtensions.couldntApprove(module.manifest.displayName),
+          })
           await load()
           return false
         }
@@ -235,7 +239,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         await load()
         return true
       } catch (error) {
-        setMessage({ tone: 'error', text: errorMessage(error, 'Couldn’t approve it.') })
+        setMessage({ tone: 'error', text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntApproveIt) })
         return false
       } finally {
         setPendingId(null)
@@ -254,7 +258,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         if (!lifecycle) {
           setMessage({
             tone: 'error',
-            text: `${name} is a development folder. Remove it from a window on BuildDog’s own machine.`,
+            text: copy.settings.useThirdPartyExtensions.isADevelopmentFolderRemove(name),
           })
           return
         }
@@ -262,7 +266,11 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         setMessage(null)
         try {
           const result = await lifecycle.devUnload(module.development.folder)
-          if (!result.ok) setMessage({ tone: 'error', text: result.message || `Couldn’t remove ${name}.` })
+          if (!result.ok)
+            setMessage({
+              tone: 'error',
+              text: result.message || copy.settings.useThirdPartyExtensions.couldntRemove(name),
+            })
           await refreshThirdPartyRendererModules()
           await load()
         } finally {
@@ -276,10 +284,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         // project is deleted, so a module installed under the same id later
         // starts empty; work it saved inside a project is the person's and is
         // never touched — saying so is what makes the button pressable.
-        body:
-          'Its files are removed, with its settings, the data it stored ' +
-          'outside your projects and the keys you gave it. Work it saved in your projects stays. Its worker, ' +
-          'if it is running, stops now.',
+        body: copy.settings.useThirdPartyExtensions.itsFilesAreRemoved,
         confirmLabel: copy.settings.useThirdPartyExtensions.uninstall2,
         tone: 'danger',
       })
@@ -303,7 +308,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         }
         await load()
       } catch (error) {
-        setMessage({ tone: 'error', text: errorMessage(error, 'Uninstall failed.') })
+        setMessage({ tone: 'error', text: errorMessage(error, copy.settings.useThirdPartyExtensions.uninstallFailed) })
       } finally {
         setPendingId(null)
       }
@@ -314,7 +319,8 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
   const reveal = useCallback(async (module: ThirdPartyModuleView) => {
     if (typeof window.api.revealThirdPartyModule !== 'function') return
     const result = await window.api.revealThirdPartyModule(module.manifest.id)
-    if (!result.ok) setMessage({ tone: 'error', text: result.message ?? 'Couldn’t open its folder.' })
+    if (!result.ok)
+      setMessage({ tone: 'error', text: result.message ?? copy.settings.useThirdPartyExtensions.couldntOpenItsFolder })
   }, [])
 
   return {

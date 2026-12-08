@@ -7,6 +7,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // What a web tab asks of the Studio that served it (`webFolders.browse`,
 // `webPreviews.*`, and the `webPreviews.changed` stream), over the tab's own
@@ -21,7 +22,7 @@ function commandId(): string {
 
 async function served() {
   const client = await windowStudioClient()
-  if (!client.supports(STUDIO_WEB_TAB_CAPABILITY)) throw new Error('This copy of BuildDog runs no web listener.')
+  if (!client.supports(STUDIO_WEB_TAB_CAPABILITY)) throw new Error(copy.studio.webTab.thisCopyOfBuildDogRuns)
   return client
 }
 

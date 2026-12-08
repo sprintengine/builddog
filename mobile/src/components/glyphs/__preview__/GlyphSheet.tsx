@@ -82,7 +82,7 @@ export function GlyphSheet() {
 
   return (
     <ScrollView style={styles.canvas} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{copy.phone.components.glyphs.preview.glyphSheet.glyphPack}{theme.name}</Text>
+      <Text style={styles.title}>{copy.phone.components.glyphs.preview.glyphSheet.glyphPack(theme.name)}</Text>
 
       <Section title={copy.phone.components.glyphs.preview.glyphSheet.lifecycle} caption={copy.phone.components.glyphs.preview.glyphSheet.shapeCarriesTheStateTone}>
         <View style={styles.grid}>
@@ -110,7 +110,7 @@ export function GlyphSheet() {
           ))}
           <View style={styles.cell}>
             <WorkingMark size={iconSize.md} />
-            <Text style={styles.cellLabel}>working</Text>
+            <Text style={styles.cellLabel}>{copy.phone.components.glyphs.preview.glyphSheet.working}</Text>
           </View>
         </View>
       </Section>
@@ -146,13 +146,13 @@ export function GlyphSheet() {
           {DIFFICULTIES.map((difficulty) => (
             <View key={difficulty ?? "unset"} style={styles.cell}>
               <DifficultyLabel difficulty={difficulty} />
-              <Text style={styles.cellLabel}>{difficulty ?? "unset"}</Text>
+              <Text style={styles.cellLabel}>{difficulty ?? copy.phone.components.glyphs.preview.glyphSheet.unset}</Text>
             </View>
           ))}
           {CRITICALITIES.map((level) => (
             <View key={level ?? "unset"} style={styles.cell}>
               <CriticalityBars level={level} size={iconSize.sm} />
-              <Text style={styles.cellLabel}>{level ?? "unset"}</Text>
+              <Text style={styles.cellLabel}>{level ?? copy.phone.components.glyphs.preview.glyphSheet.unset}</Text>
             </View>
           ))}
         </View>

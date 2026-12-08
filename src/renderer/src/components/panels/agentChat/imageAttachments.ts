@@ -10,6 +10,7 @@ import {
 } from '../../../../../shared/conversation-attachments'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { isDngFile } from '../../../utils/imageFileTransfer'
+import { copy } from '../../../../../shared/copy'
 
 // ── Image attachments (D3/1774) ─────────────────────────────────────────────
 
@@ -61,11 +62,10 @@ export function formatAttachmentBytes(bytes: number): string {
 // downscaling, so it is checked there instead of here.
 export function attachmentRejection(file: { name?: string; type: string }, currentCount: number): string | null {
   if (!isAttachableImageType(file.type) || isDngFile({ name: file.name ?? '', type: file.type })) {
-    const named = file.name ? `${file.name} is not` : 'That file is not'
-    return `${named} an image Claude can read. Attach a PNG, JPEG, WebP, or GIF.`
+    return copy.panels.agentChat.imageAttachments.isNotAnImageClaudeCanRead(file.name)
   }
   if (currentCount >= MAX_ATTACHMENTS_PER_TURN) {
-    return `A message can carry at most ${MAX_ATTACHMENTS_PER_TURN} images.`
+    return copy.panels.agentChat.imageAttachments.aMessageCanCarryAtMost(MAX_ATTACHMENTS_PER_TURN)
   }
   return null
 }
@@ -85,7 +85,7 @@ export function readFileAsDataUrl(file: Blob & { name?: string }): Promise<strin
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
-    reader.onerror = () => reject(new Error(`Could not read ${file.name || 'the image'}.`))
+    reader.onerror = () => reject(new Error(copy.panels.agentChat.imageAttachments.couldNotRead(file.name)))
     reader.readAsDataURL(file)
   })
 }
@@ -98,7 +98,7 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('That image could not be decoded.'))
+    image.onerror = () => reject(new Error(copy.panels.agentChat.imageAttachments.thatImageCouldNotBe))
     image.src = src
   })
 }
@@ -125,7 +125,7 @@ export async function readImageAttachment(file: File, id: string): Promise<Conve
     // animated GIF, which a canvas round-trip would flatten to one frame.
     if (fits && sameSize) {
       const original = splitImageDataUrl(await readFileAsDataUrl(file))
-      if (!original) throw new Error(`Could not read ${file.name || 'the image'}.`)
+      if (!original) throw new Error(copy.panels.agentChat.imageAttachments.couldNotRead(file.name))
       return {
         id,
         mediaType: original.mediaType,
@@ -139,7 +139,7 @@ export async function readImageAttachment(file: File, id: string): Promise<Conve
     canvas.width = target.width
     canvas.height = target.height
     const context = canvas.getContext('2d')
-    if (!context) throw new Error('This window cannot resize images right now.')
+    if (!context) throw new Error(copy.panels.agentChat.imageAttachments.thisWindowCannotResizeImages)
     context.drawImage(image, 0, 0, target.width, target.height)
 
     // Keep the source encoding when it can hold the image; fall back to JPEG only
@@ -155,14 +155,17 @@ export async function readImageAttachment(file: File, id: string): Promise<Conve
     if (encoded && encoded.size > MAX_ATTACHMENT_BYTES && preferredType !== 'image/jpeg') {
       encoded = await canvasToBlob(canvas, 'image/jpeg', ATTACHMENT_JPEG_QUALITY)
     }
-    if (!encoded) throw new Error(`Could not prepare ${file.name || 'the image'} for sending.`)
+    if (!encoded) throw new Error(copy.panels.agentChat.imageAttachments.couldNotPrepare(file.name))
     if (encoded.size > MAX_ATTACHMENT_BYTES) {
       throw new Error(
-        `${file.name || 'That image'} is still over ${formatAttachmentBytes(MAX_ATTACHMENT_BYTES)} after resizing.`,
+        copy.panels.agentChat.imageAttachments.stillOverAfterResizing(
+          file.name,
+          formatAttachmentBytes(MAX_ATTACHMENT_BYTES),
+        ),
       )
     }
     const payload = splitImageDataUrl(await readFileAsDataUrl(encoded).catch(() => ''))
-    if (!payload) throw new Error(`Could not prepare ${file.name || 'the image'} for sending.`)
+    if (!payload) throw new Error(copy.panels.agentChat.imageAttachments.couldNotPrepare(file.name))
     return {
       id,
       mediaType: payload.mediaType,

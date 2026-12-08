@@ -8,6 +8,7 @@ import type {
   TerminalVisibilityOptions,
 } from '../../../packages/studio-protocol/src/public'
 import type { TerminalViewer } from './terminal-viewer'
+import { copy } from '../../shared/copy'
 
 // The terminals on this machine, as the Studio protocol serves them
 // (`packages/studio-protocol/src/terminals.ts`): the one way any client, the
@@ -132,7 +133,7 @@ export function createStudioTerminals(options: StudioTerminalsOptions): StudioTe
       return {
         ok: false,
         sessionId: params.sessionId,
-        message: 'This terminal is shown in another window.',
+        message: copy.server.terminals.studioTerminals.thisTerminalIsShownIn,
         exitCode: 1,
       }
     const viewer = viewerOf(params.sessionId, caller) ?? stranger()

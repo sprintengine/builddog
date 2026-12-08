@@ -65,7 +65,12 @@ function OpenTabRow({
 }) {
   const kindLabel = paneKindDefinition(tab.kind).label
   const label = paneTabLabel(tab)
-  const detail = [label === kindLabel ? null : label, item.agent ? 'Agent using it' : null].filter(Boolean).join(' · ')
+  const detail = [
+    label === kindLabel ? null : label,
+    item.agent ? copy.workspace.pane.panel.chatPanelOpenNow.agentUsingIt : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div
       className="group/open relative"

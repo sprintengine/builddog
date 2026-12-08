@@ -30,6 +30,7 @@ import type { WorkspaceRegistryRecord } from '../../shared/workspace-registry'
 import { gatewayConversation } from '../../server/tools/client-tool-gateway'
 import { createDraftRuns } from '../ipc/text-generation-draft'
 import type { DraftInputOutcome } from '../pull-request-create'
+import { copy } from '../../shared/copy'
 
 // The chat's "Create PR" on the machine that holds the chat (owner ruling
 // 2026-10-18: apart from the machine's mark, a remote chat looks and behaves
@@ -116,11 +117,25 @@ export function chatCheckoutFromRegistry(
   return (key) => {
     const record = getRecord(key.workspaceId)
     if (!record)
-      return { ok: false, code: 'unknown_workspace', message: `Workspace "${key.workspaceId}" is not known here.` }
+      return {
+        ok: false,
+        code: 'unknown_workspace',
+        message: copy.main.automation.conversationPullRequestTools.workspaceIsNotKnownHere(key.workspaceId),
+      }
     const agent = record.agents[key.agentId]
-    if (!agent) return { ok: false, code: 'unknown_conversation', message: 'That chat is not known here.' }
+    if (!agent)
+      return {
+        ok: false,
+        code: 'unknown_conversation',
+        message: copy.main.automation.conversationPullRequestTools.thatChatIsNotKnown,
+      }
     const root = conversationWorkingRoot(agent, record.folderPath)
-    if (!root) return { ok: false, code: 'workspace_without_folder', message: 'That chat has no folder here.' }
+    if (!root)
+      return {
+        ok: false,
+        code: 'workspace_without_folder',
+        message: copy.main.automation.conversationPullRequestTools.thatChatHasNoFolder,
+      }
     return { ok: true, root }
   }
 }
@@ -145,7 +160,7 @@ const PIN_PROPERTY = {
 function idArg(args: Record<string, unknown>, key: string): string | McpToolResult {
   const value = args[key]
   if (typeof value !== 'string' || !value || value.length > ID_MAX)
-    return toolError('invalid_arguments', `"${key}" must be a non-empty string.`)
+    return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.mustBeANonEmpty(key))
   return value
 }
 
@@ -173,8 +188,8 @@ function refuseAnotherChat(context: McpConnectionContext | undefined, key: ChatK
   return toolError(
     'forbidden',
     own
-      ? "An agent works on its own chat's pull request only, and this names another chat."
-      : 'Only an agent BuildDog started works on a pull request here, and only on its own chat.',
+      ? copy.main.automation.conversationPullRequestTools.anAgentWorksOnIts
+      : copy.main.automation.conversationPullRequestTools.onlyAnAgentBuildDogStarted,
   )
 }
 
@@ -182,7 +197,7 @@ function refuseAnotherChat(context: McpConnectionContext | undefined, key: ChatK
 function pinArg(args: Record<string, unknown>): { pin: PullRequestCheckoutPin | undefined } | McpToolResult {
   if (args.pin === undefined) return { pin: undefined }
   const pin = readPullRequestCheckoutPin(args.pin)
-  if (!pin) return toolError('invalid_arguments', '"pin" is the branch and commit the state answered.')
+  if (!pin) return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.pinIsTheBranchAnd)
   return { pin }
 }
 
@@ -245,8 +260,7 @@ export function createConversationPullRequests(deps: ConversationPullRequestTool
         return {
           ok: false,
           code: 'text_generation_off',
-          message:
-            'Text generation is off on this machine (Settings → Agents → Text generation), so write the title and description yourself.',
+          message: copy.main.automation.conversationPullRequestTools.textGenerationIsOffOn,
         }
       const result = await drafts.run(
         draftId === null ? null : draftKey(caller, key, draftId),
@@ -297,7 +311,10 @@ export function createConversationPullRequests(deps: ConversationPullRequestTool
         ...(linked.ok
           ? {}
           : {
-              recordMessage: `The pull request is open (${outcome.url}), but it could not be recorded: ${linked.message}`,
+              recordMessage: copy.main.automation.conversationPullRequestTools.thePullRequestIsOpen(
+                outcome.url,
+                linked.message,
+              ),
             }),
       }
     },
@@ -355,7 +372,7 @@ export function createConversationPullRequestTools(deps: ConversationPullRequest
         args.draftId !== undefined &&
         (typeof args.draftId !== 'string' || !args.draftId || args.draftId.length > ID_MAX)
       )
-        return toolError('invalid_arguments', '"draftId" must be a non-empty string when provided.')
+        return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.draftIdMustBeANon)
       const draftId = typeof args.draftId === 'string' ? args.draftId : null
       const result = await pullRequests.draft(key, callerOf(context), draftId)
       if (isChatPullRequestRefusal(result)) return refusal(result)
@@ -428,7 +445,7 @@ export function createConversationPullRequestTools(deps: ConversationPullRequest
       const key = chatArg(args, context)
       if (isResult(key)) return key
       if (typeof args.title !== 'string' || !args.title.trim() || typeof args.body !== 'string')
-        return toolError('invalid_arguments', '"title" and "body" are the pull request\'s text.')
+        return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.titleAndBodyAreThe)
       const pinned = pinArg(args)
       if (isResult(pinned)) return pinned
       const outcome = await pullRequests.create(key, { title: args.title, body: args.body }, pinned.pin)

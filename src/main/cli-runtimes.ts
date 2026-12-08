@@ -21,6 +21,7 @@ import {
 import type { CliUpdateAllItem, CliUpdateAllResult } from '../shared/ipc/cli-update-all'
 import { isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../shared/execution-host'
 import type { CliModelDiscoveryInput } from '../shared/ipc/cli-model-discovery'
+import { copy } from '../shared/copy'
 import { discoverAndBroadcastCliModels } from './model-discovery/discovery-pass'
 
 type Runtime = Partial<CliRuntimeSettings> | undefined
@@ -154,7 +155,7 @@ export function createCliRuntimes(
               if (done.error) item.error = done.error
             } else if (!done.ok) {
               item.state = 'failed'
-              item.error = done.error ?? 'The update did not finish.'
+              item.error = done.error ?? copy.main.cliRuntimes.theUpdateDidNotFinish
             } else {
               item.state =
                 done.version && done.version.trim() === (target.currentVersion ?? '').trim() ? 'unchanged' : 'updated'
@@ -225,7 +226,7 @@ function alreadyRunning(cli: AgentCli, kind: CliRun['kind']): CliInstallResult {
     version: null,
     resolvedPath: null,
     log: '',
-    error: `It is already being ${kind === 'update' ? 'updated' : 'installed'} on this machine. Try again once that has finished.`,
+    error: copy.main.cliRuntimes.alreadyBeingUpdatedOrInstalled(kind === 'update'),
   }
 }
 

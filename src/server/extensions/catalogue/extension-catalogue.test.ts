@@ -270,6 +270,7 @@ describe('installing from a catalogue entry', () => {
     expect(!refused.ok && refused.message).toMatch(/only BuildDog’s official catalogue/)
     const community = (await env.lifecycle.catalogue.catalogues(true)).find((catalogue) => catalogue.id === 'community')
     expect(community?.error).toMatch(/only BuildDog’s official catalogue may list/)
+    expect(community?.unread).toBeUndefined()
     expect(community?.entries).toEqual([])
 
     env.serveCatalogue('official', [entry])
@@ -1078,6 +1079,13 @@ describe('parity', () => {
     env.advance(AUTO_UPDATE_HOLD_BACK_MS + 1)
     await env.lifecycle.catalogue.runUpdates()
     expect((await env.installed())[0]?.extension.version).toBe('1.0.0')
+  })
+
+  test('a catalogue that has never been read says so, and is marked unread rather than failed', async () => {
+    const env = setup()
+    const [official] = await env.lifecycle.catalogue.catalogues()
+    expect(official).toMatchObject({ id: 'official', unread: true, entries: [] })
+    expect(official?.error).toBeTruthy()
   })
 
   test('the community catalogue can be removed, and added back', async () => {

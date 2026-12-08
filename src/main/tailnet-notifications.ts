@@ -1,5 +1,6 @@
 import type { TailnetPushPayload } from '../shared/tailnet'
 import type { MeshEvent } from '../shared/tailnet-mesh'
+import { copy } from '../shared/copy'
 
 // OS notifications for pairing and reachability (pair-from-the-scan-and-
 // stay-paired, phase 3): the app's first use of the system notification
@@ -79,14 +80,14 @@ export function tailnetNotice(payload: TailnetPushPayload): TailnetNotice | null
   if (event.oauth) {
     return {
       key: `pair-request:${event.requestId}`,
-      title: `${event.deviceName} wants access to BuildDog`,
-      body: 'An MCP client is signing in. Open BuildDog and enter the code its sign-in page shows to allow it.',
+      title: copy.main.tailnetNotifications.wantsAccessToBuildDog(event.deviceName),
+      body: copy.main.tailnetNotifications.anMCPClientIsSigning,
     }
   }
   return {
     key: `pair-request:${event.requestId}`,
-    title: `Pair request from ${who}`,
-    body: 'Open BuildDog to enter its code and allow it. It expires in five minutes.',
+    title: copy.main.tailnetNotifications.pairRequestFrom(who),
+    body: copy.main.tailnetNotifications.openBuildDogToEnterIts,
   }
 }
 
@@ -99,17 +100,29 @@ export function meshNotice(event: MeshEvent): TailnetNotice | null {
       case 'approved':
         return {
           key,
-          title: `Paired with ${machine}`,
+          title: copy.main.tailnetNotifications.pairedWith(machine),
           body: event.request.reverseOffered
-            ? 'Both ways. Its workspaces and chats are in the Mesh, and it can open this device.'
-            : 'Its workspaces and chats are in the Mesh.',
+            ? copy.main.tailnetNotifications.bothWaysItsWorkspacesAnd
+            : copy.main.tailnetNotifications.itsWorkspacesAndChatsAre,
         }
       case 'denied':
-        return { key, title: `${machine} declined`, body: 'Someone there said no. Ask again when it suits.' }
+        return {
+          key,
+          title: copy.main.tailnetNotifications.declined(machine),
+          body: copy.main.tailnetNotifications.someoneThereSaidNoAsk,
+        }
       case 'expired':
-        return { key, title: `${machine} did not answer in time`, body: 'Ask again when someone is at it.' }
+        return {
+          key,
+          title: copy.main.tailnetNotifications.didNotAnswerInTime(machine),
+          body: copy.main.tailnetNotifications.askAgainWhenSomeoneIs,
+        }
       case 'failed':
-        return { key, title: `Pairing with ${machine} did not complete`, body: event.detail ?? '' }
+        return {
+          key,
+          title: copy.main.tailnetNotifications.pairingWithDidNotComplete(machine),
+          body: event.detail ?? '',
+        }
       default:
         return null
     }
@@ -117,8 +130,8 @@ export function meshNotice(event: MeshEvent): TailnetNotice | null {
   if (event.kind === 'machine-reachability' && event.unauthorized) {
     return {
       key: `revoked:${event.connectionId}`,
-      title: `${event.machineName} revoked this device`,
-      body: 'Its pairing was taken back over there. Pair again from Settings → Remote when you want it back.',
+      title: copy.main.tailnetNotifications.revokedThisDevice(event.machineName),
+      body: copy.main.tailnetNotifications.itsPairingWasTakenBack,
     }
   }
   return null

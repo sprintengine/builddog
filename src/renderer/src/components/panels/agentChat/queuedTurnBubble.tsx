@@ -35,12 +35,14 @@ export function queuedTurnSendNow(options: {
   steering: boolean
 }): QueuedTurnSendNow {
   const kind = options.canSteer ? 'steer' : 'interrupt'
-  const label = options.canSteer ? 'Send now' : 'Stop and send'
+  const label = options.canSteer
+    ? copy.panels.agentChat.queuedTurnBubble.sendNow
+    : copy.panels.agentChat.queuedTurnBubble.stopAndSend
   const refuse = (reason: string): QueuedTurnSendNow => ({ kind, label, disabled: true, reason })
-  if (options.awaitingApproval) return refuse('Answer the open request first — the agent is waiting on it.')
-  if (options.steering) return refuse('The last message is still being delivered.')
-  if (options.stopping) return refuse('The turn is stopping.')
-  if (!options.activeTurn) return refuse('The turn is still starting.')
+  if (options.awaitingApproval) return refuse(copy.panels.agentChat.queuedTurnBubble.answerTheOpenRequestFirst)
+  if (options.steering) return refuse(copy.panels.agentChat.queuedTurnBubble.theLastMessageIsStill)
+  if (options.stopping) return refuse(copy.panels.agentChat.queuedTurnBubble.theTurnIsStopping)
+  if (!options.activeTurn) return refuse(copy.panels.agentChat.queuedTurnBubble.theTurnIsStillStarting)
   return { kind, label, disabled: false }
 }
 
@@ -90,9 +92,9 @@ export function QueuedTurnRow({
   shortcutLabel,
   onSendNow,
   onEdit,
-  editHint = 'Take it back into the composer',
-  status = 'Queued',
-  statusHint = 'Sends when this turn ends',
+  editHint = copy.panels.agentChat.queuedTurnBubble.takeItBackIntoThe,
+  status = copy.panels.agentChat.queuedTurnBubble.queued,
+  statusHint = copy.panels.agentChat.queuedTurnBubble.sendsWhenThisTurnEnds,
   failed = false,
 }: {
   text: string
@@ -119,8 +121,8 @@ export function QueuedTurnRow({
   const sendNowHint = sendNow
     ? (sendNow.reason ??
       (sendNow.kind === 'steer'
-        ? `Give this to the agent while it works (${shortcutLabel})`
-        : `Stop the reply and send this instead (${shortcutLabel})`))
+        ? copy.panels.agentChat.queuedTurnBubble.giveThisToTheAgent(shortcutLabel)
+        : copy.panels.agentChat.queuedTurnBubble.stopTheReplyAndSend(shortcutLabel)))
     : null
   return (
     <ComposerTrayRow

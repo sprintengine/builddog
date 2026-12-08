@@ -34,6 +34,7 @@ import { recoverPool } from './pool-recovery'
 import { release, releaseLeasesOf, returnUnused } from './pool-return'
 import type { PoolChat } from './pool-idle'
 import { reservationAt } from './pool-slot-steps'
+import { copy } from '../../shared/copy'
 
 export type { PoolChat } from './pool-idle'
 
@@ -314,11 +315,15 @@ export type WorktreePoolService = ReturnType<typeof createWorktreePoolService>
 
 /** A lease's catch-up ({@link catchUp}), as a window's pool action answers it. */
 export function catchUpResult(outcome: CatchUpOutcome): WorktreePoolActionResult {
-  if (outcome.kind === 'moved') return { ok: true, message: outcome.note ?? `Moved to ${outcome.ref}.` }
+  if (outcome.kind === 'moved')
+    return { ok: true, message: outcome.note ?? copy.main.worktreePool.worktreePoolService.movedTo(outcome.ref) }
   if (outcome.kind === 'current') return { ok: true, message: outcome.note }
-  if (outcome.kind === 'worked-in') return { ok: true, message: 'Left as it is: it has been worked in.' }
-  if (outcome.kind === 'not-found') return { ok: false, message: 'No such lease.' }
-  if (outcome.kind === 'busy') return { ok: false, message: 'Another BuildDog is using this pool.' }
+  if (outcome.kind === 'worked-in')
+    return { ok: true, message: copy.main.worktreePool.worktreePoolService.leftAsItIsIt }
+  if (outcome.kind === 'not-found')
+    return { ok: false, message: copy.main.worktreePool.worktreePoolService.noSuchLease }
+  if (outcome.kind === 'busy')
+    return { ok: false, message: copy.main.worktreePool.worktreePoolService.anotherBuildDogIsUsingThis }
   return { ok: false, message: outcome.message }
 }
 
@@ -504,6 +509,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
       pool.instance = 'unknown'
       pool.recovered = null
     }
+    // not-copy: The holder is named only in the pool's log line, which no window shows.
     const result = await acquireInstanceLock(pool.containerPath, instanceId, deps.lockDeps).catch(() => ({
       ok: false as const,
       holder: 'unreadable lock',
@@ -621,13 +627,17 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
     if (input.kind === 'release') return releaseAction(input.leaseId, input.unused === true)
     if (input.kind === 'catch-up') return catchUpResult(await catchUp(ctx, input.leaseId))
     const pool = await poolFor(input.repoRoot, false)
-    if (!pool) return { ok: false, message: 'This repository has no worktree pool.' }
-    if (!(await ready(pool))) return { ok: false, message: 'Another BuildDog is using this pool.' }
+    if (!pool) return { ok: false, message: copy.main.worktreePool.worktreePoolService.thisRepositoryHasNoWorktree }
+    if (!(await ready(pool)))
+      return { ok: false, message: copy.main.worktreePool.worktreePoolService.anotherBuildDogIsUsingThis }
     const slot = slotById(pool, input.slotId)
-    if (!slot) return { ok: false, message: 'No such worktree in the pool.' }
+    if (!slot) return { ok: false, message: copy.main.worktreePool.worktreePoolService.noSuchWorktreeInThe }
     if (input.kind === 'evict') {
+      // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
       const evicted = await evictSlot(ctx, pool, slot, 'by request')
-      return evicted === true ? { ok: true, message: 'Removed.' } : { ok: false, message: evicted }
+      return evicted === true
+        ? { ok: true, message: copy.main.worktreePool.worktreePoolService.removed }
+        : { ok: false, message: evicted }
     }
     if (input.kind === 'clear-ignored') return clearIgnored(ctx, pool, slot)
     return heldAction(ctx, pool, slot, input.action, input.message)
@@ -636,11 +646,13 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
   /** A lease given back by the window that took it, whose chat went before it landed. */
   async function releaseAction(leaseId: string, unused: boolean): Promise<WorktreePoolActionResult> {
     const outcome = await release(ctx, leaseId, { dropUnusedBranch: unused })
-    if (outcome === 'returned') return { ok: true, message: 'Returned to the pool.' }
-    if (outcome === 'held') return { ok: true, message: 'Held: it has changes a person should look at.' }
-    if (outcome === 'not-found') return { ok: false, message: 'No such lease.' }
-    if (outcome === 'busy') return { ok: false, message: 'Another BuildDog is using this pool.' }
-    return { ok: false, message: 'Something is running or starting in it; the next sweep returns it.' }
+    if (outcome === 'returned')
+      return { ok: true, message: copy.main.worktreePool.worktreePoolService.returnedToThePool }
+    if (outcome === 'held') return { ok: true, message: copy.main.worktreePool.worktreePoolService.heldItHasChangesA }
+    if (outcome === 'not-found') return { ok: false, message: copy.main.worktreePool.worktreePoolService.noSuchLease }
+    if (outcome === 'busy')
+      return { ok: false, message: copy.main.worktreePool.worktreePoolService.anotherBuildDogIsUsingThis }
+    return { ok: false, message: copy.main.worktreePool.worktreePoolService.somethingIsRunningOrStarting }
   }
 
   /** The lease an agent took through MCP, by the slot path it was given. */

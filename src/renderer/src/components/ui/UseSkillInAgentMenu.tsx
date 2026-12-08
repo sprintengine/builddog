@@ -59,7 +59,7 @@ export function UseSkillInAgentMenu({
   preferred,
   onUse,
   onNewAgent,
-  label = 'Use in agent',
+  label = copy.ui.useSkillInAgentMenu.useInAgent,
   emphasis = 'outline',
   size = 'sm',
   placement = 'bottom-end',

@@ -77,8 +77,10 @@ export default function CheckpointDiffWindow({ request }: { request: string }) {
           className="app-drag-region"
         >
           <span className="truncate">
-            {input?.path ?? 'Turn changes'} ·{' '}
-            {input && 'toolUseId' in input ? 'Recorded edit and surrounding context' : 'Before / after turn'}
+            {input?.path ?? copy.auxWindows.checkpointDiffWindow.turnChanges} ·{' '}
+            {input && 'toolUseId' in input
+              ? copy.auxWindows.checkpointDiffWindow.recordedEditAndSurroundingContext
+              : copy.auxWindows.checkpointDiffWindow.beforeAfterTurn}
           </span>
           <ToolbarSpacer />
           <WindowCloseButton onClick={() => void window.api.windowClose()} />

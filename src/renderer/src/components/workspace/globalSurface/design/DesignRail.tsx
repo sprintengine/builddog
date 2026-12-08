@@ -117,7 +117,8 @@ export function DesignRail({
       // picker wears, so one word has one look across the app. Reading it out
       // as "3 new" rather than a bare "3" is the whole accessible name: a
       // number beside a system name means nothing on its own.
-      mark: newCount > 0 ? <NewChip>{`${newCount} new`}</NewChip> : undefined,
+      mark:
+        newCount > 0 ? <NewChip>{copy.workspace.globalSurface.design.designRail.new2(newCount)}</NewChip> : undefined,
     }
   }
   const groups: SurfaceRailGroup[] = modelGroups.map((group) => ({
@@ -172,7 +173,7 @@ export function DesignRail({
       }
       // The lens is narrower than the systems behind it. Say so, rather than
       // letting a filtered-empty rail read as "you have no design systems".
-      emptyNotice={entries.length > 0 ? 'No design systems match.' : undefined}
+      emptyNotice={entries.length > 0 ? copy.workspace.globalSurface.design.designRail.noDesignSystemsMatch : undefined}
     />
   )
 }

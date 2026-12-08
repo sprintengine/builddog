@@ -41,16 +41,16 @@ export type SkillCliEntry = {
 }
 
 /** No workspace folder, so nothing to install into and no harness dirs to write. */
-export const NO_WORKSPACE_FOLDER_MESSAGE = 'Open a folder in this workspace before using a skill in an agent.'
+export const NO_WORKSPACE_FOLDER_MESSAGE = appCopy.utils.useSkillInAgent.openAFolderInThis
 
 /** The skill row resolved to nothing in the workspace inventory. */
-export const SKILL_NOT_IN_WORKSPACE_MESSAGE = 'This skill is missing from the workspace inventory.'
+export const SKILL_NOT_IN_WORKSPACE_MESSAGE = appCopy.utils.useSkillInAgent.thisSkillIsMissingFrom
 
 /** No live agent to paste into. */
-export const NO_LIVE_AGENT_MESSAGE = 'No running agents'
+export const NO_LIVE_AGENT_MESSAGE = appCopy.utils.useSkillInAgent.noRunningAgents
 
 /** The chosen agent exited, or was paused, between the menu and the paste. */
-export const AGENT_NO_LONGER_RUNNING_MESSAGE = 'That agent is no longer running. Pick another.'
+export const AGENT_NO_LONGER_RUNNING_MESSAGE = appCopy.utils.useSkillInAgent.thatAgentIsNoLonger
 
 // ── Which agents can take a skill ────────────────────────────────────────────
 

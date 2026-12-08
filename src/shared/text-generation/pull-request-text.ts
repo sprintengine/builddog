@@ -68,6 +68,7 @@ export type PullRequestText = { title: string; body: string }
  */
 export function buildPullRequestTextPrompt(input: PullRequestTextInput): string {
   const style = input.style ?? DEFAULT_WRITING_STYLE
+  // not-copy-block: these rules are the prompt that a model is given to write a pull request
   const rules = [
     `Write the title and description of a pull request that proposes merging the branch "${input.head}" into "${input.base}".`,
     'Return JSON with exactly two keys: title and body.',
@@ -85,11 +86,15 @@ export function buildPullRequestTextPrompt(input: PullRequestTextInput): string 
   const sections = [
     rules.join('\n'),
     ...(guide ? [guide] : []),
+    // not-copy: this section is part of the prompt that a model is given to write a pull request
     `Commits:\n${limitSection(input.commits.trim() || '(none)', MAX_PULL_REQUEST_COMMITS_CHARS)}`,
+    // not-copy: this section is part of the prompt that a model is given to write a pull request
     `Files changed:\n${limitSection(input.diffStat.trim() || '(none)', MAX_PULL_REQUEST_DIFF_STAT_CHARS)}`,
+    // not-copy: this section is part of the prompt that a model is given to write a pull request
     `Diff:\n${limitSection(input.patch.trim() || '(none)', MAX_PULL_REQUEST_PATCH_CHARS)}`,
   ]
   if (input.template) {
+    // not-copy: this section is part of the prompt that a model is given to write a pull request
     sections.push(`Template:\n${limitSection(input.template.trim(), MAX_PULL_REQUEST_TEMPLATE_CHARS)}`)
   }
   return sections.join('\n\n')

@@ -31,6 +31,8 @@
 
 import React, { type JSX } from 'react'
 
+import { copy } from '../../../../shared/copy'
+
 export type FileTypeKind =
   | 'typescript'
   | 'typescript-test'
@@ -63,37 +65,7 @@ export type FileTypeKind =
   | 'generic'
 
 /** The kind's name for an `aria-label` or a tooltip, when a caller wants one. */
-export const FILE_TYPE_LABEL: Record<FileTypeKind, string> = {
-  typescript: 'TypeScript',
-  'typescript-test': 'TypeScript test',
-  javascript: 'JavaScript',
-  'javascript-test': 'JavaScript test',
-  react: 'React component',
-  'react-test': 'React component test',
-  json: 'JSON',
-  markdown: 'Markdown',
-  yaml: 'YAML',
-  html: 'HTML',
-  css: 'Stylesheet',
-  shell: 'Shell script',
-  python: 'Python',
-  'python-test': 'Python test',
-  rust: 'Rust',
-  'rust-test': 'Rust test',
-  go: 'Go',
-  'go-test': 'Go test',
-  java: 'Java',
-  image: 'Image',
-  pdf: 'PDF',
-  document: 'Document',
-  spreadsheet: 'Spreadsheet',
-  presentation: 'Presentation',
-  archive: 'Archive',
-  lock: 'Lockfile',
-  config: 'Configuration',
-  text: 'Text',
-  generic: 'File',
-}
+export const FILE_TYPE_LABEL: Record<FileTypeKind, string> = copy.ui.fileTypeGlyph.fileTypeLabels
 
 const LOCKFILES = new Set([
   'package-lock.json',

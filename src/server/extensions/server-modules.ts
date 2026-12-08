@@ -135,7 +135,7 @@ export function createServerModules(deps: {
       : {
           ok: false,
           code: 'extension_unavailable',
-          message: `Extension "${request.moduleId}" is not running on this BuildDog.`,
+          message: copy.server.desktop.serverModules.extensionIsNotRunningOn(request.moduleId),
         },
   )
   // The host calls an extension's frames make, over the Studio RPC's `extension.call`.
@@ -145,7 +145,7 @@ export function createServerModules(deps: {
       : {
           ok: false,
           code: 'unavailable',
-          message: `Extension "${request.moduleId}" is not running on this BuildDog.`,
+          message: copy.server.desktop.serverModules.extensionIsNotRunningOn(request.moduleId),
         },
   )
   let load: LoadMainModulesResult | null = null

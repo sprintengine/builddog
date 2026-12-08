@@ -15,6 +15,7 @@ import {
 import { diffBranchSelection, listBranchSteps, readFileAtRev } from './branch-steps'
 import { runGitCommand } from './git-run'
 import { isInsideRepo, toFilesystemPath } from './git-utils'
+import { copy } from '../shared/copy'
 
 // A chat's changes for a paired device (`conversation-changes`): what this
 // machine's own Diff tab reads when its Changes row is pressed — the branch's
@@ -79,7 +80,7 @@ const realTimers: Timers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
 
-const NO_CHECKOUT = 'This chat has no checkout on this computer to read.'
+const NO_CHECKOUT = copy.main.conversationCheckoutChanges.thisChatHasNoCheckout
 
 /** The repository's top folder, which every path a step lists is relative to; null where the folder is not one. */
 async function toplevelOf(folder: string): Promise<string | null> {
@@ -290,7 +291,7 @@ export function createConversationCheckoutChanges(deps: {
       const top = await rootOf(chat)
       if (!top) return { ok: false, code: 'not_found', message: NO_CHECKOUT }
       if (!(await allowed(top, selection)))
-        return { ok: false, code: 'not_found', message: 'That commit is not one of this branch’s.' }
+        return { ok: false, code: 'not_found', message: copy.main.conversationCheckoutChanges.thatCommitIsNotOne }
       const diff = await diffBranchSelection(top, selection)
       return {
         ok: true,
@@ -310,10 +311,11 @@ export function createConversationCheckoutChanges(deps: {
       const top = await rootOf(chat)
       if (!top) return { ok: false, code: 'not_found', message: NO_CHECKOUT }
       if (!(await allowed(top, selection)))
-        return { ok: false, code: 'not_found', message: 'That commit is not one of this branch’s.' }
+        return { ok: false, code: 'not_found', message: copy.main.conversationCheckoutChanges.thatCommitIsNotOne }
       // Only a file the step lists, as it reads now.
       const listed = (await diffBranchSelection(top, selection)).files.find((file) => file.path === path)
-      if (!listed) return { ok: false, code: 'not_found', message: 'That file is not among these changes.' }
+      if (!listed)
+        return { ok: false, code: 'not_found', message: copy.main.conversationCheckoutChanges.thatFileIsNotAmong }
       // The revisions the Diff tab reads a step between (branchSteps.ts,
       // `revsForSelection`), worked out here rather than taken from the device.
       const from =

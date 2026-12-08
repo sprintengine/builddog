@@ -209,14 +209,14 @@ export function uniqueAgentName(baseName: string, agents: Workspace['agents']): 
 }
 
 function terminalSessionLabel(terminalId: string): string {
-  if (terminalId.startsWith('git-')) return 'Git terminal'
-  if (terminalId.startsWith('worktree-')) return 'Worktree terminal'
-  return 'Terminal'
+  if (terminalId.startsWith('git-')) return copy.workspace.workspaceManagerHelpers.gitTerminal
+  if (terminalId.startsWith('worktree-')) return copy.workspace.workspaceManagerHelpers.worktreeTerminal
+  return copy.workspace.workspaceManagerHelpers.terminal
 }
 
 // Bucket label for a session whose workspaceId matches no workspace row and
 // whose caller offered no better name.
-const DETACHED_SESSION_LABEL = 'Other sessions'
+const DETACHED_SESSION_LABEL = copy.workspace.workspaceManagerHelpers.otherSessions
 
 type SessionItemOptions = {
   // Names the bucket a workspace-less session is listed under — the Reviews

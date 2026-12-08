@@ -1,4 +1,5 @@
 import { canonicalPath, insideAny, pathSpellings } from './agent-worktree-keep-checks'
+import { copy } from '../shared/copy'
 
 /**
  * One lease per worktree path, within this process: the bridge between the
@@ -218,20 +219,20 @@ export function createWorktreeLeases(
   async function acquireShared(path: string, request: WorktreeSharedOptions): Promise<WorktreeHold | WorktreeBusy> {
     const { reason, signal } = request
     const timeoutMs = request.timeoutMs ?? WORKTREE_SHARED_WAIT_MS
-    if (signal?.aborted) return { busy: 'Stopped before the worktree was free.' }
+    if (signal?.aborted) return { busy: copy.main.worktreeLeases.stoppedBeforeTheWorktreeWas }
     const key = await canonical(path)
-    if (signal?.aborted) return { busy: 'Stopped before the worktree was free.' }
+    if (signal?.aborted) return { busy: copy.main.worktreeLeases.stoppedBeforeTheWorktreeWas }
     const over = exclusiveOver(key)
     if (!over) return grant(key, 'shared', reason)
     // No "try again": once that step is done the tree is someone else's.
-    if (over.refuseWaiters) return { busy: `This worktree is not free: ${over.reason}.` }
+    if (over.refuseWaiters) return { busy: copy.main.worktreeLeases.thisWorktreeIsNotFree(over.reason) }
     return new Promise((resolve) => {
       const settle = (): void => {
         waiting.delete(entry)
         clearTimeout(timer)
         signal?.removeEventListener('abort', onAbort)
       }
-      const busyWith = (): string => exclusiveOver(key)?.reason ?? 'another step'
+      const busyWith = (): string => exclusiveOver(key)?.reason ?? copy.main.worktreeLeases.anotherStep
       const entry: Waiting = {
         key,
         reason,
@@ -245,13 +246,13 @@ export function createWorktreeLeases(
         const blocker = busyWith()
         settle()
         resolve({
-          busy: `The worktree is still busy after ${Math.round(timeoutMs / 1000)} seconds (${blocker}). Try again in a moment.`,
+          busy: copy.main.worktreeLeases.theWorktreeIsStillBusy(Math.round(timeoutMs / 1000), blocker),
         })
       }, timeoutMs)
       const onAbort = (): void => {
         const blocker = busyWith()
         settle()
-        resolve({ busy: `Stopped waiting for the worktree (${blocker}).` })
+        resolve({ busy: copy.main.worktreeLeases.stoppedWaitingForTheWorktree(blocker) })
       }
       signal?.addEventListener('abort', onAbort, { once: true })
       waiting.add(entry)
@@ -283,7 +284,7 @@ export const WORKTREE_POOL_OWNER = 'worktree-pool'
 
 /** "This worktree is busy (a terminal is starting in it)": the first hold an exclusive acquire met. */
 export function blockedMessage(blocked: WorktreeBlocked): string {
-  return `This worktree is busy (${blocked.blockedBy[0]?.reason ?? 'another step'}). Try again in a moment.`
+  return copy.main.worktreeLeases.thisWorktreeIsBusy(blocked.blockedBy[0]?.reason)
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   unshareServePort,
   type TailscaleServeDeps,
 } from './tailscale-serve'
+import { copy } from '../../../shared/copy'
 
 // HTTPS for the tailnet listener, through Tailscale Serve.
 //
@@ -112,12 +113,12 @@ export async function publishGatewayOverHttps(input: {
   if (use.funnel)
     return {
       ok: false,
-      message: `Tailscale funnel is on for HTTPS port ${servePort} of this machine, which would put BuildDog on the internet. Turn funnel off there (tailscale funnel --https=${servePort} off) to use HTTPS.`,
+      message: copy.main.automation.tailnet.tailnetGatewayHttps.tailscaleFunnelIsOnFor(servePort),
     }
   if (use.others || use.rootLoopbackPort !== null)
     return {
       ok: false,
-      message: `Tailscale already serves something on HTTPS port ${servePort} of this machine, so BuildDog leaves it alone. Turn that off (tailscale serve --https=${servePort} off) to use HTTPS here.`,
+      message: copy.main.automation.tailnet.tailnetGatewayHttps.tailscaleAlreadyServesSomethingOn(servePort),
     }
   const running = (deps.spawn ?? spawnTailscaleUntilStopped)([
     'serve',

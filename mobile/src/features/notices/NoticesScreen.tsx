@@ -68,7 +68,7 @@ export function NoticesScreen({
       <ScrollView contentContainerStyle={contentStyle}>
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.h1}>{copy.phone.notices.noticesScreen.notices}</Text>
-          <Text style={styles.sub}>{desktopName ?? "No desktop paired"}</Text>
+          <Text style={styles.sub}>{desktopName ?? copy.phone.notices.noticesScreen.noDesktopPaired}</Text>
         </View>
 
         <SegmentedToggle
@@ -96,7 +96,9 @@ export function NoticesScreen({
         {rows.length === 0 ? (
           <Card>
             <Text style={styles.empty}>
-              {lane === "needs-you" ? "Nothing is waiting on you." : "Nothing new since you last looked."}
+              {lane === "needs-you"
+                ? copy.phone.notices.noticesScreen.nothingIsWaitingOnYou
+                : copy.phone.notices.noticesScreen.nothingNewSinceYouLast}
             </Text>
           </Card>
         ) : (

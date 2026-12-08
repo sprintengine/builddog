@@ -27,9 +27,9 @@ export type ExtensionKind = 'mcp' | 'skill' | 'module'
 // Singular, sentence-case kind labels. Group order is the array order below:
 // the direct-install primitives in the order the surface presents them.
 const EXTENSION_KIND_LABEL: Record<ExtensionKind, string> = {
-  mcp: 'MCP server',
-  skill: 'Skill',
-  module: 'Module',
+  mcp: appCopy.settings.extensionsInstalled.mCPServer,
+  skill: appCopy.settings.extensionsInstalled.skill,
+  module: appCopy.settings.extensionsInstalled.module,
 }
 
 const GROUP_ORDER: ExtensionKind[] = ['mcp', 'skill', 'module']
@@ -41,7 +41,7 @@ const GROUP_ORDER: ExtensionKind[] = ['mcp', 'skill', 'module']
  * and then clips itself — a state nobody can finish reading, on a row that no
  * longer says what it is about.
  */
-export const NO_LONGER_IN_SOURCE = 'No longer in source'
+export const NO_LONGER_IN_SOURCE = appCopy.settings.extensionsInstalled.noLongerInSource
 
 // One row in the aggregated inventory. `trust` is only carried by capability
 // modules (the security axis the trust dot encodes); `enabled` is tri-state —
@@ -129,17 +129,17 @@ export type ExtensionsInstalledView =
 function sourceLabel(source: string | undefined): string {
   switch (source) {
     case 'bundled':
-      return 'Bundled'
+      return appCopy.settings.extensionsInstalled.bundled
     case 'user':
-      return 'User'
+      return appCopy.settings.extensionsInstalled.user
     case 'custom':
     case 'third-party':
     // A source-installed server is grouped under its source by id; this label
     // only ever shows if that source is gone from the list entirely.
     case 'source':
-      return 'Custom'
+      return appCopy.settings.extensionsInstalled.custom
     default:
-      return 'Bundled'
+      return appCopy.settings.extensionsInstalled.bundled
   }
 }
 
@@ -185,7 +185,9 @@ export function modulesToInstalled(
     // the norm, and an unapproved extension's real state is its approval label.
     chips: [
       EXTENSION_KIND_LABEL.module,
-      ...(isApproved(module) && !(overrides[module.manifest.id] ?? module.manifest.defaultEnabled) ? ['Disabled'] : []),
+      ...(isApproved(module) && !(overrides[module.manifest.id] ?? module.manifest.defaultEnabled)
+        ? [appCopy.settings.extensionsInstalled.disabled]
+        : []),
     ],
   }))
 }
@@ -205,7 +207,10 @@ export function skillsToInstalled(skills: WorkspaceSkill[]): InstalledExtension[
       // Provenance carries no chip: on a real machine most skills are not
       // bundled, so "Custom" on nearly every row was the default dressed as an
       // exception. The second chip, when there is one, is a state to act on.
-      chips: [EXTENSION_KIND_LABEL.skill, ...(skill.installState === 'update-available' ? ['Update available'] : [])],
+      chips: [
+        EXTENSION_KIND_LABEL.skill,
+        ...(skill.installState === 'update-available' ? [appCopy.settings.extensionsInstalled.updateAvailable] : []),
+      ],
       ...(skill.pluginArtwork ? { pluginArtwork: skill.pluginArtwork } : {}),
     }))
 }

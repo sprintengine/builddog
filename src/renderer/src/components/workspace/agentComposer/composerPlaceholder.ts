@@ -5,4 +5,6 @@
 // Composers with something in the way (a pending request, a runtime starting)
 // and the ones that are not chats (a terminal agent, a schedule, an extension)
 // say their own line instead.
-export const CHAT_COMPOSER_PLACEHOLDER = 'Ask anything. / for commands and skills'
+import { copy } from '../../../../../shared/copy'
+
+export const CHAT_COMPOSER_PLACEHOLDER = copy.workspace.agentComposer.composerPlaceholder.askAnythingForCommandsAnd

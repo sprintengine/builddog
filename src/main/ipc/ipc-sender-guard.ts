@@ -33,6 +33,7 @@ const GUARDED = Symbol.for('sprintengine.ipcSenderGuard')
 /** A registration on a channel the inventory does not list. */
 export class UnlistedIpcChannelError extends Error {
   constructor(channel: string) {
+    // not-copy: only a programming mistake raises this, when code registers a channel that the inventory does not list.
     super(
       `IPC channel "${channel}" is not in src/shared/ipc-inventory.ts. A window.api domain belongs on the ` +
         "BuildDog protocol; a channel that is the desktop shell's own needs a row there saying why.",

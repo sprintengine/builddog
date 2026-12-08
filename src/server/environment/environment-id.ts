@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { chmodSync, linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // The id a Studio's data directory is known by (its environment id): minted
 // the first time it is asked for, and kept for good. Every client keys what it
@@ -136,9 +137,7 @@ export function readKeptStudioEnvironmentId(
 ): string {
   const path = join(dataDir, STUDIO_ENVIRONMENT_FILENAME)
   if (handedOut.has(path))
-    throw new Error(
-      `This BuildDog already went by a temporary id (${idsThisRun.get(path)}) because ${path} could not be read, so its id is not known for good. Nothing was changed: start BuildDog again.`,
-    )
+    throw new Error(copy.server.environment.environmentId.thisBuildDogAlreadyWentBy(idsThisRun.get(path), path))
   const delays = options.retryDelaysMs ?? KEPT_ID_RETRY_DELAYS_MS
   let kept: Read = { kind: 'absent' }
   for (let attempt = 0; attempt <= delays.length; attempt += 1) {
@@ -157,7 +156,10 @@ export function readKeptStudioEnvironmentId(
     if (kept.kind === 'id' && kept.id === id && !runOnly.has(path)) return id
   }
   throw new Error(
-    `${path} could not be read or kept${kept.kind === 'unreadable' ? ` (${describe(kept.error)})` : ''}, so this BuildDog's id is not known for good. Nothing was changed: make the file readable and start BuildDog again.`,
+    copy.server.environment.environmentId.couldNotBeReadOrKept(
+      path,
+      kept.kind === 'unreadable' ? describe(kept.error) : null,
+    ),
   )
 }
 

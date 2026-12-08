@@ -52,7 +52,7 @@ export function costliestReasoningLevel(levels: ReadonlyArray<PluginReasoningOpt
 // Blank reasoning passes no flag, so the CLI's own default effort wins. The
 // trigger has to say something, and "Auto" is what that is — the choice was
 // left to the runtime.
-const UNSET_LEVEL_LABEL = 'Auto'
+const UNSET_LEVEL_LABEL = copy.ui.reasoningSelector.auto
 
 export type ReasoningAxes = {
   /** The CLI's declared levels, or undefined when it declares none. */

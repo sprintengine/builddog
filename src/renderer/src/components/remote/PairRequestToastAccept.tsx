@@ -36,7 +36,7 @@ export function PairRequestToastAccept({ request }: { request: TailnetPairReques
   // An MCP client signing in is allowed Read only from here; more is chosen on
   // the card, where the scopes are shown.
   const requested = request.oauth ? signInDefaultScopes(asked) : asked
-  const codeSource = request.oauth ? 'the sign-in page' : asker
+  const codeSource = request.oauth ? copy.remote.pairRequestToastAccept.theSignInPage : asker
 
   return (
     <div className="mt-1.5">
@@ -62,14 +62,16 @@ export function PairRequestToastAccept({ request }: { request: TailnetPairReques
         />
         <span className="flex-1" />
         <GhostButton size="sm" disabled={disabled} onClick={() => void answer('decline', requested)}>
-          {busy === 'decline' ? 'Declining…' : 'Decline'}
+          {busy === 'decline'
+            ? copy.remote.pairRequestToastAccept.declining
+            : copy.remote.pairRequestToastAccept.decline}
         </GhostButton>
         <PrimaryButton
           size="sm"
           disabled={disabled || code.length !== 6}
           onClick={() => void answer('allow', requested)}
         >
-          {busy === 'allow' ? 'Allowing…' : 'Allow'}
+          {busy === 'allow' ? copy.remote.pairRequestToastAccept.allowing : copy.remote.pairRequestToastAccept.allow}
         </PrimaryButton>
       </div>
       <p
@@ -78,8 +80,8 @@ export function PairRequestToastAccept({ request }: { request: TailnetPairReques
       >
         {codeError ??
           (request.oauth
-            ? 'Type the code shown on its sign-in page. Allow gives it read-only access; to give it more, answer from Remote.'
-            : 'Type the code it is showing.')}
+            ? copy.remote.pairRequestToastAccept.typeTheCodeShownOn
+            : copy.remote.pairRequestToastAccept.typeTheCodeItIs)}
       </p>
     </div>
   )

@@ -143,8 +143,8 @@ function HandToAgentPicker({
         role="status"
       >
         {composer.catalogStatus === 'error'
-          ? (composer.catalogError ?? 'Could not load agent plugins.')
-          : 'Loading installed agents…'}
+          ? (composer.catalogError ?? copy.backlog.backlogHandToAgentButton.couldNotLoadAgentPlugins)
+          : copy.backlog.backlogHandToAgentButton.loadingInstalledAgents}
       </div>
     )
   }

@@ -15,8 +15,29 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAY_SHORT = [
+  copy.phone.scheduled.sendTime.sun,
+  copy.phone.scheduled.sendTime.mon,
+  copy.phone.scheduled.sendTime.tue,
+  copy.phone.scheduled.sendTime.wed,
+  copy.phone.scheduled.sendTime.thu,
+  copy.phone.scheduled.sendTime.fri,
+  copy.phone.scheduled.sendTime.sat,
+];
+const MONTH_SHORT = [
+  copy.phone.scheduled.sendTime.jan,
+  copy.phone.scheduled.sendTime.feb,
+  copy.phone.scheduled.sendTime.mar,
+  copy.phone.scheduled.sendTime.apr,
+  copy.phone.scheduled.sendTime.may,
+  copy.phone.scheduled.sendTime.jun,
+  copy.phone.scheduled.sendTime.jul,
+  copy.phone.scheduled.sendTime.aug,
+  copy.phone.scheduled.sendTime.sep,
+  copy.phone.scheduled.sendTime.oct,
+  copy.phone.scheduled.sendTime.nov,
+  copy.phone.scheduled.sendTime.dec,
+];
 
 /** A minute-precise instant: a run time carries no seconds. */
 function toMinute(at: number): number {
@@ -100,7 +121,7 @@ export function laterSendTimes(now: number): LaterTime[] {
 export function laterTimeHint(at: number, now: number): string {
   const { clock, meridiem } = formatScheduleTime(minutesOfDay(at));
   const time = `${clock} ${meridiem}`;
-  return sendDayWords(at, now) === "Today" ? time : `${WEEKDAY_SHORT[new Date(at).getDay()]} ${time}`;
+  return sendDayWords(at, now) === copy.phone.scheduled.sendTime.today ? time : `${WEEKDAY_SHORT[new Date(at).getDay()]} ${time}`;
 }
 
 /** `at` moved by whole days, at the same time of day. */
@@ -136,8 +157,8 @@ export function withMinutesOfDay(at: number, minutes: number): number {
 export function sendDayWords(at: number, now: number): string {
   const date = new Date(at);
   const day = date.toDateString();
-  if (day === new Date(now).toDateString()) return "Today";
-  if (day === new Date(now + DAY_MS).toDateString()) return "Tomorrow";
+  if (day === new Date(now).toDateString()) return copy.phone.scheduled.sendTime.today;
+  if (day === new Date(now + DAY_MS).toDateString()) return copy.phone.scheduled.sendTime.tomorrow;
   return `${WEEKDAY_SHORT[date.getDay()]} ${date.getDate()} ${MONTH_SHORT[date.getMonth()]}`;
 }
 
@@ -145,14 +166,14 @@ export function sendDayWords(at: number, now: number): string {
 export function sendTimeWords(at: number, now: number): string {
   const { clock, meridiem } = formatScheduleTime(minutesOfDay(at));
   const day = sendDayWords(at, now);
-  return day === "Today" || day === "Tomorrow" ? `${day} ${clock} ${meridiem}` : `${day}, ${clock} ${meridiem}`;
+  return day === copy.phone.scheduled.sendTime.today || day === copy.phone.scheduled.sendTime.tomorrow ? `${day} ${clock} ${meridiem}` : `${day}, ${clock} ${meridiem}`;
 }
 
 /** How far off it is, for the readout: "in 2h 13m"; null once it has passed. */
 export function sendTimeFromNow(at: number, now: number): string | null {
   if (at <= now) return null;
   const ms = at - now;
-  if (ms < MINUTE_MS) return "in under a minute";
+  if (ms < MINUTE_MS) return copy.phone.scheduled.sendTime.inUnderAMinute;
   const minutes = Math.floor(ms / MINUTE_MS);
   const days = Math.floor(minutes / (24 * 60));
   const hours = Math.floor((minutes % (24 * 60)) / 60);

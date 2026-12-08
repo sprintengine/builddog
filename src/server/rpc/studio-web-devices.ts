@@ -5,6 +5,7 @@ import type {
   StudioWebDevicesMethodMap,
   WebDevicesStatus,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the paired browsers (`webDevices.*`): each method's
 // call on the web listener's sessions and pair requests, once the router has
@@ -53,7 +54,7 @@ export type StudioWebDevicesHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This BuildDog runs no web listener, so it does not serve ${method}.` },
+  error: { code: 'unavailable', message: copy.server.rpc.studioWebDevices.thisBuildDogRunsNoWeb(method) },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

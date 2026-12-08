@@ -17,6 +17,9 @@ import {
   type WorkerSurfaceDownMessage,
   type WorkerToServerMessage,
 } from './worker-protocol'
+import { copy } from '../../../shared/copy'
+
+const words = copy.server.extensions.workers.workerProcess
 
 // One extension's worker process, as the server holds it: forked from our own
 // entry (worker-entry.ts) with Node's flags cleared and the environment
@@ -148,7 +151,7 @@ function pipeLines(stream: Readable | null, write: (line: string) => void): void
 }
 
 export function startWorkerProcess(options: WorkerProcessOptions): Promise<WorkerProcess> {
-  const tag = `Extension "${options.extensionId}"`
+  const { extensionId } = options
   const readyTimeoutMs = options.readyTimeoutMs ?? WORKER_READY_TIMEOUT_MS
   const callTimeoutMs = options.callTimeoutMs ?? WORKER_CALL_TIMEOUT_MS
   const child: ChildProcess = fork(options.entryPath, [], {
@@ -191,9 +194,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
     exited = true
     exitInfo = { code, signal }
     rejectAll(
-      requested
-        ? `${tag}'s worker was stopped before it answered.`
-        : `${tag}'s worker exited before it answered (${signal ?? `code ${code}`}).`,
+      requested ? words.stoppedBeforeItAnswered(extensionId) : words.exitedBeforeItAnswered(extensionId, signal, code),
     )
     for (const listener of exitListeners.splice(0)) listener({ ...exitInfo, requested })
   })
@@ -208,9 +209,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
     },
     call(call, timeoutMs = callTimeoutMs) {
       if (exited || requested) {
-        return Promise.reject(
-          new WorkerCallError({ message: `${tag}'s worker is not running.`, code: 'worker_stopped' }),
-        )
+        return Promise.reject(new WorkerCallError({ message: words.isNotRunning(extensionId), code: 'worker_stopped' }))
       }
       const id = nextId++
       lastActivity = Date.now()
@@ -220,7 +219,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
           lastActivity = Date.now()
           reject(
             new WorkerCallError({
-              message: `${tag}'s worker did not answer within ${Math.round(timeoutMs / 1000)}s.`,
+              message: words.didNotAnswerWithin(extensionId, Math.round(timeoutMs / 1000)),
               code: 'timeout',
             }),
           )
@@ -231,7 +230,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
         } catch (error) {
           clearTimeout(timer)
           pending.delete(id)
-          reject(new WorkerCallError({ message: `${tag}'s worker could not be sent the call: ${String(error)}` }))
+          reject(new WorkerCallError({ message: words.couldNotBeSentTheCall(extensionId, String(error)) }))
         }
       })
     },
@@ -244,7 +243,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
         return
       }
       requested = true
-      rejectAll(reason ?? `${tag}'s worker was stopped before it answered.`)
+      rejectAll(reason ?? words.stoppedBeforeItAnswered(extensionId))
       await new Promise<void>((resolve) => {
         exitListeners.push(() => {
           clearTimeout(killTimer)
@@ -288,18 +287,16 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
       reject(error)
     }
     const timer = setTimeout(
-      () => fail(new Error(`${tag}'s worker did not start within ${Math.round(readyTimeoutMs / 1000)}s.`)),
+      () => fail(new Error(words.didNotStartWithin(extensionId, Math.round(readyTimeoutMs / 1000)))),
       readyTimeoutMs,
     )
-    const onAbort = (): void => fail(new Error(`${tag}'s worker was stopped while it started.`))
+    const onAbort = (): void => fail(new Error(words.stoppedWhileItStarted(extensionId)))
     options.signal?.addEventListener('abort', onAbort, { once: true })
     child.on('error', (error) => {
-      fail(new Error(`${tag}'s worker could not run: ${error.message}`))
-      rejectAll(`${tag}'s worker could not run: ${error.message}`)
+      fail(new Error(words.couldNotRun(extensionId, error.message)))
+      rejectAll(words.couldNotRun(extensionId, error.message))
     })
-    child.on('exit', (code, signal) =>
-      fail(new Error(`${tag}'s worker exited while it started (${signal ?? `code ${code}`}).`)),
-    )
+    child.on('exit', (code, signal) => fail(new Error(words.exitedWhileItStarted(extensionId, signal, code))))
 
     child.on('message', (raw: unknown) => {
       const message = raw as WorkerToServerMessage
@@ -321,7 +318,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
           options.onSurface?.(message)
           return
         case 'fatal':
-          fail(new Error(`${tag}'s worker failed to start: ${message.error.message}`))
+          fail(new Error(words.failedToStart(extensionId, message.error.message)))
           return
         case 'answer': {
           const entry = pending.get(message.id)
@@ -344,7 +341,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
                   t: 'host-answer',
                   id,
                   ok: false,
-                  error: { message: `BuildDog's answer could not be sent to the worker: ${String(error)}` },
+                  error: { message: words.answerCouldNotBeSent(String(error)) },
                 })
               }
             },
@@ -368,7 +365,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
     try {
       sendToChild({ t: 'init', ...options.init })
     } catch (error) {
-      fail(new Error(`${tag}'s worker could not be started: ${String(error)}`))
+      fail(new Error(words.couldNotBeStarted(extensionId, String(error))))
     }
   })
 }

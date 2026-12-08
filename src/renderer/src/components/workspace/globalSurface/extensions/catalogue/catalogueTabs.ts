@@ -207,8 +207,8 @@ export function catalogueHoldingsLine(kinds: readonly (readonly [number, string,
 
 /** The head line under the tab row: what this source is, or why it is silent. */
 export function catalogueStateLine(state: CatalogueCount, noun: string): string {
-  if (state.status === 'loading') return 'Loading…'
+  if (state.status === 'loading') return appCopy.workspace.globalSurface.extensions.catalogue.catalogueTabs.loading
   if (state.status === 'error') return state.message
-  if (state.count === 0) return `No ${noun}s here`
+  if (state.count === 0) return appCopy.workspace.globalSurface.extensions.catalogue.catalogueTabs.noneHere(noun)
   return `${state.count} ${state.count === 1 ? noun : `${noun}s`}`
 }

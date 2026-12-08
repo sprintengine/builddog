@@ -21,6 +21,7 @@ export const STUDIO_NOTICE_PREFIX = `[${STUDIO_NAME}]`;
 
 // The prefix notices carried under the product's earlier names, which a chat's
 // record still holds, and which a desktop not yet updated still sends.
+// not-copy: these are the prefixes that older desktops put on a notice, which the code matches and strips, so no person reads them here.
 const LEGACY_STUDIO_NOTICE_PREFIXES = ["[Build Dog]", "[Code Dog]", "[SprintEngine Studio]"];
 
 /** The notice's words without the name they open with. */

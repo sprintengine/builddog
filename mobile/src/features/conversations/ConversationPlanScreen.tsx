@@ -10,9 +10,9 @@ import { useLiveConversation, type LiveConversationKey } from "./liveConversatio
 import { copy } from "../../../../src/shared/copy";
 
 const STATUS: Record<"approved" | "denied" | "cancelled", string> = {
-  approved: "You approved this plan.",
-  denied: "You denied this plan.",
-  cancelled: "The turn ended before this plan was answered.",
+  approved: copy.phone.conversations.conversationPlanScreen.youApprovedThisPlan,
+  denied: copy.phone.conversations.conversationPlanScreen.youDeniedThisPlan,
+  cancelled: copy.phone.conversations.conversationPlanScreen.theTurnEndedBeforeThis,
 };
 
 /**
@@ -35,14 +35,14 @@ export function ConversationPlanScreen({
   // Held, so the plan is not parsed again for every delta the chat streams.
   const setNotice = live?.setNotice;
   const onLinkBlocked = useCallback(
-    () => setNotice?.("This link cannot be opened from a conversation."),
+    () => setNotice?.(copy.phone.conversations.conversationPlanScreen.thisLinkCannotBeOpened),
     [setNotice],
   );
   return (
     <Screen title={(plan && planTitle(plan.plan)) || copy.phone.conversations.conversationPlanScreen.plan} subtitle={live ? <Text numberOfLines={1} style={styles.meta}>{live.effectiveThread.title}</Text> : undefined} onBack={onBack}>
       {!plan ? (
         <Text style={styles.meta}>
-          {live ? "This plan is in an earlier part of the chat." : "Open the chat to read its plan."}
+          {live ? copy.phone.conversations.conversationPlanScreen.thisPlanIsInAn : copy.phone.conversations.conversationPlanScreen.openTheChatToRead}
         </Text>
       ) : (
         <>

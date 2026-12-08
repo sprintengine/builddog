@@ -130,8 +130,9 @@ export function sendTimeWords(at: number, now: number): string {
   const date = new Date(at)
   const time = formatTimeOfDay(date)
   const day = date.toDateString()
-  if (day === new Date(now).toDateString()) return `Today ${time}`
-  if (day === new Date(now + DAY_MS).toDateString()) return `Tomorrow ${time}`
+  if (day === new Date(now).toDateString()) return copy.workspace.agentComposer.schedule.sendTime.today(time)
+  if (day === new Date(now + DAY_MS).toDateString())
+    return copy.workspace.agentComposer.schedule.sendTime.tomorrow(time)
   const weekday = date.toLocaleDateString([], { weekday: 'short' })
   const dayMonth = date.toLocaleDateString([], { day: 'numeric', month: 'short' })
   return `${weekday} ${dayMonth}, ${time}`

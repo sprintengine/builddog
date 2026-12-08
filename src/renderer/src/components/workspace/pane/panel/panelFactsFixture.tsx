@@ -13,6 +13,7 @@ import { copy } from '../../../../../../shared/copy'
 const NO_PULL_REQUESTS: ChatPanelFacts['pullRequests'] = []
 
 export const panelFacts = (patch: Partial<ChatPanelFacts> = {}): ChatPanelFacts => ({
+  // not-copy: sample data for tests, which no person reads.
   name: 'Calendar screen rebuild',
   cli: 'claude-code',
   harnessLabel: copy.workspace.pane.panel.panelFactsFixture.claudeCode,

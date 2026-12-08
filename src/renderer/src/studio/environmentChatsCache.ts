@@ -1,4 +1,5 @@
 import type { EnvironmentRows } from './environmentChats'
+import { copy } from '../../../shared/copy'
 
 // The last-known rows of each environment, kept in this window's IndexedDB by
 // the environment's id: what it holds and its chats as the window last read
@@ -112,9 +113,9 @@ export function indexedDbEnvironmentChatsCache(factory: IDBFactory, name: string
         if (!request.result.objectStoreNames.contains(CACHE_STORE)) request.result.createObjectStore(CACHE_STORE)
       }
       request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error ?? new Error('The chat list store did not open.'))
+      request.onerror = () => reject(request.error ?? new Error(copy.studio.environmentChatsCache.theChatListStoreDid))
       // Another window holds an older version open: this open is refused, and the next one tries again.
-      request.onblocked = () => reject(new Error('The chat list store is held open by another window.'))
+      request.onblocked = () => reject(new Error(copy.studio.environmentChatsCache.theChatListStoreIs))
     }).catch((error: unknown) => {
       opened = null
       throw error
@@ -126,8 +127,10 @@ export function indexedDbEnvironmentChatsCache(factory: IDBFactory, name: string
           const transaction = db.transaction(CACHE_STORE, mode)
           const request = work(transaction.objectStore(CACHE_STORE))
           transaction.oncomplete = () => resolve(request ? request.result : undefined)
-          transaction.onerror = () => reject(transaction.error ?? new Error('The chat list store refused the change.'))
-          transaction.onabort = () => reject(transaction.error ?? new Error('The chat list store refused the change.'))
+          transaction.onerror = () =>
+            reject(transaction.error ?? new Error(copy.studio.environmentChatsCache.theChatListStoreRefused))
+          transaction.onabort = () =>
+            reject(transaction.error ?? new Error(copy.studio.environmentChatsCache.theChatListStoreRefused))
         }),
     )
   return {

@@ -1,3 +1,4 @@
+import { copy } from '../shared/copy'
 import type {
   AgentCli,
   AgentCliAvailabilityMap,
@@ -430,7 +431,7 @@ export async function detectAgentCliAvailability(
         .then(
           (results) =>
             results.find((detected) => detected.cli === member.cli) ??
-            probeFailure(member.cli, member.runtime, 'The batch returned no answer for this CLI.'),
+            probeFailure(member.cli, member.runtime, copy.main.cliAvailability.theBatchReturnedNoAnswer),
         )
         .catch((error: unknown) => probeFailure(member.cli, member.runtime, error))
       trackInFlight(member.key, probe)
@@ -502,9 +503,7 @@ export async function preflightAgentCliLaunch(
   if (!detected.installed) {
     return {
       status: 'missing',
-      message:
-        `${entry.displayName} is not installed on this machine, so nothing was started. ` +
-        'Install it from Settings → Agents, or set its command there.',
+      message: copy.main.cliAvailability.isNotInstalledOnThis(entry.displayName),
     }
   }
   // The probe only reports an absolute executable path, so a resolved path is

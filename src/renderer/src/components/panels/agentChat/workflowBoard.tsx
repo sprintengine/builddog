@@ -389,6 +389,7 @@ export function WorkflowBoardContent({
           className="flex size-[var(--sem-size-control-md)] shrink-0 items-center justify-center rounded-[var(--radius-md)]"
           style={{
             color: chatPillInk('workflow'),
+            // not-copy: A CSS value, which the browser reads and no person does.
             background: `color-mix(in srgb, ${chatPillInk('workflow')} 16%, transparent)`,
           }}
         >
@@ -491,7 +492,9 @@ function PhaseChip({ phase, mark }: { phase: ConversationWorkflowPhase; mark: 'd
       style={
         mark === 'current'
           ? {
+              // not-copy: A CSS value, which the browser reads and no person does.
               borderColor: `color-mix(in srgb, ${ink} 60%, transparent)`,
+              // not-copy: A CSS value, which the browser reads and no person does.
               background: `color-mix(in srgb, ${ink} 12%, transparent)`,
             }
           : undefined
@@ -564,6 +567,7 @@ function WorkflowCard({
   // the workflow's sand, as the board's own.
   if (queued) ground['--task-card-bg'] = 'var(--bg-surface)'
   if (selected)
+    // not-copy: A CSS value, which the browser reads and no person does.
     ground['--task-card-shadow'] = `inset 0 0 0 1px color-mix(in srgb, ${chatPillInk('workflow')} 60%, transparent)`
   return (
     <TaskCard

@@ -2,6 +2,7 @@ import type { GitWorktreeRestoreInput, GitWorktreeRestoreResult } from '../../sh
 import { comparablePath } from '../../shared/host-paths'
 import { repoRootFromWorktreePath } from '../../shared/worktree-paths'
 import type { WorktreePoolService } from './worktree-pool-service'
+import { copy } from '../../shared/copy'
 
 /** A chat as the guard reads it off the workspace registry. */
 export type GuardedChat = {
@@ -52,7 +53,7 @@ export function createChatFolderGuard(deps: ChatFolderGuardDeps): ChatFolderGuar
     if (!pool.awaitsChat(folder, branch)) return { ok: true }
     const repoRoot = chat.worktree?.repoRoot?.trim() || repoRootFromWorktreePath(folder)
     if (!repoRoot) {
-      return { ok: false, message: `No project is recorded for ${folder}, so its worktree cannot come back.` }
+      return { ok: false, message: copy.main.worktreePool.chatFolderGuard.noProjectIsRecordedFor(folder) }
     }
     const restored = await deps
       .restore({ repoRoot, path: folder, branchName: branch, copyIncludedFiles: true, agentLockOwner: branch })
@@ -62,6 +63,6 @@ export function createChatFolderGuard(deps: ChatFolderGuardDeps): ChatFolderGuar
       }))
     return restored.ok
       ? { ok: true }
-      : { ok: false, message: `This chat’s worktree could not be brought back: ${restored.message}` }
+      : { ok: false, message: copy.main.worktreePool.chatFolderGuard.thisChatsWorktreeCouldNot(restored.message) }
   }
 }

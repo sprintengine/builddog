@@ -79,6 +79,7 @@ import { isPathInsideOrEqual } from './path-containment'
 import { SIDECAR_DIR_NAME } from '../shared/workspace-sidecar'
 import { workspaceStorePath, workspaceStoreProject, workspaceStoreReady } from './workspace-store'
 import { errorMessage } from '../shared/errors'
+import { copy } from '../shared/copy'
 
 // The volatile half of an item's links, and nothing else: resolved statuses, the
 // agent terminal currently holding an item, module metadata keyed to a live
@@ -490,7 +491,7 @@ async function drainLegacyBacklogSidecar(workspace: ValidWorkspace, legacyPath: 
     rawText = await readFile(legacyPath, 'utf-8')
   } catch (error) {
     if (isMissingFileError(error)) return
-    throw new Error(`Could not read the legacy Backlog sidecar: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.couldNotReadTheLegacy(errorMessage(error)))
   }
   let legacy: BacklogObjectStore
   try {
@@ -524,7 +525,7 @@ async function drainLegacyBacklogSidecar(workspace: ValidWorkspace, legacyPath: 
       try {
         await writeBacklogFile(target, next)
       } catch (error) {
-        throw new Error(`Could not migrate Backlog item ${relativePath}: ${errorMessage(error)}`)
+        throw new Error(copy.main.backlogService.couldNotMigrateBacklogItem(relativePath, errorMessage(error)))
       }
     }
     // Everything the file cannot carry stays behind in the cache: the volatile
@@ -537,7 +538,7 @@ async function drainLegacyBacklogSidecar(workspace: ValidWorkspace, legacyPath: 
   try {
     await rm(legacyPath, { force: true })
   } catch (error) {
-    throw new Error(`Could not remove the legacy Backlog sidecar: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.couldNotRemoveTheLegacy(errorMessage(error)))
   }
 }
 
@@ -550,13 +551,13 @@ async function loadMigratedStore(workspace: ValidWorkspace): Promise<BacklogObje
     rawText = await readFile(workspace.storePath, 'utf-8')
   } catch (error) {
     if (isMissingFileError(error)) return EMPTY_STORE
-    throw new Error(`Could not read Backlog metadata: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.couldNotReadBacklogMetadata(errorMessage(error)))
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(rawText)
   } catch (error) {
-    throw new Error(`Could not parse Backlog metadata: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.couldNotParseBacklogMetadata(errorMessage(error)))
   }
 
   const plan = planBacklogStoreMigration(parsed)
@@ -759,17 +760,17 @@ export async function setBacklogRoot(input: BacklogSetRootInput): Promise<Backlo
       await writeBacklogConfigFields(workspace.root, { root: undefined })
       return { ok: true, location: await describeLocation(defaultBacklogLocation(workspace.root)) }
     }
-    if (!isAbsolute(requested)) throw new Error('A backlog folder must be an absolute path.')
+    if (!isAbsolute(requested)) throw new Error(copy.main.backlogService.aBacklogFolderMustBe)
     const resolved = await realpath(requested).catch(() => {
-      throw new Error('That backlog folder does not exist.')
+      throw new Error(copy.main.backlogService.thatBacklogFolderDoesNot)
     })
-    if (!(await stat(resolved)).isDirectory()) throw new Error('A backlog folder must be a folder.')
+    if (!(await stat(resolved)).isDirectory()) throw new Error(copy.main.backlogService.aBacklogFolderMustBe2)
     // Pointing a backlog at the workspace root, or at anything containing it,
     // would make every file in the checkout a backlog item and set the watcher
     // on a tree the size of the repository. `<root>/backlog` is the default and
     // is fine; a folder inside the checkout that is not the checkout is fine too.
     if (isPathInsideOrEqual(resolved, workspace.root)) {
-      throw new Error('A backlog folder cannot be the workspace itself, or a folder containing it.')
+      throw new Error(copy.main.backlogService.aBacklogFolderCannotBe)
     }
     const location = backlogLocationFor(workspace.root, resolved)
     await writeBacklogConfigFields(workspace.root, {
@@ -786,13 +787,14 @@ export async function readBacklogItem(workspaceRoot: string, relativePath: strin
     const workspace = await validateWorkspaceRoot(workspaceRoot)
     const normalized = validateBacklogRelativePath(relativePath)
     const target = await realBacklogFilePath(workspace.location, normalized)
-    if (!target) throw new Error('Backlog item path escaped the backlog root.')
+    if (!target) throw new Error(copy.main.backlogService.backlogItemPathEscapedThe)
     let raw: string
     try {
       raw = await readBacklogFile(target)
     } catch (error) {
-      if (isConfinedFileRefusal(error)) return { ok: false, message: `Backlog item ${normalized}: ${error.message}` }
-      return { ok: false, message: `Backlog item ${normalized} does not exist in this workspace.` }
+      if (isConfinedFileRefusal(error))
+        return { ok: false, message: copy.main.backlogService.backlogItem(normalized, error.message) }
+      return { ok: false, message: copy.main.backlogService.backlogItemDoesNotExist(normalized) }
     }
     const fields = readBacklogFrontmatterFields(raw)
     const { fields: rawFields } = parseBacklogFrontmatter(raw)
@@ -956,7 +958,7 @@ export type BacklogIntegrityRepairResult =
 // the tolerant mobile intake; strict vocabularies belong to the callers.
 export async function createBacklogItem(input: BacklogCreateInput): Promise<BacklogCreateResult> {
   const title = input.title.trim()
-  if (!title) return { ok: false, message: 'Enter a title for the new Backlog item.' }
+  if (!title) return { ok: false, message: copy.main.backlogService.enterATitleForThe }
   try {
     const workspace = await validateWorkspaceRoot(input.workspaceRoot)
     return await withBacklogMutationLock(workspace, async () => {
@@ -967,7 +969,7 @@ export async function createBacklogItem(input: BacklogCreateInput): Promise<Back
       const folder = isValidEpicSlug(input.epic) ? input.epic : UNFILED_DIR
       const relativePath = await uniqueBacklogFilePath(workspace, title, existingLower, folder)
       const target = await realBacklogFilePath(workspace.location, relativePath)
-      if (!target) throw new Error('Backlog item path escaped the backlog root.')
+      if (!target) throw new Error(copy.main.backlogService.backlogItemPathEscapedThe)
 
       const numericId = await nextBacklogNumericId(workspace)
       const now = new Date().toISOString()
@@ -1020,22 +1022,22 @@ export async function repairBacklogIntegrity(
     const workspace = await validateWorkspaceRoot(input.workspaceRoot)
     const relativePath = validateBacklogRelativePath(input.relativePath)
     if (input.issue !== 'embedded_nul' && input.issue !== 'duplicate_id') {
-      return { ok: false, message: 'Unknown Backlog integrity repair operation.' }
+      return { ok: false, message: copy.main.backlogService.unknownBacklogIntegrityRepair }
     }
     const target = await realBacklogFilePath(workspace.location, relativePath)
-    if (!target) throw new Error('Backlog item path escaped the backlog root.')
+    if (!target) throw new Error(copy.main.backlogService.backlogItemPathEscapedThe)
     return await withBacklogMutationLock(workspace, async () => {
       let content: string
       try {
         content = await readBacklogFile(target)
       } catch {
-        return { ok: false, message: `Backlog item ${relativePath} does not exist in this workspace.` }
+        return { ok: false, message: copy.main.backlogService.backlogItemDoesNotExist2(relativePath) }
       }
 
       if (input.issue === 'embedded_nul') {
         const replacements = content.split('\0').length - 1
         if (replacements === 0) {
-          return { ok: false, message: `Backlog item ${relativePath} contains no embedded NUL bytes.` }
+          return { ok: false, message: copy.main.backlogService.backlogItemContainsNoEmbedded(relativePath) }
         }
         const sanitized = content.replaceAll('\0', '\\0')
         const next = serializeBacklogFrontmatterFields(sanitized, { updated: new Date().toISOString() })
@@ -1046,7 +1048,7 @@ export async function repairBacklogIntegrity(
       const { fields } = parseBacklogFrontmatter(content)
       const previousNumericId = parseBacklogNumericId(fields.id)
       if (previousNumericId === undefined) {
-        return { ok: false, message: `Backlog item ${relativePath} has no valid numeric id to reallocate.` }
+        return { ok: false, message: copy.main.backlogService.backlogItemHasNoValid(relativePath) }
       }
       const paths = await listAllBacklogSourcePaths(workspace)
       let matches = 0
@@ -1063,7 +1065,7 @@ export async function repairBacklogIntegrity(
         if (parseBacklogNumericId(parsed.fields.id) === previousNumericId) matches += 1
       }
       if (matches < 2) {
-        return { ok: false, message: `Backlog id ${previousNumericId} is no longer duplicated.` }
+        return { ok: false, message: copy.main.backlogService.backlogIdIsNoLonger(previousNumericId) }
       }
       const numericId = await nextBacklogNumericId(workspace)
       const withId = serializeBacklogFrontmatterFields(content, { id: formatBacklogNumericId(numericId) })
@@ -1082,15 +1084,16 @@ export async function repairBacklogIntegrity(
 // slug, made collision-safe against existing files the same way item creation is.
 export async function createBacklogEpic(input: BacklogCreateEpicInput): Promise<BacklogCreateEpicResult> {
   const title = input.title.trim()
-  if (!title) return { ok: false, message: 'Enter a title for the new epic.' }
+  if (!title) return { ok: false, message: copy.main.backlogService.enterATitleForThe2 }
   try {
     const workspace = await validateWorkspaceRoot(input.workspaceRoot)
     const store = await loadStore(workspace)
     const existingLower = new Set(store.items.map((record) => record.source.relativePath.toLowerCase()))
     const relativePath = await uniqueEpicFilePath(workspace, slugifyBacklogTitle(title), existingLower)
     const target = await realBacklogFilePath(workspace.location, relativePath)
-    if (!target) throw new Error('Backlog item path escaped the backlog root.')
+    if (!target) throw new Error(copy.main.backlogService.backlogItemPathEscapedThe)
 
+    // not-copy: the front matter of a backlog file, which the backlog parses back; the only words in it are the title that the person gave.
     const content = `---\ntype: epic\nupdated: ${new Date().toISOString()}\n---\n# ${title}\n`
     await mkdir(dirname(target), { recursive: true })
     // `wx` fails instead of clobbering if a file appears between the uniqueness
@@ -1142,7 +1145,7 @@ export async function ensureBacklogObjectRecords(
 // (body byte-preserved) and never touch items.json. The matching reader is
 // parseBacklogFrontmatter in src/shared/backlog/frontmatter.ts.
 export async function updateBacklogStatus(input: BacklogStatusInput): Promise<BacklogMutationResult> {
-  if (!isBacklogStatus(input.status)) return { ok: false, message: 'Enter a valid Backlog item status.' }
+  if (!isBacklogStatus(input.status)) return { ok: false, message: copy.main.backlogService.enterAValidBacklogItem }
   const written = await writeBacklogFrontmatter(input.workspaceRoot, input.relativePath, { status: input.status })
   if (!written.ok) return written
 
@@ -1154,19 +1157,19 @@ export async function updateBacklogStatus(input: BacklogStatusInput): Promise<Ba
 
 export async function updateBacklogType(input: BacklogTypeInput): Promise<BacklogMutationResult> {
   if (input.type !== null && !isBacklogType(input.type))
-    return { ok: false, message: 'Enter a valid Backlog item type.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogItem2 }
   return writeBacklogFrontmatter(input.workspaceRoot, input.relativePath, { type: input.type })
 }
 
 export async function updateBacklogTriage(input: BacklogTriageInput): Promise<BacklogMutationResult> {
   if (input.difficulty !== undefined && input.difficulty !== null && !isBacklogDifficulty(input.difficulty)) {
-    return { ok: false, message: 'Enter a valid Backlog item difficulty.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogItem3 }
   }
   if (input.criticality !== undefined && input.criticality !== null && !isBacklogCriticality(input.criticality)) {
-    return { ok: false, message: 'Enter a valid Backlog item criticality.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogItem4 }
   }
   if (input.risk !== undefined && input.risk !== null && !isBacklogRisk(input.risk)) {
-    return { ok: false, message: 'Enter a valid Backlog item risk.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogItem5 }
   }
   // Only axes the caller actually supplied are touched; null clears that key's
   // frontmatter line, an omitted axis is left exactly as written.
@@ -1184,7 +1187,7 @@ export async function updateBacklogTriage(input: BacklogTriageInput): Promise<Ba
 // frontmatter, never items.json.
 export async function updateBacklogEpic(input: BacklogEpicInput): Promise<BacklogMutationResult> {
   if (input.epic !== null && !isValidEpicSlug(input.epic)) {
-    return { ok: false, message: 'Enter a valid epic slug.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidEpicSlug }
   }
   return writeBacklogFrontmatter(input.workspaceRoot, input.relativePath, { epic: input.epic })
 }
@@ -1195,7 +1198,7 @@ export async function updateBacklogEpic(input: BacklogEpicInput): Promise<Backlo
 // seven-colour highlight vocabulary so a bad payload can't land an unknown hue.
 export async function updateBacklogEpicColor(input: BacklogEpicColorInput): Promise<BacklogMutationResult> {
   if (input.color !== null && !isBacklogHighlightColor(input.color)) {
-    return { ok: false, message: 'Enter a valid epic colour.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidEpicColour }
   }
   return writeBacklogFrontmatter(input.workspaceRoot, input.relativePath, { color: input.color })
 }
@@ -1213,14 +1216,14 @@ export async function updateBacklogEpicColor(input: BacklogEpicColorInput): Prom
 // only, never items.json.
 export async function updateBacklogDependencies(input: BacklogDependenciesInput): Promise<BacklogMutationResult> {
   if (input.dependsOn !== null && !Array.isArray(input.dependsOn)) {
-    return { ok: false, message: 'Enter a valid Backlog prerequisite list.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogPrerequisite }
   }
   const cleaned: string[] = []
   const seen = new Set<string>()
   for (const raw of input.dependsOn ?? []) {
     const slug = typeof raw === 'string' ? raw.trim() : ''
     if (!isValidBacklogSlug(slug)) {
-      return { ok: false, message: 'Enter valid Backlog prerequisite slugs.' }
+      return { ok: false, message: copy.main.backlogService.enterValidBacklogPrerequisiteSlugs }
     }
     if (seen.has(slug)) continue
     seen.add(slug)
@@ -1241,7 +1244,7 @@ export async function updateBacklogDependenciesPlanned(
   input: BacklogDependenciesPlannedInput,
 ): Promise<BacklogMutationResult> {
   if (typeof input.dependenciesPlanned !== 'boolean') {
-    return { ok: false, message: 'Enter true or false for the epic ordering mark.' }
+    return { ok: false, message: copy.main.backlogService.enterTrueOrFalseFor }
   }
   return writeBacklogFrontmatter(input.workspaceRoot, input.relativePath, {
     [BACKLOG_DEPENDENCIES_PLANNED_KEY]: input.dependenciesPlanned ? 'true' : null,
@@ -1262,7 +1265,7 @@ export async function updateBacklogDependenciesPlanned(
 // targets markdown frontmatter only, never items.json.
 export async function updateBacklogMockups(input: BacklogMockupsInput): Promise<BacklogMutationResult> {
   if (input.mockups !== null && !Array.isArray(input.mockups)) {
-    return { ok: false, message: 'Enter a valid Backlog mockup list.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogMockup }
   }
   const cleaned: string[] = []
   const seen = new Set<string>()
@@ -1278,7 +1281,7 @@ export async function updateBacklogMockups(input: BacklogMockupsInput): Promise<
       /^[A-Za-z]:[\\/]/.test(path) ||
       path.split('/').includes('..')
     if (invalid) {
-      return { ok: false, message: 'Enter valid Backlog mockup paths (workspace-relative, no “..”).' }
+      return { ok: false, message: copy.main.backlogService.enterValidBacklogMockupPaths }
     }
     if (seen.has(path)) continue
     seen.add(path)
@@ -1289,9 +1292,10 @@ export async function updateBacklogMockups(input: BacklogMockupsInput): Promise<
 }
 
 export async function updateBacklogHighlight(input: BacklogHighlightInput): Promise<BacklogMutationResult> {
-  if (typeof input.starred !== 'boolean') return { ok: false, message: 'Enter a valid Backlog highlight star value.' }
+  if (typeof input.starred !== 'boolean')
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogHighlight }
   if (input.color !== null && !isBacklogHighlightColor(input.color)) {
-    return { ok: false, message: 'Enter a valid Backlog highlight color.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogHighlight2 }
   }
   // Durable: a person's choice about their own backlog, so it belongs in the file
   // beside the status they also chose. Unstarred with no colour is the default
@@ -1307,21 +1311,21 @@ export async function updateBacklogHighlight(input: BacklogHighlightInput): Prom
 
 export async function addOrUpdateBacklogLink(input: BacklogAddOrUpdateLinkInput): Promise<BacklogMutationResult> {
   const link = normalizeBacklogLink(input.link)
-  if (!link) return { ok: false, message: 'Enter a valid Backlog item link.' }
+  if (!link) return { ok: false, message: copy.main.backlogService.enterAValidBacklogItem6 }
   const refused = await backlogItemFileRefusal(input.workspaceRoot, input.relativePath)
   if (refused) return { ok: false, message: refused }
   if (link.target.path) {
     if (isAbsolutePathInput(link.target.path)) {
-      return { ok: false, message: 'Backlog link target paths must stay project-relative.' }
+      return { ok: false, message: copy.main.backlogService.backlogLinkTargetPathsMust }
     }
     const normalizedTargetPath = normalizeRelativePath(link.target.path)
     if (isUnsafeRelativePath(normalizedTargetPath)) {
-      return { ok: false, message: 'Backlog link target paths must stay project-relative.' }
+      return { ok: false, message: copy.main.backlogService.backlogLinkTargetPathsMust }
     }
     link.target.path = normalizedTargetPath
   }
   if (input.status !== undefined && !isBacklogStatus(input.status)) {
-    return { ok: false, message: 'Enter a valid Backlog item status.' }
+    return { ok: false, message: copy.main.backlogService.enterAValidBacklogItem }
   }
   const linked = await mutateItem(input.workspaceRoot, input.relativePath, (record, now) => {
     const nextLink = { ...link, updatedAt: link.updatedAt ?? now }
@@ -1371,10 +1375,10 @@ async function backlogItemFileRefusal(workspaceRoot: string, relativePath: strin
     const workspace = await validateWorkspaceRoot(workspaceRoot)
     const normalized = validateBacklogRelativePath(relativePath)
     const target = await realBacklogFilePath(workspace.location, normalized)
-    if (!target) return 'Backlog item path escaped the backlog root.'
+    if (!target) return copy.main.backlogService.backlogItemPathEscapedThe
     const info = await lstat(target).catch(() => null)
-    if (!info?.isFile()) return `Backlog item ${normalized} does not exist in this workspace.`
-    if (info.nlink > 1) return `Backlog item ${normalized}: ${CONFINED_FILE_LINKED}`
+    if (!info?.isFile()) return copy.main.backlogService.backlogItemDoesNotExist(normalized)
+    if (info.nlink > 1) return copy.main.backlogService.backlogItem2(normalized, CONFINED_FILE_LINKED)
     return null
   } catch (error) {
     return errorMessage(error)
@@ -1383,7 +1387,7 @@ async function backlogItemFileRefusal(workspaceRoot: string, relativePath: strin
 
 export async function removeBacklogLink(input: BacklogRemoveLinkInput): Promise<BacklogMutationResult> {
   const linkId = input.linkId.trim()
-  if (!linkId) return { ok: false, message: 'Choose a Backlog link to remove.' }
+  if (!linkId) return { ok: false, message: copy.main.backlogService.chooseABacklogLinkTo }
   const removed = await mutateItem(input.workspaceRoot, input.relativePath, (record, now) => ({
     ...record,
     links: (record.links ?? []).filter((candidate) => candidate.id !== linkId),
@@ -1445,7 +1449,7 @@ async function clearBacklogSidecarStatus(workspaceRoot: string, relativePath: st
 
 export async function updateBacklogModuleMetadata(input: BacklogModuleMetadataInput): Promise<BacklogMutationResult> {
   const moduleId = input.moduleId.trim()
-  if (!moduleId) return { ok: false, message: 'Backlog module metadata requires a module id.' }
+  if (!moduleId) return { ok: false, message: copy.main.backlogService.backlogModuleMetadataRequiresA }
   return mutateItem(input.workspaceRoot, input.relativePath, (record, now) => ({
     ...record,
     metadata: {
@@ -1510,14 +1514,14 @@ async function writeBacklogFrontmatter(
   try {
     const workspace = await validateWorkspaceRoot(workspaceRoot)
     const target = await realBacklogFilePath(workspace.location, normalizedPath)
-    if (!target) throw new Error('Backlog item path escaped the backlog root.')
+    if (!target) throw new Error(copy.main.backlogService.backlogItemPathEscapedThe)
 
     let content: string
     try {
       content = await readBacklogFile(target)
     } catch (error) {
-      const detail = isMissingFileError(error) ? 'file not found' : errorMessage(error)
-      throw new Error(`Could not read Backlog item: ${detail}`)
+      const detail = isMissingFileError(error) ? copy.main.backlogService.fileNotFound : errorMessage(error)
+      throw new Error(copy.main.backlogService.couldNotReadBacklogItem(detail))
     }
 
     const changed = serializeBacklogFrontmatterFields(content, updates)
@@ -1529,7 +1533,7 @@ async function writeBacklogFrontmatter(
       try {
         await writeBacklogFile(target, next)
       } catch (error) {
-        throw new Error(`Could not write Backlog item: ${errorMessage(error)}`)
+        throw new Error(copy.main.backlogService.couldNotWriteBacklogItem(errorMessage(error)))
       }
     }
     // Frontmatter is the source of truth for these fields, but the result still
@@ -1604,14 +1608,14 @@ async function mutateStore(
 }
 
 async function validateWorkspaceRoot(workspaceRoot: string): Promise<ValidWorkspace> {
-  if (!isAbsolute(workspaceRoot)) throw new Error('Backlog workspace root must be an absolute path.')
+  if (!isAbsolute(workspaceRoot)) throw new Error(copy.main.backlogService.backlogWorkspaceRootMustBe)
   const root = await realpath(workspaceRoot).catch((error) => {
-    throw new Error(`Backlog workspace root is not accessible: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.backlogWorkspaceRootIsNot(errorMessage(error)))
   })
   const rootStat = await stat(root).catch((error) => {
-    throw new Error(`Backlog workspace root is not accessible: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.backlogWorkspaceRootIsNot(errorMessage(error)))
   })
-  if (!rootStat.isDirectory()) throw new Error('Backlog workspace root must be an existing folder.')
+  if (!rootStat.isDirectory()) throw new Error(copy.main.backlogService.backlogWorkspaceRootMustBe2)
   // Every Backlog read and write passes here, so each waits out the store's
   // one-time move before it reads a config or the cache.
   await workspaceStoreReady(root)
@@ -1691,12 +1695,12 @@ async function loadStore(workspace: ValidWorkspace): Promise<BacklogObjectStore>
     raw = await readFile(workspace.storePath, 'utf-8')
   } catch (error) {
     if (isMissingFileError(error)) return EMPTY_STORE
-    throw new Error(`Could not read Backlog metadata: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.couldNotReadBacklogMetadata(errorMessage(error)))
   }
   try {
     return normalizeStore(JSON.parse(raw) as unknown)
   } catch (error) {
-    throw new Error(`Could not parse Backlog metadata: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.couldNotParseBacklogMetadata(errorMessage(error)))
   }
 }
 
@@ -1714,24 +1718,25 @@ async function saveStore(workspace: ValidWorkspace, store: BacklogObjectStore): 
   try {
     current = await readFile(target, 'utf-8')
   } catch (error) {
-    if (!isMissingFileError(error)) throw new Error(`Could not read Backlog metadata: ${errorMessage(error)}`)
+    if (!isMissingFileError(error))
+      throw new Error(copy.main.backlogService.couldNotReadBacklogMetadata(errorMessage(error)))
   }
   if (current === next) return
   try {
     await mkdir(dirname(target), { recursive: true })
     await writeFile(target, next, 'utf-8')
   } catch (error) {
-    throw new Error(`Could not write Backlog metadata: ${errorMessage(error)}`)
+    throw new Error(copy.main.backlogService.couldNotWriteBacklogMetadata(errorMessage(error)))
   }
 }
 
 function validateBacklogRelativePath(value: string): string {
   if (isAbsolutePathInput(value)) {
-    throw new Error('Backlog item paths must be relative paths under backlog/.')
+    throw new Error(copy.main.backlogService.backlogItemPathsMustBe)
   }
   const normalized = normalizeRelativePath(value)
   if (!normalized.startsWith(BACKLOG_PREFIX) || isUnsafeRelativePath(normalized)) {
-    throw new Error('Backlog item paths must be relative paths under backlog/.')
+    throw new Error(copy.main.backlogService.backlogItemPathsMustBe)
   }
   return normalized
 }

@@ -2,6 +2,7 @@
 // it printed: what a failed update's sentence quotes, so "it stopped" comes
 // with the reason, and the whole output stays under Show details.
 import { ansiPlainText } from './conversation/ansi'
+import { copy } from './copy'
 
 export const CLI_UPDATE_FAILURE_LINE_MAX_CHARS = 200
 
@@ -17,6 +18,7 @@ const ERROR_LABEL = /^(?:npm (?:ERR!|error)\s*|(?:fatal\s+)?error:\s*|==>\s*erro
 const BOILERPLATE = /^(?:code|errno|syscall|path|dest)\b|complete log of this run|^A complete log/i
 
 // Who printed it, by the program the banner (`$ brew upgrade …`) names.
+// not-copy: these are product names in a lookup table; the one phrase in it comes from the catalogue.
 const RUNNERS: Readonly<Record<string, string>> = {
   brew: 'Homebrew',
   npm: 'npm',
@@ -25,9 +27,9 @@ const RUNNERS: Readonly<Record<string, string>> = {
   yarn: 'Yarn',
   volta: 'Volta',
   mise: 'mise',
-  curl: 'The installer',
-  sh: 'The installer',
-  bash: 'The installer',
+  curl: copy.shared.cliUpdateFailure.theInstaller,
+  sh: copy.shared.cliUpdateFailure.theInstaller,
+  bash: copy.shared.cliUpdateFailure.theInstaller,
 }
 
 function runnerOf(log: string, displayName: string): string {

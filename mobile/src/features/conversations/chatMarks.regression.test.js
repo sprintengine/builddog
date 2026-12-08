@@ -31,6 +31,7 @@ const {
   chatHostMark,
   desktopMachineMark,
   pullRequestMark,
+  pullRequestMarkLabel,
   stripPullRequest,
 } = require(path.join(buildRoot, "src/features/conversations/chatMarks.js"));
 const { readIdentityMachine } = require(path.join(buildRoot, "src/api/tailnetControlClient.js"));
@@ -216,7 +217,10 @@ test("each state draws its own mark in its own tone, with the number beside it",
     assert.equal(mark.text, "#42");
     assert.equal(mark.url, "https://github.com/acme/app/pull/42");
   }
-  assert.match(pullRequestMark([PR(42, "closed")], { includeClosed: true }).accessibilityLabel, /closed without merging/);
+  assert.match(
+    pullRequestMarkLabel(pullRequestMark([PR(42, "closed")], { includeClosed: true }), "browser"),
+    /closed without merging/,
+  );
 });
 
 test("an open pull request leads; otherwise the newest; the row leaves a closed one out", () => {
@@ -228,7 +232,12 @@ test("an open pull request leads; otherwise the newest; the row leaves a closed 
   assert.equal(pullRequestMark([PR(40, "closed")], { includeClosed: false }), null);
   const mark = pullRequestMark(list, { includeClosed: true });
   assert.equal(mark.others, 2);
-  assert.equal(mark.accessibilityLabel, "Pull request #12, open: Change 12. 2 more on this chat. Opens it in the browser.");
+  assert.equal(
+    pullRequestMarkLabel(mark, "browser"),
+    "Pull request #12, open: Change 12. 2 more on this chat. Opens it in the browser.",
+  );
+  // Where the chat's desktop reads pull requests for the phone, the mark opens here.
+  assert.equal(pullRequestMarkLabel(mark, "here"), "Pull request #12, open: Change 12. 2 more on this chat. Opens it here.");
 });
 
 // A pull request's address goes straight to the system browser. Anything that

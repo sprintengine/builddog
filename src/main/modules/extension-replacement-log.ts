@@ -4,6 +4,7 @@ import type { ExtensionContributionsResult } from '../../shared/modules/manifest
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
 import type { InstalledModule } from './user-module-registry'
 import type { ExtensionInvoker } from '../module-host/extension-invocation'
+import { copy } from '../../shared/copy'
 
 // What Studio says in an extension's own log (`builddog-extension dev
 // logs <key>`) about the Studio actions it declares it `replaces`. The window
@@ -95,7 +96,7 @@ export function noteReplacementLosers(
         kind: 'log',
         source: 'studio',
         level: 'warn',
-        message: `"${loser.command}" does not run in place of BuildDog's "${action}": ${winner!.key}, installed first, replaces it. Yours runs only while that one does not.`,
+        message: copy.main.modules.extensionReplacementLog.doesNotRunInPlace(loser.command, action, winner!.key),
       })
     }
   }
@@ -143,28 +144,34 @@ export async function watchReplacementCall<T extends { ok: boolean; message?: st
   // One line per call, as the window runs Studio's own once: a call that
   // ran late and then failed was already said.
   let told = false
-  const say = (why: string) => {
+  const words = copy.main.modules.extensionReplacementLog
+  // A message that ends a sentence of its own loses its full stop, as the line adds one.
+  const bare = (message: string) => message.replace(/[.\s]+$/u, '')
+  const say = (message: string) => {
     if (told) return
     told = true
-    events.add({
-      key: request.moduleId,
-      kind: 'log',
-      source: 'studio',
-      level: 'warn',
-      message: `BuildDog ran its own "${action}": "${request.method}" ${why.replace(/[.\s]+$/u, '')}.`,
-    })
+    events.add({ key: request.moduleId, kind: 'log', source: 'studio', level: 'warn', message })
   }
   const timer = setTimeout(
-    () => say(`had not answered within ${REPLACEMENT_TIME_LIMIT_MS / 1000} s`),
+    () => say(words.ranItsOwnAfterTimeLimit(action, request.method, REPLACEMENT_TIME_LIMIT_MS / 1000)),
     REPLACEMENT_TIME_LIMIT_MS,
   )
   try {
     const outcome = await call()
     const refusal = outcome.ok ? (outcome.answer as { ok?: boolean; message?: string } | undefined) : outcome
-    if (refusal?.ok === false) say(`did not run: ${refusal.message ?? 'it refused'}`)
+    if (refusal?.ok === false)
+      say(
+        words.ranItsOwnAfterRefusal(
+          action,
+          request.method,
+          refusal.message === undefined ? undefined : bare(refusal.message),
+        ),
+      )
     return outcome
   } catch (error) {
-    say(`failed: ${error instanceof Error ? error.message : String(error)}`)
+    say(
+      words.ranItsOwnAfterFailure(action, request.method, bare(error instanceof Error ? error.message : String(error))),
+    )
     throw error
   } finally {
     clearTimeout(timer)

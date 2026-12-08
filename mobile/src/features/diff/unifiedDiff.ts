@@ -13,6 +13,8 @@
 // Everything below the mirror is the phone's own and stays pure, so the
 // regression suite runs it on bare Node.
 
+import { copy } from "../../../../src/shared/copy";
+
 /* ------------------------------------------------------------------ *
  * The mirror
  * ------------------------------------------------------------------ */
@@ -252,7 +254,7 @@ export function readTurnDiff(value: unknown): { files: ChangedFile[]; patch: str
   const diff = record(answer.diff);
   if (answer.ok !== true || !Array.isArray(diff.files)) {
     const message = typeof answer.message === "string" ? answer.message.trim() : "";
-    throw new Error(message || "The desktop could not read this turn's changes.");
+    throw new Error(message || copy.phone.diff.unifiedDiff.theDesktopCouldNotRead);
   }
   const files: ChangedFile[] = [];
   for (const entry of diff.files.map(record)) {

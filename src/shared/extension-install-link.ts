@@ -1,5 +1,6 @@
 import { isAllowedGitUrl, isReservedInstallKey } from '../../packages/extension-sdk/src/catalogue'
 import { isExtensionInstallKey } from '../../packages/extension-sdk/src/extension-manifest'
+import { copy } from './copy'
 
 // An install link: `sprintengine://extensions/<publisher>.<id>?catalog=…`. It
 // opens the extension's page in Settings → Extensions and never installs: the
@@ -50,8 +51,8 @@ export function extensionLinkFromArgv(argv: readonly string[]): string | null {
 const refused = (message: string): ExtensionInstallLink => ({ ok: false, message })
 
 export function parseExtensionInstallLink(value: string): ExtensionInstallLink {
-  const malformed = 'That extension link is not one BuildDog can open.'
-  if (value.length > EXTENSION_LINK_MAX_LENGTH) return refused('That extension link is too long.')
+  const malformed = copy.shared.extensionInstallLink.thatExtensionLinkIsNot
+  if (value.length > EXTENSION_LINK_MAX_LENGTH) return refused(copy.shared.extensionInstallLink.thatExtensionLinkIsToo)
   if (!isExtensionInstallLinkArgument(value)) return refused(malformed)
   let url: URL
   try {
@@ -67,7 +68,7 @@ export function parseExtensionInstallLink(value: string): ExtensionInstallLink {
     return refused(malformed)
   }
   if (url.hostname !== 'extensions' || url.hash || !isExtensionInstallKey(id))
-    return refused('That extension link does not name an extension as <publisher>.<id>.')
+    return refused(copy.shared.extensionInstallLink.thatExtensionLinkDoesNot)
   const keys = [...url.searchParams.keys()]
   if (keys.some((key) => key !== 'catalog') || url.searchParams.getAll('catalog').length > 1) return refused(malformed)
   const raw = url.searchParams.get('catalog')
@@ -75,9 +76,9 @@ export function parseExtensionInstallLink(value: string): ExtensionInstallLink {
   if (raw === null || raw === 'official') catalogue = 'official'
   else if (raw === 'community') catalogue = 'community'
   else if (raw.length <= CATALOGUE_URL_MAX_LENGTH && isAllowedGitUrl(raw)) catalogue = `git:${raw.trim()}`
-  else return refused('That extension link names a catalogue that is not an HTTPS or SSH git URL.')
+  else return refused(copy.shared.extensionInstallLink.thatExtensionLinkNamesA)
   // A reserved name from any other catalogue is a spoof.
   if (catalogue !== 'official' && isReservedInstallKey(id))
-    return refused(`${id} is a name only BuildDog’s official catalogue lists.`)
+    return refused(copy.shared.extensionInstallLink.isANameOnlyBuildDogs(id))
   return { ok: true, id, catalogue }
 }

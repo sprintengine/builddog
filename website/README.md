@@ -5,39 +5,47 @@ on Cloudflare as the `builddog-site` Worker, and www.builddog.dev redirects to
 it.
 
 - `public/` holds the pages and images, served as static assets.
-  - `index.html` is the homepage.
-  - `tour.html` is served at `/tour`. It is the page that "See it work" opens.
-  - `styles.css` holds what both pages share. `app-window.css` and
-    `app-window.js` draw the hand-built app window in the tour's focus
-    section.
-  - The `app-clone*` files draw the homepage's clone of the app, in the app's
-    light theme, on a small desktop. The window is drawn at the app's own
-    size and runs off the card's right edge, and only on phone-sized screens
-    is it drawn smaller. It plays a chat and then a terminal, with the dev
-    server's tests in a second window in front. The page grows with the
-    screen up to 2400px, so a bigger screen shows more of the window. Where
-    the card has room beside the chat, a phone in the app's dark theme
-    mirrors each scene. `app-clone.js` writes the
-    window, the scene files write what plays in it, `app-clone-desktop.js`
-    writes the dock, and `app-clone-play.js` places everything on the card
-    and runs the loop. `app-clone-motion.js` is the clock that both this
-    scene and the tour's play by. A scene plays only while its card is on
-    screen and the page is in view, and it shows its finished still with
-    reduced motion. The CSS is split the same way.
+  - `index.html` is the homepage, and the site's only page. Its sections
+    take turns on four grounds, so that no two neighbours share one: the
+    orange hero with the headline, the laptop on cream with fine diagonal
+    lines, the agents on charcoal, the architecture on cream again, and the
+    orange close. The page uses one type family, Inter. `base.css` holds its
+    reset.
+  - Under the hero, the laptop stands in its own section, with the app's
+    clone running full screen on it. `mb-scene.js` and `mb-scene.css` draw
+    the laptop and play its scenes in a loop: agents on several models, an
+    HTML visual in a reply, a forwarded port from a container, a terminal,
+    and an extension board that an agent drives. As a scene plays, a white
+    card points at the thing that matters. After the chart scene, a phone
+    comes up in front of the laptop with the same chat on it. With reduced
+    motion the laptop shows a still of the first scene.
+  - The `app-clone*` files draw the clone of the app, which wears the Tokyo
+    Night theme on the laptop. `app-clone.js` writes the window, the rail and
+    the chat list, and the scene files write what plays in it.
+    `app-clone-motion.js` is the clock that the scenes play by. A scene plays
+    only while it is on screen and the page is in view.
     `app-clone-tokens.css` copies the app's light and dark tokens from
     `design-system/`, because the site can't load files from outside
     `public/`. When those tokens change, copy them here again.
-  - `desktop/dawn-wallpaper.jpg` is the desktop's wallpaper. It is rendered
-    from `scripts/brand/dawn-mountains.js` at the card's shape.
-  - `tour-review.js` and `tour-review.css` draw the tour's extension scene:
-    the same window, with a made-up review extension open beside a chat. It
-    reuses the clone's tokens, styles, icons, rail and composer.
-  - `fonts/` holds Inter and JetBrains Mono, served from the site itself,
-    with their licences.
-  - `404.html` is the page for anything that isn't found.
+  - `agents.js` and `agents.css` draw the agents section. Each harness's mark
+    is extruded into a solid object that floats, tilts toward the pointer and
+    can be thrown.
+  - `arch.js` and `arch.css` draw the architecture as a 2D animation in six
+    steps. First the network grows: the servers, the clients, and the SSH and
+    Tailscale links between them. Then one server opens to show an
+    extension's code and the A2UI messages that it sends. The Mac app, the
+    Windows app, a phone and a browser each draw the same board, and a card
+    that is moved on the phone moves on all of them. The code and the
+    messages follow the extension SDK and the surface reader, shortened. It
+    is a drawing of the idea and does not run the real reader.
+  - `fonts/` holds Inter, and JetBrains Mono for code, served from the site
+    itself, with their licences.
+  - `404.html` is the page for anything that isn't found, in the homepage's
+    look.
   - `brand/` holds the brand kit's SVGs.
-- `worker.js` answers the download routes. Every other request is served from
-  the assets.
+- `worker.js` answers the download routes, and sends `/tour` to the homepage,
+  which took that page's place. Every other request is served from the
+  assets.
 
 ## Downloads
 

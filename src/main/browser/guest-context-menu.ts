@@ -1,4 +1,5 @@
 import type { ContextMenuParams, MenuItemConstructorOptions } from 'electron'
+import { copy } from '../../shared/copy'
 
 // Right-click inside a web page in the browser pane. Electron draws no context
 // menu of its own: a guest (and a sign-in popup it opens) shows one only when
@@ -34,22 +35,26 @@ export function guestContextMenuTemplate(
     sections.push(
       suggestions.length > 0
         ? suggestions.map((word) => ({ label: word, click: () => target.replaceMisspelling(word) }))
-        : [{ label: 'No Guesses Found', enabled: false }],
+        : [{ label: copy.main.browser.guestContextMenu.noGuessesFound, enabled: false }],
     )
   }
 
   const linkSection: MenuItemConstructorOptions[] = []
   if (params.mediaType === 'image') {
-    linkSection.push({ label: 'Copy Image', click: () => target.copyImageAt(params.x, params.y) })
+    linkSection.push({
+      label: copy.main.browser.guestContextMenu.copyImage,
+      click: () => target.copyImageAt(params.x, params.y),
+    })
   }
   // Only a web link: a `javascript:` or `data:` URL is not something to hand on.
   if (/^https?:\/\//iu.test(params.linkURL)) {
-    linkSection.push({ label: 'Copy Link', click: () => copyText(params.linkURL) })
+    linkSection.push({ label: copy.main.browser.guestContextMenu.copyLink, click: () => copyText(params.linkURL) })
   }
   // A mail link hands on the address alone: pasted into a mail field,
   // `mailto:dev@example.com?subject=Hi` is not an address.
   const address = mailtoAddress(params.linkURL)
-  if (address) linkSection.push({ label: 'Copy Email Address', click: () => copyText(address) })
+  if (address)
+    linkSection.push({ label: copy.main.browser.guestContextMenu.copyEmailAddress, click: () => copyText(address) })
   if (linkSection.length > 0) sections.push(linkSection)
 
   const flags = params.editFlags

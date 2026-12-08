@@ -1,6 +1,7 @@
 import { STUDIO_WINDOW_TICKETS_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
 import { createLoopbackRoute, type LoopbackRoute } from '../../main/environments/environment-route'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
+import { copy } from '../../shared/copy'
 
 // How this desktop's windows reach a WSL distribution's
 // own Studio, the twin of what main does for an
@@ -50,7 +51,7 @@ export function createWslEnvironmentAccess(deps: {
       route = createLoopbackRoute({
         open: async () => {
           const connection = deps.manager.current(distro)
-          if (!connection) throw new Error(`The BuildDog server in ${label(distro)} is not running.`)
+          if (!connection) throw new Error(copy.server.wsl.wslEnvironmentAccess.theBuildDogServerInIs(label(distro)))
           return connection.open('ws')
         },
         log,
@@ -72,7 +73,7 @@ export function createWslEnvironmentAccess(deps: {
         return {
           ok: false,
           code: 'outdated',
-          message: `The BuildDog server in ${label(distro)} is older than this app. Restart the app to update it.`,
+          message: copy.server.wsl.wslEnvironmentAccess.theBuildDogServerInIs2(label(distro)),
         }
       try {
         const minted = await connection.owner.request('environment.windowTicket', request)
@@ -85,7 +86,7 @@ export function createWslEnvironmentAccess(deps: {
         return {
           ok: false,
           code: 'unavailable',
-          message: `${label(distro)} did not give this window a ticket: ${failure(error)}`,
+          message: copy.server.wsl.wslEnvironmentAccess.didNotGiveThisWindow(label(distro), failure(error)),
         }
       }
     },

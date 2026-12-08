@@ -22,12 +22,13 @@
  */
 import { isStudioHomeDirName, STUDIO_HOME_DIR } from './data-folder-names'
 import { parentPath, pathJoin, slugify, trimPath } from './paths'
+import { copy } from './copy'
 
 /** The root's folder inside the app's folder in the home. */
 export const PROJECTLESS_CHATS_DIR = 'chats'
 
 /** What the root is called wherever a project's name would be. */
-export const PROJECTLESS_CHATS_LABEL = 'No project'
+export const PROJECTLESS_CHATS_LABEL = copy.shared.projectlessChats.noProject
 
 /**
  * `<home>/.builddog/chats`, in the home folder's own separator. `homeDirName`

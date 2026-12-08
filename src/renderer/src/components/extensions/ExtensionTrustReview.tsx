@@ -30,9 +30,9 @@ export type ExtensionTrustReviewProps = ExtensionTrustReviewData & {
 }
 
 const CLASSIFICATION_LABEL: Record<ExtensionTrustReviewData['classification'], string> = {
-  verified: 'Verified',
-  community: 'Community',
-  unsigned: 'Unsigned',
+  verified: appCopy.extensions.extensionTrustReview.verified,
+  community: appCopy.extensions.extensionTrustReview.community,
+  unsigned: appCopy.extensions.extensionTrustReview.unsigned,
 }
 
 function reviewCopy(review: ExtensionTrustReviewData): { heading: string; body: string } {
@@ -76,7 +76,7 @@ export function ExtensionTrustReview(props: ExtensionTrustReviewProps): JSX.Elem
         {props.publisher ? (
           <span className="text-meta text-[color:var(--text-muted)]">
             {props.publisher.name}
-            {props.publisher.verified ? '' : ' · publisher not verified'}
+            {props.publisher.verified ? '' : ` · ${appCopy.extensions.extensionTrustReview.publisherNotVerified}`}
           </span>
         ) : null}
       </div>
@@ -84,7 +84,10 @@ export function ExtensionTrustReview(props: ExtensionTrustReviewProps): JSX.Elem
       {props.keyFingerprint ? (
         <ReviewFact label={appCopy.extensions.extensionTrustReview.signingKey} value={props.keyFingerprint} mono />
       ) : props.classification === 'unsigned' ? (
-        <ReviewFact label={appCopy.extensions.extensionTrustReview.signingKey} value="None — not signed" />
+        <ReviewFact
+          label={appCopy.extensions.extensionTrustReview.signingKey}
+          value={appCopy.extensions.extensionTrustReview.noneNotSigned}
+        />
       ) : null}
 
       {props.files?.length ? null : (
@@ -126,9 +129,7 @@ function TrustFileListing({ files }: { files: string[] }) {
   return (
     <div>
       <div className="text-meta font-semibold text-[color:var(--text-subtle)]">
-        {appCopy.extensions.extensionTrustReview.adds}
-        {files.length} skill{files.length === 1 ? '' : 's'}
-        {appCopy.extensions.extensionTrustReview.toTheWorkspace}
+        {appCopy.extensions.extensionTrustReview.adds(files.length)}
       </div>
       <ul className="mt-1 space-y-0.5">
         {visible.map((file) => (
@@ -142,7 +143,9 @@ function TrustFileListing({ files }: { files: string[] }) {
         ))}
       </ul>
       {hiddenCount > 0 ? (
-        <div className="mt-0.5 text-meta leading-4 text-[color:var(--text-subtle)]">+{hiddenCount} more</div>
+        <div className="mt-0.5 text-meta leading-4 text-[color:var(--text-subtle)]">
+          {appCopy.extensions.extensionTrustReview.more(hiddenCount)}
+        </div>
       ) : null}
     </div>
   )

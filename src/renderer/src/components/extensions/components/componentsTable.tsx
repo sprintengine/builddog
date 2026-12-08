@@ -338,7 +338,9 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
       </Table>
       {rows.length === 0 && node.props.loading !== true ? (
         <p className="m-0 px-2 py-3 text-meta text-[color:var(--text-muted)]">
-          {typeof node.props.emptyText === 'string' ? node.props.emptyText : 'Nothing to show.'}
+          {typeof node.props.emptyText === 'string'
+            ? node.props.emptyText
+            : copy.extensions.components.componentsTable.nothingToShow}
         </p>
       ) : null}
       {loading && rows.length === 0 ? (

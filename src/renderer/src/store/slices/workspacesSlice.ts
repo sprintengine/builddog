@@ -713,7 +713,7 @@ export function applySoloChatSeed(layout: IJsonModel, seed: SoloChatSeed): IJson
       const target = node as { component?: unknown; id?: unknown; name?: unknown; config?: Record<string, unknown> }
       if (seed.terminal) {
         target.component = 'terminal'
-        target.name = seed.tabName ?? 'Terminal'
+        target.name = seed.tabName ?? copy.store.workspacesSlice.terminal
         target.config = { terminalId: seed.terminal.terminalId }
         done = true
         return

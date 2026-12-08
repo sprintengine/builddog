@@ -58,7 +58,7 @@ export function GitInstallDialog({
               size="md"
               value={url}
               autoFocus
-              placeholder="https://github.com/acme/notes.git"
+              placeholder={copy.settings.gitInstallDialog.httpsGithubComAcmeNotes}
               onChange={(event) => setUrl(event.currentTarget.value)}
             />
           </Field>

@@ -22,6 +22,7 @@ import { copy } from '../../../../shared/copy'
 /** The mono `gh` mark, the binary's own name in the row's monogram box. */
 export function GhMark(): React.JSX.Element {
   return (
+    // not-copy: gh is the command's own name, drawn as a mark that screen readers skip.
     <span
       aria-hidden="true"
       className="flex size-icon-lg items-center justify-center rounded-[var(--radius-xs)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-app)] font-mono text-micro font-semibold text-[color:var(--text-muted)]"
@@ -68,20 +69,13 @@ function GhStateLine({
   machineLabel: string
 }): React.JSX.Element {
   const why = <span className="block">{GH_NEEDED_FOR}</span>
-  if (status === 'loading')
-    return (
-      <>
-        {copy.settings.machineGhRow.checking}
-        {machineLabel}…
-      </>
-    )
+  // not-copy: gh is the command's own name, which a person types as it is.
+  const gh = <ProviderStateId key="gh">gh</ProviderStateId>
+  if (status === 'loading') return <>{copy.settings.machineGhRow.checkingMachine(machineLabel)}</>
   if (status === null)
     return (
       <>
-        {machineLabel}
-        {copy.settings.machineGhRow.didNotSayWhether}
-        <ProviderStateId>gh</ProviderStateId>
-        {copy.settings.machineGhRow.isInstalled}
+        {copy.settings.machineGhRow.didNotSayWhetherInstalled(machineLabel, gh)}
         {why}
       </>
     )
@@ -89,19 +83,14 @@ function GhStateLine({
     const hint = ghInstallHint(machine)
     return (
       <>
-        {copy.settings.machineGhRow.notInstalledNo}
-        <ProviderStateId>gh</ProviderStateId> on {machineLabel}.{' '}
-        {hint.command ? (
-          <>
-            {copy.settings.machineGhRow.installItThereWith}
-            <ProviderStateId>{hint.command}</ProviderStateId>.
-          </>
-        ) : (
-          <>
-            {copy.settings.machineGhRow.installItThereAs}
-            <ProviderStateId>{hint.url}</ProviderStateId> describes.
-          </>
-        )}
+        {copy.settings.machineGhRow.notInstalledOn(gh, machineLabel)}{' '}
+        {hint.command
+          ? copy.settings.machineGhRow.installItThereWithCommand(
+              <ProviderStateId key="command">{hint.command}</ProviderStateId>,
+            )
+          : copy.settings.machineGhRow.installItThereAsUrlDescribes(
+              <ProviderStateId key="url">{hint.url}</ProviderStateId>,
+            )}
         {why}
       </>
     )
@@ -110,24 +99,18 @@ function GhStateLine({
     const [login, reuse] = ghSignInCommands(machine)
     return (
       <>
-        {copy.settings.machineGhRow.installedNotSignedInRun}
-        <ProviderStateId>{login}</ProviderStateId>
-        {copy.settings.machineGhRow.inATerminalOn}
-        {machineLabel}
-        {reuse ? (
-          <>
-            {copy.settings.machineGhRow.orReuseThisPCS}
-            <ProviderStateId>{reuse}</ProviderStateId>
-            {copy.settings.machineGhRow.insideWSL}
-          </>
-        ) : null}
-        .{why}
+        {copy.settings.machineGhRow.notSignedInRun(
+          <ProviderStateId key="login">{login}</ProviderStateId>,
+          machineLabel,
+          reuse ? <ProviderStateId key="reuse">{reuse}</ProviderStateId> : null,
+        )}
+        {why}
       </>
     )
   }
   return (
     <>
-      {status.signedIn ? 'Installed and signed in.' : 'Installed.'}
+      {status.signedIn ? copy.settings.machineGhRow.installedAndSignedIn : copy.settings.machineGhRow.installed}
       {why}
     </>
   )

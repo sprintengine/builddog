@@ -12,8 +12,8 @@
 //    caller cannot tell them apart.
 // 3. Its approved grant holds the permission the method needs of it.
 // 4. Whoever invoked it (extension-invocation.ts) holds what the method needs
-//    of an invoker, or is the person themselves for an `owner` method, and
-//    the person away from a browser tab for a `terminals` one.
+//    of an invoker, or is the person themselves for an `owner` or a
+//    `terminals` method, from whichever of their clients they asked.
 //
 // 3 and 4 are both `not_permitted`, with words that say which side lacked what.
 
@@ -24,6 +24,7 @@ import {
 } from '../../../packages/extension-sdk/src/services'
 import type { StudioPermission } from '../../../packages/studio-protocol/src/permissions'
 import type { ExtensionInvoker } from './extension-invocation'
+import { copy } from '../../shared/copy'
 
 export type ExtensionHostDecision = { ok: true } | { ok: false; code: ExtensionHostRefusalCode; message: string }
 
@@ -44,34 +45,36 @@ export function gateExtensionHostCall(call: ExtensionHostCall): ExtensionHostDec
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.notPermitted,
-      message: `"${method}" is not a host method an extension may call.`,
+      message: copy.main.moduleHost.extensionHostGate.isNotAHostMethod(method),
     }
   if (grant === null)
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.approvalRequired,
-      message: `Extension "${extensionId}" is not approved as it is now, so BuildDog refused "${method}". Approve it in Settings → Extensions.`,
+      message: copy.main.moduleHost.extensionHostGate.extensionIsNotApprovedAs(extensionId, method),
     }
   if (requirement.extension !== null && !grant.includes(requirement.extension))
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.notPermitted,
-      message: `Extension "${extensionId}" was not approved for "${requirement.extension}", which "${method}" needs.`,
+      message: copy.main.moduleHost.extensionHostGate.extensionWasNotApprovedFor(
+        extensionId,
+        requirement.extension,
+        method,
+      ),
     }
   const needed = requirement.invoker
   if (needed === 'owner' && !invoker.principal.owner)
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.notPermitted,
-      message: `"${method}" acts with the sign-in of the person at this machine, so only they can set it off; ${invoker.label} cannot.`,
+      message: copy.main.moduleHost.extensionHostGate.actsWithTheSignIn(method, invoker.label),
     }
-  if (needed === 'terminals' && (!invoker.principal.owner || invoker.noTerminals))
+  if (needed === 'terminals' && !invoker.principal.owner)
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.notPermitted,
-      message: invoker.principal.owner
-        ? `"${method}" reaches this machine's terminals, which no browser reaches, so ${invoker.label} cannot set it off.`
-        : `"${method}" reaches this machine's terminals, so only the person at this machine can set it off; ${invoker.label} cannot.`,
+      message: copy.main.moduleHost.extensionHostGate.reachesThisMachinesTerminalsSo(method, invoker.label),
     }
   if (
     needed !== null &&
@@ -82,7 +85,12 @@ export function gateExtensionHostCall(call: ExtensionHostCall): ExtensionHostDec
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.notPermitted,
-      message: `"${method}" of extension "${extensionId}" needs "${needed}", which ${invoker.label} does not hold.`,
+      message: copy.main.moduleHost.extensionHostGate.ofExtensionNeedsWhichDoes(
+        method,
+        extensionId,
+        needed,
+        invoker.label,
+      ),
     }
   return { ok: true }
 }

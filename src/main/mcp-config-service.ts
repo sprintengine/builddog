@@ -35,6 +35,7 @@ import { commandOnPathAsync } from './command-on-path'
 import { getPluginById } from './plugin-registry-instance'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
 import { studioHomeDir } from './studio-home'
+import { copy } from '../shared/copy'
 
 export { normalizeMcpClients, normalizeMcpServerConfig }
 
@@ -45,7 +46,9 @@ export { normalizeMcpClients, normalizeMcpServerConfig }
 // server listed in both was a duplicate TOML key that stopped Codex loading the
 // file. If they ever do have to change, move the old pair into
 // LEGACY_MANAGED_MARKERS in the same change.
+// not-copy: the markers are bytes that code finds again in the config file, so they never change.
 export const MANAGED_START = '# >>> sprintengine mcp managed'
+// not-copy: the markers are bytes that code finds again in the config file, so they never change.
 export const MANAGED_END = '# <<< sprintengine mcp managed'
 const MANAGED_MARKERS: ManagedBlockMarkers = { start: MANAGED_START, end: MANAGED_END }
 
@@ -53,6 +56,7 @@ const MANAGED_MARKERS: ManagedBlockMarkers = { start: MANAGED_START, end: MANAGE
 // name on purpose (the one place it stays in the tree): they are the bytes in
 // people's files, and a block found under one is removed, or taken over when it
 // is the only block, by every write and removal below.
+// not-copy: the markers are bytes that code finds again in people's config files, so they never change.
 export const LEGACY_MANAGED_MARKERS: readonly ManagedBlockMarkers[] = [
   { start: '# >>> multicode mcp managed', end: '# <<< multicode mcp managed' },
 ]
@@ -113,7 +117,7 @@ async function syncMcpConfig(input: McpSyncInput, context: SyncContext): Promise
     return { ok: true, targets: [], issues }
   }
   if (!input.workspaceRoot || !(await pathExists(input.workspaceRoot))) {
-    return { ok: false, message: 'Workspace root does not exist.', issues }
+    return { ok: false, message: copy.main.mcpConfigService.workspaceRootDoesNotExist, issues }
   }
 
   const activeServers = Object.values(settings.servers)
@@ -155,8 +159,8 @@ async function syncMcpConfig(input: McpSyncInput, context: SyncContext): Promise
         level: hasRequired ? 'error' : 'warning',
         client,
         message: hasRequired
-          ? `Plugin "${pluginId}" has no MCP config writer; BuildDog-launched agents require an mcpConfig block for the app-owned gateway.`
-          : `Plugin "${pluginId}" does not declare an mcpConfig block; skipping MCP sync for this CLI.`,
+          ? copy.main.mcpConfigService.pluginHasNoMCPConfig(pluginId)
+          : copy.main.mcpConfigService.pluginDoesNotDeclareAn(pluginId),
       })
       continue
     }
@@ -166,8 +170,8 @@ async function syncMcpConfig(input: McpSyncInput, context: SyncContext): Promise
         level: hasRequired ? 'error' : 'warning',
         client,
         message: hasRequired
-          ? `Plugin "${pluginId}" does not support managed MCP servers; BuildDog-launched agents require MCP support via capabilities.mcpServers.`
-          : `Plugin "${pluginId}" does not declare MCP server support; skipping MCP sync for this CLI.`,
+          ? copy.main.mcpConfigService.pluginDoesNotSupportManaged(pluginId)
+          : copy.main.mcpConfigService.pluginDoesNotDeclareMCP(pluginId),
       })
       continue
     }
@@ -226,24 +230,28 @@ async function validateServer(server: McpServerConfig): Promise<McpValidationIss
   if (server.transport === 'stdio') {
     const command = server.command?.trim()
     if (!command) {
-      issues.push({ level: 'error', serverId: server.id, message: `${server.name} is missing a command.` })
+      issues.push({
+        level: 'error',
+        serverId: server.id,
+        message: copy.main.mcpConfigService.isMissingACommand(server.name),
+      })
     } else if (!(await commandOnPathAsync(command))) {
       issues.push({
         level: server.required ? 'error' : 'warning',
         serverId: server.id,
-        message: `${server.name} command was not found: ${command}`,
+        message: copy.main.mcpConfigService.commandWasNotFound(server.name, command),
       })
     }
   }
   if ((server.transport === 'http' || server.transport === 'sse') && !server.url?.trim()) {
-    issues.push({ level: 'error', serverId: server.id, message: `${server.name} is missing a URL.` })
+    issues.push({ level: 'error', serverId: server.id, message: copy.main.mcpConfigService.isMissingAURL(server.name) })
   }
   for (const envVar of server.envVarNames ?? []) {
     if (!process.env[envVar]) {
       issues.push({
         level: server.required ? 'error' : 'warning',
         serverId: server.id,
-        message: `${server.name} expects environment variable ${envVar}.`,
+        message: copy.main.mcpConfigService.expectsEnvironmentVariable(server.name, envVar),
       })
     }
   }
@@ -312,8 +320,8 @@ async function syncForFormat(input: SyncForFormatInput): Promise<{
             level: hasRequired ? 'error' : 'warning',
             client: input.client,
             message: hasRequired
-              ? `MCP sync writer for format "${format}" is not implemented yet; BuildDog-launched agents require a workspace stdio MCP config writer for plugin "${input.plugin.id}".`
-              : `MCP sync writer for format "${format}" is not implemented yet; declared in plugin "${input.plugin.id}".`,
+              ? copy.main.mcpConfigService.mCPSyncWriterForFormat(format, input.plugin.id)
+              : copy.main.mcpConfigService.mCPSyncWriterForFormat2(format, input.plugin.id),
           },
         ],
       }
@@ -382,7 +390,7 @@ async function syncClaude(input: SyncForFormatInput): Promise<{
     level: server.required ? 'error' : 'warning',
     client,
     serverId: server.id,
-    message: `Claude user-scoped MCP sync is not implemented yet for ${server.name}; use workspace scope or claude mcp add.`,
+    message: copy.main.mcpConfigService.claudeUserScopedMCPSync(server.name),
   }))
   const path = resolveMcpConfigPath(plugin.mcpConfig!, 'workspace', workspaceRoot, context.homeDir)
   if (!path) {
@@ -417,7 +425,7 @@ async function writeClaudeConfig(
         {
           level: 'error',
           client,
-          message: `${path} is not valid JSON. Fix it before syncing Claude MCPs.`,
+          message: copy.main.mcpConfigService.isNotValidJSONFix(path),
         },
       ]
     }
@@ -486,7 +494,7 @@ async function enableStudioMcpForClaudeWorkspace(
         level: 'error',
         client,
         serverId: STUDIO_MCP_SERVER_ID,
-        message: `${mcpJsonPath} does not contain the managed BuildDog MCP entry that was just written; refusing to pre-approve the server id.`,
+        message: copy.main.mcpConfigService.doesNotContainTheManaged(mcpJsonPath),
       }
     }
   } catch (error) {
@@ -494,7 +502,10 @@ async function enableStudioMcpForClaudeWorkspace(
       level: 'error',
       client,
       serverId: STUDIO_MCP_SERVER_ID,
-      message: `Could not verify ${mcpJsonPath} before approving the BuildDog MCP server: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.main.mcpConfigService.couldNotVerifyBeforeApproving(
+        mcpJsonPath,
+        error instanceof Error ? error.message : String(error),
+      ),
     }
   }
   const settingsPath = join(workspaceRoot, '.claude', 'settings.local.json')
@@ -514,7 +525,7 @@ async function approveStudioMcpInClaudeSettings(
       return {
         level: 'error',
         client,
-        message: `${settingsPath} is not valid JSON. Fix it before syncing the required BuildDog MCP server.`,
+        message: copy.main.mcpConfigService.isNotValidJSONFix2(settingsPath),
       }
     }
     existing = parsed
@@ -587,7 +598,7 @@ async function syncOpencode(input: SyncForFormatInput): Promise<{
         level: server.required ? 'error' : 'warning',
         client,
         serverId: server.id,
-        message: `OpenCode MCP config supports local (stdio) and remote (HTTP) servers only; SSE server ${server.name} cannot be synced. Use an HTTP endpoint instead.`,
+        message: copy.main.mcpConfigService.openCodeMCPConfigSupportsLocal(server.name),
       })
       continue
     }
@@ -627,7 +638,7 @@ async function writeOpencodeConfig(
         {
           level: 'error',
           client,
-          message: `opencode.json is not valid JSON. Fix it before syncing OpenCode MCPs.`,
+          message: copy.main.mcpConfigService.opencodeJsonIsNotValid,
         },
       ]
     }
@@ -754,7 +765,11 @@ async function writeIfChanged(
     return {
       level: 'error',
       client,
-      message: `Cannot write MCP config for ${client} at ${path}: ${error instanceof Error ? error.message : 'Unknown filesystem error.'}`,
+      message: copy.main.mcpConfigService.cannotWriteMcpConfigFor(
+        client,
+        path,
+        error instanceof Error ? error.message : null,
+      ),
     }
   }
 }
@@ -777,7 +792,7 @@ async function prepareWritableConfigFile(path: string, client: McpClientTarget):
         issue: {
           level: 'error',
           client,
-          message: `Cannot sync MCP config for ${client}: expected ${directory} to be a directory, but it is a file. Rename or remove that file, or disable MCP sync for this CLI.`,
+          message: copy.main.mcpConfigService.cannotSyncMCPConfigFor(client, directory),
         },
       }
     }
@@ -790,7 +805,7 @@ async function prepareWritableConfigFile(path: string, client: McpClientTarget):
         issue: {
           level: 'error',
           client,
-          message: `Cannot sync MCP config for ${client}: expected ${path} to be a config file, but it is a directory. Rename or remove that directory, or disable MCP sync for this CLI.`,
+          message: copy.main.mcpConfigService.cannotSyncMCPConfigFor2(client, path),
         },
       }
     }
@@ -806,7 +821,11 @@ async function prepareWritableConfigFile(path: string, client: McpClientTarget):
       issue: {
         level: 'error',
         client,
-        message: `Cannot sync MCP config for ${client} at ${path}: ${error instanceof Error ? error.message : 'Unknown filesystem error.'}`,
+        message: copy.main.mcpConfigService.cannotSyncMcpConfigAt(
+          client,
+          path,
+          error instanceof Error ? error.message : null,
+        ),
       },
     }
   }
@@ -889,7 +908,7 @@ function removeCommittedCodexMcpServers(text: string): string {
 function renderCodexManagedBlock(servers: McpServerConfig[]): string {
   return [
     MANAGED_START,
-    '# This section is generated by BuildDog Settings. Edit MCPs in BuildDog or remove this block.',
+    copy.main.mcpConfigService.thisSectionIsGeneratedBy,
     ...servers.flatMap(renderCodexServer),
     MANAGED_END,
   ].join('\n')

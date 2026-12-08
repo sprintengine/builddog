@@ -4,6 +4,7 @@ import { EXTENSION_MANIFEST_FILENAME } from '../../../packages/extension-sdk/src
 import type { LoadMainModulesResult } from '../../main/module-host/load-modules'
 import { isExtensionRunnable } from '../../main/modules/module-signature'
 import type { UserModuleListResult } from '../../main/modules/user-module-registry'
+import { copy } from '../../shared/copy'
 import { extensionDevEvents, type ExtensionDevEvents } from './dev/dev-events'
 import { planInstalledExtensions, type InstalledExtensionsPlan } from './extension-plan'
 import type { ExtensionWorkers } from './workers/worker-manager'
@@ -87,10 +88,7 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
           state: 'pending',
           fingerprint: approval.fingerprint,
           growth: approval.growth,
-          message:
-            approval.growth.length > 0
-              ? `It now asks for ${approval.growth.join(', ')}, and waits for your approval.`
-              : 'It waits for your approval.',
+          message: copy.server.extensions.extensionReload.waitsForYourApproval(approval.growth),
         })
       } else if (approval.state === 'unavailable') {
         say(module.key, 'unavailable', {
@@ -136,7 +134,7 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
     deps.reloaded({ changed, removed })
     for (const key of reloadedKeys) {
       if (report.errors.some((error) => error.id === key)) continue
-      say(key, 'reloaded', { key, kind: 'reloaded', message: 'Reloaded.' })
+      say(key, 'reloaded', { key, kind: 'reloaded', message: copy.server.extensions.extensionReload.reloaded })
     }
   }
 

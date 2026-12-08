@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { FOCUS_RING_CLASS, FOCUS_RING_WITHIN_INPUT_CLASS } from './tokens'
+import { copy } from '../../../../shared/copy'
 
 // InboxSearchInput — the 28 px search input used at the top of inbox-style
 // list panes. Owns the 5 px radius, hairline border, magnifier glyph, and
@@ -38,7 +39,7 @@ export function InboxSearchInput({
   onChange,
   ariaLabel,
   placeholder,
-  clearAriaLabel = 'Clear search',
+  clearAriaLabel = copy.ui.inboxSearchInput.clearSearch,
   autoFocus = false,
   controlsId,
   slidingMenuAutofocus = false,

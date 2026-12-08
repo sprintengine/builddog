@@ -27,6 +27,7 @@ import { listLocalTree } from './local-source'
 import { isPathStrictlyInside } from '../path-containment'
 import { skillDirStaysInRoot } from './skill-dir-containment'
 import { copyConfinedDirectory, realFolderPath } from '../confined-file'
+import { copy } from '../../shared/copy'
 
 /** Reads one file's bytes from whichever source the skill came from. */
 type SkillFileReader = (file: SkillFileRef) => Promise<Buffer>
@@ -116,18 +117,18 @@ export function planSkillInstall(
   const root = resolve(workspaceRoot)
   const dirName = skillDirName(skill.id)
   if (dirName.length === 0 || !isSafeSegment(dirName)) {
-    return { ok: false, message: `Skill "${skill.id}" does not have a usable directory name.` }
+    return { ok: false, message: copy.main.skills.install.skillDoesNotHaveA(skill.id) }
   }
   if (harnesses.length === 0) {
-    return { ok: false, message: 'No agent CLI on this machine reads workspace skills.' }
+    return { ok: false, message: copy.main.skills.install.noAgentCLIOnThis }
   }
   if (skill.files.length === 0) {
-    return { ok: false, message: `Skill "${skill.id}" lists no files to install.` }
+    return { ok: false, message: copy.main.skills.install.skillListsNoFilesTo(skill.id) }
   }
   if (skill.files.length > DEFAULT_SKILL_INSTALL_MAX_FILES) {
     return {
       ok: false,
-      message: `Skill "${skill.id}" contains more than ${DEFAULT_SKILL_INSTALL_MAX_FILES} files.`,
+      message: copy.main.skills.install.skillContainsMoreThanFiles(skill.id, DEFAULT_SKILL_INSTALL_MAX_FILES),
     }
   }
 
@@ -135,7 +136,7 @@ export function planSkillInstall(
   for (const harness of harnesses) {
     const path = resolve(root, SKILL_HARNESS_DIR[harness], 'skills', dirName)
     if (!isPathStrictlyInside(root, path)) {
-      return { ok: false, message: `Skill "${skill.id}" resolves outside the workspace.` }
+      return { ok: false, message: copy.main.skills.install.skillResolvesOutsideTheWorkspace(skill.id) }
     }
     targets.push({ harness, path })
   }
@@ -147,7 +148,7 @@ export function planSkillInstall(
     if (escape === null) {
       return {
         ok: false,
-        message: `Skill "${skill.id}" contains a file path that escapes its own directory: ${file.path}`,
+        message: copy.main.skills.install.skillContainsAFilePath(skill.id, file.path),
       }
     }
   }
@@ -203,7 +204,7 @@ export async function installSkill(options: InstallSkillOptions): Promise<SkillI
     if (!(await skillDirStaysInRoot(options.workspaceRoot, target.path))) {
       return {
         ok: false,
-        message: `Skill "${options.skill.id}" was not installed: ${target.path} is reached through a linked folder.`,
+        message: copy.main.skills.install.skillWasNotInstalledIs(options.skill.id, target.path),
       }
     }
     // A folder another source installed is that source's, and is not
@@ -219,7 +220,7 @@ export async function installSkill(options: InstallSkillOptions): Promise<SkillI
     ) {
       return {
         ok: false,
-        message: `${target.path} was installed from another source, so "${options.skill.id}" was not installed. Remove that folder first.`,
+        message: copy.main.skills.install.wasInstalledFromAnotherSource(target.path, options.skill.id),
       }
     }
   }
@@ -236,7 +237,7 @@ export async function installSkill(options: InstallSkillOptions): Promise<SkillI
       if (destination === null) {
         return {
           ok: false,
-          message: `Skill "${options.skill.id}" contains a file path that escapes its own directory: ${file.path}`,
+          message: copy.main.skills.install.skillContainsAFilePath(options.skill.id, file.path),
         }
       }
       const bytes = await options.readFile(file)
@@ -244,7 +245,7 @@ export async function installSkill(options: InstallSkillOptions): Promise<SkillI
       if (total > maxTotalBytes) {
         return {
           ok: false,
-          message: `Skill "${options.skill.id}" is larger than ${maxTotalBytes} bytes.`,
+          message: copy.main.skills.install.skillIsLargerThanBytes(options.skill.id, maxTotalBytes),
         }
       }
       await mkdir(dirname(destination), { recursive: true })
@@ -265,7 +266,7 @@ export async function installSkill(options: InstallSkillOptions): Promise<SkillI
       // Checked again now its folders exist, then copied into its real folder
       // through no link put in the way since.
       if (!(await skillDirStaysInRoot(options.workspaceRoot, target.path)))
-        throw new Error(`${target.path} is reached through a linked folder.`)
+        throw new Error(copy.main.skills.install.isReachedThroughALinked(target.path))
       await copyConfinedDirectory(stage, await realFolderPath(target.path))
     }
 
@@ -303,7 +304,7 @@ export async function installSkillDirectory(options: {
 }): Promise<SkillInstallResult> {
   const entries = await listLocalTree(options.sourceDir)
   if (entries.length === 0) {
-    return { ok: false, message: `${options.dirName} contains no files to install.` }
+    return { ok: false, message: copy.main.skills.install.containsNoFilesToInstall(options.dirName) }
   }
   const skill: ScannedSkill = {
     id: options.dirName,
@@ -357,7 +358,7 @@ export async function uninstallSkill(options: {
   // workspace, so the refusal is stated instead of looking like a sweep that
   // happened to remove nothing.
   if (dirName.length === 0 || dirName.includes('/') || !isSafeSegment(dirName)) {
-    return { ok: false, message: `"${options.dirName}" is not a skill directory name.` }
+    return { ok: false, message: copy.main.skills.install.isNotASkillDirectory(options.dirName) }
   }
 
   const removedPaths: string[] = []

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { VISUAL_FRAME_MAX_HEIGHT } from '../../../../shared/visual-document'
+import { rememberedVisualHeight, rememberVisualHeight } from '../../lib/visual/visualHeights'
 
 // A document drawn in a frame of its own and read as part of what surrounds
 // it: a reply's ```visual block (`lib/visual/visualDocument.ts`). No border or
@@ -42,7 +43,9 @@ export function VisualFrame({
   const observerRef = useRef<ResizeObserver | null>(null)
   // A new document (the same visual after an appearance change) keeps the
   // last height until it is measured, so the reply does not jump meanwhile.
-  const [measured, setMeasured] = useState<number | null>(null)
+  // A frame made again for a document already drawn (its row was recycled, or
+  // its chat's layout was rebuilt) starts at the height that was measured then.
+  const [measured, setMeasured] = useState<number | null>(() => rememberedVisualHeight(srcDoc))
 
   const measure = useCallback(() => {
     const body = frameBody(frameRef.current)
@@ -51,9 +54,10 @@ export function VisualFrame({
     // than the frame it is laid out in and so could only ever grow.
     const next = Math.ceil(body.getBoundingClientRect().height)
     if (!Number.isFinite(next) || next <= 0) return
+    rememberVisualHeight(srcDoc, next)
     // 1px slack, so sub-pixel layout does not re-render on every callback.
     setMeasured((current) => (current !== null && Math.abs(current - next) <= 1 ? current : next))
-  }, [])
+  }, [srcDoc])
 
   // Loading a srcdoc replaces the frame's document, so the body is watched
   // afresh on every load: its height changes as the column's width does.

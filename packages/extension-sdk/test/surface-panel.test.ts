@@ -847,6 +847,52 @@ test('each action is checked against the invoker that it came with, which its ha
   assert.equal(phone.got.at(-1)!.refused, 'android-phone may look at this panel but not change it.')
 })
 
+test('a viewer that may only look runs a view action, and the shared model refuses every write while it runs', async () => {
+  let finish = (): void => undefined
+  const handed: unknown[] = []
+  const panel = definePanel<Model>({
+    id: 'tasks',
+    layout,
+    load: () => ({ title: 'Tasks', tasks: [] }),
+    actions: quiet,
+    viewActions: {
+      'tab.show': async ({ context, model, view }) => {
+        handed.push(Object.keys(model).sort())
+        view.write('/view/tab', context.tab!)
+        await new Promise<void>((done) => (finish = done))
+      },
+    },
+  })
+  assert.throws(
+    () => definePanel({ id: 'tasks', layout, actions: quiet, viewActions: { 'task.add': () => undefined } }),
+    /in both actions and viewActions/u,
+  )
+  const looking: SurfaceInvoker = { clientId: 'phone-1', deviceName: 'android-phone', grants: ['extension:read'] }
+  const phone = viewer('v1', 'ws-1', looking)
+  await panel.server.subscribe(phone.info)
+  const showing = panel.server.receive('v1', up('tasks@ws-1', 'tab.show', { edit: 1 }, { tab: 'done' }), looking)
+  await new Promise((done) => setTimeout(done, 0))
+  // The handler cannot tell which writes it set off, so the panel refuses every write to that workspace's model.
+  assert.deepEqual(handed, [['read', 'revision', 'workspaceId']])
+  assert.throws(() => panel.model('ws-1').write('/title', 'Mine'), /a view action runs for a viewer who may only look/u)
+  await panel.model('ws-2').ready()
+  panel.model('ws-2').write('/title', 'Another workspace is not held')
+  finish()
+  await showing
+  await panel.settled()
+  assert.equal(phone.got.at(-1)!.refused, undefined)
+  assert.equal(phone.got.at(-1)!.appliedEdit, 1)
+  // The two envelopes of the snapshot come first.
+  assert.deepEqual(phone.got.slice(2).flatMap(updatesOf), [
+    { surfaceId: 'tasks@ws-1', path: '/view/tab', value: 'done' },
+  ])
+  panel.model('ws-1').write('/title', 'Written once it is done')
+  // An action that changes the shared model is still refused to this viewer.
+  await panel.server.receive('v1', up('tasks@ws-1', 'task.add', { edit: 2 }), looking)
+  await panel.settled()
+  assert.equal(phone.got.at(-1)!.refused, 'android-phone may look at this panel but not change it.')
+})
+
 test('a shared model is held to its limits, and the snapshot always fits one message', async () => {
   const panel = definePanel({ id: 'tasks', layout, actions: quiet })
   assert.throws(

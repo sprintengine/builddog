@@ -35,8 +35,11 @@ export function platformLabel(os: string | null | undefined): string | null {
   if (value.includes('mac') || value.includes('darwin') || value.includes('osx')) return 'macOS'
   if (value.includes('ios') || value.includes('iphone') || value.includes('ipad')) return 'iOS'
   // After the macOS test: "darwin" contains "win".
+  // not-copy: Operating system names, which are product names rather than words.
   if (value.includes('win')) return 'Windows'
+  // not-copy: Operating system names, which are product names rather than words.
   if (value.includes('android')) return 'Android'
+  // not-copy: Operating system names, which are product names rather than words.
   if (value.includes('linux')) return 'Linux'
   return null
 }

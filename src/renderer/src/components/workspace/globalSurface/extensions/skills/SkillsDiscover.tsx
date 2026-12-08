@@ -51,7 +51,7 @@ import {
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = 'Skills need an app restart before they are available.'
+const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.skillsDiscover.skillsNeedAnAppRestart
 
 type DiscoverTab = 'starred' | 'search'
 
@@ -404,6 +404,7 @@ function HitRow({
   added: boolean
   onScan: () => void
 }): JSX.Element {
+  const addedAlreadyASource = copy.workspace.globalSurface.extensions.skills.skillsDiscover.addedAlreadyASource(repo)
   return (
     <div className="flex items-stretch rounded-md transition-colors hover:bg-[color:var(--bg-hover)]">
       {/* The kit's row button at `flush` density — the step it ships for one of
@@ -423,8 +424,8 @@ function HitRow({
       <div className="flex shrink-0 items-center pr-1.5">
         {added ? (
           <span className="px-2 text-meta text-[color:var(--text-muted)]">
-            {copy.workspace.globalSurface.extensions.skills.skillsDiscover.added}
-            <span className="sr-only">{` — ${repo} is already one of your sources`}</span>
+            {addedAlreadyASource[0]}
+            <span className="sr-only">{addedAlreadyASource[1]}</span>
           </span>
         ) : (
           <OutlineButton
@@ -441,6 +442,10 @@ function HitRow({
 }
 
 function RepoHitRow({ hit, added, onScan }: { hit: SkillRepoHit; added: boolean; onScan: () => void }): JSX.Element {
+  const starCount =
+    hit.stars === null
+      ? null
+      : copy.workspace.globalSurface.extensions.skills.skillsDiscover.starCount(formatStars(hit.stars))
   return (
     <HitRow
       href={hit.htmlUrl}
@@ -469,11 +474,11 @@ function RepoHitRow({ hit, added, onScan }: { hit: SkillRepoHit; added: boolean;
           ) : null}
           {/* Never a zero: a repository the search returned without a star
               count has an unknown one, and 0 is a different fact. */}
-          {hit.stars === null ? null : (
+          {starCount === null ? null : (
             <span className="flex shrink-0 items-center gap-1 text-meta tabular-nums text-[color:var(--text-subtle)]">
               <StarGlyph filled className="h-2.5 w-2.5" />
-              {formatStars(hit.stars)}
-              <span className="sr-only"> stars</span>
+              {starCount[0]}
+              <span className="sr-only">{starCount[1]}</span>
             </span>
           )}
         </>

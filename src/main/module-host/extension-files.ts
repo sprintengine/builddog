@@ -50,6 +50,7 @@ import { lstat, open, readdir, readlink, realpath, stat, unlink, type FileHandle
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 
 import { withFileWriteTurn } from '../file-write-queue'
+import { copy } from '../../shared/copy'
 
 /** The largest file `files.read` answers, and the most `files.write` writes. */
 export const EXTENSION_FILE_MAX_BYTES = 4 * 1024 * 1024
@@ -96,10 +97,10 @@ function inside(parent: string, child: string): boolean {
 /** A workspace-relative path's parts, or a refusal. */
 function partsOf(path: unknown): string[] {
   if (typeof path !== 'string' || path.length === 0 || path.length > 4096 || path.includes('\0'))
-    throw new ExtensionFileRefusal('invalid_params', '"path" is a path inside the workspace, relative to its folder.')
+    throw new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.pathIsAPathInside)
   const parts = path.replaceAll('\\', '/').split('/')
   if (path.startsWith('/') || /^[a-zA-Z]:/u.test(path) || parts.some((part) => !part || part === '.' || part === '..'))
-    throw new ExtensionFileRefusal('invalid_params', '"path" is a path inside the workspace, relative to its folder.')
+    throw new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.pathIsAPathInside)
   return parts
 }
 
@@ -108,7 +109,7 @@ async function realRoot(scope: ExtensionFilesScope): Promise<{ root: string; for
   try {
     root = await realpath(scope.root)
   } catch {
-    throw new ExtensionFileRefusal('action_failed', 'The workspace’s folder is not there.')
+    throw new ExtensionFileRefusal('action_failed', copy.main.moduleHost.extensionFiles.theWorkspacesFolderIsNot)
   }
   const forbidden: string[] = []
   for (const folder of scope.forbidden) {
@@ -119,7 +120,10 @@ async function realRoot(scope: ExtensionFilesScope): Promise<{ root: string; for
 
 function contained(real: string, root: string, forbidden: readonly string[], shown: string): void {
   if (!inside(root, real) || forbidden.some((folder) => inside(folder, real)))
-    throw new ExtensionFileRefusal('not_permitted', `${shown} is outside the workspace’s folder.`)
+    throw new ExtensionFileRefusal(
+      'not_permitted',
+      copy.main.moduleHost.extensionFiles.isOutsideTheWorkspacesFolder(shown),
+    )
 }
 
 function missing(error: unknown): boolean {
@@ -158,19 +162,16 @@ async function sameFile(
 ): Promise<Stats> {
   const opened = await handle.stat()
   if (opened.dev !== checked.dev || opened.ino !== checked.ino)
-    throw new ExtensionFileRefusal('not_permitted', `${shown} changed while it was opened, so it was not used.`)
+    throw new ExtensionFileRefusal('not_permitted', copy.main.moduleHost.extensionFiles.changedWhileItWasOpened(shown))
   let now: string
   try {
     now = await descriptorPath(handle, path)
   } catch {
-    throw new ExtensionFileRefusal('not_permitted', `${shown} moved while it was opened, so it was not used.`)
+    throw new ExtensionFileRefusal('not_permitted', copy.main.moduleHost.extensionFiles.movedWhileItWasOpened(shown))
   }
   contained(now, where.root, where.forbidden, shown)
   if (opened.isFile() && opened.nlink > 1)
-    throw new ExtensionFileRefusal(
-      'not_permitted',
-      `${shown} has more than one name (a hard link), so it was not used.`,
-    )
+    throw new ExtensionFileRefusal('not_permitted', copy.main.moduleHost.extensionFiles.hasMoreThanOneName(shown))
   return opened
 }
 
@@ -189,20 +190,19 @@ async function openChecked(
   } catch (error) {
     throw new ExtensionFileRefusal(
       missing(error) ? 'missing' : 'action_failed',
-      missing(error) ? `${shown} does not exist.` : `${shown} cannot be read.`,
+      missing(error)
+        ? copy.main.moduleHost.extensionFiles.doesNotExist(shown)
+        : copy.main.moduleHost.extensionFiles.cannotBeRead(shown),
     )
   }
   contained(real, root, forbidden, shown)
   if (writing && inGitFolder(root, real))
-    throw new ExtensionFileRefusal(
-      'not_permitted',
-      `${shown} is in a .git folder, which BuildDog does not write for an extension.`,
-    )
+    throw new ExtensionFileRefusal('not_permitted', copy.main.moduleHost.extensionFiles.isInAGitFolder(shown))
   let checked: Stats
   try {
     checked = await stat(real)
   } catch {
-    throw new ExtensionFileRefusal('action_failed', `${shown} cannot be opened.`)
+    throw new ExtensionFileRefusal('action_failed', copy.main.moduleHost.extensionFiles.cannotBeOpened(shown))
   }
   await scope.betweenCheckAndOpen?.()
   let handle: FileHandle
@@ -212,7 +212,9 @@ async function openChecked(
     const code = (error as NodeJS.ErrnoException | null)?.code
     throw new ExtensionFileRefusal(
       code === 'ELOOP' ? 'not_permitted' : 'action_failed',
-      code === 'ELOOP' ? `${shown} became a link, so it was not opened.` : `${shown} cannot be opened.`,
+      code === 'ELOOP'
+        ? copy.main.moduleHost.extensionFiles.becameALinkSoIt(shown)
+        : copy.main.moduleHost.extensionFiles.cannotBeOpened(shown),
     )
   }
   try {
@@ -228,7 +230,7 @@ type FileEncoding = 'utf8' | 'base64'
 
 function encodingOf(value: unknown): FileEncoding {
   if (value === undefined || value === 'utf8' || value === 'base64') return value ?? 'utf8'
-  throw new ExtensionFileRefusal('invalid_params', '"encoding" is utf8 or base64.')
+  throw new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.encodingIsUtf8OrBase64)
 }
 
 function sha256Of(bytes: Uint8Array): string {
@@ -243,9 +245,10 @@ export async function readExtensionFile(
   const as = encodingOf(encoding)
   const { handle, shown, stats } = await openChecked(scope, path, constants.O_RDONLY)
   try {
-    if (!stats.isFile()) throw new ExtensionFileRefusal('action_failed', `${shown} is not a file.`)
+    if (!stats.isFile())
+      throw new ExtensionFileRefusal('action_failed', copy.main.moduleHost.extensionFiles.isNotAFile(shown))
     if (stats.size > EXTENSION_FILE_MAX_BYTES)
-      throw new ExtensionFileRefusal('action_failed', `${shown} is larger than 4 MiB.`)
+      throw new ExtensionFileRefusal('action_failed', copy.main.moduleHost.extensionFiles.isLargerThan4MiB(shown))
     const bytes = await handle.readFile()
     return { content: bytes.toString(as), size: bytes.byteLength, sha256: sha256Of(bytes) }
   } finally {
@@ -266,7 +269,9 @@ export async function statExtensionFile(
   } catch (error) {
     throw new ExtensionFileRefusal(
       missing(error) ? 'missing' : 'action_failed',
-      missing(error) ? `${shown} does not exist.` : `${shown} cannot be read.`,
+      missing(error)
+        ? copy.main.moduleHost.extensionFiles.doesNotExist(shown)
+        : copy.main.moduleHost.extensionFiles.cannotBeRead(shown),
     )
   }
   contained(real, root, forbidden, shown)
@@ -307,42 +312,37 @@ export async function writeExtensionFile(
   const as = encodingOf(options.encoding)
   const expected = options.expectedSha256
   if (expected !== undefined && (typeof expected !== 'string' || !/^[0-9a-f]{64}$/u.test(expected)))
-    throw new ExtensionFileRefusal('invalid_params', '"expectedSha256" is the sha256 of the bytes it was read as, hex.')
-  if (typeof content !== 'string') throw new ExtensionFileRefusal('invalid_params', '"content" is the text to write.')
+    throw new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.expectedSha256IsTheSha256Of)
+  if (typeof content !== 'string')
+    throw new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.contentIsTheTextTo)
   if (as === 'base64' && !/^[A-Za-z0-9+/]*={0,2}$/u.test(content))
-    throw new ExtensionFileRefusal('invalid_params', '"content" is base64.')
+    throw new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.contentIsBase64)
   let bytes = Buffer.from(content, as)
   const tooLarge = () =>
-    new ExtensionFileRefusal('invalid_params', 'A file BuildDog writes for an extension is at most 4 MiB.')
+    new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.aFileBuildDogWritesFor)
   if (bytes.byteLength > EXTENSION_FILE_MAX_BYTES) throw tooLarge()
   const parts = partsOf(path)
   const shown = parts.join('/')
   // Named as a .git folder: refused before anything is looked up, whatever
   // the file system makes of the case.
   if (parts.some((part) => part.toLowerCase() === '.git'))
-    throw new ExtensionFileRefusal(
-      'not_permitted',
-      `${shown} is in a .git folder, which BuildDog does not write for an extension.`,
-    )
+    throw new ExtensionFileRefusal('not_permitted', copy.main.moduleHost.extensionFiles.isInAGitFolder(shown))
   const { root, forbidden } = await realRoot(scope)
   // The folder it goes in, by its real path, inside the workspace.
   let folder: string
   try {
     folder = await realpath(join(root, ...parts.slice(0, -1)))
   } catch {
-    throw new ExtensionFileRefusal('missing', `The folder ${dirname(shown)} does not exist.`)
+    throw new ExtensionFileRefusal('missing', copy.main.moduleHost.extensionFiles.theFolderDoesNotExist(dirname(shown)))
   }
   contained(folder, root, forbidden, shown)
   if (inGitFolder(root, folder) || basename(shown).toLowerCase() === '.git')
-    throw new ExtensionFileRefusal(
-      'not_permitted',
-      `${shown} is in a .git folder, which BuildDog does not write for an extension.`,
-    )
+    throw new ExtensionFileRefusal('not_permitted', copy.main.moduleHost.extensionFiles.isInAGitFolder(shown))
   let folderChecked: Stats
   try {
     folderChecked = await stat(folder)
   } catch {
-    throw new ExtensionFileRefusal('missing', `The folder ${dirname(shown)} does not exist.`)
+    throw new ExtensionFileRefusal('missing', copy.main.moduleHost.extensionFiles.theFolderDoesNotExist(dirname(shown)))
   }
   const target = join(folder, basename(shown))
   // A person's save of text meets what decides it (the extensions' hooks)
@@ -360,7 +360,7 @@ export async function writeExtensionFile(
     let created: boolean
     if (create) await scope.betweenCheckAndOpen?.()
     const conflict = () =>
-      new ExtensionFileRefusal('conflict', `${shown} changed since it was read, so it was not written.`)
+      new ExtensionFileRefusal('conflict', copy.main.moduleHost.extensionFiles.changedSinceItWasRead(shown))
     try {
       // A conditional write is over a file that exists: one gone since it was read is a conflict too.
       if (expected !== undefined) throw Object.assign(new Error('exists'), { code: 'EEXIST' })
@@ -368,8 +368,8 @@ export async function writeExtensionFile(
       created = true
     } catch (error) {
       if ((error as NodeJS.ErrnoException | null)?.code !== 'EEXIST')
-        throw new ExtensionFileRefusal('action_failed', `${shown} cannot be written.`)
-      if (create) throw new ExtensionFileRefusal('conflict', `${shown} already exists.`)
+        throw new ExtensionFileRefusal('action_failed', copy.main.moduleHost.extensionFiles.cannotBeWritten(shown))
+      if (create) throw new ExtensionFileRefusal('conflict', copy.main.moduleHost.extensionFiles.alreadyExists(shown))
       // It exists: the real path it names must be inside too, and opened as it is.
       let opened: Awaited<ReturnType<typeof openChecked>>
       try {
@@ -381,7 +381,7 @@ export async function writeExtensionFile(
       }
       if (!opened.stats.isFile()) {
         await opened.handle.close().catch(() => undefined)
-        throw new ExtensionFileRefusal('action_failed', `${shown} is not a file.`)
+        throw new ExtensionFileRefusal('action_failed', copy.main.moduleHost.extensionFiles.isNotAFile(shown))
       }
       handle = opened.handle
       created = false
@@ -404,7 +404,7 @@ export async function writeExtensionFile(
             if (!where || where.dev !== folderChecked.dev || where.ino !== folderChecked.ino)
               throw new ExtensionFileRefusal(
                 'not_permitted',
-                `${shown} moved while it was made, so nothing was written.`,
+                copy.main.moduleHost.extensionFiles.movedWhileItWasMade(shown),
               )
           }
           contained(now, root, forbidden, shown)
@@ -439,7 +439,7 @@ export async function searchExtensionFiles(
   limit: unknown,
 ): Promise<{ paths: string[]; truncated: boolean }> {
   if (typeof query !== 'string' || query.trim().length === 0 || query.length > 200)
-    throw new ExtensionFileRefusal('invalid_params', '"query" is part of a file’s name.')
+    throw new ExtensionFileRefusal('invalid_params', copy.main.moduleHost.extensionFiles.queryIsPartOfA)
   const most =
     typeof limit === 'number' && Number.isInteger(limit) && limit > 0
       ? Math.min(limit, SEARCH_MAX_RESULTS)

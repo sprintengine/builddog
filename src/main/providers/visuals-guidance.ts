@@ -7,6 +7,7 @@
  * answers in prose; and short, because it ships with every chat. Only the
  * chat providers send it: in a terminal the same fence is a screenful of markup.
  */
+// not-copy: this instruction goes to a chat's agent as its input, and no person reads it in the app.
 export const VISUALS_INSTRUCTION = [
   'The chat draws a ```visual fenced block as a chart, table or diagram.',
   'When an answer has a trend, comparison, distribution or flow, show it in one ```visual block, even if not asked: HTML with inline SVG, and a <style> if needed.',

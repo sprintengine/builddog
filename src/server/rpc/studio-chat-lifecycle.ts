@@ -9,6 +9,7 @@ import type {
   StudioChatLifecycleDomain,
   StudioChatLifecycleRefusal,
 } from '../chat-lifecycle/chat-lifecycle-domain'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `chat-lifecycle`: each method's call on the chat's
 // record, by its workspace, once the router has held the grant to the
@@ -38,7 +39,10 @@ export type StudioChatLifecycleHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioChatLifecycleMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioChatLifecycle.thisBuildDogDoesNotServe(method) },
+  }) as const
 
 function answer<T, C extends Code>(outcome: StudioChatLifecycleAnswer<T, C>): Answer<T, C> {
   return outcome.ok

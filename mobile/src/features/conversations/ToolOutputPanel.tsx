@@ -51,15 +51,15 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
   const { view, clipped } = useMemo(() => toolOutputView(tool, detail), [tool, detail]);
   const note =
     state.kind === "running"
-      ? "Showing the output as it arrives; the whole of it loads when the step finishes."
+      ? appCopy.phone.conversations.toolOutputPanel.showingTheOutputAsIt
       : state.kind === "loading"
-      ? "Loading the full output…"
+      ? appCopy.phone.conversations.toolOutputPanel.loadingTheFullOutput
       : state.kind === "failed"
-        ? `Couldn't load the full output: ${state.message}`
+        ? appCopy.phone.conversations.toolOutputPanel.couldNotLoadTheFullOutput(state.message)
         : state.kind === "offline" && !detail
-          ? "The full output loads when the desktop is connected."
+          ? appCopy.phone.conversations.toolOutputPanel.theFullOutputLoadsWhen
           : clipped
-            ? "The desktop kept the start and the end of this output; the middle was cut."
+            ? appCopy.phone.conversations.toolOutputPanel.theDesktopKeptTheStart
             : "";
   let body: ReactNode;
   switch (view.kind) {
@@ -69,7 +69,7 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
           <View style={styles.commandRow}>
             <Text style={[styles.mono, styles.prompt]}>$</Text>
             <Text selectable numberOfLines={8} style={[styles.mono, styles.command]}>
-              {view.command || "command"}
+              {view.command || appCopy.phone.conversations.toolOutputPanel.command}
             </Text>
             {view.command ? <CopyButton label={appCopy.phone.conversations.toolOutputPanel.copyCommand} text={view.command} /> : null}
           </View>
@@ -80,14 +80,14 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
           ) : null}
           <Text style={[styles.status, view.failed ? styles.errorInk : view.running ? styles.liveInk : null]}>
             {view.running
-              ? "Running…"
+              ? appCopy.phone.conversations.toolOutputPanel.running
               : view.exitCode !== undefined
-                ? `exit ${view.exitCode}`
+                ? appCopy.phone.conversations.toolOutputPanel.exit(view.exitCode)
                 : view.failed
-                  ? "Failed"
+                  ? appCopy.phone.conversations.toolOutputPanel.failed
                   : view.output
-                    ? "Done"
-                    : "Done · printed nothing"}
+                    ? appCopy.phone.conversations.toolOutputPanel.done
+                    : appCopy.phone.conversations.toolOutputPanel.donePrintedNothing}
           </Text>
         </View>
       );
@@ -96,7 +96,7 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
       body = view.failed ? (
         <Panel heading={view.path} copy={view.output}>
           <Text selectable style={[styles.prose, styles.errorInk]}>
-            {view.output || "The file could not be read."}
+            {view.output || appCopy.phone.conversations.toolOutputPanel.theFileCouldNotBe}
           </Text>
         </Panel>
       ) : (
@@ -243,15 +243,15 @@ const OutputBlock = memo(function OutputBlock({
         onPress={() => setAll(!all)}
         style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
       >
-        <Text style={styles.toggleText}>{all ? "Show less" : showAllLabel(clip)}</Text>
+        <Text style={styles.toggleText}>{all ? appCopy.phone.conversations.toolOutputPanel.showLess : showAllLabel(clip)}</Text>
       </Pressable>
     ) : null;
   const hiddenLine =
     clip.hidden > 0 ? (
       <Text style={styles.hidden}>
         {mode === "tail"
-          ? `… ${clip.hidden.toLocaleString("en-US")} earlier ${clip.hidden === 1 ? "line" : "lines"}`
-          : `… ${clip.hidden.toLocaleString("en-US")} more ${clip.hidden === 1 ? "line" : "lines"}`}
+          ? appCopy.phone.conversations.toolOutputPanel.earlierLines(clip.hidden)
+          : appCopy.phone.conversations.toolOutputPanel.moreLines(clip.hidden)}
       </Text>
     ) : null;
   // One line above the text holds what is worth saying there (the count, or
@@ -259,7 +259,7 @@ const OutputBlock = memo(function OutputBlock({
   // rather than Copy taking a line of its own.
   const lead = counted ? (
     <Text style={styles.count}>
-      {clip.total.toLocaleString("en-US")} {clip.total === 1 ? "line" : "lines"}
+      {appCopy.phone.conversations.toolOutputPanel.lineCount(clip.total)}
     </Text>
   ) : mode === "tail" ? (
     hiddenLine
@@ -330,7 +330,7 @@ const ReadBlock = memo(function ReadBlock({ output }: { output: string }) {
       </ScrollView>
       {clip.hidden > 0 ? (
         <Text style={styles.hidden}>
-          … {clip.hidden.toLocaleString("en-US")} more {clip.hidden === 1 ? "line" : "lines"}
+          {appCopy.phone.conversations.toolOutputPanel.moreLines(clip.hidden)}
         </Text>
       ) : null}
       {clip.hidden > 0 || all ? (
@@ -341,7 +341,7 @@ const ReadBlock = memo(function ReadBlock({ output }: { output: string }) {
           onPress={() => setAll(!all)}
           style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
         >
-          <Text style={styles.toggleText}>{all ? "Show less" : showAllLabel(clip)}</Text>
+          <Text style={styles.toggleText}>{all ? appCopy.phone.conversations.toolOutputPanel.showLess : showAllLabel(clip)}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -362,7 +362,7 @@ const EditBlock = memo(function EditBlock({ edit, subject }: { edit: EditView; s
   const rows = all ? edit.rows : edit.rows.slice(0, EDIT_PREVIEW_ROWS);
   const name = edit.path && edit.path !== subject ? edit.path : "";
   const summary = [
-    edit.newFile ? "New file" : edit.contentsOnly ? "Whole file written" : "",
+    edit.newFile ? appCopy.phone.conversations.toolOutputPanel.newFile : edit.contentsOnly ? appCopy.phone.conversations.toolOutputPanel.wholeFileWritten : "",
     edit.added ? `+${edit.added}` : "",
     edit.removed ? `−${edit.removed}` : "",
   ].filter(Boolean);
@@ -412,7 +412,7 @@ const EditBlock = memo(function EditBlock({ edit, subject }: { edit: EditView; s
           onPress={() => setAll(!all)}
           style={({ pressed }) => [styles.toggle, pressed ? styles.pressed : null]}
         >
-          <Text style={styles.toggleText}>{all ? "Show less" : `Show all ${edit.rows.length} lines`}</Text>
+          <Text style={styles.toggleText}>{all ? appCopy.phone.conversations.toolOutputPanel.showLess : appCopy.phone.conversations.toolOutputPanel.showAllLines(edit.rows.length)}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -17,10 +17,17 @@
  * Read and operate are separate grants so "watch my backlog from the laptop"
  * does not carry the power to change it.
  *
- * There is no terminal tier. `terminal:observe` and `terminal:control` were
- * retired on 2026-09-29, when terminals stopped crossing the tailnet: a stored
- * device that holds them loads without them (`normalizeTailnetScopes`), and
- * nothing a device can be granted reaches a shell on this machine.
+ * `machine:operate` makes the device the owner's own on this machine: it runs
+ * commands and changes files here, as the desktop's own window does
+ * (terminals, files, settings, providers, git, worktrees, extensions, tools
+ * and upkeep included), whatever else it holds, and is held to no folders. A
+ * device with a shell is trusted as the owner. The pairing controls
+ * (`access:manage`) are simply not offered to it; that is not a boundary
+ * against a device that can already run commands here. The standard pairing
+ * carries it; the read-only one does not.
+ *
+ * `terminal:observe` and `terminal:control` were retired on 2026-09-29: a
+ * stored device that holds them loads without them (`normalizeTailnetScopes`).
  */
 export const TAILNET_SCOPES = [
   'workspace:read',
@@ -29,6 +36,7 @@ export const TAILNET_SCOPES = [
   'backlog:operate',
   'conversation:read',
   'conversation:operate',
+  'machine:operate',
 ] as const
 
 export type TailnetScope = (typeof TAILNET_SCOPES)[number]

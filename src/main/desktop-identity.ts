@@ -11,6 +11,7 @@
 
 import { isRecord } from '../shared/records'
 import { readStudioEnv } from '../shared/studio-env'
+import { copy } from '../shared/copy'
 
 export const MULTIAUTH_IDENTITY_PROVIDER = 'multiauth' as const
 export const CLERK_IDENTITY_PROVIDER = 'clerk' as const
@@ -71,16 +72,16 @@ export class IdentityDiscoveryError extends Error {
 
 function readHttpsUrl(value: unknown, field: string): string {
   if (typeof value !== 'string' || !value.trim()) {
-    throw new IdentityDiscoveryError(`Identity discovery is missing "${field}".`)
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryIsMissing(field))
   }
   let url: URL
   try {
     url = new URL(value)
   } catch {
-    throw new IdentityDiscoveryError(`Identity discovery "${field}" is not a URL: ${value}`)
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryIsNotA(field, value))
   }
   if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
-    throw new IdentityDiscoveryError(`Identity discovery "${field}" must be https: ${value}`)
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryMustBeHttps(field, value))
   }
   return url.toString().replace(/\/+$/u, '')
 }
@@ -91,14 +92,12 @@ function readHttpsUrl(value: unknown, field: string): string {
 // sign-in page, and the failure should be loud.
 export function parseIdentityDiscovery(payload: unknown, clientName: string): IdentityConfig {
   if (!isRecord(payload)) {
-    throw new IdentityDiscoveryError('Identity discovery returned no document.')
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryReturnedNoDocument)
   }
 
   const schemaVersion = payload['schemaVersion']
   if (schemaVersion !== undefined && schemaVersion !== 1) {
-    throw new IdentityDiscoveryError(
-      `Identity discovery schema ${String(schemaVersion)} is not understood by this build.`,
-    )
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoverySchemaIsNot(String(schemaVersion)))
   }
 
   const provider = payload['provider']
@@ -107,7 +106,7 @@ export function parseIdentityDiscovery(payload: unknown, clientName: string): Id
   }
 
   if (provider !== CLERK_IDENTITY_PROVIDER) {
-    throw new IdentityDiscoveryError(`Identity discovery names an unknown provider: ${String(provider)}`)
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryNamesAnUnknown(String(provider)))
   }
 
   const issuer = readHttpsUrl(payload['issuer'], 'issuer')
@@ -119,11 +118,11 @@ export function parseIdentityDiscovery(payload: unknown, clientName: string): Id
 
   const clientIds = payload['clientIds']
   if (!isRecord(clientIds)) {
-    throw new IdentityDiscoveryError('Identity discovery is missing "clientIds".')
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryIsMissingClientIds)
   }
   const clientId = clientIds[clientName]
   if (typeof clientId !== 'string' || !clientId.trim()) {
-    throw new IdentityDiscoveryError(`Identity discovery has no Clerk client id for "${clientName}".`)
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryHasNoClerk(clientName))
   }
 
   const scopes =
@@ -133,7 +132,7 @@ export function parseIdentityDiscovery(payload: unknown, clientName: string): Id
   // The desktop keeps the refresh token; without offline_access there is
   // none, and the browser sign-in would succeed only for the exchange to fail.
   if (!scopes.includes('offline_access')) {
-    throw new IdentityDiscoveryError('Identity discovery scopes do not include offline_access.')
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.identityDiscoveryScopesDoNot)
   }
 
   return {
@@ -233,15 +232,13 @@ export function resolveIdentityOverride(env: IdentityEnvironment): IdentityConfi
   }
 
   if (provider !== CLERK_IDENTITY_PROVIDER) {
-    throw new IdentityDiscoveryError(
-      `SPRINTENGINE_IDENTITY_PROVIDER must be "multiauth" or "clerk", not "${provider}".`,
-    )
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.sPRINTENGINEIDENTITYPROVIDERMustBe(provider))
   }
 
   const issuer = readHttpsUrl(readStudioEnv('SPRINTENGINE_CLERK_ISSUER', env), 'SPRINTENGINE_CLERK_ISSUER')
   const clientId = readStudioEnv('SPRINTENGINE_CLERK_CLIENT_ID', env)?.trim()
   if (!clientId) {
-    throw new IdentityDiscoveryError('SPRINTENGINE_IDENTITY_PROVIDER=clerk needs SPRINTENGINE_CLERK_CLIENT_ID.')
+    throw new IdentityDiscoveryError(copy.main.desktopIdentity.sPRINTENGINEIDENTITYPROVIDERClerk)
   }
 
   return {
@@ -351,7 +348,7 @@ export class TokenResponseError extends Error {
 // must be issued one — `offline_access` was requested for exactly that.
 export function parseClerkTokenResponse(payload: unknown, previousRefreshToken: string | null = null): TokenSet {
   if (!isRecord(payload)) {
-    throw new TokenResponseError('Clerk token response was not an object.')
+    throw new TokenResponseError(copy.main.desktopIdentity.clerkTokenResponseWasNot)
   }
   const accessToken = payload['access_token']
   const expiresIn = payload['expires_in']
@@ -359,39 +356,41 @@ export function parseClerkTokenResponse(payload: unknown, previousRefreshToken: 
   const tokenType = payload['token_type']
 
   if (typeof accessToken !== 'string' || !accessToken) {
-    throw new TokenResponseError('Clerk token response has no access_token.')
+    throw new TokenResponseError(copy.main.desktopIdentity.clerkTokenResponseHasNo)
   }
   if (typeof refreshToken !== 'string' || !refreshToken) {
-    throw new TokenResponseError('Clerk token response has no refresh_token; was offline_access granted?')
+    throw new TokenResponseError(copy.main.desktopIdentity.clerkTokenResponseHasNo2)
   }
   if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
-    throw new TokenResponseError('Clerk token response has no usable expires_in.')
+    throw new TokenResponseError(copy.main.desktopIdentity.clerkTokenResponseHasNo3)
   }
   if (typeof tokenType === 'string' && tokenType.toLowerCase() !== 'bearer') {
-    throw new TokenResponseError(`Clerk token response has an unsupported token_type: ${tokenType}`)
+    throw new TokenResponseError(copy.main.desktopIdentity.clerkTokenResponseHasAn(tokenType))
   }
 
+  // not-copy: The token type is the OAuth protocol's own value.
   return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn }
 }
 
 export function parseMultiauthTokenResponse(payload: unknown): TokenSet {
   if (!isRecord(payload)) {
-    throw new TokenResponseError('Account service token response was not an object.')
+    throw new TokenResponseError(copy.main.desktopIdentity.accountServiceTokenResponseWas)
   }
   const accessToken = payload['accessToken']
   const refreshToken = payload['refreshToken']
   const expiresIn = payload['expiresIn']
 
   if (typeof accessToken !== 'string' || !accessToken) {
-    throw new TokenResponseError('Account service token response has no accessToken.')
+    throw new TokenResponseError(copy.main.desktopIdentity.accountServiceTokenResponseHas)
   }
   if (typeof refreshToken !== 'string' || !refreshToken) {
-    throw new TokenResponseError('Account service token response has no refreshToken.')
+    throw new TokenResponseError(copy.main.desktopIdentity.accountServiceTokenResponseHas2)
   }
   if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
-    throw new TokenResponseError('Account service token response has no usable expiresIn.')
+    throw new TokenResponseError(copy.main.desktopIdentity.accountServiceTokenResponseHas3)
   }
 
+  // not-copy: The token type is the OAuth protocol's own value.
   return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn }
 }
 

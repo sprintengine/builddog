@@ -12,11 +12,21 @@
   view for each viewer; a press is a named action that the worker handles
   and answers, applied or refused with a sentence. The worker may write a
   viewer's view at any time (`panel.view`, `panel.views`).
+- `definePanel` takes `viewActions`: the handlers of actions that change only
+  the viewer's own view, which a viewer that may only look can run too.
+  Their model can be read and not written, and while one runs for such a
+  viewer, every write to that workspace's shared model is refused.
+- A panel's `openChat` brings the chat forward in the window where the person
+  pressed, also when another machine runs the extension. When that window does
+  not hold the chat, the panel says so in a sentence.
 - The catalogue's functions gain `equals` and `includes`, which compare
   values on the client and change nothing.
 - `openSurface` in `@builddog/extension-sdk/testing` opens one in a headless
   viewer that runs BuildDog's own surface reader, bundled in the package. The
   test window that `mountPanel` drew in is shared, as `PanelControls`.
+  A viewer's action runs as its `invoker`, with the work that it sets going,
+  and a call into BuildDog from that work after the action has answered is
+  refused with `invocation_ended`, as BuildDog refuses it.
 - `check` opens each surface panel once per scenario in `<panel id>.check.ts`
   beside the worker (`defineSurfaceCheck`).
 - A new template, `surface-panel`, which `extension.create` starts from when
@@ -475,6 +485,9 @@ extension built against 3.x must be rewritten to this one.
 
 ### Code
 
+- **MCP.** `McpConnectionMetadata.ownersDevice`: true when the calling paired
+  device is the owner's own, paired with `machine:operate`. The transport sets
+  it from the pairing at each call. A missing value means false.
 - A panel, door or settings section names an `entry`: a module exporting
   `mount(root, studio)`, loaded as written (see "No build step"), which draws into `root`, calls
   `studio.ready()` once drawn, and may return a cleanup. Studio loads it into

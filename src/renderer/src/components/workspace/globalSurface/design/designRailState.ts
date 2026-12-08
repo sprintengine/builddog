@@ -64,8 +64,8 @@ export function sourceStateFailure(
 const DESIGN_RAIL_GROUP_LABELS: Record<DesignRailGroupKey, string> = {
   // Sentence case: `principles.md` rejects uppercase letter-spaced labels as
   // hierarchy, on section headers and metadata alike.
-  project: 'In this project',
-  library: 'Library',
+  project: appCopy.workspace.globalSurface.design.designRailState.inThisProject,
+  library: appCopy.workspace.globalSurface.design.designRailState.library,
 }
 
 /**
@@ -120,19 +120,19 @@ export function designRowStateLine(entry: DesignRailEntry): string {
   if (entry.identity) return entry.identity.version
   // Registered and not yet read: show the version the registry cached rather
   // than a bare "Reading…" that loses the row's identity mid-refresh.
-  return entry.cachedVersion ?? 'Reading…'
+  return entry.cachedVersion ?? appCopy.workspace.globalSurface.design.designRailState.reading
 }
 
 export function designFailureLine(failure: DesignSystemBundleReadFailure, path: string): string {
   switch (failure) {
     case 'missing':
-      return `Folder not found · ${path}`
+      return appCopy.workspace.globalSurface.design.designRailState.folderNotFound(path)
     case 'no-manifest':
-      return `No design-system.json · ${path}`
+      return appCopy.workspace.globalSurface.design.designRailState.noDesignSystemJson(path)
     case 'invalid-manifest':
-      return `Manifest could not be read · ${path}`
+      return appCopy.workspace.globalSurface.design.designRailState.manifestCouldNotBeRead(path)
     case 'unreadable':
-      return `Folder could not be read · ${path}`
+      return appCopy.workspace.globalSurface.design.designRailState.folderCouldNotBeRead(path)
   }
 }
 

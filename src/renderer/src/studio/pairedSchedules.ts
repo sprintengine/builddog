@@ -59,7 +59,7 @@ function askSchedules<T>(
  */
 function changeRefusal<T>(answer: EnvironmentAnswer<T>, machineName: string, done: string): EnvironmentAnswer<T> {
   if (answer.ok || answer.code !== 'unavailable') return answer
-  return /did not answer in time/u.test(answer.message)
+  return answer.unanswered
     ? {
         ...answer,
         message: copy.studio.pairedSchedules.didnTAnswerInTime(machineName, done),

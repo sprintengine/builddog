@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 
 import { cliForConversationProvider, conversationClis } from '../../shared/conversation-harness'
+import { copy } from '../../shared/copy'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
 // (decision R34; phase 8): the CLI's own login runs here as a plain child,
@@ -39,6 +40,7 @@ export type SignInFlow = {
   kind: 'device-code' | 'browser' | 'paste'
 }
 
+// not-copy-block: A table of the command-line tools that sign in here, whose names are product names and not words.
 export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
   codex: { name: 'Codex', binary: 'codex', args: ['login', '--device-auth'], kind: 'device-code' },
   cursor: { name: 'Cursor', binary: 'cursor-agent', args: ['login'], env: { NO_OPEN_BROWSER: '1' }, kind: 'browser' },
@@ -133,9 +135,9 @@ export function createSignIns(deps: SignInDeps) {
 
   async function start(cli: string): Promise<SignInStarted> {
     const flow = SIGN_IN_FLOWS[cli]
-    if (!flow) return { ok: false, message: `${cli} has no sign-in BuildDog can run without a terminal.` }
+    if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
     const binary = await deps.resolve(flow.binary)
-    if (!binary) return { ok: false, message: `${flow.binary} is not installed on this machine.` }
+    if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
     const child = spawnChild(binary, [...flow.args], {
       env: { ...process.env, ...flow.env },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -156,7 +158,7 @@ export function createSignIns(deps: SignInDeps) {
     child.stderr.on('data', take)
     const done = new Promise<SignInDone>((resolve) => {
       child.once('error', (error) =>
-        resolve({ ok: false, message: `${flow.binary} could not start: ${error.message}` }),
+        resolve({ ok: false, message: copy.server.machine.machineSignIn.couldNotStart(flow.binary, error.message) }),
       )
       child.once('close', (code) => {
         settleReady?.()
@@ -164,7 +166,7 @@ export function createSignIns(deps: SignInDeps) {
         resolve(
           code === 0
             ? { ok: true }
-            : { ok: false, message: `${flow.binary} did not sign in${tail ? `: ${tail}` : '.'}` },
+            : { ok: false, message: copy.server.machine.machineSignIn.didNotSignIn(flow.binary, tail) },
         )
       })
     })
@@ -181,7 +183,10 @@ export function createSignIns(deps: SignInDeps) {
     if (!read.url) {
       end(child)
       const finished = await done
-      return { ok: false, message: finished.ok ? `${flow.binary} printed no sign-in link.` : finished.message }
+      return {
+        ok: false,
+        message: finished.ok ? copy.server.machine.machineSignIn.printedNoSignInLink(flow.binary) : finished.message,
+      }
     }
     return {
       ok: true,
@@ -202,7 +207,10 @@ export function createSignIns(deps: SignInDeps) {
       return { ok: true }
     },
     wait(id: string): Promise<SignInDone> {
-      return running.get(id)?.done ?? Promise.resolve({ ok: false, message: 'That sign-in has already ended.' })
+      return (
+        running.get(id)?.done ??
+        Promise.resolve({ ok: false, message: copy.server.machine.machineSignIn.thatSignInHasAlready })
+      )
     },
     cancel(id: string): void {
       const entry = running.get(id)

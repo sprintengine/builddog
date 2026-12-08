@@ -38,7 +38,7 @@ export type PullRequestHost = {
   link(url: string, title: string): Promise<{ ok: true } | { ok: false; message: string }>
 }
 
-const draftFailed = (message: string) => `The draft could not be written: ${message}`
+const draftFailed = (message: string) => copy.panels.agentChat.pullRequestHost.theDraftCouldNotBe(message)
 
 /** What a host asks of a Studio: its calls, and whether it serves one. */
 type PullRequestStudio = Pick<StudioClient, 'request' | 'supports'>
@@ -59,7 +59,7 @@ export function studioPullRequestHost(
   const studio = async () => {
     const connected = await client()
     if (!connected.supports(STUDIO_PULL_REQUEST_CREATE_CAPABILITY))
-      throw new Error('This copy of BuildDog is older than this window and cannot open a pull request. Update it.')
+      throw new Error(copy.panels.agentChat.pullRequestHost.thisCopyOfBuildDogIs)
     return connected
   }
   const failed = (error: unknown) => (error instanceof Error ? error.message : String(error))

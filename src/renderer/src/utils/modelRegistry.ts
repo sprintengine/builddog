@@ -7,6 +7,7 @@ import {
   meshConversationTab,
   type MeshConversationPaneSpec,
 } from '../../../shared/tailnet-mesh'
+import { copy } from '../../../shared/copy'
 
 const AGENT_TAB_SPAWN_FLASH_CLASS = 'agent-tab-spawn-flash'
 const AGENT_TAB_SPAWN_FLASH_PANEL_CLASS = 'agent-tab-spawn-flash-panel'
@@ -46,6 +47,7 @@ const models = new Map<string, Model>()
 // is a corrupt model rather than a state to handle.
 function rootRowId(model: Model): string {
   const row = model.getRootRow()
+  // not-copy: every layout model has a root row, so only a programming mistake can raise this.
   if (!row) throw new Error('The layout model has no root row.')
   return row.getId()
 }
@@ -771,7 +773,7 @@ export function convertNewAgentTabToTerminal(
   workspaceId: string,
   tabId: string,
   terminalId: string,
-  name = 'Terminal',
+  name = copy.utils.modelRegistry.terminal,
 ): boolean {
   const model = models.get(workspaceId)
   if (!model) return false
@@ -796,7 +798,11 @@ export function removeNewAgentTab(workspaceId: string, tabId: string): boolean {
 // Places a new terminal tab in the layout. Stacks into an existing terminal
 // tabset when one exists so multiple terminals share a tab strip; otherwise the
 // active tabset is used.
-export function addTerminalTab(workspaceId: string, terminalId: string, name = 'Terminal'): boolean {
+export function addTerminalTab(
+  workspaceId: string,
+  terminalId: string,
+  name = copy.utils.modelRegistry.terminal,
+): boolean {
   const model = models.get(workspaceId)
   if (!model) return false
 
@@ -820,7 +826,11 @@ export function addTerminalTab(workspaceId: string, terminalId: string, name = '
   return true
 }
 
-export function focusOrAddTerminalTab(workspaceId: string, terminalId: string, name = 'Terminal'): boolean {
+export function focusOrAddTerminalTab(
+  workspaceId: string,
+  terminalId: string,
+  name = copy.utils.modelRegistry.terminal,
+): boolean {
   const model = models.get(workspaceId)
   if (!model) return false
 

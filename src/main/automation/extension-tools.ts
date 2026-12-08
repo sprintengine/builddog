@@ -13,6 +13,7 @@ import {
 } from '../../shared/extension-scaffold'
 import { toolError, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import type { createExtensionScaffoldHandlers } from '../extension-scaffold'
+import { copy } from '../../shared/copy'
 
 // How an agent builds a SprintEngine Studio extension: `extension.create`
 // makes the project, and `extension.guide` is the manual, a topic at a time.
@@ -80,11 +81,17 @@ function withGuide(structured: Record<string, unknown>, markdown: string): McpTo
 
 function readTopic(deps: ExtensionToolsDeps, id: string): string | McpToolResult {
   try {
-    return readExtensionGuideTopic(id, deps.guideRoot()) ?? toolError('unknown_topic', `"${id}" is not a topic.`)
+    return (
+      readExtensionGuideTopic(id, deps.guideRoot()) ??
+      toolError('unknown_topic', copy.main.automation.extensionTools.isNotATopic(id))
+    )
   } catch (error) {
     return toolError(
       'guide_unavailable',
-      `The extension guide could not be read from ${deps.guideRoot()}: ${error instanceof Error ? error.message : String(error)}`,
+      copy.main.automation.extensionTools.theExtensionGuideCouldNot(
+        deps.guideRoot(),
+        error instanceof Error ? error.message : String(error),
+      ),
     )
   }
 }
@@ -96,13 +103,10 @@ function optionalAbsolutePath(
   const value = args[key]
   if (value === undefined) return null
   if (typeof value !== 'string' || value.trim() === '') {
-    return toolError('invalid_arguments', `"${key}" is an absolute folder path when given.`)
+    return toolError('invalid_arguments', copy.main.automation.extensionTools.isAnAbsoluteFolderPath(key))
   }
   if (!isAbsolute(value)) {
-    return toolError(
-      'invalid_arguments',
-      `"${key}" must be an absolute path (got "${value}"); a relative path would be read from BuildDog's folder, not yours.`,
-    )
+    return toolError('invalid_arguments', copy.main.automation.extensionTools.mustBeAnAbsolutePath(key, value))
   }
   return value
 }
@@ -178,7 +182,8 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
     mutates: true,
     handler: async (args) => {
       const { name, brief, template, parts } = args
-      if (typeof name !== 'string') return toolError('invalid_arguments', '"name" is the extension’s id.')
+      if (typeof name !== 'string')
+        return toolError('invalid_arguments', copy.main.automation.extensionTools.nameIsTheExtensionsId)
       const idProblem = extensionIdProblem(name)
       if (idProblem) return toolError('invalid_name', `"${name}": ${idProblem}`)
       const folder = optionalAbsolutePath(args, 'folder')
@@ -186,19 +191,25 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       const parentDir = optionalAbsolutePath(args, 'parentDir')
       if (parentDir !== null && typeof parentDir !== 'string') return parentDir
       if (folder !== null && parentDir !== null) {
-        return toolError('invalid_arguments', 'Give "folder" or "parentDir", not both.')
+        return toolError('invalid_arguments', copy.main.automation.extensionTools.giveFolderOrParentDirNot)
       }
       if (brief !== undefined && (typeof brief !== 'string' || brief.length > MAX_BRIEF_CHARS)) {
-        return toolError('invalid_arguments', `"brief" is text of at most ${MAX_BRIEF_CHARS} characters.`)
+        return toolError('invalid_arguments', copy.main.automation.extensionTools.briefIsTextOfAt(MAX_BRIEF_CHARS))
       }
       if (template !== undefined && (typeof template !== 'string' || !EXTENSION_TEMPLATE_IDS.includes(template))) {
-        return toolError('invalid_arguments', `"template" is one of ${EXTENSION_TEMPLATE_IDS.join(', ')}.`)
+        return toolError(
+          'invalid_arguments',
+          copy.main.automation.extensionTools.templateIsOneOf(EXTENSION_TEMPLATE_IDS.join(', ')),
+        )
       }
       if (
         parts !== undefined &&
         (!Array.isArray(parts) || parts.some((part) => typeof part !== 'string' || !EXTENSION_PART_IDS.includes(part)))
       ) {
-        return toolError('invalid_arguments', `"parts" lists parts from ${EXTENSION_PART_IDS.join(', ')}.`)
+        return toolError(
+          'invalid_arguments',
+          copy.main.automation.extensionTools.partsListsPartsFrom(EXTENSION_PART_IDS.join(', ')),
+        )
       }
 
       const input: ExtensionScaffoldCreateInput = {
@@ -226,15 +237,15 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           ...(made.existing
             ? {
                 existing: true,
-                note: 'The folder already held an extension, so nothing was written: carry on with it as it is.',
+                note: copy.main.automation.extensionTools.theFolderAlreadyHeldAn,
               }
             : { template: templateId, ...(Array.isArray(parts) && parts.length > 0 ? { parts } : {}) }),
           ...(made.notes && made.notes.length > 0 ? { notes: made.notes } : {}),
           nextSteps: [
-            `Work in ${made.folder}: read IDEA.md, then follow the guide below.`,
-            'npm install, then node scripts/check-toolchain.mjs, then npm run check (a fresh project passes).',
-            'npm run dev in a background terminal: it loads extension/ into BuildDog as a development folder and reloads it on every save. If it prints waiting, BuildDog’s window is asking the person to approve it: tell them, and let it run; it goes on once they approve.',
-            'Change the project toward the brief. Each save prints reloaded and a check, which opens each surface panel in the headless viewer once for each scenario in its .check.ts; fix every log line at file:line. To see and use a surface panel as it runs, call extension.dev.panel. Run npm test and npm run check before you finish.',
+            copy.main.automation.extensionTools.workInReadIDEAMd(made.folder),
+            copy.main.automation.extensionTools.npmInstallThenNodeScripts,
+            copy.main.automation.extensionTools.npmRunDevInA,
+            copy.main.automation.extensionTools.changeTheProjectTowardThe,
           ],
           topics: topicIndex(),
         },
@@ -275,7 +286,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
               text: JSON.stringify(
                 {
                   topics: topicIndex(),
-                  note: 'Read `start` first. extension.create makes a new project. The same topics ship in an extension project as node_modules/@builddog/extension-sdk/guide/<topic>.md.',
+                  note: copy.main.automation.extensionTools.readStartFirstExtensionCreate,
                 },
                 null,
                 2,
@@ -288,7 +299,10 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       if (!isExtensionGuideTopic(args.topic)) {
         return toolError(
           'unknown_topic',
-          `"${String(args.topic)}" is not a topic; the topics are ${EXTENSION_GUIDE_TOPICS.map((entry) => entry.id).join(', ')}.`,
+          copy.main.automation.extensionTools.isNotATopicThe(
+            String(args.topic),
+            EXTENSION_GUIDE_TOPICS.map((entry) => entry.id).join(', '),
+          ),
         )
       }
       const text = readTopic(deps, args.topic)

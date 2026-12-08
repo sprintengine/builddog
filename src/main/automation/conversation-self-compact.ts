@@ -1,6 +1,7 @@
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
 import { OWN_SETTLE_GRACE_MS } from './conversation-lifecycle'
+import { copy } from '../../shared/copy'
 
 // An agent compacting its own chat (`conversation.compact`). The case it is
 // for: an agent about to wait a long while (a CI run, a review, a slow build)
@@ -103,22 +104,21 @@ export function createConversationSelfCompact(deps: SelfCompactDeps) {
       return {
         ok: false,
         code: 'not_an_agent',
-        message: 'Only an agent of this app compacts its own chat, and this call came from none.',
+        message: copy.main.automation.conversationSelfCompact.onlyAnAgentOfThis,
       }
     const session = deps.sessionOf(caller.workspaceId, caller.agentId)
     if (!session)
       return {
         ok: false,
         code: 'not_a_chat',
-        message:
-          'Your conversation is not a chat here (an agent in a terminal, or a chat that has ended), so BuildDog cannot compact it. Run your CLI’s own compaction instead, if it has one.',
+        message: copy.main.automation.conversationSelfCompact.yourConversationIsNotA,
       }
     const cli = cliForConversationProvider(session.providerId) ?? session.providerId
     if (!SELF_COMPACT_CLIS.has(cli))
       return {
         ok: false,
         code: 'cannot_compact',
-        message: `This chat runs ${cli}, which has no compaction BuildDog can run. Only Claude Code and Codex chats compact.`,
+        message: copy.main.automation.conversationSelfCompact.thisChatRunsWhichHas(cli),
       }
     const answer = { workspaceId: caller.workspaceId, agentId: caller.agentId, cli }
     // Mid-turn, as an agent asking always is: held for the turn's end. The
@@ -131,7 +131,11 @@ export function createConversationSelfCompact(deps: SelfCompactDeps) {
     // Between turns (a call no turn of the chat made): sent now.
     const sentNow = await sendNow(session)
     if (!sentNow.ok)
-      return { ok: false, code: 'send_failed', message: sentNow.message ?? 'The compaction could not be sent.' }
+      return {
+        ok: false,
+        code: 'send_failed',
+        message: sentNow.message ?? copy.main.automation.conversationSelfCompact.theCompactionCouldNotBe,
+      }
     return { ok: true, ...answer, compacting: true }
   }
 

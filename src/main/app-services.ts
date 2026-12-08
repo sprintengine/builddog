@@ -83,11 +83,7 @@ import { createAgentKeepAwake, terminalAgentWorking } from './agent-keep-awake'
 import { countWorkingTerminalAgents, createQuitConfirmation, type QuitStopping } from './quit-confirmation'
 import { askToQuitWhileWorking } from './quit-confirmation-electron'
 import { workspaceLastActiveAt } from '../shared/workspace-lifecycle'
-import { createAnalyticsService } from './telemetry/analytics-service'
-import { createTelemetryConsentStore } from './telemetry/consent-store'
-import { readInstallId } from './telemetry/install-id'
 import type { BackgroundStatus } from '../shared/background-mode'
-import { isTelemetryEventName, type TelemetryProperties } from '../shared/telemetry'
 import { syncStudioMcpConfig } from './studio-mcp-sync'
 import { excludeMcpConfigFromWorktree } from './git'
 import type { TerminalLaunchPreparation } from '../server/terminals/terminal-launch-preparation'
@@ -175,6 +171,7 @@ import {
   installIntegrationLedger,
   INTEGRATION_LEDGER_FILE,
 } from './integrations/ledger'
+import { copy } from '../shared/copy'
 
 /** How long a chat the shell asks the server to start may take: a worktree lease, then the launch. */
 const CONVERSATION_LAUNCH_TIMEOUT_MS = 120_000
@@ -195,10 +192,10 @@ export function createAppServices(
     enabled: diagnosticsEnabled,
   })
   // What the server's code asks of the shell that is not an agent tool: the
-  // keychain, OS notifications and where a click on one goes, the analytics
-  // sink, the integrations gate, and terminal launches for the internal
-  // service tokens. The shell serves it to the server over the control channel.
-  // Its late-bound members (the launch, the gate) resolve at call time.
+  // keychain, OS notifications and where a click on one goes, the integrations
+  // gate, and terminal launches for the internal service tokens. The shell
+  // serves it to the server over the control channel. Its late-bound members
+  // (the launch, the gate) resolve at call time.
   // The chat-link router opens a chat a clicked banner names; it is built with
   // the app's lifecycle, after these services (setChatLinkOpener).
   let chatLinkOpener: ((link: ChatLink) => void) | null = null
@@ -214,11 +211,6 @@ export function createAppServices(
       openChat: () => chatLinkOpener,
     }),
     notifier: platform.notifier,
-    // Only the events this app sends at all; the record drops any property
-    // value that is not a plain string, number or boolean.
-    analytics: (event) => {
-      if (isTelemetryEventName(event.name)) analytics.record(event.name, event.properties as TelemetryProperties)
-    },
     integrationsReady: () => agentIntegrationReady,
   })
   // Learn the default WSL distribution's name once, in the background, so a WSL
@@ -786,7 +778,7 @@ export function createAppServices(
       if (!workspace || (workspace.mode && workspace.mode !== 'standard')) return null
       const agents = Object.values(workspace.agents ?? {})
       const agentName = agents.length > 1 ? workspace.agents?.[agentId]?.name : undefined
-      return { title: workspace.name || 'Chat', ...(agentName ? { agentName } : {}) }
+      return { title: workspace.name || copy.main.appServices.chat, ...(agentName ? { agentName } : {}) }
     },
     show: (notice) => shellBridge.notify(notice),
   })
@@ -819,45 +811,6 @@ export function createAppServices(
       }
     },
   })
-
-  // Renderer-pushed "Share anonymous usage data" setting, and the one service
-  // that acts on it. Built here, beside the other userData mirrors and before
-  // anything that records, because `app.boot` is emitted below and the launch
-  // paths further down take `analytics` as a dependency.
-  //
-  // Silent unless a PostHog project key is configured — see
-  // `src/shared/telemetry.ts`, which is also where the collection boundary is
-  // written down. From-source builds ship no key, so this is inert in dev.
-  const telemetryConsentStore = createTelemetryConsentStore({
-    resolveUserDataDir: () => app.getPath('userData'),
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
-  const analytics = createAnalyticsService({
-    resolveUserDataDir: () => app.getPath('userData'),
-    isConsented: () => telemetryConsentStore.isEnabled(),
-    appVersion: app.getVersion(),
-    // A dev build reports itself as such rather than being filtered out here,
-    // so "is anyone using the shipped app" stays answerable without guessing
-    // which version strings were builds from someone's laptop.
-    packaged: app.isPackaged,
-    logDiagnostic: (diagnostic) => {
-      void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-    },
-  })
-  // The install/active-machine counter. `firstRun` is true only on the boot
-  // that minted the install id, which is what separates new installs from
-  // returning ones without a second event.
-  //
-  // Guarded on `isActive` rather than left to `record`'s own no-op: reading the
-  // id is what MINTS it, and an unkeyed or opted-out build has no business
-  // writing an identity file it will never use.
-  if (analytics.isActive()) {
-    analytics.record('app.boot', {
-      firstRun: readInstallId({ resolveUserDataDir: () => app.getPath('userData') }).created,
-    })
-  }
 
   // One warning per distinct message per run: the same MCP config is synced
   // on every WSL launch, and the same sentence each time is noise.
@@ -1268,7 +1221,7 @@ export function createAppServices(
       // owner connection; the window's socket goes to main's loopback route.
       if (route.kind === 'ssh') {
         if (!ssh)
-          return { ok: false, code: 'unsupported_route', message: 'SSH machines are not turned on in this app.' }
+          return { ok: false, code: 'unsupported_route', message: copy.main.appServices.sSHMachinesAreNotTurned }
         return ssh.environments.windowTicket(route.machine, { windowKey, origin })
       }
       // A WSL distribution's own window listener, asked over the owner
@@ -1281,7 +1234,7 @@ export function createAppServices(
           origin,
         })
       if (route.kind !== 'tailnet')
-        return { ok: false, code: 'unsupported_route', message: 'This window reaches that machine through this one.' }
+        return { ok: false, code: 'unsupported_route', message: copy.main.appServices.thisWindowReachesThatMachine }
       return server.rpc.call<EnvironmentTicketResult>(SERVER_METHODS.meshWindowTicket, {
         connectionId: route.connection,
         origin,
@@ -1363,6 +1316,7 @@ export function createAppServices(
   // `update.status` follows its state, sent whole on every change.
   server.rpc.handle(SHELL_METHODS.updateStart, (payload) => {
     const { commandId, targetVersion } = (payload ?? {}) as { commandId?: unknown; targetVersion?: unknown }
+    // not-copy: every client sends a command id with update.start, so only a broken caller reaches this.
     if (typeof commandId !== 'string' || !commandId)
       return { ok: false, message: 'The update was asked for without a command id.' }
     return desktopUpdates.start({ commandId, ...(typeof targetVersion === 'string' ? { targetVersion } : {}) })
@@ -1450,7 +1404,7 @@ export function createAppServices(
   // not hold up the quit, so it stops nothing it can name.
   async function whatQuitStops(): Promise<QuitStopping> {
     const terminals = countWorkingTerminalAgents(shellTerminals.list())
-    if (!server.isServing()) return { agents: terminals, schedules: [], watches: [] }
+    if (!server.isServing()) return { agents: terminals, chats: 0, schedules: [], watches: [] }
     let budget: NodeJS.Timeout | undefined
     const asked = await Promise.race([
       server.rpc.call<unknown>(SERVER_METHODS.quitStops).catch(() => null),
@@ -1462,12 +1416,18 @@ export function createAppServices(
     const answer = (asked && typeof asked === 'object' ? asked : {}) as Partial<QuitStopping>
     const names = (value: unknown) =>
       Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
+    // The server's count is its chats, which carry on when the app next opens.
+    const chats = typeof answer.agents === 'number' && answer.agents > 0 ? answer.agents : 0
     return {
-      agents: terminals + (typeof answer.agents === 'number' && answer.agents > 0 ? answer.agents : 0),
+      agents: terminals + chats,
+      chats,
       schedules: names(answer.schedules),
       watches: names(answer.watches),
     }
   }
+  // Restart to update waits for the agents that are working, counted as a
+  // quit counts them (update-service.ts).
+  updateService.setWorkingAgents(async () => (await whatQuitStops()).agents)
   const quitConfirmation = createQuitConfirmation({
     isEnabled: () => quitConfirmationStore.isEnabled(),
     stopAsking: () => quitConfirmationStore.set(false),
@@ -1583,8 +1543,6 @@ export function createAppServices(
     },
     keepAwakeStore,
     agentKeepAwake,
-    telemetryConsentStore,
-    analytics,
     readBackgroundStatus,
     moduleRegistryMirror,
     /** What the shell reads of the terminals and asks of them (shell-terminals.ts). */
@@ -1616,7 +1574,9 @@ export function createAppServices(
         .catch((error: unknown): ConversationLaunchResult => ({
           ok: false,
           code: 'server_unavailable',
-          message: `The BuildDog server did not start the chat: ${error instanceof Error ? error.message : String(error)}`,
+          message: copy.main.appServices.theBuildDogServerDidNot(
+            error instanceof Error ? error.message : String(error),
+          ),
         })),
     updateService,
     withIpcDiagnostics,

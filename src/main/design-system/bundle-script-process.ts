@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 
 import { bundleScriptEnv } from './bundle-script-env'
 import type { BundleScriptExit, BundleScriptFork } from './bundle-lint-run'
+import { copy } from '../../shared/copy'
 
 // Bundle scripts run in a process of their own, never in the Studio's: the
 // same trust boundary as the designer session that authored them. The Studio
@@ -41,7 +42,10 @@ export const runBundleScriptInChildProcess: BundleScriptFork = (scriptPath, args
       resolve({
         exitCode: null,
         stdout: '',
-        stderr: `failed to start ${scriptPath}: ${error instanceof Error ? error.message : String(error)}`,
+        stderr: copy.main.designSystem.bundleScriptProcess.failedToStart(
+          scriptPath,
+          error instanceof Error ? error.message : String(error),
+        ),
       })
       return
     }
@@ -64,7 +68,7 @@ export const runBundleScriptInChildProcess: BundleScriptFork = (scriptPath, args
       resolve({
         exitCode: null,
         stdout,
-        stderr: `${stderr}\n[design-system] ${scriptPath} timed out after ${SCRIPT_TIMEOUT_MS}ms and was killed`,
+        stderr: copy.main.designSystem.bundleScriptProcess.nDesignSystemTimedOut(stderr, scriptPath, SCRIPT_TIMEOUT_MS),
       })
     }, SCRIPT_TIMEOUT_MS)
 
@@ -72,7 +76,11 @@ export const runBundleScriptInChildProcess: BundleScriptFork = (scriptPath, args
       if (settled) return
       settled = true
       clearTimeout(timeout)
-      resolve({ exitCode: null, stdout, stderr: `failed to start ${scriptPath}: ${error.message}` })
+      resolve({
+        exitCode: null,
+        stdout,
+        stderr: copy.main.designSystem.bundleScriptProcess.failedToStart(scriptPath, error.message),
+      })
     })
     child.once('exit', (exitCode) => {
       if (settled) return

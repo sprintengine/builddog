@@ -19,6 +19,7 @@ import type {
   TailnetShareResult,
   TailnetShareStatus,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the tailnet family (`tailnet.*`, `mesh.*`): each
 // method's domain call, once the router has held the grant to an owner's
@@ -111,7 +112,7 @@ export type StudioTailnetHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` },
+  error: { code: 'unavailable', message: copy.server.rpc.studioTailnet.thisBuildDogDoesNotServe(method) },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

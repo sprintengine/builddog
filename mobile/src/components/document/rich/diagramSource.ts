@@ -1,4 +1,5 @@
 import type { ThemeColors } from "../../../theme/tokens";
+import { copy } from "../../../../../src/shared/copy";
 
 // What a ```mermaid fence must pass before it is drawn, the colours it is
 // drawn in, and what is said when it is not drawn.
@@ -15,7 +16,7 @@ import type { ThemeColors } from "../../../theme/tokens";
 /** A diagram longer than this shows as source: Mermaid refuses past 50,000, and the phone draws less. */
 export const MAX_DIAGRAM_SOURCE = 20_000;
 
-export const LOADS_FROM_ELSEWHERE = "Diagrams in a reply do not load images or styles from elsewhere";
+export const LOADS_FROM_ELSEWHERE = copy.phone.components.document.rich.diagramSource.diagramsInAReplyDo;
 
 const REMOTE_CSS = /\burl\s*\(\s*(?!['"]?\s*#)[^)]*\)?|(?:-webkit-)?image-set\s*\([^)]*\)?|@import\b[^;]*;?/iu;
 const LOADING_SYNTAX = [/@\{[^}]*\bimg\s*:/u, /["']icon["']\s*:\s*["']\s*(?!@)/u];
@@ -36,8 +37,8 @@ export function loadsFromElsewhere(source: string): boolean {
 
 /** Why a ```mermaid fence is not drawn before it is tried, or null when it may be. */
 export function diagramRefusal(source: string): string | null {
-  if (!source.trim()) return "Shown as source: the diagram is empty";
-  if (source.length > MAX_DIAGRAM_SOURCE) return "Shown as source: the diagram is too long to draw on the phone";
+  if (!source.trim()) return copy.phone.components.document.rich.diagramSource.shownAsSourceTheDiagram;
+  if (source.length > MAX_DIAGRAM_SOURCE) return copy.phone.components.document.rich.diagramSource.shownAsSourceTheDiagram2;
   if (loadsFromElsewhere(source)) return LOADS_FROM_ELSEWHERE;
   return null;
 }
@@ -45,13 +46,13 @@ export function diagramRefusal(source: string): string | null {
 /** Mermaid's complaint, cut to the line that says what is wrong. */
 export function diagramNote(error: string): string {
   const first = error.split("\n", 1)[0].trim().replace(/:$/u, "");
-  return first ? `Shown as source: ${first}` : "Shown as source: the diagram could not be drawn";
+  return first ? copy.phone.components.document.rich.diagramSource.shownAsSource(first) : copy.phone.components.document.rich.diagramSource.shownAsSourceTheDiagram3;
 }
 
 /** KaTeX's complaint, cut to its first line. */
 export function mathNote(error: string): string {
   const first = error.split("\n", 1)[0].replace(/^KaTeX parse error:\s*/u, "").trim();
-  return first ? `Shown as source: ${first}` : "Shown as source: the formula could not be typeset";
+  return first ? copy.phone.components.document.rich.diagramSource.shownAsSource(first) : copy.phone.components.document.rich.diagramSource.shownAsSourceTheFormula;
 }
 
 /**

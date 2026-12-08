@@ -333,7 +333,7 @@ handed:
 | `source` | The id of the component that sent it |
 | `revision` | The revision of the shared model that the viewer had drawn |
 | `workspaceId` | The workspace of the viewer, or null |
-| `viewer` | `{ id, invoker }`: the viewer, its client (`owner` for the person's own windows) and what the client was granted |
+| `viewer` | `{ id, invoker }`: the viewer, its client (`owner` for every client that holds the person's own grant, a browser tab included) and what the client was granted |
 | `model` | The shared model of that workspace |
 | `view` | The viewer's own data |
 | `edit` | The answer: `apply()`, or `refuse(sentence)` |
@@ -348,7 +348,7 @@ handler:
 
 | When | The sentence |
 | --- | --- |
-| The viewer may only look: a device paired to read the chats, without `extension:operate` | "Laptop may look at this panel but not change it." (with the device's name) |
+| The viewer may only look: a device paired to read the chats, without `extension:operate`, sent an action from `actions` | "Laptop may look at this panel but not change it." (with the device's name) |
 | The panel has no handler for the action | "This panel cannot do that." |
 | The handler throws, or its promise rejects | "The extension could not do this." |
 | The handler takes longer than 30 seconds | "The extension took too long to do this." |
@@ -361,6 +361,36 @@ handler does not await, and write its result to the model when it is done.
 
 A handler runs as the viewer who acted: what it calls is checked against what
 that client holds, as well as against the extension's approval.
+
+### Actions that change only the viewer's own view
+
+Some actions change nothing that another viewer sees: which tab a viewer
+shows, what it filters by, which page of a long list it reads. Put their
+handlers in `viewActions` instead of `actions`, and a viewer that may only look
+can run them too:
+
+```ts
+const board = definePanel({
+  id: 'board',
+  layout,
+  actions: { 'task.move': moveTask },
+  viewActions: {
+    'filter.set': ({ context, model, view }) => {
+      const lanes = model.read('/lanes') as Array<{ id: string }>
+      view.write('/view/lane', lanes.some((lane) => lane.id === context.lane) ? context.lane! : 'all')
+    },
+  },
+})
+```
+
+A view action's `model` can be read and not written. While a view action runs
+for a viewer that may only look, the panel refuses every write to the shared
+model of that workspace, wherever in the worker it comes from, since the
+worker cannot tell which of its writes the action set off. So keep a view
+action short, and leave shared changes to `actions`. What the handler calls in
+BuildDog is checked against what the viewer holds, as for any action, so a
+call that needs `extension:operate`, such as `storage.set`, is refused. A
+name is in `actions` or in `viewActions`, never in both.
 
 ### What runs in the viewer, without an action
 
@@ -381,6 +411,10 @@ in a prop that is drawn:
 IconButton, a ListItem, a Link or a MenuItem. An edit, a close, a move or a
 selection never opens anything. A Link with an `href` and no `onPress` opens
 its address when it is pressed.
+
+`openChat` brings the chat to the front in the window where the person
+pressed, whichever machine runs your extension. When that window does not hold
+the chat, nothing moves, and the panel says so in a sentence where it is drawn.
 
 ## Drawers, dialogs and the chosen item
 
@@ -623,6 +657,13 @@ down. A press that a test makes counts as the person's, so `openUrl`,
 panel itself (what `definePanel` answers) instead of the fake host, and
 `workspaceId`, `args`, `invoker`, `locale` and `timeZone`. Without a
 `workspaceId`, it opens the panel in the fake host's first workspace, `ws-app`.
+
+A viewer's action runs as its `invoker`, as BuildDog runs it, and so does the
+work that the action sets going, such as a timer. A call into BuildDog that
+needs something that the invoker does not hold is refused. A call from that
+work after the action has answered is refused too: it rejects with an error
+whose `code` is `invocation_ended`, as it does in BuildDog. Work that no action
+set going, such as what `activate` starts, runs as the person at the machine.
 
 `createFakeMainHost` takes `manifest` and, among others, `workspaces` (each
 `{ id, name, folderPath, mode: 'standard' }`; the default is `ws-app` alone)

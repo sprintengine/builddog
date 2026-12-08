@@ -13,6 +13,7 @@ import type { Workspace } from '../../../../shared/workspace'
 import {
   cancelOpenIntent,
   intendToOpenWorkspace,
+  openingWorkspace,
   PREFETCH_DWELL_MS,
   shownConversationKeys,
 } from './sidebarChatPrefetch'
@@ -84,4 +85,19 @@ test('a pointer resting on a row reads its chats; one passing over it reads noth
   vi.advanceTimersByTime(PREFETCH_DWELL_MS / 2)
   vi.useRealTimers()
   await vi.waitFor(() => expect(prefetched).toHaveLength(2))
+})
+
+test('a press on a row reads its chats at once, and ends the wait for the pointer to rest', async () => {
+  vi.useFakeTimers()
+  useWorkspaceStore.setState(windowViewsOf([{ ...workspace, layoutModel }]))
+  prefetched.length = 0
+  intendToOpenWorkspace('workspace')
+  openingWorkspace('workspace')
+  await vi.dynamicImportSettled()
+  expect(prefetched).toHaveLength(2)
+  // The rest that was being waited for reads nothing more.
+  vi.advanceTimersByTime(PREFETCH_DWELL_MS * 2)
+  await vi.dynamicImportSettled()
+  expect(prefetched).toHaveLength(2)
+  vi.useRealTimers()
 })

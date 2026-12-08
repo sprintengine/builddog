@@ -1,3 +1,5 @@
+import { copy } from '../../../../../shared/copy'
+
 /**
  * "Drop to attach" over a composer box while a drag holding files is over it:
  * the open conversation's composer and the New chat composer show the same one.
@@ -9,8 +11,6 @@
  * `ground` is the colour it is opaque in. The two composers have each kept
  * their own: the conversation's the surface, New chat's the app's ground.
  */
-import { copy } from '../../../../../shared/copy'
-
 export function ComposerDropOverlay({ ground }: { ground: 'surface' | 'app' }) {
   return (
     <div

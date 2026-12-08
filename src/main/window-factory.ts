@@ -10,6 +10,7 @@ import { appDocumentUrl, guardPrivilegedWindow } from './privileged-window-navig
 import { allowAppWindowPermissionCheck, allowAppWindowPermissionRequest } from './app-window-permissions'
 import { zoomWithWheel } from './app-menu'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import { copy } from '../shared/copy'
 
 /** The one document every window made here may show; see privileged-window-navigation.ts. */
 function appDocument(): URL {
@@ -373,7 +374,7 @@ export function createDiagnosticsWindow(): BrowserWindow {
     minWidth: 600,
     minHeight: 400,
     show: false,
-    title: `${STUDIO_PRODUCT_NAME} Diagnostics`,
+    title: copy.main.windowFactory.diagnostics(STUDIO_PRODUCT_NAME),
     backgroundColor: getWindowCanvasColor(),
     autoHideMenuBar: true,
     webPreferences: {
@@ -424,9 +425,9 @@ type AuxWindowKind = 'diff' | 'file' | 'pane'
 // which file it is showing (the page owns the title once it sets one); a pane
 // window names itself after its tab, or its workspace.
 const AUX_WINDOW_TITLES: Record<AuxWindowKind, string> = {
-  diff: 'Diff',
-  file: 'Editor',
-  pane: 'Pane',
+  diff: copy.main.windowFactory.diff,
+  file: copy.main.windowFactory.editor,
+  pane: copy.main.windowFactory.pane,
 }
 
 // The renderer shell's own `<title>`. One index.html serves every window, so

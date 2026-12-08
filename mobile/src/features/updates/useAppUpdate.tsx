@@ -24,6 +24,7 @@ import {
   type UpdateProblem,
   UPDATE_MANIFEST_URL,
 } from "./apkUpdateLogic";
+import { copy } from "../../../../src/shared/copy";
 
 // Drives the phone's update glyph (apkUpdateLogic.ts has the steps and what is
 // trusted). Android only: on iOS `apkUpdater` is null and nothing here runs.
@@ -145,9 +146,9 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   }, [check]);
 
   const explainReinstall = useCallback((manifest: UpdateManifest) => {
-    Alert.alert("Reinstall once to get updates", reinstallMessage(manifest), [
-      { text: "Not now", style: "cancel" },
-      { text: "Open download", onPress: () => void Linking.openURL(manifest.url) },
+    Alert.alert(copy.phone.updates.useAppUpdate.reinstallOnceToGetUpdates, reinstallMessage(manifest), [
+      { text: copy.phone.updates.useAppUpdate.notNow, style: "cancel" },
+      { text: copy.phone.updates.useAppUpdate.openDownload, onPress: () => void Linking.openURL(manifest.url) },
     ]);
   }, []);
 
@@ -158,10 +159,10 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       const { manifest, fileUri } = ready;
 
       if (!native.canRequestPackageInstalls()) {
-        Alert.alert("Allow updates", INSTALL_PERMISSION_MESSAGE, [
-          { text: "Not now", style: "cancel" },
+        Alert.alert(copy.phone.updates.useAppUpdate.allowUpdates, INSTALL_PERMISSION_MESSAGE, [
+          { text: copy.phone.updates.useAppUpdate.notNow, style: "cancel" },
           {
-            text: "Open settings",
+            text: copy.phone.updates.useAppUpdate.openSettings,
             onPress: () => {
               void IntentLauncher.startActivityAsync("android.settings.MANAGE_UNKNOWN_APP_SOURCES", {
                 data: `package:${PACKAGE_NAME}`,

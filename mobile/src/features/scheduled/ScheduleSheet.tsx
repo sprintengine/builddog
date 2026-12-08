@@ -50,13 +50,13 @@ const TABS: { value: ScheduleTab | "once"; label: string }[] = [
 
 // Monday first, the way a working week is read; the values are cron's.
 const WEEKDAYS: { value: number; short: string; name: string }[] = [
-  { value: 1, short: "M", name: "Monday" },
-  { value: 2, short: "T", name: "Tuesday" },
-  { value: 3, short: "W", name: "Wednesday" },
-  { value: 4, short: "T", name: "Thursday" },
-  { value: 5, short: "F", name: "Friday" },
-  { value: 6, short: "S", name: "Saturday" },
-  { value: 0, short: "S", name: "Sunday" },
+  { value: 1, short: "M", name: copy.phone.scheduled.scheduleSheet.monday },
+  { value: 2, short: "T", name: copy.phone.scheduled.scheduleSheet.tuesday },
+  { value: 3, short: "W", name: copy.phone.scheduled.scheduleSheet.wednesday },
+  { value: 4, short: "T", name: copy.phone.scheduled.scheduleSheet.thursday },
+  { value: 5, short: "F", name: copy.phone.scheduled.scheduleSheet.friday },
+  { value: 6, short: "S", name: copy.phone.scheduled.scheduleSheet.saturday },
+  { value: 0, short: "S", name: copy.phone.scheduled.scheduleSheet.sunday },
 ];
 
 const FIELD_LABEL: Record<(typeof CRON_FIELD_NAMES)[number], string> = {

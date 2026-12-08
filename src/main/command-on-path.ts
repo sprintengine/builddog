@@ -107,5 +107,6 @@ function* windowsProgramCandidates(name: string, pathValue?: string): Generator<
  */
 export function windowsPowerShellPath(env: NodeJS.ProcessEnv = process.env): string {
   const systemRoot = env['SystemRoot'] ?? env['SYSTEMROOT'] ?? 'C:\\Windows'
+  // not-copy: a path on disk.
   return win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 }

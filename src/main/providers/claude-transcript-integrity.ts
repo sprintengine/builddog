@@ -17,6 +17,7 @@
 
 import { copyFile, cp, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // Entries the CLI links into the conversation chain.
 const CHAIN_TYPES = new Set(['user', 'assistant', 'system', 'attachment'])
@@ -164,8 +165,7 @@ export async function ensureResumableTranscript(
 
 /** The line the conversation shows about a check that changed something, or null. */
 export function transcriptCheckNote(check: TranscriptCheck): string | null {
-  if (check.kind === 'repaired')
-    return 'Claude Code’s saved history for this conversation had a gap left by a crash, which would have made it resume with only its last few messages. BuildDog relinked it, so the whole conversation is back; the original file was kept beside it.'
+  if (check.kind === 'repaired') return copy.main.providers.claudeTranscriptIntegrity.claudeCodesSavedHistoryFor
   // A missing file is the CLI's to report: its resume fails on an id it has
   // no session for, and that failure ends the turn in its own words.
   return null

@@ -29,6 +29,7 @@ export function useFlipReorder(listRef: RefObject<HTMLElement | null>, dependenc
       element.style.transition = 'transform 0s'
       requestAnimationFrame(() => {
         element.style.transform = ''
+        // not-copy: this is a CSS transition value that the browser reads.
         element.style.transition = 'transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1)'
       })
     }

@@ -207,7 +207,7 @@ export function SessionDataProvider({
       return;
     }
     setSnapshotState("error");
-    setSnapshotError(result.message ?? "The desktop did not answer.");
+    setSnapshotError(result.message ?? appCopy.phone.navigation.sessionDataProvider.theDesktopDidNotAnswer2);
   }, []);
 
   useEffect(() => {
@@ -375,7 +375,7 @@ export function SessionDataProvider({
   const sendBacklogUpdate = useCallback(
     async (input: BacklogUpdateInput) => {
       const activeSession = effectiveSession;
-      if (!activeSession) throw new Error("Reconnect to a desktop session before submitting commands.");
+      if (!activeSession) throw new Error(appCopy.phone.navigation.sessionDataProvider.reconnectToADesktopSession);
       if (!canUpdateBacklog) throw new Error(REPAIR_REQUIRED_MESSAGE);
 
       await withCommandHaptics({ toast, label: appCopy.phone.navigation.sessionDataProvider.backlogUpdate, successMessage: appCopy.phone.navigation.sessionDataProvider.backlogItemUpdatedOnDesktop }, async () => {
@@ -391,7 +391,7 @@ export function SessionDataProvider({
           ...(input.criticality ? { criticality: input.criticality } : {}),
         });
         if (!result.ok) {
-          throw new Error(formatCommandError(result.errorCode, result.message, "Desktop rejected the backlog update."));
+          throw new Error(formatCommandError(result.errorCode, result.message, appCopy.phone.navigation.sessionDataProvider.desktopRejectedTheBacklogUpdate));
         }
       });
 
@@ -524,6 +524,7 @@ export function SnapshotWatch(): null {
 export function useSessionData(): SessionDataValue {
   const value = useContext(SessionDataContext);
   if (!value) {
+    // not-copy: only a programming mistake, a hook used outside its provider, can raise this.
     throw new Error("useSessionData must be called inside a SessionDataProvider.");
   }
   return value;
@@ -543,7 +544,10 @@ async function withCommandHaptics<T>(feedback: CommandFeedback, run: () => Promi
     return result;
   } catch (error) {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
-    feedback.toast.show(error instanceof Error ? error.message : `${feedback.label} failed.`, "error");
+    feedback.toast.show(
+      error instanceof Error ? error.message : appCopy.phone.navigation.sessionDataProvider.failed(feedback.label),
+      "error",
+    );
     throw error;
   }
 }
@@ -558,7 +562,7 @@ interface CommandFeedback {
 // grant widens on the desktop (Settings) or by pairing again, so the copy points
 // there instead of surfacing the desktop's raw scope refusal.
 const REPAIR_REQUIRED_MESSAGE =
-  "This device isn't paired for that action. Re-pair it with your desktop to enable it.";
+  appCopy.phone.navigation.sessionDataProvider.thisDeviceIsntPairedFor;
 
 function formatCommandError(code: string | undefined, message: string | undefined, fallback: string): string {
   // `unauthorized` means the device's grant does not cover this change. The

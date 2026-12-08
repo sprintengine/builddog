@@ -2,6 +2,7 @@ import { File } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
 
 import { CHAT_FILE_MAX_BYTES, readPickedFile, type PickedFile } from "./chatFiles";
+import { copy } from "../../../../src/shared/copy";
 
 /**
  * One file for a chat, from the system's document picker, as the chat picks
@@ -26,7 +27,7 @@ export async function pickChatFile(maxBytes: number = CHAT_FILE_MAX_BYTES): Prom
   } catch (error) {
     // Both platforms answer a cancel by rejecting.
     if (isCancel(error)) return null;
-    throw new Error("The file could not be opened.");
+    throw new Error(copy.phone.conversations.pickChatFile.couldNotBeOpened);
   }
   const type = safely(() => picked.type) ?? null;
   // Refused before anything is copied, where the picker can say the size.
@@ -46,12 +47,12 @@ export async function pickChatFile(maxBytes: number = CHAT_FILE_MAX_BYTES): Prom
 
 async function copyToCache(uri: string): Promise<string> {
   const directory = LegacyFileSystem.cacheDirectory;
-  if (!directory) throw new Error("The file could not be opened.");
+  if (!directory) throw new Error(copy.phone.conversations.pickChatFile.couldNotBeOpened);
   const to = `${directory}chat-file-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   try {
     await LegacyFileSystem.copyAsync({ from: uri, to });
   } catch {
-    throw new Error("The file could not be read.");
+    throw new Error(copy.phone.conversations.pickChatFile.couldNotBeRead);
   }
   return to;
 }

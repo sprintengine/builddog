@@ -2,6 +2,7 @@ import type { AgentPhaseEvent } from '../shared/agent-runtime'
 import type { AgentNotificationMode } from '../shared/agent-notifications'
 import type { ShellNotice } from '../server/shell-bridge/shell-bridge'
 import { isAttentionEvent } from './agent-attention'
+import { copy } from '../shared/copy'
 
 // OS banners for a chat that finished its turn or stopped to ask, while the
 // person is in another app. The dock bounce and the badge (agent-attention.ts)
@@ -54,16 +55,10 @@ export function agentNotice(
   const who = label.agentName ?? null
   const body =
     event.phase === 'awaiting_input'
-      ? who
-        ? `${who} is waiting for you.`
-        : 'Waiting for you.'
+      ? copy.main.agentNotifications.waitingForYou(who)
       : event.turnFailure
-        ? who
-          ? `${who} stopped with an error.`
-          : 'Stopped with an error.'
-        : who
-          ? `${who} finished.`
-          : 'Finished.'
+        ? copy.main.agentNotifications.stoppedWithAnError(who)
+        : copy.main.agentNotifications.finished(who)
   return {
     key: `chat:${event.workspaceId}\0${event.agentId}`,
     title: label.title,

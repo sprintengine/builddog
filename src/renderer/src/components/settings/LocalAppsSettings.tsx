@@ -85,9 +85,9 @@ const REACH_ITEMS: Array<{ value: StudioLocalAppToolReach; label: string }> = [
 ]
 
 const TOOLSET_STATE: Record<StudioLocalAppToolset['state'], string> = {
-  offered: 'offered',
-  reconnecting: 'reconnecting',
-  not_offered: 'not offered now',
+  offered: copy.settings.localAppsSettings.offered,
+  reconnecting: copy.settings.localAppsSettings.reconnecting,
+  not_offered: copy.settings.localAppsSettings.notOfferedNow,
 }
 
 /** One line per toolset an app gives agents: its name, how many tools, and whether it is there now. */
@@ -95,7 +95,7 @@ function toolsetsLine(toolsets: StudioLocalAppToolset[]): string {
   return toolsets
     .map(
       (toolset) =>
-        `${toolset.title} (${toolset.name}) · ${toolset.tools === 1 ? '1 tool' : `${toolset.tools} tools`} · ${TOOLSET_STATE[toolset.state]}`,
+        `${toolset.title} (${toolset.name}) · ${copy.settings.localAppsSettings.toolCount(toolset.tools)} · ${TOOLSET_STATE[toolset.state]}`,
     )
     .join('\n')
 }
@@ -159,7 +159,7 @@ export function LocalAppsSettings() {
       setDraft(null)
       setNow(Date.now())
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Couldn’t make a pairing code.')
+      setError(failure instanceof Error ? failure.message : copy.settings.localAppsSettings.couldntMakeAPairingCode)
     }
   }
 
@@ -196,15 +196,15 @@ export function LocalAppsSettings() {
       <SettingCard>
         {status.apps.map((app) => {
           const seen = app.connected
-            ? 'Connected'
+            ? copy.settings.localAppsSettings.connected
             : app.lastSeenAt
-              ? `Last seen ${formatRelativeMsAgo(Date.parse(app.lastSeenAt), now)}`
-              : 'Not connected yet'
+              ? copy.settings.localAppsSettings.lastSeen(formatRelativeMsAgo(Date.parse(app.lastSeenAt), now))
+              : copy.settings.localAppsSettings.notConnectedYet
           return (
             <SettingsRow
               key={app.id}
               label={app.name}
-              help={`${seen} · chats up to ${PRESET_CHIP_LABEL[app.ceiling]}`}
+              help={copy.settings.localAppsSettings.chatsUpTo(seen, PRESET_CHIP_LABEL[app.ceiling])}
               stacked
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -220,7 +220,9 @@ export function LocalAppsSettings() {
               {app.scopes.includes('tools:offer') ? (
                 <div className="mt-2 space-y-2">
                   <p className="whitespace-pre-line text-meta text-[color:var(--text-muted)]">
-                    {app.toolsets.length > 0 ? toolsetsLine(app.toolsets) : 'Has not offered any tools yet.'}
+                    {app.toolsets.length > 0
+                      ? toolsetsLine(app.toolsets)
+                      : copy.settings.localAppsSettings.hasNotOfferedAnyTools}
                   </p>
                   <Field label={copy.settings.localAppsSettings.itsToolsReach}>
                     <Select
@@ -240,7 +242,9 @@ export function LocalAppsSettings() {
           <SettingsRow
             key={offer.id}
             label={offer.name}
-            help={`Waiting to pair · the code expires ${relativeFromNow(Date.parse(offer.expiresAt), now)}`}
+            help={copy.settings.localAppsSettings.waitingToPairTheCode(
+              relativeFromNow(Date.parse(offer.expiresAt), now),
+            )}
           >
             <GhostButton onClick={() => void accessApi.studioLocalAppsCancelOffer(offer.id).then(setStatus)}>
               {copy.settings.localAppsSettings.cancel}
@@ -250,9 +254,11 @@ export function LocalAppsSettings() {
         {empty ? (
           <SettingsRow
             label={copy.settings.localAppsSettings.noAppsArePaired}
-            help="When a script or app built with @builddog/agent-sdk pairs with BuildDog, it will be listed here."
+            help={copy.settings.localAppsSettings.whenAScriptOrApp}
           >
-            <span className="text-body text-[color:var(--text-muted)]">{status.running ? 'Ready' : 'Off'}</span>
+            <span className="text-body text-[color:var(--text-muted)]">
+              {status.running ? copy.settings.localAppsSettings.ready : copy.settings.localAppsSettings.off}
+            </span>
           </SettingsRow>
         ) : null}
       </SettingCard>
@@ -261,7 +267,7 @@ export function LocalAppsSettings() {
         <SettingCard>
           <SettingsRow
             label={copy.settings.localAppsSettings.pairingCodeFor(minted.offer.name)}
-            help="Give it to the app as its pairing code. It works once, for ten minutes, and is not shown again."
+            help={copy.settings.localAppsSettings.giveItToTheApp}
             stacked
           >
             <div className="flex items-center gap-2">
@@ -279,7 +285,7 @@ export function LocalAppsSettings() {
               <Field label={copy.settings.localAppsSettings.name} htmlFor={nameId}>
                 <Input
                   value={draft.name}
-                  placeholder="release-bot"
+                  placeholder={copy.settings.localAppsSettings.releaseBot}
                   onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                 />
               </Field>
@@ -338,9 +344,7 @@ export function LocalAppsSettings() {
       {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
       {status.lastError ? (
         <InlineNotice tone="error">
-          {elsewhere
-            ? `${status.lastError} Pair and revoke apps from the copy of BuildDog that is serving it.`
-            : status.lastError}
+          {elsewhere ? copy.settings.localAppsSettings.pairAndRevokeAppsFrom(status.lastError) : status.lastError}
         </InlineNotice>
       ) : null}
     </section>

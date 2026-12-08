@@ -99,7 +99,9 @@ export function ConversationResultRow({
               <HighlightedText text={line.text} query={query} />
             </span>
             {line.more ? (
-              <span className="ml-1 shrink-0 text-micro text-[color:var(--text-disabled)]">+{line.more} more</span>
+              <span className="ml-1 shrink-0 text-micro text-[color:var(--text-disabled)]">
+                {copy.palette.conversationResultRow.more(line.more)}
+              </span>
             ) : null}
           </div>
         ) : null}

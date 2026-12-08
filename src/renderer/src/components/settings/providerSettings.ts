@@ -23,6 +23,7 @@ export type { ConversationProviderListEntry }
 // Stable fragment of the main-process message returned when a provider declares
 // no `auth` block (see `secret-store.ts` `resolveDescriptor`). Matching it lets
 // us distinguish "this provider needs no key" from a genuine status failure.
+// not-copy: a fragment of the main process's message, which code looks for and no person reads here.
 const NO_SECRET_DECLARED_FRAGMENT = 'does not declare a secret'
 
 /** Top-level state of the Providers tab, derived from the list IPC result. */

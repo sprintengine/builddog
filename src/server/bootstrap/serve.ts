@@ -11,6 +11,7 @@ import {
   type ServerToSupervisor,
   type SupervisorToServer,
 } from './envelope'
+import { copy } from '../../shared/copy'
 
 // A server's life on a control channel, whichever carrier it is: read the
 // envelope, start, say `ready`, answer pings, and stop when told to or when the
@@ -107,12 +108,14 @@ export async function serveOnChannel(channel: ServerControlChannel, options: Ser
   options.onEnvelope?.(envelope)
 
   const start = options.starters[envelope.role]
-  if (!start) return fatal(SERVER_EXIT.usage, `This server cannot run as ${envelope.role}.`)
+  if (!start) return fatal(SERVER_EXIT.usage, copy.server.bootstrap.serve.thisServerCannotRunAs(envelope.role))
   if (options.buildStamp && envelope.app.buildStamp && options.buildStamp !== envelope.app.buildStamp) {
     return fatal(
       SERVER_EXIT.mismatch,
-      `[build-skew] The shell was built from ${envelope.app.buildStamp.slice(0, 7)} and this server from ` +
-        `${options.buildStamp.slice(0, 7)}. Rebuild so both come from one commit.`,
+      copy.server.bootstrap.serve.theShellWasBuiltFrom(
+        envelope.app.buildStamp.slice(0, 7),
+        options.buildStamp.slice(0, 7),
+      ),
     )
   }
 
@@ -163,7 +166,7 @@ export async function serveOnChannel(channel: ServerControlChannel, options: Ser
     if (state === 'exited') return
     state = 'exited'
     loopDelay.disable()
-    rpc.close('The BuildDog server has stopped.')
+    rpc.close(copy.server.bootstrap.serve.theBuildDogServerHasStopped)
     settle(exitCode ?? code)
   }
   const requestExit = (code: ServerExitCode, reason: string): void => {
@@ -232,7 +235,7 @@ export async function serveOnChannel(channel: ServerControlChannel, options: Ser
     running = await start({ envelope, rpc, channel, log: options.log, requestExit })
   } catch (error) {
     loopDelay.disable()
-    rpc.close('The BuildDog server did not start.')
+    rpc.close(copy.server.bootstrap.serve.theBuildDogServerDidNot)
     const code = isExitCoded(error) ? error.exitCode : SERVER_EXIT.failed
     return fatal(code, error instanceof Error ? error.message : String(error))
   }

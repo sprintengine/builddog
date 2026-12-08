@@ -46,6 +46,7 @@ export const SEALED_VISUAL_POLICY = [
 // Elements that load, frame, refresh or re-base a document. Forms, buttons
 // and inputs stay: a toggle is what a script is for, and the sandbox refuses
 // to submit a form anywhere.
+// not-copy: this is a CSS selector list of element names
 const REMOVED_ELEMENTS = 'meta, base, link, iframe, frame, frameset, object, embed, portal'
 
 // Runs before anything the visual brings. Takes away peer connections, the
@@ -122,6 +123,7 @@ export function readVisualParts(source: string, removed: string): VisualParts {
     .join('')
   const body = parsed.body
   const empty = !textOf(body) && !body.querySelector('svg, img, canvas, script, input, button') && !head
+  // not-copy: readVisualParts is serialised with toString and run in another window, so it cannot import the catalogue
   const title =
     textOf(parsed.head.querySelector('title')) ||
     textOf(body.querySelector('h1, h2, h3, h4, h5, h6, figcaption, caption, svg > title')) ||

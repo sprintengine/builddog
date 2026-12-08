@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
+import { cliForConversationProvider } from '../../shared/conversation-harness'
 import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -173,6 +174,7 @@ import {
   type StudioAgentTerminals,
   type StudioTerminalHost,
 } from './studio-agent-terminals'
+import { copy } from '../../shared/copy'
 
 // The Studio core: the services the server owns (studio-server design, section
 // 4.1), composed once. The desktop builds it inside Electron main, from
@@ -326,7 +328,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Built before the WSL servers (below), so their status is read when listed.
   let wslServersForHosts: WslServers | null = null
   const noWslServers = (distro: string) =>
-    new WslSetupError(`BuildDog cannot start a server in ${distro} on this computer.`, { fatal: true, code: 'start' })
+    new WslSetupError(copy.server.core.studioCore.buildDogCannotStartAServer(distro), { fatal: true, code: 'start' })
   // The launch tokens of this desktop's WSL terminal agents, which the gateway
   // of each distribution's own Studio proves them by (wsl-launch-tokens.ts).
   const wslLaunchTokens = createWslLaunchTokens(
@@ -614,6 +616,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         )
       })
       .then(() => conversationRuntime.recoverInterruptedTurns())
+      // The turns that the last run left open stopped without anyone asking:
+      // the app crashed or was killed. They are sent on (usage-limits/resume.ts).
+      .then((chats) => usageLimitResumes.noteInterruptedTurns(chats))
       .catch((error: unknown) => {
         console.warn('[studio-core] open turns could not be closed:', error instanceof Error ? error.message : error)
       })
@@ -1425,14 +1430,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           name: (chat, newAgentId) => {
             const record = workspaceRegistry.getRecord(chat.workspaceId)
             const parent = record?.agents[chat.agentId]
-            if (!record || !parent?.conversation) return { ok: false, message: 'This chat cannot be forked here.' }
-            if (record.agents[newAgentId]) return { ok: false, message: 'That chat id is taken in this workspace.' }
+            if (!record || !parent?.conversation)
+              return { ok: false, message: copy.server.core.studioCore.thisChatCannotBeForked }
+            if (record.agents[newAgentId]) return { ok: false, message: copy.server.core.studioCore.thatChatIdIsTaken }
             const taken = Object.values(record.agents).map((agent) => agent.name)
-            return { ok: true, name: forkName(parent.name || 'Chat', taken) }
+            return { ok: true, name: forkName(parent.name || copy.server.core.studioCore.chat, taken) }
           },
           add: (chat, newAgentId, name) => {
             const parent = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]
-            if (!parent?.conversation) return { ok: false, message: 'The chat it was forked from is gone.' }
+            if (!parent?.conversation) return { ok: false, message: copy.server.core.studioCore.theChatItWasForked }
             const written = workspaceSyncService.updateWorkspaceAgent(
               chat.workspaceId,
               newAgentId,
@@ -1497,11 +1503,111 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: (hostOptions) => createConversationHost(hostOptions),
+    beforeSubagentResume: (chat, task) => resumeSubagentRound(chat, task),
+    afterSubagentResume: (chat, result) => {
+      // Sent: the parent hears from the round itself, so the notice that it
+      // was still owed about the stop goes. Refused: the round fails, as a
+      // refused `subagent.resume` does, and the parent's notice stands.
+      if (result.ok) agentTerminals?.launchNotices.withdraw(chat)
+      else subagents.fail(chat, result.message ?? copy.server.core.studioCore.theResumeDidNotReach)
+    },
+    stopAskedAt: (sessionId) => conversationRuntime.stopAskedAt(sessionId),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Usage limits', message })
     },
   })
   void usageLimitResumes.start()
+
+  // A sub-agent that the app runs and that Studio resumes goes on as a new
+  // round of its task, as `subagent.resume` sends one: its end is cleared, and
+  // its parent hears this round's end. The notice that its parent was owed
+  // about the stop goes only once the resume is sent (`afterSubagentResume`
+  // above), so that a resume that never goes out leaves the parent told.
+  function resumeSubagentRound(chat: { workspaceId: string; agentId: string }, task: string): number | null {
+    const agent = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]
+    const parentId = agent?.subagentOf?.agentId
+    if (!agent || !parentId) return null
+    const firstLine = task.split('\n', 1)[0]!.trim()
+    const round = subagents.beginRound(
+      chat,
+      firstLine.length > 200 ? `${firstLine.slice(0, 199).trimEnd()}…` : firstLine,
+    )
+    if (!round) return null
+    const notices = agentTerminals?.launchNotices
+    if (!notices) return round.startedAt
+    const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
+    const session = listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
+    const providerId = agent.conversation?.providerId ?? session?.providerId
+    const cli = cliForConversationProvider(providerId)
+    // Linked again under the session it has now. A parent whose session is
+    // not open yet (after a restart) keeps the link that the notices brought
+    // back, which finds the sub-agent by its chat.
+    notices.link({
+      parent: { workspaceId: chat.workspaceId, agentId: parentId },
+      child: {
+        ...chat,
+        sessionId: session?.sessionId ?? chat.agentId,
+        transport: 'conversation',
+        name: agent.name,
+        subagent: true,
+        ...(cli ? { cli } : {}),
+      },
+    })
+    return round.startedAt
+  }
+
+  // A sub-agent's record says when Studio resumes it, so that its row says so
+  // wherever it is drawn: this window's panel reads the record, and a paired
+  // machine reads the row that the conversation host builds from it.
+  const subagentsWithResume = new Set<string>()
+  for (const record of workspaceRegistry.getRecords())
+    for (const [agentId, agent] of Object.entries(record.agents))
+      if (agent?.subagentEnd?.resumeAt !== undefined) subagentsWithResume.add(`${record.id}\0${agentId}`)
+  // Its own writes announce a change of the records, which calls it again:
+  // that call waits for this one to finish, and then runs once.
+  let syncingSubagentResumes: 'idle' | 'busy' | 'again' = 'idle'
+  function syncSubagentResumes(): void {
+    if (syncingSubagentResumes !== 'idle') {
+      syncingSubagentResumes = 'again'
+      return
+    }
+    do {
+      syncingSubagentResumes = 'busy'
+      syncSubagentResumesOnce()
+    } while ((syncingSubagentResumes as string) === 'again')
+    syncingSubagentResumes = 'idle'
+  }
+  function syncSubagentResumesOnce(): void {
+    const scheduled = new Map<string, number>()
+    for (const notice of usageLimitResumes.state().notices)
+      // Only a limit's: the row says that it waits for the limit.
+      if (notice.resumeAt !== null && notice.reason !== 'restart')
+        scheduled.set(`${notice.workspaceId}\0${notice.agentId}`, notice.resumeAt)
+    for (const key of new Set([...scheduled.keys(), ...subagentsWithResume])) {
+      const [workspaceId, agentId] = key.split('\0') as [string, string]
+      const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
+      const end = agent?.subagentOf ? agent.subagentEnd : undefined
+      if (!end) {
+        subagentsWithResume.delete(key)
+        continue
+      }
+      const resumeAt = scheduled.get(key)
+      if (end.resumeAt === resumeAt) continue
+      const { resumeAt: _was, ...rest } = end
+      workspaceSyncService.updateWorkspaceAgent(
+        workspaceId,
+        agentId,
+        { subagentEnd: resumeAt !== undefined ? { ...rest, resumeAt } : rest },
+        'system',
+      )
+      if (resumeAt === undefined) subagentsWithResume.delete(key)
+      else subagentsWithResume.add(key)
+    }
+  }
+  usageLimitResumes.onChanged(() => syncSubagentResumes())
+  workspaceSyncService.subscribeEvents((event) => {
+    if (event.type === 'workspace.agents_updated') syncSubagentResumes()
+  })
   const stopFollowingResumes = [
     // A timer stands still while the computer sleeps; waking reads the clock again.
     powerActivity.onResume(() => usageLimitResumes.wake()),
@@ -1600,7 +1706,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         ...(hookAs ? { hookAs } : {}),
       })
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
-      if (!key) return { ok: false, message: 'The chat is no longer there.' }
+      if (!key) return { ok: false, message: copy.server.core.studioCore.theChatIsNoLonger }
       // Its pictures go from where they were kept, as a held message's do.
       const images = (message.images ?? []).map((image) => ({
         path: firstMessages.imagePath(commandId, image),
@@ -1623,7 +1729,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       )
       return sent.ok
         ? { ok: true }
-        : { ok: false, message: sent.message ?? 'The chat did not take it.', ...(sent.code ? { code: sent.code } : {}) }
+        : {
+            ok: false,
+            message: sent.message ?? copy.server.core.studioCore.theChatDidNotTake,
+            ...(sent.code ? { code: sent.code } : {}),
+          }
     },
     answered: async (chat, commandId) => {
       const host = createConversationHost()
@@ -1771,6 +1881,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
    */
   async function shutdown(): Promise<void> {
     const legs: Array<() => unknown> = [
+      // First, while every chat still works: what the stop cuts short is
+      // written down, to be sent on once the server is back.
+      () => usageLimitResumes.recordRestart(),
       () => stopStudioEvents(),
       () => workspaceSyncService.flush(),
       () => pullRequests.flush(),

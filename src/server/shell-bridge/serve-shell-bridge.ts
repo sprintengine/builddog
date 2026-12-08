@@ -3,7 +3,6 @@ import type { ControlRpc } from '../bootstrap/control-rpc'
 import {
   SHELL_BRIDGE_EVENTS,
   SHELL_BRIDGE_METHODS,
-  type ShellAnalyticsEvent,
   type ShellBridge,
   type ShellNotice,
   type ShellRevealTarget,
@@ -36,6 +35,7 @@ export function serveShellBridge(rpc: ControlRpc, bridge: ShellBridge): () => vo
     ),
     rpc.handle(SHELL_BRIDGE_METHODS.launchSkill, async (params) => {
       const input = record(params, 'workspaceRoot')
+      // not-copy: Only a desktop that breaks the shell bridge's own protocol sends a launch without this.
       if (typeof input.skillId !== 'string') throw new Error('A skill to install names its id.')
       const launch = isRecord(input.launch) ? (input.launch as { hostId: string; integration: null }) : undefined
       await bridge.launches.ensureBuiltinSkillInstalled(
@@ -52,6 +52,7 @@ export function serveShellBridge(rpc: ControlRpc, bridge: ShellBridge): () => vo
     }),
     rpc.handle(SHELL_BRIDGE_METHODS.launchAgentStateHook, async (params) => {
       const input = record(params, 'workspaceRoot')
+      // not-copy: Only a desktop that breaks the shell bridge's own protocol sends a launch without this.
       if (typeof input.cli !== 'string') throw new Error('A hook to install names its CLI.')
       await bridge.launches.prepareAgentStateHook(
         input.workspaceRoot as string,
@@ -74,11 +75,6 @@ export function serveShellBridge(rpc: ControlRpc, bridge: ShellBridge): () => vo
       const notice = shellNotice(payload)
       if (notice) bridge.notify(notice)
     }),
-    rpc.on(SHELL_BRIDGE_EVENTS.analytics, (payload) => {
-      if (isRecord(payload) && typeof payload.name === 'string' && isRecord(payload.properties)) {
-        bridge.analytics(payload as ShellAnalyticsEvent)
-      }
-    }),
   ]
   return () => {
     for (const stop of stops) stop()
@@ -88,6 +84,7 @@ export function serveShellBridge(rpc: ControlRpc, bridge: ShellBridge): () => vo
 /** A request whose `field` is a folder path: the one thing every launch step is about. */
 function record(params: unknown, field: string): Record<string, unknown> {
   if (!isRecord(params) || typeof params[field] !== 'string' || !params[field]) {
+    // not-copy: Only a desktop that breaks the shell bridge's own protocol sends a launch without this.
     throw new Error(`A launch step names its ${field}.`)
   }
   return params
@@ -102,6 +99,7 @@ function launchInput<K extends 'prepareLaunchIntegration' | 'syncMcpConfig'>(
 
 function bytesParam(params: unknown): Uint8Array {
   if (params instanceof Uint8Array) return params
+  // not-copy: Only a desktop that breaks the shell bridge's own protocol sends the cipher anything but bytes.
   throw new Error('The cipher takes bytes.')
 }
 

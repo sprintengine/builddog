@@ -1,6 +1,7 @@
 import type { DesignSystemProvenance } from '../../../../shared/design-system/manifest'
 import { DESIGN_SYSTEM_VERSION_PATTERN } from '../../../../shared/design-system/manifest'
 import type { DesignSystemLibraryEntry } from '../../../../shared/design-system/library'
+import { copy } from '../../../../shared/copy'
 
 // DOM-free view-model for the Settings design-system section: where the
 // attached copy came from, and whether the library holds a newer release of
@@ -22,9 +23,9 @@ export function resolveBundleOrigin(provenance: DesignSystemProvenance | undefin
 }
 
 export const BUNDLE_ORIGIN_LABEL: Record<DesignSystemBundleOrigin, string> = {
-  library: 'from your library',
-  folder: 'from an imported folder',
-  authored: 'created in this project',
+  library: copy.settings.designSystemSettingsModel.fromYourLibrary,
+  folder: copy.settings.designSystemSettingsModel.fromAnImportedFolder,
+  authored: copy.settings.designSystemSettingsModel.createdInThisProject,
 }
 
 /**

@@ -40,7 +40,7 @@ export function createBacklogReader(deps: BacklogReaderDeps): BacklogReader {
     async list(workspaceId) {
       const folderPath = await deps.resolveFolderPath(workspaceId)
       if (!folderPath) {
-        throw new Error(`Workspace "${workspaceId}" has no project folder, so it has no Backlog.`)
+        throw new Error(appCopy.modules.backlogReader.workspaceHasNoProjectFolder(workspaceId))
       }
       // One-shot ride on the shared subscription: the immediate snapshot when a
       // sibling consumer already populated this folder, otherwise the first
@@ -64,11 +64,7 @@ export function createBacklogReader(deps: BacklogReaderDeps): BacklogReader {
               // An unreadable backlog directory must not look like an empty
               // backlog; the first scan error names the cause.
               const cause = snapshot.scan.errors[0]
-              reject(
-                new Error(
-                  `Couldn't read the Backlog for "${workspaceId}"${cause ? `: ${cause.relativePath}: ${cause.message}` : '.'}`,
-                ),
-              )
+              reject(new Error(appCopy.modules.backlogReader.couldnTReadTheBacklog(workspaceId, cause)))
             } else {
               resolve(copyItems(snapshot.scan))
             }
@@ -114,10 +110,7 @@ export function createBacklogReader(deps: BacklogReaderDeps): BacklogReader {
               const cause = snapshot.scan.errors[0]
               fail({
                 code: 'scan_failed',
-                message: appCopy.modules.backlogReader.couldnTReadTheBacklog(
-                  workspaceId,
-                  cause ? `: ${cause.relativePath}: ${cause.message}` : '.',
-                ),
+                message: appCopy.modules.backlogReader.couldnTReadTheBacklog(workspaceId, cause),
               })
               return
             }

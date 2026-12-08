@@ -3,6 +3,7 @@ import { isDraft, original } from 'immer'
 import type { AgentCli, AgentCliAvailabilityMap, CliRuntimeSettings } from '../../../../shared/electron-api'
 import { reuseUnchanged } from '../../utils/reuseUnchanged'
 import { extensionsApi, type ExtensionsApi, windowHasStudio } from '../../studio/extensions'
+import { copy } from '../../../../shared/copy'
 
 // Whether the detected-availability map is trustworthy yet. Pickers only filter
 // out uninstalled CLIs once this is `ready` with at least one installed entry;
@@ -87,7 +88,7 @@ export function createCliAvailabilitySlice(
         set((state) => {
           state.cliAvailability = {}
           state.cliAvailabilityStatus = 'error'
-          state.cliAvailabilityError = 'CLI availability API is unavailable.'
+          state.cliAvailabilityError = copy.store.slices.cliAvailabilitySlice.cLIAvailabilityAPIIsUnavailable
         })
       }
       return

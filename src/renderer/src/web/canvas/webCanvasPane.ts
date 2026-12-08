@@ -2,6 +2,7 @@ import { canvasCommitOf, canvasRefOf } from '../../../../shared/canvas/commit-ch
 import type { CanvasServiceInternal } from '../../../../main/canvas/canvas-service'
 import { canvasFail, type CanvasResult } from '../../../../shared/canvas/types'
 import type { ElectronApi } from '../../../../shared/electron-api'
+import { copy } from '../../../../shared/copy'
 
 // A web tab's Canvas pane (phase 9 spec, 3.8 and 14.16). On the desktop the
 // pane speaks to the canvas service in the shell over `canvas:*` IPC; a tab
@@ -20,7 +21,7 @@ import type { ElectronApi } from '../../../../shared/electron-api'
 
 /** The tab is one window, so it is the service's one subscriber. */
 const TAB_SUBSCRIBER = 1
-const UNAVAILABLE = 'The canvas is not available in this browser tab: BuildDog did not start it for this session.'
+const UNAVAILABLE = copy.web.canvas.webCanvasPane.theCanvasIsNotAvailable
 
 type Listener = (payload: unknown) => void
 const listeners = new Map<string, Set<Listener>>()
@@ -85,15 +86,11 @@ export function webCanvasPaneApi(): CanvasPaneApi {
       withService((service) =>
         typeof workspaceId === 'string' && workspaceId.trim()
           ? service.listBoards(workspaceId.trim())
-          : canvasFail('no_workspace', 'This call named no workspace.'),
+          : canvasFail('no_workspace', copy.web.canvas.webCanvasPane.thisCallNamedNoWorkspace),
       ),
     canvasListAllBoards: (workspaceId) => withService((service) => service.listAllBoards(workspaceId)),
     // A chat is started by the desktop's own launch, which a tab does not run.
-    canvasContinueInNewChat: async () =>
-      canvasFail(
-        'forbidden',
-        'Starting a chat from a board is not available in a browser tab yet. Use the desktop app.',
-      ),
+    canvasContinueInNewChat: async () => canvasFail('forbidden', copy.web.canvas.webCanvasPane.startingAChatFromA),
     canvasOpenBoard: (input) =>
       withService((service) => {
         const ref = canvasRefOf(input)
@@ -113,10 +110,8 @@ export function webCanvasPaneApi(): CanvasPaneApi {
       }),
     // A folder on the server is not the person's to pick from a browser, and
     // the person's own disk is the browser's download; neither is built yet.
-    canvasExportBoard: async () =>
-      canvasFail('forbidden', 'Exporting a board to a folder is not available in a browser tab yet.'),
-    canvasRevealBoard: async () =>
-      canvasFail('forbidden', 'A browser cannot show a file on the server in a file manager.'),
+    canvasExportBoard: async () => canvasFail('forbidden', copy.web.canvas.webCanvasPane.exportingABoardToA),
+    canvasRevealBoard: async () => canvasFail('forbidden', copy.web.canvas.webCanvasPane.aBrowserCannotShowA),
     canvasNoteHumanInput: (input) => {
       void ready.then((service) => {
         const ref = canvasRefOf(input)

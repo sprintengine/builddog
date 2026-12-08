@@ -96,6 +96,7 @@ export function createUpdateChannelStore(deps: UpdateChannelStoreDeps) {
       }
       // The in-memory value still applies for this session; it just will not
       // survive a restart.
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       deps.logDiagnostic?.({
         level: 'warning',
         title: `${what} not persisted`,
@@ -113,9 +114,11 @@ export function createUpdateChannelStore(deps: UpdateChannelStoreDeps) {
 
     /** Save a choice. Idempotent: an unchanged value never rewrites the file. */
     set(channel: AppUpdateTrack): void {
+      // not-copy: The update IPC handler checks the channel before it calls this, so only a broken caller reaches it, and nothing shows the rejection.
       if (!isUpdateTrack(channel)) throw new Error(`Unknown update channel: ${String(channel)}`)
       const current = read()
       if (current.channel === channel) return
+      // not-copy: This label names the setting only in the diagnostics log entry that a failed write leaves, which no window shows.
       write({ ...current, channel }, 'Update channel')
     },
 
@@ -131,6 +134,7 @@ export function createUpdateChannelStore(deps: UpdateChannelStoreDeps) {
     setAutoDownload(enabled: boolean): void {
       const current = read()
       if (current.autoDownload === enabled) return
+      // not-copy: This label names the setting only in the diagnostics log entry that a failed write leaves, which no window shows.
       write({ ...current, autoDownload: enabled }, 'Update download preference')
     },
   }

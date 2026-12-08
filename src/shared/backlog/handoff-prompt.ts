@@ -15,6 +15,7 @@ export const BACKLOG_SKILL_ID = 'backlog'
  * without the skill being resolvable by name.
  */
 export function backlogLifecycleHandoffPrompt(relativePath: string): string {
+  // not-copy: this is the prompt that a freshly launched agent reads as its input.
   return (
     `Work the Backlog item at ${relativePath}. ` +
     'Use the BuildDog MCP backlog.update tool for every lifecycle change: set `in_progress` when ' +

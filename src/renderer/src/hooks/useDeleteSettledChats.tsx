@@ -40,7 +40,7 @@ async function planHere(chats: readonly SettledChatToDelete[]): Promise<Planned[
 const missingPlan = (workspaceId: string): SettledChatDeletionPlan => ({
   workspaceId,
   worktrees: [],
-  refused: 'This chat is not here any more.',
+  refused: appCopy.hooks.useDeleteSettledChats.thisChatIsNotHere,
 })
 
 /** What deleting another environment's chat would do, as that environment plans it; one away refuses in words. */
@@ -104,8 +104,8 @@ async function deleteThere(
 function whereSentence(chats: readonly SettledChatToDelete[]): string[] {
   const machines = [...new Set(chats.flatMap((chat) => (chat.environment ? [chat.environment.machineName] : [])))]
   if (machines.length === 0) return []
-  if (chats.length === 1) return [`It runs on ${machines[0]}, and is deleted there, for every device that follows it.`]
-  return [`Chats on another machine are deleted there, for every device that follows them: ${machines.join(', ')}.`]
+  if (chats.length === 1) return [appCopy.hooks.useDeleteSettledChats.itRunsOnAndIs(machines[0])]
+  return [appCopy.hooks.useDeleteSettledChats.chatsOnAnotherMachineAre(machines.join(', '))]
 }
 
 /**
@@ -145,7 +145,7 @@ export function useDeleteSettledChats(
           description,
         })
       const titles = new Map(chats.map((chat) => [chat.key, chat.title]))
-      const titleOf = (key: string) => titles.get(key) ?? 'this chat'
+      const titleOf = (key: string) => titles.get(key) ?? appCopy.hooks.useDeleteSettledChats.thisChat
       let planned: Planned[]
       try {
         planned = (
@@ -163,7 +163,10 @@ export function useDeleteSettledChats(
       }
       const deletable = planned.filter((each) => !each.plan.refused)
       if (deletable.length === 0) {
-        failed(planned.find((each) => each.plan.refused)?.plan.refused ?? 'Nothing could be deleted.')
+        failed(
+          planned.find((each) => each.plan.refused)?.plan.refused ??
+            appCopy.hooks.useDeleteSettledChats.nothingCouldBeDeleted,
+        )
         return []
       }
       const confirmation = deletionConfirmation(

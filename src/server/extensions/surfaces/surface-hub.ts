@@ -298,17 +298,21 @@ export function createSurfacePanelHub(options: {
       if (!sub || sub.closed || sub.extensionId !== extensionId || sub.viewer !== viewerId) return
       // Measured before it is read: a character is at least one byte.
       if (json.length > STUDIO_SURFACE_LIMITS.downBytes)
+        // not-copy: The reason goes only to the server's log.
         return refuseViewer(sub, surfaces.tooLarge, 'an envelope was too large')
       const bytes = Buffer.byteLength(json)
       if (bytes > STUDIO_SURFACE_LIMITS.downBytes)
+        // not-copy: The reason goes only to the server's log.
         return refuseViewer(sub, surfaces.tooLarge, 'an envelope was too large')
       let value: unknown
       try {
         value = JSON.parse(json)
       } catch {
+        // not-copy: The reason goes only to the server's log.
         return refuseViewer(sub, surfaces.unreadable, 'an envelope was not JSON')
       }
       const down = parseStudioSurfaceDown(value)
+      // not-copy: The reason goes only to the server's log.
       if (!down) return refuseViewer(sub, surfaces.unreadable, 'an envelope was not one')
       // A client that cannot keep up starts again from a fresh snapshot rather than fall further behind: past
       // this subscription's own bound, or past half of what its connection holds for every topic together.

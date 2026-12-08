@@ -4,6 +4,7 @@
 // read as a crash in every diagnostics report, so it is the one message the
 // global handler lets pass. Exact match only — any other ResizeObserver
 // complaint is still worth seeing.
+// not-copy: this is the browser's own error message, which code matches exactly to let it pass.
 const BENIGN_MESSAGES = new Set(['ResizeObserver loop completed with undelivered notifications.'])
 
 /** True for a window error that is the browser talking, not the app failing. */

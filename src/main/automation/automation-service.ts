@@ -26,6 +26,7 @@ import { isStudioGatewayMutation } from './studio-gateway-tools'
 import { createTailnetMeshService, type TailnetMeshService } from './tailnet/tailnet-mesh-service'
 import { createTailnetRemoteService, type TailnetRemoteService } from './tailnet/tailnet-service'
 import type { TailnetStudioHost } from './tailnet/tailnet-studio-endpoint'
+import { copy } from '../../shared/copy'
 
 // Owns the always-on Studio MCP gateway lifecycle, local socket endpoint, and
 // discovery files external clients read to find it. The old enabled setting is
@@ -112,6 +113,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       try {
         listener(value)
       } catch (error) {
+        // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn(
           'Tailnet remote control',
           `A change could not be delivered: ${error instanceof Error ? error.message : String(error)}`,
@@ -156,6 +158,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
     enabled = true
     if (read.error) {
       lastError = read.error
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Automation settings unreadable', read.error)
     }
   }
@@ -202,7 +205,8 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // stale UI to disable every Studio agent's MCP contract.
       writeAutomationSettings(options.resolveUserDataDir(), { enabled: true })
     } catch (error) {
-      lastError = `Could not persist the automation setting: ${message(error)}`
+      lastError = copy.main.automation.automationService.couldNotPersistTheAutomation(message(error))
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Automation setting write failed', lastError)
     }
     await startServer()
@@ -212,6 +216,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
   function auditStore(): GatewayAuditStore {
     audit ??= createGatewayAuditStore({
       resolveUserDataDir: options.resolveUserDataDir,
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('BuildDog MCP audit', text),
     })
     return audit
@@ -252,6 +257,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       onReverseGrant: (input) => {
         meshService().adoptReverseGrant(input)
       },
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('Tailnet remote control', text),
     })
     return tailnet
@@ -278,6 +284,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       },
       hasWindow: options.hasWindow,
       onEvent: (event) => announce(meshListeners, event, options.onMeshEvent),
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('Tailnet mesh', text),
     })
     return mesh
@@ -305,6 +312,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
           return
         audit.record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
       },
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('Automation server', text),
       ...(options.holdsDataDir ? { mayRemoveStaleSocket: options.holdsDataDir } : {}),
     })
@@ -319,7 +327,8 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // socket while status incorrectly reports stopped.
       await next.stop().catch(() => {})
       removeServerInfo(userDataDir)
-      lastError = `Automation server failed to start: ${message(error)}`
+      lastError = copy.main.automation.automationService.automationServerFailedToStart(message(error))
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Automation server start failed', lastError)
     }
   }
@@ -327,6 +336,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
   function httpTokenStore(): McpHttpTokenStore {
     httpTokens ??= createMcpHttpTokenStore({
       file: join(options.resolveUserDataDir(), MCP_HTTP_FILE),
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('BuildDog MCP over HTTP', text),
     })
     return httpTokens
@@ -349,6 +359,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
           return
         auditStore().record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
       },
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       log: (text) => warn('BuildDog MCP over HTTP', text),
     })
     return httpServer
@@ -366,7 +377,8 @@ export function createAutomationService(options: AutomationServiceOptions) {
       }
       httpError = null
     } catch (error) {
-      httpError = `The HTTP endpoint did not start: ${message(error)}`
+      httpError = copy.main.automation.automationService.theHTTPEndpointDidNot2(message(error))
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('BuildDog MCP over HTTP', httpError)
     }
   }
@@ -388,7 +400,11 @@ export function createAutomationService(options: AutomationServiceOptions) {
     const status = getMcpHttpStatus()
     if (!status.url) {
       httpTokenStore().revoke(created.client.id)
-      return { ok: false, message: httpError ?? 'The HTTP endpoint did not start.', status: getMcpHttpStatus() }
+      return {
+        ok: false,
+        message: httpError ?? copy.main.automation.automationService.theHTTPEndpointDidNot,
+        status: getMcpHttpStatus(),
+      }
     }
     return { ok: true, status, client: created.client, token: created.token, url: status.url }
   }
@@ -406,7 +422,8 @@ export function createAutomationService(options: AutomationServiceOptions) {
       try {
         await current.stop()
       } catch (error) {
-        lastError = `Automation server failed to stop cleanly: ${message(error)}`
+        lastError = copy.main.automation.automationService.automationServerFailedToStop(message(error))
+        // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn('Automation server stop failed', lastError)
       }
     }

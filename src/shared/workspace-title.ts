@@ -24,6 +24,7 @@ import { sliceWhole } from './slice-whole'
  * chat button names a workspace "Chat" / "Chat 63" (a per-folder ordinal); a
  * headless create names it after its layout template ("Solo 12", "New chat 3").
  */
+// not-copy: these stems are compared with a workspace's name to tell an app-minted name from a person's
 const DEFAULT_WORKSPACE_NAME_STEMS = ['chat', 'new chat']
 
 /**
@@ -54,11 +55,14 @@ export function isDefaultWorkspaceName(name: string, templateName?: string | nul
  */
 export function nextNewChatName(namesInFolder: Iterable<string>): string {
   const taken = new Set(Array.from(namesInFolder, (name) => name.trim().toLowerCase()))
+  // not-copy: the minted name must keep the stem that isDefaultWorkspaceName compares, or the first prompt would never rename the chat
   if (!taken.has('chat')) return 'Chat'
   for (let index = 2; index < 1000; index += 1) {
+    // not-copy: the minted name must keep the stem that isDefaultWorkspaceName compares, or the first prompt would never rename the chat
     const name = `Chat ${index}`
     if (!taken.has(name.toLowerCase())) return name
   }
+  // not-copy: the minted name must keep the stem that isDefaultWorkspaceName compares, or the first prompt would never rename the chat
   return `Chat ${Date.now()}`
 }
 
@@ -86,6 +90,7 @@ const MIN_TITLE_LENGTH = 3
  * "i" — a shorter alternative matching first would strip one word and strand the
  * rest of the filler in the title.
  */
+// not-copy-block: these openers are matched against what a person types, and are never shown
 const LEADING_FILLER = [
   'i was wondering if you could',
   'i was wondering whether you could',

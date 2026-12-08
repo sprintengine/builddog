@@ -4,6 +4,7 @@ import { GhostButton } from '../../ui'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE } from './chatFindSegment'
 import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 import { useConversationDisclosure } from './conversationViewState'
+import { copy } from '../../../../../shared/copy'
 
 // A pasted log or file reads as a wall in the transcript, so a message taller
 // than a screenful's worth of lines folds to its first lines under a fade until
@@ -129,7 +130,9 @@ export function UserMessageFold({
           onClick={() => setExpanded(!expanded)}
           className="group/fold mt-1"
         >
-          {expanded ? 'Show less' : 'Show full message'}
+          {expanded
+            ? copy.panels.agentChat.userMessageFold.showLess
+            : copy.panels.agentChat.userMessageFold.showFullMessage}
           {/* The transcript's one disclosure chevron: right while shut, down
               once open. */}
           <ChevronRightGlyph

@@ -16,10 +16,10 @@ import { STUDIO_WEB_TAB_CAPABILITY } from './handshake.js'
 // server started with it); a desktop's runs none.
 //
 // Grants. Every one is an owner's (`STUDIO_WEB_TAB_OWNER`), an owner's web tab
-// included; no paired device, app or embed reaches any of it. Both expose this
-// machine (its folders, its loopback ports) to the browser, so each is
-// answered only to a browser paired on this machine's loopback: one paired
-// over the tailnet is told so in words and shown no folder and no port.
+// included; no paired device, app or embed reaches any of it. The folder
+// browser answers an owner's tab wherever it paired. A preview opens on this
+// machine's loopback, so previews are answered only to a browser paired on
+// it: one paired over the tailnet is told so in words and shown no port.
 
 /** A port an agent of the server listens on, offered for a preview. */
 export type PreviewPort = { port: number; pid: number; command: string }

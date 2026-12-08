@@ -17,6 +17,7 @@
  * echo to order. The renderer is the only writer.
  */
 import { createBooleanFileSetting, type BooleanFileSetting, type BooleanFileSettingDeps } from './boolean-file-setting'
+import { copy } from '../shared/copy'
 
 export type BackgroundModeStore = BooleanFileSetting
 
@@ -28,9 +29,8 @@ export function createBackgroundModeStore(deps: BooleanFileSettingDeps): Backgro
       key: 'keepRunningInBackground',
       fallback: false,
       notPersisted: {
-        title: 'Background mode setting not persisted',
-        message:
-          'The background-mode setting could not be written to disk; it applies for this session but will not survive a restart.',
+        title: copy.main.backgroundModeStore.backgroundModeSettingNotPersisted,
+        message: copy.main.backgroundModeStore.theBackgroundModeSettingCould,
       },
     },
     deps,

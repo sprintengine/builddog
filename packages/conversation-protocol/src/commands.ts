@@ -481,8 +481,14 @@ export const CONVERSATION_USAGE_LIMIT_RESUME_ACTIONS: readonly ConversationUsage
 
 /** A chat's turn a usage limit stopped, and the resume the desktop can send it. */
 export type ConversationUsageLimitNotice = {
-  /** The plan's owner: `claude` or `codex` today; a newer desktop may name another. */
-  provider: string
+  /**
+   * Why the chat stopped: its usage limit when absent. `restart`: the chat
+   * was working when its desktop last stopped or crashed, and the desktop
+   * sends it on at `resumeAt`. Such a notice names no provider or limit.
+   */
+  reason?: 'restart'
+  /** The plan's owner: `claude` or `codex` today; a newer desktop may name another. Null on a restart's. */
+  provider: string | null
   /** Which of the plan's limits ran out; null when the agent did not say. */
   limit: 'session' | 'weekly' | null
   /** When the limit lifts (epoch ms), or null when nothing said. */

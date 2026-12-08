@@ -11,6 +11,7 @@ import { watch } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
 import type { CanvasDirectoryWatcher, CanvasFs } from './canvas-service'
+import { copy } from '../../shared/copy'
 
 export function createNodeCanvasFs(): CanvasFs {
   return {
@@ -66,7 +67,7 @@ async function realPathOrWouldBe(requested: string): Promise<string> {
         (stats) => stats.isSymbolicLink(),
         () => false,
       )
-      if (link) throw Object.assign(new Error(`${at} is a link that leads nowhere.`), { code: 'ENOENT' })
+      if (link) throw Object.assign(new Error(copy.main.canvas.canvasNodeFs.isALinkThatLeads(at)), { code: 'ENOENT' })
       rest.push(basename(at))
       at = parent
     }

@@ -18,6 +18,7 @@ import type {
   ConversationEventReadInput,
 } from '../shared/conversation-runtime'
 import type { ConversationBackend } from '../server/core/conversation-backend'
+import { copy } from '../shared/copy'
 
 /** Transport-independent replay, subscription and command boundary. */
 export class ConversationSessionApi {
@@ -115,7 +116,8 @@ export class ConversationSessionApi {
     const fail = (error: unknown) => {
       deliver({
         type: 'error',
-        message: error instanceof Error ? error.message : 'Conversation could not synchronize.',
+        message:
+          error instanceof Error ? error.message : copy.main.conversationSessionApi.conversationCouldNotSynchronize,
       })
       dispose()
     }

@@ -7,6 +7,7 @@
 export class NotJsonSafe extends Error {
   readonly path: string
   constructor(path: string, what: string) {
+    // not-copy: only a sender that breaks the JSON contract can raise this, and only its developer reads it
     super(`${path} is ${what}, which does not cross a web tab's connection unchanged.`)
     this.name = 'NotJsonSafe'
     this.path = path
@@ -37,9 +38,11 @@ export function assertJsonSafe(value: unknown, path = 'value', depth = 0): void 
   const scalar = describe(value)
   if (scalar) throw new NotJsonSafe(path, scalar)
   if (typeof value !== 'object') return
+  // not-copy: only a sender that breaks the JSON contract can raise this, and only its developer reads it
   if (depth > 128) throw new NotJsonSafe(path, 'nested too deep')
   if (Array.isArray(value)) {
     value.forEach((entry, index) => {
+      // not-copy: only a sender that breaks the JSON contract can raise this, and only its developer reads it
       if (entry === undefined) throw new NotJsonSafe(`${path}[${index}]`, 'undefined in a list')
       assertJsonSafe(entry, `${path}[${index}]`, depth + 1)
     })
@@ -47,6 +50,7 @@ export function assertJsonSafe(value: unknown, path = 'value', depth = 0): void 
   }
   const prototype = Object.getPrototypeOf(value)
   if (prototype !== Object.prototype && prototype !== null) {
+    // not-copy: only a sender that breaks the JSON contract can raise this, and only its developer reads it
     const name = (value as { constructor?: { name?: string } }).constructor?.name ?? 'an object'
     throw new NotJsonSafe(path, `a ${name}`)
   }

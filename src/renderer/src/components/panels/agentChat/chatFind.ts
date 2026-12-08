@@ -23,6 +23,7 @@ import { chatFindSegmentKey } from './chatFindSegment'
 import type { ConversationTimelineRow } from './conversationTimeline'
 import { planBody, planTitle } from './planCard'
 import { quotesToLabels } from '../../../../../shared/chat-quotes'
+import { copy } from '../../../../../shared/copy'
 
 /** Past this the count stops and reads "1000+": a find is for locating, not for census. */
 export const CHAT_FIND_MATCH_CAP = 1000
@@ -332,7 +333,7 @@ export function reconcileMatch(
 export function chatFindStatus(query: string, index: number, results: Pick<ChatFindResults, 'matches' | 'capped'>) {
   if (!query) return ''
   const count = results.matches.length
-  if (count === 0) return 'No results'
+  if (count === 0) return copy.panels.agentChat.chatFind.noResults
   const total = results.capped ? `${count}+` : `${count}`
   return index < 0 ? total : `${index + 1} of ${total}`
 }

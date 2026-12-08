@@ -21,6 +21,7 @@ import {
   type StudioPullRequestDiffPage,
   type StudioPullRequestRemark,
 } from '../../../../packages/studio-protocol/src/public'
+import { copy } from '../../../shared/copy'
 
 /** Where the reads come from: `gh`, in the app; a fake in the tests. */
 export type MobileControlPullRequestReader = {
@@ -39,23 +40,23 @@ export const ghPullRequestReader: MobileControlPullRequestReader = {
 function readFailed(reason: PullRequestReadFailure): MobileControlCommandError {
   switch (reason) {
     case 'bad-request':
-      return new MobileControlCommandError('invalid_payload', 'That is not a GitHub pull request address.', false)
+      return new MobileControlCommandError('invalid_payload', copy.main.mobile.control.pullRequest.thatIsNotAGitHub, false)
     case 'gh-missing':
       return new MobileControlCommandError(
         'internal_error',
-        "GitHub's command line tool (gh) is not installed on this desktop.",
+        copy.main.mobile.control.pullRequest.gitHubsCommandLineToolGh,
         false,
       )
     case 'rate-limited':
-      return new MobileControlCommandError('internal_error', "GitHub's rate limit is spent for now. Try again later.", true)
+      return new MobileControlCommandError('internal_error', copy.main.mobile.control.pullRequest.gitHubsRateLimitIsSpent, true)
     case 'timeout':
-      return new MobileControlCommandError('internal_error', 'GitHub did not answer in time.', true)
+      return new MobileControlCommandError('internal_error', copy.main.mobile.control.pullRequest.gitHubDidNotAnswerIn, true)
     case 'bad-output':
-      return new MobileControlCommandError('internal_error', 'GitHub answered with something this desktop could not read.', true)
+      return new MobileControlCommandError('internal_error', copy.main.mobile.control.pullRequest.gitHubAnsweredWithSomethingThis, true)
     case 'gh-failed':
       return new MobileControlCommandError(
         'internal_error',
-        'This desktop could not read the pull request from GitHub. Check that gh is signed in there.',
+        copy.main.mobile.control.pullRequest.thisDesktopCouldNotRead,
         true,
       )
   }
@@ -150,7 +151,7 @@ export async function readMobilePullRequestDiff(
   const read = await reader.diff(url)
   if (!read.settled) throw readFailed(read.reason)
   const section = fileDiffSection(read.diff, path)
-  if (!section) throw new MobileControlCommandError('invalid_payload', `This pull request does not change ${path}.`, false)
+  if (!section) throw new MobileControlCommandError('invalid_payload', copy.main.mobile.control.pullRequest.thisPullRequestDoesNot(path), false)
   return pageFileDiff(url, path, section, offset)
 }
 

@@ -21,17 +21,17 @@ export type ChatReadiness =
   | { kind: 'ready' }
 
 export const READINESS_COPY: Record<Exclude<ChatReadiness['kind'], 'ready' | 'loading' | 'worktree-failed'>, string> = {
-  'no-workspace-folder': 'Open a workspace folder before starting a conversation agent.',
-  'preparing-worktree': 'Preparing worktree…',
-  'provider-unavailable': 'This conversation provider is not installed. Reinstall it to use this agent.',
-  'model-unavailable': 'The selected model is not offered by this provider. Pick another model in settings.',
-  'missing-key': 'Add an API key for this provider in Settings → Providers before starting.',
-  error: 'Conversation providers are unavailable.',
+  'no-workspace-folder': copy.panels.agentChat.chatStates.openAWorkspaceFolder,
+  'preparing-worktree': copy.panels.agentChat.chatStates.preparingWorktree,
+  'provider-unavailable': copy.panels.agentChat.chatStates.providerNotInstalled,
+  'model-unavailable': copy.panels.agentChat.chatStates.modelNotOffered,
+  'missing-key': copy.panels.agentChat.chatStates.addAnApiKey,
+  error: copy.panels.agentChat.chatStates.conversationProvidersAreUnavailable,
 }
 
 export function readinessLabel(readiness: ChatReadiness): string {
-  if (readiness.kind === 'ready') return 'Ready'
-  if (readiness.kind === 'loading') return 'Checking provider…'
+  if (readiness.kind === 'ready') return copy.panels.agentChat.chatStates.ready
+  if (readiness.kind === 'loading') return copy.panels.agentChat.chatStates.checkingProvider
   if (readiness.kind === 'error' || readiness.kind === 'worktree-failed') return readiness.message
   return READINESS_COPY[readiness.kind]
 }
@@ -84,14 +84,14 @@ export function ReadinessState({
   }
   const title =
     readiness.kind === 'provider-unavailable'
-      ? 'This conversation provider isn’t installed'
+      ? copy.panels.agentChat.chatStates.thisConversationProviderIsnt
       : readiness.kind === 'model-unavailable'
-        ? 'This model isn’t available'
+        ? copy.panels.agentChat.chatStates.thisModelIsntAvailable
         : readiness.kind === 'missing-key'
-          ? 'Add an API key to start'
+          ? copy.panels.agentChat.chatStates.addAnAPIKeyTo
           : readiness.kind === 'no-workspace-folder'
-            ? 'Open a workspace folder first'
-            : 'Conversation is unavailable'
+            ? copy.panels.agentChat.chatStates.openAWorkspaceFolderFirst
+            : copy.panels.agentChat.chatStates.conversationIsUnavailable
   const offerSwitch =
     canSwitchModel &&
     (readiness.kind === 'provider-unavailable' ||

@@ -6,6 +6,7 @@
 //   /download                     the visitor's platform, from the latest stable release
 //   /download/<platform>          mac-arm64, mac-x64, windows or linux
 //   /download/nightly[/<platform>]  the same, from the newest nightly
+//   /tour                         redirects to the homepage, which took its place
 //
 // Each one 302s to the installer on GitHub. The repo is public, so the asset's
 // browser_download_url works for everyone and the bytes never pass through here.
@@ -109,6 +110,8 @@ export default {
     }
     const parts = url.pathname.split('/').filter(Boolean)
     if (parts[0] === 'download') return download(parts.slice(1), request, ctx)
+    // The tour page is gone. Everything that it showed is on the homepage now.
+    if (parts[0] === 'tour' || parts[0] === 'tour.html') return Response.redirect(`${url.origin}/`, 301)
     return env.ASSETS.fetch(request)
   },
 }

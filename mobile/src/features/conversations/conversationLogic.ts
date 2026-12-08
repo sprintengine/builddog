@@ -249,22 +249,22 @@ export function retryLabel(retry: Pick<TurnRetry, "attempt" | "maxAttempts" | "e
 function retryReason({ error, status }: Pick<TurnRetry, "error" | "status">): string {
   switch (error) {
     case "authentication_failed":
-      return "Couldn\u2019t authenticate";
+      return copy.phone.conversations.conversationLogic.couldntAuthenticate;
     case "rate_limit":
-      return "Rate limited";
+      return copy.phone.conversations.conversationLogic.rateLimited;
     case "overloaded":
-      return "Service overloaded";
+      return copy.phone.conversations.conversationLogic.serviceOverloaded;
     case "server_error":
-      return "Server error";
+      return copy.phone.conversations.conversationLogic.serverError;
     case "billing_error":
-      return "Billing problem";
+      return copy.phone.conversations.conversationLogic.billingProblem;
   }
-  if (status === 401 || status === 403) return "Couldn\u2019t authenticate";
-  if (status === 429) return "Rate limited";
-  if (status === 529) return "Service overloaded";
+  if (status === 401 || status === 403) return copy.phone.conversations.conversationLogic.couldntAuthenticate;
+  if (status === 429) return copy.phone.conversations.conversationLogic.rateLimited;
+  if (status === 529) return copy.phone.conversations.conversationLogic.serviceOverloaded;
   // No response at all: the request never reached the service.
-  if (status === undefined) return "Couldn\u2019t connect";
-  return `Request failed (${status})`;
+  if (status === undefined) return copy.phone.conversations.conversationLogic.couldntConnect;
+  return copy.phone.conversations.conversationLogic.requestFailed(status);
 }
 
 // ── Turn folds ─────────────────────────────────────────────────────────────
@@ -356,30 +356,29 @@ export function toolStep(tool: RowTool): {
     : live
       ? ""
       : tool.status === "error"
-        ? "Failed"
+        ? copy.phone.conversations.conversationLogic.failed
         : tool.status === "declined"
-          ? "Declined"
+          ? copy.phone.conversations.conversationLogic.declined
           : tool.status === "stopped"
-            ? "Stopped"
+            ? copy.phone.conversations.conversationLogic.stopped
             : "";
   return { kind: presented.icon, label, detail, end, failed, live };
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 // Each kind as one clause of a group's summary. The first clause leads with
 // its verb ("Read 4 files"); the rest follow quietly ("· 1 search").
 const CLAUSES: Record<ConversationToolKind, (count: number) => string> = {
-  file_read: (count) => `read ${plural(count, "file", "files")}`,
-  file_edit: (count) => `edited ${plural(count, "file", "files")}`,
-  file_write: (count) => `wrote ${plural(count, "file", "files")}`,
-  search: (count) => plural(count, "search", "searches"),
-  list: (count) => `listed ${plural(count, "folder", "folders")}`,
-  command: (count) => `ran ${plural(count, "command", "commands")}`,
-  web: (count) => `fetched ${plural(count, "page", "pages")}`,
-  mcp: (count) => plural(count, "tool call", "tool calls"),
-  subagent: (count) => plural(count, "agent", "agents"),
-  todo: () => "updated the plan",
-  other: (count) => plural(count, "tool call", "tool calls"),
+  file_read: (count) => copy.phone.conversations.conversationLogic.readFiles(count),
+  file_edit: (count) => copy.phone.conversations.conversationLogic.editedFiles(count),
+  file_write: (count) => copy.phone.conversations.conversationLogic.wroteFiles(count),
+  search: (count) => copy.phone.conversations.conversationLogic.searches(count),
+  list: (count) => copy.phone.conversations.conversationLogic.listedFolders(count),
+  command: (count) => copy.phone.conversations.conversationLogic.ranCommands(count),
+  web: (count) => copy.phone.conversations.conversationLogic.fetchedPages(count),
+  mcp: (count) => copy.phone.conversations.conversationLogic.toolCalls(count),
+  subagent: (count) => copy.phone.conversations.conversationLogic.agents(count),
+  todo: () => copy.phone.conversations.conversationLogic.updatedThePlan,
+  other: (count) => copy.phone.conversations.conversationLogic.toolCalls(count),
 };
 /**
  * What a settled group says while it rests collapsed: the kind it is mostly
@@ -401,7 +400,7 @@ export function describeToolGroup(tools: RowTool[]): {
   const [head = "", ...rest] = ranked.map(([kind, count]) => CLAUSES[kind](count));
   return {
     kind: ranked[0]?.[0] ?? "other",
-    head: head ? head[0].toUpperCase() + head.slice(1) : "No steps",
+    head: head ? head[0].toUpperCase() + head.slice(1) : copy.phone.conversations.conversationLogic.noSteps,
     rest,
     failed: tools.filter((tool) => toolStep(tool).failed).length,
   };
@@ -415,24 +414,24 @@ export function compactionLabel(row: Extract<ConversationRow, { kind: "compactio
     row.preTokens === undefined
       ? undefined
       : row.postTokens === undefined
-        ? `from ${formatTokenCount(row.preTokens)} tokens`
+        ? copy.phone.conversations.conversationLogic.fromTokens(formatTokenCount(row.preTokens))
         : `${formatTokenCount(row.preTokens)} → ${formatTokenCount(row.postTokens)}`;
   const trigger = row.beforeCacheExpiry
-    ? "automatically, before the cache expired"
+    ? copy.phone.conversations.conversationLogic.automaticallyBeforeTheCacheExpired
     : row.askedByAgent
-      ? "at the agent’s request"
+      ? copy.phone.conversations.conversationLogic.atTheAgentsRequest
       : row.trigger === "auto"
-      ? "automatically"
+      ? copy.phone.conversations.conversationLogic.automatically
       : row.trigger === "manual"
-        ? "on request"
+        ? copy.phone.conversations.conversationLogic.onRequest
         : undefined;
-  return ["Context compacted", trigger, tokens].filter(Boolean).join(" · ");
+  return [copy.phone.conversations.conversationLogic.contextCompacted, trigger, tokens].filter(Boolean).join(" · ");
 }
 
 /** "Handed off to a new session · 221k tokens left behind", as the desktop's divider says it. */
 export function handoffLabel(row: Extract<ConversationRow, { kind: "handoff" }>): string {
-  const left = row.preTokens !== undefined ? `${formatTokenCount(row.preTokens)} tokens left behind` : undefined;
-  return ["Handed off to a new session", left].filter(Boolean).join(" · ");
+  const left = row.preTokens !== undefined ? copy.phone.conversations.conversationLogic.tokensLeftBehind(formatTokenCount(row.preTokens)) : undefined;
+  return [copy.phone.conversations.conversationLogic.handedOffToANew, left].filter(Boolean).join(" · ");
 }
 
 /** A model id as a person reads it: the chat's catalog name, else the id without its date suffix. */
@@ -472,12 +471,12 @@ export function planBody(plan: string): string {
 /** "Claude Code · Opus 5.5": the chat's CLI and model, where the desktop says. */
 export function cliModelLabel(thread: ConversationThread): string {
   const catalog = thread.models;
-  const model = turnModelLabel(thread.modelId, thread) || (catalog ? "default model" : "");
+  const model = turnModelLabel(thread.modelId, thread) || (catalog ? copy.phone.conversations.conversationLogic.defaultModel : "");
   return [catalog?.cliLabel || catalog?.cli, model].filter(Boolean).join(" · ");
 }
 /** The permission chip's word for a preset: the desktop's own chip-width name. */
 export function permissionLabel(preset: ConversationThread["permissionPreset"]): string {
-  return PERMISSION_PRESET_OPTIONS.find((option) => option.id === preset)?.chip ?? "No flag";
+  return PERMISSION_PRESET_OPTIONS.find((option) => option.id === preset)?.chip ?? copy.phone.conversations.conversationLogic.noFlag;
 }
 /**
  * The presets the permission sheet offers for a chat: all four where the
@@ -533,7 +532,7 @@ export function modelControl(
 export function modelLabel(thread: ConversationThread): string {
   const catalog = thread.models;
   const id = thread.modelId || DEFAULT_MODEL_ID;
-  if (id === DEFAULT_MODEL_ID) return catalog ? `${catalog.cliLabel || catalog.cli} default` : "Default model";
+  if (id === DEFAULT_MODEL_ID) return catalog ? copy.phone.conversations.conversationLogic.default(catalog.cliLabel || catalog.cli) : copy.phone.conversations.conversationLogic.defaultModel2;
   return catalog?.options.find((option) => option.id === id)?.label || id;
 }
 

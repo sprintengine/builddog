@@ -28,6 +28,7 @@ import {
   type GitHunkView,
   type ParsedFileDiff,
 } from '../shared/git/hunks'
+import { copy } from '../shared/copy'
 
 /**
  * `git diff`, pinned.
@@ -83,7 +84,8 @@ type FileDiffRead = { ok: true; file: ParsedFileDiff | null } | { ok: false; mes
 
 async function readFileDiff(repoRoot: string, relativePath: string, scope: GitHunkScope): Promise<FileDiffRead> {
   const result = await runGitCommand(repoRoot, diffArgs(scope, relativePath))
-  if (!result.ok) return { ok: false, message: result.message ?? result.stderr ?? 'Could not read the diff.' }
+  if (!result.ok)
+    return { ok: false, message: result.message ?? result.stderr ?? copy.main.gitHunks.couldNotReadTheDiff }
   const files = parseUnifiedDiff(result.stdout)
   // `-- <path>` means at most one entry; a rename that git chose to pair could
   // in principle report one, and taking the first is the same answer either way.
@@ -156,7 +158,7 @@ export async function readFileHunks(
   scope: GitHunkScope,
 ): Promise<GitFileHunksResult> {
   const relativePath = repoRelativePath(repoRoot, filePath)
-  if (!relativePath) return { ok: false, message: 'That file is not in this repository.' }
+  if (!relativePath) return { ok: false, message: copy.main.gitHunks.thatFileIsNotIn }
   const [staged, unstaged] = await Promise.all([
     readFileDiff(repoRoot, relativePath, 'staged'),
     readFileDiff(repoRoot, relativePath, 'unstaged'),
@@ -214,16 +216,15 @@ function applyPatch(repoRoot: string, args: string[], patch: string): Promise<Gi
 }
 
 const NOT_FOUND: Record<'gone' | 'ambiguous', string> = {
-  gone: 'That change is no longer there — the file moved under the diff. It has been re-read.',
-  ambiguous:
-    'That change appears more than once in this file and could not be told apart. Include the whole file instead.',
+  gone: copy.main.gitHunks.thatChangeIsNoLongerThere,
+  ambiguous: copy.main.gitHunks.thatChangeAppearsMoreThanOnce,
 }
 
 async function applyHunk(ref: GitHunkRef, reverse: boolean): Promise<GitCommandResult> {
   const { repoRoot, scope } = ref
   const relativePath = repoRelativePath(repoRoot, ref.filePath)
   if (!relativePath) {
-    return { ok: false, stdout: '', stderr: '', message: 'That file is not in this repository.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.gitHunks.thatFileIsNotIn }
   }
   const read = await readFileDiff(repoRoot, relativePath, scope)
   if (!read.ok) return { ok: false, stdout: '', stderr: '', message: read.message }
@@ -237,7 +238,7 @@ async function applyHunk(ref: GitHunkRef, reverse: boolean): Promise<GitCommandR
       ok: false,
       stdout: '',
       stderr: '',
-      message: 'A binary file cannot be included one change at a time — include the whole file.',
+      message: copy.main.gitHunks.aBinaryFileCannotBe,
     }
   }
 
@@ -255,7 +256,7 @@ async function applyHunk(ref: GitHunkRef, reverse: boolean): Promise<GitCommandR
  */
 export async function stageGitHunk(ref: GitHunkRef): Promise<GitCommandResult> {
   if (ref.scope !== 'unstaged') {
-    return { ok: false, stdout: '', stderr: '', message: 'Only an unstaged change can be included.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.gitHunks.onlyAnUnstagedChangeCan }
   }
   return applyHunk(ref, false)
 }
@@ -269,7 +270,7 @@ export async function stageGitHunk(ref: GitHunkRef): Promise<GitCommandResult> {
  */
 export async function unstageGitHunk(ref: GitHunkRef): Promise<GitCommandResult> {
   if (ref.scope !== 'staged') {
-    return { ok: false, stdout: '', stderr: '', message: 'Only an included change can be taken out.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.gitHunks.onlyAnIncludedChangeCan }
   }
   return applyHunk(ref, true)
 }

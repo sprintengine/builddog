@@ -83,8 +83,10 @@ export function autoCompactPlan(
   enabledByDefault: boolean,
   now: number,
 ): { kind: 'at'; at: number; expiresAt: number } | { kind: 'skip'; reason: string } {
+  // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (!chat) return { kind: 'skip', reason: 'no chat' }
   if (!(chat.autoCompactEnabled ?? enabledByDefault)) return { kind: 'skip', reason: 'off' }
+  // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (cliForConversationProvider(session.providerId) !== 'claude-code') return { kind: 'skip', reason: 'not Claude' }
   if (chat.settled) return { kind: 'skip', reason: 'settled' }
   // Idle as the idle sweep reads it: no turn starting, running or waiting on
@@ -93,9 +95,11 @@ export function autoCompactPlan(
   if (conversationSessionWorking(session) || (session.backgroundTasks?.length ?? 0) > 0)
     return { kind: 'skip', reason: 'busy' }
   const reading = session.promptCache
+  // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (!reading?.ttl || reading.expiresAt === null) return { kind: 'skip', reason: 'nothing cached' }
   if ((reading.recacheTokens ?? 0) < AUTO_COMPACT_MIN_TOKENS) return { kind: 'skip', reason: 'small' }
   const expiresAt = reading.expiresAt - AUTO_COMPACT_EXPIRY_SKEW_MS
+  // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (expiresAt - now < AUTO_COMPACT_MIN_REMAINING_MS) return { kind: 'skip', reason: 'too late' }
   return { kind: 'at', at: expiresAt - AUTO_COMPACT_LEAD_MS[reading.ttl], expiresAt: reading.expiresAt }
 }

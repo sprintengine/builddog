@@ -11,8 +11,11 @@ import type { Workspace } from '../../../../shared/workspace'
  * Reading a chat while its sidebar row is pointed at, so a click on it finds
  * the transcript already here. A pointer that rests on a row for a moment is
  * taken as the intent to open it; one passing over rows on its way elsewhere
- * reads nothing. Only the chats the workspace would show on opening are read
- * (the selected tab of each tab set), and at most a few of them.
+ * reads nothing. A press on the row is the intent itself, so it reads at once
+ * without the wait: the click that opens the chat comes when the button is
+ * let go, and the read has that long a start on it. Only the chats the
+ * workspace would show on opening are read (the selected tab of each tab
+ * set), and at most a few of them.
  */
 
 export const PREFETCH_DWELL_MS = 120
@@ -70,6 +73,16 @@ export function intendToOpenWorkspace(workspaceId: string): void {
       prefetch(workspaceId)
     }, PREFETCH_DWELL_MS),
   }
+}
+
+/**
+ * The row was pressed. The wait for the pointer to rest is over, whether or
+ * not it had run out: a chat that the rest already read costs nothing more
+ * than a look at what is new.
+ */
+export function openingWorkspace(workspaceId: string): void {
+  cancelOpenIntent()
+  prefetch(workspaceId)
 }
 
 /** It moved on before it rested long enough. */

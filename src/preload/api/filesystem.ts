@@ -10,6 +10,7 @@ import type {
   ProcessMetricsSnapshot,
 } from '../../shared/electron-api'
 import type { AttachedFileBytes, AttachedFilePreview } from '../../shared/attached-files'
+import type { AppMenuBarId } from '../../shared/app-menu-bar'
 
 export const filesystemApi = {
   getPathForFile: (file: unknown): string => {
@@ -37,6 +38,7 @@ export const filesystemApi = {
   readAttachedFile: (path: string): Promise<AttachedFileBytes> => ipcRenderer.invoke('attached-files:read', path),
   // A desktop window reads a dropped file's own path; only a browser uploads.
   uploadFiles: async (): Promise<string[]> => {
+    // not-copy: only desktop code that wrongly calls the web client's upload can raise this
     throw new Error('Uploading is the web client’s; a desktop window reads a dropped file by its path.')
   },
   logDiagnostic: (input: DiagnosticLogInput): Promise<DiagnosticLogEntry> =>
@@ -57,8 +59,8 @@ export const filesystemApi = {
   openProjectIconFile: (options?: { defaultPath?: string }) =>
     ipcRenderer.invoke('fs:dialog:open-project-icon', options),
   openFileDialog: (options?: { defaultPath?: string }) => ipcRenderer.invoke('fs:dialog:open-file', options),
-  showMenubarMenu: (label: string, position?: { x?: number; y?: number }) =>
-    ipcRenderer.invoke('app:show-menubar-menu', label, position),
+  showMenubarMenu: (menuId: AppMenuBarId, position?: { x?: number; y?: number }) =>
+    ipcRenderer.invoke('app:show-menubar-menu', menuId, position),
 } satisfies Pick<
   ElectronApi,
   | 'getPathForFile'

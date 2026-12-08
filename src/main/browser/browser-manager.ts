@@ -44,6 +44,7 @@ import { safeExternalUrl } from '../ipc/external-url'
 import { parsePsTree, type ProcRow } from '../terminal-subtree-probe'
 import { ensureWorkspaceStoreDir, ensureWorkspaceStoreDirSync } from '../workspace-store'
 import { createAgentDownloads, reportedDownloadUrl, type AgentDownloadItem } from './agent-downloads'
+import { copy } from '../../shared/copy'
 
 // The embedded browser's main-process half (browser-pane epic). The renderer
 // owns the `<webview>` elements; this owns everything the renderer must not:
@@ -635,7 +636,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
     // turns that into a reported failure instead of a stuck toolbar.
     return new Promise((resolvePromise, reject) => {
       const timer = setTimeout(
-        () => reject(new Error('The page did not answer the capture in time.')),
+        () => reject(new Error(copy.main.browser.browserManager.thePageDidNotAnswer)),
         CAPTURE_TIMEOUT_MS,
       )
       ;(rect ? wc.capturePage(rect) : wc.capturePage()).then(
@@ -755,6 +756,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
     on('render-process-gone', (_event: unknown, details: { reason: string }) => {
       patch(tab, {
         loading: false,
+        // not-copy: an error code in the same form as the codes that did-fail-load reports, not a sentence.
         error: { code: 0, description: `RENDERER_${details.reason.toUpperCase()}`, url: tab.state.url },
       })
     })
@@ -1190,6 +1192,7 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         if (tab.state.loading && tab.state.url === url) {
           patch(tab, {
             loading: false,
+            // not-copy: the fallback for a Chromium error code, not a sentence.
             error: { code: code?.errno ?? 0, description: code?.code ?? 'ERR_FAILED', url },
           })
         }
@@ -1200,24 +1203,24 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
     /** PNG of the page (or a crop of it) into the workspace store's `browser/`. */
     async captureScreenshot(input: BrowserCaptureInput): Promise<BrowserScreenshotResult> {
       const tab = requireTab(input.tabId)
-      if (!tab) return { ok: false, message: 'This browser tab is gone.' }
+      if (!tab) return { ok: false, message: copy.main.browser.browserManager.thisBrowserTabIsGone }
       // The folder comes from main's own registry, keyed by the tab's
       // workspace — never from the renderer, which could name any directory.
       const workspaceRoot = deps.resolveWorkspaceRoot(tab.workspaceId)
       if (!workspaceRoot || !isAbsolute(workspaceRoot) || !existsSync(workspaceRoot)) {
-        return { ok: false, message: 'The workspace folder is not available.' }
+        return { ok: false, message: copy.main.browser.browserManager.theWorkspaceFolderIsNot }
       }
       try {
         const full = await capturePage(tab.wc)
         const fullSize = full.getSize()
         if (fullSize.width === 0 || fullSize.height === 0)
-          return { ok: false, message: 'The page had nothing to capture.' }
+          return { ok: false, message: copy.main.browser.browserManager.thePageHadNothingTo }
         let image = full
         if (input.rect) {
           // The guest reports CSS px; the capture is in the view's DIP, which
           // differ by the zoom factor. Pad, then clamp to what was captured.
           const crop = cropRect(input.rect, tab.wc.getZoomFactor(), fullSize)
-          if (!crop) return { ok: false, message: 'The element is outside the visible page.' }
+          if (!crop) return { ok: false, message: copy.main.browser.browserManager.theElementIsOutsideThe }
           image = full.crop(crop)
         }
         const size = image.getSize()
@@ -1227,13 +1230,16 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         const file = await writeCaptureFile(directory, `${input.kind}-${hostSlug(tab.state.url)}`, image.toPNG())
         return { ok: true, path: file, width: size.width, height: size.height }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'The capture failed.' }
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.browser.browserManager.theCaptureFailed,
+        }
       }
     },
 
     async copyScreenshot(tabId: string): Promise<BrowserClearResult> {
       const tab = requireTab(tabId)
-      if (!tab) return { ok: false, message: 'This browser tab is gone.' }
+      if (!tab) return { ok: false, message: copy.main.browser.browserManager.thisBrowserTabIsGone }
       try {
         const image = await capturePage(tab.wc)
         await clipboard.write([
@@ -1241,7 +1247,10 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         ])
         return { ok: true }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'The capture failed.' }
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.browser.browserManager.theCaptureFailed,
+        }
       }
     },
 
@@ -1370,7 +1379,10 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         })
         return { ok: true }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Could not clear cookies.' }
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.browser.browserManager.couldNotClearCookies,
+        }
       }
     },
 
@@ -1379,14 +1391,17 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
         await ensureSession().clearCache()
         return { ok: true }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Could not clear the cache.' }
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.browser.browserManager.couldNotClearTheCache,
+        }
       }
     },
 
     /** The one route from the pane to the system browser: the explicit action. */
     openExternal(tabId: string): { ok: true } | { ok: false; message: string } {
       const tab = requireTab(tabId)
-      if (!tab) return { ok: false, message: 'This browser tab is gone.' }
+      if (!tab) return { ok: false, message: copy.main.browser.browserManager.thisBrowserTabIsGone }
       const safe = safeExternalUrl(tab.state.url)
       if (!safe.ok) return safe
       void shell.openExternal(safe.url)

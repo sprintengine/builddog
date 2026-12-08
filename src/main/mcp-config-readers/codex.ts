@@ -10,6 +10,7 @@ import { createFileMcpConfigReader, type McpConfigReader, type RawMcpServer } fr
 import { stringArray, stringRecord, stringValue } from './values'
 
 import type { McpTransport } from '../../shared/electron-api'
+import { copy } from '../../shared/copy'
 
 export function parseCodexMcpServers(raw: string): RawMcpServer[] {
   const sections = parseCodexConfigTables(raw, 'mcp_servers')
@@ -74,7 +75,7 @@ export function parseCodexConfigTables(
     while (value && !isCompleteTomlValue(value)) {
       lineIndex += 1
       if (lineIndex >= lines.length) {
-        throw new Error(`Unterminated TOML value for key "${key}".`)
+        throw new Error(copy.main.mcpConfigReaders.codex.unterminatedTOMLValueForKey(key))
       }
       const continuation = stripTomlComment(lines[lineIndex]!).trim()
       if (continuation) value = `${value} ${continuation}`
@@ -87,16 +88,16 @@ export function parseCodexConfigTables(
 
 function parseTomlValue(value: string): unknown {
   if (!value) return ''
-  if (!isCompleteTomlValue(value)) throw new Error('Unbalanced TOML value.')
+  if (!isCompleteTomlValue(value)) throw new Error(copy.main.mcpConfigReaders.codex.unbalancedTOMLValue)
   if (value === 'true') return true
   if (value === 'false') return false
   if (value.startsWith('"') || value.startsWith("'")) return parseTomlString(value)
   if (value.startsWith('[')) {
-    if (!value.endsWith(']')) throw new Error('Invalid TOML array value.')
+    if (!value.endsWith(']')) throw new Error(copy.main.mcpConfigReaders.codex.invalidTOMLArrayValue)
     return splitTopLevel(value.slice(1, -1)).map((part) => parseTomlValue(part.trim()))
   }
   if (value.startsWith('{')) {
-    if (!value.endsWith('}')) throw new Error('Invalid TOML inline table value.')
+    if (!value.endsWith('}')) throw new Error(copy.main.mcpConfigReaders.codex.invalidTOMLInlineTableValue)
     const record: Record<string, unknown> = {}
     for (const part of splitTopLevel(value.slice(1, -1))) {
       const separator = findTopLevelEquals(part)

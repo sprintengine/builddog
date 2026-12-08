@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { copy } from '../../shared/copy'
 
 // The one module that touches `node:sqlite`, which Node still marks
 // experimental: an API change touches this file and nothing else. It holds
@@ -73,8 +74,7 @@ function sqlite(): typeof import('node:sqlite') {
   } finally {
     process.emitWarning = emitWarning
   }
-  if (!driver)
-    throw new Error(`This Node (${process.versions.node}) has no node:sqlite; BuildDog needs Node 22.15 or later.`)
+  if (!driver) throw new Error(copy.server.db.sqlite.thisNodeHasNoNode(process.versions.node))
   return driver
 }
 

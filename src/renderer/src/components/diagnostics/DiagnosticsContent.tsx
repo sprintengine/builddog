@@ -63,21 +63,21 @@ type Props = {
 }
 
 const PROCESS_KIND_LABEL: Record<ProcessMetricKind, string> = {
-  main: 'Main',
-  renderer: 'Renderer',
+  main: appCopy.diagnostics.diagnosticsContent.main,
+  renderer: appCopy.diagnostics.diagnosticsContent.renderer2,
   gpu: 'GPU',
-  utility: 'Utility',
-  agent: 'Agent',
-  terminal: 'Terminal',
-  helper: 'Helper',
-  other: 'Other',
+  utility: appCopy.diagnostics.diagnosticsContent.utility,
+  agent: appCopy.diagnostics.diagnosticsContent.agent,
+  terminal: appCopy.diagnostics.diagnosticsContent.terminal,
+  helper: appCopy.diagnostics.diagnosticsContent.helper,
+  other: appCopy.diagnostics.diagnosticsContent.other,
 }
 
 const WARNING_LABEL: Record<TerminalDiagnosticsWarning, string> = {
-  'hidden-but-visible': 'Hidden workspace, runtime-visible',
-  'large-replay': `Replay > ${formatBytes(LARGE_REPLAY_WARNING_BYTES)}`,
-  'long-idle': 'Live > 6h and idle',
-  stale: 'Not seen > 24h',
+  'hidden-but-visible': appCopy.diagnostics.diagnosticsContent.hiddenWorkspaceRuntimeVisible,
+  'large-replay': appCopy.diagnostics.diagnosticsContent.replayOver(formatBytes(LARGE_REPLAY_WARNING_BYTES)),
+  'long-idle': appCopy.diagnostics.diagnosticsContent.live6hAndIdle,
+  stale: appCopy.diagnostics.diagnosticsContent.notSeen24h,
 }
 
 const WARNING_SHORT: Record<TerminalDiagnosticsWarning, string> = {
@@ -96,9 +96,9 @@ const SORT_OPTIONS: { key: TerminalDiagnosticsSortKey; label: string }[] = [
 ]
 
 const REAP_REASON_LABEL: Record<TerminalReapEvent['reason'], string> = {
-  'idle-suspend': 'idle suspend',
-  'idle-dispose': 'idle dispose',
-  'stale-dispose': 'stale dispose',
+  'idle-suspend': appCopy.diagnostics.diagnosticsContent.idleSuspend,
+  'idle-dispose': appCopy.diagnostics.diagnosticsContent.idleDispose,
+  'stale-dispose': appCopy.diagnostics.diagnosticsContent.staleDispose,
 }
 
 // Coarse human duration for the idle/unseen window that triggered a reap.
@@ -492,14 +492,16 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 : appCopy.diagnostics.diagnosticsContent.markCurrentMetricsAsBaseline
             }
           >
-            {metricsTrend.baseline ? 'Clear baseline' : 'Mark baseline'}
+            {metricsTrend.baseline
+              ? appCopy.diagnostics.diagnosticsContent.clearBaseline
+              : appCopy.diagnostics.diagnosticsContent.markBaseline}
           </GhostButton>
           <GhostButton
             size="xs"
             onClick={handleCopy}
             aria-label={appCopy.diagnostics.diagnosticsContent.copyDiagnosticsReportToClipboard}
           >
-            {copied ? 'Copied!' : 'Copy'}
+            {copied ? appCopy.diagnostics.diagnosticsContent.copied : appCopy.diagnostics.diagnosticsContent.copy}
           </GhostButton>
           {headerActions}
         </div>
@@ -607,7 +609,11 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                   />
                   <DashboardCard
                     label={appCopy.diagnostics.diagnosticsContent.rendering}
-                    value={frameStats.fps !== null ? `${frameStats.fps} fps last` : 'paused'}
+                    value={
+                      frameStats.fps !== null
+                        ? appCopy.diagnostics.diagnosticsContent.fpsLast(frameStats.fps)
+                        : 'paused'
+                    }
                     detail={appCopy.diagnostics.diagnosticsContent.openRenderingTabToSample}
                   />
                   <DashboardCard
@@ -693,51 +699,76 @@ export default function DiagnosticsContent({ headerActions }: Props) {
               <div className="flex flex-col gap-1 text-micro text-[color:var(--text-default)]">
                 <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                   <span>
-                    {appCopy.diagnostics.diagnosticsContent.reportedProcessMemory2}
-                    <strong>{formatBytes(metricsTrend.current.totalRssBytes)}</strong>
+                    {appCopy.diagnostics.diagnosticsContent.reportedProcessMemory2(
+                      <strong key="total">{formatBytes(metricsTrend.current.totalRssBytes)}</strong>,
+                    )}
                   </span>
-                  <span>renderer {formatBytes(metricsTrend.current.rendererRssBytes)}</span>
-                  <span>main {formatBytes(metricsTrend.current.mainRssBytes)}</span>
-                  <span>gpu {formatBytes(metricsTrend.current.gpuRssBytes)}</span>
-                  <span>children {formatBytes(metricsTrend.current.childRssBytes)}</span>
+                  <span>
+                    {appCopy.diagnostics.diagnosticsContent.rendererMemory(
+                      formatBytes(metricsTrend.current.rendererRssBytes),
+                    )}
+                  </span>
+                  <span>
+                    {appCopy.diagnostics.diagnosticsContent.mainMemory(formatBytes(metricsTrend.current.mainRssBytes))}
+                  </span>
+                  <span>
+                    {appCopy.diagnostics.diagnosticsContent.gpuMemory(formatBytes(metricsTrend.current.gpuRssBytes))}
+                  </span>
+                  <span>
+                    {appCopy.diagnostics.diagnosticsContent.childrenMemory(
+                      formatBytes(metricsTrend.current.childRssBytes),
+                    )}
+                  </span>
                   {metricsTrend.current.rendererHeapUsedBytes !== null && (
                     <span>
-                      {appCopy.diagnostics.diagnosticsContent.rendererJSHeap}
-                      {formatBytes(metricsTrend.current.rendererHeapUsedBytes)}
+                      {appCopy.diagnostics.diagnosticsContent.rendererJSHeap(
+                        formatBytes(metricsTrend.current.rendererHeapUsedBytes),
+                      )}
                     </span>
                   )}
                 </div>
                 {metricsTrend.current.systemMemory && (
                   <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                     <span>
-                      {appCopy.diagnostics.diagnosticsContent.estimatedSystemUtilization}{' '}
-                      <strong>{Math.round(metricsTrend.current.systemMemory.utilizationRatio * 100)}%</strong> (
-                      {formatBytes(metricsTrend.current.systemMemory.usedBytes)} /{' '}
-                      {formatBytes(metricsTrend.current.systemMemory.totalBytes)}
-                      {appCopy.diagnostics.diagnosticsContent.estimatedNonReclaimable2}
+                      {appCopy.diagnostics.diagnosticsContent.estimatedSystemUtilization(
+                        <strong key="percent">
+                          {Math.round(metricsTrend.current.systemMemory.utilizationRatio * 100)}%
+                        </strong>,
+                        formatBytes(metricsTrend.current.systemMemory.usedBytes),
+                        formatBytes(metricsTrend.current.systemMemory.totalBytes),
+                      )}
                     </span>
                     <span>
-                      {appCopy.diagnostics.diagnosticsContent.estimatedAvailable}
-                      {formatBytes(metricsTrend.current.systemMemory.availableBytes)}
+                      {appCopy.diagnostics.diagnosticsContent.estimatedAvailable(
+                        formatBytes(metricsTrend.current.systemMemory.availableBytes),
+                      )}
                     </span>
                     {metricsTrend.current.systemMemory.compressedBytes > 0 && (
-                      <span>compressed {formatBytes(metricsTrend.current.systemMemory.compressedBytes)}</span>
+                      <span>
+                        {appCopy.diagnostics.diagnosticsContent.compressedMemory(
+                          formatBytes(metricsTrend.current.systemMemory.compressedBytes),
+                        )}
+                      </span>
                     )}
                     {metricsTrend.current.systemMemory.swapUsedBytes > 0 && (
-                      <span>swap {formatBytes(metricsTrend.current.systemMemory.swapUsedBytes)}</span>
+                      <span>
+                        {appCopy.diagnostics.diagnosticsContent.swapMemory(
+                          formatBytes(metricsTrend.current.systemMemory.swapUsedBytes),
+                        )}
+                      </span>
                     )}
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-micro text-[color:var(--text-subtle)]">
                   <span className="flex items-center gap-1 text-[color:var(--text-muted)]">
-                    renderer
+                    {appCopy.diagnostics.diagnosticsContent.rendererTrend}
                     <Sparkline
                       values={memorySparklines.rendererRss}
                       title={appCopy.diagnostics.diagnosticsContent.rendererRSSOverRecentSamples}
                     />
                   </span>
                   <span className="flex items-center gap-1 text-[color:var(--text-muted)]">
-                    gpu
+                    {appCopy.diagnostics.diagnosticsContent.gpuTrend}
                     <Sparkline
                       values={memorySparklines.gpuRss}
                       title={appCopy.diagnostics.diagnosticsContent.gPURSSOverRecentSamples}
@@ -745,7 +776,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                   </span>
                   {metricsTrend.current.rendererHeapUsedBytes !== null && (
                     <span className="flex items-center gap-1 text-[color:var(--text-muted)]">
-                      heap
+                      {appCopy.diagnostics.diagnosticsContent.heapTrend}
                       <Sparkline
                         values={memorySparklines.heap}
                         title={appCopy.diagnostics.diagnosticsContent.rendererJSHeapOverRecent}
@@ -755,30 +786,43 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-[color:var(--text-muted)]">
                   <span>
-                    {appCopy.diagnostics.diagnosticsContent.growth}
-                    {Math.round(metricsTrend.growth.windowMs / 1000)}
-                    {appCopy.diagnostics.diagnosticsContent.sRSS}{' '}
-                    <WarnMetric
-                      flagged={(metricsTrend.growth.rssBytesPerMin ?? 0) > 0}
-                      label={appCopy.diagnostics.diagnosticsContent.rSSIsGrowing}
-                    >
-                      {formatPerMin(metricsTrend.growth.rssBytesPerMin)}
-                    </WarnMetric>
+                    {appCopy.diagnostics.diagnosticsContent.growth(
+                      Math.round(metricsTrend.growth.windowMs / 1000),
+                      <WarnMetric
+                        key="rss"
+                        flagged={(metricsTrend.growth.rssBytesPerMin ?? 0) > 0}
+                        label={appCopy.diagnostics.diagnosticsContent.rSSIsGrowing}
+                      >
+                        {formatPerMin(metricsTrend.growth.rssBytesPerMin)}
+                      </WarnMetric>,
+                    )}
                   </span>
-                  <span>heap {formatPerMin(metricsTrend.growth.heapBytesPerMin)}</span>
-                  <span className="text-[color:var(--text-subtle)]">{metricsTrend.growth.sampleCount} samples</span>
+                  <span>
+                    {appCopy.diagnostics.diagnosticsContent.heapPerMin(
+                      formatPerMin(metricsTrend.growth.heapBytesPerMin),
+                    )}
+                  </span>
+                  <span className="text-[color:var(--text-subtle)]">
+                    {appCopy.diagnostics.diagnosticsContent.samples(metricsTrend.growth.sampleCount)}
+                  </span>
                 </div>
                 {metricsTrend.peaks && metricsTrend.peaks.totalRssBytes > 0 && (
                   <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-[color:var(--text-muted)]">
                     <span>
-                      {appCopy.diagnostics.diagnosticsContent.peakThisSessionReportedMemory}
-                      {formatBytes(metricsTrend.peaks.totalRssBytes)}
+                      {appCopy.diagnostics.diagnosticsContent.peakThisSessionReportedMemory(
+                        formatBytes(metricsTrend.peaks.totalRssBytes),
+                      )}
                     </span>
-                    <span>children {formatBytes(metricsTrend.peaks.childRssBytes)}</span>
+                    <span>
+                      {appCopy.diagnostics.diagnosticsContent.childrenMemory(
+                        formatBytes(metricsTrend.peaks.childRssBytes),
+                      )}
+                    </span>
                     {metricsTrend.peaks.systemUtilizationRatio !== null && (
                       <span>
-                        {appCopy.diagnostics.diagnosticsContent.estimatedUtilization2}
-                        {Math.round(metricsTrend.peaks.systemUtilizationRatio * 100)}%
+                        {appCopy.diagnostics.diagnosticsContent.estimatedUtilization(
+                          Math.round(metricsTrend.peaks.systemUtilizationRatio * 100),
+                        )}
                       </span>
                     )}
                   </div>
@@ -797,20 +841,14 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                       return (
                         <>
                           <span>
-                            {appCopy.diagnostics.diagnosticsContent.vsBaseline}
-                            {formatRelativeMsAgo(b.sampledAt, now) || 'just now'}):
+                            {appCopy.diagnostics.diagnosticsContent.vsBaseline(formatRelativeMsAgo(b.sampledAt, now))}
                           </span>
+                          <span>{appCopy.diagnostics.diagnosticsContent.total(formatSignedBytes(dTotal))}</span>
+                          <span>{appCopy.diagnostics.diagnosticsContent.renderer(formatSignedBytes(dRenderer))}</span>
                           <span>
-                            {appCopy.diagnostics.diagnosticsContent.total}
-                            {formatSignedBytes(dTotal)}
-                          </span>
-                          <span>
-                            {appCopy.diagnostics.diagnosticsContent.renderer}
-                            {formatSignedBytes(dRenderer)}
-                          </span>
-                          <span>
-                            {appCopy.diagnostics.diagnosticsContent.heap}
-                            {dHeap === null ? '—' : formatSignedBytes(dHeap)}
+                            {appCopy.diagnostics.diagnosticsContent.heap(
+                              dHeap === null ? '—' : formatSignedBytes(dHeap),
+                            )}
                           </span>
                         </>
                       )
@@ -836,28 +874,24 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           {/* Long tasks */}
           <section>
             <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.longTasksMainThreadStalls}
-              {Math.round(longTaskSummary.windowMs / 1000)}s)
+              {appCopy.diagnostics.diagnosticsContent.longTasksMainThreadStalls(
+                Math.round(longTaskSummary.windowMs / 1000),
+              )}
             </h2>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-micro tabular-nums text-[color:var(--text-default)]">
               <WarnMetric
                 flagged={longTaskSummary.count > 0}
                 label={appCopy.diagnostics.diagnosticsContent.longTasksRecorded}
               >
-                {appCopy.diagnostics.diagnosticsContent.count}
-                <strong>{longTaskSummary.count}</strong>
+                {appCopy.diagnostics.diagnosticsContent.count(<strong key="count">{longTaskSummary.count}</strong>)}
               </WarnMetric>
-              <span>
-                {appCopy.diagnostics.diagnosticsContent.blocking}
-                {longTaskSummary.totalBlockingMs} ms
-              </span>
-              <span>
-                {appCopy.diagnostics.diagnosticsContent.max}
-                {msOrDash(longTaskSummary.maxMs)} ms
-              </span>
-              <span>p95 {msOrDash(longTaskSummary.p95Ms)} ms</span>
+              <span>{appCopy.diagnostics.diagnosticsContent.blocking(longTaskSummary.totalBlockingMs)}</span>
+              <span>{appCopy.diagnostics.diagnosticsContent.max(msOrDash(longTaskSummary.maxMs))}</span>
+              <span>{appCopy.diagnostics.diagnosticsContent.p95(msOrDash(longTaskSummary.p95Ms))}</span>
               <span className="text-[color:var(--text-subtle)]">
-                {longTaskSummary.lastAt ? `last ${formatRelativeMsAgo(longTaskSummary.lastAt, now)}` : 'none'}
+                {appCopy.diagnostics.diagnosticsContent.lastLongTask(
+                  longTaskSummary.lastAt ? formatRelativeMsAgo(longTaskSummary.lastAt, now) : null,
+                )}
               </span>
             </div>
           </section>
@@ -865,27 +899,31 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           {/* Frame cadence (rAF) — per-frame jank the longtask observer misses */}
           <section>
             <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.renderingCadenceFramesLast}
-              {Math.round(frameStats.windowMs / 1000)}s)
+              {appCopy.diagnostics.diagnosticsContent.renderingCadenceFramesLast(
+                Math.round(frameStats.windowMs / 1000),
+              )}
             </h2>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-micro tabular-nums text-[color:var(--text-default)]">
               <WarnMetric
                 flagged={frameStats.fps !== null && frameStats.fps < 50}
                 label={appCopy.diagnostics.diagnosticsContent.frameRateBelow50}
               >
-                {appCopy.diagnostics.diagnosticsContent.fPS}
-                <strong>{frameStats.fps ?? '—'}</strong>
+                {appCopy.diagnostics.diagnosticsContent.fPS(<strong key="fps">{frameStats.fps ?? '—'}</strong>)}
               </WarnMetric>
               <WarnMetric
                 flagged={frameStats.longFrameCount > 0}
                 label={appCopy.diagnostics.diagnosticsContent.longFramesRecorded}
               >
-                {appCopy.diagnostics.diagnosticsContent.longFrames}
-                {frameStats.longFrameCount} ({frameStats.longFramePercent}%)
+                {appCopy.diagnostics.diagnosticsContent.longFrames(
+                  frameStats.longFrameCount,
+                  frameStats.longFramePercent,
+                )}
               </WarnMetric>
-              <span>p95 {msOrDash(frameStats.p95Ms)} ms</span>
-              <span>worst {msOrDash(frameStats.maxMs)} ms</span>
-              <span className="text-[color:var(--text-subtle)]">{frameStats.frameCount} frames</span>
+              <span>{appCopy.diagnostics.diagnosticsContent.p95(msOrDash(frameStats.p95Ms))}</span>
+              <span>{appCopy.diagnostics.diagnosticsContent.worst(msOrDash(frameStats.maxMs))}</span>
+              <span className="text-[color:var(--text-subtle)]">
+                {appCopy.diagnostics.diagnosticsContent.frames(frameStats.frameCount)}
+              </span>
               <span className="text-[color:var(--text-muted)]">
                 <Sparkline values={frameDurations} title={appCopy.diagnostics.diagnosticsContent.frameDurationsMs} />
               </span>
@@ -895,8 +933,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           {/* Perf events rollup */}
           <section>
             <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.perfEvents}
-              {perfRollup.length})
+              {appCopy.diagnostics.diagnosticsContent.perfEvents(perfRollup.length)}
             </h2>
             {perfRollup.length > 0 ? (
               <Table>
@@ -942,8 +979,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           <section>
             <div className="mb-1 flex items-center justify-between">
               <h2 className="text-micro font-semibold text-[color:var(--text-muted)]">
-                {appCopy.diagnostics.diagnosticsContent.terminals2}
-                {aggregation.rows.length})
+                {appCopy.diagnostics.diagnosticsContent.terminals2(aggregation.rows.length)}
               </h2>
               <div className="flex items-center gap-1.5 text-micro text-[color:var(--text-muted)]">
                 <span>{appCopy.diagnostics.diagnosticsContent.sort}</span>
@@ -983,7 +1019,11 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                       <Td title={row.workspaceId ?? undefined}>{row.workspaceName ?? row.workspaceId ?? '—'}</Td>
                       <Td title={row.sessionId}>{row.agentId ?? row.terminalId ?? row.sessionId}</Td>
                       <Td>{row.cli ? `${row.kind}·${row.cli}` : row.kind}</Td>
-                      <Td>{row.processAlive ? 'yes' : 'no'}</Td>
+                      <Td>
+                        {row.processAlive
+                          ? appCopy.diagnostics.diagnosticsContent.yes
+                          : appCopy.diagnostics.diagnosticsContent.no}
+                      </Td>
                       <Td>{activityLabel(row.activity)}</Td>
                       <Td>
                         {row.hiddenButVisible ? (
@@ -991,12 +1031,12 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                             flagged
                             label={appCopy.diagnostics.diagnosticsContent.runtimeVisibleButWorkspaceIs}
                           >
-                            hidden
+                            {appCopy.diagnostics.diagnosticsContent.hidden}
                           </WarnMetric>
                         ) : row.visible ? (
-                          'yes'
+                          appCopy.diagnostics.diagnosticsContent.yes
                         ) : (
-                          'no'
+                          appCopy.diagnostics.diagnosticsContent.no
                         )}
                       </Td>
                       <Td numeric>{formatBytes(row.retainedOutputBytes)}</Td>
@@ -1031,8 +1071,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
             suspended/disposed this session, and from which workspace. */}
           <section>
             <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.reapedTerminals}
-              {metrics?.reapEvents?.length ?? 0})
+              {appCopy.diagnostics.diagnosticsContent.reapedTerminals(metrics?.reapEvents?.length ?? 0)}
             </h2>
             {metrics?.reapEvents && metrics.reapEvents.length > 0 ? (
               <Table>
@@ -1052,7 +1091,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                       key={`${event.sessionId}-${event.reapedAt}`}
                       className="border-b border-[color:var(--border-subtle)]"
                     >
-                      <Td numeric>{formatRelativeMsAgo(event.reapedAt, now) || 'just now'}</Td>
+                      <Td numeric>
+                        {formatRelativeMsAgo(event.reapedAt, now) || appCopy.diagnostics.diagnosticsContent.justNow}
+                      </Td>
                       <Td title={event.workspaceId ?? undefined}>
                         {(event.workspaceId ? workspaceNames.get(event.workspaceId) : null) ?? event.workspaceId ?? '—'}
                       </Td>
@@ -1087,8 +1128,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
         >
           <section>
             <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.workspaces2}
-              {workspacesByMemory.length})
+              {appCopy.diagnostics.diagnosticsContent.workspaces2(workspacesByMemory.length)}
             </h2>
 
             {workspacesByMemory.length > 0 ? (
@@ -1161,31 +1201,35 @@ export default function DiagnosticsContent({ headerActions }: Props) {
             </h2>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-micro tabular-nums text-[color:var(--text-default)]">
               <span>
-                {appCopy.diagnostics.diagnosticsContent.scrollback}
-                <strong>{scrollback.instanceCount}</strong>
-                {appCopy.diagnostics.diagnosticsContent.instances} {scrollback.totalLines.toLocaleString()}
-                {appCopy.diagnostics.diagnosticsContent.lines}
-                {formatBytes(scrollback.estimatedBytes)} est.
+                {appCopy.diagnostics.diagnosticsContent.scrollback(
+                  <strong key="instances">{scrollback.instanceCount}</strong>,
+                  scrollback.totalLines.toLocaleString(),
+                  formatBytes(scrollback.estimatedBytes),
+                )}
               </span>
               <span>
-                {appCopy.diagnostics.diagnosticsContent.writeTotal}
-                {formatBytes(terminalThroughput.totalBytesPerSec)}/s
+                {appCopy.diagnostics.diagnosticsContent.writeTotal(formatBytes(terminalThroughput.totalBytesPerSec))}
               </span>
               <WarnMetric
                 flagged={terminalThroughput.hiddenBytesPerSec > 0}
                 label={appCopy.diagnostics.diagnosticsContent.hiddenTerminalsAreWriting}
               >
-                hidden {formatBytes(terminalThroughput.hiddenBytesPerSec)}/s
+                {appCopy.diagnostics.diagnosticsContent.hiddenWrites(formatBytes(terminalThroughput.hiddenBytesPerSec))}
               </WarnMetric>
-              <span>visible {formatBytes(terminalThroughput.visibleBytesPerSec)}/s</span>
+              <span>
+                {appCopy.diagnostics.diagnosticsContent.visibleWrites(
+                  formatBytes(terminalThroughput.visibleBytesPerSec),
+                )}
+              </span>
             </div>
           </section>
 
           {/* IPC throughput */}
           <section>
             <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.iPCThroughput}
-              {ipcThroughput ? `(${ipcThroughput.channels.length} channels)` : ''}
+              {appCopy.diagnostics.diagnosticsContent.iPCThroughput(
+                ipcThroughput ? ipcThroughput.channels.length : null,
+              )}
             </h2>
             {ipcThroughput && ipcThroughput.channels.length > 0 ? (
               <Table>
@@ -1222,8 +1266,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           {/* Replay profiles */}
           <section>
             <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">
-              {appCopy.diagnostics.diagnosticsContent.recentReplayProfiles}
-              {profiles.length})
+              {appCopy.diagnostics.diagnosticsContent.recentReplayProfiles(profiles.length)}
             </h2>
             {profiles.length > 0 ? (
               <Table>
@@ -1245,7 +1288,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                       key={`${profile.sessionId}-${profile.recordedAt}-${index}`}
                       className="border-b border-[color:var(--border-subtle)]"
                     >
-                      <Td numeric>{formatRelativeMsAgo(profile.recordedAt, now) || 'now'}</Td>
+                      <Td numeric>
+                        {formatRelativeMsAgo(profile.recordedAt, now) || appCopy.diagnostics.diagnosticsContent.now}
+                      </Td>
                       <Td title={profile.sessionId}>{profile.agentId ?? profile.terminalId ?? profile.sessionId}</Td>
                       <Td>{profile.kind}</Td>
                       <Td numeric>{formatBytes(profile.payloadBytes)}</Td>

@@ -51,6 +51,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.searchEverywhere,
     category: 'command_palette',
     scopes: ['global'],
+    // not-copy: a keybinding is a chord that the dispatcher parses, and the settings show it through its own formatter.
     defaultKeybindings: ['Shift Shift'],
     handlerPath: { kind: 'workspace-manager', handler: 'setCommandPaletteOpen(true)' },
   }),
@@ -136,6 +137,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['new-chat'],
     defaultKeybindings: ['Primary+Enter'],
     allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'NewAgentPanel',
@@ -156,6 +158,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+Alt+Enter'],
     allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'AgentChatView',
@@ -176,6 +179,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace', 'new-chat'],
     defaultKeybindings: ['Primary+S'],
     allowInEditableTarget: true,
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'AgentChatView, NewAgentPanel',
@@ -214,6 +218,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+S'],
     allowInEditableTarget: true,
     availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceSidebar',
@@ -242,6 +247,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.newConversation,
     category: 'workspace',
     scopes: ['global'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel(undefined, null, { kind: "conversation" })' },
   }),
   command({
@@ -249,6 +255,7 @@ export const COMMAND_REGISTRY = [
     title: appCopy.commands.commandRegistry.newTerminalAgent,
     category: 'workspace',
     scopes: ['global'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel(undefined, null, { kind: "general" })' },
   }),
   // The chat composer's model picker. Works from inside the
@@ -438,6 +445,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace-navigation'],
     defaultKeybindings: ['Primary+`', 'Meta+Alt+ArrowRight'],
     availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
@@ -452,6 +460,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace-navigation'],
     defaultKeybindings: ['Primary+Shift+`', 'Meta+Alt+ArrowLeft'],
     availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
@@ -465,6 +474,7 @@ export const COMMAND_REGISTRY = [
     category: 'workspace',
     scopes: ['workspace-navigation'],
     availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
@@ -477,6 +487,7 @@ export const COMMAND_REGISTRY = [
     category: 'workspace',
     scopes: ['workspace-navigation'],
     availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
@@ -492,6 +503,7 @@ export const COMMAND_REGISTRY = [
       scopes: ['workspace-navigation'],
       defaultKeybindings: [`Primary+${workspaceNumber}`],
       availability: ['activeWorkspace'],
+      // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
       handlerPath: {
         kind: 'context-bound',
         owner: 'WorkspaceManager',
@@ -544,6 +556,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+W'],
     availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
@@ -613,6 +626,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+T'],
     allowInEditableTarget: true,
     availability: ['activeWorkspace'],
+    // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspacePane',

@@ -115,7 +115,7 @@ type DiskNotice = EditorDiskNoticeState & { path: string }
 // Read per render, never once at module load: preload publishes `window.api`
 // after this module is first evaluated.
 function editorModifier(): string {
-  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : 'Ctrl+'
+  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : appCopy.panels.editorPanel.ctrl
 }
 
 function openFileState(workspaceId: string, path: string) {
@@ -772,10 +772,10 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
             : readCssVar('--tone-error')
       const label =
         change.kind === 'added'
-          ? 'Added lines'
+          ? appCopy.panels.editorPanel.addedLines
           : change.kind === 'modified'
-            ? 'Modified lines'
-            : `${change.deletedCount ?? 1} deleted line${change.deletedCount === 1 ? '' : 's'}`
+            ? appCopy.panels.editorPanel.modifiedLines
+            : appCopy.panels.editorPanel.deletedLines(change.deletedCount)
 
       return {
         range: new monaco.Range(startLine, 1, endLine, 1),

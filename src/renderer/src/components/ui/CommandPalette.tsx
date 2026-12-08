@@ -131,17 +131,10 @@ import { copy as appCopy } from '../../../../shared/copy'
 // the sidebar "Search workspaces" box used to own.
 type CommandGroup = PaletteCommandGroup
 
-const PALETTE_GROUP_LABELS: Record<CommandGroup, string> = {
-  agents: 'Conversations',
-  skills: 'Skills',
-  // Everything a source offers that is not a bare skill: the plugins its
-  // marketplace lists, and the first-party registry's entries.
-  extensions: 'Plugins',
-  commands: 'Commands',
-  actions: 'Actions',
-  files: 'Files',
-  content: appCopy.ui.commandPalette.textInFiles,
-}
+// The extensions group holds everything a source offers that is not a bare
+// skill: the plugins its marketplace lists, and the first-party registry's
+// entries.
+const PALETTE_GROUP_LABELS: Record<CommandGroup, string> = appCopy.ui.commandPalette.groupLabels
 
 /**
  * The tab strip across the top of the shell: the launcher, then the four
@@ -149,14 +142,7 @@ const PALETTE_GROUP_LABELS: Record<CommandGroup, string> = {
  * `PALETTE_SCOPE_ORDER`'s; the words are
  * here because they are display copy.
  */
-const PALETTE_SCOPE_LABELS: Record<PaletteScope, string> = {
-  all: 'All',
-  skills: 'Skills',
-  conversations: 'Conversations',
-  files: 'Files',
-  text: 'Text',
-  actions: 'Actions',
-}
+const PALETTE_SCOPE_LABELS: Record<PaletteScope, string> = appCopy.ui.commandPalette.scopeLabels
 
 const PALETTE_SCOPE_TABS: TabItem<PaletteScope>[] = PALETTE_SCOPE_ORDER.map((scope) => ({
   id: scope,
@@ -164,23 +150,9 @@ const PALETTE_SCOPE_TABS: TabItem<PaletteScope>[] = PALETTE_SCOPE_ORDER.map((sco
 }))
 
 /** The one sentence the input asks for, per scope. */
-const PALETTE_PLACEHOLDER: Record<PaletteScope, string> = {
-  all: 'Search chats, skills, plugins, files, text, actions…',
-  skills: 'Filter installed skills…',
-  conversations: 'Search chats by title, folder or what was said…',
-  files: 'Search file names…',
-  text: 'Search text in files…',
-  actions: 'Search commands and actions…',
-}
+const PALETTE_PLACEHOLDER: Record<PaletteScope, string> = appCopy.ui.commandPalette.scopePlaceholders
 
-const PALETTE_INPUT_LABEL: Record<PaletteScope, string> = {
-  all: 'Search chats, skills, plugins, files, text in files, and actions',
-  skills: 'Filter installed skills for this agent CLI',
-  conversations: 'Search chats by title, folder or what was said in them',
-  files: 'Search file names',
-  text: 'Search text in files',
-  actions: 'Search commands and actions',
-}
+const PALETTE_INPUT_LABEL: Record<PaletteScope, string> = appCopy.ui.commandPalette.scopeInputLabels
 
 // With no query, each group shows a short preview rather than its full contents,
 // so the first frame stays calm and scannable instead of dumping every command.
@@ -709,6 +681,7 @@ export default function CommandPalette({
       {
         id: 'usage.show',
         label: appCopy.ui.commandPalette.showUsage,
+        // not-copy: search keywords that the palette matches against what a person types; they are never shown.
         keywords: 'cost tokens spend dashboard metrics statistics claude codex opencode gemini grok cursor',
         shortcut: shortcutFor('usage.show'),
         run: () => {
@@ -721,6 +694,7 @@ export default function CommandPalette({
             {
               id: 'usage.limits.show',
               label: appCopy.ui.commandPalette.showUsageLimits,
+              // not-copy: search keywords that the palette matches against what a person types; they are never shown.
               keywords: 'subscription plan limit five-hour weekly claude codex',
               shortcut: shortcutFor('usage.limits.show'),
               run: () => {
@@ -788,6 +762,7 @@ export default function CommandPalette({
         // "switch" still finds them, through the keywords.
         label: row.title,
         keywords: [
+          // not-copy: search keywords that the palette matches against what a person types; they are never shown.
           'switch to',
           here ? workspaceSearchKeywords(modeOfRow(row)) : row.machineName,
           facts.folderPath,
@@ -1241,7 +1216,7 @@ export default function CommandPalette({
         // No logo of its own, so the glyph its name picks: the mark the
         // Skills tab and the composer's pickers draw for it too.
         icon: { skill: true },
-        badge: 'Built in',
+        badge: appCopy.ui.commandPalette.builtIn,
         installed: false,
         run: () => void useInstalledSkillRef.current(skill.id, skill.name),
       })),
@@ -1253,7 +1228,7 @@ export default function CommandPalette({
         // Its plugin's artwork, which the skill's machine put on it, as
         // every other place that lists it draws it.
         icon: { ...extensionIconProps(skillArtwork(skill.pluginArtwork)), skill: true },
-        badge: 'Installed',
+        badge: appCopy.ui.commandPalette.installed,
         installed: true,
         run: () => void useInstalledSkillRef.current(skill.id, skill.name),
       })),
@@ -1762,7 +1737,7 @@ export default function CommandPalette({
                       <WorkingMark label={appCopy.ui.commandPalette.searching} />
                     </>
                   ) : (
-                    'No results'
+                    appCopy.ui.commandPalette.noResults
                   )}
                 </p>
               ) : (

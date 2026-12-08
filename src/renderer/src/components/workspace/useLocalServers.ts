@@ -168,27 +168,27 @@ export function useLocalServersOfConversation(
 
 /** Start the server's command again, as a process the Studio owns. Never throws. */
 export function runLocalServer(conversation: StudioLocalServerOwner, id: string): Promise<LocalServerActionResult> {
-  return act('localServers.run', conversation, id, 'could not be started')
+  return act('localServers.run', conversation, id, copy.workspace.useLocalServers.couldNotBeStarted)
 }
 
 /** Stop the run the Studio started. Never throws. */
 export function stopLocalServer(conversation: StudioLocalServerOwner, id: string): Promise<LocalServerActionResult> {
-  return act('localServers.stop', conversation, id, 'could not be stopped')
+  return act('localServers.stop', conversation, id, copy.workspace.useLocalServers.couldNotBeStopped)
 }
 
 /** Forget the link (and stop the Studio's own run of it). Never throws. */
 export function removeLocalServer(conversation: StudioLocalServerOwner, id: string): Promise<LocalServerActionResult> {
-  return act('localServers.remove', conversation, id, 'could not be removed')
+  return act('localServers.remove', conversation, id, copy.workspace.useLocalServers.couldNotBeRemoved)
 }
 
 async function act(
   method: 'localServers.run' | 'localServers.stop' | 'localServers.remove',
   conversation: StudioLocalServerOwner,
   id: string,
-  failed: string,
+  failed: (reason: string) => string,
 ): Promise<LocalServerActionResult> {
   const client = await localServersClient()
-  if (!client) return { ok: false, message: copy.workspace.useLocalServers.theServerThisStudioCan(failed) }
+  if (!client) return { ok: false, message: failed(copy.workspace.useLocalServers.thisCopyCannotManageLocalServers) }
   try {
     await client.request(method, { conversation, id })
     // The new state is not in the answer: it arrives as `localServers.changed`.
@@ -196,7 +196,7 @@ async function act(
   } catch (error) {
     return {
       ok: false,
-      message: copy.workspace.useLocalServers.theServer(failed, error instanceof Error ? error.message : String(error)),
+      message: failed(error instanceof Error ? error.message : String(error)),
     }
   }
 }

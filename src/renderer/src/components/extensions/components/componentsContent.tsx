@@ -48,6 +48,7 @@ export function TextView({ node, path }: Props): JSX.Element {
         'min-w-0',
         TEXT_SIZE[String(size)] ?? '',
         WEIGHT[String(weight)] ?? '',
+        // not-copy: these are CSS class names, which no person reads.
         truncate ? 'block truncate' : 'break-words',
         ink || quiet ? '' : 'text-[color:var(--text-default)]',
       ].join(' ')}
@@ -142,7 +143,11 @@ function useImage(src: string | undefined): string | null | undefined {
 function MarkdownImage({ src, alt }: { src: string; alt: string }): JSX.Element {
   const url = useImage(src)
   if (!url)
-    return <span className="text-[color:var(--text-muted)]">{alt ? alt : url === undefined ? '' : 'Image'}</span>
+    return (
+      <span className="text-[color:var(--text-muted)]">
+        {alt ? alt : url === undefined ? '' : copy.extensions.components.componentsContent.image}
+      </span>
+    )
   return <img src={url} alt={alt} className="inline-block max-w-full" />
 }
 
@@ -276,7 +281,10 @@ export function CalloutView({ node, path }: Props): JSX.Element {
 
 export function SkeletonView({ node }: Props): JSX.Element {
   const shape = String(node.props.shape ?? 'text')
-  const label = typeof node.props.label === 'string' && node.props.label ? node.props.label : 'Loading'
+  const label =
+    typeof node.props.label === 'string' && node.props.label
+      ? node.props.label
+      : copy.extensions.components.componentsContent.loading
   const lines = Math.max(1, Math.min(10, Number(node.props.lines ?? 3)))
   return (
     <div role="status" aria-label={label} aria-busy="true" className="flex flex-col gap-1.5">
@@ -384,7 +392,7 @@ export function UnsupportedView({ name }: { name: string }): JSX.Element {
       data-component-placeholder={name}
       className="rounded-sm border border-dashed border-[color:var(--border-default)] px-2 py-1 text-meta text-[color:var(--text-muted)]"
     >
-      {`${name} is not available in this copy of BuildDog.`}
+      {copy.extensions.components.componentsContent.isNotAvailableInThis(name)}
     </div>
   )
 }

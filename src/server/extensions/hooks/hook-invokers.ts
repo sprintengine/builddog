@@ -13,6 +13,7 @@ import {
   type AgentStarterResolver,
 } from '../../../main/automation/launch-permission-cap'
 import { nobodyInvoker, ownerInvoker, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
+import { copy } from '../../../shared/copy'
 
 // Who an action a hook guards runs as.
 //
@@ -45,7 +46,7 @@ export function invokerOfGrant(grant: StudioGrant): ExtensionInvoker {
   return {
     principal: studioGrantPrincipal(grant),
     permissionCeiling: grant.ceiling,
-    label: grant.owner ? 'you' : `"${grant.name}"`,
+    label: grant.owner ? copy.server.extensions.hooks.hookInvokers.you : `"${grant.name}"`,
     starter: grant.owner ? { kind: 'person' } : { kind: 'client', clientId: grant.clientId },
   }
 }
@@ -70,11 +71,11 @@ export function createHookInvokers(deps: {
   const ofStarter = (starter: AgentStarter | undefined): ExtensionInvoker => {
     switch (starter?.kind) {
       case 'person':
-        return ownerInvoker(null, 'you')
+        return ownerInvoker(null, copy.server.extensions.hooks.hookInvokers.you)
       case 'client':
         return ofClient(starter.clientId)
       case 'agent':
-        return ownerInvoker(starter.ceiling, 'the agent that started it', starter)
+        return ownerInvoker(starter.ceiling, copy.server.extensions.hooks.hookInvokers.theAgentThatStartedIt, starter)
       default:
         return nobodyInvoker()
     }
@@ -88,7 +89,9 @@ export function createHookInvokers(deps: {
     },
     ofGatewayCaller(context) {
       const starter = gatewayCallerStarter(context, deps.resolveAgentPermissionPreset, deps.agentStarterOf)
-      return starter.kind === 'agent' ? ownerInvoker(starter.ceiling, 'the agent', starter) : ofStarter(starter)
+      return starter.kind === 'agent'
+        ? ownerInvoker(starter.ceiling, copy.server.extensions.hooks.hookInvokers.theAgent, starter)
+        : ofStarter(starter)
     },
     bindClients(next) {
       grantFor = next

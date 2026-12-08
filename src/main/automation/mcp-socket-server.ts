@@ -26,6 +26,7 @@ import type {
   McpToolRegistration,
   McpToolResult,
 } from '../../shared/modules/mcp-tools'
+import { copy } from '../../shared/copy'
 
 // Minimal MCP server over a local socket: newline-delimited JSON-RPC 2.0 —
 // the same framing as MCP's stdio transport, carried on a Unix domain socket
@@ -178,7 +179,11 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
       if (buffer.length > MAX_LINE_BYTES) {
         respond(
           socket,
-          jsonRpcErrorResponse(null, JSONRPC_INVALID_REQUEST, 'Request frame exceeds the 1 MiB line limit.'),
+          jsonRpcErrorResponse(
+            null,
+            JSONRPC_INVALID_REQUEST,
+            copy.main.automation.mcpSocketServer.requestFrameExceedsThe1,
+          ),
         )
         socket.destroy()
         return
@@ -213,13 +218,20 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
     try {
       parsed = JSON.parse(line)
     } catch {
-      respond(socket, jsonRpcErrorResponse(null, JSONRPC_PARSE_ERROR, 'Request is not valid JSON.'))
+      respond(
+        socket,
+        jsonRpcErrorResponse(null, JSONRPC_PARSE_ERROR, copy.main.automation.mcpSocketServer.requestIsNotValidJSON),
+      )
       return
     }
     if (!isRecord(parsed) || parsed.jsonrpc !== '2.0' || typeof parsed.method !== 'string') {
       respond(
         socket,
-        jsonRpcErrorResponse(idOf(parsed), JSONRPC_INVALID_REQUEST, 'Request is not a JSON-RPC 2.0 message.'),
+        jsonRpcErrorResponse(
+          idOf(parsed),
+          JSONRPC_INVALID_REQUEST,
+          copy.main.automation.mcpSocketServer.requestIsNotAJSON,
+        ),
       )
       return
     }
@@ -265,7 +277,14 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
     } catch (error) {
       options.log?.(`automation tool dispatch threw: ${message(error)}`)
       if (!isNotification) {
-        respond(socket, jsonRpcErrorResponse(id, JSONRPC_INTERNAL_ERROR, `Internal error: ${message(error)}`))
+        respond(
+          socket,
+          jsonRpcErrorResponse(
+            id,
+            JSONRPC_INTERNAL_ERROR,
+            copy.main.automation.mcpSocketServer.internalError(message(error)),
+          ),
+        )
       }
     }
   }
@@ -292,7 +311,10 @@ function respond(socket: Socket, payload: Record<string, unknown>): void {
   // line becomes an explicit tool error rather than a frame a bridge or a
   // tailnet peer refuses and drops the connection over.
   if (Buffer.byteLength(line, 'utf8') > MAX_LINE_BYTES && 'id' in payload) {
-    const message = `The result was too large to send (${Buffer.byteLength(line, 'utf8')} bytes; the limit is ${MAX_LINE_BYTES}). Ask for less.`
+    const message = copy.main.automation.mcpSocketServer.theResultWasTooLarge(
+      Buffer.byteLength(line, 'utf8'),
+      MAX_LINE_BYTES,
+    )
     const structured = { error: { code: 'result_too_large', message } }
     line = JSON.stringify({
       jsonrpc: '2.0',

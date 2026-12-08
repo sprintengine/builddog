@@ -115,6 +115,7 @@ export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => vo
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      // not-copy: A CSS selector that code matches elements against, which no person reads.
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]'))
         return
       const direction = diagramZoomKey(event.key)

@@ -6,6 +6,7 @@
 
 import { isRecord } from '../records'
 import type { TourChanges, TourSide, TourStepInput, TourStepKind } from './tour-types'
+import { copy } from '../copy'
 
 export const TOUR_MAX_STEPS = 60
 export const TOUR_MAX_TITLE = 120
@@ -33,7 +34,7 @@ function isPositiveInt(value: unknown): value is number {
 
 export function parseChanges(value: unknown, errors: string[]): TourChanges | null {
   if (!isRecord(value)) {
-    errors.push('changes: required — {kind: "changelist"}, {kind: "worktree"} or {kind: "range", base, head}.')
+    errors.push(copy.shared.tours.tourInput.changesRequiredKindChangelistKind)
     return null
   }
   if (value.kind === 'changelist' || value.kind === 'worktree') return { kind: value.kind }
@@ -41,12 +42,12 @@ export function parseChanges(value: unknown, errors: string[]): TourChanges | nu
     const base = text(value.base)
     const head = text(value.head)
     if (!base || !head) {
-      errors.push('changes: a range needs both `base` and `head` (a commit, branch or tag each).')
+      errors.push(copy.shared.tours.tourInput.changesARangeNeedsBoth)
       return null
     }
     return { kind: 'range', base, head }
   }
-  errors.push(`changes.kind: must be "changelist", "worktree" or "range"; got ${JSON.stringify(value.kind)}.`)
+  errors.push(copy.shared.tours.tourInput.changesKindMustBe(JSON.stringify(value.kind)))
   return null
 }
 
@@ -57,29 +58,29 @@ export function parseChanges(value: unknown, errors: string[]): TourChanges | nu
 export function parseStep(value: unknown, position: number, errors: string[]): TourStepInput | null {
   const where = `steps[${position - 1}]`
   if (!isRecord(value)) {
-    errors.push(`${where}: must be an object.`)
+    errors.push(copy.shared.tours.tourInput.mustBeAnObject(where))
     return null
   }
   const before = errors.length
   const id = text(value.id)
-  const label = id ? `Step ${position} ("${id}")` : where
-  if (!id) errors.push(`${where}: \`id\` is required (a short slug such as "retry-loop").`)
-  else if (!STEP_ID.test(id)) errors.push(`${label}: id may use letters, digits, ".", "_" and "-" (max 64).`)
+  const label = id ? copy.shared.tours.tourInput.step(position, id) : where
+  if (!id) errors.push(copy.shared.tours.tourInput.idIsRequiredAShort(where))
+  else if (!STEP_ID.test(id)) errors.push(copy.shared.tours.tourInput.idMayUseLettersDigits(label))
   const title = text(value.title)
-  if (!title) errors.push(`${label}: \`title\` is required.`)
-  else if (title.length > TOUR_MAX_TITLE) errors.push(`${label}: title is over ${TOUR_MAX_TITLE} characters.`)
+  if (!title) errors.push(copy.shared.tours.tourInput.titleIsRequired(label))
+  else if (title.length > TOUR_MAX_TITLE) errors.push(copy.shared.tours.tourInput.titleIsOver(label, TOUR_MAX_TITLE))
   const body = typeof value.body === 'string' ? value.body.trim() : ''
-  if (!body) errors.push(`${label}: \`body\` is required (markdown).`)
-  else if (body.length > TOUR_MAX_BODY) errors.push(`${label}: body is over ${TOUR_MAX_BODY} characters.`)
+  if (!body) errors.push(copy.shared.tours.tourInput.bodyIsRequiredMarkdown(label))
+  else if (body.length > TOUR_MAX_BODY) errors.push(copy.shared.tours.tourInput.bodyIsOver(label, TOUR_MAX_BODY))
   const path = text(value.path)
-  if (!path) errors.push(`${label}: \`path\` is required (repository-relative).`)
+  if (!path) errors.push(copy.shared.tours.tourInput.pathIsRequiredRepositoryRelative(label))
   const normalizedPath = path ? normalizeTourPath(path) : null
-  if (path && !normalizedPath) errors.push(`${label}: path "${path}" must be relative to the repository root.`)
+  if (path && !normalizedPath) errors.push(copy.shared.tours.tourInput.pathMustBeRelativeTo(label, path))
   const side = value.side === undefined ? 'new' : value.side
-  if (side !== 'new' && side !== 'old') errors.push(`${label}: side must be "new" or "old".`)
+  if (side !== 'new' && side !== 'old') errors.push(copy.shared.tours.tourInput.sideMustBeNewOr(label))
   const kind = value.kind === undefined ? undefined : value.kind
   if (kind !== undefined && !KINDS.includes(kind as TourStepKind)) {
-    errors.push(`${label}: kind must be one of ${KINDS.join(', ')}.`)
+    errors.push(copy.shared.tours.tourInput.kindMustBeOneOf(label, KINDS))
   }
 
   const anchors = ['lines', 'hunk', 'match', 'fileOnly'].filter(
@@ -88,31 +89,31 @@ export function parseStep(value: unknown, position: number, errors: string[]): T
   if (anchors.length !== 1) {
     errors.push(
       anchors.length === 0
-        ? `${label}: give exactly one anchor — match, hunk, lines or fileOnly: true.`
-        : `${label}: give exactly one anchor; this step has ${anchors.join(' and ')}.`,
+        ? copy.shared.tours.tourInput.giveExactlyOneAnchorMatch(label)
+        : copy.shared.tours.tourInput.giveExactlyOneAnchorThisStepHas(label, anchors),
     )
   }
   let lines: [number, number] | undefined
   if (value.lines !== undefined) {
     const raw = value.lines
     if (!Array.isArray(raw) || raw.length !== 2 || !isPositiveInt(raw[0]) || !isPositiveInt(raw[1])) {
-      errors.push(`${label}: lines must be [start, end], two positive integers.`)
+      errors.push(copy.shared.tours.tourInput.linesMustBeStartEnd(label))
     } else {
       lines = [raw[0], raw[1]]
     }
   }
   if (value.hunk !== undefined && !isPositiveInt(value.hunk)) {
-    errors.push(`${label}: hunk must be a positive integer (1 is the file's first change).`)
+    errors.push(copy.shared.tours.tourInput.hunkMustBeAPositive(label))
   }
   if (value.match !== undefined && (typeof value.match !== 'string' || !value.match.trim())) {
-    errors.push(`${label}: match must be non-empty text.`)
+    errors.push(copy.shared.tours.tourInput.matchMustBeNonEmpty(label))
   }
   if (value.lineCount !== undefined) {
-    if (!isPositiveInt(value.lineCount)) errors.push(`${label}: lineCount must be a positive integer.`)
-    else if (value.match === undefined) errors.push(`${label}: lineCount only goes with match.`)
+    if (!isPositiveInt(value.lineCount)) errors.push(copy.shared.tours.tourInput.lineCountMustBeAPositive(label))
+    else if (value.match === undefined) errors.push(copy.shared.tours.tourInput.lineCountOnlyGoesWithMatch(label))
   }
   if (value.fileOnly !== undefined && value.fileOnly !== true && value.fileOnly !== false) {
-    errors.push(`${label}: fileOnly must be true.`)
+    errors.push(copy.shared.tours.tourInput.fileOnlyMustBeTrue(label))
   }
   if (errors.length > before) return null
 
@@ -147,11 +148,11 @@ export function normalizeTourPath(path: string): string | null {
 
 export function parseSteps(value: unknown, errors: string[], options: { allowEmpty?: boolean } = {}): TourStepInput[] {
   if (!Array.isArray(value) || (!options.allowEmpty && value.length === 0)) {
-    errors.push('steps: required — a non-empty array of steps.')
+    errors.push(copy.shared.tours.tourInput.stepsRequiredANonEmpty)
     return []
   }
   if (value.length > TOUR_MAX_STEPS) {
-    errors.push(`steps: at most ${TOUR_MAX_STEPS} per tour; split a longer walk into two tours.`)
+    errors.push(copy.shared.tours.tourInput.stepsAtMost(TOUR_MAX_STEPS))
     return []
   }
   const steps: TourStepInput[] = []
@@ -170,7 +171,7 @@ export function duplicateIdErrors(ids: readonly string[]): string[] {
     if (seen.has(id)) dupes.add(id)
     seen.add(id)
   }
-  return [...dupes].map((id) => `Step id "${id}" is used more than once; ids must be unique within a tour.`)
+  return [...dupes].map((id) => copy.shared.tours.tourInput.stepIdIsUsedMore(id))
 }
 
 /**
@@ -183,10 +184,11 @@ export function parseTourCreate(
 ): { ok: true; value: TourCreateInput } | { ok: false; errors: string[]; partial: TourCreateInput | null } {
   const errors: string[] = []
   const title = text(args.title)
-  if (!title) errors.push('title: required.')
-  else if (title.length > TOUR_MAX_TITLE) errors.push(`title: at most ${TOUR_MAX_TITLE} characters.`)
+  if (!title) errors.push(copy.shared.tours.tourInput.titleRequired)
+  else if (title.length > TOUR_MAX_TITLE) errors.push(copy.shared.tours.tourInput.titleAtMost(TOUR_MAX_TITLE))
   const overview = typeof args.overview === 'string' ? args.overview.trim() : undefined
-  if (overview && overview.length > TOUR_MAX_OVERVIEW) errors.push(`overview: at most ${TOUR_MAX_OVERVIEW} characters.`)
+  if (overview && overview.length > TOUR_MAX_OVERVIEW)
+    errors.push(copy.shared.tours.tourInput.overviewAtMost(TOUR_MAX_OVERVIEW))
   const changes = parseChanges(args.changes, errors)
   const steps = parseSteps(args.steps, errors)
   errors.push(...duplicateIdErrors(steps.map((step) => step.id)))
@@ -221,11 +223,11 @@ export type TourUpdateInput = {
 export function parseTourUpdate(args: Record<string, unknown>): Parsed<TourUpdateInput> {
   const errors: string[] = []
   const tourId = text(args.tourId)
-  if (!tourId) errors.push('tourId: required.')
+  if (!tourId) errors.push(copy.shared.tours.tourInput.tourIdRequired)
   const out: TourUpdateInput = { tourId: tourId ?? '' }
   if (args.insertAfter !== undefined) {
     if (!isRecord(args.insertAfter)) {
-      errors.push('insertAfter: must be {after?: stepId | null, steps: [...]}.')
+      errors.push(copy.shared.tours.tourInput.insertAfterMustBeAfterStepId)
     } else {
       const after =
         args.insertAfter.after === undefined
@@ -240,7 +242,7 @@ export function parseTourUpdate(args: Record<string, unknown>): Parsed<TourUpdat
   if (args.replace !== undefined) out.replace = parseSteps(args.replace, errors)
   if (args.remove !== undefined) {
     if (!Array.isArray(args.remove) || !args.remove.every((id) => typeof id === 'string')) {
-      errors.push('remove: must be an array of step ids.')
+      errors.push(copy.shared.tours.tourInput.removeMustBeAnArray)
     } else {
       out.remove = args.remove as string[]
     }
@@ -249,7 +251,7 @@ export function parseTourUpdate(args: Record<string, unknown>): Parsed<TourUpdat
   if (title) out.title = title.slice(0, TOUR_MAX_TITLE)
   if (typeof args.overview === 'string') out.overview = args.overview.trim().slice(0, TOUR_MAX_OVERVIEW)
   if (!out.insertAfter && !out.replace && !out.remove && !out.title && out.overview === undefined) {
-    errors.push('Nothing to update: give insertAfter, replace, remove, title or overview.')
+    errors.push(copy.shared.tours.tourInput.nothingToUpdateGiveInsertAfter)
   }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value: out }
 }

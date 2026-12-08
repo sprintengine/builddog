@@ -4,15 +4,17 @@
 // the person last wrote in each (Date), as the desktop sidebar's By date list
 // is. The date rule itself is `chatDateSections`.
 
+import { copy } from "../../../../src/shared/copy";
+
 export type ChatGrouping = "recent" | "project" | "date";
 
 /** The choices in the order Settings offers them. */
 export const CHAT_GROUPINGS: readonly ChatGrouping[] = ["recent", "project", "date"];
 
 export const CHAT_GROUPING_LABEL: Record<ChatGrouping, string> = {
-  recent: "Recent",
-  project: "Project",
-  date: "Date",
+  recent: copy.phone.conversations.chatGrouping.recent,
+  project: copy.phone.conversations.chatGrouping.project,
+  date: copy.phone.conversations.chatGrouping.date,
 };
 
 /**

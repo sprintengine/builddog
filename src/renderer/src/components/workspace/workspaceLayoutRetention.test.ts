@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import {
   computeRetainedWorkspaceLayoutIds,
   layerRetentionInputs,
+  layersHoldingTerminals,
   WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
   WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
+  WORKSPACE_LAYOUT_RETAINED_IDLE_CHAT_LIMIT,
   WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
   workspaceLayers,
 } from './workspaceLayoutRetention'
@@ -137,6 +139,7 @@ test('workspaceLayoutRetention', async () => {
   assert.equal(WORKSPACE_LAYOUT_IDLE_UNLOAD_MS, 60 * MINUTE)
   assert.equal(WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT, 4)
   assert.equal(WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT, 10)
+  assert.equal(WORKSPACE_LAYOUT_RETAINED_IDLE_CHAT_LIMIT, 12)
 
   // At the production one-hour idle window, a layout idle for 45 minutes (which
   // expired under the old 30-minute window) is still retained, while one idle
@@ -272,4 +275,71 @@ test("a busy chat no record keeps (another machine's, held by address) stays mou
     startingIds: [],
   })
   assert.ok(browsing.busyWorkspaceIds.has(paired))
+})
+
+test('idle chats are kept in greater number than layouts that hold a terminal', () => {
+  const NOW = 1_000_000
+  // Newest first after the active one: chat, terminal, chat, terminal, and so on.
+  const ids = Array.from({ length: 10 }, (_, index) => (index % 2 === 0 ? `chat-${index}` : `terminal-${index}`))
+  const input = {
+    visibleWorkspaceIds: ['active', ...ids],
+    activeWorkspaceId: 'active',
+    mountedWorkspaceIds: ['active', ...ids],
+    busyWorkspaceIds: new Set<string>(),
+    lastFocusedAtByWorkspaceId: Object.fromEntries(ids.map((id, index) => [id, NOW - (index + 1) * 1_000])),
+    now: NOW,
+    idleUnloadMs: 60 * 60_000,
+    inactiveLimit: 2,
+    busyLimit: 10,
+    terminalWorkspaceIds: new Set(ids.filter((id) => id.startsWith('terminal'))),
+  }
+
+  // The terminal cap stops the third terminal; the chats go on to the overall cap.
+  const kept = computeRetainedWorkspaceLayoutIds({ ...input, idleChatLimit: 6 })
+  assert.deepEqual(kept.retainedWorkspaceIds, [
+    'active',
+    'chat-0',
+    'terminal-1',
+    'chat-2',
+    'terminal-3',
+    'chat-4',
+    'chat-6',
+  ])
+  assert.deepEqual(
+    kept.evicted.map((entry) => [entry.workspaceId, entry.reason]),
+    [
+      ['terminal-5', 'inactive-limit'],
+      ['terminal-7', 'inactive-limit'],
+      ['chat-8', 'inactive-limit'],
+      ['terminal-9', 'inactive-limit'],
+    ],
+  )
+
+  // A terminal counts against the overall cap as well.
+  assert.deepEqual(computeRetainedWorkspaceLayoutIds({ ...input, idleChatLimit: 3 }).retainedWorkspaceIds, [
+    'active',
+    'chat-0',
+    'terminal-1',
+    'chat-2',
+  ])
+
+  // With no word on which layouts hold a terminal, every one is held to the terminal cap.
+  assert.deepEqual(
+    computeRetainedWorkspaceLayoutIds({ ...input, terminalWorkspaceIds: undefined, idleChatLimit: 6 })
+      .retainedWorkspaceIds,
+    ['active', 'chat-0', 'terminal-1'],
+  )
+})
+
+test('a layer holds a terminal when an agent or a session in it is one', () => {
+  const holding = layersHoldingTerminals({
+    records: [
+      { id: 'chat', agentRuntimeKinds: ['conversation'] },
+      { id: 'terminal-agent', agentRuntimeKinds: ['conversation', 'terminal'] },
+      { id: 'agents-unknown', agentRuntimeKinds: [] },
+      { id: 'chat-with-shell', agentRuntimeKinds: ['conversation'] },
+    ],
+    terminalSessionLayerIds: ['chat-with-shell'],
+  })
+  assert.deepEqual([...holding].sort(), ['agents-unknown', 'chat-with-shell', 'terminal-agent'])
 })

@@ -23,17 +23,17 @@ export function modelDiscoveryLine(input: {
   refreshing?: boolean
   now: number
 }): string {
-  if (input.refreshing) return `Asking ${input.name} for its models…`
+  if (input.refreshing) return copy.settings.modelDiscoveryLine.askingForItsModels(input.name)
   const catalog = input.catalog
   // An empty answer lists nothing of the CLI's (mergeCliModelCatalog), so it
   // reads as no answer here too.
   if (!catalog || !Array.isArray(catalog.models) || catalog.models.length === 0) {
-    return `${input.name} has not reported its models.`
+    return copy.settings.modelDiscoveryLine.hasNotReportedItsModels(input.name)
   }
   const version = bareVersion(catalog.cliVersion, input.name)
   const from = version ? `${input.name} ${version}` : input.name
   const when = formatRelativeMsAgo(Date.parse(catalog.fetchedAt), input.now)
-  return when ? `From ${from}, checked ${when}` : `From ${from}`
+  return when ? copy.settings.modelDiscoveryLine.fromChecked(from, when) : copy.settings.modelDiscoveryLine.from(from)
 }
 
 // A CLI's `--version` line often names the CLI again ("2.1.296 (Claude Code)"),
@@ -65,8 +65,8 @@ export function modelRefreshProblem(input: {
   const fetchedAt = catalog ? Date.parse(catalog.fetchedAt) : Number.NaN
   if (Number.isFinite(fetchedAt) && fetchedAt >= outcome.at) return null
   const typeIt = hasRows
-    ? 'The list below stays as it was. To use another model, type its id.'
-    : 'Type a model id below to add one.'
+    ? copy.settings.modelDiscoveryLine.theListBelowStaysAs
+    : copy.settings.modelDiscoveryLine.typeAModelIdBelow
   if (outcome.skipped === 'not-installed') {
     return { title: copy.settings.modelDiscoveryLine.isNotInstalledOnThis(name), hint: typeIt }
   }
@@ -81,13 +81,16 @@ export function modelRefreshProblem(input: {
 }
 
 // The reason arrives in the probe's words, which restate what the title says.
-// A managed install's own message is the useful part; keep that.
+// A managed install's own message is the useful part; keep that. The answer
+// carries only the words, so the opening that is stripped off and the sentence
+// for an empty list come from the catalogue entries that the Studio words them
+// with, never from a second copy here.
 function cleanDetail(error: string | undefined, name: string): string | undefined {
   const text = error?.trim()
   if (!text) return undefined
-  const lead = `${name} did not list its models: `
-  const stripped = text.startsWith(lead) ? text.slice(lead.length) : text
-  if (stripped === `${name} listed no models.`) return undefined
+  const lead = copy.main.modelDiscovery.agentSdkProbe.didNotListItsModels2(name, '')
+  const stripped = lead && text.startsWith(lead) ? text.slice(lead.length) : text
+  if (stripped === copy.main.modelDiscovery.service.listedNoModels(name)) return undefined
   // "process exited with code 1. stderr: <what it said>": what it said is the reason.
   return stripped.replace(/^.*?\bstderr:\s*/s, '').replace(/\s+/g, ' ')
 }

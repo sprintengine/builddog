@@ -10,6 +10,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to who may reach its Studio's agents from that machine:
 // the gateway's status (`gateway.status`), the tokens its loopback HTTP
@@ -48,8 +49,7 @@ function commandId(): string {
 
 async function served() {
   const client = await windowStudioClient()
-  if (!client.supports(STUDIO_ACCESS_CAPABILITY))
-    throw new Error('This copy of BuildDog does not say who may reach it.')
+  if (!client.supports(STUDIO_ACCESS_CAPABILITY)) throw new Error(copy.studio.access.thisCopyOfBuildDogDoes)
   return client
 }
 

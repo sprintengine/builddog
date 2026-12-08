@@ -68,6 +68,7 @@ import type {
 } from '../shared/workspace'
 import { hostIdToRecord, type ExecutionHostId } from '../shared/execution-host'
 import type { WorkspaceRegistryStore } from './workspace-registry-store'
+import { copy } from '../shared/copy'
 
 export type WorkspaceRegistryDiagnostic = {
   level: 'warning'
@@ -160,6 +161,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
   // read stands in its place, until the next write replaces it whole.
   let recordsKnown = loaded.status !== 'unreadable'
   if (loaded.status === 'unreadable') {
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     options.logDiagnostic?.({
       level: 'warning',
       title: 'Workspace registry unreadable',
@@ -345,7 +347,9 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
           view.route === route &&
           !isWaitingChatViewKey(chatViewKeyOf({ ...view, environmentId })),
       )
-      return waits ? { ok: true } : { ok: false, reason: 'nothing_to_place', message: `No view waits on "${route}".` }
+      return waits
+        ? { ok: true }
+        : { ok: false, reason: 'nothing_to_place', message: copy.main.workspaceRegistryService.noViewWaitsOn(route) }
     }
     // A forget that names the environments the machine took is an event with
     // no view of it too: every window lets go of what it keeps of their chats.
@@ -353,17 +357,21 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       const { route, environmentIds } = command.payload
       return state.chatViews.some((view) => view.route === route) || (environmentIds?.length ?? 0) > 0
         ? { ok: true }
-        : { ok: false, reason: 'nothing_to_forget', message: `No view is of a chat on "${route}".` }
+        : { ok: false, reason: 'nothing_to_forget', message: copy.main.workspaceRegistryService.noViewIsOfA(route) }
     }
     if (command.type === 'workspace.update_layout') {
       const view = state.chatViews.find((candidate) => candidate.key === command.payload.chat)
       if (!view)
-        return { ok: false, reason: 'unknown_chat_view', message: `No window holds "${command.payload.chat}".` }
+        return {
+          ok: false,
+          reason: 'unknown_chat_view',
+          message: copy.main.workspaceRegistryService.noWindowHolds(command.payload.chat),
+        }
       if (!shouldApplyFieldEdit(view.layoutEditedAt, command.payload.editedAt))
         return {
           ok: false,
           reason: 'stale_edit',
-          message: `A newer layout of "${command.payload.chat}" is already applied; this window is behind and converges on it.`,
+          message: copy.main.workspaceRegistryService.aNewerLayoutOfIs(command.payload.chat),
         }
       return { ok: true }
     }
@@ -373,7 +381,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       return {
         ok: false,
         reason: 'unknown_workspace',
-        message: `Workspace "${workspaceId}" was removed; the edit was not applied.`,
+        message: copy.main.workspaceRegistryService.workspaceWasRemovedTheEdit(workspaceId),
       }
     }
     const record = getRecord(workspaceId)
@@ -381,7 +389,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       return {
         ok: false,
         reason: 'unknown_workspace',
-        message: `Workspace "${workspaceId}" is not in the registry.`,
+        message: copy.main.workspaceRegistryService.workspaceIsNotInThe(workspaceId),
       }
     }
     // A record that entered through an older path may carry no stamp map; an
@@ -393,9 +401,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
         return {
           ok: false,
           reason: 'stale_edit',
-          message:
-            `A newer edit to "${field}" on workspace "${workspaceId}" is already applied; ` +
-            'this window is behind and converges on the current value.',
+          message: copy.main.workspaceRegistryService.aNewerEditToFieldIsApplied(field, workspaceId),
         }
       }
     }
@@ -406,9 +412,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
         return {
           ok: false,
           reason: 'stale_edit',
-          message:
-            `A newer edit to agent "${command.payload.agentId}" in workspace "${workspaceId}" is already ` +
-            'applied; this window is behind and converges on the current value.',
+          message: copy.main.workspaceRegistryService.aNewerEditToAgentIsApplied(command.payload.agentId, workspaceId),
         }
       }
     }
@@ -425,7 +429,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     return {
       ok: false,
       reason: 'retired_workspace_mode',
-      message: `Workspace mode "${String(mode)}" was retired; the workspace was not added to the registry.`,
+      message: copy.main.workspaceRegistryService.workspaceModeWasRetiredThe(String(mode)),
     }
   }
 

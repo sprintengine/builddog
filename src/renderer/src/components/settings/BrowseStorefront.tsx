@@ -144,7 +144,12 @@ export function PluginDetailPanel({
     <Modal open onClose={onClose} labelledBy={titleId} size="wide" layout="panel">
       <ModalHeader
         title={plugin.name}
-        subtitle={[trust.label, plugin.publisher.name, `Version ${plugin.latest}`, plugin.category]
+        subtitle={[
+          trust.label,
+          plugin.publisher.name,
+          appCopy.settings.browseStorefront.version(plugin.latest),
+          plugin.category,
+        ]
           .filter(Boolean)
           .join(' · ')}
         titleId={titleId}
@@ -309,7 +314,9 @@ function PluginSkillsList({ skills }: { skills: NonNullable<MarketplacePluginEnt
       </ul>
       {skills.length > SKILLS_COLLAPSE_LIMIT ? (
         <GhostButton size="sm" className="mt-1.5" onClick={() => setShowAll((value) => !value)}>
-          {showAll ? 'Show fewer' : `Show ${hiddenCount} more`}
+          {showAll
+            ? appCopy.settings.browseStorefront.showFewer
+            : appCopy.settings.browseStorefront.showMore(hiddenCount)}
         </GhostButton>
       ) : null}
     </div>

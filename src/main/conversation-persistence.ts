@@ -8,6 +8,7 @@ import {
   resolveConversationPath,
 } from './conversation-file-access'
 import { conversationConfinementRoot } from './workspace-store'
+import { copy } from '../shared/copy'
 
 export const MAX_CONVERSATION_TRANSCRIPT_BYTES = 64 * 1024 * 1024
 export const MAX_CONVERSATION_METADATA_BYTES = 8 * 1024 * 1024
@@ -27,7 +28,8 @@ async function storagePath(rootPath: string, requested: string, createParents = 
   const inspect = async (create: boolean) => {
     let current = root
     const rootInfo = await lstat(root)
-    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error('Conversation storage root changed.')
+    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink())
+      throw new Error(copy.main.conversationPersistence.conversationStorageRootChanged)
     const identities = [identity(rootInfo)]
     for (const part of relative(root, dirname(path)).split(sep).filter(Boolean)) {
       current = resolve(current, part)
@@ -37,7 +39,7 @@ async function storagePath(rootPath: string, requested: string, createParents = 
         })
       const info = await lstat(current)
       if (!info.isDirectory() || info.isSymbolicLink())
-        throw new Error('Conversation storage parent is not a real directory.')
+        throw new Error(copy.main.conversationPersistence.conversationStorageParentIsNot)
       identities.push(identity(info))
     }
     return identities.join('/')
@@ -47,7 +49,8 @@ async function storagePath(rootPath: string, requested: string, createParents = 
     root,
     path,
     verify: async () => {
-      if ((await inspect(false)) !== before) throw new Error('Conversation storage changed during access.')
+      if ((await inspect(false)) !== before)
+        throw new Error(copy.main.conversationPersistence.conversationStorageChangedDuring)
     },
   }
 }
@@ -95,7 +98,7 @@ export async function openConversationAppendFile(
     const checked = await openConfinedExistingFile(guard.root, guard.path, 'append')
     try {
       if (identity(await checked.stat()) !== inode)
-        throw new Error('Conversation storage file changed during creation.')
+        throw new Error(copy.main.conversationPersistence.conversationStorageFileChangedDuring)
     } finally {
       await checked.close()
     }
@@ -109,14 +112,14 @@ export async function openConversationAppendFile(
 
 export async function writeConversationStorage(rootPath: string, path: string, content: string): Promise<void> {
   if (Buffer.byteLength(content) > MAX_CONVERSATION_METADATA_BYTES)
-    throw new Error('Conversation metadata exceeds the storage limit.')
+    throw new Error(copy.main.conversationPersistence.conversationMetadataExceedsThe)
   const guard = await storagePath(rootPath, path, true)
   const previous = await lstat(guard.path).catch((error) => {
     if (missing(error)) return null
     throw error
   })
   if (previous && (!previous.isFile() || previous.isSymbolicLink() || previous.nlink !== 1))
-    throw new Error('Conversation storage target is not a private regular file.')
+    throw new Error(copy.main.conversationPersistence.conversationStorageTargetIsNot)
   const temp = `${guard.path}.${randomUUID()}.tmp`
   const file = await openConversationAppendFile(guard.root, temp, true)
   const inode = identity(await file.stat())
@@ -130,10 +133,10 @@ export async function writeConversationStorage(rootPath: string, path: string, c
       throw error
     })
     if ((current ? identity(current) : null) !== (previous ? identity(previous) : null) || current?.isSymbolicLink())
-      throw new Error('Conversation storage target changed during write.')
+      throw new Error(copy.main.conversationPersistence.conversationStorageTargetChanged)
     const temporary = await lstat(temp)
     if (!temporary.isFile() || temporary.isSymbolicLink() || temporary.nlink !== 1 || identity(temporary) !== inode)
-      throw new Error('Conversation temporary file changed during write.')
+      throw new Error(copy.main.conversationPersistence.conversationTemporaryFileChanged)
     await rename(temp, guard.path)
   } finally {
     await file.close().catch(() => undefined)
@@ -155,9 +158,9 @@ export async function removeConversationStorage(rootPath: string, path: string):
     throw error
   })
   if (!info) return
-  if (info.isSymbolicLink()) throw new Error('Conversation storage cannot be a symbolic link.')
+  if (info.isSymbolicLink()) throw new Error(copy.main.conversationPersistence.conversationStorageCannotBeA)
   await guard.verify()
   if (info.isDirectory()) await rm(guard.path, { recursive: true })
   else if (info.isFile()) await unlink(guard.path)
-  else throw new Error('Conversation storage is not a regular file or directory.')
+  else throw new Error(copy.main.conversationPersistence.conversationStorageIsNotA)
 }

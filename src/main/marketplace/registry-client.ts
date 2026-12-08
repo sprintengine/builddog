@@ -11,6 +11,7 @@ import {
 } from '../../shared/marketplace'
 import { findMarketplaceResourcePath } from './resources'
 import { readStudioEnv } from '../../shared/studio-env'
+import { copy } from '../../shared/copy'
 
 export const DEFAULT_MARKETPLACE_REGISTRY_URL = `https://raw.githubusercontent.com/${MARKETPLACE_CANONICAL_SOURCE.owner}/${MARKETPLACE_CANONICAL_SOURCE.repo}/${MARKETPLACE_CANONICAL_SOURCE.ref}/marketplace.json`
 const MARKETPLACE_REGISTRY_CACHE_FILENAME = 'marketplace-registry-cache.json'
@@ -129,7 +130,7 @@ export class MarketplaceRegistryClient {
         'offline',
         registryUrl,
         cache,
-        `Marketplace registry is offline. ${formatError(error)}`,
+        copy.main.marketplace.registryClient.registryIsOffline(formatError(error)),
       )
     }
 
@@ -141,7 +142,7 @@ export class MarketplaceRegistryClient {
           registryUrl,
           stale: false,
           statusCode: response.status,
-          message: 'Marketplace registry returned 304 Not Modified, but no usable cache exists.',
+          message: copy.main.marketplace.registryClient.marketplaceRegistryReturned304Not,
         }
       }
       return registrySuccess(registryUrl, cache.marketplace, {
@@ -154,7 +155,7 @@ export class MarketplaceRegistryClient {
     }
 
     if (!response.ok) {
-      const message = `Marketplace registry fetch failed with HTTP ${response.status}.`
+      const message = copy.main.marketplace.registryClient.registryFetchFailedWithHTTP(response.status)
       if (response.status === 404 || isTransientStatus(response.status)) {
         return this.staleSeedOrFailure('fetch-error', registryUrl, cache, message, response.status)
       }
@@ -176,7 +177,7 @@ export class MarketplaceRegistryClient {
         'offline',
         registryUrl,
         cache,
-        `Marketplace registry response could not be read. ${formatError(error)}`,
+        copy.main.marketplace.registryClient.registryResponseCouldNotBeRead(formatError(error)),
       )
     }
 
@@ -188,7 +189,7 @@ export class MarketplaceRegistryClient {
         registryUrl,
         stale: false,
         issues: parsed.issues,
-        message: 'Marketplace registry returned invalid marketplace.json.',
+        message: copy.main.marketplace.registryClient.marketplaceRegistryReturnedInvalid,
       }
     }
 
@@ -355,7 +356,7 @@ export class MarketplaceRegistryClient {
         registryUrl,
         stale: false,
         issues: seed.issues,
-        message: 'Packaged marketplace registry seed is invalid.',
+        message: copy.main.marketplace.registryClient.packagedMarketplaceRegistrySeedIs,
       }
     }
 
@@ -367,7 +368,7 @@ export class MarketplaceRegistryClient {
       stale: false,
       fetchedAt: this.now().toISOString(),
       marketplace: seed.marketplace,
-      message: `${failureMessage} Showing packaged marketplace registry seed.`,
+      message: copy.main.marketplace.registryClient.showingPackagedMarketplaceRegistry(failureMessage),
     }
   }
 
@@ -406,11 +407,11 @@ function parseHttpsUrl(value: string): { ok: true; url: URL } | { ok: false; mes
   try {
     const url = new URL(value)
     if (url.protocol !== 'https:') {
-      return { ok: false, message: 'Marketplace registry URL must use HTTPS.' }
+      return { ok: false, message: copy.main.marketplace.registryClient.marketplaceRegistryURLMustUse }
     }
     return { ok: true, url }
   } catch {
-    return { ok: false, message: 'Marketplace registry URL is invalid.' }
+    return { ok: false, message: copy.main.marketplace.registryClient.marketplaceRegistryURLIsInvalid }
   }
 }
 
@@ -420,6 +421,7 @@ function isTransientStatus(status: number): boolean {
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
   if (typeof globalThis.fetch !== 'function') {
+    // not-copy: The Electron main process always has fetch, so this guard fires only in a runtime that the app does not ship.
     throw new Error('fetch is not available in this runtime.')
   }
   return globalThis.fetch(url, init)

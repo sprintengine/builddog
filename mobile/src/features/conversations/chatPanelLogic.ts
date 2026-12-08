@@ -10,19 +10,20 @@ import {
   type ConversationUsageLimitSnapshot,
   type ConversationUsageLimitWindow,
 } from "../../../../packages/conversation-protocol/src/public";
+import { copy } from "../../../../src/shared/copy";
 
 /** "Server · dev-site · Running", or "3 servers · 2 running". Null with none. */
 export function serverWords(servers: readonly ConversationLocalServer[] | undefined): { meta: string; sub: string } | null {
   if (!servers?.length) return null;
   const word = (state: ConversationLocalServer["state"]) =>
-    state === "running" ? "Running" : state === "starting" ? "Starting" : "Stopped";
+    state === "running" ? copy.phone.conversations.chatPanelLogic.running2 : state === "starting" ? copy.phone.conversations.chatPanelLogic.starting : copy.phone.conversations.chatPanelLogic.stopped;
   if (servers.length === 1) {
     const [server] = servers;
     return { meta: word(server.state), sub: `${server.title || "Local server"} · port ${server.port}` };
   }
   const running = servers.filter((server) => server.state === "running").length;
   return {
-    meta: running ? `${running} running` : "None running",
+    meta: running ? copy.phone.conversations.chatPanelLogic.running(running) : copy.phone.conversations.chatPanelLogic.noneRunning,
     sub: servers.map((server) => server.title || `port ${server.port}`).join(", "),
   };
 }
@@ -52,8 +53,8 @@ export function usageWindow(
 
 /** "42%", or "Limit reached" for a window that refuses, or "In use" where it says no share. */
 export function usageMeta(window: ConversationUsageLimitWindow): string {
-  if (window.status === "rejected") return "Limit reached";
-  return window.usedPercent === null ? "In use" : `${Math.round(window.usedPercent)}%`;
+  if (window.status === "rejected") return copy.phone.conversations.chatPanelLogic.limitReached;
+  return window.usedPercent === null ? copy.phone.conversations.chatPanelLogic.inUse : `${Math.round(window.usedPercent)}%`;
 }
 
 /** "5-hour limit · resets 3:00 PM", what a window says under its share. */
