@@ -9,12 +9,6 @@ import {
 } from '../../../shared/tailnet-mesh'
 import { copy } from '../../../shared/copy'
 
-const AGENT_TAB_SPAWN_FLASH_CLASS = 'agent-tab-spawn-flash'
-const AGENT_TAB_SPAWN_FLASH_PANEL_CLASS = 'agent-tab-spawn-flash-panel'
-// Outlasts the 12800ms CSS animation so the classes are stripped only after the
-// green border has fully faded (see assets/index.css).
-const AGENT_TAB_SPAWN_FLASH_CLEAR_MS = 13200
-
 export type AgentTerminalRevealPolicy = 'background' | 'focus-if-open' | 'reveal'
 export type AgentTabRevealTarget = {
   workspaceId: string
@@ -141,18 +135,11 @@ function agentTileLocation(targetTabset: TabSetNode): DockLocation {
   return DockLocation.RIGHT
 }
 
-function agentTabNode(agentId: string, name: string, config?: Record<string, unknown>, options?: { flash?: boolean }) {
-  const flash = options?.flash ?? true
+function agentTabNode(agentId: string, name: string, config?: Record<string, unknown>) {
   return {
     type: 'tab',
     name,
     component: 'agent',
-    ...(flash
-      ? {
-          className: AGENT_TAB_SPAWN_FLASH_CLASS,
-          contentClassName: AGENT_TAB_SPAWN_FLASH_PANEL_CLASS,
-        }
-      : {}),
     config: { agentId, ...config },
   }
 }
@@ -170,98 +157,22 @@ function findAgentTabId(model: Model, agentId: string): string | null {
   return targetTabId
 }
 
-function withoutClass(className: string | undefined, target: string): string {
-  return (className ?? '')
-    .split(/\s+/u)
-    .filter((entry) => entry && entry !== target)
-    .join(' ')
-}
-
-function withClass(className: string | undefined, target: string): string {
-  const kept = (className ?? '').split(/\s+/u).filter((entry) => entry && entry !== target)
-  kept.push(target)
-  return kept.join(' ')
-}
-
-function clearAgentSpawnFlash(model: Model, agentId: string): void {
-  const targetTabId = findAgentTabId(model, agentId)
-  if (!targetTabId) return
-  const node = model.getNodeById(targetTabId)
-  if (!(node instanceof TabNode)) return
-
-  model.doAction(
-    Actions.updateNodeAttributes(targetTabId, {
-      className: withoutClass(node.getClassName(), AGENT_TAB_SPAWN_FLASH_CLASS) || undefined,
-      contentClassName: withoutClass(node.getContentClassName(), AGENT_TAB_SPAWN_FLASH_PANEL_CLASS) || undefined,
-    }),
-  )
-}
-
-// Re-applies the spawn flash to an agent tab that already exists. The green
-// border flash is born with a freshly-spawned tab (see addAgentTabTiled); this
-// lets a navigation action — "Open agent" from a Backlog item — call out *which*
-// terminal it revealed when several share a tab strip. Adds the same classes and
-// schedules the same cleanup. A tab already mid-flash stays green (re-adding an
-// unchanged class is a harmless no-op), so the highlight never double-fires.
-function applyAgentSpawnFlash(model: Model, agentId: string): boolean {
-  const targetTabId = findAgentTabId(model, agentId)
-  if (!targetTabId) return false
-  const node = model.getNodeById(targetTabId)
-  if (!(node instanceof TabNode)) return false
-
-  model.doAction(
-    Actions.updateNodeAttributes(targetTabId, {
-      className: withClass(node.getClassName(), AGENT_TAB_SPAWN_FLASH_CLASS),
-      contentClassName: withClass(node.getContentClassName(), AGENT_TAB_SPAWN_FLASH_PANEL_CLASS),
-    }),
-  )
-  window.setTimeout(() => clearAgentSpawnFlash(model, agentId), AGENT_TAB_SPAWN_FLASH_CLEAR_MS)
-  return true
-}
-
-// "Flash this agent's tab when its workspace next mounts." A cold workspace's
-// layout Model registers a tick after setActiveWorkspace, so a cross-workspace
-// "Open agent" can't flash synchronously. Mirrors backlogReveal's latch: nothing
-// populates this on app restart, so a restored workspace never self-flashes.
-const pendingAgentFlashes = new Map<string, string>()
-
-// Flash the agent's tab now if its workspace Model is mounted; otherwise latch
-// it for consumePendingAgentFlash to apply on mount. Returns whether it flashed
-// synchronously.
-export function flashAgentTab(workspaceId: string, agentId: string): boolean {
-  const model = models.get(workspaceId)
-  if (model && applyAgentSpawnFlash(model, agentId)) return true
-  pendingAgentFlashes.set(workspaceId, agentId)
-  return false
-}
-
-// Drain and apply a pending flash for a workspace whose Model just registered.
-// Called once on WorkspaceLayout mount.
 /**
  * Bring an agent's tab to the front of a layer, added when the layout has
  * none, whether or not a record here keeps the agent (another machine's chat,
  * opened by its address). A layer not mounted yet gets it when it mounts
- * (`pendingAgentReveals.ts`, applied by `consumePendingAgentFlash`).
+ * (`pendingAgentReveals.ts`, applied by `consumePendingAgentReveal`).
  */
 export function revealAgentTabOnMount(workspaceId: string, agentId: string, name: string, viewKey?: string): void {
   requestAgentReveal(workspaceId, agentId, name, viewKey)
 }
 
-setAgentRevealApplier((layerId, agentId, name) => {
-  if (!focusOrAddAgentTab(layerId, agentId, name)) return false
-  flashAgentTab(layerId, agentId)
-  return true
-})
+setAgentRevealApplier((layerId, agentId, name) => focusOrAddAgentTab(layerId, agentId, name))
 
-/** Apply what waited for this layer's model: a reveal latched by its id or its view's key, and a flash. */
-export function consumePendingAgentFlash(workspaceId: string, viewKey?: string): void {
+/** Apply a reveal that waited for this layer's model, latched by its id or its view's key. */
+export function consumePendingAgentReveal(workspaceId: string, viewKey?: string): void {
   const reveal = takeAgentReveal(workspaceId, viewKey)
-  if (reveal && focusOrAddAgentTab(workspaceId, reveal.agentId, reveal.name)) flashAgentTab(workspaceId, reveal.agentId)
-  const agentId = pendingAgentFlashes.get(workspaceId)
-  if (agentId === undefined) return
-  pendingAgentFlashes.delete(workspaceId)
-  const model = models.get(workspaceId)
-  if (model) applyAgentSpawnFlash(model, agentId)
+  if (reveal) focusOrAddAgentTab(workspaceId, reveal.agentId, reveal.name)
 }
 
 export function addAgentTabTiled(
@@ -284,7 +195,6 @@ export function addAgentTabTiled(
     model.doAction(
       Actions.addNode(agentTabNode(agentId, name, config), rootRowId(model), DockLocation.RIGHT, -1, select),
     )
-    window.setTimeout(() => clearAgentSpawnFlash(model, agentId), AGENT_TAB_SPAWN_FLASH_CLEAR_MS)
     return true
   }
 
@@ -297,7 +207,6 @@ export function addAgentTabTiled(
       select,
     ),
   )
-  window.setTimeout(() => clearAgentSpawnFlash(model, agentId), AGENT_TAB_SPAWN_FLASH_CLEAR_MS)
   return true
 }
 
@@ -325,7 +234,6 @@ export function addAgentTabAfter(
   model.doAction(
     Actions.addNode(agentTabNode(agentId, name, config), tabset.getId(), DockLocation.CENTER, index + 1, true),
   )
-  window.setTimeout(() => clearAgentSpawnFlash(model, agentId), AGENT_TAB_SPAWN_FLASH_CLEAR_MS)
   return true
 }
 
@@ -385,16 +293,10 @@ export function revealAgentTab(target: AgentTabRevealTarget, ports: AgentTabReve
 
   const name = target.name?.trim() || agent.name || target.agentId
   ports.setActiveWorkspace(workspace.id)
-  // Flash the revealed tab green so "Open agent" calls out which terminal it
-  // surfaced, matching the Backlog "Open agent" action (agent-runtime-module).
-  if (focusOrAddAgentTab(workspace.id, target.agentId, name, target.config)) {
-    flashAgentTab(workspace.id, target.agentId)
-    return true
-  }
+  if (focusOrAddAgentTab(workspace.id, target.agentId, name, target.config)) return true
 
   try {
     ports.updateLayout(workspace.id, ensureAgentTabInLayoutModel(workspace.layoutModel, target.agentId, name))
-    flashAgentTab(workspace.id, target.agentId)
     return true
   } catch {
     return false
@@ -572,24 +474,10 @@ export function ensureAgentTabInLayoutModel(layoutModel: IJsonModel, agentId: st
   const targetTabset = activeContentTabset(model)
   if (targetTabset) {
     model.doAction(
-      Actions.addNode(
-        agentTabNode(agentId, name, undefined, { flash: false }),
-        targetTabset.getId(),
-        agentTileLocation(targetTabset),
-        -1,
-        true,
-      ),
+      Actions.addNode(agentTabNode(agentId, name), targetTabset.getId(), agentTileLocation(targetTabset), -1, true),
     )
   } else {
-    model.doAction(
-      Actions.addNode(
-        agentTabNode(agentId, name, undefined, { flash: false }),
-        rootRowId(model),
-        DockLocation.RIGHT,
-        -1,
-        true,
-      ),
-    )
+    model.doAction(Actions.addNode(agentTabNode(agentId, name), rootRowId(model), DockLocation.RIGHT, -1, true))
   }
 
   return model.toJson()
@@ -731,8 +619,6 @@ function resolveNewAgentHostTabset(model: Model, hostTabsetId?: string): TabSetN
 /**
  * Turn a new-agent tab into the agent's terminal in place: same node, retyped
  * to the `agent` component, renamed, and given the agent id its panel reads.
- * The spawn flash fires here for the same reason it fires on every other spawn
- * — a terminal that just came alive says so.
  *
  * Returns false when the tab is gone (closed while the composer was open) or is
  * not a new-agent tab, which the caller treats as "dock one the ordinary way"
@@ -755,12 +641,9 @@ export function convertNewAgentTabToAgent(
       name,
       component: 'agent',
       config: { agentId, ...config },
-      className: withClass(node.getClassName(), AGENT_TAB_SPAWN_FLASH_CLASS),
-      contentClassName: withClass(node.getContentClassName(), AGENT_TAB_SPAWN_FLASH_PANEL_CLASS),
     }),
   )
   model.doAction(Actions.selectTab(tabId))
-  window.setTimeout(() => clearAgentSpawnFlash(model, agentId), AGENT_TAB_SPAWN_FLASH_CLEAR_MS)
   return true
 }
 
