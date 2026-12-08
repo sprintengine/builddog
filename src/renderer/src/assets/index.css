@@ -797,6 +797,12 @@
 
   --terminal-bg: #141418;
   --terminal-fg: #e8e8e8;
+
+  /* Slate's conversation sits below the sidebar, not above it (owner ruling
+     2026-12-08): the raised paper every other dark theme reads on was too
+     light here for long reading, so the conversation is the darkest ground in
+     the window but the terminal, and the sidebar's grey frames it. */
+  --agent-surface: #1c1c1c;
 }
 
 /* Tokyo Night — Folke's iconic theme. Cool muted purple-blue base
