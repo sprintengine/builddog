@@ -37,7 +37,7 @@ stage; push all composition to the edges; accent used as a single restrained pop
 
 Exclude text, numbers, UI, logos, emblem-like forms, people, animals, insects,
 butterflies, watermarks. Exclude blue and purple EXCEPT where the palette below
-is itself cool/violet (slate, tokyo-night, rose-pine) — there the hue is the
+is itself cool/violet (slate and tokyo-night) — there the hue is the
 point.
 
 | Theme            | Scheme | Center    | Edge palette                            | Accent    | Workspace plate                                   | Chat plate                                    |
@@ -47,12 +47,9 @@ point.
 | `vellum`         | light  | `#e8e0d0` | `#f4ece0` `#d8c8a8` `#c8a878` `#a89060` | `#b04428` | Layered parchment + vellum apertures              | Dried pressed flowers & seed heads            |
 | `dark`           | dark   | `#08080c` | `#14181c` `#28302c` `#3a4a42` `#6f5a3c` | `#3f9468` | Dark torn-paper assembly                          | Deep foliage on warm near-black               |
 | `herbarium`      | light  | `#d4dcc0` | `#f4ece0` `#c4cca8` `#a8b488` `#8a9a6a` | `#b04428` | Sage paper modules, pressed-leaf labels           | Full pressed-herbarium specimens              |
-| `herbarium-dark` | dark   | `#181c14` | `#242820` `#2c3424` `#44503c` `#6b7a5c` | `#d4dcc0` | Dark paper modules, sage accents                  | Pale specimens glowing on near-black          |
 | `sage`           | dark   | `#20241c` | `#303428` `#3c4434` `#4e5842` `#6e7a5c` | `#c85838` | Gray-green paper toolkit, terracotta clip         | Dried sage bunches / muted foliage            |
-| `lantern`        | dark   | `#181408` | `#242018` `#3a2e18` `#5a4626` `#8a6a34` | `#e8a850` | Warm amber paper modules (no cool tones)          | Candle-lit dried wheat & amber stems          |
 | `slate`          | dark   | `#202020` | `#2c2c30` `#3a3a40` `#4a4a52` `#5a5a64` | `#5c7cfc` | Cool-grey modular paper, blue routed lines        | Muted grey-green foliage, cool light          |
 | `tokyo-night`    | dark   | `#181824` | `#24283c` `#2c3450` `#3a4668` `#4a5878` | `#7cb4fc` | Indigo paper-craft, blue thread network           | Moonlit blue foliage / night ferns            |
-| `rose-pine`      | dark   | `#181420` | `#241c34` `#34284a` `#4a3a5c` `#6e5a72` | `#d488a0` | Mauve paper apertures, rose thread                | Dried roses & soft florals                    |
 
 ## Status
 

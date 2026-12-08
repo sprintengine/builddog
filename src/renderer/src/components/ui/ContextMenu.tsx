@@ -627,7 +627,7 @@ export function ProjectColorSwatchRow({
                 className={`${SWATCH_TARGET_CLASS} ${FOCUS_RING_CLASS}`}
               >
                 {/* The hue rides the same class and custom property the glyph
-                    wears, so a swatch reads on all eleven themes and is the
+                    wears, so a swatch reads on every theme and is the
                     colour the glyph then takes. The selected mark is a NEUTRAL
                     ring: the swatches are already every colour, and one more to
                     say "this one" would be the only thing on the row that is
