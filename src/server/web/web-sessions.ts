@@ -64,10 +64,12 @@ type PairingCode = { hash: string; expiresAtMs: number; route: WebRoute; owner: 
 export type WebTicketSubject = { kind: 'session'; sessionId: string } | { kind: 'embed'; embedId: string }
 type Ticket = { hash: string; expiresAtMs: number; subject: WebTicketSubject }
 
-// What a browser holds. No scope reaches the terminals: a browser never does,
-// an owner's tab included (`studio-browser-reach.ts`). Nor does it load an
-// extension's window code, so it does not operate extensions.
-const BROWSER_SCOPES: StudioScope[] = STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate')
+// What a browser holds: every scope, as any client of the owner does. It
+// sees and changes extensions' panels, and calls the methods that extensions
+// declare `operate`, each held to the extension's approved permissions at the
+// host. No scope reaches the terminals: a browser never does, an owner's tab
+// included (`studio-browser-reach.ts`).
+const BROWSER_SCOPES: StudioScope[] = [...STUDIO_SCOPES]
 /**
  * The scopes a tailnet browser holds: everything but offering tools (P5c
  * §7.1, R79), updating this machine's Studio, which drains and restarts it,

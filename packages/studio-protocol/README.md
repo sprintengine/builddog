@@ -150,8 +150,9 @@ The `welcome`'s `grant` is what the connection may do:
   from an owner's window, so a client without it may look but not change.
   `STUDIO_SURFACE_LIMITS` holds the sizes and counts.
 - `extensions:operate` — call the methods modules declare `operate`
-  (`extension.operate`, once per `commandId`); carries `extensions:read`. A
-  browser session never holds it.
+  (`extension.operate`, once per `commandId`), and change an extension's
+  surface panel; carries `extensions:read`. A browser session holds it, as
+  does a paired device that may operate chats.
 - No scope changes what runs: `extension.setEnabled`, `extension.install`,
   `extension.approve` and `extension.uninstall` are an owner's
   (`STUDIO_MODULES_OWNER`), because each installs, approves, starts or stops an

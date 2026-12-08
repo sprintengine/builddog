@@ -23,8 +23,6 @@ import { copy } from '../shared/copy'
 import { chatExtensionContributions } from './extensions/agent-contributions/projection'
 import { DATA_DIR_RECORD_FILE } from './core/data-dir'
 import {
-  STUDIO_MODULES_METHODS,
-  STUDIO_MODULES_OWNER,
   STUDIO_PROTOCOL_VERSION,
   STUDIO_SURFACE_LIMITS,
   type StudioSurfacePanelRef,
@@ -480,7 +478,7 @@ test('a server that shares the desktop app’s data directory runs none of the e
   }
 }, 120_000)
 
-test('a browser tab, on this machine or over the tailnet, lists the extensions but never changes which run', async () => {
+test('a browser tab, on this machine or over the tailnet, lists the extensions and changes which run', async () => {
   const home = join(scratch, 'tab-home')
   const dataDir = join(scratch, 'tab-data')
   const served = serve(dataDir, isolatedEnv(home), { web: { port: 0, publicOrigins: [], staticDir: null } })
@@ -490,42 +488,39 @@ test('a browser tab, on this machine or over the tailnet, lists the extensions b
     const owner = await ownerOf(served)
     const moduleId = await installApproved(owner, writeNotesExtension(join(scratch, 'source', 'tabbed'), 'tabbed'))
     owner.close()
+    const stateOf = async (client: StudioClient) =>
+      (await client.request('extension.installed', {})).modules.find((module) => module.manifest.id === moduleId)
 
-    // Every method that changes what runs here: the ones held to an owner for that reason.
-    const changes = Object.entries(STUDIO_MODULES_METHODS)
-      .filter(([, spec]) => (spec as { owner?: string }).owner === STUDIO_MODULES_OWNER)
-      .map(([method]) => method)
-    for (const method of ['install', 'installFrom', 'approve', 'setEnabled', 'update', 'uninstall', 'devLoad'])
-      assert.ok(changes.includes(`extension.${method}`), `extension.${method} is among them`)
-
+    // An owner's tab is the owner's, as their window is: it switches an extension off and on again.
     for (const route of ['loopback', 'tailnet'] as const) {
       const tab = await tabOf(served, ready.web, route)
       try {
         assert.equal(tab.grant.owner, true, `a ${route} tab holds an owner's grant`)
-        assert.ok(tab.supports('extension-host'), `a ${route} tab may still list the extensions`)
-        const listed = await tab.request('extension.installed', {})
-        assert.ok(listed.modules.some((module) => module.manifest.id === moduleId))
-        for (const method of changes) {
-          const refused = await tab
-            .request(method as 'extension.uninstall', { moduleId, commandId: `${route} ${method}` })
-            .then(
-              (answer) => ({ answer }),
-              (error: unknown) => ({ error: error as { code?: string; message?: string } }),
-            )
-          assert.ok('error' in refused, `${method} is refused to a ${route} tab: ${JSON.stringify(refused)}`)
-          assert.equal(refused.error.code, 'owner_required', `${method}: ${refused.error.message}`)
-          assert.match(refused.error.message ?? '', /never changes which extensions run/u)
+        assert.ok(tab.supports('extension-host'), `a ${route} tab lists the extensions`)
+        assert.ok(await stateOf(tab))
+        for (const enabled of [false, true]) {
+          const switched = await tab.request('extension.setEnabled', {
+            moduleId,
+            enabled,
+            commandId: `${route} ${enabled ? 'on' : 'off'}`,
+          })
+          assert.equal(switched.ok, true, `${route}: ${JSON.stringify(switched)}`)
         }
       } finally {
         tab.close()
       }
     }
 
-    // Nothing that they asked for happened.
+    // And it removes one.
+    const tab = await tabOf(served, ready.web, 'tailnet')
+    try {
+      const removed = await tab.request('extension.uninstall', { moduleId, commandId: 'tab remove' })
+      assert.equal(removed.ok, true, JSON.stringify(removed))
+    } finally {
+      tab.close()
+    }
     const again = await ownerOf(served)
-    const listed = await again.request('extension.installed', {})
-    const view = listed.modules.find((module) => module.manifest.id === moduleId)
-    assert.equal(view?.approval.state, 'approved', JSON.stringify(view?.approval))
+    assert.equal(await stateOf(again), undefined, 'the extension that the tab removed is gone')
     again.close()
   } finally {
     await stopServed(served)
@@ -796,8 +791,7 @@ test('a surface panel of a standalone server is drawn and changed by every clien
     assert.deepEqual(two.refusals, ['A task needs a title.'])
     assert.deepEqual(one.refusals, [])
 
-    // A browser tab of the owner views the same board. A browser holds no grant to operate extensions, so
-    // the panel refuses its actions with a sentence that names it.
+    // A browser tab of the owner views the same board and changes it, as a window does.
     const tab = await tabOf(served, ready.web, 'loopback')
     opened.push(tab)
     const inTab = viewPanel(tab, panel)
@@ -805,8 +799,8 @@ test('a surface panel of a standalone server is drawn and changed by every clien
     await eventually(async () => inTab.cards('done').includes('Ship it'), 'the browser tab draws the board')
     await inTab.controls.type({ label: 'New task' }, 'From the tab')
     await inTab.controls.press({ role: 'button', text: 'Add' })
-    assert.deepEqual(inTab.refusals, ['your browser may look at this panel but not change it.'])
-    assert.deepEqual(one.cards('todo'), [])
+    assert.deepEqual(inTab.refusals, [])
+    await eventually(async () => one.cards('todo').includes('From the tab'), 'the window sees the tab’s task')
 
     // An app paired to read the extensions may look at the panel, and its actions are refused with a sentence.
     const offered = await owner.request('localApps.offer', {
