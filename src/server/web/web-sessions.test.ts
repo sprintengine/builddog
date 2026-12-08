@@ -1,5 +1,5 @@
 import { removeTestFolder, savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
-import { STUDIO_DATABASE_FILENAME } from '../db/database'
+import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
 import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -188,4 +188,31 @@ test('an owner’s browser and another browser are told apart by every remote ch
   const guestTab = webSessionPrincipal(reloaded.get(guest.session.id)!)
   expect(authorizeStudioAccess(ownerTab, WEB_HTTP_ACCESS.upload).ok).toBe(true)
   expect(authorizeStudioAccess(guestTab, WEB_HTTP_ACCESS.upload).ok).toBe(false)
+})
+
+test('a browser paired before a scope existed holds it: an owner’s scopes are read from this build, not the saved list', () => {
+  const seeded = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+  // As an older build wrote it: a list without the scopes added since.
+  const stored = {
+    id: 'old-session',
+    name: 'Chrome on macOS',
+    kind: 'web',
+    route: 'loopback',
+    owner: true,
+    scopes: ['conversation:read', 'conversation:operate', 'settings:write'],
+    createdAt: '2026-10-02T00:00:00.000Z',
+    expiresAt: '2026-11-01T00:00:00.000Z',
+    lastSeenAt: null,
+    secretHash: 'stored-hash',
+  }
+  seeded.run('INSERT INTO web_sessions (id, position, body) VALUES (?, 0, ?)', [stored.id, JSON.stringify(stored)])
+  seeded.close()
+  const sessions = store()
+  const fresh = sessions.exchange(sessions.mintPairingCode().code, { route: 'loopback' })
+  if (!fresh.ok) throw new Error('not paired')
+  const grant = sessions.grantFor('old-session')
+  expect(grant?.scopes).toEqual(sessions.grantFor(fresh.session.id)?.scopes)
+  expect(grant?.scopes).toContain('access:manage')
+  expect(grant?.scopes).toContain('files:write')
+  expect(sessions.get('old-session')?.scopes).toEqual(grant?.scopes)
 })

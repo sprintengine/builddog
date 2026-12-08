@@ -51,6 +51,11 @@ export type WebSession = {
   route: WebRoute
   /** The owner's grant, or a narrower one; read live on every frame. */
   owner: boolean
+  /**
+   * What it holds now. An owner's session holds what an owner's browser
+   * holds in this build (`BROWSER_SCOPES`), whatever list was saved when it
+   * paired, so a scope added later reaches a browser paired before it.
+   */
   scopes: StudioScope[]
   createdAt: string
   expiresAt: string
@@ -225,9 +230,14 @@ export function createWebSessionStore(options: {
     void table.save(sessions.map((session) => ({ id: session.id, body: JSON.stringify(session) })))
   }
 
+  // The saved list is kept for an older build that reads it; this one reads
+  // an owner's scopes from the constant, so a session paired before a scope
+  // existed holds it all the same.
+  const scopesOf = (session: Pick<StoredSession, 'owner' | 'scopes'>): StudioScope[] =>
+    session.owner ? [...BROWSER_SCOPES] : [...session.scopes]
   const view = ({ secretHash: _secretHash, ...session }: StoredSession): WebSession => ({
     ...session,
-    scopes: [...session.scopes],
+    scopes: scopesOf(session),
   })
   const live = (session: StoredSession): boolean => Date.parse(session.expiresAt) > now()
 
@@ -372,7 +382,7 @@ export function createWebSessionStore(options: {
         clientId: `web:${found.id}`,
         name: found.name,
         owner: found.owner,
-        scopes: [...found.scopes],
+        scopes: scopesOf(found),
         ceiling: 'bypass',
       }
     },
