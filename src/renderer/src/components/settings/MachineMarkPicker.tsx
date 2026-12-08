@@ -35,9 +35,11 @@ import { copy } from '../../../../shared/copy'
 
 /** The words under a machine's name: what it is, and whether that was picked for you. */
 export function machineMarkWords(identity: MachineIdentity): string {
-  return `${MACHINE_KIND_LABELS[identity.kind]}, ${MACHINE_COLOUR_LABELS[identity.colour].toLowerCase()}, ${
-    identity.overridden ? 'set by you' : 'picked for you'
-  }`
+  return copy.settings.machineMarkPicker.machineMarkWords(
+    MACHINE_KIND_LABELS[identity.kind],
+    MACHINE_COLOUR_LABELS[identity.colour].toLowerCase(),
+    identity.overridden,
+  )
 }
 
 /** A machine's mark for a settings row's leading slot: its glyph, in its colour, at the slot's size. */

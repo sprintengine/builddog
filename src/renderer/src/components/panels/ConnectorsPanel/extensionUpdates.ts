@@ -84,15 +84,15 @@ export function manageUpdateBannerCopy(updates: ManageUpdate[]): ManageUpdateBan
     const update = updates[0]
     return {
       strong: update.name,
-      text: ` update · v${update.installedVersion} → v${update.latestVersion}`,
+      text: copy.panels.connectorsPanel.extensionUpdates.updateFromTo(update.installedVersion, update.latestVersion),
       actionLabel: copy.panels.connectorsPanel.extensionUpdates.updateToV(update.latestVersion),
     }
   }
   return {
     strong: null,
-    text: `Updates available · ${updates.length} extensions`,
+    text: copy.panels.connectorsPanel.extensionUpdates.updatesAvailableExtensions(updates.length),
     actionLabel: copy.panels.connectorsPanel.extensionUpdates.updateAll,
   }
 }
 
-export const COULDNT_CHECK_COPY = 'Couldn’t check for updates'
+export const COULDNT_CHECK_COPY = copy.panels.connectorsPanel.extensionUpdates.couldntCheckForUpdates

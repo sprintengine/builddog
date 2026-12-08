@@ -4,7 +4,7 @@ import type { TailnetScope } from '../../../../shared/tailnet'
 import type { TailnetMachine } from '../../../../shared/tailnet-machines'
 import { relativeSeen } from '../../../../shared/tailnet-machines'
 import { GhostButton, LinkButton, MicroChip, OutlineButton, Popover, SettingCard, deviceGlyphFor } from '../ui'
-import { conversationGapNote, missingScopes } from './scopePickerModel'
+import { conversationGapNote, grantWidens, missingScopes } from './scopePickerModel'
 import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
 import { copy as appCopy } from '../../../../shared/copy'
@@ -32,6 +32,9 @@ import { copy as appCopy } from '../../../../shared/copy'
  * surface by hand until 2026-09-14, which made it the third copy of one card
  * after `DescribedCheckRowList`.
  */
+/** The owner's own machine: given and taken back by name, never by the one-click Grant. */
+const OPERATE: TailnetScope = 'machine:operate'
+
 export function MachineList({ ariaLabel, children }: { ariaLabel?: string; children: React.ReactNode }) {
   return (
     <SettingCard as="ul" ariaLabel={ariaLabel}>
@@ -46,6 +49,7 @@ export function MachineRow({
   onPair,
   onRevoke,
   onGrant,
+  onOperate,
   busy = false,
   waiting = null,
 }: {
@@ -54,8 +58,10 @@ export function MachineRow({
   /** Opens the pairing modal: asking this machine's Studio, or a link for a phone. */
   onPair: (machine: TailnetMachine) => void
   onRevoke: (machine: TailnetMachine) => void
-  /** Widen the inbound grant to the full Standard set. */
+  /** Widen the inbound grant to every family, keeping whatever else it holds. */
   onGrant: (machine: TailnetMachine) => void
+  /** Give the machine `machine:operate` by name, or take it back. */
+  onOperate: (machine: TailnetMachine, next: boolean) => void
   busy?: boolean
   /**
    * The request this machine made to it, while it waits: drawn under the
@@ -84,6 +90,7 @@ export function MachineRow({
         open={scopesOpen}
         onOpenChange={setScopesOpen}
         onGrant={() => onGrant(machine)}
+        onOperate={(next) => onOperate(machine, next)}
         busy={busy}
       />,
     )
@@ -185,16 +192,20 @@ function ScopesPopover({
   open,
   onOpenChange,
   onGrant,
+  onOperate,
   busy,
 }: {
   machine: TailnetMachine
   open: boolean
   onOpenChange: (open: boolean) => void
   onGrant: () => void
+  onOperate: (next: boolean) => void
   busy: boolean
 }) {
   const granted = machine.inbound?.scopes ?? []
   const missing = missingScopes(granted)
+  // Grant widens to every family; `machine:operate` alone missing is not something it gives.
+  const grantable = grantWidens(granted)
   const note = conversationGapNote(granted)
   const outbound = machine.outbound?.scopes ?? null
   const differs = outbound !== null && !sameScopes(outbound, granted)
@@ -210,7 +221,7 @@ function ScopesPopover({
       className="align-baseline"
       renderTrigger={({ ref, togglePopover, triggerProps }) => (
         <LinkButton ref={ref} {...triggerProps} ink="quiet" onClick={togglePopover}>
-          {shown.length === 1 ? '1 scope' : `${shown.length} scopes`}
+          {appCopy.remote.machineRow.scopes(shown.length)}
         </LinkButton>
       )}
     >
@@ -223,7 +234,18 @@ function ScopesPopover({
             <div className="text-meta font-semibold text-[color:var(--text-strong)]">
               {appCopy.remote.machineRow.grantedScopes}
             </div>
-            <ScopeLines scopes={granted} />
+            <ScopeLines
+              scopes={granted}
+              operate={
+                <LinkButton
+                  onClick={() => onOperate(false)}
+                  disabled={busy}
+                  aria-label={appCopy.remote.machineRow.takeBackScope(OPERATE)}
+                >
+                  {appCopy.remote.machineRow.takeBack}
+                </LinkButton>
+              }
+            />
             {missing.length > 0 ? (
               <>
                 <div className="h-px bg-[color:var(--border-subtle)]" />
@@ -231,11 +253,25 @@ function ScopesPopover({
                   <span className="text-meta font-semibold text-[color:var(--text-muted)]">
                     {appCopy.remote.machineRow.notGranted}
                   </span>
-                  <LinkButton onClick={onGrant} disabled={busy}>
-                    {appCopy.remote.machineRow.grant}
-                  </LinkButton>
+                  {grantable ? (
+                    <LinkButton onClick={onGrant} disabled={busy}>
+                      {appCopy.remote.machineRow.grant}
+                    </LinkButton>
+                  ) : null}
                 </div>
-                <ScopeLines scopes={missing} missing />
+                <ScopeLines
+                  scopes={missing}
+                  missing
+                  operate={
+                    <LinkButton
+                      onClick={() => onOperate(true)}
+                      disabled={busy}
+                      aria-label={appCopy.remote.machineRow.grantScope(OPERATE)}
+                    >
+                      {appCopy.remote.machineRow.grant}
+                    </LinkButton>
+                  }
+                />
               </>
             ) : null}
             {note ? <div className="text-micro text-[color:var(--text-muted)]">{note}</div> : null}
@@ -255,7 +291,20 @@ function ScopesPopover({
   )
 }
 
-function ScopeLines({ scopes, missing = false }: { scopes: readonly TailnetScope[]; missing?: boolean }) {
+/**
+ * The scopes, one to a line. `operate` is drawn on the `machine:operate` line:
+ * the one scope that no one-click Grant gives, so it is given and taken back
+ * by name, on its own line.
+ */
+function ScopeLines({
+  scopes,
+  missing = false,
+  operate,
+}: {
+  scopes: readonly TailnetScope[]
+  missing?: boolean
+  operate?: React.ReactNode
+}) {
   return (
     <ul
       className={[
@@ -263,9 +312,16 @@ function ScopeLines({ scopes, missing = false }: { scopes: readonly TailnetScope
         missing ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-default)]',
       ].join(' ')}
     >
-      {scopes.map((scope) => (
-        <li key={scope}>{scope}</li>
-      ))}
+      {scopes.map((scope) =>
+        scope === OPERATE && operate ? (
+          <li key={scope} className="flex items-baseline justify-between gap-2">
+            <span>{scope}</span>
+            <span className="font-sans">{operate}</span>
+          </li>
+        ) : (
+          <li key={scope}>{scope}</li>
+        ),
+      )}
     </ul>
   )
 }

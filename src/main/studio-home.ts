@@ -70,6 +70,7 @@ export function studioHomeDir(home: string = homedir()): string {
 
 /** Windows' local application data folder, where the managed Node lives (`managed-runtime.ts`). */
 export function windowsLocalAppData(env: NodeJS.ProcessEnv = process.env): string {
+  // not-copy: a folder name on disk, not words that a person reads.
   return env['LOCALAPPDATA'] ?? join(homedir(), 'AppData', 'Local')
 }
 

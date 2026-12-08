@@ -1,8 +1,9 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { DESKTOP_CLIENT_CAPABILITIES } from '../../shared/client-capabilities'
 import { clientPlatform, clientSupports, hostPlatform } from './clientCapabilities'
 import { composerRosterRows } from './components/workspace/agentComposer/useAgentComposer'
+import { browserCapabilities } from './web/createWebApi'
 
 test('a desktop window can do everything but show previews; an older preload counts as a desktop window', () => {
   expect(DESKTOP_CLIENT_CAPABILITIES).not.toContain('previews')
@@ -30,4 +31,16 @@ test('with no terminals only the chat row is offered', () => {
     terminals: false,
   })
   expect(rows.map((row) => row.kind)).toEqual(['conversation'])
+})
+
+test('a browser tab declares the terminals, and the grant decides whether it reaches them', () => {
+  vi.stubGlobal('window', { isSecureContext: false })
+  try {
+    const declared = browserCapabilities()
+    expect(declared).toContain('terminals')
+    expect(clientSupports('terminals', { clientCapabilities: declared, platform: 'linux' })).toBe(true)
+    expect(declared).not.toContain('window-controls')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

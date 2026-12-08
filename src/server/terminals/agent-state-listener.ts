@@ -82,6 +82,7 @@ export function createAgentStateListener(options: AgentStateListenerOptions): Ag
         else withOwnerOnlyUmask(() => next.listen(path))
       })
     } catch (error) {
+      // not-copy: A title in the diagnostics log file, which no window shows.
       warn('Agent-state socket failed to start', message(error))
       return
     }
@@ -96,6 +97,7 @@ export function createAgentStateListener(options: AgentStateListenerOptions): Ag
         // Owner-only is best-effort hardening; a failure does not break the feed.
       }
     }
+    // not-copy: A title in the diagnostics log file, which no window shows.
     next.on('error', (error) => warn('Agent-state socket error', error.message))
     // Never what keeps a process alive: the process's own work does that.
     next.unref()
@@ -137,6 +139,7 @@ export function createAgentStateListener(options: AgentStateListenerOptions): Ag
     try {
       options.onFrame(frame, line)
     } catch (error) {
+      // not-copy: A title in the diagnostics log file, which no window shows.
       warn('Agent-state frame handler threw', message(error))
     }
   }

@@ -16,6 +16,7 @@ import {
 } from './wsl-install'
 import { ensureWslNodeArchive, wslNodeArch, wslNodePackage, WSL_NODE_VERSION } from './wsl-node-runtime'
 import { WslSetupError } from './wsl-setup-error'
+import { copy } from '../../shared/copy'
 
 // Putting a tree into a WSL distribution: the pinned Node, and the Studio
 // server a distribution runs (`desktop-wsl-servers.ts`). Each is staged,
@@ -54,18 +55,26 @@ export async function installTree(
   runner: WslRunner = wslExeRunner,
 ): Promise<void> {
   const id = stageId()
-  const what = input.kind === 'node' ? 'Node.js' : 'the BuildDog server'
   const staged = await runner.runScript(distro, buildStageScript(id), { timeoutMs: INSTALL_SCRIPT_TIMEOUT_MS })
   if (!staged.stdout.includes(STAGED_MARKER)) {
     throw new WslSetupError(
-      `Couldn't set up WSL: could not prepare ~/${WSL_DATA_REL} in ${distro} (${(staged.stderr || staged.stdout).trim()}).`,
+      copy.main.hosts.wslTreeInstall.couldntSetUpWSLCould(
+        WSL_DATA_REL,
+        distro,
+        (staged.stderr || staged.stdout).trim(),
+      ),
       { fatal: !staged.timedOut, code: 'install' },
     )
   }
   const unpacked = await runner.runExec(distro, input.argv(id), input.body(), TAR_TIMEOUT_MS)
   if (unpacked.code !== 0 || unpacked.timedOut) {
     throw new WslSetupError(
-      `Couldn't set up WSL: unpacking ${what} in ${distro} failed (${unpacked.stderr.trim() || `exit ${unpacked.code}`}).`,
+      copy.main.hosts.wslTreeInstall.unpackingFailed(
+        input.kind === 'node',
+        distro,
+        unpacked.stderr.trim(),
+        unpacked.code,
+      ),
       { fatal: !unpacked.timedOut, code: 'install' },
     )
   }
@@ -84,10 +93,10 @@ export async function installTree(
     const serverRun = /^server-(run|version)/u.test(reason)
     throw new WslSetupError(
       nodeRun
-        ? `Couldn't set up WSL: Node.js ${WSL_NODE_VERSION} does not run in ${distro} (${reason}). It needs glibc 2.28 or later.`
+        ? copy.main.hosts.wslTreeInstall.couldntSetUpWSLNode(WSL_NODE_VERSION, distro, reason)
         : serverRun
-          ? `Couldn't set up WSL: the BuildDog server does not load in ${distro} (${reason}).`
-          : `Couldn't set up WSL: installing into ${distro} failed (${reason || `exit ${committed.code}`}).`,
+          ? copy.main.hosts.wslTreeInstall.couldntSetUpWSLThe(distro, reason)
+          : copy.main.hosts.wslTreeInstall.installingFailed(distro, reason, committed.code),
       { fatal: !committed.timedOut, code: nodeRun || serverRun ? 'node-run' : 'install' },
     )
   }
@@ -110,10 +119,10 @@ export async function installNodeInto(
 ): Promise<void> {
   const arch = wslNodeArch(report.arch)
   if (!arch) {
-    throw new WslSetupError(
-      `Couldn't set up WSL: ${distro} runs on ${report.arch || 'an unknown processor'}, and BuildDog ships Node.js for x86_64 and arm64 only.`,
-      { fatal: true, code: 'unsupported-arch' },
-    )
+    throw new WslSetupError(copy.main.hosts.wslTreeInstall.unsupportedProcessor(distro, report.arch), {
+      fatal: true,
+      code: 'unsupported-arch',
+    })
   }
   const pkg = wslNodePackage(arch, report.xz ? 'xz' : 'gz')
   options.log?.(`Installing Node.js ${WSL_NODE_VERSION} (${pkg.fileName}) into ${distro}.`)

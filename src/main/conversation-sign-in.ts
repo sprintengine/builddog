@@ -5,6 +5,7 @@ import { isWslHostId, type ExecutionHostId } from '../shared/execution-host'
 import { argvToPosixShellCommand } from './agent-launch-render'
 import { detectCli } from './cli-runtime-install'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
+import { copy } from '../shared/copy'
 
 /**
  * The line a plain Studio terminal runs to sign a chat's CLI back in. It names
@@ -33,14 +34,14 @@ export async function resolveConversationSignIn(
 ): Promise<ConversationProviderSignInResult> {
   const cli = cliForConversationProvider(input.providerId)
   const signIn = conversationSignIn(cli)
-  if (!cli || !signIn) return { ok: false, message: 'This provider has no sign-in to run.' }
+  if (!cli || !signIn) return { ok: false, message: copy.main.conversationSignIn.thisProviderHasNoSign }
   const args = [...signIn.args]
   const override = input.cliRuntimes?.[cli]
   const detection = await (deps.detect ?? detectCli)(cli, override)
   if (!detection.installed || !detection.resolvedPath) {
     return {
       ok: false,
-      message: `${signIn.name} CLI is not installed. Install it (or set a command override in Settings) to sign in.`,
+      message: copy.main.conversationSignIn.cLIIsNotInstalledInstall(signIn.name),
     }
   }
   // A chat on a WSL machine signs in there: a terminal on that machine, in
@@ -48,7 +49,7 @@ export async function resolveConversationSignIn(
   if (isWslHostId(override?.hostId)) {
     const hostId = override.hostId
     const home = await (deps.wslHome ?? defaultWslHome)(hostId)
-    if (!home) return { ok: false, message: `Couldn't reach ${hostId.replace(/^wsl:/u, 'WSL: ')} to sign in there.` }
+    if (!home) return { ok: false, message: copy.main.conversationSignIn.couldNotReachToSignIn(hostId) }
     return {
       ok: true,
       commandLine: signInCommandLine(detection.resolvedPath, args, 'linux'),

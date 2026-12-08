@@ -39,6 +39,7 @@ import {
   type HostedCardFeed,
 } from '../../shared/hosted-card-feed'
 import { readStudioEnv } from '../../shared/studio-env'
+import { copy } from '../../shared/copy'
 
 const CARD_FEED_CACHE_FILENAME = 'card-feed-cache.json'
 const CARD_FEED_SEED_FILENAME = 'cards-feed.json'
@@ -227,7 +228,7 @@ export class HostedCardFeedClient {
       return this.serveLocal(feedUrl, local, undefined)
     }
     if (!force && this.lastFailureAtMs !== null && nowMs - this.lastFailureAtMs < this.retryMs) {
-      return this.serveLocal(feedUrl, local, 'Waiting before trying GitHub again.')
+      return this.serveLocal(feedUrl, local, copy.main.hostedFeed.cardFeedClient.waitingBeforeTryingGitHubAgain)
     }
 
     let response: Response
@@ -235,7 +236,12 @@ export class HostedCardFeedClient {
       response = await this.fetchWithTimeout(parsedUrl.url, cache, force)
     } catch (error) {
       this.lastFailureAtMs = nowMs
-      return this.serveLocal(feedUrl, local, `Couldn't reach GitHub. ${formatError(error)}`, 'offline')
+      return this.serveLocal(
+        feedUrl,
+        local,
+        copy.main.hostedFeed.cardFeedClient.couldntReachGitHub(formatError(error)),
+        'offline',
+      )
     }
 
     if (response.status === 304) {
@@ -246,7 +252,7 @@ export class HostedCardFeedClient {
           state: 'fetch-error',
           feedUrl,
           statusCode: 304,
-          message: 'GitHub answered 304 Not Modified, but there is no cached copy.',
+          message: copy.main.hostedFeed.cardFeedClient.gitHubAnswered304NotModified,
         }
       }
       const touched: CacheFile = { ...cache.file, fetchedAt: this.now().toISOString() }
@@ -268,7 +274,13 @@ export class HostedCardFeedClient {
 
     if (!response.ok) {
       this.lastFailureAtMs = nowMs
-      return this.serveLocal(feedUrl, local, `GitHub answered HTTP ${response.status}.`, 'fetch-error', response.status)
+      return this.serveLocal(
+        feedUrl,
+        local,
+        copy.main.hostedFeed.cardFeedClient.gitHubAnsweredHTTP(response.status),
+        'fetch-error',
+        response.status,
+      )
     }
 
     let body: string
@@ -276,7 +288,12 @@ export class HostedCardFeedClient {
       body = await response.text()
     } catch (error) {
       this.lastFailureAtMs = nowMs
-      return this.serveLocal(feedUrl, local, `The card feed could not be read. ${formatError(error)}`, 'offline')
+      return this.serveLocal(
+        feedUrl,
+        local,
+        copy.main.hostedFeed.cardFeedClient.theFeedCouldNotBeRead(formatError(error)),
+        'offline',
+      )
     }
 
     const parsed = parseHostedCardFeed(body)
@@ -403,7 +420,7 @@ export class HostedCardFeedClient {
       state: failureState,
       feedUrl,
       ...(statusCode ? { statusCode } : {}),
-      message: message ?? 'No card feed is available.',
+      message: message ?? copy.main.hostedFeed.cardFeedClient.noCardFeedIsAvailable,
     }
   }
 
@@ -477,14 +494,15 @@ export class HostedCardFeedClient {
 function parseHttpsUrl(value: string): { ok: true; url: URL } | { ok: false; message: string } {
   try {
     const url = new URL(value)
-    if (url.protocol !== 'https:') return { ok: false, message: 'The card feed URL must use HTTPS.' }
+    if (url.protocol !== 'https:') return { ok: false, message: copy.main.hostedFeed.cardFeedClient.theCardFeedURLMust }
     return { ok: true, url }
   } catch {
-    return { ok: false, message: 'The card feed URL is invalid.' }
+    return { ok: false, message: copy.main.hostedFeed.cardFeedClient.theCardFeedURLIs }
   }
 }
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
+  // not-copy: The Electron main process always has fetch, so this guard fires only in a runtime that the app does not ship.
   if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available in this runtime.')
   return globalThis.fetch(url, init)
 }

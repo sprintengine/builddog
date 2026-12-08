@@ -30,6 +30,7 @@ import type {
 } from '../../../../packages/studio-protocol/src/public'
 import { MobileControlCommandError } from './command-error'
 import { backlogAbsolutePath, type BacklogLocation } from '../../../shared/backlog/scan'
+import { copy } from '../../../shared/copy'
 
 const BACKLOG_FOLDER = 'backlog'
 const ARCHIVED_PREFIX = 'backlog/archived/'
@@ -186,7 +187,7 @@ export function assertBacklogRelativePath(value: string): string {
   if (unsafe || !normalized.startsWith(`${BACKLOG_FOLDER}/`) || !normalized.endsWith('.md')) {
     throw new MobileControlCommandError(
       'path_not_allowed',
-      'Backlog item paths must be relative markdown paths under backlog/.',
+      copy.main.mobile.control.backlog.backlogItemPathsMustBe,
       false,
     )
   }

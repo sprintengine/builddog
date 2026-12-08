@@ -5,6 +5,7 @@ import { hiddenEditPaths, ignoredPathsAtRisk, type IgnoredFilesOptions } from '.
 import type { GitCommandResult } from './git'
 import { toFilesystemPath } from './git-utils'
 import { removeLinkedWorktree, SUBMODULE_REFUSAL } from './worktree-removal'
+import { copy } from '../shared/copy'
 
 /**
  * Removing a worktree whose submodules are checked out.
@@ -80,10 +81,14 @@ export async function removeWorktreeKeepingSubmoduleWork(
     '--untracked-files=all',
     '--ignore-submodules=none',
   ])
-  if (!status.ok) return { outcome: 'kept', why: unreadable(status, 'could not read its status') }
+  if (!status.ok)
+    return { outcome: 'kept', why: unreadable(status, copy.main.worktreeSubmoduleRemoval.couldNotReadItsStatus) }
   const changed = status.stdout.split('\0').filter(Boolean).length
   if (changed > 0) {
-    return { outcome: 'kept', why: { kind: 'uncommitted', detail: `${changed} changed path(s)`, paths: changed } }
+    return {
+      outcome: 'kept',
+      why: { kind: 'uncommitted', detail: copy.main.worktreeSubmoduleRemoval.changedPaths(changed), paths: changed },
+    }
   }
   const forced = await removeLinkedWorktree(repoRoot, worktreePath, runGit, { force: true })
   return forced.ok ? { outcome: 'removed', forced: true } : { outcome: 'failed', result: forced }
@@ -117,7 +122,7 @@ export async function submoduleWorkAtRisk(
   options: IgnoredFilesOptions = {},
 ): Promise<SubmoduleWork | null> {
   const admin = await runGit(worktreePath, ['rev-parse', '--absolute-git-dir'])
-  if (!admin.ok || !admin.stdout.trim()) return unreadable(admin, 'could not find its git folder')
+  if (!admin.ok || !admin.stdout.trim()) return unreadable(admin, copy.main.worktreeSubmoduleRemoval.couldNotFindItsGit)
 
   // Every checked-out submodule, nested ones included, relative to the worktree.
   const foreach = await runGit(worktreePath, [
@@ -127,7 +132,7 @@ export async function submoduleWorkAtRisk(
     '--quiet',
     'printf "%s\\0" "$displaypath"',
   ])
-  if (!foreach.ok) return unreadable(foreach, 'could not list its submodules')
+  if (!foreach.ok) return unreadable(foreach, copy.main.worktreeSubmoduleRemoval.couldNotListItsSubmodules)
   const populated = foreach.stdout.split('\0').filter(Boolean)
 
   // The repositories `--force` deletes: each checked-out submodule's, and
@@ -136,7 +141,8 @@ export async function submoduleWorkAtRisk(
   const gitDirs: string[] = []
   for (const sub of populated) {
     const dir = await runGit(join(worktreePath, sub), ['rev-parse', '--absolute-git-dir'])
-    if (!dir.ok || !dir.stdout.trim()) return unreadable(dir, `could not find the git folder of submodule ${sub}`)
+    if (!dir.ok || !dir.stdout.trim())
+      return unreadable(dir, copy.main.worktreeSubmoduleRemoval.couldNotFindTheGit(sub))
     gitDirs.push(dir.stdout.trim())
   }
   const pending = [join(admin.stdout.trim(), 'modules')]
@@ -145,16 +151,18 @@ export async function submoduleWorkAtRisk(
     const dir = pending.pop()!
     const info = await lstatOrNull(dir)
     if (!info) continue
-    if (!info.isDirectory()) return { kind: 'unreadable', detail: `could not inspect a stored submodule at ${dir}` }
+    if (!info.isDirectory())
+      return { kind: 'unreadable', detail: copy.main.worktreeSubmoduleRemoval.couldNotInspectAStored(dir) }
     walked += 1
-    if (walked > MAX_WALKED_DIRS) return { kind: 'unreadable', detail: 'too many stored submodule folders to inspect' }
+    if (walked > MAX_WALKED_DIRS)
+      return { kind: 'unreadable', detail: copy.main.worktreeSubmoduleRemoval.tooManyStoredSubmoduleFolders }
     if (await lstatOrNull(join(dir, 'HEAD'))) {
       gitDirs.push(dir)
       pending.push(join(dir, 'modules'))
     } else {
       // A submodule named `libs/core` is stored as `modules/libs/core`.
       const names = await readdir(toFilesystemPath(dir)).catch(() => null)
-      if (names === null) return { kind: 'unreadable', detail: `could not read ${dir}` }
+      if (names === null) return { kind: 'unreadable', detail: copy.main.worktreeSubmoduleRemoval.couldNotRead(dir) }
       for (const name of names) pending.push(join(dir, name))
     }
   }
@@ -177,9 +185,9 @@ export async function submoduleWorkAtRisk(
       '--not',
       '--remotes',
     ])
-    if (!unpushed.ok) return unreadable(unpushed, `could not read the history of the submodule stored at ${dir}`)
+    if (!unpushed.ok) return unreadable(unpushed, copy.main.worktreeSubmoduleRemoval.couldNotReadTheHistory(dir))
     if (unpushed.stdout.trim()) {
-      return { kind: 'unpushed', detail: `a submodule has commits no remote-tracking branch holds (${dir})` }
+      return { kind: 'unpushed', detail: copy.main.worktreeSubmoduleRemoval.aSubmoduleHasCommitsNo(dir) }
     }
   }
 
@@ -187,22 +195,32 @@ export async function submoduleWorkAtRisk(
   for (const sub of populated) {
     const path = join(worktreePath, sub)
     const status = await runGit(path, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
-    if (!status.ok) return unreadable(status, `could not read the status of submodule ${sub}`)
+    if (!status.ok) return unreadable(status, copy.main.worktreeSubmoduleRemoval.couldNotReadTheStatus(sub))
     const changed = status.stdout.split('\0').filter(Boolean).length
     if (changed > 0) {
-      return { kind: 'uncommitted', detail: `submodule ${sub}: ${changed} changed path(s)`, paths: changed }
+      return {
+        kind: 'uncommitted',
+        detail: copy.main.worktreeSubmoduleRemoval.submoduleChangedPaths(sub, changed),
+        paths: changed,
+      }
     }
     const hidden = await hiddenEditPaths(path, runGit)
-    if (!hidden.ok) return { kind: 'unreadable', detail: `submodule ${sub}: ${hidden.message}` }
+    if (!hidden.ok)
+      return { kind: 'unreadable', detail: copy.main.worktreeSubmoduleRemoval.submoduleDetail(sub, hidden.message) }
     if (hidden.paths.length > 0) {
-      return { kind: 'hidden-edits', detail: `submodule ${sub}: ${listed(hidden.paths)}`, paths: hidden.paths.length }
+      return {
+        kind: 'hidden-edits',
+        detail: copy.main.worktreeSubmoduleRemoval.submoduleDetail(sub, listed(hidden.paths)),
+        paths: hidden.paths.length,
+      }
     }
     const ignored = await ignoredPathsAtRisk(join(repoRoot, sub), path, runGit, options)
-    if (!ignored.ok) return { kind: 'unreadable', detail: `submodule ${sub}: ${ignored.message}` }
+    if (!ignored.ok)
+      return { kind: 'unreadable', detail: copy.main.worktreeSubmoduleRemoval.submoduleDetail(sub, ignored.message) }
     if (ignored.paths.length > 0) {
       return {
         kind: 'ignored-files',
-        detail: `submodule ${sub}: ${listed(ignored.paths)}`,
+        detail: copy.main.worktreeSubmoduleRemoval.submoduleDetail(sub, listed(ignored.paths)),
         paths: ignored.paths.length,
       }
     }
@@ -213,7 +231,7 @@ export async function submoduleWorkAtRisk(
   const checkedOut = new Set(populated)
   for (const repo of ['', ...populated]) {
     const index = await runGit(repo ? join(worktreePath, repo) : worktreePath, ['ls-files', '--stage', '-z'])
-    if (!index.ok) return unreadable(index, 'could not read its index')
+    if (!index.ok) return unreadable(index, copy.main.worktreeSubmoduleRemoval.couldNotReadItsIndex)
     for (const entry of index.stdout.split('\0')) {
       if (!entry.startsWith('160000 ')) continue
       const sub = `${repo ? `${repo}/` : ''}${entry.slice(entry.indexOf('\t') + 1)}`
@@ -223,7 +241,11 @@ export async function submoduleWorkAtRisk(
       if (!info) continue
       const names = info.isDirectory() ? await readdir(toFilesystemPath(path)).catch(() => null) : null
       if (names === null || names.length > 0) {
-        return { kind: 'uncommitted', detail: `files in submodule folder ${sub}, which is not checked out`, paths: 1 }
+        return {
+          kind: 'uncommitted',
+          detail: copy.main.worktreeSubmoduleRemoval.filesInSubmoduleFolderWhich(sub),
+          paths: 1,
+        }
       }
     }
   }

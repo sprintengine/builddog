@@ -47,6 +47,7 @@ import { followWindowStudioPush } from './windowStudioPush'
 import { isMachinePath } from '../../../shared/machine-paths'
 import { askStudioOfPaths } from './paneStudio'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to git on its Studio's machine: the Studio protocol's
 // `git.*`, `github.*` and `versionControl.*` and their streams, over the
@@ -140,7 +141,7 @@ export type GitApi = {
   probeHostGh(hostId: string): Promise<HostGhStatus | null>
 }
 
-const UNSERVED = 'This copy of BuildDog does not serve git to this window.'
+const UNSERVED = copy.studio.git.thisCopyOfBuildDogDoes
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

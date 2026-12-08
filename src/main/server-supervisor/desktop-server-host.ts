@@ -41,6 +41,7 @@ import { createServerSupervisor, type ServerSupervisor, type ShutdownProgress } 
 import { forkUtilityServer } from './utility-launcher'
 import { prefixedId } from '../../shared/random-id'
 import type { StudioBrowserTabs } from '../../server/processes/browser-tabs'
+import { copy } from '../../shared/copy'
 
 // The shell's half of the Studio server, in its own process, put together: the
 // supervisor that forks and watches it, the log its output goes to, the port
@@ -134,10 +135,12 @@ export function createDesktopServerHost(options: {
   const mirror = createServerStateMirror({ rpc: supervisor.rpc, log: say })
   // Every ready (the first and each restart's) starts the mirror over.
   supervisor.onReady(() => {
+    // not-copy: this only goes to the server host's log, which no window shows.
     void mirror.load().catch((error: unknown) => say(`mirror did not load: ${String(error)}`))
     sendWindowHints()
   })
   supervisor.onState((state) => {
+    // not-copy: this only goes to the server host's log, which no window shows.
     say(state.kind === 'ready' ? `server ready (pid ${state.ready.pid})` : `server ${state.kind}`)
     if (state.kind === 'failed') {
       void writeDiagnosticLog({
@@ -192,13 +195,13 @@ export function createDesktopServerHost(options: {
     onServing: (listener) => supervisor.onReady(() => listener()),
     shellTransport: () => async () => {
       if ((await supervisor.whenReady(SHELL_CONNECT_WAIT_MS)) !== 'ready') {
-        throw new Error('BuildDog server is not running yet.')
+        throw new Error(copy.main.serverSupervisor.desktopServerHost.buildDogServerIsNotRunning)
       }
       const { port1, port2 } = new MessageChannelMain()
       const clientId = prefixedId('shell', 6)
       if (!supervisor.post({ t: 'attach-client', clientId, kind: 'shell' }, [port1])) {
         port2.close()
-        throw new Error('BuildDog server is restarting.')
+        throw new Error(copy.main.serverSupervisor.desktopServerHost.buildDogServerIsRestarting)
       }
       const { ticket } = await supervisor.call<ShellConnectResult>(SERVER_METHODS.shellConnect, { clientId })
       return messagePortTransport(port2, { token: ticket })
@@ -223,7 +226,8 @@ export function createDesktopServerHost(options: {
       })
       supervisor.rpc.handle(SHELL_METHODS.trash, async (params) => {
         const path = (params as { path?: unknown } | null)?.path
-        if (typeof path !== 'string' || path.length === 0) throw new Error('No folder to move to the Trash.')
+        if (typeof path !== 'string' || path.length === 0)
+          throw new Error(copy.main.serverSupervisor.desktopServerHost.noFolderToMoveTo)
         await caches.trash(path)
       })
       serveArtifactsShell(supervisor.rpc, caches.artifacts)
@@ -246,8 +250,8 @@ export function createDesktopServerHost(options: {
           const state = supervisor.state
           throw new Error(
             state.kind === 'failed'
-              ? `BuildDog server stopped, so this window cannot reach its chats. ${state.reason}`
-              : 'BuildDog server is not running yet, so this window cannot reach its chats yet.',
+              ? copy.main.serverSupervisor.desktopServerHost.buildDogServerStoppedSoThis(state.reason)
+              : copy.main.serverSupervisor.desktopServerHost.buildDogServerIsNotRunning2,
           )
         }
         return supervisor.call<StudioWindowTicket>(SERVER_METHODS.windowTicket, request)

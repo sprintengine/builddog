@@ -44,6 +44,7 @@ import { dirname, join, resolve } from 'node:path'
 import { DEFAULT_SKILL_INSTALL_MAX_FILES, DEFAULT_SKILL_INSTALL_MAX_TOTAL_BYTES, resolveSkillFilePath } from './install'
 import { isPathStrictlyInside } from '../path-containment'
 import { workspaceStorePath } from '../workspace-store'
+import { copy } from '../../shared/copy'
 
 /** Where a source's plugins land inside a workspace's store. */
 export const PLUGIN_STORE_DIR = 'claude-plugins'
@@ -155,24 +156,27 @@ export async function installPluginDirectory(
 ): Promise<PluginDirectoryInstallResult> {
   const dirName = pluginDirectoryName(options.pluginId)
   if (dirName === '') {
-    return { ok: false, message: `Plugin "${options.pluginId}" does not have a usable directory name.` }
+    return { ok: false, message: copy.main.skills.pluginDirectory.pluginDoesNotHaveA(options.pluginId) }
   }
   const destination = pluginDirectoryPath(options.workspaceRoot, options.pluginId)
   if (destination === '') {
-    return { ok: false, message: `Plugin "${options.pluginId}" resolves outside the workspace's store.` }
+    return { ok: false, message: copy.main.skills.pluginDirectory.pluginResolvesOutsideTheWorkspaces(options.pluginId) }
   }
   if (options.files.length === 0) {
-    return { ok: false, message: `Plugin "${options.pluginId}" lists no files to install.` }
+    return { ok: false, message: copy.main.skills.pluginDirectory.pluginListsNoFilesTo(options.pluginId) }
   }
   const maxFiles = options.maxFiles ?? DEFAULT_SKILL_INSTALL_MAX_FILES
   if (options.files.length > maxFiles) {
-    return { ok: false, message: `Plugin "${options.pluginId}" contains more than ${maxFiles} files.` }
+    return {
+      ok: false,
+      message: copy.main.skills.pluginDirectory.pluginContainsMoreThanFiles(options.pluginId, maxFiles),
+    }
   }
   for (const file of options.files) {
     if (resolveSkillFilePath(destination, file.path) === null) {
       return {
         ok: false,
-        message: `Plugin "${options.pluginId}" contains a file path that escapes its own directory: ${file.path}`,
+        message: copy.main.skills.pluginDirectory.pluginContainsAFilePath(options.pluginId, file.path),
       }
     }
   }
@@ -188,13 +192,17 @@ export async function installPluginDirectory(
   ) {
     return {
       ok: false,
-      message: `${destination} already holds ${standing.pluginId} from another source, so ${options.pluginId} was not installed. Remove that plugin first.`,
+      message: copy.main.skills.pluginDirectory.alreadyHoldsFromAnotherSource(
+        destination,
+        standing.pluginId,
+        options.pluginId,
+      ),
     }
   }
   if (!standing && (await exists(destination))) {
     return {
       ok: false,
-      message: `${destination} already exists and was not written by BuildDog, so ${options.pluginId} was not installed.`,
+      message: copy.main.skills.pluginDirectory.alreadyExistsAndWasNot(destination, options.pluginId),
     }
   }
 
@@ -210,13 +218,16 @@ export async function installPluginDirectory(
       if (target === null) {
         return {
           ok: false,
-          message: `Plugin "${options.pluginId}" contains a file path that escapes its own directory: ${file.path}`,
+          message: copy.main.skills.pluginDirectory.pluginContainsAFilePath(options.pluginId, file.path),
         }
       }
       const bytes = await options.readFile(file)
       total += bytes.byteLength
       if (total > maxTotalBytes) {
-        return { ok: false, message: `Plugin "${options.pluginId}" is larger than ${maxTotalBytes} bytes.` }
+        return {
+          ok: false,
+          message: copy.main.skills.pluginDirectory.pluginIsLargerThanBytes(options.pluginId, maxTotalBytes),
+        }
       }
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, bytes)
@@ -262,7 +273,7 @@ export async function uninstallPluginDirectory(options: {
 }): Promise<PluginDirectoryUninstallResult> {
   const stored = pluginDirectoryPath(options.workspaceRoot, options.pluginId)
   if (stored === '') {
-    return { ok: false, message: `"${options.pluginId}" is not a plugin directory name.` }
+    return { ok: false, message: copy.main.skills.pluginDirectory.isNotAPluginDirectory(options.pluginId) }
   }
   const legacy = legacyPluginDirectoryPath(options.workspaceRoot, options.pluginId)
   const destination = !(await exists(stored)) && legacy !== '' && (await exists(legacy)) ? legacy : stored
@@ -271,7 +282,7 @@ export async function uninstallPluginDirectory(options: {
     return {
       ok: true,
       removedPaths: [],
-      warnings: [`${destination} now holds ${standing.pluginId}, so it was left alone.`],
+      warnings: [copy.main.skills.pluginDirectory.nowHoldsSoItWas(destination, standing.pluginId)],
     }
   }
   try {

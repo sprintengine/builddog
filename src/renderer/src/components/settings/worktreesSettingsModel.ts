@@ -75,6 +75,8 @@ export type WorktreeRow = {
   removal: 'evict' | 'remove' | 'prune' | null
   /** Why it may not be removed, when it may not. */
   keptBecause: string | null
+  /** Another copy of the app manages the pool that the slot is in, so nothing here changes it. */
+  managedElsewhere: boolean
 }
 
 export type WorktreeProjectView = {
@@ -103,10 +105,10 @@ export type WorktreeTotals = {
 }
 
 const BUSY_LABEL: Record<string, string> = {
-  creating: 'Being made',
-  leasing: 'Getting ready',
-  returning: 'Coming back',
-  evicting: 'Being removed',
+  creating: copy.settings.worktreesSettingsModel.beingMade,
+  leasing: copy.settings.worktreesSettingsModel.gettingReady,
+  returning: copy.settings.worktreesSettingsModel.comingBack,
+  evicting: copy.settings.worktreesSettingsModel.beingRemoved,
 }
 
 function baseName(path: string): string {
@@ -228,13 +230,17 @@ function slotRow(
   let usedBy: string
   if (state === 'ready') {
     const when = formatRelativeMsAgo(slot.lastUsedAt, now)
-    usedBy = slot.lastUsedAt ? `Last used ${when}` : 'Never used yet'
+    usedBy = slot.lastUsedAt
+      ? copy.settings.worktreesSettingsModel.lastUsed(when)
+      : copy.settings.worktreesSettingsModel.neverUsedYet
   } else if (state === 'held') {
-    usedBy = slot.held?.detail ?? 'Came back with changes'
+    usedBy = slot.held?.detail ?? copy.settings.worktreesSettingsModel.cameBackWithChanges
   } else if (chat) {
     usedBy = chat.title
   } else if (slot.lease) {
-    usedBy = slot.lease.agentId ? 'An agent that leased it itself' : 'A chat not open here'
+    usedBy = slot.lease.agentId
+      ? copy.settings.worktreesSettingsModel.anAgentThatLeasedIt
+      : copy.settings.worktreesSettingsModel.aChatNotOpenHere
   } else {
     usedBy = BUSY_LABEL[slot.state] ?? slot.state
   }
@@ -259,8 +265,8 @@ function slotRow(
     branchNote:
       state === 'ready'
         ? [
-            slot.baseRef ? `at ${slot.baseRef}${slot.baseSha ? ` ${slot.baseSha.slice(0, 7)}` : ''}` : '',
-            entry?.behindCommits ? `${entry.behindCommits} behind` : '',
+            slot.baseRef ? copy.settings.worktreesSettingsModel.atRef(slot.baseRef, slot.baseSha) : '',
+            entry?.behindCommits ? copy.settings.worktreesSettingsModel.behind(entry.behindCommits) : '',
           ]
             .filter(Boolean)
             .join(' · ')
@@ -270,15 +276,16 @@ function slotRow(
     bytes: slot.size?.bytes ?? entry?.size?.bytes ?? null,
     lastUsedAt: entry?.lastUsedAt ?? slot.lastUsedAt,
     removal,
+    managedElsewhere: foreign,
     keptBecause: foreign
-      ? 'Another copy of BuildDog manages this pool.'
+      ? copy.settings.worktreesSettingsModel.anotherCopyOfBuildDogManages
       : state === 'ready'
         ? null
         : state === 'held'
-          ? 'It holds work. Commit, stash or discard it first.'
+          ? copy.settings.worktreesSettingsModel.itHoldsWorkCommitStash
           : state === 'in-use'
-            ? 'It is in use. It comes back to the pool when its chat is done.'
-            : 'It is changing right now.',
+            ? copy.settings.worktreesSettingsModel.itIsInUseIt
+            : copy.settings.worktreesSettingsModel.itIsChangingRightNow,
   }
 }
 
@@ -300,23 +307,24 @@ function otherRow(
       slot: null,
       entry,
       branch: entry.branch,
-      branchNote: 'The folder is gone; git still lists it.',
+      branchNote: copy.settings.worktreesSettingsModel.theFolderIsGoneGit,
       chat,
-      usedBy: chat ? chat.title : 'No chat',
+      usedBy: chat ? chat.title : copy.settings.worktreesSettingsModel.noChat,
       bytes: null,
       lastUsedAt: null,
       removal: 'prune',
       keptBecause: null,
+      managedElsewhere: false,
     }
   }
   const keptBecause = entry.lockedByOther
-    ? 'It is locked by another BuildDog profile, or by hand.'
+    ? copy.settings.worktreesSettingsModel.itIsLockedByAnother
     : chat && !chat.settled
-      ? `The chat “${chat.title}” works in it.`
+      ? copy.settings.worktreesSettingsModel.theChatWorksInIt(chat.title)
       : entry.changedPaths === null
-        ? 'Git could not read its status.'
+        ? copy.settings.worktreesSettingsModel.gitCouldNotReadIts
         : entry.changedPaths > 0
-          ? `It has ${entry.changedPaths} uncommitted change${entry.changedPaths === 1 ? '' : 's'}.`
+          ? copy.settings.worktreesSettingsModel.uncommittedChanges(entry.changedPaths)
           : null
   return {
     key: entry.path,
@@ -335,11 +343,16 @@ function otherRow(
     branch: entry.branch,
     branchNote: branchNote(entry, defaultRef),
     chat,
-    usedBy: chat ? (chat.settled ? `Settled chat “${chat.title}”` : chat.title) : 'No chat',
+    usedBy: chat
+      ? chat.settled
+        ? copy.settings.worktreesSettingsModel.settledChat(chat.title)
+        : chat.title
+      : copy.settings.worktreesSettingsModel.noChat,
     bytes: entry.size?.bytes ?? null,
     lastUsedAt: entry.lastUsedAt,
     removal: keptBecause ? null : 'remove',
     keptBecause,
+    managedElsewhere: false,
   }
 }
 
@@ -500,7 +513,7 @@ export function bytesOf(rows: readonly WorktreeRow[]): number {
 
 /** A slot's size breakdown entries, named for a person. */
 export function partLabel(name: string): string {
-  return name === '…' ? 'Everything else' : name
+  return name === '…' ? copy.settings.worktreesSettingsModel.everythingElse : name
 }
 
 /**

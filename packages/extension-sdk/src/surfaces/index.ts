@@ -169,10 +169,13 @@ export {
   type SurfaceEdit,
   type SurfaceInvoker,
   type SurfaceModel,
+  type SurfaceModelReader,
   type SurfaceOpening,
   type SurfacePanel,
   type SurfacePanelDefinition,
   type SurfacePanelServer,
+  type SurfaceViewActionEvent,
+  type SurfaceViewActionHandler,
   type SurfaceViewer,
   type SurfaceViewWriter,
 } from './panel.js'

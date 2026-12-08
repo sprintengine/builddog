@@ -11,6 +11,7 @@
 import { parseCliPermissionModeId } from './cli-permission-mode'
 import { parseCliPermissionPreset } from './cli-permission-preset'
 import { isRecord } from './records'
+import { copy } from './copy'
 
 // ── Manifest shape ───────────────────────────────────────────────────────────
 
@@ -419,18 +420,18 @@ const AUTH_TYPES = ['api-key'] as const
 export function validateCliPluginManifest(value: unknown): CliManifestResult {
   const issues: CliManifestIssue[] = []
   if (!isRecord(value)) {
-    return { ok: false, issues: [{ path: '', message: 'CLI plugin manifest must be a JSON object.' }] }
+    return { ok: false, issues: [{ path: '', message: copy.shared.cliPluginManifest.cLIPluginManifestMustBe }] }
   }
 
   if (value.kind !== undefined && value.kind !== 'cli') {
     issues.push({
       path: 'kind',
-      message: "kind must be 'cli' when present (provider manifests are validated separately).",
+      message: copy.shared.cliPluginManifest.kindMustBeCliWhen,
     })
   }
   for (const field of PROVIDER_ONLY_FIELDS) {
     if (field in value) {
-      issues.push({ path: field, message: `${field} is only valid on provider manifests with kind "provider".` })
+      issues.push({ path: field, message: copy.shared.cliPluginManifest.isOnlyValidOnProvider(field) })
     }
   }
 
@@ -438,7 +439,7 @@ export function validateCliPluginManifest(value: unknown): CliManifestResult {
   requireString(value, 'displayName', issues)
   requireString(value, 'binary', issues)
   if (typeof value.version !== 'number' || !Number.isInteger(value.version) || value.version < 1) {
-    issues.push({ path: 'version', message: 'version must be a positive integer.' })
+    issues.push({ path: 'version', message: copy.shared.cliPluginManifest.versionMustBeAPositive })
   }
   if (value.publisher !== undefined) {
     // Present ⇒ must be a non-empty string (matches the app's requireString).
@@ -477,7 +478,7 @@ export function parseCliPluginManifest(source: string): CliManifestResult {
   } catch (error) {
     return {
       ok: false,
-      issues: [{ path: '', message: `Invalid JSON: ${error instanceof Error ? error.message : 'parse error'}.` }],
+      issues: [{ path: '', message: copy.shared.cliPluginManifest.invalidJson(error) }],
     }
   }
   return validateCliPluginManifest(parsed)
@@ -485,45 +486,44 @@ export function parseCliPluginManifest(source: string): CliManifestResult {
 
 function validatePermissionPresets(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'permissionPresets', message: 'permissionPresets must be an object.' })
+    issues.push({ path: 'permissionPresets', message: copy.shared.cliPluginManifest.permissionPresetsMustBeAnObject })
     return
   }
   for (const [name, preset] of Object.entries(value)) {
     const path = `permissionPresets.${name}`
     if (!isRecord(preset)) {
-      issues.push({ path, message: 'Preset must be an object.' })
+      issues.push({ path, message: copy.shared.cliPluginManifest.presetMustBeAnObject })
       continue
     }
     requireString(preset, 'label', issues, undefined, path)
     if (!Array.isArray(preset.args) || preset.args.some((arg) => typeof arg !== 'string')) {
-      issues.push({ path: `${path}.args`, message: 'args must be an array of strings.' })
+      issues.push({ path: `${path}.args`, message: copy.shared.cliPluginManifest.argsMustBeAnArray })
     }
     if (
       preset.env !== undefined &&
       (!isRecord(preset.env) || Object.values(preset.env).some((entry) => typeof entry !== 'string'))
     ) {
-      issues.push({ path: `${path}.env`, message: 'env must be an object of strings.' })
+      issues.push({ path: `${path}.env`, message: copy.shared.cliPluginManifest.envMustBeAnObject })
     }
     for (const key of ['summary', 'description'] as const) {
       if (preset[key] !== undefined && typeof preset[key] !== 'string')
-        issues.push({ path: `${path}.${key}`, message: `${key} must be a string.` })
+        issues.push({ path: `${path}.${key}`, message: copy.shared.cliPluginManifest.mustBeAString(key) })
     }
     // `none` passes nothing whatever its entry says, so only its label is read.
     if (name === 'none') continue
     const generic = parseCliPermissionPreset(name)
     if (generic) {
       if (preset.level !== undefined && preset.level !== generic)
-        issues.push({ path: `${path}.level`, message: `A ${name} key is the ${generic} level; omit level.` })
+        issues.push({ path: `${path}.level`, message: copy.shared.cliPluginManifest.aKeyIsTheLevel(name, generic) })
     } else if (preset.level !== undefined) {
       // A key with no level is no mode at all, and is ignored as keys for
       // retired presets always were: a third-party manifest written before
       // modes of a CLI's own existed still loads.
-      if (!parseCliPermissionModeId(name))
-        issues.push({ path, message: 'A mode id is a letter, then up to 39 letters, digits, - or _.' })
+      if (!parseCliPermissionModeId(name)) issues.push({ path, message: copy.shared.cliPluginManifest.aModeIdIsA })
       else if (preset.level !== 'manual' && preset.level !== 'auto' && preset.level !== 'bypass')
         issues.push({
           path: `${path}.level`,
-          message: "A mode of the CLI's own names the preset it sits at: manual, auto or bypass.",
+          message: copy.shared.cliPluginManifest.aModeOfTheCLIs,
         })
     }
   }
@@ -531,30 +531,30 @@ function validatePermissionPresets(value: unknown, issues: CliManifestIssue[]): 
 
 function validateArgv(value: unknown, path: string, issues: CliManifestIssue[]): void {
   if (!Array.isArray(value) || value.length === 0) {
-    issues.push({ path, message: `${path} must be a non-empty array of argv tokens.` })
+    issues.push({ path, message: copy.shared.cliPluginManifest.mustBeANonEmpty(path) })
     return
   }
   value.forEach((token, index) => {
     const tokenPath = `${path}[${index}]`
     if (typeof token === 'string') return
     if (!isRecord(token)) {
-      issues.push({ path: tokenPath, message: 'argv tokens must be strings or directive objects.' })
+      issues.push({ path: tokenPath, message: copy.shared.cliPluginManifest.argvTokensMustBeStrings })
       return
     }
     const directives = ['spread', 'spreadIf', 'valueIf'].filter((key) => key in token)
     if (directives.length !== 1) {
-      issues.push({ path: tokenPath, message: 'argv directive must use exactly one of: spread, spreadIf, valueIf.' })
+      issues.push({ path: tokenPath, message: copy.shared.cliPluginManifest.argvDirectiveMustUseExactly })
       return
     }
     if (directives[0] === 'valueIf') {
       if (typeof token.valueIf !== 'string')
-        issues.push({ path: `${tokenPath}.valueIf`, message: 'valueIf must be a string variable name.' })
+        issues.push({ path: `${tokenPath}.valueIf`, message: copy.shared.cliPluginManifest.valueIfMustBeAString })
       if (typeof token.value !== 'string')
-        issues.push({ path: `${tokenPath}.value`, message: 'value must be a string template.' })
+        issues.push({ path: `${tokenPath}.value`, message: copy.shared.cliPluginManifest.valueMustBeAString })
     } else if (typeof token[directives[0]] !== 'string') {
       issues.push({
         path: `${tokenPath}.${directives[0]}`,
-        message: `${directives[0]} must be a string variable name.`,
+        message: copy.shared.cliPluginManifest.mustBeAStringVariable(directives[0]),
       })
     }
   })
@@ -562,48 +562,51 @@ function validateArgv(value: unknown, path: string, issues: CliManifestIssue[]):
 
 function validateLaunch(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'launch', message: 'launch must be an object.' })
+    issues.push({ path: 'launch', message: copy.shared.cliPluginManifest.launchMustBeAnObject })
     return
   }
   validateArgv(value.argv, 'launch.argv', issues)
   if (value.cwd !== undefined && typeof value.cwd !== 'string') {
-    issues.push({ path: 'launch.cwd', message: 'launch.cwd must be a string when present.' })
+    issues.push({ path: 'launch.cwd', message: copy.shared.cliPluginManifest.launchCwdMustBeA })
   }
   if (value.env !== undefined) {
     if (!isRecord(value.env) || Object.values(value.env).some((v) => typeof v !== 'string')) {
-      issues.push({ path: 'launch.env', message: 'launch.env must be an object of string values.' })
+      issues.push({ path: 'launch.env', message: copy.shared.cliPluginManifest.launchEnvMustBeAn })
     }
   }
 }
 
 function validateResume(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'resume', message: 'resume must be an object when present.' })
+    issues.push({ path: 'resume', message: copy.shared.cliPluginManifest.resumeMustBeAnObject })
     return
   }
   if (typeof value.supported !== 'boolean') {
-    issues.push({ path: 'resume.supported', message: 'resume.supported must be a boolean.' })
+    issues.push({ path: 'resume.supported', message: copy.shared.cliPluginManifest.resumeSupportedMustBeA })
   }
   if (value.argv !== undefined) validateArgv(value.argv, 'resume.argv', issues)
 }
 
 function validatePromptInjection(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'promptInjection', message: 'promptInjection must be an object.' })
+    issues.push({ path: 'promptInjection', message: copy.shared.cliPluginManifest.promptInjectionMustBeAnObject })
     return
   }
   if (typeof value.mode !== 'string' || !INJECTION_MODES.includes(value.mode as CliPromptInjectionMode)) {
-    issues.push({ path: 'promptInjection.mode', message: `mode must be one of: ${INJECTION_MODES.join(', ')}.` })
+    issues.push({
+      path: 'promptInjection.mode',
+      message: copy.shared.cliPluginManifest.modeMustBeOneOf(INJECTION_MODES.join(', ')),
+    })
   }
   if (value.mode === 'send-after-ready' && !isRecord(value.readiness)) {
-    issues.push({ path: 'promptInjection.readiness', message: 'send-after-ready requires a readiness signal.' })
+    issues.push({ path: 'promptInjection.readiness', message: copy.shared.cliPluginManifest.sendAfterReadyRequiresA })
   } else if (value.readiness !== undefined) {
     validateReadiness(value.readiness, issues)
   }
   if (value.mode === 'send-after-ready' && isRecord(value.overflow) && value.overflow.mode === 'file') {
     issues.push({
       path: 'promptInjection.overflow.mode',
-      message: 'send-after-ready types the first message in, so its overflow must be input.',
+      message: copy.shared.cliPluginManifest.sendAfterReadyTypesThe,
     })
   }
   if (value.overflow !== undefined) validatePromptOverflow(value.overflow, issues)
@@ -611,29 +614,32 @@ function validatePromptInjection(value: unknown, issues: CliManifestIssue[]): vo
 
 function validateReadiness(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'promptInjection.readiness', message: 'readiness must be an object when present.' })
+    issues.push({ path: 'promptInjection.readiness', message: copy.shared.cliPluginManifest.readinessMustBeAnObject })
     return
   }
   if (value.type !== 'output-match' && value.type !== 'bracketed-paste') {
     issues.push({
       path: 'promptInjection.readiness.type',
-      message: 'readiness.type must be one of: output-match, bracketed-paste.',
+      message: copy.shared.cliPluginManifest.readinessTypeMustBeOne,
     })
   }
   if (value.type === 'output-match') {
     if (typeof value.pattern !== 'string' || value.pattern.length === 0) {
       issues.push({
         path: 'promptInjection.readiness.pattern',
-        message: 'readiness.pattern must be a non-empty string.',
+        message: copy.shared.cliPluginManifest.readinessPatternMustBeA,
       })
     } else if (!isValidRegExp(value.pattern)) {
-      issues.push({ path: 'promptInjection.readiness.pattern', message: 'readiness.pattern must be a valid regex.' })
+      issues.push({
+        path: 'promptInjection.readiness.pattern',
+        message: copy.shared.cliPluginManifest.readinessPatternMustBeA2,
+      })
     }
   }
   if (typeof value.timeoutMs !== 'number' || !Number.isFinite(value.timeoutMs) || value.timeoutMs <= 0) {
     issues.push({
       path: 'promptInjection.readiness.timeoutMs',
-      message: 'readiness.timeoutMs must be a positive number.',
+      message: copy.shared.cliPluginManifest.readinessTimeoutMsMustBeA,
     })
   }
 }
@@ -649,42 +655,48 @@ function isValidRegExp(pattern: string): boolean {
 
 function validatePromptOverflow(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'promptInjection.overflow', message: 'overflow must be an object when present.' })
+    issues.push({ path: 'promptInjection.overflow', message: copy.shared.cliPluginManifest.overflowMustBeAnObject })
     return
   }
   if (value.mode !== 'input' && value.mode !== 'file') {
-    issues.push({ path: 'promptInjection.overflow.mode', message: 'overflow.mode must be one of: input, file.' })
+    issues.push({ path: 'promptInjection.overflow.mode', message: copy.shared.cliPluginManifest.overflowModeMustBeOne })
   }
   const args = value.args
   const argsAreStrings = Array.isArray(args) && args.every((arg) => typeof arg === 'string')
   if (args !== undefined && !argsAreStrings) {
-    issues.push({ path: 'promptInjection.overflow.args', message: 'overflow.args must be an array of strings.' })
+    issues.push({ path: 'promptInjection.overflow.args', message: copy.shared.cliPluginManifest.overflowArgsMustBeAn })
   }
   const env = value.env
   if (env !== undefined) {
     if (value.mode !== 'input') {
-      issues.push({ path: 'promptInjection.overflow.env', message: 'overflow.env is only valid for input.' })
+      issues.push({
+        path: 'promptInjection.overflow.env',
+        message: copy.shared.cliPluginManifest.overflowEnvIsOnlyValid,
+      })
     } else if (!isRecord(env) || !Object.values(env).every((entry) => typeof entry === 'string')) {
-      issues.push({ path: 'promptInjection.overflow.env', message: 'overflow.env must map names to strings.' })
+      issues.push({
+        path: 'promptInjection.overflow.env',
+        message: copy.shared.cliPluginManifest.overflowEnvMustMapNames,
+      })
     }
   }
   if (value.mode === 'file' && (!argsAreStrings || !(args as string[]).some((arg) => arg.includes('{{promptFile}}')))) {
     issues.push({
       path: 'promptInjection.overflow.args',
-      message: 'A file overflow must name {{promptFile}} in its args.',
+      message: copy.shared.cliPluginManifest.aFileOverflowMustName,
     })
   }
 }
 
 function validateContextInjection(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'contextInjection', message: 'contextInjection must be an object when present.' })
+    issues.push({ path: 'contextInjection', message: copy.shared.cliPluginManifest.contextInjectionMustBeAnObject })
     return
   }
   if (typeof value.mode !== 'string' || !CONTEXT_INJECTION_MODES.includes(value.mode as CliContextInjectionMode)) {
     issues.push({
       path: 'contextInjection.mode',
-      message: `mode must be one of: ${CONTEXT_INJECTION_MODES.join(', ')}.`,
+      message: copy.shared.cliPluginManifest.modeMustBeOneOf(CONTEXT_INJECTION_MODES.join(', ')),
     })
     return
   }
@@ -694,7 +706,7 @@ function validateContextInjection(value: unknown, issues: CliManifestIssue[]): v
     if (!Array.isArray(value.args) || value.args.some((arg) => typeof arg !== 'string')) {
       issues.push({
         path: 'contextInjection.args',
-        message: 'contextInjection.args must be an array of string templates.',
+        message: copy.shared.cliPluginManifest.contextInjectionArgsMustBeAn,
       })
     } else {
       value.args.forEach((template, index) => {
@@ -713,7 +725,7 @@ function validateContextInjection(value: unknown, issues: CliManifestIssue[]): v
     if (!isRecord(value.env) || Object.values(value.env).some((entry) => typeof entry !== 'string')) {
       issues.push({
         path: 'contextInjection.env',
-        message: 'contextInjection.env must be an object of string templates.',
+        message: copy.shared.cliPluginManifest.contextInjectionEnvMustBeAn,
       })
     } else {
       for (const [name, template] of Object.entries(value.env)) {
@@ -731,42 +743,45 @@ function validateContextInjection(value: unknown, issues: CliManifestIssue[]): v
   // otherwise be silent: the manifest reads as "this CLI takes a system prompt"
   // and the CLI is told nothing.
   if (value.mode === 'argv' && !hasArgs) {
-    issues.push({ path: 'contextInjection.args', message: 'argv context injection requires a non-empty args array.' })
+    issues.push({ path: 'contextInjection.args', message: copy.shared.cliPluginManifest.argvContextInjectionRequiresA })
   }
   if (value.mode === 'env' && !hasEnv) {
-    issues.push({ path: 'contextInjection.env', message: 'env context injection requires a non-empty env object.' })
+    issues.push({ path: 'contextInjection.env', message: copy.shared.cliPluginManifest.envContextInjectionRequiresA })
   }
   // And the reverse: args/env on a `prompt` manifest would never render, so the
   // author is saying one thing and getting another.
   if (value.mode === 'prompt' && (hasArgs || hasEnv)) {
     issues.push({
       path: 'contextInjection',
-      message: 'prompt context injection renders no args and no env; remove them or declare argv/env.',
+      message: copy.shared.cliPluginManifest.promptContextInjectionRendersNo,
     })
   }
 }
 
 function validateCompletion(value: unknown, path: string, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path, message: `${path} must be an object.` })
+    issues.push({ path, message: copy.shared.cliPluginManifest.mustBeAnObject(path) })
     return
   }
   if (typeof value.mode !== 'string' || !COMPLETION_MODES.includes(value.mode as CliCompletionMode)) {
-    issues.push({ path: `${path}.mode`, message: `mode must be one of: ${COMPLETION_MODES.join(', ')}.` })
+    issues.push({
+      path: `${path}.mode`,
+      message: copy.shared.cliPluginManifest.modeMustBeOneOf(COMPLETION_MODES.join(', ')),
+    })
     return
   }
   if (value.mode === 'output-sentinel' && typeof value.sentinel !== 'string') {
-    issues.push({ path: `${path}.sentinel`, message: 'output-sentinel completion requires a sentinel string.' })
+    issues.push({ path: `${path}.sentinel`, message: copy.shared.cliPluginManifest.outputSentinelCompletionRequiresA })
   }
   if (value.mode === 'mcp-signal' && typeof value.signalTool !== 'string') {
-    issues.push({ path: `${path}.signalTool`, message: 'mcp-signal completion requires a signalTool name.' })
+    issues.push({ path: `${path}.signalTool`, message: copy.shared.cliPluginManifest.mcpSignalCompletionRequiresA })
   }
   if (value.mode === 'idle-at-prompt') {
     if (typeof value.idleMs !== 'number' || value.idleMs <= 0) {
-      issues.push({ path: `${path}.idleMs`, message: 'idle-at-prompt requires a positive idleMs.' })
+      issues.push({ path: `${path}.idleMs`, message: copy.shared.cliPluginManifest.idleAtPromptRequiresA })
     }
     if (typeof value.promptPattern !== 'string' || value.promptPattern.length === 0) {
-      issues.push({ path: `${path}.promptPattern`, message: 'idle-at-prompt requires a non-empty promptPattern.' })
+      issues.push({ path: `${path}.promptPattern`, message: copy.shared.cliPluginManifest.idleAtPromptRequiresA2 })
     }
   }
   if (value.fallback !== undefined) validateCompletion(value.fallback, `${path}.fallback`, issues)
@@ -774,17 +789,20 @@ function validateCompletion(value: unknown, path: string, issues: CliManifestIss
 
 function validateMcpConfig(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'mcpConfig', message: 'mcpConfig must be an object.' })
+    issues.push({ path: 'mcpConfig', message: copy.shared.cliPluginManifest.mcpConfigMustBeAnObject })
     return
   }
   if (typeof value.path !== 'string' || value.path.length === 0) {
-    issues.push({ path: 'mcpConfig.path', message: 'mcpConfig.path must be a non-empty string.' })
+    issues.push({ path: 'mcpConfig.path', message: copy.shared.cliPluginManifest.mcpConfigPathMustBeA })
   }
   if (value.userPath !== undefined && (typeof value.userPath !== 'string' || value.userPath.length === 0)) {
-    issues.push({ path: 'mcpConfig.userPath', message: 'mcpConfig.userPath must be a non-empty string when present.' })
+    issues.push({ path: 'mcpConfig.userPath', message: copy.shared.cliPluginManifest.mcpConfigUserPathMustBeA })
   }
   if (typeof value.format !== 'string' || !MCP_FORMATS.includes(value.format as CliMcpConfigFormat)) {
-    issues.push({ path: 'mcpConfig.format', message: `mcpConfig.format must be one of: ${MCP_FORMATS.join(', ')}.` })
+    issues.push({
+      path: 'mcpConfig.format',
+      message: copy.shared.cliPluginManifest.mcpConfigFormatMustBeOne(MCP_FORMATS.join(', ')),
+    })
   }
 }
 
@@ -822,12 +840,15 @@ function isSafeWorkspaceRelativePath(value: unknown): value is string {
 
 function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'agentStateSpec', message: 'agentStateSpec must be an object when present.' })
+    issues.push({ path: 'agentStateSpec', message: copy.shared.cliPluginManifest.agentStateSpecMustBeAnObject })
     return
   }
   const registration = value.registration
   if (!isRecord(registration)) {
-    issues.push({ path: 'agentStateSpec.registration', message: 'agentStateSpec.registration must be an object.' })
+    issues.push({
+      path: 'agentStateSpec.registration',
+      message: copy.shared.cliPluginManifest.agentStateSpecRegistrationMustBeAn,
+    })
   } else {
     if (
       typeof registration.kind !== 'string' ||
@@ -835,26 +856,26 @@ function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): voi
     ) {
       issues.push({
         path: 'agentStateSpec.registration.kind',
-        message: `registration.kind must be one of: ${AGENT_STATE_REGISTRATION_KINDS.join(', ')}.`,
+        message: copy.shared.cliPluginManifest.registrationKindMustBeOne(AGENT_STATE_REGISTRATION_KINDS.join(', ')),
       })
     }
     if (!isSafeWorkspaceRelativePath(registration.path)) {
       issues.push({
         path: 'agentStateSpec.registration.path',
-        message: 'registration.path must be a safe workspace-relative path (forward slashes, no traversal).',
+        message: copy.shared.cliPluginManifest.registrationPathMustBeA,
       })
     }
     if (registration.kind === 'plugin-file') {
       if (typeof registration.template !== 'string' || registration.template.length === 0) {
         issues.push({
           path: 'agentStateSpec.registration.template',
-          message: 'plugin-file registration requires a bundled reporter template name.',
+          message: copy.shared.cliPluginManifest.pluginFileRegistrationRequiresA,
         })
       }
     } else if (registration.template !== undefined) {
       issues.push({
         path: 'agentStateSpec.registration.template',
-        message: 'registration.template is only valid for plugin-file registrations.',
+        message: copy.shared.cliPluginManifest.registrationTemplateIsOnlyValid,
       })
     }
     if (
@@ -863,19 +884,22 @@ function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): voi
     ) {
       issues.push({
         path: 'agentStateSpec.registration.scope',
-        message: `registration.scope must be one of: ${AGENT_STATE_REGISTRATION_SCOPES.join(', ')}.`,
+        message: copy.shared.cliPluginManifest.registrationScopeMustBeOne(AGENT_STATE_REGISTRATION_SCOPES.join(', ')),
       })
     }
   }
   if (value.statusLine !== undefined) {
     if (typeof value.statusLine !== 'boolean') {
-      issues.push({ path: 'agentStateSpec.statusLine', message: 'statusLine must be a boolean when present.' })
+      issues.push({
+        path: 'agentStateSpec.statusLine',
+        message: copy.shared.cliPluginManifest.statusLineMustBeABoolean,
+      })
     } else if (value.statusLine && isRecord(registration) && registration.scope === 'user') {
       // A user-global registration has no project `.claude/` to read the
       // person's own status line out of, so the install skips it entirely.
       issues.push({
         path: 'agentStateSpec.statusLine',
-        message: 'statusLine is not supported for a user-scoped registration.',
+        message: copy.shared.cliPluginManifest.statusLineIsNotSupportedFor,
       })
     } else if (value.statusLine && isRecord(registration) && registration.kind !== 'settings-json') {
       // The setting being written is Claude Code's `statusLine`, which lives in
@@ -883,41 +907,44 @@ function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): voi
       // registration kind is an authoring error, not a silent no-op.
       issues.push({
         path: 'agentStateSpec.statusLine',
-        message: 'statusLine is only supported for a settings-json registration.',
+        message: copy.shared.cliPluginManifest.statusLineIsOnlySupportedFor,
       })
     }
   }
   if (!Array.isArray(value.events) || value.events.length === 0) {
-    issues.push({ path: 'agentStateSpec.events', message: 'agentStateSpec.events must be a non-empty array.' })
+    issues.push({ path: 'agentStateSpec.events', message: copy.shared.cliPluginManifest.agentStateSpecEventsMustBeA })
     return
   }
   const seen = new Set<string>()
   value.events.forEach((entry, index) => {
     const path = `agentStateSpec.events[${index}]`
     if (!isRecord(entry)) {
-      issues.push({ path, message: 'Event spec must be an object.' })
+      issues.push({ path, message: copy.shared.cliPluginManifest.eventSpecMustBeAn })
       return
     }
     if (typeof entry.event !== 'string' || entry.event.length === 0) {
-      issues.push({ path: `${path}.event`, message: 'event must be a non-empty string.' })
+      issues.push({ path: `${path}.event`, message: copy.shared.cliPluginManifest.eventMustBeANon })
     } else if (seen.has(entry.event)) {
-      issues.push({ path: `${path}.event`, message: `duplicate event "${entry.event}".` })
+      issues.push({ path: `${path}.event`, message: copy.shared.cliPluginManifest.duplicateEvent(entry.event) })
     } else {
       seen.add(entry.event)
     }
     if (typeof entry.phase !== 'string' || !(AGENT_STATE_PHASES as readonly string[]).includes(entry.phase)) {
-      issues.push({ path: `${path}.phase`, message: `phase must be one of: ${AGENT_STATE_PHASES.join(', ')}.` })
+      issues.push({
+        path: `${path}.phase`,
+        message: copy.shared.cliPluginManifest.phaseMustBeOneOf(AGENT_STATE_PHASES.join(', ')),
+      })
     }
     if (entry.matcher !== undefined && typeof entry.matcher !== 'string') {
-      issues.push({ path: `${path}.matcher`, message: 'matcher must be a string when present.' })
+      issues.push({ path: `${path}.matcher`, message: copy.shared.cliPluginManifest.matcherMustBeAString })
     }
     for (const flag of ['register', 'turnEnd', 'failure'] as const) {
       if (entry[flag] !== undefined && typeof entry[flag] !== 'boolean') {
-        issues.push({ path: `${path}.${flag}`, message: `${flag} must be a boolean when present.` })
+        issues.push({ path: `${path}.${flag}`, message: copy.shared.cliPluginManifest.mustBeABooleanWhen(flag) })
       }
     }
     if (entry.background !== undefined && entry.background !== 'start' && entry.background !== 'stop') {
-      issues.push({ path: `${path}.background`, message: "background must be 'start' or 'stop' when present." })
+      issues.push({ path: `${path}.background`, message: copy.shared.cliPluginManifest.backgroundMustBeStartOr })
     }
     for (const clause of ['when', 'failureWhen'] as const) {
       const value = entry[clause]
@@ -928,7 +955,7 @@ function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): voi
       ) {
         issues.push({
           path: `${path}.${clause}.field`,
-          message: `${clause}.field must be one of: ${AGENT_STATE_DISCRIMINATOR_FIELDS.join(', ')}.`,
+          message: copy.shared.cliPluginManifest.fieldMustBeOneOf(clause, AGENT_STATE_DISCRIMINATOR_FIELDS.join(', ')),
         })
       } else if (
         !Array.isArray(value.oneOf) ||
@@ -937,7 +964,7 @@ function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): voi
       ) {
         issues.push({
           path: `${path}.${clause}.oneOf`,
-          message: `${clause}.oneOf must be a non-empty array of strings.`,
+          message: copy.shared.cliPluginManifest.oneOfMustBeANon(clause),
         })
       }
     }
@@ -946,19 +973,22 @@ function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): voi
 
 function validateCapabilities(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'capabilities', message: 'capabilities must be an object.' })
+    issues.push({ path: 'capabilities', message: copy.shared.cliPluginManifest.capabilitiesMustBeAnObject })
     return
   }
   for (const name of ['resumeSession', 'sessionIdFromCaller', 'toolUse', 'mcpServers'] as const) {
     if (typeof value[name] !== 'boolean') {
-      issues.push({ path: `capabilities.${name}`, message: `${name} must be a boolean.` })
+      issues.push({ path: `capabilities.${name}`, message: copy.shared.cliPluginManifest.mustBeABoolean(name) })
     }
   }
   if (value.imageInput !== undefined && typeof value.imageInput !== 'boolean') {
-    issues.push({ path: 'capabilities.imageInput', message: 'imageInput must be a boolean when present.' })
+    issues.push({ path: 'capabilities.imageInput', message: copy.shared.cliPluginManifest.imageInputMustBeABoolean })
   }
   if (value.chatHistoryFile !== undefined && typeof value.chatHistoryFile !== 'string') {
-    issues.push({ path: 'capabilities.chatHistoryFile', message: 'chatHistoryFile must be a string when present.' })
+    issues.push({
+      path: 'capabilities.chatHistoryFile',
+      message: copy.shared.cliPluginManifest.chatHistoryFileMustBeAString,
+    })
   }
 }
 
@@ -967,20 +997,20 @@ function validateCapabilities(value: unknown, issues: CliManifestIssue[]): void 
 // same flag twice and hand the CLI one directory it was not given.
 function validateLaunchPlugins(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'launchPlugins', message: 'launchPlugins must be an object when present.' })
+    issues.push({ path: 'launchPlugins', message: copy.shared.cliPluginManifest.launchPluginsMustBeAnObject })
     return
   }
   if (!Array.isArray(value.args) || value.args.length === 0 || value.args.some((arg) => typeof arg !== 'string')) {
     issues.push({
       path: 'launchPlugins.args',
-      message: 'launchPlugins.args must be a non-empty array of string templates.',
+      message: copy.shared.cliPluginManifest.launchPluginsArgsMustBeA,
     })
     return
   }
   if (!value.args.some((arg) => typeof arg === 'string' && arg.includes('{{pluginDir}}'))) {
     issues.push({
       path: 'launchPlugins.args',
-      message: 'launchPlugins.args must reference {{pluginDir}} — it is rendered once per directory.',
+      message: copy.shared.cliPluginManifest.launchPluginsArgsMustReference,
     })
   }
 }
@@ -991,40 +1021,40 @@ function validateLaunchPlugins(value: unknown, issues: CliManifestIssue[]): void
 // silently drop the theme as well.
 function validateLaunchSettings(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'launchSettings', message: 'launchSettings must be an object when present.' })
+    issues.push({ path: 'launchSettings', message: copy.shared.cliPluginManifest.launchSettingsMustBeAnObject })
     return
   }
   if (!Array.isArray(value.args) || value.args.length === 0 || value.args.some((arg) => typeof arg !== 'string')) {
     issues.push({
       path: 'launchSettings.args',
-      message: 'launchSettings.args must be a non-empty array of string templates.',
+      message: copy.shared.cliPluginManifest.launchSettingsArgsMustBeA,
     })
     return
   }
   if (!value.args.some((arg) => typeof arg === 'string' && arg.includes('{{launchSettingsJson}}'))) {
     issues.push({
       path: 'launchSettings.args',
-      message: 'launchSettings.args must reference {{launchSettingsJson}} — it carries the merged settings document.',
+      message: copy.shared.cliPluginManifest.launchSettingsArgsMustReference,
     })
   }
 }
 
 function validateThemeSelection(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'themeSelection', message: 'themeSelection must be an object when present.' })
+    issues.push({ path: 'themeSelection', message: copy.shared.cliPluginManifest.themeSelectionMustBeAnObject })
     return
   }
   if (!Array.isArray(value.args) || value.args.length === 0 || value.args.some((arg) => typeof arg !== 'string')) {
     issues.push({
       path: 'themeSelection.args',
-      message: 'themeSelection.args must be a non-empty array of string templates.',
+      message: copy.shared.cliPluginManifest.themeSelectionArgsMustBeA,
     })
   }
   if (value.schemes !== undefined) {
     if (!isRecord(value.schemes)) {
       issues.push({
         path: 'themeSelection.schemes',
-        message: 'themeSelection.schemes must be an object mapping "light" and "dark" to theme names.',
+        message: copy.shared.cliPluginManifest.themeSelectionSchemesMustBeAn,
       })
     } else {
       for (const scheme of ['light', 'dark'] as const) {
@@ -1032,7 +1062,7 @@ function validateThemeSelection(value: unknown, issues: CliManifestIssue[]): voi
         if (typeof name !== 'string' || name.length === 0) {
           issues.push({
             path: `themeSelection.schemes.${scheme}`,
-            message: `themeSelection.schemes.${scheme} must be a non-empty string when schemes is present.`,
+            message: copy.shared.cliPluginManifest.themeSelectionSchemesMustBeA(scheme),
           })
         }
       }
@@ -1042,26 +1072,26 @@ function validateThemeSelection(value: unknown, issues: CliManifestIssue[]): voi
 
 function validateReasoningSelection(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'reasoningSelection', message: 'reasoningSelection must be an object when present.' })
+    issues.push({ path: 'reasoningSelection', message: copy.shared.cliPluginManifest.reasoningSelectionMustBeAnObject })
     return
   }
   if (!Array.isArray(value.args) || value.args.length === 0 || value.args.some((arg) => typeof arg !== 'string')) {
     issues.push({
       path: 'reasoningSelection.args',
-      message: 'reasoningSelection.args must be a non-empty array of string templates.',
+      message: copy.shared.cliPluginManifest.reasoningSelectionArgsMustBeA,
     })
   }
   const levelIds: string[] = []
   if (!Array.isArray(value.levels) || value.levels.length === 0) {
     issues.push({
       path: 'reasoningSelection.levels',
-      message: 'reasoningSelection.levels must be a non-empty array of level options.',
+      message: copy.shared.cliPluginManifest.reasoningSelectionLevelsMustBeA,
     })
   } else {
     value.levels.forEach((level, index) => {
       const path = `reasoningSelection.levels[${index}]`
       if (!isRecord(level)) {
-        issues.push({ path, message: 'Reasoning level must be an object.' })
+        issues.push({ path, message: copy.shared.cliPluginManifest.reasoningLevelMustBeAn })
         return
       }
       requireString(level, 'id', issues, undefined, path)
@@ -1074,12 +1104,12 @@ function validateReasoningSelection(value: unknown, issues: CliManifestIssue[]):
     if (typeof value.default !== 'string' || value.default.length === 0) {
       issues.push({
         path: 'reasoningSelection.default',
-        message: 'reasoningSelection.default must be a non-empty string when present.',
+        message: copy.shared.cliPluginManifest.reasoningSelectionDefaultMustBeA,
       })
     } else if (levelIds.length > 0 && !levelIds.includes(value.default)) {
       issues.push({
         path: 'reasoningSelection.default',
-        message: 'reasoningSelection.default must be one of the declared level ids.',
+        message: copy.shared.cliPluginManifest.reasoningSelectionDefaultMustBeOne,
       })
     }
   }
@@ -1087,45 +1117,48 @@ function validateReasoningSelection(value: unknown, issues: CliManifestIssue[]):
 
 function validateModelSelection(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'modelSelection', message: 'modelSelection must be an object when present.' })
+    issues.push({ path: 'modelSelection', message: copy.shared.cliPluginManifest.modelSelectionMustBeAnObject })
     return
   }
   if (!Array.isArray(value.args) || value.args.length === 0 || value.args.some((arg) => typeof arg !== 'string')) {
     issues.push({
       path: 'modelSelection.args',
-      message: 'modelSelection.args must be a non-empty array of string templates.',
+      message: copy.shared.cliPluginManifest.modelSelectionArgsMustBeA,
     })
   }
   if (value.allowCustomId !== undefined && typeof value.allowCustomId !== 'boolean') {
     issues.push({
       path: 'modelSelection.allowCustomId',
-      message: 'modelSelection.allowCustomId must be a boolean when present.',
+      message: copy.shared.cliPluginManifest.modelSelectionAllowCustomIdMustBeA,
     })
   }
 }
 
 function validateVariables(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'variables', message: 'variables must be an object.' })
+    issues.push({ path: 'variables', message: copy.shared.cliPluginManifest.variablesMustBeAnObject })
     return
   }
   for (const [name, decl] of Object.entries(value)) {
     const path = `variables.${name}`
     if (!isRecord(decl)) {
-      issues.push({ path, message: 'Variable declaration must be an object.' })
+      issues.push({ path, message: copy.shared.cliPluginManifest.variableDeclarationMustBeAn })
       continue
     }
     if (typeof decl.type !== 'string' || !(VARIABLE_TYPES as readonly string[]).includes(decl.type)) {
-      issues.push({ path: `${path}.type`, message: `type must be one of: ${VARIABLE_TYPES.join(', ')}.` })
+      issues.push({
+        path: `${path}.type`,
+        message: copy.shared.cliPluginManifest.typeMustBeOneOf(VARIABLE_TYPES.join(', ')),
+      })
     }
     if (typeof decl.label !== 'string') {
-      issues.push({ path: `${path}.label`, message: 'label must be a string.' })
+      issues.push({ path: `${path}.label`, message: copy.shared.cliPluginManifest.labelMustBeAString })
     }
     if (decl.type === 'enum') {
       if (!Array.isArray(decl.options) || decl.options.length === 0) {
-        issues.push({ path: `${path}.options`, message: 'enum variables require a non-empty options array.' })
+        issues.push({ path: `${path}.options`, message: copy.shared.cliPluginManifest.enumVariablesRequireANon })
       } else if (decl.options.some((option) => typeof option !== 'string')) {
-        issues.push({ path: `${path}.options`, message: 'enum options must be strings.' })
+        issues.push({ path: `${path}.options`, message: copy.shared.cliPluginManifest.enumOptionsMustBeStrings })
       }
     }
   }
@@ -1133,11 +1166,11 @@ function validateVariables(value: unknown, issues: CliManifestIssue[]): void {
 
 function validateAuth(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'auth', message: 'auth must be an object when present.' })
+    issues.push({ path: 'auth', message: copy.shared.cliPluginManifest.authMustBeAnObject })
     return
   }
   if (typeof value.type !== 'string' || !(AUTH_TYPES as readonly string[]).includes(value.type)) {
-    issues.push({ path: 'auth.type', message: `auth.type must be one of: ${AUTH_TYPES.join(', ')}.` })
+    issues.push({ path: 'auth.type', message: copy.shared.cliPluginManifest.authTypeMustBeOne(AUTH_TYPES.join(', ')) })
   }
   requireString(value, 'label', issues, undefined, 'auth')
   if (value.env !== undefined) requireString(value, 'env', issues, undefined, 'auth')
@@ -1147,24 +1180,24 @@ function validateAuth(value: unknown, issues: CliManifestIssue[]): void {
 // is one argv entry, never a shell line, so none may be empty.
 function validateUpdateSpec(value: unknown, path: string, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path, message: `${path} must be an object when present.` })
+    issues.push({ path, message: copy.shared.cliPluginManifest.mustBeAnObjectWhen(path) })
     return
   }
   const args = value.args
   if (!Array.isArray(args) || args.length === 0 || !args.every((arg) => typeof arg === 'string' && arg.trim())) {
-    issues.push({ path: `${path}.args`, message: `${path}.args must be a non-empty list of non-empty strings.` })
+    issues.push({ path: `${path}.args`, message: copy.shared.cliPluginManifest.argsMustBeANon(path) })
   }
 }
 
 function validateSkillIntegration(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'skillIntegration', message: 'skillIntegration must be an object when present.' })
+    issues.push({ path: 'skillIntegration', message: copy.shared.cliPluginManifest.skillIntegrationMustBeAnObject })
     return
   }
   if (typeof value.support !== 'string' || !SKILL_SUPPORTS.includes(value.support as CliSkillSupport)) {
     issues.push({
       path: 'skillIntegration.support',
-      message: `skillIntegration.support must be one of: ${SKILL_SUPPORTS.join(', ')}.`,
+      message: copy.shared.cliPluginManifest.skillIntegrationSupportMustBeOne(SKILL_SUPPORTS.join(', ')),
     })
   }
   requireString(value, 'harnessId', issues, ID_PATTERN, 'skillIntegration')
@@ -1173,7 +1206,7 @@ function validateSkillIntegration(value: unknown, issues: CliManifestIssue[]): v
     if (!Array.isArray(value.installTargets) || value.installTargets.length === 0) {
       issues.push({
         path: 'skillIntegration.installTargets',
-        message: 'native skillIntegration requires at least one install target.',
+        message: copy.shared.cliPluginManifest.nativeSkillIntegrationRequiresAt,
       })
     } else {
       value.installTargets.forEach((target, index) =>
@@ -1183,7 +1216,7 @@ function validateSkillIntegration(value: unknown, issues: CliManifestIssue[]): v
   } else if (value.installTargets !== undefined) {
     issues.push({
       path: 'skillIntegration.installTargets',
-      message: 'installTargets are only valid when skillIntegration.support is "native".',
+      message: copy.shared.cliPluginManifest.installTargetsAreOnlyValidWhen,
     })
   }
 
@@ -1192,43 +1225,55 @@ function validateSkillIntegration(value: unknown, issues: CliManifestIssue[]): v
 
 function validateSkillInstallTarget(value: unknown, path: string, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path, message: 'Skill install target must be an object.' })
+    issues.push({ path, message: copy.shared.cliPluginManifest.skillInstallTargetMustBe })
     return
   }
   if (typeof value.scope !== 'string' || !(SKILL_INSTALL_SCOPES as readonly string[]).includes(value.scope)) {
-    issues.push({ path: `${path}.scope`, message: `scope must be one of: ${SKILL_INSTALL_SCOPES.join(', ')}.` })
+    issues.push({
+      path: `${path}.scope`,
+      message: copy.shared.cliPluginManifest.scopeMustBeOneOf(SKILL_INSTALL_SCOPES.join(', ')),
+    })
   }
   if (typeof value.format !== 'string' || !(SKILL_FORMATS as readonly string[]).includes(value.format)) {
-    issues.push({ path: `${path}.format`, message: `format must be one of: ${SKILL_FORMATS.join(', ')}.` })
+    issues.push({
+      path: `${path}.format`,
+      message: copy.shared.cliPluginManifest.formatMustBeOneOf(SKILL_FORMATS.join(', ')),
+    })
   }
   if (value.restartRequired !== undefined && typeof value.restartRequired !== 'boolean') {
-    issues.push({ path: `${path}.restartRequired`, message: 'restartRequired must be a boolean when present.' })
+    issues.push({
+      path: `${path}.restartRequired`,
+      message: copy.shared.cliPluginManifest.restartRequiredMustBeABoolean,
+    })
   }
   if (typeof value.path !== 'string' || value.path.length === 0) {
-    issues.push({ path: `${path}.path`, message: 'path must be a non-empty string template.' })
+    issues.push({ path: `${path}.path`, message: copy.shared.cliPluginManifest.pathMustBeANon })
     return
   }
   if (!value.path.includes('{{skillId}}')) {
-    issues.push({ path: `${path}.path`, message: 'path must include {{skillId}} so each skill has its own directory.' })
+    issues.push({ path: `${path}.path`, message: copy.shared.cliPluginManifest.pathMustIncludeSkillIdSo })
   }
   validateTemplateVariables(value.path, `${path}.path`, ['workspaceRoot', 'home', 'skillId'], issues)
   if (value.path.includes('\0')) {
-    issues.push({ path: `${path}.path`, message: 'path must not contain NUL bytes.' })
+    issues.push({ path: `${path}.path`, message: copy.shared.cliPluginManifest.pathMustNotContainNUL })
   }
   if (value.scope === 'workspace' && !isWorkspaceSkillPathTemplate(value.path)) {
     issues.push({
       path: `${path}.path`,
-      message: 'workspace skill paths must be relative or start with {{workspaceRoot}}/.',
+      message: copy.shared.cliPluginManifest.workspaceSkillPathsMustBe,
     })
   }
   if (value.scope === 'user' && !value.path.startsWith('{{home}}/')) {
-    issues.push({ path: `${path}.path`, message: 'user skill paths must start with {{home}}/.' })
+    issues.push({ path: `${path}.path`, message: copy.shared.cliPluginManifest.userSkillPathsMustStart })
   }
 }
 
 function validateSkillInvocation(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'skillIntegration.invocation', message: 'invocation must be an object when present.' })
+    issues.push({
+      path: 'skillIntegration.invocation',
+      message: copy.shared.cliPluginManifest.invocationMustBeAnObject,
+    })
     return
   }
   for (const [key, template] of Object.entries({
@@ -1237,14 +1282,20 @@ function validateSkillInvocation(value: unknown, issues: CliManifestIssue[]): vo
   })) {
     if (template === undefined) continue
     if (typeof template !== 'string' || template.length === 0) {
-      issues.push({ path: `skillIntegration.invocation.${key}`, message: `${key} must be a non-empty string.` })
+      issues.push({
+        path: `skillIntegration.invocation.${key}`,
+        message: copy.shared.cliPluginManifest.mustBeANonEmpty2(key),
+      })
       continue
     }
     validateTemplateVariables(template, `skillIntegration.invocation.${key}`, ['skillId', 'skillName', 'path'], issues)
   }
   for (const key of ['nativeSlashCommand', 'explicitMention', 'implicitInvocation'] as const) {
     if (key in value && typeof value[key] !== 'boolean') {
-      issues.push({ path: `skillIntegration.invocation.${key}`, message: `${key} must be a boolean when present.` })
+      issues.push({
+        path: `skillIntegration.invocation.${key}`,
+        message: copy.shared.cliPluginManifest.mustBeABooleanWhen2(key),
+      })
     }
   }
   // A trigger is one character the user types, not a word: a multi-character
@@ -1254,7 +1305,7 @@ function validateSkillInvocation(value: unknown, issues: CliManifestIssue[]): vo
     if (typeof prefix !== 'string' || prefix.trim().length !== 1) {
       issues.push({
         path: 'skillIntegration.invocation.mentionPrefix',
-        message: 'mentionPrefix must be a single non-space character when present.',
+        message: copy.shared.cliPluginManifest.mentionPrefixMustBeASingle,
       })
     }
   }
@@ -1263,7 +1314,7 @@ function validateSkillInvocation(value: unknown, issues: CliManifestIssue[]): vo
     if (typeof template !== 'string' || template.length === 0) {
       issues.push({
         path: 'skillIntegration.invocation.mentionTemplate',
-        message: 'mentionTemplate must be a non-empty string.',
+        message: copy.shared.cliPluginManifest.mentionTemplateMustBeANon,
       })
     } else {
       validateTemplateVariables(
@@ -1275,7 +1326,7 @@ function validateSkillInvocation(value: unknown, issues: CliManifestIssue[]): vo
       if (!('mentionPrefix' in value)) {
         issues.push({
           path: 'skillIntegration.invocation.mentionTemplate',
-          message: 'mentionTemplate needs a mentionPrefix — without one there is no trigger to insert it from.',
+          message: copy.shared.cliPluginManifest.mentionTemplateNeedsAMentionPrefix,
         })
       }
     }
@@ -1295,7 +1346,10 @@ function validateTemplateVariables(
     if (!allowed.includes(name)) {
       issues.push({
         path,
-        message: `Unsupported template variable {{${name}}}. Allowed variables: ${allowed.map((item) => `{{${item}}}`).join(', ')}.`,
+        message: copy.shared.cliPluginManifest.unsupportedTemplateVariableAllowed(
+          name,
+          allowed.map((item) => `{{${item}}}`).join(', '),
+        ),
       })
     }
   }
@@ -1323,10 +1377,10 @@ function requireString(
   const path = rootPath ? `${rootPath}.${key}` : key
   const v = value[key]
   if (typeof v !== 'string' || v.length === 0) {
-    issues.push({ path, message: `${path} is required and must be a non-empty string.` })
+    issues.push({ path, message: copy.shared.cliPluginManifest.isRequiredAndMustBe(path) })
     return
   }
   if (pattern && !pattern.test(v)) {
-    issues.push({ path, message: `${path} does not match the required pattern ${pattern}.` })
+    issues.push({ path, message: copy.shared.cliPluginManifest.doesNotMatchTheRequired(path, pattern) })
   }
 }

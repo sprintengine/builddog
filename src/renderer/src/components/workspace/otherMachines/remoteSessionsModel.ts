@@ -417,7 +417,7 @@ function remoteChatRowOf(
   // when the machine stopped answering would otherwise wear the working mark
   // and its clock for as long as the machine stays away.
   const presence = lastKnown ? 'idle' : meshConversationPresence(conversation.phase, conversation.backgroundWork)
-  const title = conversation.title || 'Conversation'
+  const title = conversation.title || appCopy.workspace.otherMachines.remoteSessionsModel.conversation
   // The chat's own title over there is its workspace's name there; the list
   // says it fresher than the browse does, and a machine from before the list
   // carried it leaves the browse's.

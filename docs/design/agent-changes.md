@@ -151,8 +151,8 @@ Out of process, the shell's view of the core answers `conversations.onEvent`
 with a no-op (`src/main/server-supervisor/remote-core.ts:131`). Anything in the
 shell that listens to the conversation stream hears nothing. The server reaches
 the shell through `ShellBridge` (`src/server/shell-bridge/shell-bridge.ts:35`):
-a few requests (cipher, terminal launch, reveal, integrations gate) and two
-one-way events, `shell.notify` and `shell.analytics` (`:63`).
+a few requests (cipher, terminal launch, reveal, integrations gate) and one
+one-way event, `shell.notify`.
 
 ## 3. Decisions
 

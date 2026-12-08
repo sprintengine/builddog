@@ -53,6 +53,7 @@ import { isMostPermissiveCliPermissionPreset, type CliPermissionPreset } from '.
 import { terminalPlainText } from '../automation/terminal-plain-text'
 import { gateExtensionHostCall } from './extension-host-gate'
 import { currentInvoker, invokerCeiling, type ExtensionInvoker } from './extension-invocation'
+import { copy } from '../../shared/copy'
 
 /** How many characters of raw output a read looks back over, and the most text it answers. */
 const READ_RAW_BYTES = 256 * 1024
@@ -178,14 +179,14 @@ const refuse = (code: ExtensionTerminalErrorCode, message: string): never => {
 
 function record(input: unknown): Record<string, unknown> {
   if (input === null || typeof input !== 'object' || Array.isArray(input))
-    refuse('invalid_params', 'A terminal call takes its input as an object.')
+    refuse('invalid_params', copy.main.moduleHost.extensionTerminals.aTerminalCallTakesIts)
   return input as Record<string, unknown>
 }
 
 function idOf(input: Record<string, unknown>, name: string): string {
   const value = input[name]
   if (typeof value !== 'string' || value.length === 0 || value.length > 256)
-    refuse('invalid_params', `"${name}" is an id.`)
+    refuse('invalid_params', copy.main.moduleHost.extensionTerminals.isAnId(name))
   return value as string
 }
 
@@ -194,8 +195,9 @@ function textOf(input: Record<string, unknown>, name: string, max: number, optio
 function textOf(input: Record<string, unknown>, name: string, max: number, optional = false): string | undefined {
   const value = input[name]
   if (value === undefined && optional) return undefined
-  if (typeof value !== 'string') return refuse('invalid_params', `"${name}" is text.`)
-  if (value.length > max) refuse('invalid_params', `"${name}" holds at most ${max} characters.`)
+  if (typeof value !== 'string') return refuse('invalid_params', copy.main.moduleHost.extensionTerminals.isText(name))
+  if (value.length > max)
+    refuse('invalid_params', copy.main.moduleHost.extensionTerminals.holdsAtMostCharacters(name, max))
   return value
 }
 
@@ -243,8 +245,7 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
     pending: Pending,
     invoker: ExtensionInvoker,
   ): string | null {
-    if (pending.cancelled)
-      return `Extension "${moduleId}" was switched off, lost its approval or was removed before its terminal work was carried out.`
+    if (pending.cancelled) return copy.main.moduleHost.extensionTerminals.extensionWasSwitchedOffLost(moduleId)
     if (!grantOf) return null
     const decision = gateExtensionHostCall({
       extensionId: moduleId,
@@ -262,31 +263,30 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
   }
 
   function host(): ExtensionTerminalHost {
-    return deps.terminals() ?? refuse('unavailable', 'This BuildDog runs no terminals on its machine.')
+    return (
+      deps.terminals() ?? refuse('unavailable', copy.main.moduleHost.extensionTerminals.thisBuildDogRunsNoTerminals)
+    )
   }
 
   function live(terminals: ExtensionTerminalHost, terminalId: string): TerminalSessionSnapshot {
     return (
       terminals.list().find((session) => session.sessionId === terminalId) ??
-      refuse('unknown_terminal', `There is no terminal "${terminalId}" on this BuildDog.`)
+      refuse('unknown_terminal', copy.main.moduleHost.extensionTerminals.thereIsNoTerminalOn(terminalId))
     )
   }
 
   /** Typing into a shell runs what is typed: only for whoever may run commands unasked. */
-  function mayType(what: string): void {
+  function mayType(typing: boolean): void {
     const cap = ceiling()
     if (cap !== null && !isMostPermissiveCliPermissionPreset(cap))
-      refuse(
-        'not_permitted',
-        `${what} runs commands without asking, and the agent that set this off asks before it runs one (it runs on "${cap}").`,
-      )
+      refuse('not_permitted', copy.main.moduleHost.extensionTerminals.runsCommandsWithoutAsking(typing, cap))
   }
 
   /** Why `send` may not type into `session` now, or null: its own, or in a workspace a window shows. */
   function outOfReach(moduleId: string, session: TerminalSessionSnapshot): string | null {
     if (openedBy.get(moduleId)?.has(session.sessionId)) return null
     if (session.workspaceId !== undefined && deps.shownWorkspaces?.().has(session.workspaceId)) return null
-    return `An extension types only into a terminal it opened, or one in a workspace a window shows now; terminal "${session.sessionId}" is neither.`
+    return copy.main.moduleHost.extensionTerminals.anExtensionTypesOnlyInto(session.sessionId)
   }
 
   function remember(moduleId: string, terminalId: string, title: string | null): void {
@@ -315,7 +315,10 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
     if ((opened?.size ?? 0) + (pendingBy.get(moduleId)?.size ?? 0) >= EXTENSION_TERMINAL_OPENED_LIMIT)
       refuse(
         'limit_reached',
-        `Extension "${moduleId}" already has ${EXTENSION_TERMINAL_OPENED_LIMIT} terminals open, the most it may: close one first.`,
+        copy.main.moduleHost.extensionTerminals.extensionAlreadyHasTerminalsOpen(
+          moduleId,
+          EXTENSION_TERMINAL_OPENED_LIMIT,
+        ),
       )
   }
 
@@ -340,8 +343,9 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       const terminalId = idOf(params, 'terminalId')
       const text = textOf(params, 'text', EXTENSION_TERMINAL_TEXT_MAX_CHARS)
       const enter = params.enter
-      if (enter !== undefined && typeof enter !== 'boolean') refuse('invalid_params', '"enter" is true or false.')
-      mayType('Typing into a terminal')
+      if (enter !== undefined && typeof enter !== 'boolean')
+        refuse('invalid_params', copy.main.moduleHost.extensionTerminals.enterIsTrueOrFalse)
+      mayType(true)
       const terminals = host()
       const session = live(terminals, terminalId)
       const away = outOfReach(moduleId, session)
@@ -376,15 +380,15 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       const workspaceId = idOf(params, 'workspaceId')
       const title = textOf(params, 'title', EXTENSION_TERMINAL_TITLE_MAX_CHARS, true)
       const command = textOf(params, 'command', EXTENSION_TERMINAL_TEXT_MAX_CHARS, true)
-      if (command !== undefined) mayType('Running a command in a terminal')
+      if (command !== undefined) mayType(false)
       const terminals = host()
       const workspace =
         deps.workspace(workspaceId) ??
-        refuse('unknown_workspace', `There is no workspace "${workspaceId}" on this BuildDog.`)
+        refuse('unknown_workspace', copy.main.moduleHost.extensionTerminals.thereIsNoWorkspaceOn(workspaceId))
       if (workspace.remote)
-        refuse('unavailable', `Workspace "${workspaceId}" runs on another machine, which keeps its own terminals.`)
+        refuse('unavailable', copy.main.moduleHost.extensionTerminals.workspaceRunsOnAnotherMachine(workspaceId))
       if (!workspace.folderPath)
-        refuse('unavailable', `Workspace "${workspaceId}" has no folder to open a terminal in.`)
+        refuse('unavailable', copy.main.moduleHost.extensionTerminals.workspaceHasNoFolderTo(workspaceId))
       makeRoom(moduleId, terminals)
       const terminalId = `ext-${randomUUID()}`
       const sessionId = `terminal-${terminalId}`
@@ -413,7 +417,8 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
           if (terminals.list().some((session) => session.sessionId === sessionId)) terminals.kill(sessionId)
           refuse('not_permitted', after)
         }
-        if (!spawned.ok) refuse('action_failed', `The terminal did not start: ${spawned.message}`)
+        if (!spawned.ok)
+          refuse('action_failed', copy.main.moduleHost.extensionTerminals.theTerminalDidNotStart(spawned.message))
         remember(moduleId, sessionId, title?.trim() ? title.trim() : null)
         if (command !== undefined && command.length > 0) await write(terminals, sessionId, `${command}\r`, stillMay)
         return { terminalId: sessionId }
@@ -427,7 +432,7 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       const terminalId = idOf(params, 'terminalId')
       const asked = params.maxLines
       if (asked !== undefined && (typeof asked !== 'number' || !Number.isInteger(asked) || asked < 1))
-        refuse('invalid_params', '"maxLines" is a whole number of at least 1.')
+        refuse('invalid_params', copy.main.moduleHost.extensionTerminals.maxLinesIsAWholeNumber)
       const maxLines = Math.min(
         (asked as number | undefined) ?? EXTENSION_TERMINAL_READ_DEFAULT_LINES,
         EXTENSION_TERMINAL_READ_MAX_LINES,
@@ -436,7 +441,7 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       live(terminals, terminalId)
       const tail =
         terminals.readTail(terminalId, READ_RAW_BYTES) ??
-        refuse('unknown_terminal', `There is no terminal "${terminalId}" on this BuildDog.`)
+        refuse('unknown_terminal', copy.main.moduleHost.extensionTerminals.thereIsNoTerminalOn(terminalId))
       const plain = terminalPlainText(tail.text, { maxLines, maxChars: READ_MAX_CHARS })
       return {
         lines: plain.text.length > 0 ? plain.text.split('\n') : [],
@@ -448,7 +453,8 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       const params = record(input)
       const terminalId = idOf(params, 'terminalId')
       const opened = openedBy.get(moduleId)
-      if (!opened?.has(terminalId)) refuse('not_yours', 'An extension closes only the terminals it opened (`create`).')
+      if (!opened?.has(terminalId))
+        refuse('not_yours', copy.main.moduleHost.extensionTerminals.anExtensionClosesOnlyThe)
       const terminals = host()
       if (terminals.list().some((session) => session.sessionId === terminalId)) terminals.kill(terminalId)
       opened!.delete(terminalId)

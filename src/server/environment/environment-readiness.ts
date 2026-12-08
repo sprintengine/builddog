@@ -11,6 +11,9 @@ import type {
 import { resolveConnectorLaunchFrom } from '../../shared/connector-launch'
 import type { McpServerConfig } from '../../shared/electron-api'
 import { scheduledAgentTitle, type ScheduledAgent, type ScheduledAgentView } from '../../shared/scheduled-agents'
+import { copy } from '../../shared/copy'
+
+const words = copy.server.environment.environmentReadiness
 
 // What this machine has and lacks for the work it runs on its own
 // (`environment.readiness`, packages/studio-protocol/src/readiness.ts), and the
@@ -129,47 +132,46 @@ function readText(path: string): string | null {
 
 export function createEnvironmentReadiness(deps: EnvironmentReadinessDeps): EnvironmentReadiness {
   const signedIn = deps.cliSignedIn ?? ((cliId: string) => cliSignedInHere(cliId))
-  const on = () => deps.machine() || 'this machine'
+  const on = () => deps.machine() || words.thisMachine
 
   const scheduleWaitingFor = (agent: ScheduledAgent, options: { signIn?: boolean } = {}): string | null => {
     // A schedule in an SSH machine's folder is that machine's Studio's to run:
     // it never runs from here.
     const machine = parseMachinePath(agent.folderPath)
-    if (machine) return `its folder is on ${machine.id}, so it runs only there`
+    if (machine) return words.itsFolderIsOn(machine.id)
     const extensions = deps.extensions()
     if (agent.ownerModuleId && extensions && !extensions.includes(agent.ownerModuleId))
-      return `the extension "${agent.ownerModuleId}" that made it is not installed on ${on()}`
-    if (agent.ownerModuleId && !extensions)
-      return `the extension "${agent.ownerModuleId}" that made it does not run on ${on()}`
+      return words.extensionIsNotInstalledOn(agent.ownerModuleId, on())
+    if (agent.ownerModuleId && !extensions) return words.extensionDoesNotRunOn(agent.ownerModuleId, on())
     // A run on another machine of this computer (a WSL distribution) has
     // that machine's CLIs and sign-ins, which are not read here.
     if (!agent.hostId || agent.hostId === 'local') {
       const cli = deps.clis().find((entry) => entry.id === agent.cli)
       const name = cli?.name ?? agent.cli
-      if (cli?.installed === false) return `${name} is not installed on ${on()}`
-      if (options.signIn !== false && signedIn(agent.cli) === false) return `${name} is not signed in on ${on()}`
+      if (cli?.installed === false) return words.isNotInstalledOn(name, on())
+      if (options.signIn !== false && signedIn(agent.cli) === false) return words.isNotSignedInOn(name, on())
     }
     const servers = deps.mcpServers()
     for (const server of agent.mcpServers) {
       const resolved = resolveConnectorLaunchFrom({ connectorId: server.id, installedServers: servers })
       if (!resolved.ok)
         return servers?.[server.id]
-          ? `the MCP server ${server.name || server.id} is switched off on ${on()}`
-          : `the MCP server ${server.name || server.id} is not set up on ${on()}`
+          ? words.mcpServerIsSwitchedOffOn(server.name || server.id, on())
+          : words.mcpServerIsNotSetUpOn(server.name || server.id, on())
     }
     for (const skill of agent.skills)
-      if (!deps.skillKnown(skill.id)) return `the skill ${skill.name || skill.id} is not on ${on()}`
+      if (!deps.skillKnown(skill.id)) return words.skillIsNotOn(skill.name || skill.id, on())
     return null
   }
 
   return {
     scheduleWaitingFor,
     async ghLacking(reason) {
-      if (reason === 'gh-missing') return `gh is not installed on ${on()}`
+      if (reason === 'gh-missing') return words.ghIsNotInstalledOn(on())
       if (reason !== 'gh-failed') return null
       const gh = await deps.gh().catch(() => ({ installed: null, signedIn: null }))
-      if (gh.installed === false) return `gh is not installed on ${on()}`
-      return gh.signedIn === false ? `gh is not signed in on ${on()}` : null
+      if (gh.installed === false) return words.ghIsNotInstalledOn(on())
+      return gh.signedIn === false ? words.ghIsNotSignedInOn(on()) : null
     },
     async read() {
       const clis: StudioReadinessCli[] = deps

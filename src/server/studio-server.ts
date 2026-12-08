@@ -196,11 +196,6 @@ const RUNTIME_PACKAGES = ['@anthropic-ai/claude-agent-sdk', '@agentclientprotoco
  */
 declare const __STUDIO_SERVER_SELF_CONTAINED__: boolean | undefined
 
-/** Names as a sentence lists them: "a, b and c". */
-function listed(names: readonly string[]): string {
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
-}
-
 /** The runtime packages this process cannot resolve from where its code is. */
 export function missingRuntimePackages(resolve: (name: string) => unknown = require.resolve): string[] {
   if (typeof __STUDIO_SERVER_SELF_CONTAINED__ !== 'undefined' && __STUDIO_SERVER_SELF_CONTAINED__) return []
@@ -217,11 +212,7 @@ export function missingRuntimePackages(resolve: (name: string) => unknown = requ
 export async function startStudioServer(options: StudioServerOptions): Promise<StudioServer> {
   const missing = missingRuntimePackages()
   if (missing.length > 0) {
-    throw new StudioServerStartError(
-      `${listed(missing)} cannot be found from ${__dirname}. The server loads its dependencies from the ` +
-        'node_modules beside the checkout or app it was built in; run it from there (or point NODE_PATH at one).',
-      EXIT_FAILED,
-    )
+    throw new StudioServerStartError(copy.server.studioServer.cannotBeFoundFrom(missing, __dirname), EXIT_FAILED)
   }
   // The extension host, loaded once the packages it needs were found
   // (`RUNTIME_PACKAGES`): a bundle copied away from them says so, rather than
@@ -232,7 +223,10 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
   } catch (error) {
     throw new StudioServerStartError(
-      `The data directory ${options.dataDir} cannot be used: ${error instanceof Error ? error.message : String(error)}`,
+      copy.server.studioServer.theDataDirectoryCannotBe(
+        options.dataDir,
+        error instanceof Error ? error.message : String(error),
+      ),
       EXIT_DATA_DIR_UNUSABLE,
     )
   }
@@ -246,8 +240,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   const desktopSealed = readDataDirSecrets(options.dataDir) === 'desktop-keychain'
   if (desktopSealed && !options.shareDesktopDataDir) {
     throw new StudioServerStartError(
-      `${options.dataDir} is the desktop app's data directory, whose secrets its keychain sealed and a server cannot open. ` +
-        'Give the server a directory of its own, or pass --share-desktop-data-dir to run here with saved keys switched off.',
+      copy.server.studioServer.isTheDesktopAppsDataDirectory(options.dataDir),
       EXIT_DATA_DIR_UNUSABLE,
     )
   }
@@ -268,9 +261,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     ...(hostsExtensions ? {} : { hostsExtensions: false }),
     ...(desktopSealed
       ? {
-          secrets: createUnavailableSecretCipher(
-            "This data directory's secrets are sealed by the desktop app's keychain, which a server cannot open.",
-          ),
+          secrets: createUnavailableSecretCipher(copy.server.studioServer.thisDataDirectorysSecretsAre),
         }
       : {}),
   })
@@ -358,8 +349,8 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     // The chat surface over this core's chats (`session.*`): what a window that
     // follows and drives a chat here reaches it by, the desktop's window over
     // its loopback route to an SSH machine included.
-    // No terminal handoff: a machine's terminals are not reached from
-    // another computer (owner ruling).
+    // No terminal handoff: this server has no Resume in terminal of its own,
+    // so it offers none.
     const conversationCommands = core.conversationCommands()
     const gatewayStarted = started
     rpc.provideChat(
@@ -414,7 +405,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     } catch (error) {
       await abandon()
       throw new StudioServerStartError(
-        `The web listener did not start: ${error instanceof Error ? error.message : String(error)}`,
+        copy.server.studioServer.theWebListenerDidNot(error instanceof Error ? error.message : String(error)),
         EXIT_FAILED,
       )
     }
@@ -429,6 +420,10 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     clearInterval(lockWatch)
     stopping ??= runShutdownLegs(
       [
+        // First, while every chat still works: the chats and sub-agents that
+        // the stop cuts short are written down, to be sent on at the next start.
+        // not-copy: A shutdown leg's name, which the leg table reports by and only the log shows.
+        ['stopped work', () => core.usageLimitResumes.recordRestart()],
         ['modules (begin)', () => modules?.shutdownBegin()],
         ...(web ? ([['web', () => web?.stop()]] as const) : []),
         ['studio-rpc', () => rpc.stop()],

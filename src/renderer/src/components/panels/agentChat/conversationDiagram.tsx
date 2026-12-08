@@ -22,7 +22,7 @@ const subscribeNothing = () => () => undefined
 /** Mermaid's complaint, cut to the line that says what is wrong. */
 function diagramNote(error: string): string {
   const first = error.split('\n', 1)[0].trim().replace(/:$/u, '')
-  return first ? `Shown as source: ${first}` : 'Shown as source: the diagram could not be drawn'
+  return appCopy.panels.agentChat.conversationDiagram.shownAsSource(first)
 }
 
 /**

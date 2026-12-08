@@ -1,6 +1,7 @@
 import { lstat, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { isPathInsideOrEqual } from './path-containment'
+import { copy } from '../shared/copy'
 
 // Where an editor save may write. A file inside the project is written only
 // where it really is inside the project: its folder, every link followed,
@@ -9,9 +10,8 @@ import { isPathInsideOrEqual } from './path-containment'
 // was opened by its own path, and is saved there as long as it is that file
 // and not a link to another one.
 
-export const SAVE_TARGET_OUTSIDE_PROJECT =
-  'That file is a link to somewhere outside this project, so BuildDog did not save over it.'
-export const SAVE_TARGET_IS_LINK = 'That file is a link to another file; open the file it points to and save it there.'
+export const SAVE_TARGET_OUTSIDE_PROJECT = copy.main.editorSaveTarget.thatFileIsALink
+export const SAVE_TARGET_IS_LINK = copy.main.editorSaveTarget.thatFileIsALink2
 
 async function lstatOrNull(path: string) {
   try {

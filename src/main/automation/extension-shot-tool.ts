@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path'
 
-import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { copy } from '../../shared/copy'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces as
 // Studio draws it, for its author and their agent (`builddog-extension
@@ -43,6 +44,7 @@ export function createExtensionShotTool(
 ): McpToolRegistration {
   return {
     name: 'visual.extension_shot',
+    // not-copy: a tool's description is read by the agent that calls it, not by a person.
     description:
       'Save a PNG of one of an extension’s desktop-only surfaces (a panel with "ui": "html", a door or a settings ' +
       'section) as BuildDog draws it: its own frame document, with its host calls answered by BuildDog now, in a hidden window of this desktop. ' +
@@ -67,11 +69,8 @@ export function createExtensionShotTool(
     },
     mutates: true,
     handler: async (args, context) => {
-      if (context?.metadata.kind === 'remote-tailnet')
-        return toolError(
-          'not_permitted',
-          'A picture is written to this machine’s disk; a paired device cannot take one.',
-        )
+      if (isGuestDevice(context))
+        return toolError('not_permitted', copy.main.automation.extensionShotTool.aPictureIsWrittenTo)
       const { moduleId, point, id, out } = args
       if (
         typeof moduleId !== 'string' ||
@@ -79,9 +78,9 @@ export function createExtensionShotTool(
         typeof point !== 'string' ||
         !SURFACE_POINTS.has(point)
       )
-        return toolError('invalid_arguments', 'Name the extension, the surface’s point and its id.')
+        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.nameTheExtensionTheSurfaces)
       if (typeof out !== 'string' || !isAbsolute(out) || !out.toLowerCase().endsWith('.png'))
-        return toolError('invalid_arguments', '"out" is an absolute path ending in .png.')
+        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.outIsAnAbsolutePath)
       const size = (value: unknown, fallback: number, low: number) =>
         typeof value === 'number' && Number.isInteger(value) ? Math.min(2000, Math.max(low, value)) : fallback
       try {

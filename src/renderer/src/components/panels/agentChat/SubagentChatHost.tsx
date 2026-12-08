@@ -53,9 +53,11 @@ export function subagentCrumbs(
 ): SubagentChatCrumb[] {
   return [
     { key: 'root', name: rootName, depth: 0 },
-    ...views
-      .slice(0, depth)
-      .map((view, index) => ({ key: `${index}`, name: nameOf(view) ?? view.label ?? 'Subagent', depth: index + 1 })),
+    ...views.slice(0, depth).map((view, index) => ({
+      key: `${index}`,
+      name: nameOf(view) ?? view.label ?? copy.panels.agentChat.subagentChatHost.subagent,
+      depth: index + 1,
+    })),
   ]
 }
 
@@ -101,11 +103,7 @@ export function SubagentViewHeader({
     items.length ? (
       <span className={`shrink-0 items-center gap-2 ${className}`}>
         <OverflowMenu
-          ariaLabel={copy.panels.agentChat.subagentChatHost.backUp(
-            items.length === 1
-              ? copy.panels.agentChat.subagentChatHost.oneMoreStep
-              : copy.panels.agentChat.subagentChatHost.moreSteps(items.length),
-          )}
+          ariaLabel={copy.panels.agentChat.subagentChatHost.backUp(items.length)}
           align="start"
           items={items.map((crumb, index) => ({
             id: crumb.key,
@@ -247,7 +245,7 @@ export function SubagentBlockedBar({
         {why}
       </p>
       <OutlineButton size="xs" onClick={onGoToParent} className="max-w-full shrink-0">
-        <TruncatedText as="span" text={`Go to ${parentName}`} className="min-w-0" />
+        <TruncatedText as="span" text={copy.panels.agentChat.subagentChatHost.goTo(parentName)} className="min-w-0" />
       </OutlineButton>
     </div>
   )

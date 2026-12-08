@@ -149,29 +149,32 @@ test('an open is spent before its argument is looked into, from a budget the hos
   assert.equal(orders.length, 0)
 })
 
-test('for a paired device, another app or a browser tab, nothing opens; an agent on any preset opens it', async () => {
+test('for a client that is not the owner, nothing opens; the owner’s browser tab and an agent on any preset open it', async () => {
   const { host, orders } = setup()
   const device: ExtensionInvoker = {
     principal: studioGrantPrincipal({ owner: false, scopes: ['extensions:read'] }),
     permissionCeiling: 'manual',
     label: 'the device "build-box"',
   }
-  const tab: ExtensionInvoker = { ...ownerInvoker(null, 'your browser'), noTerminals: true, connectionId: 'tab-1' }
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   try {
     assert.deepEqual(await runAsInvoker(device, () => host.openPanel({ args: 1 })), { revealed: false })
-    assert.deepEqual(await runAsInvoker(tab, () => host.openPanel({ args: 1 })), { revealed: false })
     // The log says why nothing opened, naming who the call was held to.
     const lines = warn.mock.calls.map((call) => String(call[0]))
     assert.match(lines[0] ?? '', /local\.notes openPanel opened nothing: the device "build-box" is not the person/u)
-    assert.match(lines[1] ?? '', /your browser is a browser tab/u)
   } finally {
     warn.mockRestore()
   }
   assert.equal(orders.length, 0)
+  // Rights come from the grant, not from the kind of client: the owner's tab is the owner.
+  const tab: ExtensionInvoker = { ...ownerInvoker(null, 'your browser'), connectionId: 'tab-1' }
+  assert.deepEqual(await runAsInvoker(tab, () => host.openPanel({ args: 1 })), { revealed: true })
   const agent: ExtensionInvoker = { ...ownerInvoker('manual', 'the agent'), fromToolCall: true }
   assert.deepEqual(await runAsInvoker(agent, () => host.openPanel({ args: { card: 'c-7' } })), { revealed: true })
-  assert.deepEqual(orders, [{ moduleId: 'local.notes', args: { card: 'c-7' } }])
+  assert.deepEqual(orders, [
+    { moduleId: 'local.notes', args: 1, personAsked: true },
+    { moduleId: 'local.notes', args: { card: 'c-7' } },
+  ])
 })
 
 test('a refusal from the windows’ side is thrown with its code', async () => {

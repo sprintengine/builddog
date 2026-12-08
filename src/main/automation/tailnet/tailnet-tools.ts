@@ -1,5 +1,7 @@
+import { copy } from '../../../shared/copy'
 import {
   isTailnetScope,
+  TAILNET_FAMILY_SCOPES,
   TAILNET_SCOPES,
   type TailnetApprovePairRequestView,
   type TailnetDeviceOrigin,
@@ -64,7 +66,7 @@ export function createTailnetTools(options: {
 }): McpToolRegistration[] {
   const unavailable = toolError(
     'tailnet_unavailable',
-    'Tailnet remote control is not wired up in this process yet. Retry once the app has finished starting.',
+    copy.main.automation.tailnet.tailnetTools.tailnetRemoteControlIsNot,
   )
   const front = (): TailnetToolsFrontDoor | null => options.resolveTailnet()
 
@@ -101,7 +103,7 @@ export function createTailnetTools(options: {
       const service = front()
       if (!service) return unavailable
       if (typeof args.enabled !== 'boolean') {
-        return toolError('invalid_enabled', '"enabled" must be true or false.')
+        return toolError('invalid_enabled', copy.main.automation.tailnet.tailnetTools.enabledMustBeTrueOr)
       }
       const next = await service.setTailnetEnabled(args.enabled)
       // Asked to enable and nothing is listening is a failed request, not a
@@ -110,7 +112,7 @@ export function createTailnetTools(options: {
       if (args.enabled && !next.running) {
         return toolError(
           'tailnet_listener_not_running',
-          `The setting is saved, but nothing is listening. ${next.lastError ?? 'The listener did not start.'}`,
+          copy.main.automation.tailnet.tailnetTools.theSettingIsSavedBut(next.lastError),
         )
       }
       return toolSuccess({ status: next })
@@ -130,7 +132,7 @@ export function createTailnetTools(options: {
         scopes: {
           type: 'array',
           items: { type: 'string', enum: [...TAILNET_SCOPES] },
-          description: `Scopes to grant the device that redeems this code. Defaults to every scope (${TAILNET_SCOPES.join(', ')}).`,
+          description: `Scopes to grant the device that redeems this code. Defaults to every family (${TAILNET_FAMILY_SCOPES.join(', ')}); "machine:operate", which makes the device the owner's own, is granted only when named.`,
         },
       },
       additionalProperties: false,
@@ -148,8 +150,8 @@ export function createTailnetTools(options: {
         return toolError(
           'tailnet_not_running',
           current.enabled
-            ? `Tailnet remote control is enabled but not listening, so a pairing code would point at nothing. ${current.lastError ?? 'Check that Tailscale is up.'}`
-            : 'Tailnet remote control is off. Turn it on with tailnet.set_enabled first — a pairing code is a link to a listener.',
+            ? copy.main.automation.tailnet.tailnetTools.tailnetRemoteControlIsEnabledBut(current.lastError)
+            : copy.main.automation.tailnet.tailnetTools.tailnetRemoteControlIsOff,
         )
       }
       // The device that redeems this code records that an agent minted it,
@@ -170,7 +172,7 @@ export function createTailnetTools(options: {
         pairing: offer,
         // Stated rather than left to be inferred from the timestamp: this is the
         // one call whose result stops being obtainable the moment it returns.
-        note: 'The code and pairing URL are shown once. They are not recoverable from tailnet.status, and an app restart invalidates an unredeemed offer.',
+        note: copy.main.automation.tailnet.tailnetTools.theCodeAndPairingURL,
       })
     },
   }
@@ -203,12 +205,12 @@ export function createTailnetTools(options: {
       const service = front()
       if (!service) return unavailable
       const deviceId = typeof args.deviceId === 'string' ? args.deviceId.trim() : ''
-      if (!deviceId) return toolError('invalid_device_id', '"deviceId" must be a non-empty string from tailnet.status.')
+      if (!deviceId) return toolError('invalid_device_id', copy.main.automation.tailnet.tailnetTools.deviceIdMustBeANon)
       const before = service.getTailnetStatus()
       if (!before.devices.some((device) => device.id === deviceId)) {
         // Reported rather than absorbed: revokeDevice is idempotent by design,
         // so a silent success on a typo'd id would read as "that device is gone".
-        return toolError('unknown_device', `No device "${deviceId}" is paired with this machine.`)
+        return toolError('unknown_device', copy.main.automation.tailnet.tailnetTools.noDeviceIsPairedWith(deviceId))
       }
       return toolSuccess({ status: service.revokeTailnetDevice(deviceId) })
     },
@@ -236,7 +238,8 @@ export function createTailnetTools(options: {
         scopes: {
           type: 'array',
           items: { type: 'string', enum: [...TAILNET_SCOPES] },
-          description: 'Scopes to grant. Defaults to every scope.',
+          description:
+            'Scopes to grant. Defaults to every family; "machine:operate", which makes the device the owner\'s own, is granted only when named.',
         },
       },
       required: ['requestId', 'code'],
@@ -247,12 +250,12 @@ export function createTailnetTools(options: {
       if (!service) return unavailable
       const requestId = typeof args.requestId === 'string' ? args.requestId.trim() : ''
       if (!requestId)
-        return toolError('invalid_request_id', '"requestId" must be a non-empty string from tailnet.status.')
+        return toolError('invalid_request_id', copy.main.automation.tailnet.tailnetTools.requestIdMustBeANon)
       const code = typeof args.code === 'string' ? args.code.trim() : ''
       if (!code) {
-        return toolError('code_required', '"code" must be the six digits shown on the asking machine\'s screen.')
+        return toolError('code_required', copy.main.automation.tailnet.tailnetTools.codeMustBeTheSix)
       }
-      let scopes: string[] = [...TAILNET_SCOPES]
+      let scopes: string[] = [...TAILNET_FAMILY_SCOPES]
       if (args.scopes !== undefined) {
         const read = readScopes(args.scopes)
         if (typeof read === 'string') return toolError('invalid_scopes', read)
@@ -285,10 +288,13 @@ export function createTailnetTools(options: {
       if (!service) return unavailable
       const requestId = typeof args.requestId === 'string' ? args.requestId.trim() : ''
       if (!requestId)
-        return toolError('invalid_request_id', '"requestId" must be a non-empty string from tailnet.status.')
+        return toolError('invalid_request_id', copy.main.automation.tailnet.tailnetTools.requestIdMustBeANon)
       const before = service.getTailnetStatus()
       if (!before.pairRequests.some((request) => request.id === requestId)) {
-        return toolError('unknown_request', `No pairing request "${requestId}" is waiting on this machine.`)
+        return toolError(
+          'unknown_request',
+          copy.main.automation.tailnet.tailnetTools.noPairingRequestIsWaiting(requestId),
+        )
       }
       return toolSuccess({ status: service.denyTailnetPairRequest(requestId, 'tool') })
     },
@@ -319,11 +325,14 @@ export function createTailnetTools(options: {
  * silently get the default grant instead of the one it asked for.
  */
 function readScopes(value: unknown): string[] | string {
-  if (!Array.isArray(value)) return '"scopes" must be an array of scope strings.'
+  if (!Array.isArray(value)) return copy.main.automation.tailnet.tailnetTools.scopesMustBeAnArray
   const unknown = value.filter((entry) => !isTailnetScope(entry))
   if (unknown.length > 0) {
-    return `Unknown scope(s): ${unknown.map((entry) => JSON.stringify(entry)).join(', ')}. Valid scopes are: ${TAILNET_SCOPES.join(', ')}.`
+    return copy.main.automation.tailnet.tailnetTools.unknownScopeSValidScopes(
+      unknown.map((entry) => JSON.stringify(entry)).join(', '),
+      TAILNET_SCOPES.join(', '),
+    )
   }
-  if (value.length === 0) return '"scopes" cannot be empty. Omit it for the default structured-command set.'
+  if (value.length === 0) return copy.main.automation.tailnet.tailnetTools.scopesCannotBeEmptyOmit
   return value as string[]
 }

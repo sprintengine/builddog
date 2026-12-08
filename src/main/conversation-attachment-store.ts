@@ -9,6 +9,7 @@ import type {
   ConversationStoredImageAttachment,
 } from '../shared/conversation-runtime'
 import { ATTACHMENT_IMAGE_EXTENSIONS } from './attachment-image-file'
+import { copy as appCopy } from '../shared/copy'
 
 // The images a person sent with a turn, kept so the bubble still shows them
 // after a restart. The transcript cannot hold them: it is replayed into the
@@ -152,22 +153,23 @@ export class ConversationAttachmentStore {
     const root = this.root
     const match = typeof ref === 'string' ? REF_PATTERN.exec(ref) : null
     const mediaType = match ? MEDIA_TYPE_BY_EXTENSION.get(match[3]) : undefined
-    if (!root || !match || !mediaType) return { ok: false, message: 'That attachment reference is not valid.' }
+    if (!root || !match || !mediaType)
+      return { ok: false, message: appCopy.main.conversationAttachmentStore.thatAttachmentReferenceIsNot }
     const path = join(root, match[1], `${match[2]}.${match[3]}`)
     try {
       const info = await lstat(path)
       // The store only ever writes plain files; anything else was put there by
       // someone else and is not followed.
       if (!info.isFile() || info.size > MAX_ATTACHMENT_BYTES)
-        return { ok: false, message: 'That attachment is not available.' }
+        return { ok: false, message: appCopy.main.conversationAttachmentStore.thatAttachmentIsNotAvailable }
       return { ok: true, mediaType, dataBase64: (await readFile(path)).toString('base64') }
     } catch (error) {
       return {
         ok: false,
         message:
           (error as NodeJS.ErrnoException).code === 'ENOENT'
-            ? 'That attachment is no longer on this machine.'
-            : 'That attachment could not be read.',
+            ? appCopy.main.conversationAttachmentStore.thatAttachmentIsNoLonger
+            : appCopy.main.conversationAttachmentStore.thatAttachmentCouldNotBe,
       }
     }
   }

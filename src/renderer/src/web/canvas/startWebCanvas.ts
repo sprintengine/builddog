@@ -7,6 +7,7 @@ import { createFrameWorkerTransport } from './frameWorkerTransport'
 import { createWebCanvasTools } from './webCanvasTools'
 import { startWebCanvasToolset } from './webCanvasToolset'
 import { provideWebCanvasService, webCanvasPaneBus } from './webCanvasPane'
+import { copy } from '../../../../shared/copy'
 
 // A web tab's `canvas` toolset, started once the app has loaded (phase 9
 // spec, 3.8). It has a Studio connection of its own, which says it is a web
@@ -28,7 +29,7 @@ export function startWebCanvas(): void {
     connect: () =>
       connect({
         transport: windowSocketTransport({ studioWindowTicket: webStudioTicket }, WEB_STUDIO_SETUP),
-        client: { name: 'BuildDog web', kind: 'web' },
+        client: { name: copy.web.canvas.startWebCanvas.buildDogWeb, kind: 'web' },
         reconnect: { initialDelayMs: 250, maxDelayMs: 10_000 },
         // Back after a drop: every watched board folder is read once more.
         onStateChange: (state) => {

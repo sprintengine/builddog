@@ -31,6 +31,7 @@ export function serveAgentWorktrees(rpc: Pick<ControlRpc, 'handle'>, installer: 
   rpc.handle(SERVER_METHODS.createAgentWorktree, async (params): Promise<AgentWorktreeWire> => {
     const input = params as Partial<AgentWorktreeInput> | null
     if (!input || typeof input.workspaceRoot !== 'string' || typeof input.name !== 'string') {
+      // not-copy: Only a shell that breaks the control channel's protocol leaves these out, so no person reads it.
       return { error: 'A folder and a name are required.' }
     }
     const created = await createAgentWorktreeHere({

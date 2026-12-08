@@ -5,6 +5,7 @@
 //
 //   downloaded   "Update downloaded"     Release notes   (once per version; it
 //                                                         says where to restart from)
+//   waiting      "2 agents are working"  Update now (the install waits for them, ten minutes at most)
 //   installing   "Installing update"     Restart to update, busy (the press went through)
 //   refused      "Update not installed"  Later · Restart to update, and why
 //   failed       "The update did not download", and why (the glyph is the retry)
@@ -22,6 +23,7 @@ import { appUpdateKey, type AppUpdateStage } from '../../../utils/settingsUpdate
 import { useNotificationStore } from '../../../store/notificationStore'
 import { showToast, useToastStore } from '../../../store/toastStore'
 import { copy } from '../../../../../shared/copy'
+import { formatTimeOfDay } from '../../../utils/clockFormat'
 
 export const APP_UPDATE_TOAST_ID = 'app-update:ready'
 // How the last update went: its own toast, so it never replaces another the
@@ -30,7 +32,7 @@ export const APP_UPDATE_OUTCOME_TOAST_ID = 'app-update:outcome'
 
 const APP_NAME = 'BuildDog'
 
-type Phase = 'ready' | 'installing' | 'refused'
+type Phase = 'ready' | 'waiting' | 'installing' | 'refused'
 
 // Which step the toast is showing, when it is showing one.
 let phase: Phase | null = null
@@ -157,6 +159,18 @@ export async function restartToUpdateFromToast(
   const api = window.api
   if (typeof api.updateQuitAndInstall !== 'function') return
   if (state.installRequiresAdmin !== undefined) installNeedsAdmin = state.installRequiresAdmin
+  showInstalling()
+  await nextPaint()
+  try {
+    const result = await api.updateQuitAndInstall()
+    if (result.ok) return
+    showRestartRefused(result.message)
+  } catch (error) {
+    showRestartRefused(error instanceof Error ? error.message : String(error))
+  }
+}
+
+function showInstalling(): void {
   phase = 'installing'
   showToast({
     id: APP_UPDATE_TOAST_ID,
@@ -168,14 +182,33 @@ export async function restartToUpdateFromToast(
     autoDismissMs: false,
     actions: [restartAction(true)],
   })
-  await nextPaint()
-  try {
-    const result = await api.updateQuitAndInstall()
-    if (result.ok) return
-    showRestartRefused(result.message)
-  } catch (error) {
-    showRestartRefused(error instanceof Error ? error.message : String(error))
-  }
+}
+
+/**
+ * The install waits for the agents that are working, ten minutes at most
+ * (update-service.ts). Update now ends the wait: the agents stop, and their
+ * chats carry on after the restart.
+ */
+function showWaiting(state: AppUpdateState): void {
+  phase = 'waiting'
+  const wait = state.agentWait
+  showToast({
+    id: APP_UPDATE_TOAST_ID,
+    tone: 'neutral',
+    title: copy.workspace.manager.appUpdateToast.agentsWorking(wait?.agents ?? 1),
+    description: copy.workspace.manager.appUpdateToast.waitsUntil(formatTimeOfDay(new Date(wait?.until ?? Date.now()))),
+    autoDismissMs: false,
+    actions: [
+      {
+        id: 'update-now',
+        label: copy.workspace.manager.appUpdateToast.updateNow,
+        primary: true,
+        run: () => {
+          void window.api.updateQuitAndInstall().catch(() => undefined)
+        },
+      },
+    ],
+  })
 }
 
 function showRestartRefused(message: string): void {
@@ -194,12 +227,12 @@ function showRestartRefused(message: string): void {
 export function showAppUpdateOutcomeToast(outcome: AppUpdateInstallOutcome): void {
   const title =
     outcome.kind === 'updated'
-      ? `Updated to ${APP_NAME} ${outcome.version}`
-      : `Update to ${outcome.version} did not install`
+      ? copy.workspace.manager.appUpdateToast.updatedTo(APP_NAME, outcome.version)
+      : copy.workspace.manager.appUpdateToast.updateToDidNotInstall(outcome.version)
   const description =
     outcome.kind === 'updated'
-      ? `${APP_NAME} was updated from ${outcome.fromVersion}.`
-      : (outcome.message ?? `${APP_NAME} is still on ${outcome.fromVersion}.`)
+      ? copy.workspace.manager.appUpdateToast.wasUpdatedFrom(APP_NAME, outcome.fromVersion)
+      : (outcome.message ?? copy.workspace.manager.appUpdateToast.isStillOn(APP_NAME, outcome.fromVersion))
   // Only the failure is a report for the log; an update that went fine is the
   // toast below and nothing more.
   if (outcome.kind !== 'updated') {
@@ -226,11 +259,30 @@ export function showAppUpdateOutcomeToast(outcome: AppUpdateInstallOutcome): voi
  */
 export function createAppUpdateToastDriver(): (state: AppUpdateState) => void {
   let last: AppUpdateState['status'] | null = null
+  let waitingFor: number | null = null
   return (state) => {
+    // The install waits for working agents: said, and said again as their number changes.
+    if (state.status === 'waiting') {
+      const agents = state.agentWait?.agents ?? 1
+      if (phase !== 'waiting' || waitingFor !== agents) showWaiting(state)
+      waitingFor = agents
+      last = state.status
+      return
+    }
+    waitingFor = null
+    // The wait is over and the install goes ahead.
+    if (state.status === 'installing' && phase === 'waiting') showInstalling()
     // Not while an install is being asked for or was just refused: main puts a
     // refused install back to `downloaded` before its answer reaches the
     // toast, and that is not a fresh download.
-    if (state.status === 'downloaded' && last !== 'downloaded' && phase !== 'refused' && phase !== 'installing') {
+    if (
+      state.status === 'downloaded' &&
+      last !== 'downloaded' &&
+      last !== 'waiting' &&
+      phase !== 'refused' &&
+      phase !== 'installing' &&
+      phase !== 'waiting'
+    ) {
       const key = state.updateVersion ?? ''
       if (!announcedVersions.has(key)) {
         announcedVersions.add(key)

@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Duplex } from 'node:stream'
+import { copy } from '../../shared/copy'
 
 // How the Windows side and a Studio server inside a WSL distribution prove
 // who they are to each other before either says anything that matters
@@ -126,8 +127,9 @@ function readPreamble(
         resolve()
       }
     }
-    const onError = (error: Error): void => finish(new FrontDoorRefusedError(`The connection failed: ${error.message}`))
-    const onClose = (): void => finish(new FrontDoorRefusedError('The other end closed the connection.'))
+    const onError = (error: Error): void =>
+      finish(new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.theConnectionFailed(error.message)))
+    const onClose = (): void => finish(new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.theOtherEndClosedThe))
     const onReadable = (): void => {
       let chunk: Buffer | string | null
       while (!settled && (chunk = stream.read() as Buffer | string | null) !== null) take(chunk)
@@ -137,7 +139,8 @@ function readPreamble(
       for (;;) {
         const newline = buffer.indexOf(0x0a)
         if (newline === -1) {
-          if (buffer.length > MAX_PREAMBLE_LINE) finish(new FrontDoorRefusedError('The handshake line is too long.'))
+          if (buffer.length > MAX_PREAMBLE_LINE)
+            finish(new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.theHandshakeLineIsToo))
           return
         }
         const line = buffer.subarray(0, newline).toString('utf8').trim()
@@ -147,11 +150,11 @@ function readPreamble(
         try {
           message = JSON.parse(line)
         } catch {
-          finish(new FrontDoorRefusedError('The handshake line is not JSON.'))
+          finish(new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.theHandshakeLineIsNot))
           return
         }
         if (typeof message !== 'object' || message === null || Array.isArray(message)) {
-          finish(new FrontDoorRefusedError('The handshake line is not an object.'))
+          finish(new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.theHandshakeLineIsNot2))
           return
         }
         let next: 'more' | 'done'
@@ -168,7 +171,7 @@ function readPreamble(
       }
     }
     const timer = setTimeout(
-      () => finish(new FrontDoorRefusedError(`The handshake did not finish within ${timeoutMs} ms.`)),
+      () => finish(new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.theHandshakeDidNotFinish(timeoutMs))),
       timeoutMs,
     )
     timer.unref?.()
@@ -213,12 +216,16 @@ export async function admitFrontDoor(
   try {
     await readPreamble(stream, options.timeoutMs ?? DEFAULT_FRONT_DOOR_TIMEOUT_MS, (message) => {
       if (purpose === null) {
+        // not-copy: The listener only logs a refused connection.
         if (message.t !== 'front-door') throw new FrontDoorRefusedError('This listener speaks only to the front door.')
+        // not-copy: The listener only logs a refused connection.
         if (message.v !== FRONT_DOOR_PROOF_VERSION)
           throw new FrontDoorRefusedError(
             `The front door speaks handshake ${String(message.v)}, and this server ${FRONT_DOOR_PROOF_VERSION}.`,
           )
+        // not-copy: The listener only logs a refused connection.
         if (!validNonce(message.nonce)) throw new FrontDoorRefusedError('The front door sent no usable nonce.')
+        // not-copy: The listener only logs a refused connection.
         if (typeof message.purpose !== 'string' || !PURPOSES.has(message.purpose))
           throw new FrontDoorRefusedError('The front door asked for nothing this server serves.')
         nonce = message.nonce
@@ -231,6 +238,7 @@ export async function admitFrontDoor(
         })
         return 'more'
       }
+      // not-copy: The listener only logs a refused connection.
       if (
         message.t !== 'prove' ||
         !proofsMatch(clientProof(options.tokenHash, nonce, serverNonce, purpose), message.proof)
@@ -267,14 +275,13 @@ export async function enterFrontDoor(
           !validNonce(message.serverNonce) ||
           !proofsMatch(serverProof(tokenHash, nonce, message.serverNonce, options.purpose), message.proof)
         )
-          throw new FrontDoorRefusedError(
-            'Whatever answered is not the BuildDog server this app started: it could not prove it holds the owner token.',
-          )
+          throw new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.whateverAnsweredIsNotThe)
         proven = true
         sendLine(stream, { t: 'prove', proof: clientProof(tokenHash, nonce, message.serverNonce, options.purpose) })
         return 'more'
       }
-      if (message.t !== 'admitted') throw new FrontDoorRefusedError('The BuildDog server did not admit the front door.')
+      if (message.t !== 'admitted')
+        throw new FrontDoorRefusedError(copy.server.wsl.frontDoorProof.theBuildDogServerDidNot)
       return 'done'
     })
   } catch (error) {

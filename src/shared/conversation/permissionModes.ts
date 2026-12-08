@@ -25,6 +25,7 @@ import {
   mcpCallOf,
   type ApprovalRuleRequest,
 } from './approvalRules'
+import { copy } from '../copy'
 
 /** A request as the mode reads it. `mustAsk` is a runtime saying a person has to answer it. */
 export type PermissionModeRequest = ApprovalRuleRequest & { mustAsk?: boolean }
@@ -95,10 +96,10 @@ export function permissionModeAllows(
 }
 
 const PERMISSION_MODE_NAMES: Record<ConversationPermissionPreset, string> = {
-  bypass: 'Bypass permissions',
-  auto: 'Auto',
-  manual: 'Manual',
-  none: 'No flag',
+  bypass: copy.shared.conversation.permissionModes.bypassPermissions,
+  auto: copy.shared.conversation.permissionModes.auto,
+  manual: copy.shared.conversation.permissionModes.manual,
+  none: copy.shared.conversation.permissionModes.noFlag,
 }
 
 // A failure reads as the runtime refusing its permission setting only when it
@@ -145,16 +146,16 @@ export function cliStderrSummary(stderrTail: string): string {
 export function permissionFallbackNotice(runtime: string, from: ConversationPermissionPreset, error: string): string {
   const reason = error.trim().split('\n')[0]?.trim() ?? ''
   const clipped = reason.length > 200 ? `${reason.slice(0, 199)}…` : reason
-  return (
-    `${runtime} would not start with ${PERMISSION_MODE_NAMES[from]}, so this chat runs with no permission flag: ` +
-    `${runtime}'s own settings decide what it asks about. Pick a mode again from the chat box to retry it.` +
-    (clipped ? ` (${clipped})` : '')
-  )
+  return copy.shared.conversation.permissionModes.wouldNotStartWith(runtime, PERMISSION_MODE_NAMES[from], clipped)
 }
 
 /** The line an automatically answered request carries: "Auto-approved: <this>". */
 export function permissionModeApprovalLabel(mode: ConversationPermissionPreset): string {
-  return mode === 'bypass' ? 'Bypass permissions mode' : mode === 'auto' ? 'Auto mode' : `${mode} mode`
+  return mode === 'bypass'
+    ? copy.shared.conversation.permissionModes.bypassPermissionsMode
+    : mode === 'auto'
+      ? copy.shared.conversation.permissionModes.autoMode
+      : copy.shared.conversation.permissionModes.modeNamed(mode)
 }
 
 // Whether any string in a request's input names a location outside the

@@ -153,13 +153,18 @@ function PullRequestBody({
     <View style={styles.sections}>
       <View style={styles.block}>
         <Text accessibilityRole="header" style={styles.title}>
-          {detail.title ?? "Untitled pull request"}
+          {detail.title ?? copy.phone.pullRequests.pullRequestScreen.untitledPullRequest}
         </Text>
         <Text style={styles.meta}>
-          {[detail.author ? `by ${detail.author}` : null, opened ? `opened ${opened}` : null]
+          {[
+            detail.author ? copy.phone.pullRequests.pullRequestScreen.byAuthor(detail.author) : null,
+            opened ? copy.phone.pullRequests.pullRequestScreen.openedAt(opened) : null,
+          ]
             .filter(Boolean)
             .join(", ")}
-          {detail.state === "open" && detail.mergeable === "conflicting" ? " · Has conflicts with its base" : ""}
+          {detail.state === "open" && detail.mergeable === "conflicting"
+            ? ` · ${copy.phone.pullRequests.pullRequestScreen.hasConflictsWithItsBase}`
+            : ""}
         </Text>
       </View>
 
@@ -175,13 +180,13 @@ function PullRequestBody({
             .filter((check) => check.status !== "passed")
             .map((check) => (
               <CardRow
-                accessibilityLabel={`${check.name}, ${check.status === "failed" ? "failing" : "running"}${check.required ? copy.phone.pullRequests.pullRequestScreen.required : ""}`}
+                accessibilityLabel={copy.phone.pullRequests.pullRequestScreen.checkState(check.name, check.status === "failed", check.required)}
                 key={`${check.workflow}\u0000${check.name}`}
                 leading={<StatusShape size={iconSize.sm} tone={check.status === "failed" ? "danger" : "warn"} />}
                 meta={
                   check.workflow || check.required ? (
                     <Text numberOfLines={1} style={styles.meta}>
-                      {[check.workflow, check.required ? "required" : null].filter(Boolean).join(" · ")}
+                      {[check.workflow, check.required ? copy.phone.pullRequests.pullRequestScreen.required : null].filter(Boolean).join(" · ")}
                     </Text>
                   ) : undefined
                 }
@@ -213,7 +218,7 @@ function PullRequestBody({
                 <Text numberOfLines={1} style={styles.rowTitle}>
                   {remark.author}
                   <Text style={styles.meta}>
-                    {`  ${remark.kind === "review" ? VERDICT_WORDS[remark.verdict ?? "commented"] : "commented"}`}
+                    {`  ${remark.kind === "review" ? VERDICT_WORDS[remark.verdict ?? "commented"] : copy.phone.pullRequests.pullRequestScreen.commented}`}
                     {remark.at ? ` · ${formatTimestamp(new Date(remark.at).toISOString())}` : ""}
                   </Text>
                 </Text>
@@ -229,7 +234,7 @@ function PullRequestBody({
         trailing={
           detail.files ? (
             <Text style={styles.counts}>
-              {detail.files.total} {detail.files.total === 1 ? "file" : "files"} ·{" "}
+              {copy.phone.pullRequests.pullRequestScreen.fileCount(detail.files.total)} ·{" "}
               <LineCounts added={detail.files.additions} removed={detail.files.deletions} />
             </Text>
           ) : null
@@ -276,7 +281,8 @@ function PullRequestBody({
         )}
         {detail.files && filesNotListed(detail.files) > 0 ? (
           <Text style={styles.meta}>
-            {filesNotListed(detail.files)}{copy.phone.pullRequests.pullRequestScreen.moreNotListedSeeEvery}</Text>
+            {copy.phone.pullRequests.pullRequestScreen.moreNotListed(filesNotListed(detail.files))}
+          </Text>
         ) : null}
       </Section>
 
@@ -286,9 +292,9 @@ function PullRequestBody({
 }
 
 const VERDICT_WORDS: Record<"approved" | "changes-requested" | "commented", string> = {
-  approved: "approved",
-  "changes-requested": "asked for changes",
-  commented: "reviewed",
+  approved: copy.phone.pullRequests.pullRequestScreen.verdicts.approved,
+  "changes-requested": copy.phone.pullRequests.pullRequestScreen.verdicts.changesRequested,
+  commented: copy.phone.pullRequests.pullRequestScreen.verdicts.commented,
 };
 
 function Section({ title, trailing, children }: { title: string; trailing?: ReactNode; children: ReactNode }) {

@@ -206,13 +206,14 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
   const lastAccess = new Map<string, { live: boolean; canEdit: boolean }>()
   let shutDown = false
 
-  const machineOf = (connectionId: string): string => deps.target(connectionId)?.machineName ?? 'That machine'
+  const machineOf = (connectionId: string): string =>
+    deps.target(connectionId)?.machineName ?? appCopy.studio.pairedCanvas.thatMachine
   const readOnlyWords = (connectionId: string): string =>
-    `This pairing can look at boards on ${machineOf(connectionId)} but not change them. Pair again with workspace operate access to draw here.`
+    appCopy.studio.pairedCanvas.thisPairingCanLookAt(machineOf(connectionId))
   const goneWords = (connectionId: string): string =>
-    `${machineOf(connectionId)} no longer accepts this pairing, so this board cannot be saved there. Pair again to keep drawing.`
+    appCopy.studio.pairedCanvas.noLongerAcceptsThisPairing(machineOf(connectionId))
   const outdatedWords = (connectionId: string): string =>
-    `${machineOf(connectionId)} can't share its boards here yet. Update BuildDog there.`
+    appCopy.studio.pairedCanvas.canTShareItsBoards(machineOf(connectionId))
 
   function withTimeout<T>(work: Promise<T>, what: string): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -265,7 +266,11 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
 
   async function clientOf(session: Session): Promise<StudioClient> {
     return (
-      session.client ?? (await withTimeout(session.hold.client, `${machineOf(session.connectionId)} did not answer.`))
+      session.client ??
+      (await withTimeout(
+        session.hold.client,
+        appCopy.studio.pairedCanvas.didNotAnswer(machineOf(session.connectionId)),
+      ))
     )
   }
 
@@ -277,11 +282,11 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
   function readInput(
     input: PairedCanvasBoardInput,
   ): CanvasResult<{ connectionId: string; local: CanvasBoardRef; remote: StudioCanvasRef }> {
-    if (!isRecord(input)) return canvasFail('invalid_path', 'This call carried no board.')
+    if (!isRecord(input)) return canvasFail('invalid_path', appCopy.studio.pairedCanvas.thisCallCarriedNoBoard)
     if (typeof input.connectionId !== 'string' || !input.connectionId)
-      return canvasFail('unknown_workspace', 'This call named no paired machine.')
+      return canvasFail('unknown_workspace', appCopy.studio.pairedCanvas.thisCallNamedNoPaired)
     if (typeof input.remoteWorkspaceId !== 'string' || !input.remoteWorkspaceId.trim())
-      return canvasFail('no_workspace', 'This call named no chat on the paired machine.')
+      return canvasFail('no_workspace', appCopy.studio.pairedCanvas.thisCallNamedNoChat)
     const local = canvasRefOf({ workspaceId: input.workspaceId, path: input.path, store: input.store })
     if (!local.ok) return local
     return canvasOk({
@@ -339,7 +344,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
       state === 'gone'
         ? (board.gone ?? session.gone)
         : state === 'reconnecting'
-          ? `${machine} is out of reach. What you draw is kept here and saved there when it answers again.`
+          ? appCopy.studio.pairedCanvas.isOutOfReachWhat(machine)
           : board.canEdit
             ? null
             : readOnlyWords(session.connectionId)
@@ -361,14 +366,14 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
       const client = await clientOf(session)
       const state = await withTimeout(
         client.request('canvas.read', board.ref),
-        `${machineOf(session.connectionId)} did not answer in time.`,
+        appCopy.studio.pairedCanvas.didNotAnswerInTime(machineOf(session.connectionId)),
       )
       let wanted = state.fileIds.filter((id) => board.files[id] === undefined)
       const fetched: Record<string, unknown> = {}
       while (wanted.length > 0) {
         const answer = await withTimeout(
           client.request('canvas.files', { ...board.ref, ids: wanted.slice(0, STUDIO_CANVAS_LIMITS.filesPerAsk) }),
-          `${machineOf(session.connectionId)} did not answer in time.`,
+          appCopy.studio.pairedCanvas.didNotAnswerInTime(machineOf(session.connectionId)),
         )
         Object.assign(fetched, answer.files)
         const asked = new Set(wanted.slice(0, STUDIO_CANVAS_LIMITS.filesPerAsk))
@@ -425,7 +430,9 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
       board.reading = false
     }
     if (!read) {
-      board.firstOpen?.(canvasFail('forbidden', `${machineOf(session.connectionId)} did not hand over the board.`))
+      board.firstOpen?.(
+        canvasFail('forbidden', appCopy.studio.pairedCanvas.didNotHandOverThe(machineOf(session.connectionId))),
+      )
       board.firstOpen = null
       return
     }
@@ -488,7 +495,9 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
         setTimeout(() => {
           if (board.firstOpen !== resolve) return
           board.firstOpen = null
-          resolve(canvasFail('timeout', `${machineOf(session.connectionId)} did not answer in time.`))
+          resolve(
+            canvasFail('timeout', appCopy.studio.pairedCanvas.didNotAnswerInTime(machineOf(session.connectionId))),
+          )
         }, requestTimeoutMs)
       })
       board.unsubscribe = client.subscribe(
@@ -501,10 +510,10 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
             const code = error?.code
             const message =
               code === 'scope_required'
-                ? `This pairing may no longer look at boards on ${machineOf(session.connectionId)}.`
+                ? appCopy.studio.pairedCanvas.thisPairingMayNoLonger(machineOf(session.connectionId))
                 : code === 'revoked' || code === 'unauthorized' || code === 'peer_mismatch'
                   ? goneWords(session.connectionId)
-                  : (error?.message ?? 'That machine closed this board.')
+                  : (error?.message ?? appCopy.studio.pairedCanvas.thatMachineClosedThisBoard)
             if (board.firstOpen) {
               board.firstOpen(
                 error?.code === 'not_found' ? canvasFail('not_found', message) : canvasFail('forbidden', message),
@@ -551,7 +560,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
     if (Buffer.byteLength(text, 'utf8') <= STUDIO_CANVAS_LIMITS.inlineBodyBytes) {
       answer = await withTimeout(
         client.request('canvas.commit', { ...base, body: body as never }),
-        `${machineOf(session.connectionId)} did not answer in time.`,
+        appCopy.studio.pairedCanvas.didNotAnswerInTime(machineOf(session.connectionId)),
       )
     } else {
       const stageId = `stage-${crypto.randomUUID()}`
@@ -566,11 +575,11 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
             total,
             text: text.slice(index * size, (index + 1) * size),
           }),
-          `${machineOf(session.connectionId)} did not answer in time.`,
+          appCopy.studio.pairedCanvas.didNotAnswerInTime(machineOf(session.connectionId)),
         )
       answer = await withTimeout(
         client.request('canvas.commit', { ...base, stageId }),
-        `${machineOf(session.connectionId)} did not answer in time.`,
+        appCopy.studio.pairedCanvas.didNotAnswerInTime(machineOf(session.connectionId)),
       )
     }
     for (const id of Object.keys(files)) board.peerFiles.add(id)
@@ -597,7 +606,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
         board.held = board.held ? mergeHeld(held, board.held) : held
         return
       }
-      board.gone = error instanceof Error ? error.message : 'What you drew could not be saved there.'
+      board.gone = error instanceof Error ? error.message : appCopy.studio.pairedCanvas.whatYouDrewCouldNot
       tellLink(session, board)
       return
     } finally {
@@ -614,7 +623,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
   function removeBoard(session: Session, board: Board): void {
     if (board.linger) clearTimeout(board.linger)
     board.linger = null
-    board.firstOpen?.(canvasFail('interrupted', 'The board was closed.'))
+    board.firstOpen?.(canvasFail('interrupted', appCopy.studio.pairedCanvas.theBoardWasClosed))
     board.firstOpen = null
     board.unsubscribe?.()
     board.unsubscribe = null
@@ -725,12 +734,12 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
     viewer: PairedCanvasViewer,
     input: PairedCanvasBoardInput & { create?: unknown },
   ): Promise<CanvasResult<CanvasBoardState & { canEdit: boolean }>> {
-    if (shutDown) return canvasFail('worker_unavailable', 'The app is shutting down.')
+    if (shutDown) return canvasFail('worker_unavailable', appCopy.studio.pairedCanvas.theAppIsShuttingDown)
     const read = readInput(input)
     if (!read.ok) return read
     const { connectionId, local, remote } = read.value
     const target = deps.target(connectionId)
-    if (!target) return canvasFail('unknown_workspace', 'That machine is not paired here.')
+    if (!target) return canvasFail('unknown_workspace', appCopy.studio.pairedCanvas.thatMachineIsNotPaired)
     const session = sessionFor(connectionId, target)
     if (session.gone && session.boards.size === 0) {
       // A machine refused before: ask afresh.
@@ -802,7 +811,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
     input: PairedCanvasBoardInput & { baseRevision?: unknown; elements?: unknown; appState?: unknown; files?: unknown },
   ): Promise<CanvasResult<{ revision: number; elements: CanvasElement[] | null }>> {
     const found = boardOf(input)
-    if (!found) return canvasFail('not_found', 'This board is not open from here.')
+    if (!found) return canvasFail('not_found', appCopy.studio.pairedCanvas.thisBoardIsNotOpen)
     const { session, board, local } = found
     if (session.gone || board.gone) return canvasFail('forbidden', board.gone ?? session.gone ?? '')
     if (!board.canEdit) return canvasFail('forbidden', readOnlyWords(session.connectionId))
@@ -840,7 +849,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
         tellLink(session, board)
         return canvasFail('forbidden', readOnlyWords(session.connectionId))
       }
-      return canvasFail(codeOf(studio.code), studio.message || 'The change was not saved.')
+      return canvasFail(codeOf(studio.code), studio.message || appCopy.studio.pairedCanvas.theChangeWasNotSaved)
     }
     show(board, answer.revision, false)
     if (answer.elements) board.elements = answer.elements
@@ -857,7 +866,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
 
   function snapshot(input: PairedCanvasBoardInput) {
     const found = boardOf(input)
-    if (!found) return canvasFail<never>('not_found', 'This board is not open from here.')
+    if (!found) return canvasFail<never>('not_found', appCopy.studio.pairedCanvas.thisBoardIsNotOpen)
     const { board } = found
     const elements = mergeElements(board.elements, board.held?.elements ?? [])
     const referenced = new Set(
@@ -913,7 +922,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
     const session = sessions.get(connectionId)
     lastAccess.delete(connectionId)
     if (!session) return
-    session.gone = 'That machine is not paired here any more.'
+    session.gone = appCopy.studio.pairedCanvas.thatMachineIsNotPaired2
     for (const board of [...session.boards.values()]) {
       tellLink(session, board)
       board.held = null
@@ -977,7 +986,10 @@ export function windowPairedCanvas(machine?: PairedMachine): PairedCanvas {
   if (machine) machineNames.set(machine.id, machine.machineName)
   if (windowCanvas) return windowCanvas
   const made = createPairedCanvas({
-    target: (connectionId) => ({ id: connectionId, machineName: machineNames.get(connectionId) ?? 'That machine' }),
+    target: (connectionId) => ({
+      id: connectionId,
+      machineName: machineNames.get(connectionId) ?? appCopy.studio.pairedCanvas.thatMachine,
+    }),
     studios: environmentStudios(),
   })
   onEnvironmentStudioForgotten((route) => {

@@ -153,9 +153,7 @@ export function editorContentTooLarge(content: EditorContent): string | null {
   const fits =
     sizeOf(content) <= limit &&
     (typeof content !== 'string' || new TextEncoder().encode(JSON.stringify(content)).byteLength <= REQUEST_MAX_BYTES)
-  return fits
-    ? null
-    : `An extension’s editor opens and saves files of at most ${extensionEditorLimitWords(kind)}, and this is larger. Open it in the text editor instead.`
+  return fits ? null : copy.modules.extensionEditorSession.anExtensionsEditorOpensAnd(extensionEditorLimitWords(kind))
 }
 
 export function createEditorSession(options: EditorSessionOptions): EditorSession {
@@ -425,7 +423,7 @@ export function createEditorSession(options: EditorSessionOptions): EditorSessio
       const read = await readSettled()
       if (disposed) return
       if (read === null) {
-        update({ saveError: 'The file kept changing while it was read. Try again.' })
+        update({ saveError: copy.modules.extensionEditorSession.theFileKeptChangingWhile })
         return
       }
       if (!read.ok) {

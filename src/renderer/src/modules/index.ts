@@ -15,6 +15,7 @@ import { devToolsRendererModule } from './dev-tools-module'
 import { gitRendererModule } from './git-module'
 import { scheduledAgentsRendererModule } from './scheduled-agents-module'
 import { createRendererHost, type RendererModule } from './renderer-host'
+import { setWindowTabFocuser } from './window-tab-focus'
 import { filesApi } from '../studio/files'
 import { gitApi } from '../studio/git'
 import { setContributedSyntaxes } from '../lib/highlight/contributedSyntaxes'
@@ -395,33 +396,33 @@ if (typeof window !== 'undefined') {
         // brings one forward for a chat opened by its address: a paired
         // machine's chat has no record here for `revealAgentTerminalTab` to
         // read, so every chat takes that one path.
-        rendererHost.setTabFocuser(
-          createWindowTabFocuser({
-            windowId: currentWindowId,
-            state: () => useWorkspaceStore.getState(),
-            sources: {
-              listedAgents: listedAgentsOfChat,
-              workingRoot: (record) => workspaceWorktree.workspaceWorkingRoot(record),
-            },
-            bringForward: (layerId) =>
-              useWorkspaceStore.getState().setActiveWorkspaceForWindow(currentWindowId, layerId),
-            revealAgentTab: (layerId, agentId, name, viewKey) =>
-              modelRegistry.revealAgentTabOnMount(layerId, agentId, name, viewKey),
-            selectFileTab: (layerId, absolutePath) => modelRegistry.focusFileTab(layerId, absolutePath),
-            // A surface's open of a file at a line lands as the person's own
-            // open of a search hit does: the caret goes there, and the
-            // keyboard follows it. Only for a moment, though: a tab that
-            // shows no editor now (a Markdown preview) must not move the
-            // caret when the person switches it to the source later.
-            landFileAt: (layerId, absolutePath, at) =>
-              queueEditorLanding(layerId, absolutePath, {
-                range: { startLine: at.line, ...(at.column === undefined ? {} : { startColumn: at.column }) },
-                takeFocus: true,
-                highlight: false,
-                until: Date.now() + SURFACE_LANDING_LIFETIME_MS,
-              }),
-          }),
-        )
+        const windowTabFocuser = createWindowTabFocuser({
+          windowId: currentWindowId,
+          state: () => useWorkspaceStore.getState(),
+          sources: {
+            listedAgents: listedAgentsOfChat,
+            workingRoot: (record) => workspaceWorktree.workspaceWorkingRoot(record),
+          },
+          bringForward: (layerId) => useWorkspaceStore.getState().setActiveWorkspaceForWindow(currentWindowId, layerId),
+          revealAgentTab: (layerId, agentId, name, viewKey) =>
+            modelRegistry.revealAgentTabOnMount(layerId, agentId, name, viewKey),
+          selectFileTab: (layerId, absolutePath) => modelRegistry.focusFileTab(layerId, absolutePath),
+          // A surface's open of a file at a line lands as the person's own
+          // open of a search hit does: the caret goes there, and the
+          // keyboard follows it. Only for a moment, though: a tab that
+          // shows no editor now (a Markdown preview) must not move the
+          // caret when the person switches it to the source later.
+          landFileAt: (layerId, absolutePath, at) =>
+            queueEditorLanding(layerId, absolutePath, {
+              range: { startLine: at.line, ...(at.column === undefined ? {} : { startColumn: at.column }) },
+              takeFocus: true,
+              highlight: false,
+              until: Date.now() + SURFACE_LANDING_LIFETIME_MS,
+            }),
+        })
+        rendererHost.setTabFocuser(windowTabFocuser)
+        // A surface panel's own press reaches the window's tabs without an extension's host (window-tab-focus.ts).
+        setWindowTabFocuser(windowTabFocuser)
         // A module opens its own surfaces through the store actions its door
         // and pane row call; the kernel has already checked the id is its own.
         rendererHost.setSurfaceOpener({

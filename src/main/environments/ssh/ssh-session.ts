@@ -2,6 +2,7 @@ import type { Readable, Writable } from 'node:stream'
 
 import { SEND_MARKER } from '../../hosts/remote-install'
 import { attachRelay, RELAY_MARKER, type AttachedRelay } from './relay-client'
+import { copy } from '../../../shared/copy'
 
 // One SSH session as the client drives it (phase 8 spec, 5.2): the script
 // goes in, marker lines come out, and nothing more is written until the
@@ -120,9 +121,14 @@ export class RemoteSession {
       const found = this.lines.find(pick)
       if (found !== undefined) return found
       if (this.exit || this.handedOff)
-        throw new SessionClosedError(`The session ended before ${what}.`, this.exit?.code ?? null, this.stderr)
+        throw new SessionClosedError(
+          copy.main.environments.ssh.sshSession.theSessionEndedBefore(what),
+          this.exit?.code ?? null,
+          this.stderr,
+        )
       const left = deadline - Date.now()
-      if (left <= 0) throw new SessionClosedError(`Timed out waiting for ${what}.`, null, this.stderr)
+      if (left <= 0)
+        throw new SessionClosedError(copy.main.environments.ssh.sshSession.timedOutWaitingFor(what), null, this.stderr)
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, left)
         this.waiters.push(() => {
@@ -135,7 +141,11 @@ export class RemoteSession {
 
   /** The script has asked for the client's line: the one moment writing is allowed. */
   waitForSend(timeoutMs: number): Promise<string> {
-    return this.waitFor((line) => line === SEND_MARKER, timeoutMs, 'the remote asked for a decision')
+    return this.waitFor(
+      (line) => line === SEND_MARKER,
+      timeoutMs,
+      copy.main.environments.ssh.sshSession.theRemoteAskedForADecision,
+    )
   }
 
   /**
@@ -144,7 +154,9 @@ export class RemoteSession {
    * is still reading its script.
    */
   send(decision: string, options: { body?: Buffer | null; end?: boolean } = {}): void {
+    // not-copy: Writing before the script asks is a programming mistake, and nothing shows it.
     if (!this.sendReady) throw new Error('Nothing is written to a session before it says @@SPRINTENGINE_SEND.')
+    // not-copy: Decisions are fixed words that BuildDog writes, so only a programming mistake reaches this.
     if (/[\r\n]/u.test(decision)) throw new Error('A decision is one line.')
     this.process.stdin.write(`${decision}\n`)
     if (options.body) this.process.stdin.write(options.body)
@@ -156,9 +168,14 @@ export class RemoteSession {
     const deadline = Date.now() + timeoutMs
     while (!this.handedOff) {
       if (this.exit)
-        throw new SessionClosedError('The session ended before the relay started.', this.exit.code, this.stderr)
+        throw new SessionClosedError(
+          copy.main.environments.ssh.sshSession.theSessionEndedBeforeThe,
+          this.exit.code,
+          this.stderr,
+        )
       const left = deadline - Date.now()
-      if (left <= 0) throw new SessionClosedError('The relay did not start in time.', null, this.stderr)
+      if (left <= 0)
+        throw new SessionClosedError(copy.main.environments.ssh.sshSession.theRelayDidNotStart, null, this.stderr)
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, left)
         this.waiters.push(() => {

@@ -1,5 +1,6 @@
 import type { GitCommandResult, GitStashEntry, GitStashListSnapshot } from './git'
 import { runGitCommand } from './git-utils'
+import { copy } from '../shared/copy'
 
 // `%gd` is the selector (`stash@{0}`), `%H` the stash commit hash, `%at` the
 // author timestamp, `%gs` the reflog subject ("WIP on main: abc123 subject" /
@@ -46,7 +47,7 @@ export async function pushGitStash(
   const statusResult = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (!statusResult.ok) return statusResult
   if (statusResult.stdout.length === 0) {
-    return { ok: false, stdout: '', stderr: '', message: 'No local changes to stash.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.gitStash.noLocalChangesToStash }
   }
 
   const args = ['stash', 'push']
@@ -68,7 +69,7 @@ async function resolveStashSelector(
   expectedHash: string,
 ): Promise<{ selector: string } | { error: GitCommandResult }> {
   if (!Number.isInteger(index) || index < 0 || !expectedHash.trim()) {
-    return { error: { ok: false, stdout: '', stderr: '', message: 'Choose a stash entry.' } }
+    return { error: { ok: false, stdout: '', stderr: '', message: copy.main.gitStash.chooseAStashEntry } }
   }
 
   const selector = `stash@{${index}}`
@@ -79,7 +80,7 @@ async function resolveStashSelector(
         ok: false,
         stdout: '',
         stderr: '',
-        message: 'The stash list changed since it was loaded. It has been refreshed; try again.',
+        message: copy.main.gitStash.theStashListChangedSince,
       },
     }
   }
@@ -99,7 +100,7 @@ export async function applyGitStash(
   if (!result.ok && pop && /conflict/i.test(`${result.stdout}\n${result.stderr}`)) {
     return {
       ...result,
-      message: `${result.message ?? 'Git applied the stash with conflicts.'}\n\nThe changes were applied with conflicts, and Git kept the stash entry. Resolve the conflicts, then drop the entry — popping it again would re-apply the same changes.`,
+      message: copy.main.gitStash.appliedWithConflicts(result.message),
     }
   }
   return result

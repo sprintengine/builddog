@@ -26,11 +26,10 @@ export type McpToolRegistration = {
    * decisions: a remote (tailnet) caller must hold `<family>:operate` rather
    * than the read-only `<family>:read` to invoke it, and every call — including
    * one refused for want of that scope — is written to the gateway audit with
-   * the calling device. Omitted or false means a read: advertised to every
-   * paired device on the read scope and not audited. Declare it on anything
-   * that writes to disk, spawns a process, or reconfigures the machine. A
-   * third-party module's tool that omits it is registered as mutating; only an
-   * explicit `false` makes it a read.
+   * the calling device. Only an explicit `false` makes a module's tool a read:
+   * advertised to every paired device on the read scope and not audited. A
+   * module's tool that omits it is treated as mutating. Core tools are
+   * classified by the gateway's own table.
    */
   mutates?: boolean
   handler: (args: Record<string, unknown>, context?: McpConnectionContext) => Promise<McpToolResult>
@@ -57,6 +56,12 @@ export type McpConnectionMetadata = {
   /** Tailscale node name of the calling peer; absent when whois could not resolve it. */
   peerNode?: string
   /**
+   * The paired device is the owner's own (`machine:operate`): set by the
+   * tailnet transport from the pairing as it stands at each request, never by
+   * the client. Such a device is held to what an owner on this machine is.
+   */
+  ownersDevice?: boolean
+  /**
    * Whether the identity above was PROVEN rather than declared: true when the
    * connection presented the launch token Studio issued that agent's launch,
    * or when the tailnet transport established the paired device. A module
@@ -68,6 +73,16 @@ export type McpConnectionMetadata = {
 
 export type McpConnectionContext = {
   metadata: McpConnectionMetadata
+}
+
+/**
+ * Whether the caller is a paired device that is not the owner's own: the
+ * caller that a tool holds to this machine's projects, or refuses outright
+ * for work on this machine's disk. The owner's own device is held to what the
+ * owner is.
+ */
+export function isGuestDevice(context: McpConnectionContext | undefined): boolean {
+  return context?.metadata?.kind === 'remote-tailnet' && context.metadata.ownersDevice !== true
 }
 
 // ── Tool names ───────────────────────────────────────────────────────────────

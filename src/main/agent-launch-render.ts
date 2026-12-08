@@ -11,6 +11,7 @@ import {
   renderPluginResume,
   renderPluginTypedPromptEnv,
 } from './plugin-render'
+import { copy } from '../shared/copy'
 
 export function pluginIdForCli(cli: AgentCli): string {
   return cli
@@ -138,10 +139,7 @@ function resolveLaunchPlugin(cli: AgentCli): LoadedPlugin {
   const pluginId = pluginIdForCli(cli)
   const plugin = getPluginById(pluginId)
   if (!plugin) {
-    throw new AgentLaunchRenderError(
-      `No plugin manifest found for "${cli}" (looked up as "${pluginId}"). ` +
-        `Check that resources/plugins/${pluginId}/plugin.json is bundled.`,
-    )
+    throw new AgentLaunchRenderError(copy.main.agentLaunchRender.noPluginManifestFoundFor(cli, pluginId))
   }
   return plugin
 }
@@ -152,6 +150,7 @@ function resolveLaunchPlugin(cli: AgentCli): LoadedPlugin {
  * the file that holds the message itself.
  */
 export function promptFileNote(promptFile: string): string {
+  // not-copy: this note is the first message of a launch, which the agent reads as its prompt.
   return `My request is in the attached file ${promptFile}. Read all of it and act on it as this message.`
 }
 
@@ -220,10 +219,7 @@ function renderWithPlugin(
     : renderPluginLaunch(plugin.manifest, context)
 
   if (!rendered) {
-    throw new AgentLaunchRenderError(
-      `Plugin "${pluginId}" does not declare a resume command. ` +
-        `Set resume.supported = true and resume.argv in its plugin.json.`,
-    )
+    throw new AgentLaunchRenderError(copy.main.agentLaunchRender.pluginDoesNotDeclareAResume(pluginId))
   }
   // The last line of defence for every launch door: a first message that
   // starts with `-` and lands on the command line with no `--` in front of it
@@ -306,7 +302,9 @@ function defaultPlanLog(event: string, detail: Record<string, unknown>): void {
  * out-of-band channel, the ones that take it as text included.
  */
 export function hostContextTruncationMarker(shown: number, total: number, contextFile: string | undefined): string {
+  // not-copy: this note goes into the host context, which the agent reads as its input.
   const where = contextFile ? ` The complete document is in ${contextFile}; read it before you start.` : ''
+  // not-copy: this note goes into the host context, which the agent reads as its input.
   return (
     `\n\n[Host context truncated: this platform's command line has room for ${shown} of its ${total} characters.` +
     `${where}]`
@@ -497,7 +495,7 @@ export function cliCredentialLaunchBlock(input: {
 }): { message: string } | null {
   if (!input.auth || input.secretConfigured) return null
   return {
-    message: `${input.displayName} needs an API key before it can start. Add it in Settings → Agents.`,
+    message: copy.main.agentLaunchRender.needsAnAPIKeyBefore(input.displayName),
   }
 }
 
@@ -609,7 +607,7 @@ function agentShellCommandFor(
   const shellCommand = `${envPrefix}${argvToPosixShellCommand(argv)}`
   const displayName = plugin.manifest.displayName
   const shortName = displayName.split(/\s+/)[0] || displayName
-  const message = `${shortName} CLI was not found. Check the ${input.cli} command in Settings.`
+  const message = copy.main.agentLaunchRender.cliWasNotFound(shortName, input.cli)
   const guard = [
     `if ! command -v ${quotePosixToken(binary)} >/dev/null 2>&1; then`,
     `echo ${quotePosixForced(message)} >&2;`,

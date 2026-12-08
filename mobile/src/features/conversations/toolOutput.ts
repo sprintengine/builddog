@@ -4,6 +4,7 @@ import {
   type PresentableTool,
 } from "../../../../packages/conversation-protocol/src/public";
 import { formatHunkHeader, parseUnifiedDiff } from "../diff/unifiedDiff";
+import { copy } from "../../../../src/shared/copy";
 
 // What an opened tool step shows: the step's output read the way its kind
 // reads, as the desktop's tool rows read it (ToolRow.tsx), rather than the
@@ -240,7 +241,10 @@ export function clipLines(output: string, mode: "head" | "tail", limit: number):
     for (let index = 0; index < total - shown.length; index++) offset += lines[index].length + 1;
   const cut = shown.map((line) =>
     line.length > MAX_LINE_CHARS
-      ? `${line.slice(0, MAX_LINE_CHARS).replace(PARTIAL_ESCAPE, "")} … ${(line.length - MAX_LINE_CHARS).toLocaleString("en-US")} more characters`
+      ? copy.phone.conversations.toolOutput.lineMoreCharacters(
+          line.slice(0, MAX_LINE_CHARS).replace(PARTIAL_ESCAPE, ""),
+          (line.length - MAX_LINE_CHARS).toLocaleString("en-US"),
+        )
       : line,
   );
   return { text: cut.join("\n"), total, hidden: total - shown.length, offset };
@@ -248,8 +252,8 @@ export function clipLines(output: string, mode: "head" | "tail", limit: number):
 
 /** "Show all 342 lines", or how many are drawn of a longer whole. */
 export function showAllLabel(clip: ClippedText): string {
-  if (clip.total <= EXPANDED_LINES) return `Show all ${clip.total.toLocaleString("en-US")} lines`;
-  return `Show ${EXPANDED_LINES.toLocaleString("en-US")} of ${clip.total.toLocaleString("en-US")} lines`;
+  if (clip.total <= EXPANDED_LINES) return copy.phone.conversations.toolOutput.showAllLines(clip.total.toLocaleString("en-US"));
+  return copy.phone.conversations.toolOutput.showSomeLines(EXPANDED_LINES.toLocaleString("en-US"), clip.total.toLocaleString("en-US"));
 }
 
 /**
@@ -323,7 +327,7 @@ export function lineDiff(before: string, after: string): EditRow[] {
       return;
     }
     const hidden = lines.length - CONTEXT_LINES;
-    const gap: EditRow = { kind: "gap", text: `${hidden} unchanged ${hidden === 1 ? "line" : "lines"}` };
+    const gap: EditRow = { kind: "gap", text: copy.phone.conversations.toolOutput.unchangedLines(hidden) };
     if (keep === "end") {
       rows.push(gap);
       for (const line of lines.slice(-CONTEXT_LINES)) rows.push({ kind: "ctx", text: line });
@@ -369,7 +373,10 @@ function counted(path: string, rows: EditRow[], newFile: boolean, contentsOnly: 
   }
   const kept =
     rows.length > MAX_EDIT_ROWS
-      ? [...rows.slice(0, MAX_EDIT_ROWS), { kind: "gap" as const, text: `${rows.length - MAX_EDIT_ROWS} more lines` }]
+      ? [
+          ...rows.slice(0, MAX_EDIT_ROWS),
+          { kind: "gap" as const, text: copy.phone.conversations.toolOutput.moreLines(rows.length - MAX_EDIT_ROWS) },
+        ]
       : rows;
   return { path, rows: kept, added, removed, newFile, contentsOnly };
 }
@@ -483,8 +490,10 @@ export function toolOutputView(tool: ToolSummary, detail: ToolDetail | null): To
   const status = detail?.status ?? tool.status;
   const clipped = detail?.clipped === true;
   const failed = status === "error";
-  if (status === "declined") return { view: { kind: "note", text: "The request to run this was declined." }, clipped };
-  if (status === "stopped" && !output.trim()) return { view: { kind: "note", text: "Stopped before it finished." }, clipped };
+  if (status === "declined")
+    return { view: { kind: "note", text: copy.phone.conversations.toolOutput.theRequestToRunThis }, clipped };
+  if (status === "stopped" && !output.trim())
+    return { view: { kind: "note", text: copy.phone.conversations.toolOutput.stoppedBeforeItFinished }, clipped };
   switch (kind) {
     case "command": {
       const exitCode = detail?.exitCode ?? tool.exitCode;
@@ -508,7 +517,7 @@ export function toolOutputView(tool: ToolSummary, detail: ToolDetail | null): To
       // change: it is drawn once the detail is here.
       if (tool.inputTruncated && !detail)
         return {
-          view: { kind: "note", text: "The change shows in full once it is read from the desktop." },
+          view: { kind: "note", text: copy.phone.conversations.toolOutput.theChangeShowsInFull },
           clipped,
         };
       return {
@@ -520,7 +529,7 @@ export function toolOutputView(tool: ToolSummary, detail: ToolDetail | null): To
       const pattern = read(input, "pattern", "query", "glob");
       const where = read(input, "path", "directory");
       const heading = kind === "search" ? [pattern, where && `in ${where}`].filter(Boolean).join(" ") : [pattern, where].filter(Boolean).join(" in ") || where;
-      return { view: { kind: "matches", heading, output, empty: kind === "search" ? "No matches" : "Nothing listed" }, clipped };
+      return { view: { kind: "matches", heading, output, empty: kind === "search" ? copy.phone.conversations.toolOutput.noMatches : copy.phone.conversations.toolOutput.nothingListed }, clipped };
     }
     case "web":
       return { view: { kind: "web", heading: read(input, "url", "query"), output }, clipped };

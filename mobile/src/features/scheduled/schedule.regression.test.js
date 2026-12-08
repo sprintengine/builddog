@@ -32,10 +32,15 @@ test("the cron reader is the desktop's, byte for byte", () => {
   assert.equal(read("mobile/src/shared/cron/cron.ts"), read("src/shared/cron.ts"));
 });
 
-test("the picker's tab model is the desktop's, but for where it finds the cron reader", () => {
+test("the picker's tab model is the desktop's, but for where it finds the cron reader and the catalogue", () => {
   const desktop = read("src/renderer/src/components/workspace/agentComposer/schedule/scheduleEditor.ts");
   const phone = read("mobile/src/features/scheduled/scheduleEditor.ts");
-  assert.equal(phone, desktop.replace("'../../../../../../shared/cron'", "'../../shared/cron/cron'"));
+  assert.equal(
+    phone,
+    desktop
+      .replace("'../../../../../../shared/cron'", "'../../shared/cron/cron'")
+      .replace("'../../../../../../shared/copy'", "'../../../../src/shared/copy'"),
+  );
 });
 
 test("the tabs write the everyday repeats, and read them back", () => {

@@ -9,6 +9,7 @@ import { publishDiagnosticSync } from './diagnostics'
 import { agentWorktreePaths, newChatWorktreeName, workspaceProjectRootOf } from './workspaceWorktree'
 import { gitApi } from '../studio/git'
 import { worktreesApi } from '../studio/worktrees'
+import { copy } from '../../../shared/copy'
 
 export type NewChatWorktreeResult =
   | {
@@ -72,20 +73,18 @@ export async function createNewChatWorktree(
     return { ok: false, message }
   }
   if (!folderPath)
-    return fail('Worktree needs a project', 'Choose a project folder before starting a chat on a worktree.')
+    return fail(copy.utils.newChatWorktree.worktreeNeedsAProject, copy.utils.newChatWorktree.chooseAProjectFolderBefore)
   const projectFolder = workspaceProjectRootOf({ folderPath }) ?? folderPath
   const worktreeHostId = worktreeHostOf(projectFolder, hostId)
   try {
     const repoRoot = await gitApi.getGitRepoRoot(projectFolder, worktreeHostId)
     if (!repoRoot) {
-      return fail(
-        'Worktree needs a git repository',
-        'This project is not a git repository, so a worktree cannot be created.',
-      )
+      return fail(copy.utils.newChatWorktree.worktreeNeedsAGitRepository, copy.utils.newChatWorktree.thisProjectIsNotA)
     }
     const name = requestedName.trim() || newChatWorktreeName(nanoid(4))
     const paths = agentWorktreePaths(repoRoot, name, useWorkspaceStore.getState().appSettings.worktreeBranchPrefix)
-    if (!paths) return fail('Worktree name invalid', `"${name}" does not reduce to a usable worktree name.`)
+    if (!paths)
+      return fail(copy.utils.newChatWorktree.worktreeNameInvalid, copy.utils.newChatWorktree.doesNotReduceToA(name))
     options.onBranch?.(paths.branchName)
     // From the worktree pool of the Studio on the project's machine, on the
     // default branch (main's git.ts): a reused slot keeps the last agent's
@@ -107,7 +106,7 @@ export async function createNewChatWorktree(
       ...(worktreeHostId ? { hostId: worktreeHostId } : {}),
       ...(options.quietInstall ? { quietInstall: true } : {}),
     })
-    if (!result.ok) return fail('Worktree failed', result.message)
+    if (!result.ok) return fail(copy.utils.newChatWorktree.worktreeFailed, result.message)
     return {
       ok: true,
       folderPath: result.data.path,
@@ -119,7 +118,7 @@ export async function createNewChatWorktree(
       made: { repoRoot, leaseId: result.data.leaseId ?? null },
     }
   } catch (error) {
-    return fail('Worktree failed', error instanceof Error ? error.message : String(error))
+    return fail(copy.utils.newChatWorktree.worktreeFailed, error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -171,7 +170,7 @@ export function pendingNewChatWorktreeFailure(
   pending: PendingNewChatWorktree,
 ): string | null {
   if (attempts.has(workspaceId)) return null
-  return pending.failure ?? 'BuildDog closed before this chat’s worktree was made.'
+  return pending.failure ?? copy.utils.newChatWorktree.buildDogClosedBeforeThisChats
 }
 
 /**

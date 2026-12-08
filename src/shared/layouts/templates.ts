@@ -1,4 +1,5 @@
 import type { LayoutTemplate, PreviewSlot } from '../workspace'
+import { copy } from '../copy'
 
 // Layout templates live in `shared` because main mints workspaces
 // now: a headless `workspace.create` — the gateway, a scheduled agent's run,
@@ -34,7 +35,7 @@ const agentTab = (id: string, name = id) => ({
   component: 'agent',
   config: { agentId: id },
 })
-const editorTab = { type: 'tab', name: 'Editor', component: 'editor' }
+const editorTab = { type: 'tab', name: copy.shared.layouts.templates.editor, component: 'editor' }
 // Files is not a layout component any more: it is a workspace-pane tab
 // (browser-pane epic), opened from the identity chip or the pane's "+", so no
 // template docks it. The dev templates start on editor + agents.
@@ -46,8 +47,8 @@ const editorTab = { type: 'tab', name: 'Editor', component: 'editor' }
 // Workspace template picker.
 export const EMPTY_CHAT_TEMPLATE: LayoutTemplate = {
   id: 'empty-chat',
-  name: 'New chat',
-  description: 'Start on the New chat surface and choose what to spawn.',
+  name: copy.shared.layouts.templates.newChat,
+  description: copy.shared.layouts.templates.startOnTheNewChat,
   previewSlots: [],
   layout: {
     global: { tabSetEnableDrop: true, tabEnableClose: true },
@@ -71,40 +72,52 @@ export const SOLO_CHAT_TEMPLATE_AGENT_ID = 'agent-1'
 export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: SOLO_CHAT_TEMPLATE_ID,
-    name: 'Solo',
-    description: 'Single AI terminal for focused work.',
-    previewSlots: [agent('Agent', 4, 4, 292, 102)],
-    layout: {
-      global: { tabSetEnableDrop: true, tabEnableClose: true },
-      borders: [],
-      layout: {
-        type: 'row',
-        children: [{ type: 'tabset', weight: 100, children: [agentTab(SOLO_CHAT_TEMPLATE_AGENT_ID, 'Agent')] }],
-      },
-    },
-  },
-  {
-    id: 'duo',
-    name: 'Duo',
-    description: 'Two AI terminals side by side.',
-    previewSlots: [agent('Agent 1', 4, 4, 144, 102), agent('Agent 2', 152, 4, 144, 102)],
+    name: copy.shared.layouts.templates.solo,
+    description: copy.shared.layouts.templates.singleAITerminalForFocused,
+    previewSlots: [agent(copy.shared.layouts.templates.agent, 4, 4, 292, 102)],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],
       layout: {
         type: 'row',
         children: [
-          { type: 'tabset', weight: 50, children: [agentTab('agent-1', 'Agent 1')] },
-          { type: 'tabset', weight: 50, children: [agentTab('agent-2', 'Agent 2')] },
+          {
+            type: 'tabset',
+            weight: 100,
+            children: [agentTab(SOLO_CHAT_TEMPLATE_AGENT_ID, copy.shared.layouts.templates.agent)],
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'duo',
+    name: copy.shared.layouts.templates.duo,
+    description: copy.shared.layouts.templates.twoAITerminalsSideBy,
+    previewSlots: [
+      agent(copy.shared.layouts.templates.agent1, 4, 4, 144, 102),
+      agent(copy.shared.layouts.templates.agent2, 152, 4, 144, 102),
+    ],
+    layout: {
+      global: { tabSetEnableDrop: true, tabEnableClose: true },
+      borders: [],
+      layout: {
+        type: 'row',
+        children: [
+          { type: 'tabset', weight: 50, children: [agentTab('agent-1', copy.shared.layouts.templates.agent1)] },
+          { type: 'tabset', weight: 50, children: [agentTab('agent-2', copy.shared.layouts.templates.agent2)] },
         ],
       },
     },
   },
   {
     id: 'solo-dev',
-    name: 'Solo Dev',
-    description: 'Editor and one AI terminal.',
-    previewSlots: [editor('Editor', 4, 4, 196, 102), agent('Agent', 204, 4, 92, 102)],
+    name: copy.shared.layouts.templates.soloDev,
+    description: copy.shared.layouts.templates.editorAndOneAITerminal,
+    previewSlots: [
+      editor(copy.shared.layouts.templates.editor, 4, 4, 196, 102),
+      agent(copy.shared.layouts.templates.agent, 204, 4, 92, 102),
+    ],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],
@@ -112,19 +125,19 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
         type: 'row',
         children: [
           { type: 'tabset', weight: 66, children: [editorTab] },
-          { type: 'tabset', weight: 34, children: [agentTab('agent-1', 'Agent')] },
+          { type: 'tabset', weight: 34, children: [agentTab('agent-1', copy.shared.layouts.templates.agent)] },
         ],
       },
     },
   },
   {
     id: 'duo-dev',
-    name: 'Duo Dev',
-    description: 'Editor flow with two stacked AI terminals.',
+    name: copy.shared.layouts.templates.duoDev,
+    description: copy.shared.layouts.templates.editorFlowWithTwoStacked,
     previewSlots: [
-      editor('Editor', 4, 4, 196, 102),
-      agent('Agent 1', 204, 4, 92, 49),
-      agent('Agent 2', 204, 57, 92, 49),
+      editor(copy.shared.layouts.templates.editor, 4, 4, 196, 102),
+      agent(copy.shared.layouts.templates.agent1, 204, 4, 92, 49),
+      agent(copy.shared.layouts.templates.agent2, 204, 57, 92, 49),
     ],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
@@ -137,8 +150,8 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
             type: 'row',
             weight: 34,
             children: [
-              { type: 'tabset', weight: 50, children: [agentTab('agent-1', 'Agent 1')] },
-              { type: 'tabset', weight: 50, children: [agentTab('agent-2', 'Agent 2')] },
+              { type: 'tabset', weight: 50, children: [agentTab('agent-1', copy.shared.layouts.templates.agent1)] },
+              { type: 'tabset', weight: 50, children: [agentTab('agent-2', copy.shared.layouts.templates.agent2)] },
             ],
           },
         ],
@@ -147,10 +160,10 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   },
   {
     id: 'quad-dev',
-    name: 'Quad Dev',
-    description: 'Editor plus four visible AI terminals.',
+    name: copy.shared.layouts.templates.quadDev,
+    description: copy.shared.layouts.templates.editorPlusFourVisibleAI,
     previewSlots: [
-      editor('Editor', 4, 4, 146, 102),
+      editor(copy.shared.layouts.templates.editor, 4, 4, 146, 102),
       agent('A1', 154, 4, 69, 49),
       agent('A3', 154, 57, 69, 49),
       agent('A2', 227, 4, 69, 49),
@@ -171,16 +184,16 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
                 type: 'row',
                 weight: 50,
                 children: [
-                  { type: 'tabset', weight: 50, children: [agentTab('agent-1', 'Agent 1')] },
-                  { type: 'tabset', weight: 50, children: [agentTab('agent-3', 'Agent 3')] },
+                  { type: 'tabset', weight: 50, children: [agentTab('agent-1', copy.shared.layouts.templates.agent1)] },
+                  { type: 'tabset', weight: 50, children: [agentTab('agent-3', copy.shared.layouts.templates.agent3)] },
                 ],
               },
               {
                 type: 'row',
                 weight: 50,
                 children: [
-                  { type: 'tabset', weight: 50, children: [agentTab('agent-2', 'Agent 2')] },
-                  { type: 'tabset', weight: 50, children: [agentTab('agent-4', 'Agent 4')] },
+                  { type: 'tabset', weight: 50, children: [agentTab('agent-2', copy.shared.layouts.templates.agent2)] },
+                  { type: 'tabset', weight: 50, children: [agentTab('agent-4', copy.shared.layouts.templates.agent4)] },
                 ],
               },
             ],
@@ -191,8 +204,8 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   },
   {
     id: 'command-center',
-    name: 'Command Center',
-    description: 'Nine tiled AI terminals in a dense grid.',
+    name: copy.shared.layouts.templates.commandCenter,
+    description: copy.shared.layouts.templates.nineTiledAITerminalsIn,
     previewSlots: [
       agent('A1', 4, 4, 94, 32),
       agent('A2', 104, 4, 94, 32),

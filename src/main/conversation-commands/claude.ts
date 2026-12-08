@@ -7,6 +7,7 @@ import type { ConversationCliRuntimeOverrides } from '../../shared/conversation-
 import { isWslHostId } from '../../shared/execution-host'
 import { hasClaudeManagedMcpConfig } from '../claude-managed-mcp'
 import { stageProjectCommands } from '../claude-project-commands'
+import { copy } from '../../shared/copy'
 
 /** The CLI id a Claude chat's command list is kept under. */
 export const CLAUDE_COMMANDS_CLI = 'claude-code'
@@ -201,7 +202,7 @@ export async function probeClaudeConversationCommands(
   deps: ClaudeCommandsProbeDeps = {},
 ): Promise<ConversationCommand[]> {
   if (isWslHostId(input.cliRuntimes?.[CLAUDE_COMMANDS_CLI]?.hostId)) {
-    throw new Error('Claude Code commands cannot be listed on a WSL machine yet.')
+    throw new Error(copy.main.conversationCommands.claude.claudeCodeCommandsCannotBe)
   }
   const timeoutMs = deps.timeoutMs ?? CLAUDE_COMMANDS_PROBE_TIMEOUT_MS
   const abort = new AbortController()
@@ -234,7 +235,8 @@ export async function probeClaudeConversationCommands(
     })
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(
-        () => reject(new Error(`Claude Code did not list its commands within ${Math.round(timeoutMs / 1000)} s.`)),
+        () =>
+          reject(new Error(copy.main.conversationCommands.claude.claudeCodeDidNotList(Math.round(timeoutMs / 1000)))),
         timeoutMs,
       )
     })

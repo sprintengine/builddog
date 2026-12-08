@@ -40,6 +40,7 @@ import {
 } from './skills/studio-plugin'
 import { buildLauncherHookCommand } from './agent-state'
 import type { StudioLauncherRef } from './integrations/launcher'
+import { copy } from '../shared/copy'
 
 /** The directory under userData that holds every version's copy. */
 export const AGENT_INTEGRATION_DIR = 'agent-integration'
@@ -157,7 +158,7 @@ export async function writeSkillPlugin(dir: string, skillId: string, sourceDir: 
     `${JSON.stringify(
       {
         name: launchSkillPluginName(skillId),
-        description: `The ${skillId} skill, for the one BuildDog launch that invokes it.`,
+        description: copy.main.agentIntegrationHome.theSkillForTheOne(skillId),
         version: '1.0.0',
         author: { name: 'BuildDog' },
       },
@@ -235,12 +236,15 @@ export async function ensureAgentIntegrationHome(
   options: EnsureAgentIntegrationHomeOptions,
 ): Promise<{ ok: true; home: AgentIntegrationHome } | { ok: false; message: string }> {
   const templateRoot = options.templateRoot
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!templateRoot) return { ok: false, message: 'The BuildDog plugin did not ship with this build.' }
   const reporterSourcePath = options.reporterSourcePath
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!reporterSourcePath || !existsSync(reporterSourcePath)) {
     return { ok: false, message: 'The agent-state reporter did not ship with this build.' }
   }
   const userDataDir = options.userDataDir.trim()
+  // not-copy: the only caller always passes the app's userData folder, so only a programming mistake can raise this.
   if (userDataDir === '') return { ok: false, message: 'A userData directory is required.' }
 
   const read = await readStudioPluginTemplate(templateRoot)
@@ -275,6 +279,7 @@ export async function ensureAgentIntegrationHome(
     await mkdir(resolve(reporterPath, '..'), { recursive: true })
     await copyFile(reporterSourcePath, reporterPath)
   } catch (error) {
+    // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
     return { ok: false, message: `The agent-state reporter could not be copied: ${describe(error)}` }
   }
 
@@ -282,6 +287,7 @@ export async function ensureAgentIntegrationHome(
     try {
       await pointHooksAtLauncher(root, options.hookLauncher, options.tokens.agentStateSocketPath)
     } catch (error) {
+      // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
       return { ok: false, message: `The agent-state hooks could not be written: ${describe(error)}` }
     }
   }

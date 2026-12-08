@@ -214,10 +214,10 @@ export const PERMISSION_PRESET_OPTIONS: readonly {
   chip: string;
   hint: string;
 }[] = [
-  { id: "manual", label: copy.phone.conversations.launchLogic.manual, chip: "Manual", hint: copy.phone.conversations.launchLogic.asksBeforeEveryEditAnd },
-  { id: "auto", label: copy.phone.conversations.launchLogic.auto, chip: "Auto", hint: copy.phone.conversations.launchLogic.editsGoThroughCommandsAnd },
-  { id: "bypass", label: copy.phone.conversations.launchLogic.bypassPermissions, chip: "Bypass", hint: copy.phone.conversations.launchLogic.skipsEveryPromptTrustedRepos },
-  { id: "none", label: copy.phone.conversations.launchLogic.noFlag, chip: "No flag", hint: copy.phone.conversations.launchLogic.noFlagTheCLIS },
+  { id: "manual", label: copy.phone.conversations.launchLogic.manual, chip: copy.phone.conversations.launchLogic.manual, hint: copy.phone.conversations.launchLogic.asksBeforeEveryEditAnd },
+  { id: "auto", label: copy.phone.conversations.launchLogic.auto, chip: copy.phone.conversations.launchLogic.auto, hint: copy.phone.conversations.launchLogic.editsGoThroughCommandsAnd },
+  { id: "bypass", label: copy.phone.conversations.launchLogic.bypassPermissions, chip: copy.phone.conversations.launchLogic.bypass, hint: copy.phone.conversations.launchLogic.skipsEveryPromptTrustedRepos },
+  { id: "none", label: copy.phone.conversations.launchLogic.noFlag, chip: copy.phone.conversations.launchLogic.noFlag, hint: copy.phone.conversations.launchLogic.noFlagTheCLIS },
 ];
 
 /**

@@ -211,7 +211,9 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
   useEffect(() => {
     const tabs = view?.tabs ?? []
     document.title =
-      tabs.length === 1 ? paneTabLabel(tabs[0]) : workspaceName ? `${workspaceName} — pane` : 'Workspace pane'
+      tabs.length === 1
+        ? paneTabLabel(tabs[0])
+        : appCopy.workspace.pane.popout.panePopOutWindow.windowTitle(workspaceName)
   }, [view, workspaceName])
 
   // The browser tab in front is the one an agent's browser tools act on when

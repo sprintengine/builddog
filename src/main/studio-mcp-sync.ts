@@ -8,6 +8,7 @@ import type { TerminalPathStyle } from '../shared/electron-api'
 import { STUDIO_MCP_SERVER_ID, STUDIO_MCP_SERVER_NAME } from '../shared/product-identity'
 import { studioEnvEntry } from '../shared/studio-env'
 import { isWindowsPath, toWslPath } from '../shared/host-paths'
+import { copy } from '../shared/copy'
 
 export type StudioMcpSyncResult = { ok: true } | { ok: false; message: string }
 
@@ -42,6 +43,7 @@ export function mcpServersForWsl(servers: Record<string, McpServerConfig>): {
       continue
     }
     if (WINDOWS_ONLY_COMMAND.test(server.command.trim())) {
+      // not-copy: The only caller writes these warnings to the diagnostics log file, which no window shows.
       warnings.push(
         `MCP server "${server.name || id}" runs a Windows program (${server.command}). A CLI in WSL can only start it ` +
           'through WSL interop; if the server does not start there, install a Linux build of it in the distribution.',
@@ -121,7 +123,7 @@ export async function syncStudioMcpConfig(
     const studioServer: McpServerConfig = {
       id: STUDIO_MCP_SERVER_ID,
       name: STUDIO_MCP_SERVER_NAME,
-      description: 'Always-on local control surface for BuildDog.',
+      description: copy.main.studioMcpSync.alwaysOnLocalControlSurface,
       transport: 'stdio',
       command: studioGateway.command,
       args: studioGateway.args,

@@ -1,3 +1,4 @@
+import { copy } from '../../../shared/copy'
 import { isRecord } from '../../../shared/records'
 import { parseTailscaleStatus } from './tailnet-peers'
 import { runTailscale, runTailscaleResult, type TailscaleRun } from './tailscale-cli'
@@ -111,21 +112,21 @@ export function classifyServeStderr(stderr: string): TailscaleServeDiagnostic {
 export function describeServeDiagnostic(diagnostic: TailscaleServeDiagnostic): string {
   switch (diagnostic) {
     case 'unavailable':
-      return 'Tailscale is not running on this machine.'
+      return copy.main.automation.tailnet.tailscaleServe.tailscaleIsNotRunningOn
     case 'not-logged-in':
-      return 'This machine is signed out of Tailscale. Sign in, then share again.'
+      return copy.main.automation.tailnet.tailscaleServe.thisMachineIsSignedOut
     case 'https-not-enabled':
-      return 'HTTPS certificates are off for this tailnet. Turn on HTTPS in the Tailscale admin console (DNS → HTTPS Certificates), then share again.'
+      return copy.main.automation.tailnet.tailscaleServe.httpsCertificatesAreOffFor
     case 'permission-denied':
-      return 'Tailscale refused the change on this machine. Sharing a port needs an account that can reconfigure Tailscale.'
+      return copy.main.automation.tailnet.tailscaleServe.tailscaleRefusedTheChangeOn
     case 'port-unavailable':
-      return 'That HTTPS port is already serving something else on this machine.'
+      return copy.main.automation.tailnet.tailscaleServe.thatHTTPSPortIsAlready
     case 'no-existing-handler':
-      return 'Nothing was being served on that port.'
+      return copy.main.automation.tailnet.tailscaleServe.nothingWasBeingServedOn
     case 'timeout':
-      return 'Tailscale did not answer in time.'
+      return copy.main.automation.tailnet.tailscaleServe.tailscaleDidNotAnswerIn
     case 'unknown':
-      return 'Tailscale refused the change and did not say why.'
+      return copy.main.automation.tailnet.tailscaleServe.tailscaleRefusedTheChangeAnd
   }
 }
 

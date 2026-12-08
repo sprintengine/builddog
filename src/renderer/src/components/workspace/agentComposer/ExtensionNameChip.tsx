@@ -128,7 +128,9 @@ export function ExtensionFolderChip({
           className="min-w-0"
         >
           <FolderGlyph className="icon-xs shrink-0 text-[color:var(--extension-ink)]" />
-          <span className="min-w-0 truncate">{label ?? 'Choose a folder'}</span>
+          <span className="min-w-0 truncate">
+            {label ?? copy.workspace.agentComposer.extensionNameChip.chooseAFolder}
+          </span>
         </ChipButton>
       </Tooltip>
       {picked ? (

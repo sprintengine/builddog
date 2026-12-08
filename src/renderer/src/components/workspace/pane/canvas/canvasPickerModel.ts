@@ -88,7 +88,7 @@ export function canvasPickerPage<Board>(input: {
 }
 
 /** A board whose project nothing remembers: its folder is gone and no record names it. */
-export const CANVAS_DELETED_PROJECT_LABEL = 'Deleted project'
+export const CANVAS_DELETED_PROJECT_LABEL = copy.workspace.pane.canvas.canvasPickerModel.deletedProject
 
 /** What a row of every board calls its project. */
 export function canvasBoardProjectLabel(project: string | null): string {
@@ -109,7 +109,7 @@ export function canvasBoardRowKey(board: { path: string; store?: string | null }
  * between two boards of one name; where it is kept is what tells them apart
  * from the one in their project.
  */
-export const CANVAS_STORE_LOCATION_LABEL = 'app storage'
+export const CANVAS_STORE_LOCATION_LABEL = copy.workspace.pane.canvas.canvasPickerModel.appStorage
 
 /**
  * Where a board lives, as a row says it: its project folder, or the store's
@@ -251,16 +251,18 @@ export function formatCanvasChangedAt(ms: number | null | undefined, now: number
 export function describeCanvasChangedAt(ms: number | null | undefined, now: number): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return ''
   const { minutes, hours, days } = elapsed(ms, now)
-  if (minutes < 1) return 'changed just now'
-  if (minutes < 60) return `changed ${minutes} minute${minutes === 1 ? '' : 's'} ago`
-  if (hours < 24) return `changed ${hours} hour${hours === 1 ? '' : 's'} ago`
-  if (days === 1) return 'changed yesterday'
-  if (days < RELATIVE_HORIZON_DAYS) return `changed ${days} days ago`
-  return `changed on ${new Date(ms).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })}`
+  if (minutes < 1) return copy.workspace.pane.canvas.canvasPickerModel.changedJustNow
+  if (minutes < 60) return copy.workspace.pane.canvas.canvasPickerModel.changedMinutesAgo(minutes)
+  if (hours < 24) return copy.workspace.pane.canvas.canvasPickerModel.changedHoursAgo(hours)
+  if (days === 1) return copy.workspace.pane.canvas.canvasPickerModel.changedYesterday
+  if (days < RELATIVE_HORIZON_DAYS) return copy.workspace.pane.canvas.canvasPickerModel.changedDaysAgo(days)
+  return copy.workspace.pane.canvas.canvasPickerModel.changedOn(
+    new Date(ms).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  )
 }
 
 /**
@@ -279,9 +281,9 @@ export function canvasBoardRowLabel(input: {
   /** The board's project, on a row of every board. */
   project?: string | null
 }): string {
-  const parts = [`Open board ${input.name}`, `in ${input.folder}`]
+  const parts = [copy.workspace.pane.canvas.canvasPickerModel.openBoard(input.name), `in ${input.folder}`]
   if (input.project !== undefined) parts.push(`project ${canvasBoardProjectLabel(input.project)}`)
   if (input.changed) parts.push(input.changed)
-  if (input.open) parts.push('already open in another tab')
+  if (input.open) parts.push(copy.workspace.pane.canvas.canvasPickerModel.alreadyOpenInAnotherTab)
   return parts.join(', ')
 }

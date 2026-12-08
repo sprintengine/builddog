@@ -3,6 +3,7 @@ import { join, resolve, sep } from 'node:path'
 
 import { studioPlatform } from '../../server/platform/platform'
 import type { ConversationKey } from '../../shared/conversation-runtime'
+import { copy } from '../../shared/copy'
 import { CONVERSATION_TOOL_IMAGES_DIRECTORY, ConversationAttachmentStore } from '../conversation-attachment-store'
 
 // The pictures a step returns, a browser screenshot most often: written to
@@ -80,7 +81,7 @@ export function toolResultImages(content: unknown): ToolResultImage[] {
 export function toolImagesNotShown(content: unknown, kept: number): string {
   if (!Array.isArray(content) || kept === 0) return ''
   const hidden = content.filter((entry) => record(entry)?.type === 'image').length - kept
-  return hidden > 0 ? `[${hidden} more ${hidden === 1 ? 'image' : 'images'} not shown]` : ''
+  return hidden > 0 ? copy.main.providers.toolResultImages.moreImagesNotShown(hidden) : ''
 }
 
 /**

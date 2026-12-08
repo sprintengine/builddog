@@ -27,10 +27,20 @@ const isProvider = (value: string): value is UsageLimitProvider =>
   (USAGE_LIMIT_PROVIDERS as readonly string[]).includes(value)
 
 export function hostUsageLimitsOf(machineName: string, said: MeshConversationUsageLimits): HostUsageLimits {
-  const notice = said.notice && isProvider(said.notice.provider) ? said.notice : null
+  // A restart's notice names no provider; a limit's is drawn only for a provider this build knows.
+  const notice =
+    said.notice &&
+    (said.notice.reason === 'restart' || (said.notice.provider !== null && isProvider(said.notice.provider)))
+      ? said.notice
+      : null
   return {
     machineName,
-    notice: notice ? { ...notice, provider: notice.provider as UsageLimitProvider } : null,
+    notice: notice
+      ? {
+          ...notice,
+          provider: notice.reason === 'restart' ? null : (notice.provider as UsageLimitProvider),
+        }
+      : null,
     autoResume: said.autoResume,
     state: {
       // Only a subscription's plan is said: one billed by use has no windows.

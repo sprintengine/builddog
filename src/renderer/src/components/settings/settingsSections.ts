@@ -14,10 +14,6 @@ export function moduleSectionTabId(sectionId: string): string {
 // The 'updates' tab folded into 'general' (its content now renders as a section
 // on the General page). Map any legacy deep-link that named the old tab onto
 // its new home so bookmarked/menu routes still land correctly.
-//
-// 'telemetry' was listed here too until 2026-09-08. It named a tab
-// this app never shipped a route to — no menu item, no deep-link, no caller
-// anywhere in the tree — so it aliased nothing to nothing.
 export function resolveInitialSettingsTab(initialTab: string | null | undefined): string | null {
   if (initialTab === 'updates') return 'general'
   // The Mobile tab paired a phone through the hosted relay, which was removed

@@ -99,7 +99,7 @@ const request = (value: Record<string, unknown>): StudioParsed<{ requestId: stri
 
 const owner = (mutation: boolean) =>
   ({
-    scope: 'settings:write',
+    scope: 'access:manage',
     mutation,
     capability: STUDIO_WEB_DEVICES_CAPABILITY,
     owner: STUDIO_WEB_DEVICES_OWNER,
@@ -125,7 +125,7 @@ export const STUDIO_WEB_DEVICES_METHODS: StudioMethodTable<StudioWebDevicesMetho
 
 export const STUDIO_WEB_DEVICES_TOPICS: StudioTopicTable<StudioWebDevicesTopicMap> = {
   'webDevices.changed': {
-    scope: 'settings:write',
+    scope: 'access:manage',
     capability: STUDIO_WEB_DEVICES_CAPABILITY,
     push: true,
     owner: STUDIO_WEB_DEVICES_OWNER,

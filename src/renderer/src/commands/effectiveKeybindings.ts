@@ -53,6 +53,7 @@ export function getElectronAccelerator(commandId: string, settings?: KeybindingS
   const parsed = parseKeybinding(keybinding)
   if (!parsed.ok || parsed.chord.strokes.length !== 1) return null
   const stroke = parsed.chord.strokes[0]
+  // not-copy: these are the modifier names of an Electron accelerator, which Electron parses.
   const modifiers = stroke.modifiers.map((modifier) => {
     if (modifier === 'primary') return 'CmdOrCtrl'
     if (modifier === 'ctrl') return 'Ctrl'

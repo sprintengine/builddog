@@ -23,7 +23,8 @@ export type ServerChatDeps = {
   > & { agentLaunchSettings: AgentLaunchSettingsStore }
   gateway: StudioGateway
   studioRpc: StudioRpcService
-  terminalHandoff: ReturnType<typeof createConversationTerminalHandoff>['handoff']
+  /** Resume in terminal, where this process runs terminals; absent, the capability is not offered. */
+  terminalHandoff?: ReturnType<typeof createConversationTerminalHandoff>['handoff']
 }
 
 export type ServerChatHandles = {
@@ -39,7 +40,7 @@ export function provideServerChat(deps: ServerChatDeps): ServerChatHandles {
   // chat surface serves to every client, the app's own windows included.
   const conversationService = {
     ...createConversationService(core.conversations),
-    terminalHandoff: deps.terminalHandoff,
+    ...(deps.terminalHandoff ? { terminalHandoff: deps.terminalHandoff } : {}),
   }
   deps.studioRpc.provideChat(
     createStudioChatBackend({

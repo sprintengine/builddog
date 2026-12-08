@@ -54,7 +54,7 @@ export function CanvasBoardScreen({
   const contentStyle = useListContentStyle();
   const toast = useToast();
   const source = useCanvasSource();
-  const machine = session?.desktopName ?? "The desktop";
+  const machine = session?.desktopName ?? copy.phone.canvas.canvasBoardScreen.theDesktop;
   const [picture, setPicture] = useState<Picture>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [width, setWidth] = useState(0);

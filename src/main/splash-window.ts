@@ -17,10 +17,16 @@ import type { AppUpdateTrack, SplashProgress } from '../shared/electron-api'
 const SPLASH_WIDTH = 480
 const SPLASH_HEIGHT = 320
 
-// The plate's darkest base (--bg-app in the dark ramp). Painted by the OS from
-// the first frame, so the ~395 KB backdrop decoding behind it never shows as a
-// white rectangle. This is the "no white flash" guarantee, not a nicety.
-const SPLASH_BACKGROUND_COLOR = '#040404'
+/**
+ * The colour that the OS paints the window with from its first frame, before
+ * splash.html has parsed. It is the plate's own ground: the middle stop of the
+ * website hero's orange for a stable build, and the website's cream for a
+ * nightly. So the first frame is already the brand, and no white or black
+ * rectangle shows before the document paints over it.
+ */
+export function splashBackgroundColor(buildChannel: AppUpdateTrack): string {
+  return buildChannel === 'nightly' ? '#f5eddc' : '#f84924'
+}
 
 let splashWindow: BrowserWindow | null = null
 // The last line pushed, re-sent once the document has loaded: a push made
@@ -31,15 +37,14 @@ let lastProgress: SplashProgress | null = null
 
 /**
  * The query the splash document is loaded with. A nightly build opens on its
- * own plate (a night sky, the mark on a bezelled tile, a "Nightly" word), and
- * the document has to know which plate to paint BEFORE its first paint: a
- * value pushed over IPC, the way progress is, arrives after the page has
- * already painted the stable plate once, and that flash is the one thing the
- * variant must never do. A query string is read synchronously by the inline
- * script at the top of splash.html, ahead of the body.
+ * own plate (the website's cream with its lines, the lavender hound and a
+ * "Nightly" word), and the document has to know which plate to paint BEFORE
+ * its first paint: a value pushed over IPC, the way progress is, arrives after
+ * the page has already painted the stable plate once, and that flash is the
+ * one thing the variant must never do. A query string is read synchronously by
+ * the inline script at the top of splash.html, ahead of the body.
  *
- * Stable sends no query at all, so its URL — and everything it paints — is
- * exactly what it was before nightlies had a plate of their own.
+ * Stable sends no query at all, and none of the nightly rules match it.
  */
 export function splashQuery(buildChannel: AppUpdateTrack): Record<string, string> {
   return buildChannel === 'nightly' ? { channel: 'nightly' } : {}
@@ -79,7 +84,7 @@ export function createSplashWindow({ buildChannel }: { buildChannel: AppUpdateTr
     // ready-to-show would reintroduce a (shorter) window of nothing on screen,
     // which is exactly what this window exists to remove.
     show: true,
-    backgroundColor: SPLASH_BACKGROUND_COLOR,
+    backgroundColor: splashBackgroundColor(buildChannel),
     webPreferences: {
       // Its own one-channel preload, not the app's: the plate reads a progress
       // line and nothing else, and it starts at the same moment the main

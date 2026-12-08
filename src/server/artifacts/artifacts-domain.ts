@@ -29,6 +29,7 @@ import type {
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { readStudioEnv } from '../../shared/studio-env'
 import type { StudioPaths } from '../platform/studio-paths'
+import { copy } from '../../shared/copy'
 
 // Where a desktop's Studio publishes its agents' pages, as the Studio protocol
 // serves it (`artifacts`): Settings ▸ Artifacts, setting a host up, the
@@ -98,7 +99,13 @@ const ghApi: GhApi = async (host, path, request) => {
   if (request?.method && request.method !== 'GET') args.push('--method', request.method)
   for (const [key, value] of Object.entries(request?.fields ?? {})) args.push('-f', `${key}=${value}`)
   const answered = await sharedGhRunner().run(args, { timeoutMs: 30_000 })
-  if (!answered.found) return { ok: false, status: null, message: 'gh is not installed', notInstalled: true }
+  if (!answered.found)
+    return {
+      ok: false,
+      status: null,
+      message: copy.server.artifacts.artifactsDomain.ghIsNotInstalled,
+      notInstalled: true,
+    }
   const parse = (text: string): unknown => {
     try {
       return JSON.parse(text)
@@ -114,7 +121,9 @@ const ghApi: GhApi = async (host, path, request) => {
     ok: false,
     status: status ? Number(status) : null,
     message:
-      typeof body?.message === 'string' ? body.message : (answered.stderr.trim().split('\n').pop() ?? 'gh failed'),
+      typeof body?.message === 'string'
+        ? body.message
+        : (answered.stderr.trim().split('\n').pop() ?? copy.server.artifacts.artifactsDomain.ghFailed),
   }
 }
 
@@ -180,7 +189,7 @@ export function createStudioArtifacts(deps: StudioArtifactsDeps): StudioArtifact
         if (!use)
           return {
             ok: false,
-            message: 'Ask the person for a Cloudflare API token with the Cloudflare Pages Edit permission.',
+            message: copy.server.artifacts.artifactsDomain.askThePersonForA,
           }
         const listed = await listCloudflareAccounts({
           token: use,
@@ -190,8 +199,7 @@ export function createStudioArtifacts(deps: StudioArtifactsDeps): StudioArtifact
         if (listed.accounts.length === 0) {
           return {
             ok: false,
-            message:
-              'The token can see no Cloudflare account; the person makes one with Cloudflare Pages Edit on an account.',
+            message: copy.server.artifacts.artifactsDomain.theTokenCanSeeNo,
           }
         }
         const saved = settingsStore.read().cloudflare.accountId
@@ -201,8 +209,12 @@ export function createStudioArtifacts(deps: StudioArtifactsDeps): StudioArtifact
             (listed.accounts.length === 1 ? listed.accounts[0] : undefined))
         if (chosen) return { ok: true, account: chosen }
         return accountId
-          ? { ok: false, message: 'The token cannot see that account.' }
-          : { ok: false, message: `The token can see ${listed.accounts.length} accounts.`, accounts: listed.accounts }
+          ? { ok: false, message: copy.server.artifacts.artifactsDomain.theTokenCannotSeeThat }
+          : {
+              ok: false,
+              message: copy.server.artifacts.artifactsDomain.theTokenCanSeeAccounts(listed.accounts.length),
+              accounts: listed.accounts,
+            }
       },
       run: (input) => setUp(input, true),
       consent: consent.ask,

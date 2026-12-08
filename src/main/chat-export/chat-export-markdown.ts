@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import type {
   ChatExportDocument,
   ExportBlock,
@@ -47,7 +48,10 @@ export function writeChatExportMarkdown(document: ChatExportDocument, assetFolde
       if (message.blocks.length) sections.push(blocks(message.blocks))
       const pictures = message.images.map((image) => picture(image, files, assetFolder))
       if (pictures.length) sections.push(pictures.join('\n\n'))
-      if (message.files.length) sections.push(`Attached files: ${message.files.map((path) => code(path)).join(', ')}`)
+      if (message.files.length)
+        sections.push(
+          copy.main.chatExport.chatExportMarkdown.attachedFiles(message.files.map((path) => code(path)).join(', ')),
+        )
     } else {
       for (const part of message.parts) sections.push(partOf(part))
     }
@@ -66,7 +70,10 @@ export function writeExportMessageMarkdown(message: ExportMessage): string {
     if (message.blocks.length) sections.push(blocks(message.blocks))
     const pictures = message.images.map((image) => picture(image, [], null))
     if (pictures.length) sections.push(pictures.join('\n\n'))
-    if (message.files.length) sections.push(`Attached files: ${message.files.map((path) => code(path)).join(', ')}`)
+    if (message.files.length)
+      sections.push(
+        copy.main.chatExport.chatExportMarkdown.attachedFiles(message.files.map((path) => code(path)).join(', ')),
+      )
   } else {
     for (const part of message.parts) sections.push(partOf(part))
   }
@@ -75,8 +82,8 @@ export function writeExportMessageMarkdown(message: ExportMessage): string {
 
 function picture(image: ExportImage, files: MarkdownExport['files'], assetFolder: string | null): string {
   // Brackets with no link after them are the words they are, in Markdown and in mail.
-  if (assetFolder === null) return `[image: ${escapeText(image.name)}]`
-  if (!image.data) return `*Attached image not available: ${escapeText(image.name)}*`
+  if (assetFolder === null) return copy.main.chatExport.chatExportMarkdown.image(escapeText(image.name))
+  if (!image.data) return copy.main.chatExport.chatExportMarkdown.attachedImageNotAvailable(escapeText(image.name))
   const path = `${assetFolder}/${exportImageFileName(image, files.length)}`
   files.push({ path, data: image.data })
   return `![${escapeText(image.name)}](${encodePath(path)})`

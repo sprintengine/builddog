@@ -29,11 +29,13 @@ export function registerUpdateIpc(ipcMain: IpcMain, { updateService }: UpdateIpc
   })
 
   ipcMain.handle('update:set-channel', async (_event, channel: unknown): Promise<AppUpdateCheckResult> => {
+    // not-copy: The settings window sends only a channel from the typed list, so only a broken caller reaches this, and nothing shows the rejection.
     if (!isUpdateTrack(channel)) throw new Error(`Unknown update channel: ${String(channel)}`)
     return updateService.setChannel(channel)
   })
 
   ipcMain.handle('update:set-auto-download', (_event, enabled: unknown): AppUpdateState => {
+    // not-copy: The settings window sends only a boolean, so only a broken caller reaches this, and nothing shows the rejection.
     if (typeof enabled !== 'boolean') throw new Error('Automatic download is on or off.')
     return updateService.setAutoDownload(enabled)
   })

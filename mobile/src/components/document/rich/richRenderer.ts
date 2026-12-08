@@ -1,4 +1,5 @@
 import { sanitizeSvg } from "./svgSanitizer";
+import { copy } from "../../../../../src/shared/copy";
 
 // The one renderer every reply's diagrams and formulas share: a hidden,
 // sandboxed WebView (`RichRendererHost.tsx`) running Mermaid and KaTeX, and
@@ -93,7 +94,7 @@ export function createRichRenderer({ timers = realTimers, timeoutMs = RENDER_TIM
         if (inFlight?.id !== id) return;
         // A page stuck on one drawing is stuck for all of them.
         ready = false;
-        settle({ error: "The drawing took too long" });
+        settle({ error: copy.phone.components.document.rich.richRenderer.theDrawingTookTooLong });
         port?.reset();
       }, timeoutMs),
     };
@@ -137,7 +138,7 @@ export function createRichRenderer({ timers = realTimers, timeoutMs = RENDER_TIM
       if (port !== next) return;
       port = null;
       ready = false;
-      if (inFlight) settle({ error: "The renderer closed" });
+      if (inFlight) settle({ error: copy.phone.components.document.rich.richRenderer.theRendererClosed });
     },
     /** A message from the page, as it arrived. */
     receive(raw: unknown) {
@@ -157,16 +158,16 @@ export function createRichRenderer({ timers = realTimers, timeoutMs = RENDER_TIM
       }
       if (!inFlight || id !== inFlight.id) return;
       if (type === "error") {
-        settle({ error: typeof complaint === "string" && complaint ? complaint.slice(0, 500) : "The drawing failed" });
+        settle({ error: typeof complaint === "string" && complaint ? complaint.slice(0, 500) : copy.phone.components.document.rich.richRenderer.theDrawingFailed });
       } else if (type === "result") {
         const clean = typeof svg === "string" && svg.length <= MAX_ANSWER ? sanitizeSvg(svg) : null;
-        settle(clean ?? { error: "The drawing could not be read" });
+        settle(clean ?? { error: copy.phone.components.document.rich.richRenderer.theDrawingCouldNotBe });
       }
     },
     /** The page's process died: its job is not drawn, and the page loads afresh. */
     crashed() {
       ready = false;
-      if (inFlight) settle({ error: "The renderer stopped" });
+      if (inFlight) settle({ error: copy.phone.components.document.rich.richRenderer.theRendererStopped });
       port?.reset();
     },
   };

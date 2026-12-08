@@ -71,6 +71,7 @@ export function sha256Hex(bytes: Uint8Array): string {
 type Hash = { update(data: string | Uint8Array): Hash; digest(encoding: 'hex'): string }
 
 export function createHash(algorithm: string): Hash {
+  // not-copy: the canvas modules only ask for sha256, so only a programming mistake can raise this.
   if (algorithm !== 'sha256') throw new Error(`Only sha256 is available in a browser tab, not ${algorithm}.`)
   const parts: Uint8Array[] = []
   const hash: Hash = {
@@ -107,6 +108,7 @@ export function randomInt(minOrMax: number, max?: number): number {
   const high = max === undefined ? minOrMax : max
   const range = high - low
   if (!Number.isInteger(range) || range <= 0 || range > 2 ** 32)
+    // not-copy: the canvas modules only ask for small ranges, so only a programming mistake can raise this.
     throw new RangeError('randomInt needs a range up to 2^32.')
   const limit = Math.floor(2 ** 32 / range) * range
   const word = new Uint32Array(1)

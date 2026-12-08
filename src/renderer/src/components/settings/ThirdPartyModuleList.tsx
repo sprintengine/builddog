@@ -102,17 +102,21 @@ export type ExtensionActions = {
 }
 
 function signatureFact(module: ThirdPartyModuleView): string {
-  if (module.signature === 'invalid') return 'Invalid'
-  if (!isSigned(module)) return 'Unsigned'
-  const verified = module.signature === 'verified' ? 'Verified, s' : 'S'
+  if (module.signature === 'invalid') return appCopy.settings.thirdPartyModuleList.invalid
+  if (!isSigned(module)) return appCopy.settings.thirdPartyModuleList.unsigned
+  const verified = module.signature === 'verified'
   const signer = publisherName(module.manifest)
-  if (signer) return `${verified}igned by ${signer}`
-  return module.signer ? `${verified}igned, key ${module.signer.slice(0, 12)}` : `${verified}igned`
+  if (signer) return appCopy.settings.thirdPartyModuleList.signedBy(verified, signer)
+  return module.signer
+    ? appCopy.settings.thirdPartyModuleList.signedWithKey(verified, module.signer.slice(0, 12))
+    : appCopy.settings.thirdPartyModuleList.signed(verified)
 }
 
 function approvalFact(module: ThirdPartyModuleView): string {
-  if (module.approval.state === 'not-needed') return 'Not needed: it only carries content'
-  return module.approval.state === 'approved' ? 'By you' : 'Not yet'
+  if (module.approval.state === 'not-needed') return appCopy.settings.thirdPartyModuleList.notNeededItOnlyCarries
+  return module.approval.state === 'approved'
+    ? appCopy.settings.thirdPartyModuleList.byYou
+    : appCopy.settings.thirdPartyModuleList.notYet
 }
 
 export function ExtensionListRow({
@@ -236,11 +240,11 @@ export function ExtensionListRow({
   const source = sourceLabel(module)
   const origin = module.origin?.source
   const facts = [
-    ...(source ? [{ term: 'Source', description: source }] : []),
+    ...(source ? [{ term: appCopy.settings.thirdPartyModuleList.source, description: source }] : []),
     ...(origin
       ? [
           {
-            term: 'From',
+            term: appCopy.settings.thirdPartyModuleList.from,
             description: appCopy.settings.thirdPartyModuleList.originAt(
               origin.url,
               origin.path ? ` (${origin.path})` : '',
@@ -249,9 +253,11 @@ export function ExtensionListRow({
           },
         ]
       : []),
-    ...(module.development ? [{ term: 'Folder', description: module.development.folder }] : []),
-    { term: 'Signature', description: signatureFact(module) },
-    { term: 'Approved', description: approvalFact(module) },
+    ...(module.development
+      ? [{ term: appCopy.settings.thirdPartyModuleList.folder, description: module.development.folder }]
+      : []),
+    { term: appCopy.settings.thirdPartyModuleList.signature, description: signatureFact(module) },
+    { term: appCopy.settings.thirdPartyModuleList.approved, description: approvalFact(module) },
   ]
 
   return (
@@ -300,8 +306,8 @@ export function ExtensionListRow({
               {updatable && module.update ? (
                 <OutlineButton size="xs" disabled={pending} onClick={() => actions.onUpdate?.(module)}>
                   {module.update.held
-                    ? `Review version ${module.update.version}`
-                    : `Update to ${module.update.version}`}
+                    ? appCopy.settings.thirdPartyModuleList.reviewVersion(module.update.version)
+                    : appCopy.settings.thirdPartyModuleList.updateTo(module.update.version)}
                 </OutlineButton>
               ) : null}
               <span className="flex-1" />
@@ -371,10 +377,10 @@ export function RejectedFolders({
   if (rejected.length === 0) return null
   return (
     <InlineNotice tone="warn">
-      {rejected.length === 1
-        ? 'An extension folder couldn’t be loaded: '
-        : `${rejected.length} extension folders couldn’t be loaded: `}
-      {rejected.map((entry) => entry.issues[0]?.message ?? entry.path).join('; ')}
+      {appCopy.settings.thirdPartyModuleList.extensionFoldersCouldNotBeLoaded(
+        rejected.length,
+        rejected.map((entry) => entry.issues[0]?.message ?? entry.path).join('; '),
+      )}
     </InlineNotice>
   )
 }

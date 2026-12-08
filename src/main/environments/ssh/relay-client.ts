@@ -1,6 +1,7 @@
 import { PassThrough, type Readable, type Writable } from 'node:stream'
 
 import { MuxEndpoint } from '../../../../resources/wsl-server/relay-mux.mjs'
+import { copy } from '../../../shared/copy'
 
 // The desktop's end of an SSH machine's relay (phase 8 spec, 5.4): wait for
 // the relay's ready line on the session's stdout, skipping whatever a login
@@ -52,7 +53,11 @@ export function attachRelay(
       else resolve(value!)
     }
     const onEnd = () =>
-      finish(new Error(`The relay ended before it was ready. ${head.toString('utf8').trim().slice(-400)}`))
+      finish(
+        new Error(
+          copy.main.environments.ssh.relayClient.relayEndedBeforeReady(head.toString('utf8').trim().slice(-400)),
+        ),
+      )
     const onData = (chunk: Buffer) => {
       head = Buffer.concat([head, chunk])
       const at = head.indexOf(`${RELAY_MARKER} `)
@@ -65,7 +70,7 @@ export function attachRelay(
       try {
         ready = JSON.parse(head.subarray(at + RELAY_MARKER.length + 1, lineEnd).toString('utf8')) as RelayReady
       } catch {
-        finish(new Error('The relay said it was ready in words this app does not read.'))
+        finish(new Error(copy.main.environments.ssh.relayClient.theRelaySaidItWas))
         return
       }
       const noise = head.subarray(0, at).toString('utf8')
@@ -78,7 +83,7 @@ export function attachRelay(
       finish(null, { ready, endpoint: new MuxEndpoint({ input, output: stdin }), noise })
     }
     const timer = setTimeout(
-      () => finish(new Error('The relay did not say it was ready in time.')),
+      () => finish(new Error(copy.main.environments.ssh.relayClient.theRelayDidNotSay)),
       options.timeoutMs ?? 15_000,
     )
     stdout.on('data', onData)

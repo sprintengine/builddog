@@ -14,6 +14,7 @@ import type { CommitMessageInput } from '../shared/text-generation/commit-messag
 import { followsConventionalCommits, type TextGenerationWritingStyle } from '../shared/text-generation/writing-style'
 import { runGitCommand } from './git-utils'
 import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { copy } from '../shared/copy'
 
 export type CommitMessageDraftInputOutcome = { ok: true; input: CommitMessageInput } | { ok: false; message: string }
 
@@ -42,8 +43,8 @@ export async function readCommitMessageDraftInput(
     out(['log', `-${HISTORY_DEPTH}`, '--no-merges', '--format=%s']),
     out([...HEAD_BRANCH_REF_ARGS]),
   ])
-  if (diffStat === null) return { ok: false, message: 'Git could not read the staged changes.' }
-  if (!diffStat.trim()) return { ok: false, message: 'Nothing is staged to commit.' }
+  if (diffStat === null) return { ok: false, message: copy.main.commitMessageDraft.gitCouldNotReadThe }
+  if (!diffStat.trim()) return { ok: false, message: copy.main.commitMessageDraft.nothingIsStagedToCommit }
   const subjects = (history ?? '').split('\n').filter((subject) => subject.trim())
   return {
     ok: true,

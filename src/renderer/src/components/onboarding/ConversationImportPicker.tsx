@@ -38,7 +38,7 @@ export function useConversationImportSelection(folders: readonly ConversationImp
     setImporting(true)
     try {
       const stores = windowChatStores()
-      if (!stores) throw new Error("This window can't reach BuildDog.")
+      if (!stores) throw new Error(copy.onboarding.conversationImportPicker.thisWindowCantReachBuildDog)
       const result = await stores.importConversations({ sessions })
       showToast(describeImportResult(result))
       return result.ok && result.imported.length > 0
@@ -112,7 +112,9 @@ export function ConversationImportPicker({
                         {folder.name}
                       </span>
                       <span className="shrink-0 text-meta text-[color:var(--text-muted)]">
-                        {offered.length === 0 ? 'All imported' : countNoun(offered.length, 'session')}
+                        {offered.length === 0
+                          ? copy.onboarding.conversationImportPicker.allImported
+                          : countNoun(offered.length, 'session')}
                       </span>
                     </span>
                   }
@@ -173,7 +175,7 @@ export function ConversationImportPicker({
                       </div>
                       <span className="shrink-0 text-micro text-[color:var(--text-subtle)]">
                         {session.imported
-                          ? 'Imported'
+                          ? copy.onboarding.conversationImportPicker.imported
                           : `${IMPORT_SOURCE_LABEL[session.source]} · ${formatRelativeMsAgo(session.updatedAt, now)}`}
                       </span>
                       {/* The folder row's toggle column, held empty, so a

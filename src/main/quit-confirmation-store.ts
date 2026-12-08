@@ -12,6 +12,7 @@
  * question, never a quit that stopped their agents without one.
  */
 import { createBooleanFileSetting, type BooleanFileSetting, type BooleanFileSettingDeps } from './boolean-file-setting'
+import { copy } from '../shared/copy'
 
 export type QuitConfirmationStore = BooleanFileSetting
 
@@ -23,9 +24,8 @@ export function createQuitConfirmationStore(deps: BooleanFileSettingDeps): QuitC
       key: 'askBeforeQuit',
       fallback: true,
       notPersisted: {
-        title: 'Quit confirmation setting not persisted',
-        message:
-          'The "Ask before quitting" setting could not be written to disk; it applies for this session but will not survive a restart.',
+        title: copy.main.quitConfirmationStore.quitConfirmationSettingNotPersisted,
+        message: copy.main.quitConfirmationStore.theAskBeforeQuittingSetting,
       },
     },
     deps,

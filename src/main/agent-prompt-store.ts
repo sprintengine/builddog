@@ -117,6 +117,7 @@ export function createAgentPromptStore(options: {
     options.logDiagnostic?.({
       level: 'warning',
       title,
+      // not-copy: this only goes to the diagnostics log file, which no window shows.
       message: 'Agent prompt store operation failed.',
       details: error instanceof Error ? error.message : String(error),
     })
@@ -138,6 +139,7 @@ export function createAgentPromptStore(options: {
     try {
       row = await db.get<{ body: string }>('SELECT body FROM agent_prompts WHERE key = ?', [key])
     } catch (error) {
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Agent prompt read failed', error)
       return null
     }
@@ -145,6 +147,7 @@ export function createAgentPromptStore(options: {
     try {
       return parseAgentPromptFile(JSON.parse(row.body))
     } catch (error) {
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Agent prompt parse failed', error)
       return null
     }
@@ -218,6 +221,7 @@ export function createAgentPromptStore(options: {
         try {
           await writeRecord(key, nextFile(owner, existing, prompts))
         } catch (error) {
+          // not-copy: this warning goes only to the diagnostics log file, which no window shows.
           warn('Agent prompt write failed', error)
         }
         return prompts
@@ -242,6 +246,7 @@ export function createAgentPromptStore(options: {
           try {
             await writeRecord(key, nextFile(owner, existing, merged))
           } catch (error) {
+            // not-copy: this warning goes only to the diagnostics log file, which no window shows.
             warn('Agent prompt write failed', error)
           }
         }
@@ -272,6 +277,7 @@ export function createAgentPromptStore(options: {
           [sessionId],
         )
       } catch (error) {
+        // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn('Agent prompt lookup failed', error)
         return null
       }
@@ -296,6 +302,7 @@ export function createAgentPromptStore(options: {
         try {
           await db.run('DELETE FROM agent_prompts WHERE key = ?', [key])
         } catch (error) {
+          // not-copy: this warning goes only to the diagnostics log file, which no window shows.
           warn('Agent prompt removal failed', error)
         }
       })

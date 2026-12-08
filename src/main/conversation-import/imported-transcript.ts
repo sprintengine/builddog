@@ -3,6 +3,7 @@ import type {
   ConversationToolOutputPayload,
   ConversationToolStartedPayload,
 } from '../../shared/conversation-runtime'
+import { copy } from '../../shared/copy'
 
 /**
  * One event of an imported chat, before the runtime stamps the identity every
@@ -153,7 +154,11 @@ function cappedOutput(output: string): string {
   if (output.length <= MAX_IMPORTED_TOOL_OUTPUT_CHARS) return output
   const half = MAX_IMPORTED_TOOL_OUTPUT_CHARS / 2
   const left = output.length - 2 * half
-  return `${output.slice(0, half)}\n… ${left} characters left out on import …\n${output.slice(-half)}`
+  return copy.main.conversationImport.importedTranscript.nCharactersLeftOutOn(
+    output.slice(0, half),
+    left,
+    output.slice(-half),
+  )
 }
 
 /** A record's ISO time as epoch milliseconds, or null when it has none. */

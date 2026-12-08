@@ -476,7 +476,9 @@ function AttachMockupEditor({
           ) : null}
           {filtered.length === 0 && !freeTextValid ? (
             <li className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
-              {choices.length === 0 ? 'No mockup files found under backlog/mockups.' : 'No matching mockups.'}
+              {choices.length === 0
+                ? copy.backlog.backlogMockupsSection.noMockupFilesFoundUnder
+                : copy.backlog.backlogMockupsSection.noMatchingMockups}
             </li>
           ) : null}
         </ul>

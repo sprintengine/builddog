@@ -13,6 +13,7 @@ import { BrowserWindow, dialog, type MessageBoxOptions } from 'electron'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { isCanvasWorkerWindow } from './canvas/canvas-worker-window'
 import { quitConfirmationDetail, type QuitConfirmationAnswer, type QuitStopping } from './quit-confirmation'
+import { copy } from '../shared/copy'
 
 const QUIT_BUTTON = 0
 const CANCEL_BUTTON = 1
@@ -23,14 +24,14 @@ export async function askToQuitWhileWorking(input: {
 }): Promise<QuitConfirmationAnswer> {
   const options: MessageBoxOptions = {
     type: 'warning',
-    message: `Quit ${STUDIO_PRODUCT_NAME}?`,
+    message: copy.main.quitConfirmationElectron.quit(STUDIO_PRODUCT_NAME),
     detail: quitConfirmationDetail(input.stopping),
-    buttons: ['Quit', 'Cancel'],
+    buttons: [copy.main.quitConfirmationElectron.quit2, copy.main.quitConfirmationElectron.cancel],
     // Return and Escape both cancel: a key pressed out of habit, or a second
     // Cmd+Q's Return, must not stop agents mid-turn. Quitting takes a click.
     defaultId: CANCEL_BUTTON,
     cancelId: CANCEL_BUTTON,
-    checkboxLabel: "Don't ask again",
+    checkboxLabel: copy.main.quitConfirmationElectron.dontAskAgain,
     checkboxChecked: false,
     noLink: true,
     signal: input.signal,

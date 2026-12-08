@@ -12,9 +12,9 @@ import { publishDiagnosticSync } from '../../../utils/diagnostics'
 import { copy } from '../../../../../shared/copy'
 
 const REASON: Record<WorktreeDependencyInstallView['reason'], string> = {
-  first: 'its first install',
-  changed: 'the lockfile changed',
-  missing: 'its dependencies were gone',
+  first: copy.workspace.manager.worktreeInstallToast.itsFirstInstall,
+  changed: copy.workspace.manager.worktreeInstallToast.theLockfileChanged,
+  missing: copy.workspace.manager.worktreeInstallToast.itsDependenciesWereGone,
 }
 
 function worktreeName(path: string): string {
@@ -72,8 +72,8 @@ export function showWorktreeInstallToast(view: WorktreeDependencyInstallView, op
   }
   const what =
     view.state === 'timed-out'
-      ? `${where} was stopped after ${seconds(view)}.`
-      : `${where} failed${view.exitCode !== null ? ` (exit code ${view.exitCode})` : ''}.`
+      ? copy.workspace.manager.worktreeInstallToast.wasStoppedAfter(where, seconds(view))
+      : copy.workspace.manager.worktreeInstallToast.failed(where, view.exitCode)
   showToast({
     id,
     tone: 'warn',

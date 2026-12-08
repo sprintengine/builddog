@@ -163,7 +163,9 @@ export function knowledgeFolderOf(knowledge: KnowledgeBaseSetting | null): strin
  * that itself, in its README, or in the MCP server's own tools.
  */
 export function knowledgeBaseInstruction(knowledge: KnowledgeBaseSetting): string {
+  // not-copy: the line is part of the prompt that a chat's agent is given, and no window shows it
   if (knowledge.kind === 'mcp') return `A knowledge base is available through the ${knowledge.name} MCP server.`
+  // not-copy: the line is part of the prompt that a chat's agent is given, and no window shows it
   return `A knowledge base is configured at ${knowledge.path}.`
 }
 

@@ -17,6 +17,7 @@ import type { CanvasFs, CanvasServiceInternal } from '../canvas/canvas-service'
 import type { CanvasSubscriberRegistry } from '../canvas/canvas-subscribers'
 import { checkCanvasExport, writeCanvasExport } from '../canvas/canvas-export'
 import { assertAppSender } from './ipc-sender'
+import { copy } from '../../shared/copy'
 
 // The Canvas pane's IPC. Seven channels, and every one of them treats its
 // payload as input rather than as the shape the preload promises — the preload
@@ -58,11 +59,11 @@ export type CanvasIpcOptions = {
 
 /** A request for a chat on a board, checked: strings where strings go, and the id whole. */
 function continueInputOf(input: unknown): CanvasResult<CanvasContinueInput> {
-  if (!isRecord(input)) return canvasFail('invalid_path', 'This call carried no board.')
+  if (!isRecord(input)) return canvasFail('invalid_path', copy.main.ipc.canvasIpc.thisCallCarriedNoBoard)
   const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : ''
-  if (!workspaceId) return canvasFail('no_workspace', 'This call named no workspace.')
+  if (!workspaceId) return canvasFail('no_workspace', copy.main.ipc.canvasIpc.thisCallNamedNoWorkspace)
   const id = typeof input.id === 'string' ? parseCanvasBoardId(input.id) : null
-  if (!id) return canvasFail('invalid_path', 'This call named no board.')
+  if (!id) return canvasFail('invalid_path', copy.main.ipc.canvasIpc.thisCallNamedNoBoard)
   if (!id.ok) return id
   return canvasOk({
     workspaceId,
@@ -86,7 +87,7 @@ export function registerCanvasIpc(
 
   ipcMain.handle('canvas:list-boards', (_event, workspaceId: unknown) => {
     if (typeof workspaceId !== 'string' || workspaceId.trim().length === 0) {
-      return canvasFail('no_workspace', 'This call named no workspace.')
+      return canvasFail('no_workspace', copy.main.ipc.canvasIpc.thisCallNamedNoWorkspace)
     }
     return service.listBoards(workspaceId.trim())
   })
@@ -100,7 +101,7 @@ export function registerCanvasIpc(
     async (_event: IpcMainInvokeEvent, input: unknown): Promise<CanvasResult<CanvasContinueResult>> => {
       const checked = continueInputOf(input)
       if (!checked.ok) return checked
-      if (!options.continueInNewChat) return canvasFail('forbidden', 'A chat cannot be started from this window.')
+      if (!options.continueInNewChat) return canvasFail('forbidden', copy.main.ipc.canvasIpc.aChatCannotBeStarted)
       return options.continueInNewChat(checked.value)
     },
   )
@@ -139,7 +140,7 @@ export function registerCanvasIpc(
       const ref = canvasRefOf(input)
       if (!ref.ok) return ref
       if (!options.pickExportDirectory) {
-        return canvasFail('forbidden', 'Exporting a board is not available in this window.')
+        return canvasFail('forbidden', copy.main.ipc.canvasIpc.exportingABoardIsNot)
       }
       const record = input as Record<string, unknown>
       const defaultPath = typeof record.defaultDirectory === 'string' ? record.defaultDirectory : undefined
@@ -149,7 +150,7 @@ export function registerCanvasIpc(
       } catch (error) {
         return canvasFail(
           'forbidden',
-          `The folder picker could not be shown: ${error instanceof Error ? error.message : String(error)}`,
+          copy.main.ipc.canvasIpc.theFolderPickerCouldNot(error instanceof Error ? error.message : String(error)),
         )
       }
       if (!directory) return canvasOk({ cancelled: true })
@@ -164,7 +165,7 @@ export function registerCanvasIpc(
   ipcMain.handle('canvas:reveal-board', (_event: IpcMainInvokeEvent, input: unknown): CanvasResult<void> => {
     const ref = canvasRefOf(input)
     if (!ref.ok) return ref
-    if (!options.revealFile) return canvasFail('forbidden', 'Revealing a board is not available in this window.')
+    if (!options.revealFile) return canvasFail('forbidden', copy.main.ipc.canvasIpc.revealingABoardIsNot)
     const location = service.boardLocation(ref.value)
     if (!location.ok) return location
     options.revealFile(location.value)
@@ -195,7 +196,7 @@ function registerCanvasExportSceneIpc(ipcMain: IpcMain, options: CanvasIpcOption
       const scene = sceneOf(input)
       if (!scene.ok) return scene
       if (!options.pickExportDirectory || !options.exportFs) {
-        return canvasFail('forbidden', 'Exporting a board is not available in this window.')
+        return canvasFail('forbidden', copy.main.ipc.canvasIpc.exportingABoardIsNot)
       }
       const images = exportImagesOf(isRecord(input) ? input.images : undefined)
       let directory: string | null
@@ -204,7 +205,7 @@ function registerCanvasExportSceneIpc(ipcMain: IpcMain, options: CanvasIpcOption
       } catch (error) {
         return canvasFail(
           'forbidden',
-          `The folder picker could not be shown: ${error instanceof Error ? error.message : String(error)}`,
+          copy.main.ipc.canvasIpc.theFolderPickerCouldNot(error instanceof Error ? error.message : String(error)),
         )
       }
       if (!directory) return canvasOk({ cancelled: true })
@@ -239,10 +240,10 @@ function sceneOf(input: unknown): CanvasResult<{
   files: Record<string, unknown>
 }> {
   if (!isRecord(input) || typeof input.name !== 'string' || !input.name.trim())
-    return canvasFail('invalid_scene', 'This call carried no scene to export.')
+    return canvasFail('invalid_scene', copy.main.ipc.canvasIpc.thisCallCarriedNoScene)
   const name = input.name.trim()
   if (/[\\/]/u.test(name) || name === '.' || name === '..')
-    return canvasFail('invalid_path', 'A board is exported by its own name, not a path.')
+    return canvasFail('invalid_path', copy.main.ipc.canvasIpc.aBoardIsExportedBy)
   const checked = canvasCommitOf({ ...input, workspaceId: 'export', path: `${name}.excalidraw` })
   if (!checked.ok) return checked
   return canvasOk({

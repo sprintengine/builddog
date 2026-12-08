@@ -42,6 +42,9 @@ import {
 import { createWorkerSession, type WorkerSession } from './worker-session'
 import { copy } from '../../../shared/copy'
 import { WorkerSlotPool, type WorkerSlot } from './worker-slots'
+import { copy as appCopy } from '../../../shared/copy'
+
+const words = appCopy.server.extensions.workers.workerManager
 
 // Every worker extension of one Studio server, and its process.
 //
@@ -273,8 +276,7 @@ const SERVICE_SHAPES: Record<string, WorkerServiceShape> = Object.fromEntries(
   ]),
 )
 
-const stoppedMeanwhile = (moduleId: string): string =>
-  `Extension "${moduleId}"'s worker stopped before it could take the call.`
+const stoppedMeanwhile = (moduleId: string): string => words.stoppedBeforeItCouldTakeTheCall(moduleId)
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -288,7 +290,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     }, ms)
     const onAbort = (): void => {
       clearTimeout(timer)
-      reject(new Error('The worker was stopped while it waited to restart.'))
+      reject(new Error(words.theWorkerWasStoppedWhile))
     }
     signal.addEventListener('abort', onAbort, { once: true })
   })
@@ -304,13 +306,13 @@ export function widerThanDeclared(
   registered: Record<string, unknown>,
   declared: Record<string, unknown>,
 ): string | null {
-  if (registered.type !== 'object') return 'its schema does not describe an object.'
+  if (registered.type !== 'object') return words.itsSchemaDoesNotDescribeAnObject
   const declaredProperties = isRecord(declared.properties) ? declared.properties : {}
   const registeredProperties = isRecord(registered.properties) ? registered.properties : {}
   if (declared.additionalProperties === false) {
-    if (registered.additionalProperties !== false) return 'it does not refuse parameters extension.json leaves out.'
+    if (registered.additionalProperties !== false) return words.itDoesNotRefuseParameters
     const extra = Object.keys(registeredProperties).filter((key) => !Object.hasOwn(declaredProperties, key))
-    if (extra.length > 0) return `it takes ${extra.map((key) => `"${key}"`).join(', ')}, which extension.json does not.`
+    if (extra.length > 0) return words.itTakesWhichExtensionJsonDoesNot(extra)
   }
   for (const [key, schema] of Object.entries(registeredProperties)) {
     const mine = isRecord(schema) ? schema.type : undefined
@@ -319,14 +321,13 @@ export function widerThanDeclared(
         ? declaredProperties[key].type
         : undefined
     if (theirs !== undefined && JSON.stringify(mine) !== JSON.stringify(theirs))
-      return `"${key}" is ${JSON.stringify(mine ?? 'any type')} there and ${JSON.stringify(theirs)} in extension.json.`
+      return words.keyIsThereAndInExtensionJson(key, mine, theirs)
   }
   const required = new Set(Array.isArray(registered.required) ? registered.required : [])
   const dropped = (Array.isArray(declared.required) ? (declared.required as unknown[]) : []).filter(
     (key) => !required.has(key),
   )
-  if (dropped.length > 0)
-    return `it does not require ${dropped.map((key) => `"${String(key)}"`).join(', ')}, which extension.json does.`
+  if (dropped.length > 0) return words.itDoesNotRequireWhichExtensionJsonDoes(dropped)
   return null
 }
 
@@ -391,13 +392,13 @@ export class ExtensionWorkers implements KernelWorkerPort {
       return {
         ok: false,
         code: 'extension_method_unknown',
-        message: `Extension "${request.moduleId}" declares no method "${request.method}".`,
+        message: words.extensionDeclaresNoMethod(request.moduleId, request.method),
       }
     if (access !== request.access)
       return {
         ok: false,
         code: 'extension_method_unknown',
-        message: `Extension "${request.moduleId}" declares "${request.method}" as ${access === 'operate' ? 'an operate' : 'a read'} method: call it with extension.${access}.`,
+        message: words.declaresAsAccessMethod(request.moduleId, request.method, access),
       }
     // It may have stopped between starting and now.
     const session = entry.session
@@ -422,7 +423,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
         return {
           ok: false,
           code: 'invalid_params',
-          message: error.message || `Extension "${request.moduleId}" refused the params of "${request.method}".`,
+          message: error.message || words.extensionRefusedTheParamsOf(request.moduleId, request.method),
         }
       throw error
     }
@@ -433,16 +434,12 @@ export class ExtensionWorkers implements KernelWorkerPort {
 
   /** Hold an extension's worker for this load of it; a background one starts now. */
   attach(spec: WorkerExtensionSpec, host: MainHost): void {
-    if (this.closed) throw new Error('Extension workers are shut down.')
-    if (this.entries.has(spec.extensionId)) throw new Error(`Extension "${spec.extensionId}" is already loaded.`)
+    if (this.closed) throw new Error(words.extensionWorkersAreShutDown)
+    if (this.entries.has(spec.extensionId)) throw new Error(words.extensionIsAlreadyLoaded(spec.extensionId))
     // Its main is held to its folder before anything forks it.
     resolveContainedEntry(spec.root, spec.main, 'main')
     if (spec.verifiedFiles[spec.main] === undefined)
-      throw new Error(
-        spec.development
-          ? `main names ${spec.main}, which is not in the development folder.`
-          : 'main is not among the extension’s files that were verified.',
-      )
+      throw new Error(spec.development ? words.mainNamesWhichIsNot(spec.main) : words.mainIsNotAmongThe)
     const problem = this.options.toolNameProblem(
       spec.extensionId,
       spec.declaredTools.map((tool) => tool.name),
@@ -496,9 +493,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     await this.stop(
       entry,
       'stopped',
-      reloading
-        ? `Extension "${moduleId}" changed, so its worker stopped to start again as it is now.`
-        : `Extension "${moduleId}" was switched off, so its worker stopped.`,
+      reloading ? words.changedAndStartsAgain(moduleId) : words.switchedOffSoItsWorkerStopped(moduleId),
     )
     this.entries.delete(moduleId)
     if (entry.spec.declaredTools.length > 0) this.options.toolsChanged?.()
@@ -533,24 +528,18 @@ export class ExtensionWorkers implements KernelWorkerPort {
   private installProblem(entry: Entry, installed: ReadonlyMap<string, InstalledStanding>): string | null {
     const id = entry.spec.extensionId
     const standing = installed.get(id)
-    if (!standing) return `Extension "${id}" is no longer installed, so its worker stopped.`
-    if (!standing.runnable) return `Extension "${id}" changed and waits for your approval, so its worker stopped.`
-    if (standing.fingerprint !== entry.spec.fingerprint)
-      return `Extension "${id}" changed since its worker started, so the worker stopped; BuildDog loads it again as it is now.`
+    if (!standing) return words.noLongerInstalled(id)
+    if (!standing.runnable) return words.changedAndWaitsForApproval(id)
+    if (standing.fingerprint !== entry.spec.fingerprint) return words.changedSinceItsWorkerStarted(id)
     return null
   }
 
   /** The running worker, started when it is not. */
   ensure(moduleId: string): Promise<Entry> {
     const entry = this.entries.get(moduleId)
-    if (!entry || this.closed)
-      return Promise.reject(
-        new Error(
-          `Extension "${moduleId}" is not running on this BuildDog: it is not installed, is switched off, or did not load.`,
-        ),
-      )
+    if (!entry || this.closed) return Promise.reject(new Error(words.extensionIsNotRunningOn(moduleId)))
     if (entry.state === 'errored' || entry.state === 'stopped')
-      return Promise.reject(new Error(entry.message ?? `Extension "${moduleId}"'s worker is stopped.`))
+      return Promise.reject(new Error(entry.message ?? words.extensionsWorkerIsStopped(moduleId)))
     if (entry.state === 'running' && entry.session) return Promise.resolve(entry)
     if (entry.starting) return entry.starting
     // A fresh start forgets earlier crashes; a restart keeps counting them.
@@ -564,9 +553,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     this.active.close()
     this.backgroundPool.close()
     await Promise.all(
-      [...this.entries.values()].map((entry) =>
-        this.stop(entry, 'stopped', 'BuildDog is shutting down, so the worker stopped.'),
-      ),
+      [...this.entries.values()].map((entry) => this.stop(entry, 'stopped', words.shuttingDownSoTheWorkerStopped)),
     )
   }
 
@@ -605,17 +592,15 @@ export class ExtensionWorkers implements KernelWorkerPort {
         key: entry.spec.extensionId,
         kind: 'status',
         state,
-        message: message ?? `Its worker is ${state}.`,
+        message: message ?? words.itsWorkerIs(state),
       })
     this.options.stateChanged?.(entry.spec.extensionId)
   }
 
   private approvalProblem(entry: Entry): string | null {
     const record = this.options.approvals().get(entry.spec.extensionId)
-    if (!record)
-      return `Extension "${entry.spec.extensionId}" is no longer approved (or was uninstalled), so its worker stopped.`
-    if (record.fingerprint !== entry.spec.fingerprint)
-      return `Extension "${entry.spec.extensionId}" changed since its worker started, so the worker stopped; BuildDog loads it again as it is now.`
+    if (!record) return words.noLongerApproved(entry.spec.extensionId)
+    if (record.fingerprint !== entry.spec.fingerprint) return words.changedSinceItsWorkerStarted(entry.spec.extensionId)
     return null
   }
 
@@ -628,7 +613,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       let delay = delayMs
       for (;;) {
         if (delay !== undefined) await sleep(delay, controller.signal)
-        if (entry.generation !== generation) throw new Error(entry.message ?? 'The worker was stopped.')
+        if (entry.generation !== generation) throw new Error(entry.message ?? words.theWorkerWasStopped)
         try {
           await this.attempt(entry, generation, controller.signal)
           return entry
@@ -638,7 +623,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
             await this.stop(entry, 'stopped', error.message)
             throw error
           }
-          const next = this.recordFailure(entry, `it failed to start: ${messageOf(error)}`)
+          const next = this.recordFailure(entry, words.itFailedToStart(messageOf(error)))
           if (next === null) throw new Error(entry.message)
           delay = next
         }
@@ -661,7 +646,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     const { spec } = entry
     // The process before it finishes its shutdown hooks and gives back its place first.
     while (entry.stopping) await entry.stopping
-    if (entry.generation !== generation) throw new Error(entry.message ?? 'The worker was stopped.')
+    if (entry.generation !== generation) throw new Error(entry.message ?? words.theWorkerWasStopped)
     const pool = resident(spec) ? this.backgroundPool : this.active
     if (!entry.slot) {
       if (!pool.hasRoom())
@@ -669,8 +654,8 @@ export class ExtensionWorkers implements KernelWorkerPort {
           entry,
           'waiting',
           resident(spec)
-            ? `Waiting to start: ${pool.capacity} extensions already run in the background, the most BuildDog runs at once (one that hooks BuildDog's actions is kept running there too). ${spec.background ? '' : 'Until it starts, its hooks pass, or refuse where it says it refuses when it fails. '}It starts when one of them is switched off.`
-            : `Waiting to start: ${pool.capacity} extension workers are running, the most BuildDog runs at once. It starts when one of them stops.`,
+            ? words.waitingToStartInTheBackground(pool.capacity, spec.background)
+            : words.waitingToStart(pool.capacity),
         )
       entry.slot = await pool.acquire(signal)
     }
@@ -686,21 +671,20 @@ export class ExtensionWorkers implements KernelWorkerPort {
         const still = devFolderStillResolves(spec.root)
         if (!still.ok) {
           this.options.developmentFolderMoved?.(spec.extensionId)
-          throw new ApprovalChanged(
-            `Extension "${spec.extensionId}"'s development folder ${spec.root} ${still.now ? `now leads to ${still.now}` : 'is gone'}, so its worker was not started. Register the folder again; the person approves it again.`,
-          )
+          throw new ApprovalChanged(words.developmentFolderMoved(spec.extensionId, spec.root, still.now))
         }
       }
       const changed = spec.development
         ? []
         : moduleFileDigestIssuesSync(spec.root, spec.verifiedFiles, {
-            label: 'digests it was approved with',
+            label: words.digestsItWasApprovedWith,
           })
       if (changed.length > 0)
         throw new ApprovalChanged(
-          `Extension "${spec.extensionId}"'s files changed after it was approved, so its worker was not started: ${changed
-            .map((issue) => `${issue.path}: ${issue.message}`)
-            .join('; ')}`,
+          words.filesChangedAfterApproval(
+            spec.extensionId,
+            changed.map((issue) => `${issue.path}: ${issue.message}`).join('; '),
+          ),
         )
       // A worker runs on this server's own Node unless told otherwise. One
       // without the module hooks can neither load an extension's TypeScript
@@ -726,7 +710,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
         call: (call, timeoutMs) =>
           proc
             ? proc.call(call, timeoutMs ?? this.options.callTimeoutMs ?? WORKER_CALL_TIMEOUT_MS)
-            : Promise.reject(new Error(`Extension "${spec.extensionId}"'s worker is not running.`)),
+            : Promise.reject(new Error(words.extensionsWorkerIsNotRunning(spec.extensionId))),
       })
       session = created
       const activation = created.startActivation()
@@ -755,7 +739,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       })
       if (entry.generation !== generation) {
         proc.kill()
-        throw new Error(entry.message ?? 'The worker was stopped while it started.')
+        throw new Error(entry.message ?? words.theWorkerWasStoppedWhileItStarted)
       }
       entry.process = proc
       entry.session = created
@@ -792,6 +776,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
         ok: false,
         error: {
           message: messageOf(error),
+          // not-copy: An error's class name, which code carries across the channel and no person reads.
           name: (error as Error).name ?? 'Error',
           ...((error as { code?: string }).code ? { code: (error as { code: string }).code } : {}),
         },
@@ -821,39 +806,29 @@ export class ExtensionWorkers implements KernelWorkerPort {
   private registerMethods(entry: Entry, batch: unknown): void {
     const id = entry.spec.extensionId
     if (batch === null || typeof batch !== 'object' || Array.isArray(batch))
-      throw new Error(`Extension "${id}" declares its methods as an object of name to method.`)
+      throw new Error(words.extensionDeclaresItsMethodsAs(id))
     const entries = Object.entries(batch as Record<string, { access?: unknown } | null>)
     for (const [name, registration] of entries) {
-      if (!isModuleMethodName(name))
-        throw new Error(
-          `Extension "${id}" method "${name}" is not a method name: a lower-case letter, then letters, digits, dots and dashes, at most 100.`,
-        )
-      if (entry.methods.has(name)) throw new Error(`Extension "${id}" already declares "${name}".`)
+      if (!isModuleMethodName(name)) throw new Error(words.extensionMethodIsNotA(id, name))
+      if (entry.methods.has(name)) throw new Error(words.extensionAlreadyDeclares(id, name))
       const access = registration?.access
-      if (access !== 'read' && access !== 'operate')
-        throw new Error(`Extension "${id}" method "${name}" must say its access: "read" or "operate".`)
+      if (access !== 'read' && access !== 'operate') throw new Error(words.extensionMethodMustSayIts(id, name))
     }
     for (const [name, registration] of entries) entry.methods.set(name, registration!.access as ModuleMethodAccess)
   }
 
   private registerMcpTools(entry: Entry, tools: unknown): void {
     const id = entry.spec.extensionId
-    if (!Array.isArray(tools)) throw new Error('registerMcpTools takes a list of tools.')
+    if (!Array.isArray(tools)) throw new Error(words.registerMcpToolsTakesAListOf)
     const batch = new Set<string>()
     for (const tool of tools as Array<{ name?: unknown; inputSchema?: unknown }>) {
       const name = typeof tool?.name === 'string' ? tool.name : ''
       const declared = entry.spec.declaredTools.find((candidate) => candidate.name === name)
-      if (!declared)
-        throw new Error(
-          `MCP tool "${name}" from extension "${id}" is not declared in its extension.json (contributes.mcpTools).`,
-        )
-      if (entry.tools.has(name) || batch.has(name))
-        throw new Error(`MCP tool "${name}" is registered twice by extension "${id}".`)
-      if (!isRecord(tool.inputSchema))
-        throw new Error(`MCP tool "${name}" from extension "${id}" has no inputSchema object.`)
+      if (!declared) throw new Error(words.mcpToolIsNotDeclared(name, id))
+      if (entry.tools.has(name) || batch.has(name)) throw new Error(words.mcpToolIsRegisteredTwice(name, id))
+      if (!isRecord(tool.inputSchema)) throw new Error(words.mcpToolHasNoInputSchema(name, id))
       const wider = widerThanDeclared(tool.inputSchema, declared.inputSchema)
-      if (wider)
-        throw new Error(`MCP tool "${name}" from extension "${id}" takes more than its extension.json says: ${wider}`)
+      if (wider) throw new Error(words.mcpToolTakesMore(name, id, wider))
       batch.add(name)
     }
     for (const name of batch) entry.tools.add(name)
@@ -861,14 +836,12 @@ export class ExtensionWorkers implements KernelWorkerPort {
 
   private registerHooks(entry: Entry, points: unknown): void {
     const id = entry.spec.extensionId
-    if (!Array.isArray(points)) throw new Error('registerHooks takes the points it serves.')
+    if (!Array.isArray(points)) throw new Error(words.registerHooksTakesThePointsIt)
     const batch = new Set<string>()
     for (const point of points) {
-      if (!isExtensionHookPoint(point)) throw new Error(`"${String(point)}" is not a hook point BuildDog has.`)
+      if (!isExtensionHookPoint(point)) throw new Error(words.isNotAHookPoint(String(point)))
       if (!(entry.spec.declaredHooks ?? []).some((hook) => hook.point === point))
-        throw new Error(
-          `Hook "${point}" from extension "${id}" is not listed in its extension.json (contributes.hooks).`,
-        )
+        throw new Error(words.hookFromExtensionIsNot(point, id))
       // A point served again gains a handler, which the worker runs after the others.
       batch.add(point)
     }
@@ -980,7 +953,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     const entry = this.entries.get(moduleId)
     const session = entry?.session
     if (!entry || !session) throw new Error(entry?.message ?? stoppedMeanwhile(moduleId))
-    if (!entry.hooks.has(point)) throw new Error(`Extension "${moduleId}"'s worker registered no hook for "${point}".`)
+    if (!entry.hooks.has(point)) throw new Error(words.extensionsWorkerRegisteredNoHook(moduleId, point))
     return session.run({ kind: 'hook', point, event }, invoker, timeoutMs)
   }
 
@@ -1006,13 +979,13 @@ export class ExtensionWorkers implements KernelWorkerPort {
    * event needs, hears nothing.
    */
   private eventSkipReason(entry: Entry, event: ExtensionEventName): string | null {
-    if (entry.state === 'stopped' || entry.state === 'errored') return 'its worker is stopped'
-    if (!entry.spec.declaredEvents?.includes(event)) return 'it does not list the event'
-    if (this.approvalProblem(entry)) return 'it is not approved as it is now'
+    if (entry.state === 'stopped' || entry.state === 'errored') return words.itsWorkerIsStopped
+    if (!entry.spec.declaredEvents?.includes(event)) return words.itDoesNotListTheEvent
+    if (this.approvalProblem(entry)) return words.itIsNotApprovedAsItIsNow
     const grant = this.options.grant(entry.spec.extensionId)
-    if (grant === null) return 'it is not approved as it is now'
+    if (grant === null) return words.itIsNotApprovedAsItIsNow
     const needed = EXTENSION_EVENT_SPECS[event].permission
-    if (needed !== null && !grant.includes(needed)) return `its approval does not hold "${needed}"`
+    if (needed !== null && !grant.includes(needed)) return words.itsApprovalDoesNotHold(needed)
     return null
   }
 
@@ -1041,7 +1014,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     invoker?: ExtensionInvoker,
   ): string | null {
     const entry = this.entries.get(moduleId)
-    if (!entry || this.closed) return 'its worker is not loaded here'
+    if (!entry || this.closed) return words.itsWorkerIsNotLoadedHere
     const why = this.eventSkipReason(entry, event)
     if (why) return why
     this.queueEvent(entry, event, payload, invoker)
@@ -1070,7 +1043,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
         if (this.eventSkipReason(entry, event) || entry.session !== session) return
         await session.run(
           { kind: 'event', event, payload },
-          ownerInvoker(null, 'its own work, hearing an event'),
+          ownerInvoker(null, words.itsOwnWorkHearingAnEvent),
           this.eventTimeoutMs(),
         )
       }
@@ -1092,11 +1065,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       `[studio] event ${event} timed out: its handler ran past ${seconds}s, so the worker was stopped before the next event`,
     )
     if (entry.session !== session) return
-    await this.stop(
-      entry,
-      'idle',
-      `Its handler of the event ${event} ran past ${seconds}s, so its worker was stopped; the next event starts it again.`,
-    )
+    await this.stop(entry, 'idle', words.eventHandlerRanPast(event, seconds))
     const viewed = this.options.surfaces?.viewing(entry.spec.extensionId) ?? false
     if ((resident(entry.spec) || viewed) && !this.closed)
       void this.ensure(entry.spec.extensionId).catch(() => undefined)
@@ -1107,7 +1076,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry: Entry,
     event: ExtensionEventName | null,
     payload?: unknown,
-    invoker: ExtensionInvoker = ownerInvoker(null, 'its own work, hearing an event'),
+    invoker: ExtensionInvoker = ownerInvoker(null, words.itsOwnWorkHearingAnEvent),
   ): void {
     if (event !== null && this.eventSkipReason(entry, event)) return
     if (entry.eventsQueued >= EVENTS_QUEUED_MAX) {
@@ -1151,8 +1120,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       } catch (error) {
         return toolError('extension_unavailable', messageOf(error))
       }
-      if (!entry.tools.has(name))
-        return toolError('tool_unavailable', `Extension "${moduleId}"'s worker did not register the tool "${name}".`)
+      if (!entry.tools.has(name)) return toolError('tool_unavailable', words.didNotRegisterTheTool(moduleId, name))
       // It may have stopped between starting and now.
       const session = entry.session
       if (!session) return toolError('extension_unavailable', entry.message ?? stoppedMeanwhile(moduleId))
@@ -1162,10 +1130,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
           currentInvoker(),
         )) as McpToolResult
         if (!isRecord(result) || !Array.isArray(result.content))
-          return toolError(
-            'tool_failed',
-            `Extension "${moduleId}"'s tool "${name}" answered something that is not a tool result.`,
-          )
+          return toolError('tool_failed', words.answeredNotAToolResult(moduleId, name))
         return result
       } catch (error) {
         return toolError(error instanceof WorkerCallError && error.code ? error.code : 'tool_failed', messageOf(error))
@@ -1179,22 +1144,19 @@ export class ExtensionWorkers implements KernelWorkerPort {
     const backoff = this.options.backoffMs ?? WORKER_RESTART_BACKOFF_MS
     const id = entry.spec.extensionId
     if (entry.restarts >= maxRestarts) {
-      const message = `Extension "${id}"'s worker stopped after it crashed ${entry.restarts === 0 ? 'once' : `${entry.restarts + 1} times`}; ${what}. Switch it off and on again to try once more.`
+      const message = words.stoppedAfterItCrashed(id, entry.restarts, what)
       entry.log(`[studio] ${message}`)
       this.setState(entry, 'errored', message)
       // A bell row reaches every window, paired ones too: no place on this disk
       // goes with it. The log keeps the whole of it.
-      const body = sanitizeNotificationText(
-        message,
-        `Extension "${id}"'s worker stopped after it crashed ${entry.restarts === 0 ? 'once' : `${entry.restarts + 1} times`}. Its log, in BuildDog's logs folder under extensions, says why. Switch it off and on again to try once more.`,
-      )
-      this.options.notify(id, { severity: 'error', title: `${entry.spec.displayName} stopped working`, body })
+      const body = sanitizeNotificationText(message, words.stoppedAfterItCrashedSeeLog(id, entry.restarts))
+      this.options.notify(id, { severity: 'error', title: words.stoppedWorking(entry.spec.displayName), body })
       return null
     }
     const delay = backoff[Math.min(entry.restarts, backoff.length - 1)]!
     entry.restarts += 1
     entry.log(`[studio] ${what}; restart ${entry.restarts} in ${delay}ms`)
-    this.setState(entry, 'restarting', `Restarting after a crash (${entry.restarts} of ${maxRestarts}).`)
+    this.setState(entry, 'restarting', words.restartingAfterACrash(entry.restarts, maxRestarts))
     return delay
   }
 
@@ -1210,7 +1172,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry.slot?.release()
     entry.slot = null
     if (exit.requested) return
-    const next = this.recordFailure(entry, `it exited unexpectedly (${exit.signal ?? `code ${exit.code}`})`)
+    const next = this.recordFailure(entry, words.itExitedUnexpectedly(exit.signal, exit.code))
     this.options.surfaces?.stopped(entry.spec.extensionId, entry.message ?? null)
     if (next !== null) void this.begin(entry, next).catch(() => undefined)
   }
@@ -1231,11 +1193,8 @@ export class ExtensionWorkers implements KernelWorkerPort {
     if (proc) this.options.surfaces?.stopped(entry.spec.extensionId, message ?? null)
     const stopping = (async () => {
       if (proc && session) {
-        const shutdown = session.begin(ownerInvoker(null, 'BuildDog, stopping it'))
-        await proc.stop(
-          shutdown,
-          message ?? `Extension "${entry.spec.extensionId}"'s worker was stopped before it answered.`,
-        )
+        const shutdown = session.begin(ownerInvoker(null, words.buildDogStoppingIt))
+        await proc.stop(shutdown, message ?? words.stoppedBeforeItAnswered(entry.spec.extensionId))
         entry.log(`[studio] worker stopped${message ? `: ${message}` : ''}`)
       }
       session?.close()
@@ -1263,6 +1222,7 @@ export function createExtensionWorkers(
 } {
   let kernel: MainKernel | null = null
   const bound = (): MainKernel => {
+    // not-copy: Nothing calls into the workers before the kernel is bound, so only a programming mistake can raise this.
     if (!kernel) throw new Error('Extension workers are used before the module kernel exists.')
     return kernel
   }

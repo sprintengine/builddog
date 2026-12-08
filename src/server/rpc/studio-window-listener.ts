@@ -8,6 +8,7 @@ import { acceptWebSocket, refuseUpgrade, webSocketKeyOf, webSocketStream } from 
 import { createTicketAuthenticator, mintStudioTicket } from './studio-frame-port'
 import type { StudioRpcConnection } from './studio-rpc-connection'
 import type { StudioAuthenticator } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // Studio's own windows reach their server here: a WebSocket on 127.0.0.1, the
 // Studio protocol on `/ws` and nothing else. A loopback port is open to every
@@ -120,7 +121,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     const held = (connections.get(windowKey) ?? []).filter((entry) => !entry.isClosed())
     held.push(connection)
     while (held.length > MAX_CONNECTIONS_PER_WINDOW) {
-      held.shift()?.bye('revoked', 'This window opened a newer connection to BuildDog.')
+      held.shift()?.bye('revoked', copy.server.rpc.studioWindowListener.thisWindowOpenedANewer)
     }
     connections.set(windowKey, held)
   }
@@ -191,10 +192,10 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
   return {
     async ticket(request) {
       // A server on its way out mints nothing: the window asks again, and finds its successor.
-      if (stopped) throw new Error('BuildDog is closing, so this window cannot connect to it now.')
+      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
       const listeningOn = await listen()
       // Stopped while it started listening: no ticket for a listener that is gone.
-      if (stopped) throw new Error('BuildDog is closing, so this window cannot connect to it now.')
+      if (stopped) throw new Error(copy.server.rpc.studioWindowListener.buildDogIsClosingSoThis)
       prune()
       const ticket = mintStudioTicket()
       outstanding.set(hashTicket(ticket), { windowKey: request.windowKey, origin: request.origin, mintedAt: now() })
@@ -221,7 +222,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
       // Main names each document afresh, so a key once revoked is never asked for again.
       for (const [hash, entry] of outstanding) if (entry.windowKey === windowKey) outstanding.delete(hash)
       for (const connection of connections.get(windowKey) ?? [])
-        connection.bye('revoked', 'This window has closed its connection to BuildDog.')
+        connection.bye('revoked', copy.server.rpc.studioWindowListener.thisWindowHasClosedIts)
       connections.delete(windowKey)
     },
     address: () => (port === null ? null : `ws://127.0.0.1:${port}`),

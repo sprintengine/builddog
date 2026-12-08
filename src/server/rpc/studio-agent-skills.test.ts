@@ -527,8 +527,8 @@ test('a card whose params are not one is refused before anything runs', async ()
   assert.deepEqual(asked, [])
 })
 
-test('an owner held to the folders Studio knows names only those, by id as by path', async () => {
-  const { domain, asked } = stub()
+test('an owner names any folder, by id as by path, whichever connection it asks on', async () => {
+  const { domain } = stub()
   const router = createStudioRpcRouter({
     backend: createFakeBackend(),
     chat: () => knows,
@@ -536,7 +536,8 @@ test('an owner held to the folders Studio knows names only those, by id as by pa
     agentSkills: domain,
   })
   const grant = studioWindowGrant()
-  const tailnet = { connectionId: 'w1', slot: 1, ownWindow: false, knownFoldersOnly: true }
+  // A paired machine's connection and one on this machine: the grant decides, not the connection.
+  const paired = { connectionId: 'w1', slot: 1, ownWindow: false, audited: true }
   const loopback = { connectionId: 'w2', slot: 2, ownWindow: false }
   const code = (answer: { ok: boolean; error?: { code: string } }) => (answer.ok ? null : (answer.error?.code ?? null))
   const card = (workspaceRoot: string | null) => ({ ...CALLS['cards.run'](), workspaceRoot })
@@ -546,15 +547,7 @@ test('an owner held to the folders Studio knows names only those, by id as by pa
     ['skillPlugins.install', { ...CALLS['skillPlugins.install'](), sourceId: LOCAL_ELSEWHERE, workspaceRoot: HERE }],
     ['skills.readFile', CALLS['skills.readFile']()],
   ] as const
-  for (const [method, params] of calls)
-    assert.deepEqual([method, code(await router.handle(grant, method, params, tailnet))], [method, 'not_found'])
-  assert.deepEqual(
-    asked.filter((path) => path !== 'skills.listSources'),
-    [],
-  )
-  assert.equal(code(await router.handle(grant, 'cards.run', card(HERE), tailnet)), null)
-  assert.equal(code(await router.handle(grant, 'cards.run', card(null), tailnet)), null)
-  // On this machine, the owner names any folder.
-  for (const [method, params] of calls)
-    assert.deepEqual([method, code(await router.handle(grant, method, params, loopback))], [method, null])
+  for (const context of [paired, loopback])
+    for (const [method, params] of calls)
+      assert.deepEqual([method, code(await router.handle(grant, method, params, context))], [method, null])
 })

@@ -9,6 +9,7 @@ import type {
   StudioWebTabMethodMap,
   WebTabLoopbackName,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // The router's answers to a web tab's own asks (`webFolders.browse`,
 // `webPreviews.*`), once the router has held the grant to an owner's
@@ -62,7 +63,7 @@ export type StudioWebTabHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This BuildDog runs no web listener, so it does not serve ${method}.` },
+  error: { code: 'unavailable', message: copy.server.rpc.studioWebTab.thisBuildDogRunsNoWeb(method) },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

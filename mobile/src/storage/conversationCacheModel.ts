@@ -3,6 +3,7 @@ import {
   type ConversationCommand,
   type ConversationWireEvent as ConversationEvent,
 } from "../../../packages/conversation-protocol/src/public";
+import { copy as appCopy } from "../../../src/shared/copy";
 
 export interface CachedConversation {
   /**
@@ -97,12 +98,13 @@ export function boundedConversationCache(
   value: CachedConversation,
 ): CachedConversation {
   if (!validCache(value))
+    // not-copy: only a programming mistake can hand the cache a malformed value, since what it reads back is checked first.
     throw new Error("Invalid conversation cache or pending message.");
   const pending = value.pending;
   const pendingSize = JSON.stringify(pending).length;
   if (pendingSize > MAX_CACHE_CHARS - 1024)
     throw new Error(
-      "Pending messages exceed local storage. Reconnect before sending more.",
+      appCopy.phone.storage.conversationCacheModel.pendingMessagesExceedLocalStorage,
     );
   // The transcript is a copy the desktop can send again; the queue is not.
   // An event the cache cannot keep leaves a hole in what it holds, so the
@@ -222,7 +224,7 @@ export function createConversationCacheStore(
     const current = await read(stem);
     if (stems.includes(stem) && !current)
       throw new Error(
-        "Existing conversation cache is unreadable; its queued messages were preserved.",
+        appCopy.phone.storage.conversationCacheModel.existingConversationCacheIs,
       );
     const data = boundedConversationCache(
       updater(current?.data ?? { lastSeq: 0, events: [], pending: [] }),
@@ -237,7 +239,7 @@ export function createConversationCacheStore(
       if (!evict) {
         if (data.pending.length)
           throw new Error(
-            "Local message queue is full. Reconnect before opening another queue.",
+            appCopy.phone.storage.conversationCacheModel.localMessageQueueIsFull,
           );
         return data; // Reading another thread must never evict an unsent message.
       }
@@ -246,10 +248,10 @@ export function createConversationCacheStore(
     }
     const revision = (current?.revision ?? 0) + 1;
     if (!Number.isSafeInteger(revision))
-      throw new Error("Conversation cache revision limit reached.");
+      throw new Error(appCopy.phone.storage.conversationCacheModel.conversationCacheRevisionLimit);
     const text = JSON.stringify({ revision, savedAt: Date.now(), data });
     if (text.length > MAX_CACHE_CHARS)
-      throw new Error("Conversation cache exceeds local storage.");
+      throw new Error(appCopy.phone.storage.conversationCacheModel.conversationCacheExceedsLocalStorage);
     await storage.write(`${stem}-${current?.slot === 0 ? 1 : 0}.json`, text);
     return data;
   };

@@ -14,6 +14,7 @@ import { getWatchHub, type WatchHub, type WatchSubscription } from './workspace-
 import ignore, { type Ignore } from 'ignore'
 import { rankMentionCandidates } from '../shared/conversation/searchRanking'
 import { openConfinedExistingFile, readBoundedConversationFile } from './conversation-file-access'
+import { copy } from '../shared/copy'
 
 export type FileSearchRequest = {
   rootPath: string
@@ -272,7 +273,7 @@ async function searchFilesWithRipgrep(
 
       finish({
         ok: false,
-        message: stderrBuffer.trim() || `ripgrep exited with code ${code ?? 'unknown'}.`,
+        message: stderrBuffer.trim() || copy.main.filesystemSearch.ripgrepExitedWithCode(code),
         engine: 'ripgrep',
       })
     })
@@ -437,7 +438,7 @@ async function searchContentWithRipgrep(
 
       finish({
         ok: false,
-        message: stderrBuffer.trim() || `ripgrep exited with code ${code ?? 'unknown'}.`,
+        message: stderrBuffer.trim() || copy.main.filesystemSearch.ripgrepExitedWithCode(code),
         engine: 'ripgrep',
       })
     })
@@ -470,7 +471,7 @@ export async function searchFiles(senderId: number, input: FileSearchRequest): P
   try {
     const rootStats = await stat(rootPath)
     if (!rootStats.isDirectory()) {
-      return { ok: false, message: 'Search root is not a directory.', engine: null }
+      return { ok: false, message: copy.main.filesystemSearch.searchRootIsNotA, engine: null }
     }
   } catch (error) {
     return {
@@ -953,7 +954,7 @@ export async function searchContent(senderId: number, input: ContentSearchReques
   try {
     const rootStats = await stat(rootPath)
     if (!rootStats.isDirectory()) {
-      return { ok: false, message: 'Search root is not a directory.', engine: null }
+      return { ok: false, message: copy.main.filesystemSearch.searchRootIsNotA, engine: null }
     }
   } catch (error) {
     return {

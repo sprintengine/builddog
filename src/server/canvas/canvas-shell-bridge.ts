@@ -4,6 +4,7 @@ import type { McpToolRegistration, McpToolResult } from '../../shared/modules/mc
 import type { ControlRpc } from '../bootstrap/control-rpc'
 import { SERVER_EVENTS, SHELL_METHODS } from '../desktop/server-methods'
 import type { StudioCanvasHost } from './canvas-domain'
+import { copy } from '../../shared/copy'
 
 // The machine's boards for another device (`canvas.*`), when the Studio
 // server and the canvas service are in different processes: the service is
@@ -26,14 +27,14 @@ const SHELL_CANVAS_TOOLS = ['canvas.list', 'canvas.screenshot'] as const
 function unavailable<T>(error: unknown): CanvasResult<T> {
   return canvasFail(
     'worker_unavailable',
-    `The canvas is the desktop app's, which did not answer: ${error instanceof Error ? error.message : String(error)}`,
+    copy.server.canvas.canvasShellBridge.theCanvasIsTheDesktop2(error instanceof Error ? error.message : String(error)),
   )
 }
 
 function answered<T>(value: unknown): CanvasResult<T> {
   if (value && typeof value === 'object' && typeof (value as { ok?: unknown }).ok === 'boolean')
     return value as CanvasResult<T>
-  return canvasFail('worker_unavailable', 'The canvas answered with something that is not a result.')
+  return canvasFail('worker_unavailable', copy.server.canvas.canvasShellBridge.theCanvasAnsweredWithSomething)
 }
 
 /** The server's half: the shell's canvas service, asked over the control channel. */
@@ -55,6 +56,7 @@ export function shellCanvasOverControl(rpc: Pick<ControlRpc, 'call' | 'emit' | '
     rpc.call(method, params, { timeoutMs: BOARD_CALL_MS }).then(answered<T>, unavailable<T>)
   const tool = (name: string): McpToolRegistration => ({
     name,
+    // not-copy: A tool's description, which an agent reads and no person does, as with every tool definition.
     description: `${name}, run by the desktop app over its canvas.`,
     inputSchema: { type: 'object' },
     handler: async (args) => {
@@ -66,7 +68,9 @@ export function shellCanvasOverControl(rpc: Pick<ControlRpc, 'call' | 'emit' | '
           content: [
             {
               type: 'text',
-              text: `The canvas is the desktop app's, which did not answer: ${error instanceof Error ? error.message : String(error)}`,
+              text: copy.server.canvas.canvasShellBridge.theCanvasIsTheDesktop(
+                error instanceof Error ? error.message : String(error),
+              ),
             },
           ],
         }
@@ -155,6 +159,7 @@ export function serveCanvasShell(
     if (!ref.ok) return ref
     const { create, subscriberId } = (params ?? {}) as { create?: unknown; subscriberId?: unknown }
     const id = subscriberIdOf(subscriberId)
+    // not-copy: The server always names a subscriber, so only a programming mistake on the control channel raises this.
     if (id === null) return canvasFail('invalid_scene', 'A board is opened for a subscriber.')
     return host.openBoard(ref.value, { create: create === true, subscriberId: subscriberFor(id) })
   })
@@ -163,6 +168,7 @@ export function serveCanvasShell(
     const ref = canvasRefOf(input)
     const id = subscriberIdOf(subscriberId)
     if (!ref.ok) return ref
+    // not-copy: The server always names a subscriber, so only a programming mistake on the control channel raises this.
     if (id === null) return canvasFail('invalid_scene', 'A change is committed by a subscriber.')
     // The domain checked the change's shape before it asked (canvasCommitOf).
     return host.commitScene(input as Parameters<StudioCanvasHost['commitScene']>[0], subscriberFor(id))
@@ -170,9 +176,10 @@ export function serveCanvasShell(
   rpc.handle(SHELL_METHODS.canvasTool, (params) => {
     const { name, args } = (params ?? {}) as { name?: unknown; args?: unknown }
     if (typeof name !== 'string' || !(SHELL_CANVAS_TOOLS as readonly string[]).includes(name))
+      // not-copy: The server only ever asks for the list and picture tools, so only a programming mistake raises this.
       throw new Error('Only the canvas list and picture tools are run for another device.')
     const registration = host.tools().find((entry) => entry.name === name)
-    if (!registration) throw new Error(`The canvas has no ${name} tool.`)
+    if (!registration) throw new Error(copy.server.canvas.canvasShellBridge.theCanvasHasNoTool(name))
     return registration.handler(args && typeof args === 'object' ? (args as Record<string, unknown>) : {})
   })
   return {

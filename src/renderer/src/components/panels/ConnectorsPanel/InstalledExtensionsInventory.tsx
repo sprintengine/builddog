@@ -165,7 +165,13 @@ export function InstalledExtensionsInventory({
             },
       )
     } catch (error) {
-      setModules({ status: 'error', message: errorMessage(error, 'Could not list installed modules.') })
+      setModules({
+        status: 'error',
+        message: errorMessage(
+          error,
+          appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotListInstalledModules2,
+        ),
+      })
     }
   }, [])
 
@@ -178,7 +184,13 @@ export function InstalledExtensionsInventory({
       const result = await extensionsApi.pluginsList()
       setClis(result.ok ? { status: 'ok', value: result.plugins } : { status: 'error', message: result.message })
     } catch (error) {
-      setClis({ status: 'error', message: errorMessage(error, 'Could not list installed agent CLIs.') })
+      setClis({
+        status: 'error',
+        message: errorMessage(
+          error,
+          appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotListInstalledAgent,
+        ),
+      })
     }
   }, [])
 
@@ -193,7 +205,13 @@ export function InstalledExtensionsInventory({
       const result = await agentSkillsApi.workspaceSkillsList({ workspaceRoot, includeGlobal: true })
       setSkills(result.ok ? { status: 'ok', value: result.skills } : { status: 'error', message: result.message })
     } catch (error) {
-      setSkills({ status: 'error', message: errorMessage(error, 'Could not list installed skills.') })
+      setSkills({
+        status: 'error',
+        message: errorMessage(
+          error,
+          appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotListInstalledSkills,
+        ),
+      })
     }
   }, [workspaceRoot])
 
@@ -206,7 +224,13 @@ export function InstalledExtensionsInventory({
         await extensionsApi.readMarketplacePluginUpdateStates(forceRefresh ? { forceRefresh: true } : undefined),
       )
     } catch (error) {
-      setUpdateStates({ ok: false, message: errorMessage(error, 'Could not check for updates.') })
+      setUpdateStates({
+        ok: false,
+        message: errorMessage(
+          error,
+          appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotCheckForUpdates,
+        ),
+      })
     }
   }, [])
 
@@ -270,7 +294,13 @@ export function InstalledExtensionsInventory({
             verify = await extensionsApi.verifyMarketplacePlugin({ id: entry.id })
           } catch (error) {
             setUpdateRun({ status: 'idle' })
-            setUpdateNotice({ tone: 'error', message: errorMessage(error, 'Could not verify this update.') })
+            setUpdateNotice({
+              tone: 'error',
+              message: errorMessage(
+                error,
+                appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotVerifyThisUpdate,
+              ),
+            })
             if (updated) await settleAfterUpdate()
             return
           }
@@ -328,7 +358,13 @@ export function InstalledExtensionsInventory({
           })
         } catch (error) {
           setUpdateRun({ status: 'idle' })
-          setUpdateNotice({ tone: 'error', message: errorMessage(error, 'The update could not be completed.') })
+          setUpdateNotice({
+            tone: 'error',
+            message: errorMessage(
+              error,
+              appCopy.panels.connectorsPanel.installedExtensionsInventory.theUpdateCouldNotBe,
+            ),
+          })
           await settleAfterUpdate()
           return
         }
@@ -695,7 +731,9 @@ function RowStatus({ item }: { item: InstalledExtension }) {
     return (
       <>
         <StatusDot tone={item.enabled ? 'good' : 'neutral'} />
-        {item.enabled ? 'Active' : 'Not active'}
+        {item.enabled
+          ? appCopy.panels.connectorsPanel.installedExtensionsInventory.active
+          : appCopy.panels.connectorsPanel.installedExtensionsInventory.notActive}
         {/* A server its source has stopped declaring keeps working, so the
             active state still leads; the sentence after it is why Sync will not
             be refreshing it any more.

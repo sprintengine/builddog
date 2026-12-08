@@ -28,11 +28,11 @@ export type UndeliveredPromptNotice = {
 function reasonSentence(event: TerminalPromptUndelivered, cliName: string): string {
   switch (event.reason) {
     case 'exited':
-      return `${cliName} exited before it was ready; nothing was typed.`
+      return copy.utils.undeliveredPrompt.exitedBeforeItWasReady(cliName)
     case 'not-ready':
-      return `${cliName} didn't show its message box in time; nothing was typed.`
+      return copy.utils.undeliveredPrompt.didntShowItsMessageBox(cliName)
     case 'write-failed':
-      return `The terminal stopped taking input; nothing reached ${cliName}.`
+      return copy.utils.undeliveredPrompt.theTerminalStoppedTakingInput(cliName)
   }
 }
 
@@ -40,7 +40,7 @@ export function undeliveredPromptNotice(
   event: TerminalPromptUndelivered,
   cliDisplayName: (cli: string) => string,
 ): UndeliveredPromptNotice {
-  const cliName = event.cli ? cliDisplayName(event.cli) : 'The agent'
+  const cliName = event.cli ? cliDisplayName(event.cli) : copy.utils.undeliveredPrompt.theAgent
   const who = event.agentName?.trim() || cliName
   const reason = reasonSentence(event, cliName)
   return {

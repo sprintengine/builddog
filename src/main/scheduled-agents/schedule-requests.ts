@@ -11,6 +11,7 @@ import { isProjectlessChatsRoot } from '../../shared/projectless-chats'
 import type { ScheduledAgentDraft, ScheduledAgentView } from '../../shared/scheduled-agents'
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 import { capScheduledAgentPreset } from '../automation/launch-permission-cap'
+import { copy } from '../../shared/copy'
 
 // What making or changing a scheduled agent asks, read into what the service
 // stores: the one set of rules the gateway's `schedule.create` and
@@ -67,11 +68,12 @@ function placeOf(
   workspaceId: string,
 ): Read<{ folderPath: string; hostId: ExecutionHostId | null }> {
   const workspace = deps.findWorkspace(workspaceId)
-  if (!workspace) return refusal('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+  if (!workspace)
+    return refusal('unknown_workspace', copy.main.scheduledAgents.scheduleRequests.workspaceIsNotKnownTo(workspaceId))
   if (!workspace.folderPath)
     return refusal(
       'workspace_folder_missing',
-      `Workspace "${workspaceId}" has no usable folder path in this app session; open it in the app first.`,
+      copy.main.scheduledAgents.scheduleRequests.workspaceHasNoUsableFolder(workspaceId),
     )
   // The project the chat files under, as this machine's own sidebar and New
   // chat file it: the checkout its worktree recorded, or the one an app-made
@@ -116,12 +118,12 @@ export function scheduleDraftOf(
   const dashed = promptRefusal(request.prompt)
   if (dashed) return dashed
   const place = placeFrom(deps, request)
-  if (!place) return refusal('unknown_workspace', 'Name the workspace each run starts in.')
+  if (!place) return refusal('unknown_workspace', copy.main.scheduledAgents.scheduleRequests.nameTheWorkspaceEachRun)
   if (!place.ok) return place
   const preset = capped(request.permissionPreset ?? null, ceiling)
   if (!preset.ok) return preset
   const cli = request.cli?.trim() || deps.defaultCli()
-  if (!cli) return refusal('no_cli_selected', 'Name a "cli": no agent CLI has been picked on this computer yet.')
+  if (!cli) return refusal('no_cli_selected', copy.main.scheduledAgents.scheduleRequests.nameACliNoAgent)
   const worktreeName = request.worktreeName?.trim() ?? ''
   return {
     ok: true,

@@ -24,6 +24,7 @@ export {
  */
 export function mcpHttpClientConfig(serverName: string, url: string, token: string): string {
   return JSON.stringify(
+    // not-copy: The configuration is read by an MCP client, and the bearer header is HTTP text that no person reads.
     { mcpServers: { [serverName]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } },
     null,
     2,

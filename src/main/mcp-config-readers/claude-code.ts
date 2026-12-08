@@ -6,10 +6,11 @@ import { createFileMcpConfigReader, type McpConfigReader, type RawMcpServer } fr
 import { asRecord, stringArray, stringRecord, stringValue } from './values'
 
 import type { McpTransport } from '../../shared/electron-api'
+import { copy } from '../../shared/copy'
 
 export function parseClaudeCodeMcpServers(raw: string): RawMcpServer[] {
   const root = asRecord(JSON.parse(raw) as unknown)
-  if (!root) throw new Error('Expected a JSON object at the root of the MCP config.')
+  if (!root) throw new Error(copy.main.mcpConfigReaders.claudeCode.expectedAJSONObjectAt)
   const mcpServers = asRecord(root.mcpServers)
   if (!mcpServers) return []
 

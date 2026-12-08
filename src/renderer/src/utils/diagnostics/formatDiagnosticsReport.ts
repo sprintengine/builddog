@@ -77,6 +77,7 @@ export type MetricsTrendReport = {
   peaks?: MetricsPeaks | null
 }
 
+// not-copy-block: the report is a technical snapshot of process and terminal metrics, built to be pasted into an agent as its input.
 export function formatDiagnosticsReport(input: {
   aggregation: DiagnosticsAggregation
   metrics: ProcessMetricsSnapshot | null

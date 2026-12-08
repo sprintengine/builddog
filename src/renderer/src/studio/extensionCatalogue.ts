@@ -5,6 +5,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // What Settings ▸ Extensions ▸ Browse reads of a Studio: its catalogues, one
 // extension's page, and a catalogue image's bytes. The window's own Studio's,
@@ -26,7 +27,7 @@ export function extensionCatalogueApiOver(connect: () => Promise<StudioClient>):
   async function client() {
     const connected = await connect()
     if (!connected.supports(STUDIO_EXTENSION_HOST_CAPABILITY))
-      throw new Error('This copy of BuildDog does not run extensions.')
+      throw new Error(copy.studio.extensionCatalogue.thisCopyOfBuildDogDoes)
     return connected
   }
   return {

@@ -51,9 +51,9 @@ const HOST_ITEMS: Array<{ value: HostChoice; label: string }> = [
 
 /** The words a step's outcome is said in: no dots, no colour alone. */
 const STEP_WORD: Record<ArtifactsCheck['status'], { word: string; tone: string }> = {
-  pass: { word: 'OK', tone: 'text-[color:var(--tone-good)]' },
-  warn: { word: 'To do', tone: 'text-[color:var(--tone-warn)]' },
-  fail: { word: 'Failed', tone: 'text-[color:var(--tone-error)]' },
+  pass: { word: copy.settings.artifactsSettingsTab.ok, tone: 'text-[color:var(--tone-good)]' },
+  warn: { word: copy.settings.artifactsSettingsTab.toDo, tone: 'text-[color:var(--tone-warn)]' },
+  fail: { word: copy.settings.artifactsSettingsTab.failed, tone: 'text-[color:var(--tone-error)]' },
 }
 
 type Draft = {
@@ -190,14 +190,16 @@ export function ArtifactsSettingsTab(): JSX.Element {
                 </span>
               ) : null}
               <OutlineButton size="md" disabled={busy !== null || draft.host === 'off'} onClick={() => void run(false)}>
-                {busy === 'test' ? 'Testing…' : 'Test'}
+                {busy === 'test' ? copy.settings.artifactsSettingsTab.testing : copy.settings.artifactsSettingsTab.test}
               </OutlineButton>
               <PrimaryButton
                 size="md"
                 disabled={busy !== null || (draft.host === 'off' && view.provider === null)}
                 onClick={() => void run(true)}
               >
-                {busy === 'save' ? 'Setting up…' : 'Save'}
+                {busy === 'save'
+                  ? copy.settings.artifactsSettingsTab.settingUp
+                  : copy.settings.artifactsSettingsTab.save}
               </PrimaryButton>
             </div>
             {result ? <SetupResult result={result} /> : null}
@@ -241,7 +243,7 @@ function GitHubSection({
             id={id}
             value={draft.repositoryUrl}
             onChange={(event) => update({ repositoryUrl: event.target.value })}
-            placeholder="https://github.com/acme/artifacts"
+            placeholder={copy.settings.artifactsSettingsTab.httpsGithubComAcmeArtifacts}
             spellCheck={false}
             autoCapitalize="none"
             autoCorrect="off"
@@ -366,7 +368,7 @@ function CloudflareSection({
           aria-controls={ids.advanced}
           onClick={() => setAdvanced(!advanced)}
         >
-          {advanced ? 'Hide advanced' : 'Advanced'}
+          {advanced ? copy.settings.artifactsSettingsTab.hideAdvanced : copy.settings.artifactsSettingsTab.advanced}
         </GhostButton>
       </div>
       {advanced ? (
@@ -428,11 +430,11 @@ function SetupResult({ result }: { result: ArtifactsSetupResult }): JSX.Element 
   const summary = result.ok
     ? result.saved
       ? result.siteUrl
-        ? `Set up. The gallery is at ${result.siteUrl}.`
-        : 'Saved.'
+        ? copy.settings.artifactsSettingsTab.setUpTheGalleryIs(result.siteUrl)
+        : copy.settings.artifactsSettingsTab.saved
       : result.steps.some((step) => step.status === 'warn')
-        ? 'Ready to publish, with something left to do.'
-        : 'Ready to publish. The setting is not saved until you Save.'
+        ? copy.settings.artifactsSettingsTab.readyToPublishWithSomething
+        : copy.settings.artifactsSettingsTab.readyToPublishTheSetting
     : null
   return (
     <section aria-label={copy.settings.artifactsSettingsTab.whatTheSetUpFound} className="space-y-2">

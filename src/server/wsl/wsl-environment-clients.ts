@@ -3,6 +3,7 @@ import type { EnvironmentClients } from '../../shared/environment-clients'
 import { machineSpellingOf, type MachineSpelling } from '../../shared/machine-spelling'
 import { machineStudioClient } from '../../shared/machine-studio-client'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
+import { copy } from '../../shared/copy'
 
 // The desktop core's clients of its WSL distributions' own Studios,
 // for every caller here that acts on a chat a
@@ -39,7 +40,11 @@ export function createWslEnvironmentClients(deps: {
     async clientFor(route, capability = null) {
       const parsed = parseEnvironmentRoute(route)
       if (parsed?.kind !== 'wsl')
-        return { ok: false, code: 'unsupported_route', message: 'That machine cannot be reached from this computer.' }
+        return {
+          ok: false,
+          code: 'unsupported_route',
+          message: copy.server.wsl.wslEnvironmentClients.thatMachineCannotBeReached,
+        }
       let connection: WslServerConnection
       try {
         connection = await deps.manager.connect(parsed.distro)
@@ -51,12 +56,16 @@ export function createWslEnvironmentClients(deps: {
         return {
           ok: false,
           code: 'outdated',
-          message: `The BuildDog server in ${label(parsed.distro)} is older than this app. Restart it in Settings › Machines.`,
+          message: copy.server.wsl.wslEnvironmentClients.theBuildDogServerInIs(label(parsed.distro)),
         }
       const spelling = spellingOfConnection(route, connection)
       return spelling
         ? { ok: true, client: machineStudioClient(owner, spelling), name: label(parsed.distro) }
-        : { ok: false, code: 'unsupported_route', message: 'That machine cannot be reached from this computer.' }
+        : {
+            ok: false,
+            code: 'unsupported_route',
+            message: copy.server.wsl.wslEnvironmentClients.thatMachineCannotBeReached,
+          }
     },
     spellingOf(route) {
       const parsed = parseEnvironmentRoute(route)
@@ -91,7 +100,7 @@ export function combineEnvironmentClients(
         : Promise.resolve({
             ok: false,
             code: 'unsupported_route',
-            message: 'That machine cannot be reached from this computer.',
+            message: copy.server.wsl.wslEnvironmentClients.thatMachineCannotBeReached,
           })
     },
     spellingOf(route) {

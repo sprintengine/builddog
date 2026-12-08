@@ -42,9 +42,10 @@ import { TRAFFIC_LIGHT_RESERVE, appRailWidth, trafficLightOverhang } from './App
 import { AppMenuButton } from './SidebarChrome'
 import { WindowCaptionReserve } from './WindowControls'
 import type { WorkspaceId } from '../../../../shared/workspace'
+import type { AppMenuBarId } from '../../../../shared/app-menu-bar'
 import { copy } from '../../../../shared/copy'
 
-type WorkspaceBandProps<MenuItem extends string> = {
+type WorkspaceBandProps = {
   // Window-scoped active workspace, which the panel toggle acts on (null while
   // no workspace is active).
   activeWorkspaceId: WorkspaceId | null
@@ -70,8 +71,8 @@ type WorkspaceBandProps<MenuItem extends string> = {
   onToggleSidebar: () => void
   onOpenSearch: () => void
   onNewChat: () => void
-  menuItems: readonly MenuItem[]
-  onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, label: MenuItem) => void
+  menuItems: readonly AppMenuBarId[]
+  onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void
   // What modules put in the band (BandActions), filled by WorkspaceManager.
   actionsSlot: React.ReactNode
   // The account, while the rail that holds it is hidden.
@@ -186,7 +187,7 @@ function useBandInset(variable: '--band-inset-left' | '--band-inset-right') {
   return ref
 }
 
-export function WorkspaceBand<MenuItem extends string>({
+export function WorkspaceBand({
   activeWorkspaceId,
   isMac,
   isFullScreen,
@@ -202,7 +203,7 @@ export function WorkspaceBand<MenuItem extends string>({
   accountSlot = null,
   globalSurfaceActive,
   surfaceBarSlotRef,
-}: WorkspaceBandProps<MenuItem>) {
+}: WorkspaceBandProps) {
   // With the sidebar hidden, the app-menu (win-linux) and the open-sidebar /
   // search / New Agent launcher relocate here. The app rail stays put when the
   // sidebar collapses (app shell, 2026-09-05), so this strip starts at the rail's

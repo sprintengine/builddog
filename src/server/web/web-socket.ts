@@ -12,6 +12,7 @@ import {
   encodePongFrame,
   encodeTextFrame,
 } from '../../main/automation/tailnet/websocket-frames'
+import { copy } from '../../shared/copy'
 
 // One browser WebSocket on the web listener, over the app's own RFC 6455
 // codec (the tailnet lane's; the app ships no WebSocket dependency), and the
@@ -53,9 +54,11 @@ export function webSocketKeyOf(request: IncomingMessage): { ok: true; key: strin
 
 /** Refuse an upgrade with an HTTP status before any WebSocket exists. */
 export function refuseUpgrade(socket: Duplex, status: number, code: string): void {
+  // not-copy: The status line's reason phrase, which HTTP carries and no person reads.
   const reason =
     status === 401 ? 'Unauthorized' : status === 403 ? 'Forbidden' : status === 404 ? 'Not Found' : 'Bad Request'
   if (!socket.destroyed) {
+    // not-copy: An HTTP status line and its headers, which the browser reads and no person does.
     socket.write(
       `HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\nX-Studio-Error: ${code}\r\n\r\n`,
     )
@@ -71,6 +74,7 @@ export function acceptWebSocket(
   options: { pingIntervalMs?: number; pongTimeoutMs?: number } = {},
 ): WebSocketPeer {
   enableTcpKeepAlive(socket)
+  // not-copy: The WebSocket handshake's status line and headers, which the browser reads and no person does.
   socket.write(
     [
       'HTTP/1.1 101 Switching Protocols',
@@ -115,7 +119,7 @@ export function acceptWebSocket(
 
   const heartbeat = setInterval(() => {
     if (Date.now() - heardAt > pongTimeoutMs) {
-      close(WEBSOCKET_CLOSE_GOING_AWAY, 'No answer to pings.')
+      close(WEBSOCKET_CLOSE_GOING_AWAY, copy.server.web.webSocket.noAnswerToPings)
       return
     }
     if (!socket.destroyed) socket.write(encodePingFrame())

@@ -13,6 +13,7 @@ import {
   type MachineKind,
 } from "../../components/glyphs/machineMarks";
 import type { ThemeColors } from "../../theme/tokens";
+import { copy } from "../../../../src/shared/copy";
 
 /** The id the desktop gives its own machine: a chat there wears no machine mark. */
 export const CONVERSATION_LOCAL_HOST_ID = "local";
@@ -84,10 +85,10 @@ export const PULL_REQUEST_TONE: Record<ConversationPullRequestState, keyof Theme
 
 /** The word for a state, as a spoken label says it. */
 export const PULL_REQUEST_STATE_WORDS: Record<ConversationPullRequestState, string> = {
-  open: "open",
-  merged: "merged",
+  open: copy.phone.conversations.chatMarks.open,
+  merged: copy.phone.conversations.chatMarks.merged,
   // "closed" alone reads as resolved; the cross is drawing that it did NOT land.
-  closed: "closed without merging",
+  closed: copy.phone.conversations.chatMarks.closedWithoutMerging,
 };
 
 /** A pull request as a chat wears it: the drawing, its number, and where a tap goes. */
@@ -98,8 +99,8 @@ export interface PullRequestMarkView {
   /** `#42`, beside the glyph. */
   text: string;
   tone: keyof ThemeColors;
-  /** The whole mark spoken: "Pull request #42, open: Fix the login. Opens it in the browser." */
-  accessibilityLabel: string;
+  /** The pull request's title, trimmed, which the spoken label reads out. */
+  title: string;
   /** The mark as a list row says it among its other facts: "pull request #42 open". */
   spokenInRow: string;
   /** How many others the chat has, which the spoken label also counts. */
@@ -124,23 +125,35 @@ export function pullRequestMark(
   const newest = [...shown].sort((a, b) => b.number - a.number);
   const primary = newest.find((pr) => pr.state === "open") ?? newest[0]!;
   const others = shown.length - 1;
-  const title = primary.title.trim();
   return {
     state: primary.state,
     number: primary.number,
     url: primary.url,
     text: `#${primary.number}`,
     tone: PULL_REQUEST_TONE[primary.state],
+    title: primary.title.trim(),
     others,
     spokenInRow: `pull request #${primary.number} ${PULL_REQUEST_STATE_WORDS[primary.state]}`,
-    accessibilityLabel: [
-      `Pull request #${primary.number}, ${PULL_REQUEST_STATE_WORDS[primary.state]}${title ? `: ${title}` : ""}.`,
-      others > 0 ? `${others} more on this chat.` : null,
-      "Opens it in the browser.",
-    ]
-      .filter(Boolean)
-      .join(" "),
   };
+}
+
+/**
+ * The whole mark spoken, saying where it opens: "Pull request #42, open: Fix
+ * the login. Opens it in the browser." It opens here where the chat's desktop
+ * reads pull requests for the phone, and in the browser otherwise.
+ */
+export function pullRequestMarkLabel(
+  mark: Pick<PullRequestMarkView, "number" | "state" | "title" | "others">,
+  opensIn: "browser" | "here",
+): string {
+  const words = copy.phone.conversations.chatMarks;
+  return [
+    words.pullRequest(mark.number, PULL_REQUEST_STATE_WORDS[mark.state], mark.title),
+    mark.others > 0 ? words.moreOnThisChat(mark.others) : null,
+    opensIn === "here" ? words.opensItHere : words.opensItInTheBrowser,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**
@@ -155,5 +168,5 @@ export function stripPullRequest(
 ): { mark: PullRequestMarkView; text: string } | null {
   const mark = pullRequestMark(pullRequests, { includeClosed: false });
   if (!mark) return null;
-  return { mark, text: `${mark.state === "merged" ? "Merged" : "Open"} PR #${mark.number}` };
+  return { mark, text: copy.phone.conversations.chatMarks.pullRequestStrip(mark.state === "merged", mark.number) };
 }

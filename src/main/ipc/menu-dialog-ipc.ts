@@ -1,5 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { BrowserWindow, Menu, app, dialog, type IpcMain, type OpenDialogOptions } from 'electron'
+import { isAppMenuBarId } from '../../shared/app-menu-bar'
+import { copy } from '../../shared/copy'
 
 export const TEST_OPEN_DIR_ENV = 'SPRINTENGINE_TEST_OPEN_DIR'
 
@@ -19,6 +21,7 @@ export async function resolveTestOpenDirOverride({
 
   const target = await statPath(overridePath).catch(() => null)
   if (!target?.isDirectory()) {
+    // not-copy: Only an automated test sets this variable, and only in a build that is not packaged.
     throw new Error(`${TEST_OPEN_DIR_ENV} must point to an existing directory: ${overridePath}`)
   }
 
@@ -33,7 +36,7 @@ export function registerMenuDialogIpc(ipcMain: IpcMain): void {
     const win = BrowserWindow.fromWebContents(event.sender)
     const result = await dialog.showOpenDialog(win!, {
       properties: process.platform === 'darwin' ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
-      title: 'Open Folder',
+      title: copy.main.ipc.menuDialogIpc.openFolder,
       ...(typeof options?.defaultPath === 'string' && options.defaultPath.trim()
         ? { defaultPath: options.defaultPath }
         : {}),
@@ -46,8 +49,13 @@ export function registerMenuDialogIpc(ipcMain: IpcMain): void {
     const win = BrowserWindow.fromWebContents(event.sender)
     const result = await dialog.showOpenDialog(win!, {
       properties: ['openFile'],
-      title: 'Choose Project Icon',
-      filters: [{ name: 'Images', extensions: ['svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'icns'] }],
+      title: copy.main.ipc.menuDialogIpc.chooseProjectIcon,
+      filters: [
+        {
+          name: copy.main.ipc.menuDialogIpc.images,
+          extensions: ['svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'icns'],
+        },
+      ],
       ...(typeof options?.defaultPath === 'string' && options.defaultPath.trim()
         ? { defaultPath: options.defaultPath }
         : {}),
@@ -62,7 +70,7 @@ export function registerMenuDialogIpc(ipcMain: IpcMain): void {
     const win = BrowserWindow.fromWebContents(event.sender)
     const dialogOptions: OpenDialogOptions = {
       properties: ['openFile'],
-      title: 'Open File',
+      title: copy.main.ipc.menuDialogIpc.openFile,
       ...(typeof options?.defaultPath === 'string' && options.defaultPath.trim()
         ? { defaultPath: options.defaultPath }
         : {}),
@@ -71,12 +79,13 @@ export function registerMenuDialogIpc(ipcMain: IpcMain): void {
     return result.filePaths[0] ?? null
   })
 
-  ipcMain.handle('app:show-menubar-menu', async (event, menuLabel: string, position?: { x?: number; y?: number }) => {
+  // A top-level menu is found by its id, never by its words.
+  ipcMain.handle('app:show-menubar-menu', async (event, menuId: unknown, position?: { x?: number; y?: number }) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     const appMenu = Menu.getApplicationMenu()
-    if (!win || !appMenu) return false
+    if (!win || !appMenu || !isAppMenuBarId(menuId)) return false
 
-    const topLevelItem = appMenu.items.find((item) => item.label === menuLabel)
+    const topLevelItem = appMenu.items.find((item) => item.id === menuId)
     if (!topLevelItem?.submenu) return false
 
     topLevelItem.submenu.popup({

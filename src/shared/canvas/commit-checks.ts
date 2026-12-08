@@ -1,6 +1,7 @@
 import { isCanvasStoreKey, normalizeCanvasPath } from './paths'
 import { isRecord } from '../records'
 import { canvasFail, canvasOk, type CanvasBoardRef, type CanvasElement, type CanvasResult } from './types'
+import { copy } from '../copy'
 
 // What the Canvas pane sends, checked before the canvas service writes it into
 // the person's project: the desktop's `canvas:*` IPC (main/ipc/canvas-ipc.ts)
@@ -24,16 +25,17 @@ function megabytes(bytes: number): string {
 
 /** A board named by a caller, checked: the workspace and a normalized path. */
 export function canvasRefOf(input: unknown): CanvasResult<CanvasBoardRef> {
-  if (!isRecord(input)) return canvasFail('invalid_path', 'This call carried no board.')
+  if (!isRecord(input)) return canvasFail('invalid_path', copy.shared.canvas.commitChecks.thisCallCarriedNoBoard)
   const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : ''
-  if (!workspaceId) return canvasFail('no_workspace', 'This call named no workspace.')
-  if (typeof input.path !== 'string') return canvasFail('invalid_path', 'A board path must be a string.')
+  if (!workspaceId) return canvasFail('no_workspace', copy.shared.canvas.commitChecks.thisCallNamedNoWorkspace)
+  if (typeof input.path !== 'string')
+    return canvasFail('invalid_path', copy.shared.canvas.commitChecks.aBoardPathMustBe)
   const path = normalizeCanvasPath(input.path)
   if (!path.ok) return path
   // Checked here as well as in the service: a store is a folder name on this
   // machine, so nothing that is not one may travel any further.
   if (input.store !== undefined && !isCanvasStoreKey(input.store)) {
-    return canvasFail('invalid_path', 'That is not a board store.')
+    return canvasFail('invalid_path', copy.shared.canvas.commitChecks.thatIsNotABoard)
   }
   return canvasOk({ workspaceId, path: path.value, ...(input.store ? { store: input.store } : {}) })
 }
@@ -47,25 +49,23 @@ export function canvasRefOf(input: unknown): CanvasResult<CanvasBoardRef> {
  * writing it into the project.
  */
 function elementsOf(input: unknown): CanvasResult<{ elements: CanvasElement[]; bytes: number }> {
-  if (!Array.isArray(input)) return canvasFail('invalid_scene', 'A commit must carry an array of elements.')
+  if (!Array.isArray(input)) return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.aCommitMustCarryAn)
   if (input.length > MAX_COMMIT_ELEMENTS) {
-    return canvasFail(
-      'too_large',
-      `A board may hold at most ${MAX_COMMIT_ELEMENTS} elements; this one has ${input.length}.`,
-    )
+    return canvasFail('too_large', copy.shared.canvas.commitChecks.aBoardMayHoldAt(MAX_COMMIT_ELEMENTS, input.length))
   }
   const elements: CanvasElement[] = []
   for (const candidate of input) {
-    if (!isRecord(candidate)) return canvasFail('invalid_scene', 'Every element must be an object.')
+    if (!isRecord(candidate)) return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.everyElementMustBeAn)
     if (typeof candidate.id !== 'string' || candidate.id.length === 0) {
-      return canvasFail('invalid_scene', 'Every element must carry an id.')
+      return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.everyElementMustCarryAn)
     }
-    if (typeof candidate.type !== 'string') return canvasFail('invalid_scene', 'Every element must carry a type.')
+    if (typeof candidate.type !== 'string')
+      return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.everyElementMustCarryA)
     if (typeof candidate.version !== 'number' || !Number.isFinite(candidate.version)) {
-      return canvasFail('invalid_scene', `Element ${candidate.id} has no version to merge on.`)
+      return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.elementHasNoVersionTo(candidate.id))
     }
     if (typeof candidate.versionNonce !== 'number' || !Number.isFinite(candidate.versionNonce)) {
-      return canvasFail('invalid_scene', `Element ${candidate.id} has no versionNonce to merge on.`)
+      return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.elementHasNoVersionNonceTo(candidate.id))
     }
     elements.push(candidate as CanvasElement)
   }
@@ -75,12 +75,12 @@ function elementsOf(input: unknown): CanvasResult<{ elements: CanvasElement[]; b
   } catch {
     // Circular, or something with a throwing toJSON: it could not be written
     // to the project either.
-    return canvasFail('invalid_scene', 'This scene could not be serialized.')
+    return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.thisSceneCouldNotBe)
   }
   if (size > MAX_COMMIT_ELEMENT_BYTES) {
     return canvasFail(
       'too_large',
-      `The drawing itself is ${megabytes(size)}, over the ${megabytes(MAX_COMMIT_ELEMENT_BYTES)} a board may hold. Split it across two boards.`,
+      copy.shared.canvas.commitChecks.theDrawingItselfIsOver(megabytes(size), megabytes(MAX_COMMIT_ELEMENT_BYTES)),
     )
   }
   return canvasOk({ elements, bytes: size })
@@ -103,12 +103,12 @@ function filesOf(input: unknown): CanvasResult<{ files: Record<string, unknown>;
     try {
       size = JSON.stringify(value)?.length ?? 0
     } catch {
-      return canvasFail('invalid_scene', `The embedded file ${id} could not be serialized.`)
+      return canvasFail('invalid_scene', copy.shared.canvas.commitChecks.theEmbeddedFileCouldNot(id))
     }
     if (size > MAX_COMMIT_FILE_BYTES) {
       return canvasFail(
         'too_large',
-        `The embedded file ${id} is ${megabytes(size)}, over the ${megabytes(MAX_COMMIT_FILE_BYTES)} one image may be. Remove it, or bring in a smaller copy.`,
+        copy.shared.canvas.commitChecks.theEmbeddedFileIsOver(id, megabytes(size), megabytes(MAX_COMMIT_FILE_BYTES)),
       )
     }
     total += size
@@ -116,7 +116,7 @@ function filesOf(input: unknown): CanvasResult<{ files: Record<string, unknown>;
   if (total > MAX_COMMIT_TOTAL_BYTES) {
     return canvasFail(
       'too_large',
-      `The images on this board come to ${megabytes(total)}, over the ${megabytes(MAX_COMMIT_TOTAL_BYTES)} a board may hold. Remove some of them.`,
+      copy.shared.canvas.commitChecks.theImagesOnThisBoard(megabytes(total), megabytes(MAX_COMMIT_TOTAL_BYTES)),
     )
   }
   return canvasOk({ files: input, bytes: total })
@@ -150,7 +150,7 @@ export function canvasCommitOf(input: unknown): CanvasResult<CanvasCommitInput> 
   if (total > MAX_COMMIT_TOTAL_BYTES) {
     return canvasFail(
       'too_large',
-      `This board comes to ${megabytes(total)} with its images, over the ${megabytes(MAX_COMMIT_TOTAL_BYTES)} one board may hold. Split it, or remove an embedded image.`,
+      copy.shared.canvas.commitChecks.thisBoardComesToWith(megabytes(total), megabytes(MAX_COMMIT_TOTAL_BYTES)),
     )
   }
   const baseRevision =

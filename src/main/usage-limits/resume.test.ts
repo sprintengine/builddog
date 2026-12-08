@@ -18,6 +18,14 @@ import type { UsageLimitHit, UsageLimitProvider } from '../../shared/usage-limit
 import {
   createUsageLimitResumer,
   USAGE_LIMIT_RESUME_MESSAGE,
+  usageLimitResumeMessage,
+  restartResumeMessage,
+  MAX_RESUME_ATTEMPTS,
+  RESTART_RESUME_MESSAGE,
+  RESUME_BATCH,
+  RESUME_GAP_MS,
+  RESTART_NOTICE_MS,
+  type UsageLimitResumeChatRecord,
   type UsageLimitResumeSendResult,
   type UsageLimitResumeStorage,
 } from './resume'
@@ -51,9 +59,13 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
   const hitListeners = new Set<(hit: UsageLimitHit) => void>()
   const eventListeners = new Set<(event: ConversationEvent) => void>()
   const sessions: ConversationSessionSummary[] = []
-  const records = new Map<string, { settled: boolean }>()
+  const records = new Map<string, UsageLimitResumeChatRecord>()
+  const rounds: Array<{ chat: typeof CHAT; task: string; at: number }> = []
+  const followUps: Array<{ chat: typeof CHAT; ok: boolean }> = []
+  let roundsStart = true
   const sent: Array<{ chat: typeof CHAT; message: string; commandId: string }> = []
   const limits = new Map<UsageLimitProvider, UsageRateLimitAnswer>()
+  const stops = new Map<string, number>()
   const storage = options.storage ?? memoryStorage()
   let sendAnswer: (chat: typeof CHAT) => UsageLimitResumeSendResult = () => ({ ok: true })
   const logs: string[] = []
@@ -73,6 +85,19 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
       return () => eventListeners.delete(listener)
     },
     chat: (chat) => records.get(`${chat.workspaceId}/${chat.agentId}`) ?? null,
+    stopAskedAt: (sessionId) => stops.get(sessionId),
+    // As the lifecycle does: the round starts now, and the record says so.
+    beforeSubagentResume: (chat, task) => {
+      if (!roundsStart) return null
+      rounds.push({ chat: { workspaceId: chat.workspaceId, agentId: chat.agentId }, task, at: now })
+      const key = `${chat.workspaceId}/${chat.agentId}`
+      const record = records.get(key)
+      if (record) records.set(key, { ...record, roundStartedAt: now })
+      return now
+    },
+    afterSubagentResume: (chat, result) => {
+      followUps.push({ chat: { workspaceId: chat.workspaceId, agentId: chat.agentId }, ok: result.ok })
+    },
     send: async (chat, message, commandId) => {
       sent.push({ chat, message, commandId })
       // The runtime records the message as it goes in, as a real send does:
@@ -149,8 +174,11 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
     storage,
     sessions,
     records,
+    rounds,
+    followUps,
     sent,
     limits,
+    stops,
     logs,
     hitListeners,
     addChat,
@@ -159,6 +187,10 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
     jump,
     armed,
     emit: (event: ConversationEvent) => eventListeners.forEach((listener) => listener(event)),
+    /** The lifecycle finds no ended sub-agent: no round can start. */
+    refuseRounds: () => {
+      roundsStart = false
+    },
     answerSends: (answer: typeof sendAnswer) => {
       sendAnswer = answer
     },
@@ -189,8 +221,21 @@ async function started(options?: Parameters<typeof harness>[0]): Promise<Harness
 
 const notice = (h: Harness) => h.resumer.state().notices.find((entry) => entry.agentId === CHAT.agentId) ?? null
 
+test('the setting is on by default, so a limit hit schedules the resume of a chat or a sub-agent at once', async () => {
+  const h = await started()
+  assert.equal(h.resumer.state().autoResume, true)
+  h.addChat()
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit()
+  h.hit(CHILD)
+  assert.ok(notice(h)!.resumeAt! > T0 + 2 * HOUR)
+  assert.ok(h.resumer.state().notices.find((entry) => entry.agentId === CHILD.agentId)!.resumeAt! > T0 + 2 * HOUR)
+})
+
 test('a limit hit puts a notice on the chat, with when it resets, and schedules nothing while the setting is off', async () => {
   const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: false })
   h.addChat()
   h.hit()
   assert.deepEqual(notice(h), {
@@ -220,6 +265,8 @@ test('Resume at reset schedules the resume a minute and a bit after the reset, a
   await h.advance(2 * MINUTE)
   assert.deepEqual(h.sent, [{ chat: CHAT, message: USAGE_LIMIT_RESUME_MESSAGE, commandId: `usage-limit-resume:${T0}` }])
   assert.match(USAGE_LIMIT_RESUME_MESSAGE, /^\[BuildDog\] Continue where you left off/)
+  // A turn may have stopped half way through a command: the agent is asked to look first.
+  assert.match(USAGE_LIMIT_RESUME_MESSAGE, /check what is already done/)
   // Sent: the notice is gone, and Studio's own message did not count as the person's.
   assert.equal(notice(h), null)
 })
@@ -409,7 +456,7 @@ test('a hit with no reset, or one already past, is a notice only: there is nothi
   assert.deepEqual(h.armed(), [])
 })
 
-test('several chats due together go one after another, a few seconds apart', async () => {
+test('several chats due together go out together, a few at a time', async () => {
   const h = await started()
   h.resumer.update({ kind: 'auto', enabled: true })
   h.addChat(CHAT)
@@ -421,10 +468,6 @@ test('several chats due together go one after another, a few seconds apart', asy
   const fireAt = h.resumer.state().notices[0].resumeAt!
   assert.equal(h.resumer.state().notices[1].resumeAt, fireAt)
   await h.advance(fireAt - h.now())
-  assert.equal(h.sent.length, 1)
-  await h.advance(4_000)
-  assert.equal(h.sent.length, 1)
-  await h.advance(1_000)
   assert.deepEqual(
     h.sent.map((entry) => entry.chat.agentId),
     ['agent-1', 'agent-2'],
@@ -478,6 +521,7 @@ test('any other refusal stays on the chat as a notice saying why, and Retry send
 
 test('turning the setting on schedules every chat already waiting on a reset still ahead', async () => {
   const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: false })
   h.addChat()
   h.addChat(OTHER)
   h.hit()
@@ -565,10 +609,11 @@ test('the saved resumes round-trip, and a malformed record is an empty one', asy
 
   const broken = harness({ storage: memoryStorage('{"version":1,"pending":[{"workspaceId":7}],"autoResume":"yes"}') })
   await broken.resumer.start()
-  assert.deepEqual(broken.resumer.state(), { autoResume: false, notices: [] })
+  // Only an explicit false turns the setting off; anything else reads as its default, on.
+  assert.deepEqual(broken.resumer.state(), { autoResume: true, notices: [] })
   const missing = harness({ storage: snapshotStorageAt(mkdtempSync(join(scratch, 'db-')), 'usage_limit_resumes') })
   await missing.resumer.start()
-  assert.deepEqual(missing.resumer.state(), { autoResume: false, notices: [] })
+  assert.deepEqual(missing.resumer.state(), { autoResume: true, notices: [] })
 })
 
 test('resumes that cannot be read are never written over', async () => {
@@ -663,4 +708,612 @@ test('a hit heard while the file is being read neither overwrites it nor goes un
   assert.deepEqual(body.pending.map((entry) => entry.agentId).sort(), [CHAT.agentId, OTHER.agentId])
   // Heard before the setting was known, it is scheduled once it is.
   assert.ok(notice(second)?.resumeAt, 'the new hit is scheduled')
+})
+
+// ── Sub-agents ────────────────────────────────────────────────────────────
+
+const PARENT = { workspaceId: 'ws-1', agentId: 'parent-1' }
+const CHILD = { workspaceId: 'ws-1', agentId: 'child-1' }
+
+function laneEvent(
+  chat: typeof CHAT,
+  at: number,
+  toolUseId: string,
+  status: string,
+  description?: string,
+): ConversationEvent {
+  return {
+    id: `lane-${toolUseId}-${status}-${at}`,
+    sessionId: `s-${chat.agentId}`,
+    ...chat,
+    providerId: 'claude-agent',
+    modelId: 'default',
+    type: 'subagent_status',
+    createdAt: at,
+    payload: { toolUseId, status, ...(description ? { description } : {}) },
+  }
+}
+
+test('a sub-agent that the app runs is resumed as a new round of its task, which starts before the send', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.deepEqual(
+    h.rounds.map((round) => round.chat),
+    [CHILD],
+  )
+  assert.equal(h.rounds[0]!.task, h.sent[0]!.message)
+})
+
+test('a sub-agent whose parent gave it another task after the limit stopped it is not resumed', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, {
+    settled: false,
+    subagentOf: PARENT.agentId,
+    roundStartedAt: T0 + HOUR,
+  })
+  await h.advance(3 * HOUR)
+  assert.equal(h.sent.length, 0)
+  assert.deepEqual(h.rounds, [])
+})
+
+test('the parent gets one message that names the sub-agents of its CLI that failed in the turn the limit stopped', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.emit(userMessage(PARENT, T0 - MINUTE))
+  h.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-a', 'running', 'Review the diff'))
+  h.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-b', 'running', 'Run the tests'))
+  h.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-c', 'running', 'Read the docs'))
+  h.emit(laneEvent(PARENT, T0 - 30_000, 'tool-a', 'failed', 'Review the diff'))
+  h.emit(laneEvent(PARENT, T0 - 30_000, 'tool-b', 'failed', 'Run the tests'))
+  h.emit(laneEvent(PARENT, T0 - 30_000, 'tool-c', 'completed', 'Read the docs'))
+  h.hit(PARENT)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.equal(
+    h.sent[0]!.message,
+    usageLimitResumeMessage({ stopped: true, subagents: ['Review the diff', 'Run the tests'] }),
+  )
+  assert.match(h.sent[0]!.message, /- Review the diff\n- Run the tests/)
+  assert.doesNotMatch(h.sent[0]!.message, /Read the docs/)
+})
+
+test('sub-agents of a CLI that failed while the provider was limited get their parent one message at the reset', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.limits.set('claude', { limited: true, resetsAt: T0 + 2 * HOUR, windowId: 'five_hour' })
+  // The parent's turn ended long ago; its background agent fails on the limit.
+  h.emit(laneEvent(PARENT, T0 - HOUR, 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'failed', 'Index the repository'))
+  // Then the parent itself is stopped by the same limit: still one message.
+  h.hit(PARENT)
+  assert.equal(h.resumer.state().notices.length, 1)
+  h.limits.delete('claude')
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0]!.message, usageLimitResumeMessage({ stopped: true, subagents: ['Index the repository'] }))
+})
+
+test('when the limit stopped only sub-agents of the CLI, the parent is asked to continue them, not its own turn', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.limits.set('claude', { limited: true, resetsAt: T0 + 2 * HOUR, windowId: 'five_hour' })
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'failed', 'Index the repository'))
+  h.limits.delete('claude')
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.match(h.sent[0]!.message, /^\[BuildDog\] Your usage limit has reset\.\n\n/)
+  assert.doesNotMatch(h.sent[0]!.message, /Continue where you left off/)
+  assert.match(h.sent[0]!.message, /- Index the repository/)
+})
+
+test('a sub-agent of a CLI that failed while nothing was limited is not taken for one that the limit stopped', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'failed', 'Index the repository'))
+  assert.equal(h.resumer.state().notices.length, 0)
+  await h.advance(3 * HOUR)
+  assert.equal(h.sent.length, 0)
+})
+
+// ── A restart, a crash, pacing and the tries ─────────────────────────────
+
+function turnEnd(chat: typeof CHAT, at: number, payload: Record<string, unknown> = {}): ConversationEvent {
+  return {
+    id: `end-${chat.agentId}-${at}`,
+    sessionId: `s-${chat.agentId}`,
+    ...chat,
+    providerId: 'claude-agent',
+    modelId: 'default',
+    type: payload.reason || payload.failure ? 'turn_failed' : 'turn_completed',
+    createdAt: at,
+    payload: { turnId: 't', ...payload },
+  }
+}
+
+const chatN = (n: number) => ({ workspaceId: 'ws-1', agentId: `agent-${n}` })
+
+/** The app is back: its chats are on record before the ledger starts, as they are at a real start. */
+async function restarted(storage: UsageLimitResumeStorage, now: number, setup: (h: Harness) => void): Promise<Harness> {
+  const h = harness({ storage, now })
+  setup(h)
+  await h.resumer.start()
+  return h
+}
+
+test('a restart writes down only the chats that were working, and sends each one on once the app is back', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  const working = chatN(1)
+  const finished = chatN(2)
+  const failed = chatN(3)
+  const stoppedByPerson = chatN(4)
+  before.addChat(working, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.addChat(finished, { phase: 'completed' })
+  before.addChat(failed, { phase: 'failed' })
+  // The person pressed Stop: the turn ended, and the chat reads as done.
+  before.addChat(stoppedByPerson, { phase: 'completed' })
+  await before.resumer.recordRestart()
+  // What the stop itself does is not heard: the turn it interrupts is not the person's stop.
+  before.emit(turnEnd(working, T0, { reason: 'interrupted' }))
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    for (const chat of [working, finished, failed, stoppedByPerson]) h.addChat(chat, { phase: 'idle' })
+  })
+  await after.advance(MINUTE)
+  assert.deepEqual(
+    after.sent.map((sent) => sent.chat),
+    [working],
+  )
+  assert.equal(after.sent[0]!.message, RESTART_RESUME_MESSAGE)
+  assert.match(RESTART_RESUME_MESSAGE, /check what is already done/)
+  // Once sent, its notice is gone.
+  assert.deepEqual(after.resumer.state().notices, [])
+})
+
+test('a chat that the person stops while its resume runs is not sent on again', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+  })
+  await after.advance(MINUTE)
+  assert.equal(after.sent.length, 1)
+  // The person presses Stop on the resumed turn.
+  after.emit(turnEnd(CHAT, after.now(), { reason: 'interrupted' }))
+  await after.resumer.recordRestart()
+  await after.resumer.dispose()
+
+  const again = await restarted(storage, T0 + 10 * MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+  })
+  await again.advance(10 * MINUTE)
+  assert.equal(again.sent.length, 0)
+})
+
+test('after a restart, sub-agents are sent on before the chats that wait on them', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  const parent = chatN(1)
+  const children = [chatN(2), chatN(3)]
+  before.addChat(parent, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  for (const child of children) {
+    before.addChat(child, { phase: 'running', turnStartedAt: T0 - MINUTE })
+    before.records.set(`${child.workspaceId}/${child.agentId}`, { settled: false, subagentOf: parent.agentId })
+  }
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(parent, { phase: 'idle' })
+    for (const child of children) {
+      h.addChat(child, { phase: 'idle' })
+      h.records.set(`${child.workspaceId}/${child.agentId}`, { settled: false, subagentOf: parent.agentId })
+    }
+  })
+  await after.advance(MINUTE)
+  assert.deepEqual(
+    after.sent.map((sent) => sent.chat.agentId),
+    [...children.map((child) => child.agentId), parent.agentId],
+  )
+  // Each sub-agent goes on as a new round, so that its parent hears how it ends.
+  assert.deepEqual(
+    after.rounds.map((round) => round.chat.agentId),
+    children.map((child) => child.agentId),
+  )
+})
+
+test('a chat whose CLI still ran sub-agents of its own at the restart is told which of them stopped', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(PARENT, { phase: 'idle' })
+  before.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-a', 'running', 'Watch the build'))
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(PARENT, { phase: 'idle' })
+  })
+  await after.advance(MINUTE)
+  assert.equal(after.sent.length, 1)
+  assert.equal(after.sent[0]!.message, restartResumeMessage({ stopped: false, subagents: ['Watch the build'] }))
+})
+
+test('resumes go out a few at a time, with a short gap between', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  const chats = [1, 2, 3, 4, 5].map(chatN)
+  for (const chat of chats) before.addChat(chat, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    for (const chat of chats) h.addChat(chat, { phase: 'idle' })
+  })
+  // The minute that the notice says so, then the first few.
+  await after.advance(RESTART_NOTICE_MS)
+  assert.equal(after.sent.length, RESUME_BATCH)
+  await after.advance(RESUME_GAP_MS - 1)
+  assert.equal(after.sent.length, RESUME_BATCH)
+  await after.advance(1)
+  assert.equal(after.sent.length, chats.length)
+})
+
+test('after a crash a chat is sent on once, and not again when the app goes down during that resume', async () => {
+  const storage = memoryStorage()
+  const first = await started({ storage })
+  first.addChat(CHAT, { phase: 'idle' })
+  // The start closed the turn that the crash left open in this chat.
+  first.resumer.noteInterruptedTurns([CHAT])
+  await first.advance(MINUTE)
+  assert.equal(first.sent.length, 1)
+  assert.equal(first.sent[0]!.message, RESTART_RESUME_MESSAGE)
+  await first.resumer.flush()
+  // It crashes again while that resume runs: nothing is written on the way down.
+
+  const second = await restarted(storage, T0 + 5 * MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+    h.resumer.noteInterruptedTurns([CHAT])
+  })
+  await second.advance(10 * MINUTE)
+  assert.equal(second.sent.length, 0)
+  assert.match(second.logs.join('\n'), /not sent again/)
+})
+
+test('a resume that the limit stops again waits for the new reset', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat()
+  h.hit(CHAT, { resetsAt: T0 + 2 * HOUR })
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  // The resumed turn runs into a weekly limit that resets much later.
+  h.hit(CHAT, { resetsAt: T0 + 30 * HOUR, windowId: 'seven_day' })
+  h.emit(turnEnd(CHAT, h.now(), { reason: 'provider', failure: { kind: 'usage_limit', retryable: true } }))
+  assert.equal(notice(h)!.resetsAt, T0 + 30 * HOUR)
+  assert.ok(notice(h)!.resumeAt! > T0 + 30 * HOUR)
+  await h.advance(20 * HOUR)
+  assert.equal(h.sent.length, 1)
+  await h.advance(10 * HOUR)
+  assert.equal(h.sent.length, 2)
+})
+
+test('one stop is resumed at most three times, and then its notice waits for the person', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat()
+  h.hit()
+  for (let n = 1; n <= MAX_RESUME_ATTEMPTS; n += 1) {
+    await h.advance(2 * HOUR + 2 * MINUTE)
+    assert.equal(h.sent.length, n)
+    // The same limit stops the resumed turn again.
+    h.hit()
+    h.emit(turnEnd(CHAT, h.now(), { reason: 'provider', failure: { kind: 'usage_limit', retryable: true } }))
+  }
+  await h.advance(10 * HOUR)
+  assert.equal(h.sent.length, MAX_RESUME_ATTEMPTS)
+  const waiting = notice(h)!
+  assert.equal(waiting.resumeAt, null)
+  assert.match(waiting.failure ?? '', /each of the 3 times/)
+  // The person's Retry sends it, and starts the count again.
+  h.resumer.update({ kind: 'retry', ...CHAT })
+  await h.advance(MINUTE)
+  assert.equal(h.sent.length, MAX_RESUME_ATTEMPTS + 1)
+})
+
+test('a resume whose turn finished is forgotten, so that a later restart does not send it again', async () => {
+  const storage = memoryStorage()
+  const h = await started({ storage })
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat()
+  h.hit()
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  h.emit(turnEnd(CHAT, h.now()))
+  await h.resumer.recordRestart()
+  await h.resumer.dispose()
+  const after = await restarted(storage, h.now() + MINUTE, (h) => {
+    h.addChat()
+  })
+  await after.advance(10 * MINUTE)
+  assert.equal(after.sent.length, 0)
+})
+
+test('a quit while the CLI is still confirming the person’s Stop does not take the turn or its sub-agents for stopped work', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.addChat(PARENT, { phase: 'idle' })
+  before.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-a', 'running', 'Watch the build'))
+  // The person pressed Stop in both chats a moment before the quit.
+  before.stops.set(`s-${CHAT.agentId}`, T0)
+  before.stops.set(`s-${PARENT.agentId}`, T0)
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+    h.addChat(PARENT, { phase: 'idle' })
+  })
+  await after.advance(10 * MINUTE)
+  assert.equal(after.sent.length, 0)
+})
+
+test('a turn that started after an earlier Stop is still written down at a restart', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.stops.set(`s-${CHAT.agentId}`, T0 - HOUR)
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+  })
+  await after.advance(10 * MINUTE)
+  assert.equal(after.sent.length, 1)
+})
+
+test('a turn that a crash left open more than two days ago is not sent on', async () => {
+  const h = await started()
+  h.addChat(CHAT, { phase: 'idle' })
+  h.addChat(OTHER, { phase: 'idle' })
+  h.resumer.noteInterruptedTurns([
+    { ...CHAT, lastEventAt: T0 - 3 * 24 * HOUR },
+    { ...OTHER, lastEventAt: T0 - HOUR },
+  ])
+  await h.advance(10 * MINUTE)
+  assert.deepEqual(
+    h.sent.map((sent) => sent.chat),
+    [OTHER],
+  )
+})
+
+test('after a crash, a chat whose provider is still limited waits for the reset instead of spending a try', async () => {
+  const h = await started()
+  h.addChat(CHAT, { phase: 'idle' })
+  h.limits.set('claude', { limited: true, resetsAt: T0 + 2 * HOUR, windowId: 'five_hour' })
+  h.resumer.noteInterruptedTurns([CHAT])
+  await h.advance(10 * MINUTE)
+  assert.equal(h.sent.length, 0)
+  h.limits.delete('claude')
+  await h.advance(2 * HOUR)
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0]!.message, RESTART_RESUME_MESSAGE)
+})
+
+test('a sub-agent whose resume is refused fails its round, and Retry resumes it again', async () => {
+  const h = await started()
+  h.addChat(PARENT)
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.answerSends(() => ({ ok: false, message: 'The chat has no folder on this machine' }))
+  h.hit(CHILD)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  // The round that the resume began is told that the send was refused.
+  assert.deepEqual(h.followUps, [{ chat: CHILD, ok: false }])
+  const refused = h.resumer.state().notices.find((entry) => entry.agentId === CHILD.agentId)!
+  assert.match(refused.failure ?? '', /no folder/)
+  // The round that the resume itself began is not the parent's next task.
+  h.answerSends(() => ({ ok: true }))
+  h.resumer.update({ kind: 'retry', ...CHILD })
+  await h.advance(MINUTE)
+  assert.equal(h.sent.length, 2)
+  assert.equal(h.rounds.length, 2)
+  assert.deepEqual(h.followUps.at(-1), { chat: CHILD, ok: true })
+})
+
+test('a sub-agent whose next round cannot start is not sent anything', async () => {
+  const h = await started()
+  h.addChat(PARENT)
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  // Its record no longer says that it ended: there is no round to resume.
+  h.refuseRounds()
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 0)
+  assert.equal(h.resumer.state().notices.length, 0)
+  assert.match(h.logs.join('\n'), /next round could not start/)
+})
+
+test('a resume is sent only once the mark that it is under way is written', async () => {
+  let release: () => void = () => undefined
+  const writes: string[] = []
+  const storage: UsageLimitResumeStorage = {
+    read: async () => null,
+    write: (body) => {
+      writes.push(body)
+      // The write that marks the resume as under way waits.
+      if (!body.includes('"inFlight"')) return Promise.resolve()
+      return new Promise<void>((resolve) => {
+        release = resolve
+      })
+    },
+  }
+  const h = await started({ storage })
+  h.addChat()
+  h.hit()
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.ok(writes.some((body) => body.includes('"inFlight"')))
+  assert.equal(h.sent.length, 0)
+  release()
+  await settle()
+  await settle()
+  assert.equal(h.sent.length, 1)
+})
+
+test('a sub-agent of a CLI that failed early in a long turn is not named when the limit stops the turn later', async () => {
+  const h = await started()
+  h.addChat(PARENT)
+  h.emit(userMessage(PARENT, T0 - 2 * HOUR))
+  h.emit(laneEvent(PARENT, T0 - 2 * HOUR, 'tool-a', 'running', 'Try the old approach'))
+  // It failed for its own reasons an hour and a half before the limit.
+  h.emit(laneEvent(PARENT, T0 - 90 * MINUTE, 'tool-a', 'failed', 'Try the old approach'))
+  h.emit(laneEvent(PARENT, T0 - 10 * MINUTE, 'tool-b', 'running', 'Run the tests'))
+  h.emit(laneEvent(PARENT, T0 - 20_000, 'tool-b', 'failed', 'Run the tests'))
+  h.hit(PARENT)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0]!.message, usageLimitResumeMessage({ stopped: true, subagents: ['Run the tests'] }))
+})
+
+test('a CLI sub-agent that the limit stops while a resume runs gets a resume of its own after that turn', async () => {
+  const h = await started()
+  h.addChat(PARENT)
+  h.hit(PARENT)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  // The resumed turn starts a sub-agent, which a weekly limit then stops.
+  h.limits.set('claude', { limited: true, resetsAt: h.now() + 5 * HOUR, windowId: 'seven_day' })
+  h.emit(laneEvent(PARENT, h.now(), 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, h.now(), 'tool-a', 'failed', 'Index the repository'))
+  h.emit(turnEnd(PARENT, h.now()))
+  await h.advance(4 * HOUR)
+  assert.equal(h.sent.length, 1)
+  h.limits.delete('claude')
+  await h.advance(2 * HOUR)
+  assert.equal(h.sent.length, 2)
+  assert.equal(h.sent[1]!.message, usageLimitResumeMessage({ stopped: false, subagents: ['Index the repository'] }))
+})
+
+test('a CLI sub-agent that the limit stops while a restart’s resume waits is not named as stopped by the restart', async () => {
+  const h = await started()
+  h.addChat(PARENT, { phase: 'idle' })
+  h.resumer.noteInterruptedTurns([PARENT])
+  h.limits.set('claude', { limited: true, resetsAt: h.now() + 2 * HOUR, windowId: 'five_hour' })
+  h.emit(laneEvent(PARENT, h.now(), 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, h.now(), 'tool-a', 'failed', 'Index the repository'))
+  h.limits.delete('claude')
+  await h.advance(10 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0]!.message, RESTART_RESUME_MESSAGE)
+  h.emit(turnEnd(PARENT, h.now()))
+  await h.advance(10 * MINUTE)
+  assert.equal(h.sent.length, 2)
+  assert.equal(h.sent[1]!.message, usageLimitResumeMessage({ stopped: false, subagents: ['Index the repository'] }))
+})
+
+test('a sub-agent is not resumed once the person has written to its parent, nor once its parent is gone', async () => {
+  const h = await started()
+  h.addChat(PARENT)
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  h.sessions.find((session) => session.agentId === PARENT.agentId)!.lastUserMessageAt = T0 + HOUR
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 0)
+  assert.match(h.logs.join('\n'), /written to its parent since/)
+
+  const gone = await started()
+  gone.addChat(CHILD)
+  gone.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  gone.hit(CHILD)
+  await gone.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(gone.sent.length, 0)
+  assert.match(gone.logs.join('\n'), /parent was deleted/)
+})
+
+test('turning the setting off takes back the resumes after a limit that are only scheduled', async () => {
+  const h = await started()
+  h.addChat(CHAT)
+  h.addChat(OTHER, { phase: 'idle' })
+  h.hit(CHAT)
+  // A restart's resume does not follow the setting.
+  h.resumer.noteInterruptedTurns([OTHER])
+  assert.notEqual(notice(h)!.resumeAt, null)
+  h.resumer.update({ kind: 'auto', enabled: false })
+  assert.equal(notice(h)!.resumeAt, null)
+  await h.advance(3 * HOUR)
+  assert.deepEqual(
+    h.sent.map((sent) => sent.chat),
+    [OTHER],
+  )
+})
+
+test('after a restart the chat says so for a minute, with Cancel, before it is sent on', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.addChat(OTHER, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + HOUR, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+    h.addChat(OTHER, { phase: 'idle' })
+  })
+  const shown = notice(after)!
+  assert.equal(shown.reason, 'restart')
+  assert.equal(shown.provider, null)
+  assert.equal(shown.resumeAt, T0 + HOUR + RESTART_NOTICE_MS)
+  await after.advance(RESTART_NOTICE_MS - 1)
+  assert.equal(after.sent.length, 0)
+  // The person cancels one: it goes, notice and all.
+  after.resumer.update({ kind: 'cancel', ...CHAT })
+  assert.equal(notice(after), null)
+  await after.advance(10 * MINUTE)
+  assert.deepEqual(
+    after.sent.map((sent) => sent.chat),
+    [OTHER],
+  )
+})
+
+test('a refused resume after a restart stays on the chat, and its Retry is a new command', async () => {
+  const h = await started()
+  h.addChat(CHAT, { phase: 'idle' })
+  h.answerSends(() => ({ ok: false, message: 'The chat has no folder on this machine' }))
+  h.resumer.noteInterruptedTurns([CHAT])
+  await h.advance(RESTART_NOTICE_MS)
+  assert.equal(h.sent.length, 1)
+  const refused = notice(h)!
+  assert.equal(refused.reason, 'restart')
+  assert.match(refused.failure ?? '', /no folder/)
+  h.answerSends(() => ({ ok: true }))
+  h.resumer.update({ kind: 'retry', ...CHAT })
+  await h.advance(MINUTE)
+  assert.equal(h.sent.length, 2)
+  assert.notEqual(h.sent[1]!.commandId, h.sent[0]!.commandId)
 })

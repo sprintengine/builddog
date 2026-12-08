@@ -41,6 +41,7 @@ const PROJECT_LOGO_CANDIDATES = [
 // hand-assembled bundle's `Resources/`. Tried in order after every top-level
 // candidate, each by a single existence check on its exact path — still no
 // walk.
+// not-copy: these are file paths that the code looks for on disk.
 const PROJECT_LOGO_NESTED_CANDIDATES = ['build/icon.icns', 'resources/icon.icns', 'Resources/AppIcon.icns'] as const
 
 // The folders a web project keeps its favicon in, each listed once and ranked

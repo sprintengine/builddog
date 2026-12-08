@@ -63,18 +63,20 @@ function whenWords(at: number, now: number): string {
 /** The banner's line: "Scheduled agents paused until 3:00 PM", or "… paused" until resumed. */
 export function scheduledAgentsPauseWords(pause: ScheduledAgentsPause, now: number): string {
   return pause.until === null
-    ? 'Scheduled agents paused'
-    : `Scheduled agents paused until ${whenWords(pause.until, now)}`
+    ? copy.utils.scheduledAgentsPause.scheduledAgentsPaused
+    : copy.utils.scheduledAgentsPause.scheduledAgentsPausedUntil(whenWords(pause.until, now))
 }
 
 /** A paused schedule's status line: "Paused since 3:12 PM", "Paused since Mon 21 Sep". */
 export function pausedSinceWords(pausedAt: number, now: number): string {
-  if (sameDay(pausedAt, now)) return `Paused since ${formatTimeOfDay(pausedAt)}`
-  return `Paused since ${new Date(pausedAt).toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  })}`
+  if (sameDay(pausedAt, now)) return copy.utils.scheduledAgentsPause.pausedSince(formatTimeOfDay(pausedAt))
+  return copy.utils.scheduledAgentsPause.pausedSince(
+    new Date(pausedAt).toLocaleDateString(undefined, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }),
+  )
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -132,7 +134,9 @@ async function acrossOwnedMachines(
 
 /** "build-box", "build-box and nas", "build-box, nas and pi". */
 function listed(names: readonly string[]): string {
-  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+  return names.length <= 1
+    ? (names[0] ?? '')
+    : copy.utils.scheduledAgentsPause.listedAnd(names.slice(0, -1).join(', '), names.at(-1))
 }
 
 /**
@@ -150,13 +154,13 @@ export async function pauseAllScheduledAgents(choice: PauseAllChoice): Promise<b
     return false
   }
   const machines = await acrossOwnedMachines(ownedScheduledMachines(), choice.until)
-  const where = machines.done.length ? ` Here and on ${listed(machines.done)}.` : ''
+  const here = machines.done.length ? copy.utils.scheduledAgentsPause.hereAndOn(listed(machines.done)) : ''
   showToast({
     tone: machines.missed.length ? 'warn' : 'neutral',
     title: scheduledAgentsPauseWords(result.pause, Date.now()),
     description: machines.missed.length
-      ? `${where.trim()} Not paused: ${machines.missed.join(' ')} Its schedules keep running there.`.trim()
-      : where.trim() || undefined,
+      ? copy.utils.scheduledAgentsPause.notPausedThere(here, machines.missed.join(' '))
+      : here || undefined,
   })
   return true
 }

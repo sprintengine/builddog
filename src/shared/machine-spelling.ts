@@ -1,6 +1,7 @@
 import { parseEnvironmentRoute } from '../../packages/studio-protocol/src/environment'
 import { distroOfUncPath, toWslPath, wslToWindowsPath } from './host-paths'
 import { isMachinePath, machinePath, parseMachinePath } from './machine-paths'
+import { copy } from './copy'
 
 // How this computer spells the paths of another environment's machine, and
 // how that machine spells them. A chat
@@ -78,10 +79,12 @@ function wslSpelling(distro: string, driveMountRoot: WslDriveMount): MachineSpel
     refusal: (folder) => {
       const share = distroOfUncPath(folder)
       if (share !== null)
-        return share.toLowerCase() === distro.toLowerCase() ? null : `${folder} is in WSL: ${share}, not in ${distro}.`
-      if (folder.startsWith('\\\\')) return `${folder} is a network share, which WSL: ${distro} cannot open.`
+        return share.toLowerCase() === distro.toLowerCase()
+          ? null
+          : copy.shared.machineSpelling.isInWSLNotIn(folder, share, distro)
+      if (folder.startsWith('\\\\')) return copy.shared.machineSpelling.isANetworkShareWhich(folder, distro)
       if (/^[A-Za-z]:[\\/]/u.test(folder) && driveMountRoot() === null)
-        return `WSL: ${distro} mounts no Windows drives (automount is off in its /etc/wsl.conf), so a chat in ${folder} cannot run there.`
+        return copy.shared.machineSpelling.wSLMountsNoWindowsDrives(distro, folder)
       return null
     },
   }

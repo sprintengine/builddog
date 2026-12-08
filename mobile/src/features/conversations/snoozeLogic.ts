@@ -25,7 +25,15 @@ const DAY_MS = 24 * HOUR_MS;
 const EVENING_HOUR = 18;
 /** Wake hour for the calendar presets ("Tomorrow", "Next week"). */
 const MORNING_HOUR = 9;
-const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_SHORT = [
+  copy.phone.conversations.snoozeLogic.sun,
+  copy.phone.conversations.snoozeLogic.mon,
+  copy.phone.conversations.snoozeLogic.tue,
+  copy.phone.conversations.snoozeLogic.wed,
+  copy.phone.conversations.snoozeLogic.thu,
+  copy.phone.conversations.snoozeLogic.fri,
+  copy.phone.conversations.snoozeLogic.sat,
+];
 
 export type SnoozePresetId = "hour" | "three-hours" | "evening" | "tomorrow" | "next-week";
 

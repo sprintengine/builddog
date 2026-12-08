@@ -55,12 +55,14 @@ test('the weekly of the model extra usage covers is a model row, named by the se
   expect(readClaudeRateLimitInfo(info, 'claude-fable-5')?.updates[0]).toMatchObject({
     id: 'seven_day_overage_included',
     label: 'Weekly · Fable',
+    model: 'fable',
     usedPercent: 90,
     durationMs: 7 * 24 * HOUR,
     scope: 'model',
     status: 'warning',
   })
   expect(readClaudeRateLimitInfo(info, 'default')?.updates[0]?.label).toBe('Weekly · Model')
+  expect(readClaudeRateLimitInfo(info, 'default')?.updates[0]?.model).toBeUndefined()
   expect(readClaudeRateLimitInfo(info)?.updates[0]?.label).toBe('Weekly · Model')
 })
 

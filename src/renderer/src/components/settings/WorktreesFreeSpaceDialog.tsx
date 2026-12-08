@@ -117,8 +117,11 @@ export function FreeSpaceDialog({
       </ModalBody>
       <ModalFooter>
         <span className="mr-auto text-meta text-[color:var(--text-muted)]">
-          {bytes ? `Frees about ${formatBytes(bytes)}` : removing.length ? '' : 'Nothing to remove'}
-          {clear && plan.keptReady.length ? `${bytes ? ', ' : 'Frees '}what installs took` : ''}
+          {copy.settings.worktreesFreeSpaceDialog.freesAbout(
+            bytes ? formatBytes(bytes) : null,
+            removing.length === 0,
+            Boolean(clear && plan.keptReady.length),
+          )}
         </span>
         <GhostButton size="sm" onClick={onClose}>
           {copy.settings.worktreesFreeSpaceDialog.cancel}
@@ -128,7 +131,9 @@ export function FreeSpaceDialog({
           disabled={nothing}
           onClick={() => void onRun({ remove: removing, clear: clear ? plan.keptReady : [] })}
         >
-          {bytes ? `Free ${formatBytes(bytes)}` : 'Free up space'}
+          {bytes
+            ? copy.settings.worktreesFreeSpaceDialog.free(formatBytes(bytes))
+            : copy.settings.worktreesFreeSpaceDialog.freeUpSpace}
         </DangerButton>
       </ModalFooter>
     </Modal>

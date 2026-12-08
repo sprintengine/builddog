@@ -24,6 +24,7 @@ import { gitRepoRootFor } from '../../main/git-repo-root'
 import type { ProjectLogoIo } from '../../main/project-logo'
 import { getWatchHub, type WatchHub } from '../../main/workspace-watch-hub'
 import { imageWithinDecodeLimits } from '../../shared/image-dimensions'
+import { copy as appCopy } from '../../shared/copy'
 
 // The files on this Studio's machine, by absolute path: what the protocol's
 // `files.*` methods by path and the `files.watchPath` stream do here
@@ -107,14 +108,14 @@ export type StudioFileSystem = {
  * can act on.
  */
 export function normalizeEntryName(rawName: string): string {
-  if (/[. ]$/u.test(rawName)) throw new Error('File and folder names cannot end with a period or space.')
+  if (/[. ]$/u.test(rawName)) throw new Error(appCopy.server.files.studioFileSystem.fileAndFolderNamesCannot)
   const name = rawName.trim()
   if (!name || name === '.' || name === '..' || /[/\\]/.test(name))
-    throw new Error('Enter a valid file or folder name.')
+    throw new Error(appCopy.server.files.studioFileSystem.enterAValidFileOr)
   if (/[\u0000-\u001f<>:"|?*]/u.test(name))
-    throw new Error('File and folder names cannot contain control characters or <>:"|?*.')
+    throw new Error(appCopy.server.files.studioFileSystem.fileAndFolderNamesCannot2)
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/iu.test(name))
-    throw new Error('That file or folder name is reserved by Windows.')
+    throw new Error(appCopy.server.files.studioFileSystem.thatFileOrFolderName)
   return name
 }
 
@@ -137,7 +138,7 @@ export function plainProjectLogoIo(): ProjectLogoIo {
     readFile,
     realpath,
     async downscaleRaster(bytes: Buffer, mimeType: string) {
-      if (!imageWithinDecodeLimits(bytes)) throw new Error('That picture is too large to decode.')
+      if (!imageWithinDecodeLimits(bytes)) throw new Error(appCopy.server.files.studioFileSystem.thatPictureIsTooLarge)
       return { bytes, mimeType }
     },
     join,
@@ -147,6 +148,7 @@ export function plainProjectLogoIo(): ProjectLogoIo {
 function defaultParent(): string | null {
   const home = homedir()
   if (!home) return null
+  // not-copy: The name of a folder in the home directory, which code looks for on disk.
   const documents = join(home, 'Documents')
   return existsSync(documents) ? documents : home
 }
@@ -210,7 +212,7 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
       const name = normalizeEntryName(nextName)
       const targetPath = join(dirname(sourcePath), name)
       if (targetPath === sourcePath) return targetPath
-      if (await pathExists(targetPath)) throw new Error(`A file or folder named "${name}" already exists.`)
+      if (await pathExists(targetPath)) throw new Error(appCopy.server.files.studioFileSystem.aFileOrFolderNamed(name))
       const from = owner ? await realFolderPath(sourcePath) : sourcePath
       await moveConfined(from, join(dirname(from), name))
       return targetPath
@@ -223,7 +225,7 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
       // A folder copied into itself would copy its own copy without end, and a
       // file or folder copied over itself would be emptied before it is read.
       if (isInsideOrEqual(into, from) || join(into, sourceName) === from)
-        throw new Error('Cannot copy a file or folder into itself.')
+        throw new Error(appCopy.server.files.studioFileSystem.cannotCopyAFileOr)
       if (onConflict === 'rename') {
         const destinationPath = await getUniqueCopyPath(toFolder, sourceName, sourcePath, pathExists)
         await copyConfined(from, join(into, basename(destinationPath)), { hardLinks })
@@ -232,34 +234,37 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
       const destinationPath = join(toFolder, sourceName)
       const overwrite = onConflict === 'overwrite'
       if (!overwrite && (await pathExists(destinationPath)))
-        throw new Error(`A file or folder named "${sourceName}" already exists.`)
+        throw new Error(appCopy.server.files.studioFileSystem.aFileOrFolderNamed(sourceName))
       await copyConfined(from, join(into, sourceName), { overwrite, hardLinks })
       return destinationPath
     },
     async move(sourcePath, toFolder, owner) {
-      if (isInsideOrEqual(toFolder, sourcePath)) throw new Error('Cannot move a file or folder into itself.')
+      if (isInsideOrEqual(toFolder, sourcePath))
+        throw new Error(appCopy.server.files.studioFileSystem.cannotMoveAFileOr)
       const sourceName = basename(sourcePath)
       const destinationPath = join(toFolder, sourceName)
       if (destinationPath === sourcePath) return sourcePath
-      if (await pathExists(destinationPath)) throw new Error(`A file or folder named "${sourceName}" already exists.`)
+      if (await pathExists(destinationPath))
+        throw new Error(appCopy.server.files.studioFileSystem.aFileOrFolderNamed(sourceName))
       const from = owner ? await realFolderPath(sourcePath) : sourcePath
       const into = owner ? await realpath(toFolder) : toFolder
       await moveConfined(from, join(into, sourceName))
       return destinationPath
     },
     async trash(path) {
-      if (!options.trash)
-        throw new Error('This BuildDog cannot reach a Trash on its machine. Remove the file there by hand.')
+      if (!options.trash) throw new Error(appCopy.server.files.studioFileSystem.thisBuildDogCannotReachA)
       await options.trash(path)
     },
 
     async watch(path, includeIgnored, listener) {
-      if (!(await pathExists(path))) return { ok: false, message: 'That folder is not there.' }
+      if (!(await pathExists(path)))
+        return { ok: false, message: appCopy.server.files.studioFileSystem.thatFolderIsNotThere }
       try {
         const subscription = hub.subscribe(path, listener, { includeIgnored })
         return { ok: true, dispose: () => subscription.close() }
       } catch (error) {
-        if (isMissingPathError(error)) return { ok: false, message: 'That folder is not there.' }
+        if (isMissingPathError(error))
+          return { ok: false, message: appCopy.server.files.studioFileSystem.thatFolderIsNotThere }
         throw error
       }
     },

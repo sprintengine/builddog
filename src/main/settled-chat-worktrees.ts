@@ -3,6 +3,7 @@ import type { SettledChatWorktreeOps } from './settled-chat-deletion'
 import { defaultSlotGitRunner, readSlotStatus, type SlotGitRunner } from './worktree-pool/slot-git'
 import type { WorktreePoolService } from './worktree-pool/worktree-pool-service'
 import type { createWorktreeInventory } from './worktree-pool/worktree-inventory'
+import { copy } from '../shared/copy'
 
 /**
  * A deleted chat's worktree, as this machine's git and worktree pool see it
@@ -46,10 +47,11 @@ export function createSettledChatWorktreeOps(deps: {
       const outcome = await deps.pool.release(lease.leaseId)
       if (outcome === 'returned' || outcome === 'not-found') return { result: 'returned' }
       if (outcome === 'held') {
-        return { result: 'kept', detail: 'It has changes, so the pool holds it for you in Settings ▸ Worktrees.' }
+        return { result: 'kept', detail: copy.main.settledChatWorktrees.itHasChangesSoThe }
       }
-      if (outcome === 'busy') return { result: 'kept', detail: 'Another BuildDog is using its pool.' }
-      return { result: 'kept', detail: 'Something still runs in it; the next cleanup returns it.' }
+      if (outcome === 'busy')
+        return { result: 'kept', detail: copy.main.settledChatWorktrees.anotherBuildDogIsUsingIts }
+      return { result: 'kept', detail: copy.main.settledChatWorktrees.somethingStillRunsInIt }
     },
     removeWorktree: (input) => deps.inventory.removeOther(input),
   }

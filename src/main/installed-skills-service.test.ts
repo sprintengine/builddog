@@ -318,11 +318,13 @@ test('a Claude project plugin receipt matches the Windows project however the pa
       path: 'C:\\Users\\dev\\.claude\\plugins\\cache\\acme\\tools\\1.0.0\\skills',
       scope: 'project',
       origin: 'Plugin: tools@acme',
+      plugin: 'tools',
     },
     {
       path: 'C:\\Users\\dev\\.claude\\plugins\\cache\\acme\\shared\\2.0.0\\skills',
       scope: 'global',
       origin: 'Plugin: shared@acme',
+      plugin: 'shared',
     },
   ])
   // A package inside the checkout inherits the checkout's project plugins.

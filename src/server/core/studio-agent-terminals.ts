@@ -35,7 +35,6 @@ import { usageLimitsStore, usageRateLimit } from '../../main/usage-limits/store'
 import type { WorkspaceRegistryService } from '../../main/workspace-registry-service'
 import type { WorkspaceSyncService } from '../../main/workspace-sync-service'
 import { worktreeLeases } from '../../main/worktree-leases'
-import type { AgentLaunchRequest, AgentLaunchResult } from '../../shared/agent-launch'
 import { conversationSummaryPhase, terminalAgentWorking } from '../../shared/conversation/phase'
 import { isSettledWorkspace } from '../../shared/workspace-lifecycle'
 import type { StudioPlatform } from '../platform/platform'
@@ -82,8 +81,6 @@ export type StudioTerminalHost = {
   logMainPerfEvent?: TerminalRuntimeOptions['logMainPerfEvent']
   /** Whether a window may take over a running terminal's output (the pane pop-out guard). */
   mayAttach?: (windowKey: string, sessionId: string) => boolean | Promise<boolean>
-  /** A launch went through: the shell's analytics hear its shape. */
-  onLaunched?: (request: AgentLaunchRequest, result: Extract<AgentLaunchResult, { ok: true }>) => void
 }
 
 export type StudioAgentTerminalsDeps = {
@@ -365,9 +362,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     ...registered,
     async launch(request) {
       deps.beforeLaunch?.()
-      const result = await registered.launch(request)
-      if (result.ok) host.onLaunched?.(request, result)
-      return result
+      return registered.launch(request)
     },
   }
   // A live launched session whose agent is missing from its workspace is adopted.

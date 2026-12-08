@@ -196,7 +196,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     if (method === 'doors.open') return { opened: typeof given.id === 'string' && options.client.openDoor(given.id) }
     if (method === 'events.subscribe') {
       const event = given.event
-      if (typeof event !== 'string') throw new Error('"events.subscribe" takes an event.')
+      if (typeof event !== 'string') throw new Error(copy.modules.extensionFrameHost.eventsSubscribeTakesAnEvent)
       // Once per event: more listeners in the frame share it.
       if (!followed.has(event))
         followed.set(
@@ -210,7 +210,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     if (method === 'tabs.focus') {
       const { workspaceId, kind, id, line, column } = given
       if (typeof workspaceId !== 'string' || (kind !== 'chat' && kind !== 'file') || typeof id !== 'string')
-        throw new Error('"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.')
+        throw new Error(copy.modules.extensionFrameHost.tabsFocusTakesAWorkspaceId)
       const position = (value: unknown) =>
         value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1)
       if (!position(line) || !position(column)) throw new Error(copy.modules.extensionFrameHost.focusPositionNotWhole)
@@ -233,7 +233,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         }),
       }
     }
-    throw new Error(`"${method}" is not carried out in a window.`)
+    throw new Error(copy.modules.extensionFrameHost.isNotCarriedOutIn(method))
   }
 
   async function request(id: number, method: string, params: unknown): Promise<void> {
@@ -330,7 +330,9 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
           options.onLeaving?.()
         } else if (message.event === EXTENSION_FRAME_EVENTS.failed) {
           const words = (message.payload as { message?: unknown } | null)?.message
-          options.onFailed(typeof words === 'string' ? words.slice(0, 500) : 'The extension could not draw this.')
+          options.onFailed(
+            typeof words === 'string' ? words.slice(0, 500) : copy.modules.extensionFrameHost.theExtensionCouldNotDraw,
+          )
         }
       }
     },

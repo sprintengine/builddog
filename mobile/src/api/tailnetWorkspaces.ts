@@ -177,7 +177,7 @@ async function ask<T>(
     const answer = await Promise.race([
       desktopStudio(options, studio).then(read),
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error("The desktop did not answer in time.")), READ_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error(copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer)), READ_TIMEOUT_MS);
       }),
     ]);
     return { ok: true, data: answer };

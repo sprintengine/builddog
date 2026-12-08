@@ -161,6 +161,7 @@ export type SplitButtonProps = {
 // the one control the shared press does not fit (the split-button spec, under
 // States). The pressed half takes one more step of ground instead; `enabled:`
 // so a disabled half does not answer the press.
+// not-copy: Tailwind class names, which the stylesheet reads and no person does.
 const HALF =
   'inline-flex items-center bg-transparent text-[color:var(--text-default)] ' +
   'text-meta font-medium transition-colors hover:bg-[color:var(--bg-hover)] ' +

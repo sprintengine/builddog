@@ -37,6 +37,7 @@ import type {
   HostedCardFeed,
   HostedCardKind,
 } from '../../packages/studio-protocol/src/public'
+import { copy } from './copy'
 export type { CardAction, CardActionVerb, CardSurfaceView } from '../../packages/studio-protocol/src/public'
 export type { HostedCard, HostedCardFeed, HostedCardKind } from '../../packages/studio-protocol/src/public'
 
@@ -125,20 +126,23 @@ export function parseHostedCardFeed(source: unknown): HostedCardFeedParseResult 
     try {
       value = JSON.parse(source)
     } catch (error) {
-      return { ok: false, message: `Card feed is not valid JSON. ${formatError(error)}` }
+      return { ok: false, message: copy.shared.hostedCardFeed.cardFeedIsNotValid(formatError(error)) }
     }
   }
-  if (!isRecord(value)) return { ok: false, message: 'Card feed must be a JSON object.' }
+  if (!isRecord(value)) return { ok: false, message: copy.shared.hostedCardFeed.cardFeedMustBeA }
   if (value.schemaVersion !== HOSTED_CARD_FEED_SCHEMA_VERSION) {
     return {
       ok: false,
-      message: `Card feed schemaVersion ${JSON.stringify(value.schemaVersion)} is not one this build reads (${HOSTED_CARD_FEED_SCHEMA_VERSION}).`,
+      message: copy.shared.hostedCardFeed.cardFeedSchemaVersionIsNot(
+        JSON.stringify(value.schemaVersion),
+        HOSTED_CARD_FEED_SCHEMA_VERSION,
+      ),
     }
   }
   if (typeof value.updatedAt !== 'string' || Number.isNaN(Date.parse(value.updatedAt))) {
-    return { ok: false, message: 'Card feed updatedAt must be an ISO date-time.' }
+    return { ok: false, message: copy.shared.hostedCardFeed.cardFeedUpdatedAtMustBe }
   }
-  if (!Array.isArray(value.cards)) return { ok: false, message: 'Card feed cards must be an array.' }
+  if (!Array.isArray(value.cards)) return { ok: false, message: copy.shared.hostedCardFeed.cardFeedCardsMustBe }
 
   const cards: HostedCard[] = []
   const dropReasons: string[] = []
@@ -153,7 +157,7 @@ export function parseHostedCardFeed(source: unknown): HostedCardFeedParseResult 
     // the page: the first one wins and the second is dropped like any other
     // bad row.
     if (seen.has(parsed.card.slug)) {
-      dropReasons.push(`cards[${index}]: duplicate slug "${parsed.card.slug}".`)
+      dropReasons.push(copy.shared.hostedCardFeed.duplicateSlug(index, parsed.card.slug))
       continue
     }
     seen.add(parsed.card.slug)
@@ -171,35 +175,35 @@ export function parseHostedCardFeed(source: unknown): HostedCardFeedParseResult 
 // shares no object or array with the body it was parsed from, so a caller that
 // mutates a card cannot reach back into the cache or the response.
 function parseCard(raw: unknown): { ok: true; card: HostedCard } | { ok: false; message: string } {
-  if (!isRecord(raw)) return { ok: false, message: 'row must be an object.' }
+  if (!isRecord(raw)) return { ok: false, message: copy.shared.hostedCardFeed.rowMustBeAnObject }
   const slug = text(raw.slug)
-  if (!slug) return { ok: false, message: 'slug must be a non-empty string.' }
+  if (!slug) return { ok: false, message: copy.shared.hostedCardFeed.slugMustBeANon }
   const kind = text(raw.kind)
   if (!kind || !CARD_KINDS.includes(kind as HostedCardKind)) {
-    return { ok: false, message: `"${slug}" has kind ${JSON.stringify(raw.kind)}, which is not one this build knows.` }
+    return { ok: false, message: copy.shared.hostedCardFeed.hasKindWhichIsNot(slug, JSON.stringify(raw.kind)) }
   }
   const title = text(raw.title)
-  if (!title) return { ok: false, message: `"${slug}" has no title.` }
+  if (!title) return { ok: false, message: copy.shared.hostedCardFeed.hasNoTitle(slug) }
   const dek = text(raw.dek)
-  if (!dek) return { ok: false, message: `"${slug}" has no dek.` }
+  if (!dek) return { ok: false, message: copy.shared.hostedCardFeed.hasNoDek(slug) }
   const art = text(raw.art)
   // Artwork is a name the app ships. Anything with a scheme or a slash is
   // somebody trying to serve a picture from their own host.
   if (!art || /[:/\\]/.test(art)) {
-    return { ok: false, message: `"${slug}" must name artwork this build ships, not a URL.` }
+    return { ok: false, message: copy.shared.hostedCardFeed.mustNameArtworkThisBuild(slug) }
   }
   const publishedAt = text(raw.publishedAt)
   if (!publishedAt || Number.isNaN(Date.parse(publishedAt))) {
-    return { ok: false, message: `"${slug}" has no publishedAt date.` }
+    return { ok: false, message: copy.shared.hostedCardFeed.hasNoPublishedAtDate(slug) }
   }
-  if (!Array.isArray(raw.go)) return { ok: false, message: `"${slug}" has no go list.` }
+  if (!Array.isArray(raw.go)) return { ok: false, message: copy.shared.hostedCardFeed.hasNoGoList(slug) }
 
   const go: CardAction[] = []
   for (const [index, entry] of raw.go.entries()) {
     const action = parseCardAction(entry)
     // An action this build cannot read makes the whole card untrustworthy: half
     // of Go is worse than none of it, so the row goes rather than the step.
-    if (!action.ok) return { ok: false, message: `"${slug}" go[${index}]: ${action.message}` }
+    if (!action.ok) return { ok: false, message: copy.shared.hostedCardFeed.go(slug, index, action.message) }
     go.push(action.action)
   }
 
@@ -208,7 +212,7 @@ function parseCard(raw: unknown): { ok: true; card: HostedCard } | { ok: false; 
   // lived only in the executor until 2026-09-06, which meant the home page drew
   // a button whose one press was always a toast.
   const refusal = refuseCardActions(go)
-  if (refusal) return { ok: false, message: `"${slug}" was dropped: ${refusal}` }
+  if (refusal) return { ok: false, message: copy.shared.hostedCardFeed.wasDropped(slug, refusal) }
 
   const card: HostedCard = { slug, kind: kind as HostedCardKind, title, dek, art, publishedAt, go }
   const credit = text(raw.credit)
@@ -226,27 +230,31 @@ function parseCard(raw: unknown): { ok: true; card: HostedCard } | { ok: false; 
  * a second hand-written check on the main side would be the thing that drifts.
  */
 export function parseCardAction(raw: unknown): { ok: true; action: CardAction } | { ok: false; message: string } {
-  if (!isRecord(raw)) return { ok: false, message: 'action must be an object.' }
+  if (!isRecord(raw)) return { ok: false, message: copy.shared.hostedCardFeed.actionMustBeAnObject }
   const verb = text(raw.verb)
   switch (verb) {
     case 'require.cli': {
       const cli = text(raw.cli)
-      return cli ? { ok: true, action: { verb, cli } } : { ok: false, message: 'require.cli needs a cli id.' }
+      return cli
+        ? { ok: true, action: { verb, cli } }
+        : { ok: false, message: copy.shared.hostedCardFeed.requireCliNeedsACli }
     }
     case 'install.mcp': {
       const id = text(raw.id)
-      return id ? { ok: true, action: { verb, id } } : { ok: false, message: 'install.mcp needs a server id.' }
+      return id
+        ? { ok: true, action: { verb, id } }
+        : { ok: false, message: copy.shared.hostedCardFeed.installMcpNeedsAServer }
     }
     case 'install.skill':
     case 'install.plugin': {
       const source = text(raw.source)
       const id = text(raw.id)
-      if (!source || !id) return { ok: false, message: `${verb} needs a source and an id.` }
+      if (!source || !id) return { ok: false, message: copy.shared.hostedCardFeed.needsASourceAndAn(verb) }
       return { ok: true, action: { verb, source, id } }
     }
     case 'open.chat': {
       const prompt = text(raw.prompt)
-      if (!prompt) return { ok: false, message: 'open.chat needs a prompt.' }
+      if (!prompt) return { ok: false, message: copy.shared.hostedCardFeed.openChatNeedsAPrompt }
       // A prompt is not just copy: it becomes the LAST argv token the agent CLI
       // is launched with (`{{prompt}}` in `resources/plugins/*/plugin.json`),
       // and there is no `--` in front of it. The shell is safe — every value is
@@ -259,13 +267,13 @@ export function parseCardAction(raw: unknown): { ok: true; action: CardAction } 
       if (prompt.startsWith('-')) {
         return {
           ok: false,
-          message: 'open.chat prompt must not begin with "-" — a leading dash is an option to a CLI, not a sentence.',
+          message: copy.shared.hostedCardFeed.openChatPromptMustNot,
         }
       }
       // Required, and required to be a boolean: a card that forgets to say
       // whether Go sends the prompt is a card nobody can read, and defaulting
       // either way would put words in the author's mouth.
-      if (typeof raw.send !== 'boolean') return { ok: false, message: 'open.chat needs send: true or false.' }
+      if (typeof raw.send !== 'boolean') return { ok: false, message: copy.shared.hostedCardFeed.openChatNeedsSendTrue }
       const action: Extract<CardAction, { verb: 'open.chat' }> = { verb, prompt, send: raw.send }
       const skills = stringList(raw.skills)
       if (skills) action.skills = skills
@@ -276,7 +284,7 @@ export function parseCardAction(raw: unknown): { ok: true; action: CardAction } 
     case 'open.surface': {
       const view = text(raw.view)
       if (!CARD_SURFACE_VIEWS.includes(view as CardSurfaceView)) {
-        return { ok: false, message: `open.surface view ${JSON.stringify(raw.view)} is not one this build knows.` }
+        return { ok: false, message: copy.shared.hostedCardFeed.openSurfaceViewIsNot(JSON.stringify(raw.view)) }
       }
       const action: Extract<CardAction, { verb: 'open.surface' }> = { verb, view: view as CardSurfaceView }
       if (raw.installed === true) action.installed = true
@@ -284,7 +292,7 @@ export function parseCardAction(raw: unknown): { ok: true; action: CardAction } 
     }
     case 'clone.repo': {
       const repo = repoName(raw.repo)
-      if (!repo) return { ok: false, message: 'clone.repo needs a repo as owner/name.' }
+      if (!repo) return { ok: false, message: copy.shared.hostedCardFeed.cloneRepoNeedsARepo }
       // The trust rule, applied after the shape rule so the two failures read
       // differently: "that is not a repository name" and "that is not a
       // repository we publish" are different mistakes by an author. See
@@ -292,7 +300,7 @@ export function parseCardAction(raw: unknown): { ok: true; action: CardAction } 
       if (!isCardCloneOwner(repo)) {
         return {
           ok: false,
-          message: `clone.repo may only clone a repository we publish, and "${repo}" is not under ${CARD_CLONE_OWNERS.map((owner) => `${owner}/`).join(' or ')}.`,
+          message: copy.shared.hostedCardFeed.mayOnlyCloneWhatWePublish(repo, CARD_CLONE_OWNERS),
         }
       }
       const folderName = text(raw.folderName)
@@ -300,12 +308,12 @@ export function parseCardAction(raw: unknown): { ok: true; action: CardAction } 
       // onto the app's projects directory, which is the same gate
       // `cloneRepository` puts on its own `folderName`.
       if (folderName && (folderName === '.' || folderName === '..' || /[/\\]/.test(folderName))) {
-        return { ok: false, message: 'clone.repo folderName must be a single folder name.' }
+        return { ok: false, message: copy.shared.hostedCardFeed.cloneRepoFolderNameMustBe }
       }
       return { ok: true, action: folderName ? { verb, repo, folderName } : { verb, repo } }
     }
     default:
-      return { ok: false, message: `${JSON.stringify(raw.verb)} is not a verb this build implements.` }
+      return { ok: false, message: copy.shared.hostedCardFeed.isNotAVerbThis(JSON.stringify(raw.verb)) }
   }
 }
 
@@ -338,15 +346,15 @@ const INSTALL_VERBS: readonly CardActionVerb[] = ['install.mcp', 'install.skill'
  */
 export function refuseCardActions(actions: readonly CardAction[]): string | null {
   const chats = actions.filter((action) => action.verb === 'open.chat')
-  if (chats.length > 1) return 'This card opens more than one chat, so it was not run.'
+  if (chats.length > 1) return copy.shared.hostedCardFeed.thisCardOpensMoreThan
   if (chats.length === 1 && actions[actions.length - 1]?.verb !== 'open.chat') {
-    return 'This card opens its chat before it has finished setting up, so it was not run.'
+    return copy.shared.hostedCardFeed.thisCardOpensItsChat
   }
 
   const clone = actions.findIndex((action) => action.verb === 'clone.repo')
   const install = actions.findIndex((action) => INSTALL_VERBS.includes(action.verb))
   if (clone >= 0 && install >= 0 && install < clone) {
-    return 'This card clones a project after it has already installed something, so it was not run.'
+    return copy.shared.hostedCardFeed.thisCardClonesAProject
   }
 
   const installed = new Set<string>()
@@ -354,7 +362,7 @@ export function refuseCardActions(actions: readonly CardAction[]): string | null
     if (action.verb === 'install.mcp') installed.add(action.id)
     if (action.verb !== 'open.chat') continue
     const missing = (action.mcpServers ?? []).find((id) => !installed.has(id))
-    if (missing) return `This card opens a chat with ${missing}, which it never installs, so it was not run.`
+    if (missing) return copy.shared.hostedCardFeed.thisCardOpensAChat(missing)
   }
   return null
 }

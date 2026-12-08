@@ -51,6 +51,7 @@ export function createAgentNotificationsStore(deps: BooleanFileSettingDeps): Age
         writeFileAtomicSync(filePath(), `${JSON.stringify({ mode: next })}\n`)
       } catch (error) {
         // It still applies for this session; it just will not survive a restart.
+        // not-copy: this only goes to the diagnostics log file, which no window shows.
         deps.logDiagnostic?.({
           level: 'warning',
           title: 'Chat notification setting not persisted',

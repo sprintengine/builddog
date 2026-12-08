@@ -1,4 +1,5 @@
 import type { ChatExportDocument, ExportImage, ExportInline } from './chat-export-document'
+import { copy } from '../../shared/copy'
 
 // What the three writers say the same way: the header's lines, how a time is
 // written, how deep a reply's own headings sit, and what an attached picture
@@ -25,6 +26,7 @@ const LETTER_REGIONS = new Set([
 
 /** The paper a document is laid out on, by the region the app's locale names. */
 export function paperSizeForRegion(region: string | null | undefined): 'A4' | 'Letter' {
+  // not-copy: a paper size that code compares, as the return type spells out.
   return region && LETTER_REGIONS.has(region.toUpperCase()) ? 'Letter' : 'A4'
 }
 
@@ -67,17 +69,20 @@ export type ExportHeaderLine = { label: string; value: string }
 /** The facts under the title, in order, each only when known. */
 export function exportHeaderLines(document: ChatExportDocument): ExportHeaderLine[] {
   const lines: ExportHeaderLine[] = []
-  if (document.project) lines.push({ label: 'Project', value: document.project })
+  if (document.project) lines.push({ label: copy.main.chatExport.chatExportFormat.project, value: document.project })
   const agent = [document.engine, document.model].filter(Boolean).join(' · ')
-  if (agent) lines.push({ label: 'Agent', value: agent })
+  if (agent) lines.push({ label: copy.main.chatExport.chatExportFormat.agent, value: agent })
   const range = formatExportRange(document)
-  if (range) lines.push({ label: 'Date', value: range })
+  if (range) lines.push({ label: copy.main.chatExport.chatExportFormat.date, value: range })
   return lines
 }
 
 /** The line that says where the document came from. */
 export function exportedFromLine(document: ChatExportDocument): string {
-  return `Exported from ${document.generator} on ${formatExportTime(document.exportedAt, document)}`
+  return copy.main.chatExport.chatExportFormat.exportedFromOn(
+    document.generator,
+    formatExportTime(document.exportedAt, document),
+  )
 }
 
 /** A message's heading: who said it, and when. */

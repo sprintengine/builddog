@@ -10,6 +10,8 @@
 //
 // Providers that are not a CLI (the API-key providers) are deliberately absent.
 
+import { copy } from './copy'
+
 const CONVERSATION_PROVIDER_CLI: Readonly<Record<string, string>> = {
   'claude-agent': 'claude-code',
   'codex-agent': 'codex',
@@ -31,13 +33,13 @@ const CONVERSATION_PERMISSION_PRESET_REFUSALS: Readonly<
   // Observed with Cursor's default allowlist: commands outside the allowlist
   // are sent for approval, file edits in the workspace are applied directly,
   // and no flag makes it ask about them.
-  cursor: { manual: 'Cursor edits files without asking, so it cannot ask before every change.' },
+  cursor: { manual: copy.shared.conversationHarness.cursorEditsFilesWithoutAsking },
   // Read off Kimi Code 0.42.0's permission policies: in its default mode a
   // Write or Edit whose every file is inside a git project goes through
   // without asking, and `kimi acp` takes no flag or variable that would make
   // it ask (only a rule in the person's own config.toml can).
   'kimi-code': {
-    manual: 'Kimi Code edits files in a git project without asking, so it cannot ask before every change.',
+    manual: copy.shared.conversationHarness.kimiCodeEditsFilesIn,
   },
   // Antigravity's own documentation lists its terminal modes, but not the ids
   // that `agy acp` gives its session modes, nor whether its default mode asks
@@ -45,8 +47,8 @@ const CONVERSATION_PERMISSION_PRESET_REFUSALS: Readonly<
   // real agy, a chat is not started on Manual or Auto under a mode that might
   // be looser than the preset's name.
   antigravity: {
-    manual: 'BuildDog cannot yet confirm that Antigravity asks before every change in a chat.',
-    auto: "BuildDog cannot yet confirm which of Antigravity's own modes matches Auto in a chat.",
+    manual: copy.shared.conversationHarness.buildDogCannotYetConfirmThat,
+    auto: copy.shared.conversationHarness.buildDogCannotYetConfirmWhich,
   },
 }
 
@@ -65,6 +67,7 @@ const CONVERSATION_PERMISSION_MODES: Readonly<Record<string, readonly string[]>>
 // The CLI's own sign-in, for a chat whose CLI holds its own login rather than
 // a key Studio stores: what a terminal runs to renew it when a turn failed on
 // it. Each runs interactively — it opens a browser, and may wait for a code.
+// not-copy: these are product names in a lookup table, with the command line that each one signs in with.
 const CONVERSATION_SIGN_IN: Readonly<Record<string, { name: string; args: readonly string[] }>> = {
   'claude-code': { name: 'Claude Code', args: ['auth', 'login'] },
   'kimi-code': { name: 'Kimi Code', args: ['login'] },

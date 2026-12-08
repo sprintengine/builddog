@@ -1,4 +1,5 @@
 import type { StudioModuleEvent } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../copy'
 
 // Module events: what a module's main half pushes to its own client half.
 //
@@ -62,11 +63,11 @@ export type ModuleEmitValidation = { ok: true; topic: string } | { ok: false; me
 // JSON (`moduleEventPayloadProblem`).
 export function validateModuleEventTopic(topic: unknown): ModuleEmitValidation {
   if (typeof topic !== 'string' || topic.trim().length === 0) {
-    return { ok: false, message: 'emit(...) requires a non-empty topic.' }
+    return { ok: false, message: copy.shared.modules.events.emitRequiresANonEmpty }
   }
   const trimmed = topic.trim()
   if (trimmed.length > MAX_TOPIC_LENGTH) {
-    return { ok: false, message: `emit(...) topic must be at most ${MAX_TOPIC_LENGTH} characters.` }
+    return { ok: false, message: copy.shared.modules.events.emitTopicMustBeAt(MAX_TOPIC_LENGTH) }
   }
   return { ok: true, topic: trimmed }
 }

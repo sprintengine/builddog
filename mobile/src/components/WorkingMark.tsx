@@ -3,6 +3,7 @@ import { Animated, Easing, View } from "react-native";
 
 import { useReducedMotion } from "./motion";
 import { useTheme } from "../theme/ThemeProvider";
+import { copy } from "../../../src/shared/copy";
 
 // WorkingMark — "an agent is working right now": three dots that hop one after
 // another, then rest, like a wave passing through an ellipsis. The desktop's
@@ -81,7 +82,7 @@ function useSharedClock(running: boolean): Animated.Value | null {
 export function WorkingMark({
   size = 12,
   color,
-  label = "Working",
+  label = copy.phone.components.workingMark.working,
 }: {
   /** The mark's box in points. 12 draws the desktop's 14px mark at phone scale. */
   size?: number;

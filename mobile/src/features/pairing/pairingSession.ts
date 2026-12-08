@@ -2,6 +2,7 @@ import type { TailnetPairingCompletion } from "../../api/tailnetControlClient";
 import type { MobileSession } from "../../api/types";
 
 import { type TailnetPairingPayload } from "./pairingPayload";
+import { copy } from "../../../../src/shared/copy";
 
 /** The stored session for a completed tailnet pairing. */
 export function createMobileSessionFromTailnetPairing(input: {
@@ -12,7 +13,7 @@ export function createMobileSessionFromTailnetPairing(input: {
   const host = new URL(input.tailnet.baseUrl).hostname;
   return {
     deviceId: input.completion.deviceId,
-    desktopName: `Desktop on ${host}`,
+    desktopName: copy.phone.pairing.pairingSession.desktopOn(host),
     baseUrl: input.tailnet.baseUrl,
     deviceToken: input.completion.deviceToken,
     pairedAt: input.pairedAt,

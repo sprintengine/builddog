@@ -28,6 +28,7 @@ import {
   type PathPolicyFs,
   type ResolvedAgentPath,
 } from '../editor-reveal/path-policy'
+import { copy } from '../../shared/copy'
 
 // The editor.* family: an agent puts files, or a diff, in front of the person at
 // the lines it means — instead of pasting paths into its reply and hoping.
@@ -167,10 +168,9 @@ const WORKSPACE_SCHEMA = {
  * do not retry into a window nobody is looking at — rides every answer.
  */
 function shownNote(shown: EditorRevealShown): string | undefined {
-  if (shown === 'background')
-    return 'The person was typing, so it opened behind their current tab. Tell them it is there.'
+  if (shown === 'background') return copy.main.automation.editorTools.thePersonWasTypingSo
   if (shown === 'not_visible') {
-    return 'No window is showing this workspace right now. It will open when the person switches to it; say so in your reply and do not retry.'
+    return copy.main.automation.editorTools.noWindowIsShowingThis
   }
   return undefined
 }
@@ -180,12 +180,12 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     const bound = context?.metadata.workspaceId
     const explicit = str(args, 'workspaceId')
     if (bound && explicit && explicit !== bound) {
-      return failure('forbidden', 'This connection is bound to its own workspace; drop `workspaceId`.')
+      return failure('forbidden', copy.main.automation.editorTools.thisConnectionIsBoundTo)
     }
     const workspaceId = bound ?? explicit
-    if (!workspaceId) return failure('no_workspace', 'This connection is not bound to a workspace; pass `workspaceId`.')
+    if (!workspaceId) return failure('no_workspace', copy.main.automation.editorTools.thisConnectionIsNotBound)
     if (!deps.findWorkspace(workspaceId)) {
-      return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+      return failure('unknown_workspace', copy.main.automation.editorTools.workspaceIsNotKnownTo(workspaceId))
     }
     return workspaceId
   }
@@ -217,7 +217,9 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       agentId,
       // The name the strip says is speaking. A paired device's declared agent
       // name is not proof of anything, so it is named as the device it is.
-      agentName: remote ? (metadata?.deviceName ?? 'A paired device') : (metadata?.agentName ?? null),
+      agentName: remote
+        ? (metadata?.deviceName ?? copy.main.automation.editorTools.aPairedDevice)
+        : (metadata?.agentName ?? null),
       remote,
       session,
       pathContext: {
@@ -344,12 +346,12 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     const workspaceId = resolveWorkspace(args, context)
     if (typeof workspaceId !== 'string') return workspaceId
     if (!Array.isArray(args.files) || args.files.length === 0) {
-      return failure('invalid_arguments', '`files` must list 1 to 8 locations.')
+      return failure('invalid_arguments', copy.main.automation.editorTools.filesMustList1To)
     }
     if (args.files.length > EDITOR_OPEN_MAX_FILES) {
       return failure(
         'invalid_arguments',
-        `\`files\` lists ${args.files.length} locations; at most ${EDITOR_OPEN_MAX_FILES}. Pick the ones that matter, or use editor_open_diff with \`paths\`.`,
+        copy.main.automation.editorTools.filesListsLocationsAtMost(args.files.length, EDITOR_OPEN_MAX_FILES),
       )
     }
     const locations: EditorLocation[] = []
@@ -368,12 +370,12 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     for (const item of classified) {
       if (item.location.view !== 'diff' || item.entry.status !== 'opened' || !item.target) continue
       if (diff) {
-        item.entry.message = 'Only one location per call opens as a diff; this one opened as the file.'
+        item.entry.message = copy.main.automation.editorTools.onlyOneLocationPerCall
         continue
       }
       const target = await diffTargetForFile(item.target, item.location)
       if (!target) {
-        item.entry.message = 'The file has no uncommitted changes in a repository here, so it opened as the file.'
+        item.entry.message = copy.main.automation.editorTools.theFileHasNoUncommitted
         continue
       }
       diff = target
@@ -391,7 +393,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     if (files.length === 0 && awaiting.length === 0 && !diff) {
       // Nothing to show and nothing to ask: no window is touched, and the
       // answer says why file by file.
-      return success({ shown: null, files: entries, note: "Nothing was opened; see each file's `reason`." })
+      return success({ shown: null, files: entries, note: copy.main.automation.editorTools.nothingWasOpenedSeeEach })
     }
     const { shown } = await deps.reveal({
       workspaceId,
@@ -401,10 +403,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       diff,
     })
     const hint = shownNote(shown)
-    const awaitingHint =
-      awaiting.length > 0
-        ? 'Files marked awaiting_owner are outside this workspace: the person was asked whether to open them. Do not open them another way.'
-        : undefined
+    const awaitingHint = awaiting.length > 0 ? copy.main.automation.editorTools.filesMarkedAwaitingOwnerAre : undefined
     return success({
       shown,
       files: entries,
@@ -446,10 +445,10 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     if (typeof workspaceId !== 'string') return workspaceId
     const changes = (args.changes ?? 'uncommitted') as EditorDiffChanges
     if (!CHANGES.includes(changes)) {
-      return failure('invalid_arguments', `\`changes\` must be one of ${CHANGES.join(', ')}.`)
+      return failure('invalid_arguments', copy.main.automation.editorTools.changesMustBeOneOf(CHANGES.join(', ')))
     }
     if (args.only !== undefined && args.only !== 'mine' && args.only !== 'all') {
-      return failure('invalid_arguments', '`only` must be "mine" or "all".')
+      return failure('invalid_arguments', copy.main.automation.editorTools.onlyMustBeMineOr)
     }
     let focus: EditorLocation | null = null
     if (args.focus !== undefined) {
@@ -460,10 +459,13 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     let requestedPaths: string[] | null = null
     if (args.paths !== undefined) {
       if (!Array.isArray(args.paths) || args.paths.some((path) => typeof path !== 'string' || !path.trim())) {
-        return failure('invalid_arguments', '`paths` must be a list of file paths.')
+        return failure('invalid_arguments', copy.main.automation.editorTools.pathsMustBeAList)
       }
       if (args.paths.length > MAX_DIFF_PATHS) {
-        return failure('invalid_arguments', `\`paths\` lists ${args.paths.length} files; at most ${MAX_DIFF_PATHS}.`)
+        return failure(
+          'invalid_arguments',
+          copy.main.automation.editorTools.pathsListsFilesAtMost(args.paths.length, MAX_DIFF_PATHS),
+        )
       }
       requestedPaths = (args.paths as string[]).map((path) => path.trim())
     }
@@ -473,9 +475,9 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     // workspace's folder. Never a repository the call names — the diff an
     // agent shows is the one it made.
     const checkout = scope.session?.worktreePath ?? scope.session?.cwd ?? scope.workspaceRoot
-    if (!checkout) return failure('no_repository', 'This workspace has no folder to read a diff from.')
+    if (!checkout) return failure('no_repository', copy.main.automation.editorTools.thisWorkspaceHasNoFolder)
     const repoRoot = await deps.resolveRepoRoot(checkout).catch(() => null)
-    if (!repoRoot) return failure('no_repository', `${checkout} is not inside a Git repository.`)
+    if (!repoRoot) return failure('no_repository', copy.main.automation.editorTools.isNotInsideAGit(checkout))
 
     // Whose changes. `mine` is the default for an agent — the 3 files it
     // touched, not the 40 the checkout holds — and applies to the working tree
@@ -484,7 +486,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     const workingTreeView = changes === 'uncommitted' || changes === 'staged' || changes === 'unstaged'
     const wantsMine = args.only === undefined ? Boolean(scope.agentId) : args.only === 'mine'
     if (wantsMine && !scope.agentId) {
-      return failure('invalid_arguments', '`only: "mine"` needs an agent connection; pass `only: "all"`.')
+      return failure('invalid_arguments', copy.main.automation.editorTools.onlyMineNeedsAnAgent)
     }
 
     let changed: string[]
@@ -513,16 +515,13 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     } else {
       const revision = str(args, 'commit')
       if (!revision || !COMMIT_REVISION.test(revision) || revision.startsWith('-')) {
-        return failure('invalid_arguments', '`changes: "commit"` needs `commit`: a hash or revision on this branch.')
+        return failure('invalid_arguments', copy.main.automation.editorTools.changesCommitNeedsCommitA)
       }
       const hash = await deps.diff.resolveCommit(repoRoot, revision)
-      if (!hash) return failure('not_found', `"${revision}" does not name a commit in ${repoRoot}.`)
+      if (!hash) return failure('not_found', copy.main.automation.editorTools.doesNotNameACommit(revision, repoRoot))
       const onBranch = await deps.diff.branchCommits(repoRoot)
       if (!onBranch.includes(hash)) {
-        return failure(
-          'not_on_branch',
-          `${hash.slice(0, 12)} is not one of this branch's own commits; the diff view steps through the commits the branch adds over its base.`,
-        )
+        return failure('not_on_branch', copy.main.automation.editorTools.isNotOneOfThis(hash.slice(0, 12)))
       }
       changed = (await deps.diff.commit(repoRoot, hash)).map(normalizeChangelistPath)
       step = { kind: 'commit', hash }
@@ -539,11 +538,12 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       if (changed.length === 0) {
         return failure(
           'nothing_to_show',
-          `None of the ${totalChangedFiles} changed files in ${repoRoot} are yours. Pass \`only: "all"\` to show every change.`,
+          copy.main.automation.editorTools.noneOfTheChangedFiles(totalChangedFiles, repoRoot),
         )
       }
     }
-    if (changed.length === 0) return failure('nothing_to_show', `There are no ${changes} changes in ${repoRoot}.`)
+    if (changed.length === 0)
+      return failure('nothing_to_show', copy.main.automation.editorTools.thereAreNoChangesIn(changes, repoRoot))
 
     // A working-tree view draws each file as it is on disk, so a changed file
     // that is a link (an untracked one, say) leading out of the folders this
@@ -563,16 +563,16 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
             displayPath: relative,
             status: 'refused',
             reason: 'outside_workspace',
-            message: 'A link to a file outside the workspace is not shown.',
+            message: copy.main.automation.editorTools.aLinkToAFile,
           })
         }
         if (requestedPaths) {
           requestedPaths = requestedPaths.filter((raw) => !outside.has(relativeForDiff(raw, repoRoot, scope) ?? ''))
           if (requestedPaths.length === 0)
-            return failure('outside_workspace', 'Each of `paths` is a link to a file outside the workspace, not shown.')
+            return failure('outside_workspace', copy.main.automation.editorTools.eachOfPathsIsA)
         }
         if (changed.length === 0) {
-          return failure('nothing_to_show', 'Every change here is a link to a file outside the workspace, not shown.')
+          return failure('nothing_to_show', copy.main.automation.editorTools.everyChangeHereIsA)
         }
         // The viewer lists only what is left, not the whole working tree.
         confinedTo = changed
@@ -596,11 +596,11 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
           displayPath: relative ?? raw,
           status: 'refused',
           reason: 'not_found',
-          message: 'Not among the changed files in this view.',
+          message: copy.main.automation.editorTools.notAmongTheChangedFiles,
         })
       }
       if (picked.length === 0) {
-        return failure('nothing_to_show', 'None of `paths` is among the changed files in this view.')
+        return failure('nothing_to_show', copy.main.automation.editorTools.noneOfPathsIsAmong)
       }
       shownPaths = picked
       pathsFilter = picked
@@ -623,7 +623,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
           displayPath: relative ?? focus.path,
           status: 'refused',
           reason: 'not_found',
-          message: '`focus` is not among the files shown; the view opened on the first one.',
+          message: copy.main.automation.editorTools.focusIsNotAmongThe,
         })
       }
     }

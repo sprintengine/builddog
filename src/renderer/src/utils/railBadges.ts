@@ -175,8 +175,8 @@ export function extensionsRowBadge(input: {
     waiting > 0 ? 'warn' : 'accent',
   ])
   const parts: string[] = []
-  if (waiting > 0) parts.push(`${waiting} waiting on you`)
-  if (news > 0) parts.push(`${news} new`)
+  if (waiting > 0) parts.push(copy.utils.railBadges.waitingOnYou(waiting))
+  if (news > 0) parts.push(copy.utils.railBadges.newCount(news))
   const detail = parts.join(', ')
   return { count, tone, label: `${input.label}: ${detail}`, detail }
 }

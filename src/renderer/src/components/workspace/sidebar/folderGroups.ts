@@ -15,6 +15,7 @@ import {
   projectlessScopeOf,
   sameProjectlessRootSpelling,
 } from '../../../../../shared/projectless-chats'
+import { copy } from '../../../../../shared/copy'
 
 export type FolderGroup = {
   key: string
@@ -111,7 +112,7 @@ export function folderKey(value: string | null): string {
 }
 
 export function folderDisplayName(value: string | null): string {
-  if (!value?.trim()) return 'No folder'
+  if (!value?.trim()) return copy.workspace.sidebar.folderGroups.noFolder
   // The root every chat started without a project files under.
   if (isProjectlessChatsRoot(value)) return PROJECTLESS_CHATS_LABEL
   const normalized = normalizeFolder(value)

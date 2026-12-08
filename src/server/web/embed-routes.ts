@@ -6,6 +6,7 @@ import { readBody, sendJson, sendText } from './web-http'
 import type { WebExtraRoute } from './web-listener'
 import type { WebSessionStore } from './web-sessions'
 import type { WebStaticRoot } from './web-static'
+import { copy } from '../../shared/copy'
 
 // The embed's HTTP routes on the web listener (phase 9 spec, 5.4):
 //
@@ -47,7 +48,7 @@ export function createEmbedRoutes(options: {
       const embed = options.embeds.get(page[1])
       const html = options.staticRoot()?.embedHtml() ?? null
       if (!embed || !html) {
-        sendText(response, 404, 'This embed does not exist, was revoked, or has expired.')
+        sendText(response, 404, copy.server.web.embedRoutes.thisEmbedDoesNotExist)
         return true
       }
       // The page is two levels below the bundle; its relative asset addresses
@@ -77,7 +78,7 @@ export function createEmbedRoutes(options: {
         sendJson(response, 401, {
           ok: false,
           code: 'embed_unauthorized',
-          message: 'This embed was revoked or has expired.',
+          message: copy.server.web.embedRoutes.thisEmbedWasRevokedOr,
         })
         return true
       }
@@ -93,7 +94,7 @@ export function createEmbedRoutes(options: {
       // that reason only; a request with an Origin is a page, and is refused.
       const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
       if (request.headers.origin !== undefined || !secretsMatch(presented, options.mintKey)) {
-        sendJson(response, 403, { ok: false, message: 'Not allowed.' })
+        sendJson(response, 403, { ok: false, message: copy.server.web.embedRoutes.notAllowed })
         return true
       }
       if (command === 'list') {
@@ -107,7 +108,7 @@ export function createEmbedRoutes(options: {
         sendJson(
           response,
           revoked ? 200 : 404,
-          revoked ? { ok: true } : { ok: false, message: 'No embed by that id: it was revoked, or it expired.' },
+          revoked ? { ok: true } : { ok: false, message: copy.server.web.embedRoutes.noEmbedByThatId },
         )
         return true
       }

@@ -7,10 +7,12 @@ vi.mock('electron', () => ({
   Menu: { buildFromTemplate: (template: unknown) => template, setApplicationMenu: () => {} },
 }))
 
+const { APP_MENU_BAR_IDS, appMenuBarLabel } = await import('../shared/app-menu-bar')
 const { createAppMenu, setAfterWindowZoom, setChatWindowsForCloseChord, zoomWindowContents, zoomWithWheel } =
   await import('./app-menu')
 
 type Item = {
+  id?: string
   label?: string
   role?: string
   visible?: boolean
@@ -35,6 +37,14 @@ function fakeWindow(id: number): Electron.BaseWindow & { closed: number } {
   }
   return win as unknown as Electron.BaseWindow & { closed: number }
 }
+
+test('every top-level menu carries the id that the window menu button opens it by', () => {
+  for (const platform of ['darwin', 'win32', 'linux'] as const) {
+    const menus = createAppMenu(platform) as unknown as Item[]
+    expect(menus.map((menu) => menu.id)).toEqual([...APP_MENU_BAR_IDS])
+    expect(menus.map((menu) => menu.label)).toEqual(APP_MENU_BAR_IDS.map(appMenuBarLabel))
+  }
+})
 
 test("the View menu's zoom keeps its roles' names and keys", () => {
   const view = (createAppMenu() as unknown as Item[]).find((menu) => menu.label === 'View')!

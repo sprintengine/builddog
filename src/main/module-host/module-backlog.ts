@@ -51,6 +51,7 @@ import {
   withBacklogWorkspaceLock,
 } from '../backlog-service'
 import { readConfinedFile } from '../confined-file'
+import { copy } from '../../shared/copy'
 
 /** A workspace as this service needs it: its id, name and project folder. */
 export type ModuleBacklogWorkspace = { id: string; name: string; folderPath: string | null }
@@ -113,7 +114,7 @@ function nodeBacklogFsIn(folder: string | null): BacklogFilesystemAdapter {
     ...nodeBacklogFs,
     async readfile(path) {
       const real = await realPathInBacklogFolder(folder, path)
-      if (!real) throw new Error('This file is a link to a file outside the Backlog folder.')
+      if (!real) throw new Error(copy.main.moduleHost.moduleBacklog.thisFileIsALink)
       return readConfinedFile(real, 'utf-8', { maxBytes: BACKLOG_ITEM_MAX_BYTES })
     },
   }
@@ -124,14 +125,15 @@ export function createModuleBacklogRegistry(deps: ModuleBacklogDeps): ModuleBack
   // folder the Backlog panel reads, never a worktree a chat runs in.
   function folderOf(workspaceId: unknown): { folder: string; name: string } | Failure {
     if (typeof workspaceId !== 'string' || !workspaceId.trim()) {
-      return failure('invalid_input', 'A workspace id is required.')
+      return failure('invalid_input', copy.main.moduleHost.moduleBacklog.aWorkspaceIdIsRequired)
     }
     const workspace = deps.getWorkspace(workspaceId)
-    if (!workspace) return failure('unknown_workspace', `There is no open workspace "${workspaceId}".`)
+    if (!workspace)
+      return failure('unknown_workspace', copy.main.moduleHost.moduleBacklog.thereIsNoOpenWorkspace(workspaceId))
     if (!workspace.folderPath) {
       return failure(
         'workspace_folder_missing',
-        `Workspace "${workspaceId}" has no project folder, so it has no Backlog.`,
+        copy.main.moduleHost.moduleBacklog.workspaceHasNoProjectFolder(workspaceId),
       )
     }
     return { folder: workspace.folderPath, name: workspace.name }
@@ -141,11 +143,12 @@ export function createModuleBacklogRegistry(deps: ModuleBacklogDeps): ModuleBack
   // one that exists, or a link or metadata write would conjure a record for a
   // file that is not there.
   async function itemPath(folder: string, itemId: unknown): Promise<string | Failure> {
-    if (typeof itemId !== 'string' || !itemId.trim()) return failure('invalid_input', 'An item id is required.')
+    if (typeof itemId !== 'string' || !itemId.trim())
+      return failure('invalid_input', copy.main.moduleHost.moduleBacklog.anItemIdIsRequired)
     const read = await readBacklogItem(folder, itemId.trim())
     if (!read.ok) {
       return /does not exist/.test(read.message)
-        ? failure('not_found', `There is no Backlog item "${itemId}" in this workspace.`)
+        ? failure('not_found', copy.main.moduleHost.moduleBacklog.thereIsNoBacklogItem(itemId))
         : failure('invalid_input', read.message)
     }
     return read.item.relativePath
@@ -191,10 +194,7 @@ export function createModuleBacklogRegistry(deps: ModuleBacklogDeps): ModuleBack
         const scan = await scanBacklog(location, nodeBacklogFsIn(await realBacklogFolder(location)))
         if (scan.state === 'error') {
           const cause = scan.errors[0]
-          return failure(
-            'backlog_unavailable',
-            `The Backlog could not be read${cause ? `: ${cause.relativePath}: ${cause.message}` : '.'}`,
-          )
+          return failure('backlog_unavailable', copy.main.moduleHost.moduleBacklog.theBacklogCouldNotBe(cause))
         }
         return { ok: true, items: await hydrate(resolved.folder, scan) }
       } catch (error) {
@@ -252,7 +252,9 @@ export function createModuleBacklogRegistry(deps: ModuleBacklogDeps): ModuleBack
 
     updateStatus(_moduleId, workspaceId, itemId, status) {
       if (typeof status !== 'string' || !STATUSES.has(status)) {
-        return Promise.resolve(failure('invalid_input', `"${String(status)}" is not a Backlog item status.`))
+        return Promise.resolve(
+          failure('invalid_input', copy.main.moduleHost.moduleBacklog.isNotABacklogItem(String(status))),
+        )
       }
       return mutate(workspaceId, itemId, async (folder, relativePath) =>
         written(await updateBacklogStatus({ workspaceRoot: folder, relativePath, status })),
@@ -293,7 +295,7 @@ export function createModuleBacklogRegistry(deps: ModuleBacklogDeps): ModuleBack
       try {
         if (value !== undefined) JSON.stringify(value)
       } catch {
-        return Promise.resolve(failure('invalid_input', 'Module metadata must be JSON-serializable.'))
+        return Promise.resolve(failure('invalid_input', copy.main.moduleHost.moduleBacklog.moduleMetadataMustBeJSON))
       }
       return mutate(workspaceId, itemId, async (folder, relativePath) =>
         written(await updateBacklogModuleMetadata({ workspaceRoot: folder, relativePath, moduleId, value })),
@@ -340,55 +342,60 @@ async function hydrate(folder: string, scan: BacklogScanResult): Promise<Backlog
 
 function invalidCreateInput(input: unknown): string | null {
   const value = input as Record<string, unknown> | null
-  if (!value || typeof value !== 'object') return 'The new item is required.'
-  if (typeof value.title !== 'string' || !value.title.trim()) return 'A title is required.'
-  if (value.title.length > MAX_TITLE) return `A title is at most ${MAX_TITLE} characters.`
-  if (value.body !== undefined && typeof value.body !== 'string') return '"body" must be a string.'
-  if (typeof value.body === 'string' && value.body.length > MAX_BODY) return 'The body is too long.'
+  if (!value || typeof value !== 'object') return copy.main.moduleHost.moduleBacklog.theNewItemIsRequired
+  if (typeof value.title !== 'string' || !value.title.trim()) return copy.main.moduleHost.moduleBacklog.aTitleIsRequired
+  if (value.title.length > MAX_TITLE) return copy.main.moduleHost.moduleBacklog.aTitleIsAtMost(MAX_TITLE)
+  if (value.body !== undefined && typeof value.body !== 'string')
+    return copy.main.moduleHost.moduleBacklog.bodyMustBeAString
+  if (typeof value.body === 'string' && value.body.length > MAX_BODY)
+    return copy.main.moduleHost.moduleBacklog.theBodyIsTooLong
   if (value.status !== undefined && (typeof value.status !== 'string' || !STATUSES.has(value.status))) {
-    return `"${String(value.status)}" is not a Backlog item status.`
+    return copy.main.moduleHost.moduleBacklog.isNotABacklogItem(String(value.status))
   }
-  if (value.status === 'archived') return 'A new item cannot start archived.'
-  if (value.type !== undefined && !isBacklogType(value.type)) return `"${String(value.type)}" is not a Backlog type.`
+  if (value.status === 'archived') return copy.main.moduleHost.moduleBacklog.aNewItemCannotStart
+  if (value.type !== undefined && !isBacklogType(value.type))
+    return copy.main.moduleHost.moduleBacklog.isNotABacklogType(String(value.type))
   if (value.epic !== undefined && (typeof value.epic !== 'string' || !EPIC_SLUG.test(value.epic))) {
-    return `"${String(value.epic)}" is not an epic slug.`
+    return copy.main.moduleHost.moduleBacklog.isNotAnEpicSlug(String(value.epic))
   }
   if (value.difficulty !== undefined && !isBacklogDifficulty(value.difficulty)) {
-    return `"${String(value.difficulty)}" is not a difficulty.`
+    return copy.main.moduleHost.moduleBacklog.isNotADifficulty(String(value.difficulty))
   }
   if (value.criticality !== undefined && !isBacklogCriticality(value.criticality)) {
-    return `"${String(value.criticality)}" is not a criticality.`
+    return copy.main.moduleHost.moduleBacklog.isNotACriticality(String(value.criticality))
   }
-  if (value.risk !== undefined && !isBacklogRisk(value.risk)) return `"${String(value.risk)}" is not a risk.`
+  if (value.risk !== undefined && !isBacklogRisk(value.risk))
+    return copy.main.moduleHost.moduleBacklog.isNotARisk(String(value.risk))
   return null
 }
 
 function invalidTriage(triage: unknown): string | null {
   const value = triage as Record<string, unknown> | null
-  if (!value || typeof value !== 'object') return 'The triage to change is required.'
+  if (!value || typeof value !== 'object') return copy.main.moduleHost.moduleBacklog.theTriageToChangeIs
   if (value.difficulty != null && !isBacklogDifficulty(value.difficulty)) {
-    return `"${String(value.difficulty)}" is not a difficulty.`
+    return copy.main.moduleHost.moduleBacklog.isNotADifficulty(String(value.difficulty))
   }
   if (value.criticality != null && !isBacklogCriticality(value.criticality)) {
-    return `"${String(value.criticality)}" is not a criticality.`
+    return copy.main.moduleHost.moduleBacklog.isNotACriticality(String(value.criticality))
   }
-  if (value.risk != null && !isBacklogRisk(value.risk)) return `"${String(value.risk)}" is not a risk.`
+  if (value.risk != null && !isBacklogRisk(value.risk))
+    return copy.main.moduleHost.moduleBacklog.isNotARisk(String(value.risk))
   return null
 }
 
 function invalidLink(moduleId: string, link: unknown): string | null {
   const value = link as Record<string, unknown> | null
-  if (!value || typeof value !== 'object') return 'The link is required.'
+  if (!value || typeof value !== 'object') return copy.main.moduleHost.moduleBacklog.theLinkIsRequired
   if (value.moduleId !== undefined && value.moduleId !== moduleId) {
-    return `A module records links as itself; "${String(value.moduleId)}" is not "${moduleId}".`
+    return copy.main.moduleHost.moduleBacklog.aModuleRecordsLinksAs(String(value.moduleId), moduleId)
   }
-  if (typeof value.id !== 'string' || !value.id.trim()) return 'A link id is required.'
+  if (typeof value.id !== 'string' || !value.id.trim()) return copy.main.moduleHost.moduleBacklog.aLinkIdIsRequired
   if (typeof value.type !== 'string' || !LINK_TYPES.has(value.type))
-    return `"${String(value.type)}" is not a link type.`
-  if (typeof value.label !== 'string') return 'A link label is required.'
+    return copy.main.moduleHost.moduleBacklog.isNotALinkType(String(value.type))
+  if (typeof value.label !== 'string') return copy.main.moduleHost.moduleBacklog.aLinkLabelIsRequired
   const target = value.target as Record<string, unknown> | null
   if (!target || typeof target !== 'object' || typeof target.kind !== 'string' || typeof target.id !== 'string') {
-    return 'A link target needs a kind and an id.'
+    return copy.main.moduleHost.moduleBacklog.aLinkTargetNeedsA
   }
   return null
 }

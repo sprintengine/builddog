@@ -1,5 +1,6 @@
 import { chatLinkFor } from '../../packages/studio-protocol/src/chat-link'
 import type { ChatAddress } from '../../packages/studio-protocol/src/environment'
+import { copy } from './copy'
 
 // A chat dragged from the sidebar into a composer lands as a reference to it:
 // a Markdown link whose text is the chat's title and whose address is the
@@ -18,7 +19,7 @@ const MAX_TITLE = 80
 export function chatReferenceMarkdown(title: string, address: ChatAddress): string | null {
   const link = chatLinkFor(address)
   if (!link) return null
-  const words = title.replace(/\s+/gu, ' ').trim() || 'Untitled chat'
+  const words = title.replace(/\s+/gu, ' ').trim() || copy.shared.chatReference.untitledChat
   const cut = words.length > MAX_TITLE ? `${words.slice(0, MAX_TITLE - 1)}…` : words
   // Brackets and backslashes in a title would end the link's text early.
   return `[${cut.replace(/[\\[\]]/gu, '\\$&')}](${link})`

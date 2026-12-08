@@ -123,6 +123,7 @@ function widthWithinWindow(px: number): string {
 const LEAVING_PAGE_MS = 320
 
 const PAGE_ATTR = 'data-sliding-menu-page'
+// not-copy: keyboard event key names, which code compares and no person reads.
 const ROVE_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
 
 function isTextField(target: EventTarget | null): boolean {

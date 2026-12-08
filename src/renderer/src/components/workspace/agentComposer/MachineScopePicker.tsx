@@ -146,11 +146,11 @@ export function MachineScopePicker({
     const hint =
       reason ??
       (state.state === 'has'
-        ? `Has ${projectName ?? 'the project'}${state.workspace.folderPath ? ` at ${state.workspace.folderPath}` : ''}`
+        ? appCopy.workspace.agentComposer.machineScopePicker.hasTheProject(projectName, state.workspace.folderPath)
         : state.state === 'lacks' || state.state === 'unreachable'
           ? state.reason
           : state.state === 'loading'
-            ? 'Asking what it holds…'
+            ? appCopy.workspace.agentComposer.machineScopePicker.askingWhatItHolds
             : null)
     if (slides && pickable) {
       return (

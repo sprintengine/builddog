@@ -175,10 +175,12 @@ const capabilitiesOf = (capabilities: ConversationSessionSummary['capabilities']
 
 export async function readBoundedConversationUpload(path: string, expectedBytes: number): Promise<Buffer> {
   if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > MAX_ATTACHMENT_BYTES)
+    // not-copy: Every caller catches this error and sends its own words instead, so no person reads it.
     throw new Error('Image upload size is invalid.')
   const file = await openConfinedExistingFile(dirname(path), basename(path))
   try {
     const before = await file.stat()
+    // not-copy: Every caller catches this error and sends its own words instead, so no person reads it.
     if (!before.isFile() || before.size !== expectedBytes) throw new Error('Image upload changed after receipt.')
     const bytes = Buffer.allocUnsafe(expectedBytes + 1)
     let count = 0
@@ -189,6 +191,7 @@ export async function readBoundedConversationUpload(path: string, expectedBytes:
     }
     const after = await file.stat()
     if (count !== expectedBytes || after.size !== before.size || after.mtimeMs !== before.mtimeMs)
+      // not-copy: Every caller catches this error and sends its own words instead, so no person reads it.
       throw new Error('Image upload changed after receipt.')
     return bytes.subarray(0, count)
   } finally {
@@ -1077,7 +1080,8 @@ export function createConversationGatewayHost(
   ): Promise<{ ok: true; carried?: ConversationHeldAttachments } | { ok: false; message: string }> => {
     const ids = send.uploadIds ?? []
     if (!ids.length && !send.skills?.length && !send.mentions?.length) return { ok: true }
-    if (ids.length > MAX_ATTACHMENTS_PER_TURN) return { ok: false, message: 'Too many attachments.' }
+    if (ids.length > MAX_ATTACHMENTS_PER_TURN)
+      return { ok: false, message: copy.server.core.conversationHost.tooManyAttachments }
     const carried: ConversationHeldAttachments = {
       images: [],
       files: [],
@@ -1092,10 +1096,10 @@ export function createConversationGatewayHost(
         forChat(upload, chat) &&
         Date.now() - upload.at <= UPLOAD_TTL_MS
       if (upload?.kind === 'file') {
-        if (!usable) return { ok: false, message: 'File upload reference is unavailable.' }
+        if (!usable) return { ok: false, message: copy.server.core.conversationHost.fileUploadReferenceIsUnavailable }
         const present = await stat(upload.path).catch(() => null)
         if (!present?.isFile() || present.size !== upload.bytes)
-          return { ok: false, message: 'File upload changed after receipt.' }
+          return { ok: false, message: copy.server.core.conversationHost.fileUploadChangedAfterReceipt }
         carried.files.push({ path: upload.path, name: upload.name, bytes: upload.bytes })
         continue
       }
@@ -1104,12 +1108,12 @@ export function createConversationGatewayHost(
         !ATTACHABLE_IMAGE_TYPES.includes(upload.mediaType as (typeof ATTACHABLE_IMAGE_TYPES)[number]) ||
         upload.bytes > MAX_ATTACHMENT_BYTES
       )
-        return { ok: false, message: 'Image upload reference is unavailable.' }
+        return { ok: false, message: copy.server.core.conversationHost.imageUploadReferenceIsUnavailable }
       try {
         const bytes = await readBoundedConversationUpload(upload.path, upload.bytes)
         carried.images.push({ name: upload.name, mediaType: upload.mediaType, bytes })
       } catch {
-        return { ok: false, message: 'Image upload changed after receipt.' }
+        return { ok: false, message: copy.server.core.conversationHost.imageUploadChangedAfterReceipt }
       }
     }
     return { ok: true, carried }
@@ -1135,7 +1139,7 @@ export function createConversationGatewayHost(
     if (!running) {
       running = run().catch((error: unknown): ConversationGatewayCommandResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : 'The conversation could not do that.',
+        message: error instanceof Error ? error.message : copy.server.core.conversationHost.theConversationCouldNotDo,
       }))
       receipts.set(receipt, running)
       while (receipts.size > MAX_COMMAND_RECEIPTS) receipts.delete(receipts.keys().next().value!)
@@ -1184,14 +1188,14 @@ export function createConversationGatewayHost(
       restarting = (async (): Promise<ConversationGatewayCommandResult> => {
         // A chat at rest is not resumed for it: there is nothing running to end.
         const session = sessionFor(key)
-        if (!session) return { ok: true, notice: 'This chat has no agent running. Your next message starts one.' }
+        if (!session) return { ok: true, notice: copy.server.core.conversationHost.thisChatHasNoAgent2 }
         if (conversationTurnInProgress(session))
-          return { ok: false, message: 'The agent is still working. Stop it first, then restart the session.' }
+          return { ok: false, message: copy.server.core.conversationHost.theAgentIsStillWorking }
         const suspended = await runtime.suspendSession({ sessionId: session.sessionId })
         return suspended.ok ? { ok: true } : { ok: false, message: suspended.message }
       })().catch((error: unknown): ConversationGatewayCommandResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : 'The session was not restarted.',
+        message: error instanceof Error ? error.message : copy.server.core.conversationHost.theSessionWasNotRestarted,
       }))
       restarts.set(receipt, restarting)
       while (restarts.size > MAX_RESTART_RECEIPTS) restarts.delete(restarts.keys().next().value!)
@@ -1248,7 +1252,7 @@ export function createConversationGatewayHost(
       const round = agent.subagentRound
       rows.push({
         ...key,
-        title: agent.name || 'Sub-agent',
+        title: agent.name || copy.server.core.conversationHost.subAgent,
         providerId,
         modelId: agent.conversation?.modelId ?? latest?.modelId ?? '',
         ...(latest && latest.status !== 'stopped' && latest.status !== 'failed' ? { sessionId: latest.sessionId } : {}),
@@ -1260,6 +1264,8 @@ export function createConversationGatewayHost(
         startedAt: wholeNumber(parent.startedAt) ?? 0,
         ...(epoch(agent.subagentEnd?.at) ? { endedAt: Math.trunc(agent.subagentEnd.at) } : {}),
         ...(error ? { error } : {}),
+        // One that a usage limit stopped says when it resumes, as its row here does.
+        ...(epoch(agent.subagentEnd?.resumeAt) ? { resumeAt: Math.trunc(agent.subagentEnd.resumeAt) } : {}),
         // A resumed one says which round it is on, so a device draws one row
         // that ran again rather than a second sub-agent.
         ...(round && round.n > 1 && epoch(round.startedAt)
@@ -1307,7 +1313,7 @@ export function createConversationGatewayHost(
   const unknownChat = {
     ok: false as const,
     code: 'unknown_conversation' as const,
-    message: 'No eligible conversation on this machine has that id.',
+    message: copy.server.core.conversationHost.noEligibleConversationOnThis,
   }
   // The models a chat can switch between, and whether its provider takes a
   // new model mid-conversation — as the live session declared, else as the
@@ -1366,7 +1372,7 @@ export function createConversationGatewayHost(
     if (!request) {
       request = (async () => {
         const thread = await threadFor(key)
-        if (!thread) return { ok: false as const, message: 'Conversation is unavailable.' }
+        if (!thread) return { ok: false as const, message: copy.server.core.conversationHost.conversationIsUnavailable }
         const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
         return runtime.startSession({
           ...key,
@@ -1404,9 +1410,9 @@ export function createConversationGatewayHost(
     if (kept) return kept
     const forking = (async (): Promise<ConversationGatewayCommandResult> => {
       const records = registry.forks
-      if (!records) return { ok: false, message: 'This desktop cannot add a forked chat.' }
+      if (!records) return { ok: false, message: copy.server.core.conversationHost.thisDesktopCannotAddA }
       if (!FORK_AGENT_ID.test(command.newAgentId) || command.newAgentId === key.agentId)
-        return { ok: false, message: 'The new chat needs an id of its own.' }
+        return { ok: false, message: copy.server.core.conversationHost.theNewChatNeedsAn }
       const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
       const named = records.name(chat, command.newAgentId)
       if (!named.ok) return named
@@ -1425,7 +1431,7 @@ export function createConversationGatewayHost(
       return added.ok ? { ok: true, data: { name: named.name } } : added
     })().catch((error: unknown): ConversationGatewayCommandResult => ({
       ok: false,
-      message: error instanceof Error ? error.message : 'The conversation could not be forked.',
+      message: error instanceof Error ? error.message : copy.server.core.conversationHost.theConversationCouldNotBe,
     }))
     forkReceipts.set(receipt, forking)
     while (forkReceipts.size > MAX_FORK_RECEIPTS) forkReceipts.delete(forkReceipts.keys().next().value!)
@@ -1464,7 +1470,7 @@ export function createConversationGatewayHost(
     command: Extract<ConversationCommand, { kind: 'scheduleSend' | 'sendScheduledNow' | 'cancelScheduled' }>,
   ): ConversationGatewayCommandResult => {
     const scheduled = registry.scheduledSends
-    if (!scheduled) return { ok: false, message: 'This desktop does not schedule messages from another device.' }
+    if (!scheduled) return { ok: false, message: copy.server.core.conversationHost.thisDesktopDoesNotSchedule }
     // Kept under the device's own command, so a repeat after a dropped
     // connection, or after a restart, schedules it once.
     const source = JSON.stringify([deviceId, commandId])
@@ -1491,14 +1497,18 @@ export function createConversationGatewayHost(
   ): Promise<ConversationGatewayCommandResult> => {
     let session = sessionFor(key)
     const providerId = session?.providerId ?? (await threadFor(key))?.providerId
-    if (!providerId) return { ok: false, message: 'Conversation is unavailable.' }
+    if (!providerId) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
     const models = await modelsFor(providerId, session, undefined, (await chatFolderOf(key))?.folder)
     if (!models)
-      return { ok: false, code: 'unsupported_model', message: "This chat's model cannot be changed from here." }
+      return { ok: false, code: 'unsupported_model', message: copy.server.core.conversationHost.thisChatsModelCannotBe }
     if (modelId !== CONVERSATION_DEFAULT_MODEL_ID && !models.options.some((option) => option.id === modelId))
-      return { ok: false, code: 'unsupported_model', message: `${models.cliLabel} does not offer that model.` }
+      return {
+        ok: false,
+        code: 'unsupported_model',
+        message: copy.server.core.conversationHost.doesNotOfferThatModel(models.cliLabel),
+      }
     if (!models.liveModelSwitch)
-      return { ok: false, message: 'This conversation provider cannot change models mid-conversation.' }
+      return { ok: false, message: copy.server.core.conversationHost.thisConversationProviderCannotChange }
     if (!session) {
       const resumed = await ensureSession(key, modelId)
       if (!resumed.ok) return resumed
@@ -1537,17 +1547,17 @@ export function createConversationGatewayHost(
     effort: string | undefined,
   ): Promise<ConversationGatewayCommandResult> => {
     if (!registry.writeAgentChoice || !registry.reasoningEffortOf)
-      return { ok: false, message: 'This desktop keeps no reasoning effort for its chats.' }
+      return { ok: false, message: copy.server.core.conversationHost.thisDesktopKeepsNoReasoning }
     const session = sessionFor(key)
     const providerId = session?.providerId ?? (await threadFor(key))?.providerId
-    if (!providerId) return { ok: false, message: 'Conversation is unavailable.' }
+    if (!providerId) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
     const levels = (session?.capabilities ?? runtime.getProviderCapabilities(providerId))?.reasoningEfforts ?? []
-    if (levels.length === 0) return { ok: false, message: "This chat's agent has no reasoning effort to set." }
+    if (levels.length === 0) return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentHasNo }
     if (effort !== undefined && !levels.includes(effort))
-      return { ok: false, message: `This chat's agent does not run at ${effort} effort.` }
+      return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentDoesNot(effort) }
     registry.writeAgentChoice(key, { conversationReasoningEffort: effort })
     // As the chat view says it: the turn running, if any, keeps its own.
-    return { ok: true, ...(session ? { notice: 'Reasoning effort applies from the next turn.' } : {}) }
+    return { ok: true, ...(session ? { notice: copy.server.core.conversationHost.reasoningEffortAppliesFromThe } : {}) }
   }
   // The machine once per workspace, and the pull requests in one read of the
   // record for the whole list. A failed read leaves the rows without them, as
@@ -1726,7 +1736,11 @@ export function createConversationGatewayHost(
         byId.set(id, {
           workspaceId: summary.workspaceId,
           agentId: summary.agentId,
-          title: nameFor(summary) ?? summary.displayName ?? summary.firstUserText ?? 'New conversation',
+          title:
+            nameFor(summary) ??
+            summary.displayName ??
+            summary.firstUserText ??
+            copy.server.core.conversationHost.newConversation,
           phase: summary.phase ?? 'idle',
           updatedAt: summary.updatedAt,
           createdAt: summary.createdAt,
@@ -1907,7 +1921,7 @@ export function createConversationGatewayHost(
               return {
                 ok: false as const,
                 code: 'unavailable' as const,
-                message: "This chat's agent runs no slash commands.",
+                message: copy.server.core.conversationHost.thisChatsAgentRunsNo,
               }
             const catalog = await registry.commandsOf!({
               workspaceId: key.workspaceId,
@@ -1931,7 +1945,11 @@ export function createConversationGatewayHost(
             })
             return answer
               ? { ok: true as const, answer }
-              : { ok: false as const, code: 'unavailable' as const, message: 'The command list could not be read.' }
+              : {
+                  ok: false as const,
+                  code: 'unavailable' as const,
+                  message: copy.server.core.conversationHost.theCommandListCouldNot,
+                }
           },
         }
       : {}),
@@ -1960,10 +1978,15 @@ export function createConversationGatewayHost(
     // when there is none, as a send would start it, and kept out of the chat.
     async askSideQuestion(key, deviceId, questionId, question, history) {
       const asked = JSON.stringify([deviceId, questionId])
-      if (sideQuestions.has(asked)) return { ok: false, message: 'That side question is already being answered.' }
+      if (sideQuestions.has(asked))
+        return { ok: false, message: copy.server.core.conversationHost.thatSideQuestionIsAlready }
       const pending = { calledOff: false }
       sideQuestions.set(asked, pending)
-      const cancelled = { ok: false, cancelled: true, message: 'Side question canceled.' } as const
+      const cancelled = {
+        ok: false,
+        cancelled: true,
+        message: copy.server.core.conversationHost.sideQuestionCanceled,
+      } as const
       try {
         const started = await ensureSession(key)
         if (pending.calledOff) return cancelled
@@ -1982,7 +2005,7 @@ export function createConversationGatewayHost(
     },
     async cancelSideQuestion(deviceId, questionId) {
       const asked = sideQuestions.get(JSON.stringify([deviceId, questionId]))
-      if (!asked) return { ok: false, message: 'That side question is not being answered.' }
+      if (!asked) return { ok: false, message: copy.server.core.conversationHost.thatSideQuestionIsNot }
       if ('calledOff' in asked) {
         asked.calledOff = true
         return { ok: true }
@@ -1997,7 +2020,7 @@ export function createConversationGatewayHost(
         return {
           ok: false,
           reason: 'not-running',
-          message: 'The agent is not running for this chat now. Send a message to view context usage.',
+          message: copy.server.core.conversationHost.theAgentIsNotRunning,
         }
       return runtime.readContextBreakdown({ sessionId: live.sessionId })
     },
@@ -2057,12 +2080,14 @@ export function createConversationGatewayHost(
           once(deviceId, commandId, () =>
             registry.usageLimits
               ? registry.usageLimits.update(chat, command.action, command.always === true)
-              : { ok: false, message: 'This desktop does not resume chats from another device.' },
+              : { ok: false, message: copy.server.core.conversationHost.thisDesktopDoesNotResume },
           ),
         )
       if (command.kind === 'cancelQueued')
         return Promise.resolve(
-          held ? held.cancel(chat, command.queuedId) : { ok: false, message: 'This desktop holds no queued messages.' },
+          held
+            ? held.cancel(chat, command.queuedId)
+            : { ok: false, message: copy.server.core.conversationHost.thisDesktopHoldsNoQueued },
         )
       // As this machine's own Edit from here and Revert: the runtime refuses
       // either in words while a turn runs, and neither needs a live session,
@@ -2095,7 +2120,7 @@ export function createConversationGatewayHost(
           ? {
               ok: false,
               code: 'stale',
-              message: 'This message was written a while ago and was not sent. Send it again to send it now.',
+              message: copy.server.core.conversationHost.thisMessageWasWrittenA,
             }
           : null
       // A message held here goes whole: what it carries beside its words is
@@ -2146,7 +2171,7 @@ export function createConversationGatewayHost(
         if (stale) return stale
         const holding = await holdMessage(command, held)
         return holding.ok
-          ? { ok: true, notice: `${reason.replace(/\.$/u, '')}, so it is queued and goes when this turn ends.` }
+          ? { ok: true, notice: copy.server.core.conversationHost.soItIsQueuedAnd(reason.replace(/\.$/u, '')) }
           : holding
       }
       // Whether there is a turn for a steer to join. Without one it is an
@@ -2156,7 +2181,7 @@ export function createConversationGatewayHost(
       // Not asked of a provider that cannot take one: the runtime would only
       // refuse it, after resolving its skills and mentions.
       if (joinsTurn && live?.capabilities?.steer !== true)
-        return holdInstead('This agent cannot take a message while it is working.')
+        return holdInstead(copy.server.core.conversationHost.thisAgentCannotTakeA)
       const stamp = fingerprint ? { commandFingerprint: fingerprint } : {}
       const execute = async (): Promise<ConversationGatewayCommandResult> => relay(await run())
       const run = async (): Promise<ConversationGatewayCommandResult | ConversationSessionActionResult> => {
@@ -2174,8 +2199,8 @@ export function createConversationGatewayHost(
         // Its servers run with its agent, so a chat at rest is not resumed to
         // reach them, as its own server rows offer nothing then either.
         if (!session && command.kind === 'mcpServerAction')
-          return { ok: false, message: 'This chat has no agent running. Send it a message, then try again.' }
-        if (!session) return { ok: false, message: 'Conversation is unavailable.' }
+          return { ok: false, message: copy.server.core.conversationHost.thisChatHasNoAgent }
+        if (!session) return { ok: false, message: copy.server.core.conversationHost.conversationIsUnavailable }
         switch (command.kind) {
           case 'send': {
             // Only a level the chat's provider runs, as the chat view checks it.
@@ -2185,7 +2210,7 @@ export function createConversationGatewayHost(
             const ids = command.uploadIds ?? []
             const heldCount = (carried?.images.length ?? 0) + (carried?.files.length ?? 0)
             if (ids.length + heldCount > MAX_ATTACHMENTS_PER_TURN)
-              return { ok: false, message: 'Too many attachments.' }
+              return { ok: false, message: copy.server.core.conversationHost.tooManyAttachments }
             // Skills the paired machine's composer attached, resolved against
             // this machine's folder as its own chips are (conversation-skills.ts).
             const turnSkills = command.skills?.length ? { skills: command.skills.map((id) => ({ id })) } : {}
@@ -2236,12 +2261,12 @@ export function createConversationGatewayHost(
               const upload = uploads.get(id)
               if (upload?.kind === 'file') {
                 if (upload.deviceId !== deviceId || !forChat(upload, key) || Date.now() - upload.at > UPLOAD_TTL_MS)
-                  return { ok: false, message: 'File upload reference is unavailable.' }
+                  return { ok: false, message: copy.server.core.conversationHost.fileUploadReferenceIsUnavailable }
                 // The file is attached by path, so it must still be the one
                 // that was received: not removed, replaced or grown since.
                 const present = await stat(upload.path).catch(() => null)
                 if (!present?.isFile() || present.size !== upload.bytes)
-                  return { ok: false, message: 'File upload changed after receipt.' }
+                  return { ok: false, message: copy.server.core.conversationHost.fileUploadChangedAfterReceipt }
                 files.push({ path: upload.path })
                 continue
               }
@@ -2253,13 +2278,13 @@ export function createConversationGatewayHost(
                 upload.bytes > MAX_ATTACHMENT_BYTES ||
                 Date.now() - upload.at > UPLOAD_TTL_MS
               ) {
-                return { ok: false, message: 'Image upload reference is unavailable.' }
+                return { ok: false, message: copy.server.core.conversationHost.imageUploadReferenceIsUnavailable }
               }
               let bytes: Buffer
               try {
                 bytes = await readBoundedConversationUpload(upload.path, upload.bytes)
               } catch {
-                return { ok: false, message: 'Image upload changed after receipt.' }
+                return { ok: false, message: copy.server.core.conversationHost.imageUploadChangedAfterReceipt }
               }
               attachments.push({
                 id,
@@ -2276,7 +2301,7 @@ export function createConversationGatewayHost(
               try {
                 bytes = await readBoundedConversationUpload(image.path, image.bytes)
               } catch {
-                return { ok: false, message: `The picture ${image.name} is no longer on this machine.` }
+                return { ok: false, message: copy.server.core.conversationHost.thePictureIsNoLonger(image.name) }
               }
               attachments.push({
                 id: randomUUID(),
@@ -2289,7 +2314,7 @@ export function createConversationGatewayHost(
             for (const file of carried?.files ?? []) {
               const present = await stat(file.path).catch(() => null)
               if (!present?.isFile() || present.size !== file.bytes)
-                return { ok: false, message: 'A file this message carried is no longer on this machine as it was.' }
+                return { ok: false, message: copy.server.core.conversationHost.aFileThisMessageCarried }
               files.push({ path: file.path })
             }
             // A message from a paired device is the person speaking, as one
@@ -2353,7 +2378,10 @@ export function createConversationGatewayHost(
               // taken, and what became of the turn is in the transcript. Said
               // as a refusal, a client would send the same words again.
               if (landed)
-                return { ok: true, notice: `It reached the agent, and then: ${sent.message.replace(/\.$/u, '')}.` }
+                return {
+                  ok: true,
+                  notice: copy.server.core.conversationHost.itReachedTheAgentAnd(sent.message.replace(/\.$/u, '')),
+                }
               // Refused for its caller's limit: never held, since a held
               // message goes later without the limit.
               if (sent.code === 'ceiling_exceeded') return sent
@@ -2461,7 +2489,7 @@ export function createConversationGatewayHost(
               ok: false,
               code: 'busy',
               retryAfterMs: SEND_BUSY_RETRY_MS,
-              message: 'A conversation send is already in progress.',
+              message: copy.server.core.conversationHost.aConversationSendIsAlready,
             })
       const hasImages = Boolean(command.uploadIds?.length || carried?.images.length)
       if (hasImages && imageSends >= 2)
@@ -2469,7 +2497,7 @@ export function createConversationGatewayHost(
           ok: false,
           code: 'busy',
           retryAfterMs: SEND_BUSY_RETRY_MS,
-          message: 'Image sends are busy. Please retry shortly.',
+          message: copy.server.core.conversationHost.imageSendsAreBusyPlease,
         })
       if (hasImages) imageSends++
       const promise = execute().finally(() => {

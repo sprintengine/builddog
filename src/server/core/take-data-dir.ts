@@ -20,6 +20,7 @@ import { errorMessage } from '../../shared/errors'
 import { prepareDataFolder, serverKeeps, type PrepareDataFolderOptions } from '../environment/data-format'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
 import { openStudioDatabase, type StudioDatabase } from '../db/database'
+import { copy } from '../../shared/copy'
 
 // How a core takes its data directory: the run lock, then the record of whose
 // cipher seals it. The two roles answer a problem in opposite ways.
@@ -115,6 +116,7 @@ function takeForDesktop(
       lock = taken.lock
       const server = taken.displaced?.role === 'server' && taken.displaced.pid > 0 ? taken.displaced : null
       if (server) {
+        // not-copy: This goes only to the diagnostics log, so no person reads it as copy.
         report(
           'A BuildDog server had this data directory open',
           `A BuildDog server (pid ${server.pid}) was running against this app's data directory. ` +
@@ -124,9 +126,11 @@ function takeForDesktop(
         ;(deps.recordDisplaced ?? recordDisplacedServer)(dataDir, server)
       }
     } else {
+      // not-copy: This goes only to the diagnostics log, so no person reads it as copy.
       report('Data directory in use', taken.message)
     }
   } catch (error) {
+    // not-copy: This goes only to the diagnostics log, so no person reads it as copy.
     report(
       'Data directory lock not taken',
       'The app runs without its data directory lock, so a BuildDog server started against it is not refused.',
@@ -158,6 +162,7 @@ function takeForDesktop(
   try {
     const sealedBy = (deps.readSecrets ?? readDataDirSecrets)(dataDir)
     if (sealedBy === 'server-key') {
+      // not-copy: This goes only to the diagnostics log, so no person reads it as copy.
       report(
         'Secrets sealed by a BuildDog server',
         "This data directory's secrets were sealed by a standalone BuildDog server, which the app's keychain cannot open. Saved keys read as not set here.",
@@ -166,6 +171,7 @@ function takeForDesktop(
       ;(deps.record ?? recordDataDirSecrets)(dataDir, 'desktop-keychain')
     }
   } catch (error) {
+    // not-copy: This goes only to the diagnostics log, so no person reads it as copy.
     report(
       'Data directory record not written',
       'The app could not record that its keychain seals this directory.',
@@ -207,7 +213,9 @@ function takeForServer(
 ): TakenDataDir {
   const dataDir = platform.paths.dataDir()
   const unusable = (error: unknown): never => {
-    throw new StudioDataDirUnusableError(`The data directory ${dataDir} cannot be used: ${errorMessage(error)}`)
+    throw new StudioDataDirUnusableError(
+      copy.server.core.takeDataDir.theDataDirectoryCannotBe(dataDir, errorMessage(error)),
+    )
   }
   let taken: ReturnType<typeof acquireDataDirLock>
   try {
@@ -230,6 +238,7 @@ function takeForServer(
     // what is BuildDog's, as the desktop would.
     prepareFormat(deps, log)(dataDir, {
       version: platform.identity.version(),
+      // not-copy: The name of a file that Chromium writes, which code looks for on disk.
       layout: existsSync(join(dataDir, 'Local State'))
         ? { kind: 'desktop' }
         : { kind: 'server', keep: serverKeeps(dataDir, platform.paths.logsDir()) },
@@ -242,9 +251,7 @@ function takeForServer(
   try {
     const sealedBy = (deps.readSecrets ?? readDataDirSecrets)(dataDir)
     if (sealedBy === 'desktop-keychain' && platform.secrets.available()) {
-      throw new StudioDataDirUnusableError(
-        `${dataDir} holds secrets the desktop's keychain sealed; a server there must run with its secrets off.`,
-      )
+      throw new StudioDataDirUnusableError(copy.server.core.takeDataDir.holdsSecretsTheDesktopsKeychain(dataDir))
     }
     if (sealedBy === null && platform.secrets.available()) (deps.record ?? recordDataDirSecrets)(dataDir, 'server-key')
   } catch (error) {

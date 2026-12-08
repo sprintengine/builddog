@@ -192,7 +192,7 @@ class ServerNotAnsweringError extends StepError {
 }
 
 export function serverNotAnsweringWords(label: string): string {
-  return `The BuildDog server on ${label} is running but not answering. Stop it there, or restart ${label}.`
+  return copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnIs2(label)
 }
 
 /** Any failure as a step's: what the bootstrap threw, or a loss's reason, in words. */
@@ -205,8 +205,7 @@ function messageOf(error: unknown): string {
 }
 
 function minutesAgo(ms: number): string {
-  const minutes = Math.round(ms / 60_000)
-  return minutes <= 0 ? 'just now' : minutes === 1 ? '1 min ago' : `${minutes} min ago`
+  return copy.main.environments.ssh.sshEnvironment.minutesAgo(Math.round(ms / 60_000))
 }
 
 /**
@@ -240,7 +239,7 @@ type LiveSession = {
 export class SshEnvironment {
   private view: SshEnvironmentView = {
     state: 'idle',
-    stateText: 'Not connected',
+    stateText: copy.main.environments.ssh.sshEnvironment.notConnected,
     working: false,
     action: 'connect',
     server: null,
@@ -363,7 +362,7 @@ export class SshEnvironment {
     if (options.interactive) this.heldByPerson = false
     else if (this.heldByPerson)
       return Promise.reject(
-        new Error(`${this.deps.label()} was disconnected in Settings › Machines. Connect it there to use it again.`),
+        new Error(copy.main.environments.ssh.sshEnvironment.wasDisconnectedInSettingsMachines(this.deps.label())),
       )
     if (this.stopping) return this.stopping
     const live = this.supervisor.current()
@@ -401,13 +400,11 @@ export class SshEnvironment {
   private stepOf(error: unknown): StepError {
     if (error instanceof ConnectTimeoutError) {
       const minutes = Math.round(this.timing.bootstrapMs / 60_000)
-      const took =
-        minutes >= 2
-          ? `${minutes} minutes`
-          : minutes === 1
-            ? 'a minute'
-            : `${Math.max(1, Math.round(this.timing.bootstrapMs / 1000))} seconds`
-      return new StepError('failed', `${this.deps.label()} did not finish connecting in ${took}; see its diagnostics.`)
+      const seconds = Math.max(1, Math.round(this.timing.bootstrapMs / 1000))
+      return new StepError(
+        'failed',
+        copy.main.environments.ssh.sshEnvironment.didNotFinishConnectingIn(this.deps.label(), minutes, seconds),
+      )
     }
     return asStep(error)
   }
@@ -430,7 +427,11 @@ export class SshEnvironment {
       }
       case 'idle':
       case 'stopped':
-        this.set({ state: 'idle', stateText: 'Not connected', action: 'connect' })
+        this.set({
+          state: 'idle',
+          stateText: copy.main.environments.ssh.sshEnvironment.notConnected,
+          action: 'connect',
+        })
         return
       case 'backoff':
       case 'waiting-for-wake':
@@ -439,7 +440,11 @@ export class SshEnvironment {
           // Background callers are answered with these words meanwhile.
           this.set({
             state: 'disconnected',
-            stateText: `Disconnected from ${label}${this.lastReachedAt ? ` — last reached ${minutesAgo(this.now() - this.lastReachedAt)}` : ''}. ${this.stepOf(state.lastError).message}`,
+            stateText: copy.main.environments.ssh.sshEnvironment.disconnectedFrom(
+              label,
+              this.lastReachedAt ? minutesAgo(this.now() - this.lastReachedAt) : null,
+              this.stepOf(state.lastError).message,
+            ),
             action: 'connect',
           })
         } else this.set({ state: 'reconnecting', stateText: this.reconnectingText(label), working: true })
@@ -448,7 +453,9 @@ export class SshEnvironment {
         const step = this.stepOf(state.lastError)
         this.set({
           state: 'needs-sign-in',
-          stateText: this.heldWhileReconnecting ? `${label} needs you to sign in.` : step.message,
+          stateText: this.heldWhileReconnecting
+            ? copy.main.environments.ssh.sshEnvironment.needsYouToSignIn(label)
+            : step.message,
           action: 'connect',
         })
         return
@@ -505,11 +512,14 @@ export class SshEnvironment {
         if (shows())
           this.set({
             state: attempt.reconnecting ? 'reconnecting' : 'connecting',
-            stateText: attempt.reconnecting ? this.reconnectingText(label) : `Connecting to ${label}…`,
+            stateText: attempt.reconnecting
+              ? this.reconnectingText(label)
+              : copy.main.environments.ssh.sshEnvironment.connectingTo(label),
             working: true,
           })
         // Given up on between steps: no new ssh.
-        if (!attempt.current()) throw new StepError('failed', 'This attempt was given up on.')
+        if (!attempt.current())
+          throw new StepError('failed', copy.main.environments.ssh.sshEnvironment.thisAttemptWasGivenUp)
         const current = RemoteSession.start(
           () => this.deps.spawn({ interactive }),
           buildConnectScript({
@@ -547,7 +557,7 @@ export class SshEnvironment {
         if (assessed.needs.node || assessed.needs.server) {
           if (installs >= 2) {
             current.kill()
-            throw new StepError('failed', `${label} still needs an install after two; see its diagnostics.`)
+            throw new StepError('failed', copy.main.environments.ssh.sshEnvironment.stillNeedsAnInstallAfter(label))
           }
           await timed('install', () =>
             this.install(current, probe, assessed.target, assessed.needs, tree, label, shows, diagnostics),
@@ -573,21 +583,33 @@ export class SshEnvironment {
           }
           this.upgradeAsked = false
           if (shows())
-            this.set({ state: 'upgrading', stateText: `Updating the BuildDog server on ${label}…`, working: true })
+            this.set({
+              state: 'upgrading',
+              stateText: copy.main.environments.ssh.sshEnvironment.updatingTheBuildDogServerOn(label),
+              working: true,
+            })
           decision = `upgrade ${idle} ${by}`
           deadline = this.timing.upgradeMs
         } else if (located.action === 'upgrade') {
           if (shows())
             this.set({
               state: 'upgrading',
-              stateText: `Updating the BuildDog server on ${label} from ${located.from} to ${this.deps.app.version}…`,
+              stateText: copy.main.environments.ssh.sshEnvironment.updatingTheBuildDogServerOn2(
+                label,
+                located.from,
+                this.deps.app.version,
+              ),
               working: true,
             })
           decision = `upgrade ${idle} ${by}`
           deadline = this.timing.upgradeMs
         } else if (located.action === 'start') {
           if (shows())
-            this.set({ state: 'starting', stateText: `Starting the BuildDog server on ${label}…`, working: true })
+            this.set({
+              state: 'starting',
+              stateText: copy.main.environments.ssh.sshEnvironment.startingTheBuildDogServerOn(label),
+              working: true,
+            })
           decision = `start ${idle} ${by}`
           deadline = this.timing.startMs
         } else decision = 'attach'
@@ -625,10 +647,11 @@ export class SshEnvironment {
   }
 
   private reconnectingText(label: string): string {
-    if (this.notAnswering) return `${this.notAnswering} BuildDog keeps trying.`
-    return this.lastReachedAt !== null
-      ? `Reconnecting to ${label} — last reached ${minutesAgo(this.now() - this.lastReachedAt)}`
-      : `Reconnecting to ${label}…`
+    if (this.notAnswering) return copy.main.environments.ssh.sshEnvironment.notAnsweringKeepsTrying(this.notAnswering)
+    return copy.main.environments.ssh.sshEnvironment.reconnectingTo(
+      label,
+      this.lastReachedAt !== null ? minutesAgo(this.now() - this.lastReachedAt) : null,
+    )
   }
 
   /** The probe, or the reason the session never got that far, in words. */
@@ -643,7 +666,7 @@ export class SshEnvironment {
       await session.waitFor(
         (line) => line === '@@SPRINTENGINE_PROBE end=1',
         interactive ? this.timing.probeInteractiveMs : this.timing.probeBackgroundMs,
-        'the probe',
+        copy.main.environments.ssh.sshEnvironment.theProbe,
       )
     } catch (error) {
       session.kill()
@@ -656,13 +679,22 @@ export class SshEnvironment {
       }
       throw new StepError(
         'failed',
-        `BuildDog couldn't read ${label}'s setup${session.noise.trim() ? ` (its login printed: ${session.noise.trim().slice(0, 200)})` : ''}.`,
+        copy.main.environments.ssh.sshEnvironment.couldNotReadSetupLoginPrinted(
+          label,
+          session.noise.trim().slice(0, 200),
+        ),
       )
     }
     diagnostics.noise = session.noise
     const probe = parseProbe(session.lines)
-    if (!probe) throw new StepError('failed', `BuildDog couldn't read ${label}'s setup.`)
-    if (shows()) this.set({ state: 'probing', stateText: `Checking ${label}…`, working: true })
+    if (!probe)
+      throw new StepError('failed', copy.main.environments.ssh.sshEnvironment.buildDogCouldntReadSSetup(label))
+    if (shows())
+      this.set({
+        state: 'probing',
+        stateText: copy.main.environments.ssh.sshEnvironment.checking(label),
+        working: true,
+      })
     return probe
   }
 
@@ -690,7 +722,11 @@ export class SshEnvironment {
     if (shows())
       this.set({
         state: 'installing',
-        stateText: `Installing BuildDog server ${this.deps.app.version} on ${label} (${Math.max(1, Math.round(archive.bytes / (1024 * 1024)))} MB)…`,
+        stateText: copy.main.environments.ssh.sshEnvironment.installingBuildDogServerOnMB(
+          this.deps.app.version,
+          label,
+          Math.max(1, Math.round(archive.bytes / (1024 * 1024))),
+        ),
         working: true,
       })
     await session.waitForSend(10_000)
@@ -699,7 +735,7 @@ export class SshEnvironment {
       await session.waitFor(
         (line) => line === '@@SPRINTENGINE_COMMITTED' || line.startsWith('@@SPRINTENGINE_FAIL'),
         this.timing.installMs,
-        'the install',
+        copy.main.environments.ssh.sshEnvironment.theInstall,
       )
     } catch {
       // Its end says why, below.
@@ -723,21 +759,21 @@ export class SshEnvironment {
       const [, code = '', ...words] = fail.split(' ')
       const message =
         code === 'base-owner'
-          ? `${words.join(' ')} on ${label} belongs to another user, so BuildDog will not run programs from it. Choose an install directory of your own.`
+          ? copy.main.environments.ssh.sshEnvironment.onBelongsToAnotherUser(words.join(' '), label)
           : words.join(' ')
       // An update that did not start fell back to the previous server (or
       // could not): the row says so and offers Retry, as the next probe would.
       if (code === 'update-failed')
         return new StepError(
           'version-blocked',
-          message || `Updating the BuildDog server on ${label} failed.`,
+          message || copy.main.environments.ssh.sshEnvironment.updatingTheBuildDogServerOn3(label),
           undefined,
           true,
           true,
         )
       return new StepError(
         code === 'other-host' ? 'version-blocked' : 'failed',
-        message || `The BuildDog server on ${label} did not start.`,
+        message || copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnDid(label),
       )
     }
     if (session.exit && session.exit.code !== 0 && session.exit.code !== 5) {
@@ -746,7 +782,10 @@ export class SshEnvironment {
     }
     return new StepError(
       'failed',
-      `The BuildDog server on ${label} could not be reached (${error instanceof Error ? error.message : String(error)}).`,
+      copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnCould(
+        label,
+        error instanceof Error ? error.message : String(error),
+      ),
     )
   }
 
@@ -759,10 +798,7 @@ export class SshEnvironment {
   ): Promise<LiveSession> {
     const server = ready.server
     if (!server)
-      throw new StepError(
-        'failed',
-        `No BuildDog server is running on ${label} after it was started; see its log there.`,
-      )
+      throw new StepError('failed', copy.main.environments.ssh.sshEnvironment.noBuildDogServerIsRunning(label))
     // Main's owner connection is the one connection the handshake makes: one
     // opened for a handshake that then times out is closed when it arrives,
     // not left open.
@@ -778,7 +814,7 @@ export class SshEnvironment {
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           timedOut = true
-          reject(new NoAnswerError('failed', `The BuildDog server on ${label} did not answer.`))
+          reject(new NoAnswerError('failed', copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnDid2(label)))
         }, this.timing.handshakeMs)
       }),
     ]).finally(() => clearTimeout(timer))
@@ -804,13 +840,11 @@ export class SshEnvironment {
     }
     endpoint.onClosed(lose)
     void owner.closed.then(
-      () => lose(`The BuildDog server on ${label} closed its connection.`),
+      () => lose(copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnClosed(label)),
       (error: unknown) =>
-        lose(
-          `The BuildDog server on ${label} went away${error instanceof Error && error.message ? ` (${error.message})` : ''}.`,
-        ),
+        lose(copy.main.environments.ssh.sshEnvironment.wentAway(label, error instanceof Error ? error.message : '')),
     )
-    void session.closed().then(() => endpoint.close('The SSH session ended.'))
+    void session.closed().then(() => endpoint.close(copy.main.environments.ssh.sshEnvironment.theSSHSessionEnded))
     // Up from here, not a turn of the event loop later: given up on meanwhile,
     // the supervisor closes it now.
     attempt.connected(live)
@@ -829,7 +863,7 @@ export class SshEnvironment {
     return connect({
       transport: async () => {
         const stream = await endpoint.open({ kind: 'owner', purpose: 'studio' }).catch((error: Error) => {
-          const words = `The BuildDog server on ${label} did not let this app in: ${error.message}`
+          const words = copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnDid3(label, error.message)
           refused =
             error.message === FRONT_DOOR_TIMED_OUT ? new NoAnswerError('failed', words) : new StepError('failed', words)
           throw refused
@@ -861,7 +895,7 @@ export class SshEnvironment {
     this.notAnswering = null
     this.set({
       state: 'connected',
-      stateText: 'Connected',
+      stateText: copy.main.environments.ssh.sshEnvironment.connected,
       server: {
         version: live.server.version ?? '?',
         origin: live.server.origin ?? 'bootstrap',
@@ -902,7 +936,7 @@ export class SshEnvironment {
     this.heldByPerson = true
     // A bootstrap in flight is given up on, and kills its own ssh; what it
     // would have brought is closed.
-    this.supervisor.stop('Disconnected.')
+    this.supervisor.stop(copy.main.environments.ssh.sshEnvironment.disconnected)
   }
 
   /** The person said yes to updating an older external server in place: connect once with the upgrade. */
@@ -922,7 +956,8 @@ export class SshEnvironment {
     if (this.supervisor.state().phase === 'connecting') await this.supervisor.next().catch(() => undefined)
     const stopping = this.stopNow()
     const joined = stopping.then(
-      () => Promise.reject(new Error(`The BuildDog server on ${this.deps.label()} was stopped.`)),
+      () =>
+        Promise.reject(new Error(copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnWas(this.deps.label()))),
       (error: unknown) => Promise.reject(error),
     )
     joined.catch(() => undefined)
@@ -936,7 +971,11 @@ export class SshEnvironment {
   private async stopNow(): Promise<void> {
     const label = this.deps.label()
     this.disconnect()
-    this.set({ state: 'connecting', stateText: `Stopping the BuildDog server on ${label}…`, working: true })
+    this.set({
+      state: 'connecting',
+      stateText: copy.main.environments.ssh.sshEnvironment.stoppingTheBuildDogServerOn(label),
+      working: true,
+    })
     const session = RemoteSession.start(
       () => this.deps.spawn({ interactive: true }),
       buildConnectScript({
@@ -957,22 +996,23 @@ export class SshEnvironment {
         session.kill()
         throw new StepError(
           'failed',
-          `The BuildDog server for this home runs on ${otherHost}, not ${label}, so it can only be stopped there.`,
+          copy.main.environments.ssh.sshEnvironment.theBuildDogServerForThis(otherHost, label),
         )
       }
       if (probe.serverRecord && probe.serverRecord.origin !== 'bootstrap') {
         session.kill()
-        throw new StepError(
-          'failed',
-          `The BuildDog server on ${label} was started outside this app, so this app leaves it running.`,
-        )
+        throw new StepError('failed', copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnWas2(label))
       }
       await session.waitForSend(10_000)
       session.send('stop', { end: true })
-      await session.waitFor((line) => line === '@@SPRINTENGINE_STOPPED', 90_000, 'the stop')
+      await session.waitFor(
+        (line) => line === '@@SPRINTENGINE_STOPPED',
+        90_000,
+        copy.main.environments.ssh.sshEnvironment.theStop,
+      )
       this.set({
         state: 'idle',
-        stateText: `The BuildDog server on ${label} is stopped.`,
+        stateText: copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnIs(label),
         action: 'connect',
         server: null,
       })
@@ -991,19 +1031,21 @@ export class SshEnvironment {
 /** What a failed install printed, as a sentence. */
 export function installFailureWords(reason: string, label: string): string {
   if (/Disk quota exceeded|No space left on device/u.test(reason))
-    return `Not enough space on ${label} to install BuildDog (${/quota/u.test(reason) ? 'your disk quota is full' : 'the disk is full'}).`
+    return copy.main.environments.ssh.sshEnvironment.notEnoughSpaceToInstall(label, /quota/u.test(reason))
   if (reason.startsWith('node-run'))
-    return `The Node.js this app installed can't run on ${label} (${reason.slice('node-run'.length).trim() || 'no reason given'}). Its home may be mounted noexec, or its glibc too old.`
+    return copy.main.environments.ssh.sshEnvironment.nodeCannotRun(label, reason.slice('node-run'.length).trim())
   if (reason.startsWith('server-run') || reason.startsWith('server-version'))
-    return `The BuildDog server this app installed didn't start on ${label}: ${reason}.`
+    return copy.main.environments.ssh.sshEnvironment.theBuildDogServerThisApp(label, reason)
   if (reason.startsWith('digest '))
-    return `The Node.js ${label} downloaded did not match its checksum (${reason.slice(7)}). Something between ${label} and nodejs.org changed it.`
-  if (reason.startsWith('fetch-tool'))
-    return `${label} has neither curl nor wget to download Node.js. Turn the remote download off for it.`
+    return copy.main.environments.ssh.sshEnvironment.theNodeJsDownloadedDid(label, reason.slice(7))
+  if (reason.startsWith('fetch-tool')) return copy.main.environments.ssh.sshEnvironment.hasNeitherCurlNorWget(label)
   if (reason.startsWith('fetch'))
-    return `${label} couldn't download Node.js (${reason.slice(6)}). Check its network, or turn the remote download off.`
-  if (reason === 'lock timeout') return `Another install on ${label} has not finished after two minutes.`
+    return copy.main.environments.ssh.sshEnvironment.couldntDownloadNodeJsCheck(label, reason.slice(6))
+  if (reason === 'lock timeout') return copy.main.environments.ssh.sshEnvironment.anotherInstallOnHasNot(label)
   if (reason.startsWith('base-owner'))
-    return `${reason.slice('base-owner'.length).trim()} on ${label} belongs to another user, so BuildDog will not install there. Choose an install directory of your own.`
-  return `Installing BuildDog on ${label} failed: ${reason || 'no reason given'}.`
+    return copy.main.environments.ssh.sshEnvironment.belongsToAnotherUserInstall(
+      reason.slice('base-owner'.length).trim(),
+      label,
+    )
+  return copy.main.environments.ssh.sshEnvironment.installingFailed(label, reason)
 }

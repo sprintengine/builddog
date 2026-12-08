@@ -3,6 +3,7 @@ import { conversationPermissionPresetRefusals } from '../../../../../shared/conv
 import { CLI_PERMISSION_PRESETS } from '../../../../../shared/cli-permission-preset'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../../../../shared/launch-settings'
 import type { CliPermissionPreset } from '../../../../../shared/workspace'
+import { copy } from '../../../../../shared/copy'
 
 // What a chat's model and permission controls may be set to (AgentChatView).
 
@@ -38,9 +39,9 @@ export function chatPermissionRefusals(input: {
     const reason =
       refusals[preset] ??
       (!input.permissionModes && (preset === 'manual' || preset === 'auto')
-        ? `${input.machineName ?? 'That machine'} needs a newer version of BuildDog for this.`
+        ? copy.panels.agentChat.chatPermissions.needsANewerVersionOfBuildDog(input.machineName)
         : input.allowed?.length && !input.allowed.includes(preset)
-          ? 'This agent cannot run with this preset.'
+          ? copy.panels.agentChat.chatPermissions.thisAgentCannotRunWith
           : null)
     if (reason) reasons[preset] = reason
   }

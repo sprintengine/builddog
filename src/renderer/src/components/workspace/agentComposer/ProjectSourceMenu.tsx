@@ -210,7 +210,9 @@ export function ProjectSourceMenu({
   }
 
   const renderGitPage = (): React.JSX.Element => {
-    const parentLabel = parentDir ? `${basename(parentDir) || parentDir}/` : 'Choose a folder'
+    const parentLabel = parentDir
+      ? `${basename(parentDir) || parentDir}/`
+      : copy.workspace.agentComposer.projectSourceMenu.chooseAFolder
     const urlNote = resolution.error ? (
       <span className="text-[color:var(--tone-error)]">{resolution.error}</span>
     ) : source ? (
@@ -320,7 +322,7 @@ export function ProjectSourceMenu({
                 setFolderDraft(event.target.value)
                 setCloneError(null)
               }}
-              placeholder="folder-name"
+              placeholder={copy.workspace.agentComposer.projectSourceMenu.folderName}
               spellCheck={false}
               autoComplete="off"
               disabled={Boolean(cloning)}
@@ -370,7 +372,9 @@ export function ProjectSourceMenu({
             </GhostButton>
           ) : null}
           <PrimaryButton type="submit" size="sm" disabled={!canClone}>
-            {cloning ? 'Cloning…' : 'Clone'}
+            {cloning
+              ? copy.workspace.agentComposer.projectSourceMenu.cloning
+              : copy.workspace.agentComposer.projectSourceMenu.clone}
           </PrimaryButton>
         </div>
       </form>

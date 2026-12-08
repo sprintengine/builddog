@@ -126,11 +126,16 @@ export function searchAcrossSources<T>(input: {
 export function crossSourceStateLine(
   result: Pick<CrossSourceSearch<unknown>, 'query' | 'searched' | 'sourceCount'>,
 ): string {
-  const scope =
-    result.searched === result.sourceCount
-      ? `all ${result.sourceCount} ${result.sourceCount === 1 ? 'source' : 'sources'}`
-      : `${result.searched} of ${result.sourceCount} sources`
-  return `Searched ${scope} for “${result.query}”`
+  return result.searched === result.sourceCount
+    ? copy.workspace.globalSurface.extensions.catalogue.catalogueSearch.searchedAllSourcesFor(
+        result.sourceCount,
+        result.query,
+      )
+    : copy.workspace.globalSurface.extensions.catalogue.catalogueSearch.searchedSomeSourcesFor(
+        result.searched,
+        result.sourceCount,
+        result.query,
+      )
 }
 
 /**
@@ -141,15 +146,22 @@ export function crossSourceStateLine(
 export function unreadSourcesLine(unread: readonly UnreadSource[]): string | null {
   if (unread.length === 0) return null
   const names = (list: readonly UnreadSource[]): string => list.map((entry) => entry.label).join(', ')
-  const count = (list: readonly UnreadSource[]): string => `${list.length} ${list.length === 1 ? 'source' : 'sources'}`
   const unscanned = unread.filter((entry) => entry.state === 'unscanned')
   const loading = unread.filter((entry) => entry.state === 'loading')
   const failed = unread.filter((entry) => entry.state === 'error')
   const parts: string[] = []
   if (unscanned.length > 0) {
-    parts.push(`${count(unscanned)} not yet read: ${names(unscanned)}. Open a source's tab to read it.`)
+    parts.push(
+      copy.workspace.globalSurface.extensions.catalogue.catalogueSearch.notYetRead(unscanned.length, names(unscanned)),
+    )
   }
-  if (loading.length > 0) parts.push(`${count(loading)} still being read: ${names(loading)}.`)
-  if (failed.length > 0) parts.push(`${count(failed)} could not be read: ${names(failed)}.`)
+  if (loading.length > 0)
+    parts.push(
+      copy.workspace.globalSurface.extensions.catalogue.catalogueSearch.stillBeingRead(loading.length, names(loading)),
+    )
+  if (failed.length > 0)
+    parts.push(
+      copy.workspace.globalSurface.extensions.catalogue.catalogueSearch.couldNotBeRead(failed.length, names(failed)),
+    )
   return parts.join(' ')
 }
