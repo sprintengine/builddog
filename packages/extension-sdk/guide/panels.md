@@ -155,10 +155,12 @@ export function activate(studio: MainHost): void {
   const reading = definePanel<Reading>({
     id: 'reading',
     layout,
-    // Read when the first viewer of a workspace opens the panel.
+    // Read when the first viewer of a workspace opens the panel. A failed read
+    // throws rather than start an empty list, which the next save would keep.
     async load(workspaceId) {
       const stored = await storage.get({ key: keyOf(workspaceId) })
-      return stored.ok && stored.found ? counted((stored.value as Reading).entries) : counted([])
+      if (!stored.ok) throw new Error(stored.message)
+      return stored.found ? counted((stored.value as Reading).entries) : counted([])
     },
     actions: {
       'entry.add': async ({ context, model, view, workspaceId, edit }) => {
@@ -245,7 +247,8 @@ panel in that workspace sees it.
 
 - **`load(workspaceId)`** reads it when the first viewer of the workspace opens
   the panel. Without a `load`, a model starts as `{}`. A panel opened in no
-  workspace has the workspace `null`.
+  workspace has the workspace `null`. When `load` throws, the panel does not
+  open for that viewer, and the next viewer that opens it loads it again.
 - **In a handler**, `model` is that workspace's model, already loaded:
   `read()` or `read(path)`, `write(path, value)`, `remove(path)`,
   `replace(model)` and `update((draft) => { … })`.
@@ -593,7 +596,9 @@ hidden one, or else its `title` (a card's, a list item's, an empty state's).
 `findAll` answers every match. An act throws with a sentence when nothing
 matches, or when the control is disabled (a failing check disables a Button),
 so `assert.equal(view.find({ role: 'button', text: 'Add' })?.props.disabled,
-true)` checks a disabled button. The acts take the target first:
+true)` checks a disabled button. To test the handler's own refusal behind
+such a check, send the action another way that the layout offers, such as the
+Input's `onSubmit` with `type(target, text, { submit: true })`. The acts take the target first:
 `type(target, text, { replace?, submit? })` types into an Input (`submit`
 then presses Enter, which runs its `onSubmit`), `submit(target)` presses
 Enter alone, `toggle(target)` flips a Checkbox or a Switch, `select(target,

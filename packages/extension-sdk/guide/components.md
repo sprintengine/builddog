@@ -526,7 +526,7 @@ old one.
 | `not` | `value` | A boolean |
 | `equals` | `a`, `b` | Whether two values are the same; objects and lists compare by what they hold |
 | `includes` | `list`, `value` | Whether the list holds an item that equals the value |
-| `formatString` | `value` | Text with each `${/path}` replaced by a text, a number or a boolean |
+| `formatString` | `value` | Text with each `${path}` replaced by a text, a number or a boolean; a path is read as `bind` reads it, so one with no leading `/` is relative to a list's item |
 | `formatNumber` | `value`, `decimals?`, `grouping?` | A number in the viewer's language |
 | `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?` | An amount in the viewer's language |
 | `formatDate` | `value`, `format` | A date by a pattern of `y`, `M`, `d`, `E`, `H`, `h`, `m`, `s` and `a`, at most 64 characters |
