@@ -36,5 +36,9 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
 }
 
 export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePanelSession {
-  return createSharedSession({ ...options, words: options.words ?? copy.extensions.surfacePanel, commandId: () => randomId() })
+  return createSharedSession({
+    ...options,
+    words: options.words ?? copy.extensions.surfacePanel,
+    commandId: () => randomId(),
+  })
 }

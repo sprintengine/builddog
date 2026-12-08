@@ -172,12 +172,10 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
         return
       }
       // Answered in an envelope; a refusal of the request itself has nothing to tell the person.
-      void options.channel
-        .act(to, up, options.commandId())
-        .catch((error: unknown) => {
-          // not-copy: A warning for the client's diagnostics log, which no person reads in the panel.
-          options.warn?.(`an action was not sent: ${error instanceof Error ? error.message : String(error)}`)
-        })
+      void options.channel.act(to, up, options.commandId()).catch((error: unknown) => {
+        // not-copy: A warning for the client's diagnostics log, which no person reads in the panel.
+        options.warn?.(`an action was not sent: ${error instanceof Error ? error.message : String(error)}`)
+      })
     },
     openUrl: (url) => options.openUrl(url),
     openChat: (id) => {
