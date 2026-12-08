@@ -71,7 +71,8 @@ import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
-import { extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
+import { agentSurfaceInvokerOfGrant, extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
+import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -181,6 +182,8 @@ export type StudioRpcConnectionOptions = {
   localServers?: StudioLocalServers
   /** What this Studio's modules say: the `extension.events` and `extension.notifications` streams. */
   modules?: StudioModules
+  /** The surfaces that chats' agents drew: the `agentSurfaces.surface` stream. */
+  agentSurfaces?: Pick<AgentSurfaces, 'open'>
   /** Studio's events, as extensions' surfaces hear them: the `extension.studioEvents` stream. */
   extensionEvents?: ExtensionEvents
   /** The terminals on this machine: the `terminal.*` streams. */
@@ -1365,6 +1368,50 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     else opened.close()
   }
 
+  /**
+   * One surface that a chat's agent drew (agent-surfaces.ts), drawn while
+   * subscribed. Who presses is read from the grant as it stands at each press,
+   * and each push is held to the grant too.
+   */
+  function subscribeAgentSurface(id: string, params: StudioTopicParams<'agentSurfaces.surface'>): void {
+    const surfaces = options.agentSurfaces
+    if (!surfaces) {
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve agentSurfaces.surface.')
+      return
+    }
+    const known = backend.resolveKey(params.key.workspaceId, params.key.agentId)
+    if (!known) {
+      subscriptionFailed(
+        id,
+        'not_found',
+        `No conversation "${params.key.agentId}" in workspace "${params.key.workspaceId}" here.`,
+      )
+      return
+    }
+    const subscription: Subscription = { id, topic: 'agentSurfaces.surface', key: null, replay: null, handle: null }
+    subscriptions.set(id, subscription)
+    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    const opened = surfaces.open({
+      connectionId: options.connectionId,
+      chat: { workspaceId: known.workspaceId, agentId: known.agentId },
+      surfaceId: params.surfaceId,
+      invoker: () => {
+        const grant = current() ? liveGrant() : null
+        return grant ? agentSurfaceInvokerOfGrant(grant, context) : null
+      },
+      push: (payload) => {
+        if (current() && stillGranted('agentSurfaces.surface')) push('agentSurfaces.surface', id, payload)
+      },
+    })
+    if (!opened.ok) {
+      subscriptions.delete(id)
+      subscriptionFailed(id, opened.code, opened.message)
+      return
+    }
+    if (current()) subscription.handle = { dispose: opened.close }
+    else opened.close()
+  }
+
   /** Whether the grant as it stands still reaches a topic; a revoked or narrowed one ends what it no longer reaches. */
   function stillGranted(topic: StudioTopic): boolean {
     const grant = liveGrant()
@@ -1779,6 +1826,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'canvas.board': subscribeCanvasBoard,
     'canvas.openRequests': subscribeCanvasOpenRequests,
     'surfaces.panel': subscribeSurfacePanel,
+    'agentSurfaces.surface': subscribeAgentSurface,
   }
 
   // ── Reading ───────────────────────────────────────────────────────────────

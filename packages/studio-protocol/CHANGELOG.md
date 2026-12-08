@@ -15,8 +15,8 @@
   presses: `open` (with its `mode`, `show` or `ask`, and the newest press that
   was sent), `answered` with the choice, or `closed`. `agentSurfaces.act` sends
   one press up for the viewer id of the newest envelope that the client
-  applied. Both are under `conversation:read`, and the Studio refuses a press
-  in words unless the connection holds `conversation:operate` when it arrives.
+  applied. Following one is under `conversation:read`, and a press is under
+  `conversation:operate`, as a send in the chat is.
 
 ### Changed (a panel is a surface or a desktop-only frame)
 

@@ -42,6 +42,7 @@ import { createPullRequestTools } from '../pull-requests/pull-request-tools'
 import { studioPullRequestCreationDeps } from '../pull-requests/pull-request-creation'
 import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
+import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
 import { createCliRuntimeTools } from './cli-runtime-tools'
@@ -258,6 +259,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...createLocalServerTools({ link: (key, input) => core.localServers.linkForAgent(key, input) }),
     // Files an agent shows the person in its chat, to read and edit there.
     ...createFileViewTools({ views: core.fileViews }),
+    // Surfaces an agent draws in its chat, to show the person something live or ask with it.
+    ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
     // `worktree.lease` and `worktree.release`: a worktree of the agent's own
     // from this core's pool, beside the chats that work in it.
     ...core.worktrees.tools,

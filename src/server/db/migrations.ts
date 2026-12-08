@@ -280,6 +280,21 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
         DROP TABLE converted_chats;
       `),
   },
+  {
+    id: 12,
+    name: 'agent-surfaces',
+    // The surfaces chats' agents drew in their chats (agent-surfaces.ts), a
+    // row each by its chat and the agent's id for it, the newest kept.
+    up: (db) =>
+      db.exec(`
+        CREATE TABLE agent_surfaces (
+          id TEXT PRIMARY KEY,
+          updated_at INTEGER NOT NULL,
+          body TEXT NOT NULL
+        );
+        CREATE INDEX agent_surfaces_updated ON agent_surfaces (updated_at);
+      `),
+  },
 ]
 
 /** Run the migrations `connection` has not had, in order; returns the ids it ran. */

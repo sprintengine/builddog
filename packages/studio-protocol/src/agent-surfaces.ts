@@ -27,11 +27,10 @@ import { parseStudioSurfaceUp, type StudioSurfacePush, type StudioSurfaceUp } fr
 // by its first press and keeps the choice, and a closed one stays readable.
 //
 // A press goes up with `agentSurfaces.act`. Following a surface needs
-// `conversation:read`, as reading the chat does. Sending a press is open to
-// the same readers, so that a client that may only look hears in words why
-// its press was refused: the Studio itself requires `conversation:operate`
-// of the press, judged from the connection's grant as it stands then, since
-// a press is input for the chat's agent. Offered as `agent-surfaces`.
+// `conversation:read`, as reading the chat does. A press needs
+// `conversation:operate`, as sending in the chat does, since it is input for
+// the chat's agent: a client that may only read the chat sees its surfaces
+// and does not press them. Offered as `agent-surfaces`.
 
 /** One surface of one chat: the chat's key and the id that its agent gave the surface. */
 export type StudioAgentSurfaceRef = { key: StudioConversationKey; surfaceId: string }
@@ -98,7 +97,7 @@ const id = (value: unknown): value is string => typeof value === 'string' && val
 
 export const STUDIO_AGENT_SURFACES_METHODS: StudioMethodTable<StudioAgentSurfacesMethodMap> = {
   'agentSurfaces.act': {
-    scope: 'conversation:read',
+    scope: 'conversation:operate',
     mutation: true,
     capability: STUDIO_AGENT_SURFACES_CAPABILITY,
     params: (value) => {

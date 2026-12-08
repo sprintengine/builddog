@@ -246,8 +246,8 @@ rather than open the view; a client built before it draws the call as a step.
 The surfaces that a chat's agent draws in its chat (`surface.show` and
 `surface.ask`) are records of the chat on its BuildDog, followed with
 `agentSurfaces.surface` and pressed with `agentSurfaces.act` (capability
-`agent-surfaces`, 2026-12-08; both `conversation:read`, and a press needs
-`conversation:operate` when it arrives, or it is refused in words). It is
+`agent-surfaces`, 2026-12-08; following is `conversation:read`, and a press
+is `conversation:operate`, as a send in the chat is). It is
 additive: a client draws the call as a step where the chat's BuildDog does not
 list the capability, and a client built before it draws the call as a step.
 

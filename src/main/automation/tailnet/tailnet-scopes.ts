@@ -1,6 +1,7 @@
 import type { StudioAccess } from '../../../../packages/studio-protocol/src/permissions'
 import type { TailnetScope } from '../../../shared/tailnet'
 import { EXTENSION_READ_TOOLS } from '../../../shared/extension-read-tools'
+import { copy } from '../../../shared/copy'
 
 // What everything a paired device can ask of this machine requires, in the
 // permissions every remote method declares
@@ -176,6 +177,9 @@ export function localOnlyGatewayToolReason(toolName: string): string | null {
   }
   if (toolName.startsWith('file.')) {
     return `"${toolName}" shows files in the calling agent's own chat, and a paired device is not an agent. A paired device opens and saves the files a chat showed through this machine's BuildDog (\`fileViews.*\`) instead.`
+  }
+  if (toolName.startsWith('surface.')) {
+    return copy.server.agentSurfaces.localOnly(toolName)
   }
   if (toolName === 'conversation.compact') {
     return `"${toolName}" compacts the calling agent's own chat once its turn ends, and a paired device is not an agent. Run it from an agent on that machine.`

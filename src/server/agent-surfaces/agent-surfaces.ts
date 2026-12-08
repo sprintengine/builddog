@@ -1,0 +1,667 @@
+import { randomUUID } from 'node:crypto'
+
+import { jsonValueProblem } from '../../../packages/extension-sdk/src/json-value'
+import { SURFACE_PROTOCOL_VERSION } from '../../../packages/extension-sdk/src/components/surface-catalog'
+import {
+  cloneJson,
+  parsePointer,
+  pointerProblem,
+  writePointer,
+  type JsonObject,
+} from '../../../packages/extension-sdk/src/surfaces/model'
+import {
+  STUDIO_SURFACE_LIMITS,
+  type StudioAgentSurfacePress,
+  type StudioAgentSurfacePush,
+  type StudioSurfaceDown,
+  type StudioSurfaceUp,
+} from '../../../packages/studio-protocol/src/public'
+import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
+import { copy } from '../../shared/copy'
+import type { StudioDatabase } from '../db/database'
+import { checkAgentSurface, surfaceSnapshotMessages, type AgentSurfaceChecked } from './agent-surface-check'
+
+// The surfaces that chats' agents draw in their chats (`surface.show`,
+// `surface.ask`, agent-surface-tools.ts), kept on the server that the chat
+// lives on, and the clients that follow them (`agentSurfaces.*` on the Studio
+// protocol).
+//
+// A surface is A2UI 1.0 data for BuildDog's catalogue: a flat list of
+// components and a data model, as an extension's surface panel is, and every
+// client draws it through the same reader. It is a record of its chat, kept in
+// the data folder's database (`agent_surfaces`, a row each), so a client that
+// reconnects, a paired machine and a browser tab all draw the same surface,
+// and one drawn yesterday is still drawn after a restart. The agent names each
+// surface with an id of its own, unique in its chat, and a client finds the
+// surface of a call by that id, while the call still runs.
+//
+// Each client that follows a surface is a viewer, with an id made here. Its
+// first envelope is the surface's snapshot, and each change the agent makes
+// goes to every viewer as one envelope at the next revision. A press comes up
+// numbered, as a panel's action does, and is answered in an envelope: applied,
+// or refused with a sentence, such as a press from a client that may only
+// look, or one on a surface that no longer takes presses.
+//
+// What a press does depends on how the surface was drawn:
+//
+// - Asked (`surface.ask`): the first press answers it. The agent's call that
+//   waits on it gets the action and its values, and the surface keeps the
+//   choice and takes no more presses. When no call waits (the agent stopped
+//   waiting, or the server started again), the answer is held for the agent
+//   as its next message instead, as a press on a shown surface is.
+// - Shown (`surface.show`): each press is held for the agent as its next
+//   message, through the chat's scheduled messages: sent once its turn ends,
+//   at once when it is not in one, and starting a new turn in a chat that has
+//   ended. Several in one turn go together, in order.
+//
+// Who may press is the viewer's grant as it stands at the press: one that
+// holds `conversation:operate` drives the chat, and any other may look.
+
+/** The most surfaces kept, over every chat: the oldest go first. */
+const MAX_SURFACES = 2_000
+/** The most surfaces held in memory at once beyond the ones that are followed or waited on. */
+const MAX_CACHED = 64
+/** The most changes of the data model in one update: an envelope holds at most 256 messages. */
+export const AGENT_SURFACE_MAX_PATCHES = 200
+const RECORD_VERSION = 1
+
+export type AgentSurfaceChat = { workspaceId: string; agentId: string }
+export type AgentSurfaceMode = 'show' | 'ask'
+
+/** A press as the record keeps it: what the person reads of it, and what the agent is handed. */
+export type AgentSurfaceChoice = StudioAgentSurfacePress & {
+  action: string
+  context: JsonObject
+  source: string
+}
+
+type SurfaceRecord = {
+  version: number
+  chat: AgentSurfaceChat
+  surfaceId: string
+  mode: AgentSurfaceMode
+  state: 'open' | 'answered' | 'closed'
+  components: Record<string, unknown>[]
+  data: JsonObject
+  revision: number
+  choice?: AgentSurfaceChoice
+  sent?: StudioAgentSurfacePress
+  createdAt: number
+  updatedAt: number
+}
+
+/** Who presses, as the connection's grant says now. */
+export type AgentSurfaceInvoker = {
+  /** The paired device or browser tab by its name; null for the person's own window. */
+  name: string | null
+  /** Whether the grant drives the chat (`conversation:operate`), and so may answer in it. */
+  mayAnswer: boolean
+}
+
+/** One client's subscription, as its connection hands it over. */
+export type AgentSurfaceSubscriber = {
+  connectionId: string
+  chat: AgentSurfaceChat
+  surfaceId: string
+  /** Who the connection is now; null once its grant is gone. */
+  invoker(): AgentSurfaceInvoker | null
+  push(payload: StudioAgentSurfacePush): void
+}
+
+export type AgentSurfaceOpened = { ok: true; close(): void } | { ok: false; code: 'busy'; message: string }
+
+/** What a waiting `surface.ask` learns. */
+export type AgentSurfaceWaited =
+  { kind: 'answered'; choice: AgentSurfaceChoice } | { kind: 'closed' } | { kind: 'waiting' }
+
+export type AgentSurfaceFailure = { ok: false; code: string; message: string }
+/** A surface that BuildDog draws: what the reader warned of, and an outline of what it drew. */
+export type AgentSurfaceDrawn = Extract<AgentSurfaceChecked, { ok: true }>
+
+/** A change of a surface: components replaced or added by id, and the data model replaced or patched. */
+export type AgentSurfaceChange = {
+  components?: Record<string, unknown>[]
+  data?: JsonObject
+  patches?: Array<{ path: string; value?: JsonValue }>
+}
+
+export type AgentSurfacesDeps = {
+  database: StudioDatabase
+  /**
+   * Hold a message for the chat's agent, as the person's own words: sent once
+   * its turn ends, at once when none runs. `source` names the press, so the
+   * same press is held once.
+   */
+  deliver(chat: AgentSurfaceChat, text: string, source: string): { ok: true } | { ok: false; reason: string }
+  /** Whether the chat's agent is in a turn now. */
+  turnRunning?(chat: AgentSurfaceChat): boolean
+  now?: () => number
+  log?: (message: string) => void
+}
+
+type Viewer = {
+  id: string
+  connectionId: string
+  subscriber: AgentSurfaceSubscriber
+  /** The newest press number from this viewer: an older one is a replay. */
+  lastEdit: number
+  /** The newest press answered, which each envelope to this viewer carries. */
+  answered: number
+  closed: boolean
+}
+
+type Entry = {
+  key: string
+  record: SurfaceRecord
+  viewers: Map<string, Viewer>
+  waiters: Set<(outcome: AgentSurfaceWaited) => void>
+  /** Changes of this surface, one after another. */
+  turn: Promise<void>
+  /** Saves not yet committed: an entry is let go of only once there are none. */
+  saving: number
+}
+
+const keyOf = (chat: AgentSurfaceChat, surfaceId: string) => JSON.stringify([chat.workspaceId, chat.agentId, surfaceId])
+const sameChat = (a: AgentSurfaceChat, b: AgentSurfaceChat) =>
+  a.workspaceId === b.workspaceId && a.agentId === b.agentId
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** A record as a row holds it, or null for one that cannot be read. */
+function readRecord(body: string): SurfaceRecord | null {
+  try {
+    const value: unknown = JSON.parse(body)
+    if (!isRecord(value) || value.version !== RECORD_VERSION) return null
+    if (!Array.isArray(value.components) || !isRecord(value.data) || !isRecord(value.chat)) return null
+    return value as SurfaceRecord
+  } catch {
+    return null
+  }
+}
+
+/** The text of what was pressed: its own literal text, label or title, else the action's name. */
+function labelOf(components: readonly Record<string, unknown>[], source: string, action: string): string {
+  const component = components.find((each) => each.id === source)
+  for (const prop of ['text', 'label', 'title'])
+    if (component && typeof component[prop] === 'string' && component[prop].trim())
+      return (component[prop] as string).trim().slice(0, 200)
+  return action.slice(0, 200)
+}
+
+/** The press as its agent reads it, under the sentence that the person reads: the surface, the action and its values. */
+function pressMessage(
+  sentence: string,
+  record: SurfaceRecord,
+  choice: AgentSurfaceChoice,
+  userMessage?: string,
+): string {
+  const said = userMessage?.trim() ? `${userMessage.trim()}\n${sentence}` : sentence
+  return `${said}\n${JSON.stringify({ surfaceId: record.surfaceId, action: choice.action, context: choice.context })}`
+}
+
+/** A press of the record's, as a client reads it. */
+const pressOf = (press: StudioAgentSurfacePress): StudioAgentSurfacePress => ({
+  label: press.label,
+  by: press.by,
+  at: press.at,
+  ...(press.waiting ? { waiting: true } : {}),
+})
+
+function statePush(record: SurfaceRecord): StudioAgentSurfacePush {
+  if (record.state === 'answered' && record.choice)
+    return { type: 'state', state: 'answered', choice: pressOf(record.choice) }
+  if (record.state === 'closed')
+    return { type: 'state', state: 'closed', ...(record.choice ? { choice: pressOf(record.choice) } : {}) }
+  return { type: 'state', state: 'open', mode: record.mode, ...(record.sent ? { sent: pressOf(record.sent) } : {}) }
+}
+
+/** The components after a change: each one given replaces the one of the same id, or is added. */
+function mergedComponents(
+  before: readonly Record<string, unknown>[],
+  given: readonly Record<string, unknown>[],
+): Record<string, unknown>[] {
+  const byId = new Map(given.map((each) => [each.id, each]))
+  const merged = before.map((each) => byId.get(each.id) ?? each)
+  const known = new Set(before.map((each) => each.id))
+  return [...merged, ...given.filter((each) => !known.has(each.id))]
+}
+
+export type AgentSurfaces = ReturnType<typeof createAgentSurfaces>
+
+export function createAgentSurfaces(deps: AgentSurfacesDeps) {
+  const now = deps.now ?? Date.now
+  const said = copy.server.agentSurfaces
+  const entries = new Map<string, Entry>()
+  const loading = new Map<string, Promise<Entry | null>>()
+  /** Every viewer by its id, with the surface that it follows once the surface is here. */
+  const viewers = new Map<string, { viewer: Viewer; entry: Entry | null }>()
+  /** The viewers that follow a surface that their chat does not have yet, by the surface's key. */
+  const awaiting = new Map<string, Viewer[]>()
+
+  /** The entry of a surface, read from the database when it is not held; null for none. */
+  function entryOf(chat: AgentSurfaceChat, surfaceId: string): Promise<Entry | null> {
+    const key = keyOf(chat, surfaceId)
+    const held = entries.get(key)
+    if (held) {
+      // Most recently used last, for the cache's bound.
+      entries.delete(key)
+      entries.set(key, held)
+      return Promise.resolve(held)
+    }
+    let pending = loading.get(key)
+    if (!pending) {
+      pending = deps.database
+        .get<{ body: string }>('SELECT body FROM agent_surfaces WHERE id = ?', [key])
+        .then((row) => {
+          const record = row ? readRecord(row.body) : null
+          if (!record) return null
+          // A load that raced a show of the same surface takes the one shown.
+          return entries.get(key) ?? hold(key, record)
+        })
+        .finally(() => loading.delete(key))
+      loading.set(key, pending)
+    }
+    return pending
+  }
+
+  function hold(key: string, record: SurfaceRecord): Entry {
+    const entry: Entry = { key, record, viewers: new Map(), waiters: new Set(), turn: Promise.resolve(), saving: 0 }
+    entries.set(key, entry)
+    // Past the bound, the least recently used entries that nobody follows, waits on or is saving are let go.
+    for (const [other, held] of entries) {
+      if (entries.size <= MAX_CACHED) break
+      if (held === entry || held.viewers.size > 0 || held.waiters.size > 0 || held.saving > 0) continue
+      entries.delete(other)
+    }
+    return entry
+  }
+
+  /** Run `work` in the surface's turn, after every change before it. */
+  function inTurn<T>(entry: Entry, work: () => Promise<T>): Promise<T> {
+    const run = entry.turn.then(work)
+    entry.turn = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
+
+  async function save(entry: Entry, created = false): Promise<void> {
+    entry.record.updatedAt = now()
+    entry.saving += 1
+    try {
+      await deps.database.batch([
+        {
+          sql: `INSERT INTO agent_surfaces (id, updated_at, body) VALUES (?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET updated_at = excluded.updated_at, body = excluded.body`,
+          params: [entry.key, entry.record.updatedAt, JSON.stringify(entry.record)],
+        },
+        // The oldest go once there are more than the bound, checked as a surface is made.
+        ...(created
+          ? [
+              {
+                sql: `DELETE FROM agent_surfaces WHERE id IN
+                      (SELECT id FROM agent_surfaces ORDER BY updated_at DESC LIMIT -1 OFFSET ?)`,
+                params: [MAX_SURFACES],
+              },
+            ]
+          : []),
+      ])
+    } finally {
+      entry.saving -= 1
+    }
+  }
+
+  function down(
+    entry: Entry,
+    viewer: Viewer,
+    messages: Record<string, unknown>[],
+    refused?: string,
+  ): StudioSurfaceDown {
+    return {
+      surface: entry.record.surfaceId,
+      revision: entry.record.revision,
+      appliedEdit: viewer.answered,
+      ...(messages.length > 0 ? { messages } : {}),
+      ...(refused === undefined ? {} : { refused: refused.slice(0, STUDIO_SURFACE_LIMITS.refusalChars) }),
+    }
+  }
+
+  function send(viewer: Viewer, payload: StudioAgentSurfacePush): void {
+    if (viewer.closed) return
+    try {
+      viewer.subscriber.push(payload)
+    } catch (error) {
+      deps.log?.(
+        `[agent surfaces] a push to a viewer failed: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+
+  function broadcast(entry: Entry, messages: Record<string, unknown>[] | null): void {
+    for (const viewer of entry.viewers.values()) {
+      if (messages) send(viewer, { type: 'down', viewer: viewer.id, down: down(entry, viewer, messages) })
+      send(viewer, statePush(entry.record))
+    }
+  }
+
+  /**
+   * A viewer starts following a surface: in the surface's turn, so its
+   * snapshot is the surface after every change before it, and every change
+   * after it reaches the viewer.
+   */
+  function attach(entry: Entry, viewer: Viewer): void {
+    void inTurn(entry, async () => {
+      if (viewer.closed) return
+      entry.viewers.set(viewer.id, viewer)
+      viewers.set(viewer.id, { viewer, entry })
+      for (const message of surfaceSnapshotMessages(entry.record))
+        send(viewer, { type: 'down', viewer: viewer.id, down: down(entry, viewer, [message]) })
+      send(viewer, statePush(entry.record))
+    })
+  }
+
+  function settleWaiters(entry: Entry, outcome: AgentSurfaceWaited): void {
+    const waiting = [...entry.waiters]
+    entry.waiters.clear()
+    for (const resolve of waiting) resolve(outcome)
+  }
+
+  /** Apply a change to a copy of the record's components and data; a sentence for the agent when it cannot be. */
+  function changed(
+    record: SurfaceRecord,
+    change: AgentSurfaceChange,
+  ): { components: Record<string, unknown>[]; data: JsonObject; messages: Record<string, unknown>[] } | string {
+    const components = change.components ? mergedComponents(record.components, change.components) : record.components
+    const messages: Record<string, unknown>[] = []
+    if (change.components && change.components.length > 0)
+      messages.push({
+        version: SURFACE_PROTOCOL_VERSION,
+        updateComponents: { surfaceId: record.surfaceId, components: change.components },
+      })
+    let data = record.data
+    if (change.data) {
+      data = cloneJson(change.data)
+      messages.push({
+        version: SURFACE_PROTOCOL_VERSION,
+        updateDataModel: { surfaceId: record.surfaceId, path: '/', value: data },
+      })
+    }
+    for (const [index, patch] of (change.patches ?? []).entries()) {
+      const keys = parsePointer(patch.path)
+      if (!keys)
+        return said.patchProblem(index, `"${patch.path.slice(0, 80)}" is not a JSON Pointer: it starts with "/".`)
+      const problem = pointerProblem(keys, patch.path)
+      if (problem) return said.patchProblem(index, problem)
+      try {
+        data = writePointer(data, keys, patch.value === undefined ? undefined : cloneJson(patch.value))
+      } catch (error) {
+        return said.patchProblem(index, error instanceof Error ? error.message : String(error))
+      }
+      messages.push({
+        version: SURFACE_PROTOCOL_VERSION,
+        updateDataModel: {
+          surfaceId: record.surfaceId,
+          path: patch.path,
+          ...(patch.value === undefined ? {} : { value: patch.value }),
+        },
+      })
+    }
+    return { components, data, messages }
+  }
+
+  async function handlePress(entry: Entry, viewer: Viewer, up: StudioSurfaceUp, edit: number): Promise<void> {
+    const answer = (refused?: string): void => {
+      viewer.answered = edit
+      send(viewer, { type: 'down', viewer: viewer.id, down: down(entry, viewer, [], refused) })
+    }
+    // A grant that is gone takes the press with it, as a panel's hub drops what waits.
+    const invoker = viewer.subscriber.invoker()
+    if (!invoker || viewer.closed) return
+    if (!invoker.mayAnswer) return answer(said.mayOnlyLook(invoker.name))
+    const record = entry.record
+    if (record.state === 'answered') return answer(said.alreadyAnswered)
+    if (record.state === 'closed') return answer(said.closed)
+    const action = isRecord(up.message.action) ? up.message.action : null
+    const context = action?.context ?? {}
+    if (
+      !action ||
+      typeof action.name !== 'string' ||
+      !action.name ||
+      !isRecord(context) ||
+      jsonValueProblem(context) !== null
+    )
+      return answer(said.unreadablePress)
+    const source = typeof action.sourceComponentId === 'string' ? action.sourceComponentId : ''
+    const choice: AgentSurfaceChoice = {
+      label: labelOf(record.components, source, action.name),
+      by: invoker.name,
+      at: now(),
+      action: action.name,
+      context: context as JsonObject,
+      source,
+    }
+    const userMessage = typeof action.userMessage === 'string' ? action.userMessage : undefined
+    const held = `agent-surface:${entry.key}:${viewer.id}:${edit}`
+    if (record.mode === 'ask') {
+      // A call waits on the answer: it takes it. Otherwise the answer goes to the agent as its next message.
+      if (entry.waiters.size === 0) {
+        const delivered = deps.deliver(
+          record.chat,
+          pressMessage(said.answered(choice.label, record.surfaceId), record, choice, userMessage),
+          held,
+        )
+        if (!delivered.ok) return answer(said.notSent(delivered.reason))
+      }
+      record.state = 'answered'
+      record.choice = choice
+      settleWaiters(entry, { kind: 'answered', choice })
+    } else {
+      const delivered = deps.deliver(
+        record.chat,
+        pressMessage(said.pressed(choice.label, record.surfaceId), record, choice, userMessage),
+        held,
+      )
+      if (!delivered.ok) return answer(said.notSent(delivered.reason))
+      record.sent = {
+        label: choice.label,
+        by: choice.by,
+        at: choice.at,
+        ...(deps.turnRunning?.(record.chat) ? { waiting: true } : {}),
+      }
+    }
+    answer()
+    broadcast(entry, null)
+    await save(entry)
+  }
+
+  return {
+    /**
+     * Draw a new surface in the chat: refused when the chat has one of that
+     * id already, or when BuildDog would not draw it.
+     */
+    async show(
+      chat: AgentSurfaceChat,
+      input: { surfaceId: string; components: Record<string, unknown>[]; data: JsonObject; mode: AgentSurfaceMode },
+    ): Promise<AgentSurfaceDrawn | AgentSurfaceFailure> {
+      const checked = await checkAgentSurface(input)
+      if (!checked.ok) return { ok: false, code: 'invalid_surface', message: checked.error }
+      const key = keyOf(chat, input.surfaceId)
+      if (await entryOf(chat, input.surfaceId))
+        return { ok: false, code: 'already_shown', message: said.idTaken(input.surfaceId) }
+      // Two shows of one id at once: the first that gets here makes it.
+      if (entries.has(key)) return { ok: false, code: 'already_shown', message: said.idTaken(input.surfaceId) }
+      const at = now()
+      const entry = hold(key, {
+        version: RECORD_VERSION,
+        chat,
+        surfaceId: input.surfaceId,
+        mode: input.mode,
+        state: 'open',
+        components: cloneJson(input.components as JsonValue[]) as Record<string, unknown>[],
+        data: cloneJson(input.data),
+        revision: 1,
+        createdAt: at,
+        updatedAt: at,
+      })
+      await inTurn(entry, () => save(entry, true))
+      const waiting = awaiting.get(key) ?? []
+      awaiting.delete(key)
+      for (const viewer of waiting) attach(entry, viewer)
+      return checked
+    },
+
+    /** Change a surface of the chat, for everyone who sees it. */
+    async update(
+      chat: AgentSurfaceChat,
+      surfaceId: string,
+      change: AgentSurfaceChange,
+    ): Promise<AgentSurfaceDrawn | AgentSurfaceFailure> {
+      const entry = await entryOf(chat, surfaceId)
+      if (!entry) return { ok: false, code: 'not_found', message: said.noSuchSurface(surfaceId) }
+      return inTurn(entry, async () => {
+        const next = changed(entry.record, change)
+        if (typeof next === 'string') return { ok: false as const, code: 'invalid_arguments', message: next }
+        const checked = await checkAgentSurface({ surfaceId, components: next.components, data: next.data })
+        if (!checked.ok) return { ok: false as const, code: 'invalid_surface', message: checked.error }
+        entry.record.components = next.components
+        entry.record.data = next.data
+        entry.record.revision += 1
+        broadcast(entry, next.messages)
+        await save(entry)
+        return checked
+      })
+    },
+
+    /** Close a surface of the chat: it stays readable and takes no more presses, and a call that waits on it is told. */
+    async close(chat: AgentSurfaceChat, surfaceId: string): Promise<{ ok: true } | AgentSurfaceFailure> {
+      const entry = await entryOf(chat, surfaceId)
+      if (!entry) return { ok: false, code: 'not_found', message: said.noSuchSurface(surfaceId) }
+      return inTurn(entry, async () => {
+        if (entry.record.state === 'open') {
+          entry.record.state = 'closed'
+          settleWaiters(entry, { kind: 'closed' })
+          broadcast(entry, null)
+          await save(entry)
+        }
+        return { ok: true as const }
+      })
+    },
+
+    /**
+     * Wait on an asking surface's answer for at most `ms`. One answered or
+     * closed already says so at once.
+     */
+    async wait(
+      chat: AgentSurfaceChat,
+      surfaceId: string,
+      ms: number,
+    ): Promise<AgentSurfaceWaited | AgentSurfaceFailure> {
+      const entry = await entryOf(chat, surfaceId)
+      if (!entry) return { ok: false, code: 'not_found', message: said.noSuchSurface(surfaceId) }
+      // After every change made before it, so a press already on its way is seen.
+      await entry.turn
+      const record = entry.record
+      if (record.mode !== 'ask') return { ok: false, code: 'not_asking', message: said.notAsking(surfaceId) }
+      if (record.state === 'answered' && record.choice) return { kind: 'answered', choice: record.choice }
+      if (record.state === 'closed') return { kind: 'closed' }
+      return new Promise<AgentSurfaceWaited>((resolve) => {
+        const done = (outcome: AgentSurfaceWaited) => {
+          clearTimeout(timer)
+          entry.waiters.delete(done)
+          resolve(outcome)
+        }
+        const timer = setTimeout(() => done({ kind: 'waiting' }), ms)
+        timer.unref?.()
+        entry.waiters.add(done)
+      })
+    },
+
+    /**
+     * The chat's turn ended: no call of its agent waits any more, so its
+     * asking surfaces stop being waited on, and a press reaches the agent as
+     * its next message instead.
+     */
+    turnEnded(chat: AgentSurfaceChat): void {
+      for (const entry of entries.values())
+        if (entry.waiters.size > 0 && sameChat(entry.record.chat, chat)) settleWaiters(entry, { kind: 'waiting' })
+    },
+
+    /**
+     * A client follows a surface: it is sent the snapshot and the state, then
+     * every change. One that the chat does not have yet (its agent's call is
+     * still checking it, or it is gone) is said to be unavailable, and is
+     * drawn once the agent shows it.
+     */
+    open(subscriber: AgentSurfaceSubscriber): AgentSurfaceOpened {
+      let here = 0
+      for (const { viewer } of viewers.values()) if (viewer.connectionId === subscriber.connectionId) here += 1
+      if (here >= STUDIO_SURFACE_LIMITS.subscriptionsPerConnection)
+        return { ok: false, code: 'busy', message: said.tooManyHere(STUDIO_SURFACE_LIMITS.subscriptionsPerConnection) }
+      const viewer: Viewer = {
+        id: randomUUID(),
+        connectionId: subscriber.connectionId,
+        subscriber,
+        lastEdit: 0,
+        answered: 0,
+        closed: false,
+      }
+      const key = keyOf(subscriber.chat, subscriber.surfaceId)
+      viewers.set(viewer.id, { viewer, entry: null })
+      void entryOf(subscriber.chat, subscriber.surfaceId).then(
+        (entry) => {
+          if (viewer.closed) return
+          if (entry) return attach(entry, viewer)
+          // Drawn once its agent shows it, unless the surface came while this read ran.
+          const shown = entries.get(key)
+          if (shown) return attach(shown, viewer)
+          awaiting.set(key, [...(awaiting.get(key) ?? []), viewer])
+          send(viewer, { type: 'unavailable', message: said.gone })
+        },
+        (error: unknown) => {
+          deps.log?.(
+            `[agent surfaces] a surface could not be read: ${error instanceof Error ? error.message : String(error)}`,
+          )
+          send(viewer, { type: 'unavailable', message: said.gone })
+        },
+      )
+      return {
+        ok: true,
+        close() {
+          viewer.closed = true
+          const held = viewers.get(viewer.id)
+          viewers.delete(viewer.id)
+          held?.entry?.viewers.delete(viewer.id)
+          const waiting = awaiting.get(key)?.filter((each) => each !== viewer)
+          if (waiting && waiting.length > 0) awaiting.set(key, waiting)
+          else awaiting.delete(key)
+        },
+      }
+    },
+
+    /** A press from a client's viewer; dropped unless it is that connection's own. */
+    act(connectionId: string, viewerId: string, up: StudioSurfaceUp): void {
+      const held = viewers.get(viewerId)
+      if (!held?.entry || held.viewer.connectionId !== connectionId || held.viewer.closed) return
+      const { viewer, entry } = held
+      if (up.surface !== entry.record.surfaceId || !(up.edit > viewer.lastEdit)) return
+      viewer.lastEdit = up.edit
+      void inTurn(entry, () => handlePress(entry, viewer, up, up.edit)).catch((error: unknown) => {
+        deps.log?.(
+          `[agent surfaces] a press was not handled: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      })
+    },
+
+    /** The chat of a connection's viewer, for the audit of its press; null for none. */
+    chatOfViewer(connectionId: string, viewerId: string): AgentSurfaceChat | null {
+      const held = viewers.get(viewerId)
+      return held?.entry && held.viewer.connectionId === connectionId ? held.entry.record.chat : null
+    },
+
+    /** Resolves once every change asked for so far is done. For tests. */
+    async settled(): Promise<void> {
+      await Promise.all([...entries.values()].map((entry) => entry.turn))
+    },
+  }
+}

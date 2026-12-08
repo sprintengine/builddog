@@ -11,6 +11,7 @@ import {
   STUDIO_METHODS,
   STUDIO_TOPICS,
   authorizeStudioTopic,
+  studioGrantAllows,
   parseStudioMethodParams,
   parseStudioTopicParams,
 } from '../src/methods'
@@ -18,18 +19,20 @@ import {
 const key = { workspaceRoot: '/Users/dev/acme', workspaceId: 'ws-1', agentId: 'agent-1' }
 const up = { surface: 'deploy', edit: 1, revision: 0, message: { version: 'v1.0', action: { name: 'go' } } }
 
-test('a surface is followed with conversation:read, behind its own capability, and a press is a mutation', () => {
+test('a surface is followed with conversation:read, behind its own capability, and a press needs conversation:operate', () => {
   assert.ok((STUDIO_CAPABILITIES as readonly string[]).includes(STUDIO_AGENT_SURFACES_CAPABILITY))
   const act = STUDIO_AGENT_SURFACES_METHODS['agentSurfaces.act']
   assert.equal(STUDIO_METHODS['agentSurfaces.act'], act)
   assert.equal(act.capability, STUDIO_AGENT_SURFACES_CAPABILITY)
-  assert.equal(act.scope, 'conversation:read')
+  assert.equal(act.scope, 'conversation:operate')
   assert.equal(act.mutation, true)
   const topic = STUDIO_AGENT_SURFACES_TOPICS['agentSurfaces.surface']
   assert.equal(STUDIO_TOPICS['agentSurfaces.surface'], topic)
   assert.equal(topic.push, true)
   assert.equal(authorizeStudioTopic({ owner: false, scopes: ['conversation:read'] }, 'agentSurfaces.surface').ok, true)
   assert.equal(authorizeStudioTopic({ owner: false, scopes: ['extensions:read'] }, 'agentSurfaces.surface').ok, false)
+  assert.equal(studioGrantAllows({ owner: false, scopes: ['conversation:read'] }, 'agentSurfaces.act'), false)
+  assert.equal(studioGrantAllows({ owner: false, scopes: ['conversation:operate'] }, 'agentSurfaces.act'), true)
 })
 
 test('a subscription names the chat and the id that its agent gave the surface', () => {
