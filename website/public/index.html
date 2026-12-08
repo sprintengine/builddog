@@ -3,175 +3,146 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>BuildDog: agents at full speed, on every machine you own</title>
-<meta name="description" content="BuildDog is an open-source desktop app for running coding agents. It works across your machines and your phone, and you can build extensions for it." />
+<title>BuildDog: your engineering environment, built your way</title>
+<meta name="description" content="BuildDog is a free, open-source app for running coding agents on every machine that you own, from any device. Extensions shape it to work the way you do." />
 <meta name="theme-color" content="#f84924" />
 <link rel="icon" href="brand/hound-color.svg" type="image/svg+xml" />
+<link rel="preload" href="fonts/inter-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="app-clone-tokens.css" />
 <link rel="stylesheet" href="app-clone.css" />
 <link rel="stylesheet" href="app-clone-chat.css" />
 <link rel="stylesheet" href="app-clone-term.css" />
-<link rel="stylesheet" href="app-clone-desktop.css" />
 <link rel="stylesheet" href="mb-scene.css" />
-<link rel="stylesheet" href="a2ui.css" />
 <link rel="stylesheet" href="base.css" />
+<link rel="stylesheet" href="arch.css" />
+<link rel="stylesheet" href="agents.css" />
 <style>
-
+/* The look: the grounds take turns, so no section shares its colour with
+   the one beside it. The hero's words are on the orange gradient. The laptop
+   has a cream section of its own (mb-scene.css). The agents are on charcoal,
+   the architecture is on cream, and the closing section is on orange again. All type is Inter,
+   as in the app, and the headings are heavy and tightly spaced. */
+:root { --orange: #f84924; --hi: #ff6b32; --deep: #d82d1c; --ink: #190d08; --cream: #f9f1df; --paper: #f5eddc; --coal: #191b1f; }
+body { background: #d82f18; color: var(--ink); }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 56px); }
-.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px clamp(20px, 5vw, 56px); }
-.brand img { height: 24px; width: auto; }
-.nav nav { display: flex; gap: clamp(14px, 3vw, 28px); align-items: center; font-size: 0.95rem; }
-.nav nav a { text-decoration: none; white-space: nowrap; }
-.nav { flex-wrap: wrap; }
-@media (max-width: 480px) { .nav nav a[href^='#'] { display: none; } }
-.actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 0.8em 1.35em; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.feat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
-.feat-words { min-width: 0; }
-.foot .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; padding-top: 28px; padding-bottom: 36px; font-size: 0.9rem; }
-.foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
-.foot a { text-decoration: none; }
-@media (min-width: 860px) {
-  .brand img { height: 28px; }
-  .points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .feat { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
-}
+h1, h2 { font-weight: 800; letter-spacing: -0.045em; }
+h1 { font-size: clamp(1.9rem, 0.7rem + 5.6vw, 5.2rem); line-height: 0.98; }
+h1 em { display: block; font-style: normal; color: var(--cream); }
+h2 { font-size: clamp(1.7rem, 1rem + 3vw, 3.3rem); line-height: 1.04; }
 
-/* The look: the orange is the room. Black type is set in JetBrains Mono,
-   and the lower page is cream, with a dot grid under it and hard rules. */
-:root { --orange: #f84924; --hi: #ff6b32; --deep: #d82d1c; --ink: #190d08; --cream: #f6efdf; --soft: rgba(25, 13, 8, 0.68); }
-body { background: var(--cream); color: var(--ink); }
-.top { background: radial-gradient(120% 60% at 22% 0%, #ff8246, #f84924 46%, #dc3219); }
-.mb-track { --mb-wall: transparent; --mb-desk: linear-gradient(#d2361a, #b02410 45%, #9a1e0d); --mb-desk-edge: rgba(255, 190, 150, 0.5); --mb-shadow: rgba(80, 10, 0, 0.6); --mb-cap-bg: #170b07; --mb-cap-ink: var(--cream); }
-.hero { padding: clamp(8px, 3vh, 36px) clamp(20px, 5vw, 56px) 0; max-width: 1200px; margin: 0 auto; }
-h1, h2, h3, .btn, .nav nav { font-family: 'Clone JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
-h1 { font-weight: 500; font-size: clamp(1.75rem, 0.9rem + 4.2vw, 4.3rem); line-height: 1.04; letter-spacing: -0.06em; max-width: 19ch; }
-h1 em { font-style: normal; color: var(--cream); }
-.hero p { margin-top: 14px; max-width: 35rem; font-size: clamp(1rem, 0.92rem + 0.35vw, 1.2rem); line-height: 1.45; color: rgba(25, 13, 8, 0.8); }
-.hero .actions { margin-top: 18px; }
-@media (min-width: 1000px) { .hero { padding-top: clamp(24px, 6vh, 72px); } .hero h1 { max-width: 24ch; } }
-.free { font-size: 0.95rem; color: rgba(25, 13, 8, 0.8); }
-.btn { border-radius: 10px; background: var(--ink); color: var(--cream); box-shadow: 4px 4px 0 rgba(25, 13, 8, 0.28); }
-.nav nav { font-size: 0.85rem; }
-.mb-caption .btn { background: var(--orange); color: var(--ink); box-shadow: none; }
-/* Buttons lift on hover and press flat, and every link shows a clear ring
-   when it is reached with the keyboard. */
-.btn { transition: transform 0.15s ease, box-shadow 0.15s ease; }
-.btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 rgba(25, 13, 8, 0.3); }
-.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(25, 13, 8, 0.3); }
-.mb-caption .btn:hover, .mb-caption .btn:active { box-shadow: none; }
-a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
-.mb-caption a:focus-visible { outline-color: var(--cream); }
-.nav nav a:hover, .foot a:hover, .link:hover, .end .others a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px clamp(20px, 5vw, 56px); max-width: 1312px; margin: 0 auto; }
+.brand img { height: 24px; width: auto; }
+.nav nav { display: flex; gap: clamp(14px, 3vw, 28px); align-items: center; font-size: 0.95rem; font-weight: 500; }
+.nav nav a { text-decoration: none; white-space: nowrap; }
+@media (max-width: 480px) { .nav nav a[href^='#'] { display: none; } }
+@media (max-width: 359px) { .brand img { height: 20px; } }
+@media (min-width: 860px) { .brand img { height: 28px; } }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 0.8em 1.35em; border-radius: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; background: var(--ink); color: var(--cream); box-shadow: 0 10px 24px -10px rgba(60, 8, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -12px rgba(60, 8, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.btn:active { transform: translateY(1px); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+.dark a:focus-visible, .dark button:focus-visible { outline-color: var(--cream); }
+.nav nav a:hover, .link:hover, .foot a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 @media (prefers-reduced-motion: reduce) { .btn, .btn:hover, .btn:active { transition: none; transform: none; } }
 
-/* The light sections are plain cream. Each has a soft wash of a lighter or
-   a warmer tone, so the page has depth without a pattern on it. */
-.story { background: radial-gradient(90% 55% at 0% 0%, #fffbf3, transparent 70%), linear-gradient(180deg, #f7f0e2, #f2e8d5); }
-.features { background: radial-gradient(80% 60% at 100% 0%, #fffdf8, transparent 70%), linear-gradient(180deg, #f2e8d5, #f7f1e5); }
-.foot { background: linear-gradient(180deg, #f3eadb, #efe5d2); }
-h2 { font-weight: 500; font-size: clamp(1.5rem, 0.95rem + 2.6vw, 3rem); line-height: 1.08; letter-spacing: -0.055em; }
-h3 { font-weight: 500; font-size: clamp(1.02rem, 0.92rem + 0.5vw, 1.3rem); line-height: 1.2; letter-spacing: -0.04em; }
-.story { padding: clamp(40px, 8vw, 110px) 0 clamp(32px, 6vw, 80px); border-top: 3px solid var(--ink); }
-.panel h2 { max-width: 24ch; }
-.lede { margin: 18px 0 clamp(26px, 4vw, 44px); max-width: 44rem; font-size: clamp(1rem, 0.94rem + 0.3vw, 1.18rem); line-height: 1.5; color: var(--soft); }
-.ax { padding: clamp(12px, 2.4vw, 28px); border-radius: 8px; background: var(--ink); color: var(--cream); box-shadow: 6px 6px 0 var(--orange); --ax-code-bg: #0e0705; --ax-frame: #2a1710; }
-.ax-stream, .ax-client { border-radius: 6px; }
-.ax-phone { border-radius: 18px; }
-.points { margin-top: clamp(32px, 5vw, 64px); border-top: 2px solid var(--ink); }
-.points li { padding: 20px 0 22px; border-bottom: 2px solid var(--ink); }
-.points p, .feat p { margin-top: 8px; line-height: 1.5; color: var(--soft); }
-@media (min-width: 860px) { .points li { padding-right: 36px; } .points li:nth-child(odd) { border-right: 2px solid var(--ink); } .points li:nth-child(even) { padding-left: 36px; } }
-.features { padding: clamp(32px, 6vw, 80px) 0 clamp(48px, 9vw, 120px); }
-.features h2 { max-width: 22ch; margin-bottom: clamp(20px, 4vw, 44px); }
-.feats { border-top: 2px solid var(--ink); }
-.feat { padding: clamp(22px, 3.5vw, 40px) 0 clamp(22px, 3.5vw, 40px) clamp(16px, 2.5vw, 28px); border-bottom: 2px solid var(--ink); border-left: 8px solid var(--orange); }
-.feat p { max-width: 34rem; font-size: 1.03rem; }
-.feat-vig { padding: clamp(12px, 2vw, 22px); border-radius: 8px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--ink); }
-.fv-card, .fv-frame, .fv-chip, .fv-pill { border-radius: 6px; }
-.end { padding: clamp(56px, 10vw, 130px) 0; background: linear-gradient(120deg, var(--hi), var(--orange) 45%, var(--deep)) !important; border-top: 3px solid var(--ink); }
-.end img { width: clamp(96px, 14vw, 170px); height: auto; margin-bottom: 26px; }
-.end h2 { max-width: 20ch; }
-/* On a wide screen the dog stands large on the right, and the words take the
-   left. */
-@media (min-width: 900px) {
-  .end .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(40px, 6vw, 120px); align-items: center; }
-  .end .wrap > * { grid-column: 1; }
-  .end .wrap > img { grid-column: 2; grid-row: 1 / span 5; width: clamp(220px, 24vw, 360px); margin: 0; }
-  .feat-vig .fv { zoom: 1.2; }
-}
-.end p { margin: 16px 0 26px; max-width: 34rem; line-height: 1.5; color: rgba(25, 13, 8, 0.82); font-size: 1.05rem; }
-.link { font-size: 0.95rem; color: var(--ink); }
-.end .others { margin: 32px 0 0; padding-top: 20px; border-top: 2px solid var(--ink); max-width: 34rem; font-size: 0.95rem; line-height: 1.5; }
-.end .others p { margin: 0 0 8px; font-size: inherit; color: rgba(25, 13, 8, 0.82); }
-.end .others a { color: var(--ink); text-underline-offset: 3px; }
-.foot { border-top: 3px solid var(--ink); color: var(--soft); }
+/* The hero's words are on one orange ground that fills the first screen.
+   The nav is at its top, and the headline, the paragraph and the button
+   stand in the middle of the space under it. The laptop's section follows,
+   below the fold. */
+.top { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; background: radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219); }
+.top .nav { width: 100%; }
+.nav, .hero { position: relative; z-index: 1; }
+.hero { flex: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 1312px; margin: 0 auto; padding: clamp(28px, 6vh, 72px) clamp(20px, 5vw, 56px) clamp(56px, 13vh, 150px); }
+.hero p { margin-top: clamp(18px, 2.4vw, 30px); max-width: 39rem; font-size: clamp(1.05rem, 0.9rem + 0.6vw, 1.4rem); line-height: 1.45; color: rgba(25, 13, 8, 0.82); }
+.hero .actions { margin-top: clamp(22px, 2.8vw, 36px); }
+.free { font-size: 0.95rem; color: rgba(25, 13, 8, 0.82); }
 
+/* The closing section, on orange, with the footer at its foot. */
+.end { background: radial-gradient(75% 60% at 50% 104%, #ff9050, transparent 68%), linear-gradient(28deg, #d82f18, #f84924 46%, #fb5a2a); text-align: center; padding: clamp(64px, 10vw, 130px) 0 0; }
+.end img { width: clamp(88px, 11vw, 132px); height: auto; margin: 0 auto 26px; }
+.end .actions { justify-content: center; margin-top: 28px; gap: 14px 24px; }
+.link { font-size: 0.98rem; font-weight: 500; text-underline-offset: 4px; }
+.foot { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; margin-top: clamp(64px, 10vw, 120px); padding-top: 22px; padding-bottom: 30px; border-top: 1px solid rgba(25, 13, 8, 0.18); font-size: 0.88rem; color: rgba(25, 13, 8, 0.78); text-align: left; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.foot a { text-decoration: none; }
 </style>
 </head>
 <body>
 <main>
   <div class="top" id="top">
-      <div class="intro">
-        <header class="nav">
-          <a class="brand" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></a>
-          <nav><a href="#extensions">Extensions</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav>
-        </header>
-        <div class="hero">
-          <h1>Agents at full speed, <em>on every machine that you own.</em></h1>
-          <p>BuildDog is an open-source desktop app for running coding agents. It works across your machines and your phone, and you can build extensions for it.</p>
-          <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><span class="free">It’s free and open source.</span></div>
-        </div>
-      </div>
-  <section class="mb-track">
-    <div class="mb-stage">
-      <div class="mb-view"><div class="mb-cam"></div><div class="mb-caption"><img src="brand/hound-color.svg" alt="" /><a class="btn" href="/download" aria-label="Download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a></div></div>
+    <header class="nav">
+      <a class="brand" href="/"><img src="brand/lockup-mono-on-light.svg" alt="BuildDog" /></a>
+      <nav><a href="#how">How it works</a><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav>
+    </header>
+    <div class="hero">
+      <h1>Your engineering environment, <em>built your way.</em></h1>
+      <p>Run coding agents on every machine that you own, from any device. Then shape BuildDog with extensions until it works exactly the way you do.</p>
+      <div class="actions"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><span class="free">It’s free and open source.</span></div>
     </div>
-  </section>
   </div>
 
-  <section class="story" id="extensions">
-    <div class="wrap">
-      <div class="panel">
-        <h2 class="reveal">Build an extension once, and use it on every device.</h2>
-        <p class="lede reveal">An extension describes its screens as data, in A2UI, an open format for agent interfaces. The desktop app, a browser tab and the phone each draw that data with their own controls. Tick a box in any of the three below, and the other two follow.</p>
-        <div id="a2ui"></div>
-        <ul class="points"><li class="reveal"><h3>It runs on your server.</h3><p>Its code, its data and the tools that it gives agents live on the machine that runs your chats. Nothing runs on the device that you’re looking at.</p></li><li class="reveal"><h3>It looks like the rest of the app.</h3><p>Extensions use the same boards, tables, lists and dialogs that BuildDog is built from, so they fit right in.</p></li><li class="reveal"><h3>Agents can use it too.</h3><p>An extension can give agents its own tools, so the agent in your chat can read the panel and change it while you watch.</p></li><li class="reveal"><h3>It follows you to every device.</h3><p>Open it on another computer, in a browser or on your phone, and it’s already up to date.</p></li></ul>
-      </div>
+  <section class="mb-track">
+    <div class="mb-stage">
+      <div class="mb-view"><div class="mb-cam"></div></div>
     </div>
   </section>
 
-  
-
-  <section class="features">
+  <section class="agents dark" id="agents">
     <div class="wrap">
-      <h2 class="reveal">A closer look at what you just watched.</h2>
-      <div class="feats"><article class="feat reveal"><div class="feat-words"><h3>Several agents, several models, all at once.</h3><p>Your agent can hand work to helpers on other models, like an Opus review next to a Codex build. Each helper gets a card that shows what it’s doing right now.</p></div><div class="feat-vig" data-vig="agents"></div></article><article class="feat reveal"><div class="feat-words"><h3>Charts, tables and diagrams in the chat.</h3><p>An agent can answer with a live chart, a table that you can sort, or a diagram. It’s drawn right in the chat, not pasted in as a picture.</p></div><div class="feat-vig" data-vig="visual"></div></article><article class="feat reveal"><div class="feat-words"><h3>Containers on any of your machines.</h3><p>Run a chat in a container on any computer that you’ve paired. When it starts a dev server, BuildDog forwards the port and opens the page in its built-in browser.</p></div><div class="feat-vig" data-vig="ports"></div></article><article class="feat reveal"><div class="feat-words"><h3>Pull requests that report back.</h3><p>A pill on the chat follows its pull request and shows each check as it runs and passes.</p></div><div class="feat-vig" data-vig="pr"></div></article></div>
+      <h2 class="reveal">Bring the agents you already use.</h2>
+      <p class="ag-lede reveal">BuildDog runs them side by side, and one agent can hand work to another.</p>
     </div>
+    <div class="ag-field" id="ag-field"></div>
+  </section>
+
+  <section class="arch" id="how">
+    <div class="wrap">
+      <h2 class="reveal">Extensions run on the server and send their screens back as A2UI data.</h2>
+      <p class="ar-lede reveal">So every device can show your extensions: the Mac and Windows apps, your phone and the browser. You build an extension’s screens from the components in our SDK.</p>
+    </div>
+    <div class="ar-stage"><div class="ar-fit"><div class="ar" id="arch" aria-hidden="true"></div></div></div>
+    <div class="ar-cap"><div class="wrap">
+      <ol class="ar-steps">
+        <li>A BuildDog server runs on each machine that you choose: a Linux box, a container on it, a cloud machine or your Mac.</li>
+        <li>You use the servers from the Mac app, the Windows app, your phone or a browser.</li>
+        <li>Each client connects to each server over SSH or Tailscale.</li>
+        <li>An extension is code that runs on the server. It describes its panel as A2UI data, which is plain JSON.</li>
+        <li>The server sends that data to every client, and each client draws the panel inside the app with its own controls.</li>
+        <li>When you drag a card on your phone, the phone tells the server, and the server moves the card on every device.</li>
+      </ol>
+      <div class="ar-bar"></div>
+    </div></div>
   </section>
 
   <section class="end">
     <div class="wrap">
       <img class="reveal" src="brand/hound-mono-on-light.svg" alt="" />
-      <h2 class="reveal">Free and open source. Take it apart.</h2>
-      <p class="reveal">It drives the coding agents that you already pay for, on the machines that you already own.</p>
+      <h2 class="reveal">Free and open source.</h2>
       <div class="actions reveal"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><a class="link" href="https://github.com/sprintengine/builddog">Read the source on GitHub</a></div>
-      <div class="others reveal"><p>Also for <a href="/download/mac-x64">Intel Macs</a>, <a href="/download/windows">Windows</a> and <a href="/download/linux">Linux</a>.</p><p>Want new features first? The <a href="/download/nightly">nightly build</a> gets every change the day it lands, and it installs beside the regular app.</p><p><a href="https://github.com/sprintengine/builddog/releases">See every release</a></p></div>
+      <footer class="foot"><span>© 2026 BuildDog</span><nav><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav></footer>
     </div>
   </section>
 </main>
-<footer class="foot"><div class="wrap"><span>© 2026 BuildDog</span><nav><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav></div></footer>
 
-<script src="app-clone-icons.js"></script>
-<script src="app-clone-chart.js"></script>
-<script src="app-clone-scenes.js"></script>
-<script src="app-clone-term.js"></script>
-<script src="app-clone-desktop.js"></script>
-<script src="app-clone.js"></script>
-<script src="app-clone-motion.js"></script>
-<script src="mb-scene.js"></script>
-<script src="a2ui.js"></script>
-<script src="feat.js"></script>
+<script defer src="app-clone-icons.js"></script>
+<script defer src="app-clone-chart.js"></script>
+<script defer src="app-clone-scenes.js"></script>
+<script defer src="app-clone-term.js"></script>
+<script defer src="app-clone.js"></script>
+<script defer src="app-clone-motion.js"></script>
+<script defer src="mb-scene.js"></script>
+<script defer src="arch.js"></script>
+<script defer src="agents.js"></script>
+<script>
+// Headings rise into place as they are scrolled into view.
+{
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }), { rootMargin: '0px 0px -8% 0px' })
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el))
+}
+</script>
 </body>
 </html>
