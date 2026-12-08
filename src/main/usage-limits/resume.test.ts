@@ -736,6 +736,7 @@ function laneEvent(
 test('a sub-agent that the app runs is resumed as a new round of its task, which starts before the send', async () => {
   const h = await started()
   h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
   h.addChat(CHILD)
   h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
   h.hit(CHILD)
@@ -751,6 +752,7 @@ test('a sub-agent that the app runs is resumed as a new round of its task, which
 test('a sub-agent whose parent gave it another task after the limit stopped it is not resumed', async () => {
   const h = await started()
   h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
   h.addChat(CHILD)
   h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
   h.hit(CHILD)
@@ -1122,6 +1124,7 @@ test('after a crash, a chat whose provider is still limited waits for the reset 
 
 test('a sub-agent whose resume is refused fails its round, and Retry resumes it again', async () => {
   const h = await started()
+  h.addChat(PARENT)
   h.addChat(CHILD)
   h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
   h.answerSends(() => ({ ok: false, message: 'The chat has no folder on this machine' }))
@@ -1143,6 +1146,7 @@ test('a sub-agent whose resume is refused fails its round, and Retry resumes it 
 
 test('a sub-agent whose next round cannot start is not sent anything', async () => {
   const h = await started()
+  h.addChat(PARENT)
   h.addChat(CHILD)
   h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
   h.hit(CHILD)
@@ -1229,4 +1233,24 @@ test('a CLI sub-agent that the limit stops while a restart’s resume waits is n
   await h.advance(10 * MINUTE)
   assert.equal(h.sent.length, 2)
   assert.equal(h.sent[1]!.message, usageLimitResumeMessage({ stopped: false, subagents: ['Index the repository'] }))
+})
+
+test('a sub-agent is not resumed once the person has written to its parent, nor once its parent is gone', async () => {
+  const h = await started()
+  h.addChat(PARENT)
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  h.sessions.find((session) => session.agentId === PARENT.agentId)!.lastUserMessageAt = T0 + HOUR
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 0)
+  assert.match(h.logs.join('\n'), /written to its parent since/)
+
+  const gone = await started()
+  gone.addChat(CHILD)
+  gone.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  gone.hit(CHILD)
+  await gone.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(gone.sent.length, 0)
+  assert.match(gone.logs.join('\n'), /parent was deleted/)
 })

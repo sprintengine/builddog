@@ -826,6 +826,21 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       .filter((session) => session.workspaceId === entry.workspaceId && session.agentId === entry.agentId)
     const lastSent = Math.max(0, ...sessions.map((session) => session.lastUserMessageAt ?? 0))
     if (lastSent > entry.hitAt) return drop('the person has written to it since')
+    // A sub-agent works for its parent: a parent that has gone has nobody to
+    // tell, and one that the person has written to since has a new next step,
+    // which may not want this sub-agent's work any more.
+    if (record.subagentOf) {
+      const parent = { workspaceId: entry.workspaceId, agentId: record.subagentOf }
+      if (deps.chat(parent) === null) return drop('its parent was deleted')
+      const parentSent = Math.max(
+        0,
+        ...deps
+          .listSessions()
+          .filter((session) => session.workspaceId === parent.workspaceId && session.agentId === parent.agentId)
+          .map((session) => session.lastUserMessageAt ?? 0),
+      )
+      if (parentSent > entry.hitAt) return drop('the person has written to its parent since')
+    }
     // Still held back by a window that resets later: wait for that one.
     const limit = entry.provider ? deps.rateLimit(entry.provider, at) : null
     if (entry.provider && limit?.limited && limit.resetsAt !== null && limit.resetsAt > at) {
