@@ -933,6 +933,7 @@ function serveShellRequests(deps: {
   serveAgentWorktrees(rpc, core.worktrees.installer)
   // The hourly refresh of the hosted feeds, which the shell times.
   rpc.handle(SERVER_METHODS.hostedFeedsRefresh, () => core.extensions?.feeds.refresh())
+  rpc.handle(SERVER_METHODS.recordStoppedWork, () => core.usageLimitResumes.recordRestart())
   rpc.handle(SERVER_METHODS.quitStops, async () => {
     const listed = core.conversations.listSessions()
     const wsl = (await core.wslServers?.manager.backgroundWork({ budgetMs: 800 })) ?? []

@@ -135,6 +135,11 @@ type RegisterAppLifecycleOptions = {
     detectClis(which: 'local' | 'wsl'): Promise<unknown>
     /** Compare the installed CLI versions against the registry, in the server. */
     refreshCliVersions(): Promise<unknown>
+    /**
+     * Have the server write down the chats and sub-agents that are working,
+     * to be sent on when the app next opens. Settles within a short budget.
+     */
+    recordStoppedWork(): Promise<unknown>
   }
 }
 
@@ -608,6 +613,9 @@ export function registerAppLifecycle({
     releasePollerActivity = null
     let serverStopped: Promise<unknown> = Promise.resolve()
     const legs: Array<[name: string, task: () => unknown]> = [
+      // First, while every chat still works: the server writes down what the
+      // quit cuts short, before anything of the shell's own stops.
+      ['stopped work', () => server.recordStoppedWork()],
       ['timers', () => hostedFeedPoller?.stop()],
       ['browser recordings', () => browserRecorder?.stopAll('app_quit')],
       // The canvas's last board write lands before the server stops serving.

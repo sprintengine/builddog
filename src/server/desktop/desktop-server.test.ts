@@ -177,6 +177,8 @@ test('the desktop server composes, serves a window over its listener and the she
 
   // What a quit would stop: no chat has a turn running here, and no schedule or watch.
   assert.deepEqual(await shellRpc.call(SERVER_METHODS.quitStops), { agents: 0, schedules: [], watches: [] })
+  // And the shell has it write down the work that a quit cuts short, before its own legs.
+  assert.equal(await shellRpc.call(SERVER_METHODS.recordStoppedWork), undefined)
 
   // The CLIs' version check is this server's: the shell's hourly comparison
   // runs here (and with checks not switched on yet, asks the registry nothing).

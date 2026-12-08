@@ -45,6 +45,12 @@ export const SERVER_METHODS = {
    * server and its WSL servers run, all of which a quit would stop.
    */
   quitStops: 'quit.stops',
+  /**
+   * → nothing once done: the app is about to quit, so the server writes down
+   * the chats and sub-agents that are working, to be sent on when it next
+   * opens. Asked before the shell's own shutdown legs, while every chat works.
+   */
+  recordStoppedWork: 'quit.record-stopped-work',
   /** → nothing once tried: the hourly refresh of the hosted feeds, which the shell times and the server runs. */
   hostedFeedsRefresh: 'hosted-feeds.refresh',
   /**
