@@ -38,13 +38,7 @@ import {
   type StudioTopicPayload,
   type StudioWelcomeFrame,
 } from '../../../packages/studio-protocol/src/public'
-import {
-  BROWSER_NO_TERMINALS,
-  browserCapabilities,
-  refusedOutsideWindow,
-  refusedToBrowser,
-  WINDOW_ONLY,
-} from './studio-browser-reach'
+import { refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import type { StudioAccessDomain } from './studio-access'
 import { currentMesh, currentTailnet, type StudioTailnetDomain } from './studio-tailnet'
 import type { ConversationEvent, ConversationKey, ConversationSessionFrame } from '../../shared/conversation-runtime'
@@ -172,7 +166,7 @@ export type StudioRpcConnectionOptions = {
   audited?: boolean
   /** Hold the folders it names to the ones Studio knows: a browser on the tailnet. */
   knownFoldersOnly?: boolean
-  /** A browser's connection, an owner's tab included: never the terminals. */
+  /** A browser's connection, an owner's tab included: never one of Studio's own windows. */
   browser?: boolean
   /** Shared with the client's other connections: a paired device's, across its sockets and tool streams. */
   workBudget?: StudioWorkBudget
@@ -742,10 +736,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     }
     const spec = STUDIO_TOPICS[frame.topic]
     const decision = authorizeStudioTopic(grant, frame.topic)
-    if (decision.ok && refusedToBrowser(spec, options.browser)) {
-      subscriptionFailed(frame.id, 'owner_required', BROWSER_NO_TERMINALS)
-      return
-    }
     if (decision.ok && refusedOutsideWindow(spec, options)) {
       subscriptionFailed(frame.id, 'owner_required', WINDOW_ONLY)
       return
@@ -1863,7 +1853,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     enqueueLive({
       t: 'welcome',
       ...info,
-      ...(options.browser ? { capabilities: browserCapabilities(info.capabilities) } : {}),
       grant: outcome.grant,
       ...(outcome.pairingToken ? { pairing: { token: outcome.pairingToken } } : {}),
     })

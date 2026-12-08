@@ -114,8 +114,8 @@ export async function startWebFrontDoor(input: {
     core,
     gateway,
     studioRpc: rpc,
-    // No terminals on the web (ruling a): a chat is not handed to one.
-    terminalHandoff: async () => ({ ok: false, message: 'Terminals are not available in a browser.' }),
+    // No Resume in terminal: this server has no terminal of its own to hand
+    // a chat to, so it does not offer one to any client.
   })
 
   // Previews: an agent's dev server on an origin of its own, per session.

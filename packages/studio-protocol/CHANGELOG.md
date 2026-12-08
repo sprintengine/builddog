@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed (what a browser is offered)
+
+- A browser's welcome offers `terminals` and `session-terminal-handoff`
+  whenever its Studio serves them, and an owner's browser tab is answered the
+  `terminal.*` methods and streams and `session.terminalHandoff` as the
+  desktop's own window is. What a client may do is decided by its grant, never
+  by what kind of client it is. A Studio that has no Resume in terminal of its
+  own does not offer `session-terminal-handoff` to any client.
+
 ### Changed (discovery)
 
 - `parseStudioServerDiscovery` accepts the product `builddog` as well as

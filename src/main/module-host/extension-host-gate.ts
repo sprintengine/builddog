@@ -12,8 +12,8 @@
 //    caller cannot tell them apart.
 // 3. Its approved grant holds the permission the method needs of it.
 // 4. Whoever invoked it (extension-invocation.ts) holds what the method needs
-//    of an invoker, or is the person themselves for an `owner` method, and
-//    the person away from a browser tab for a `terminals` one.
+//    of an invoker, or is the person themselves for an `owner` or a
+//    `terminals` method, from whichever of their clients they asked.
 //
 // 3 and 4 are both `not_permitted`, with words that say which side lacked what.
 
@@ -65,13 +65,11 @@ export function gateExtensionHostCall(call: ExtensionHostCall): ExtensionHostDec
       code: EXTENSION_HOST_REFUSALS.notPermitted,
       message: `"${method}" acts with the sign-in of the person at this machine, so only they can set it off; ${invoker.label} cannot.`,
     }
-  if (needed === 'terminals' && (!invoker.principal.owner || invoker.noTerminals))
+  if (needed === 'terminals' && !invoker.principal.owner)
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.notPermitted,
-      message: invoker.principal.owner
-        ? `"${method}" reaches this machine's terminals, which no browser reaches, so ${invoker.label} cannot set it off.`
-        : `"${method}" reaches this machine's terminals, so only the person at this machine can set it off; ${invoker.label} cannot.`,
+      message: `"${method}" reaches this machine's terminals, so only the person at this machine can set it off; ${invoker.label} cannot.`,
     }
   if (
     needed !== null &&

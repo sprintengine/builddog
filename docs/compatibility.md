@@ -1014,10 +1014,11 @@ owner-only `terminal.takeUndeliveredPrompts` and `terminal.configure`; and the
 streams `terminal.output` (one session's `replay`, `data`, `exit` and
 `error`, for the pane that opened or showed it), `terminal.sessions` (deltas;
 ask `terminal.list` after subscribing) and the owner-only
-`terminal.promptUndelivered`. Every one is an owner's: the app's own windows
-and the owner's credential reach them, and no paired device, local app or
-browser does, an owner's tab included (a browser is not offered `terminals`
-or `session-terminal-handoff`). The scopes `terminal:read` and
+`terminal.promptUndelivered`. Every one is an owner's: the app's own windows,
+an owner's browser tab and the owner's credential reach them, and no paired
+device or local app does. Since 2026-12-07 a browser is offered `terminals` and
+`session-terminal-handoff` whenever its BuildDog serves them; before that an
+owner's tab was refused them. The scopes `terminal:read` and
 `terminal:operate` that first held them are gone; a stored grant that names
 them has the names dropped as unknown. `terminal.open`, `terminal.resume`
 and `terminal.close` are commands (`commandId`, no read timeout); a

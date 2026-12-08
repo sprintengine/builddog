@@ -202,7 +202,7 @@ test('only an owner’s connection reaches the terminals: a paired, a read-only 
   assert.deepEqual(runtime.terminals.get('term-1')?.written, ['ls\r'])
 })
 
-test('a browser, an owner’s own tab included, is not offered the terminals and is refused them', async () => {
+test('an owner’s browser tab is offered the terminals and reaches them, as the grant it holds says', async () => {
   const { started, runtime } = await serve()
   runtime.terminals.set('term-1', { snapshot: revealingSession(), viewer: null, screen: '', written: [], acked: 0 })
   // As the web front door attaches an owner's tab: an owner's grant, Studio's own view.
@@ -215,22 +215,24 @@ test('a browser, an owner’s own tab included, is not offered the terminals and
   browser.send(hello({ token: OWNER_TOKEN }))
   const welcome = await browser.until((frame) => frame.t === 'welcome')
   assert.equal((welcome.grant as StudioGrant).owner, true)
-  const offered = welcome.capabilities as string[]
-  assert.equal(offered.includes('terminals'), false)
-  assert.equal(offered.includes('session-terminal-handoff'), false)
-  for (const [id, method, params] of [
-    ['b1', 'terminal.list', {}],
-    ['b2', 'terminal.write', { sessionId: 'term-1', data: 'x', writer: 'w', seq: 1 }],
-    ['b3', 'session.terminalHandoff', { commandId: 'c1', sessionId: 's1' }],
-  ] as const) {
-    browser.send({ t: 'req', id, method, params })
-    const answer = await browser.until((frame) => frame.t === 'res' && frame.id === id)
-    assert.deepEqual([method, (answer.error as { code?: string } | undefined)?.code], [method, 'owner_required'])
-  }
+  assert.equal((welcome.capabilities as string[]).includes('terminals'), true)
   browser.send({ t: 'sub', id: 's1', topic: 'terminal.sessions', params: {} })
-  const failed = await browser.until((frame) => frame.t === 'subFailed' && frame.sub === 's1')
-  assert.equal(failed.code, 'owner_required')
-  assert.deepEqual(runtime.terminals.get('term-1')?.written, [])
+  browser.send({ t: 'req', id: 'b1', method: 'terminal.list', params: {} })
+  const listed = await browser.until((frame) => frame.t === 'res' && frame.id === 'b1')
+  assert.equal(listed.ok, true)
+  browser.send({
+    t: 'req',
+    id: 'b2',
+    method: 'terminal.write',
+    params: { sessionId: 'term-1', data: 'x', writer: 'w', seq: 1 },
+  })
+  const wrote = await browser.until((frame) => frame.t === 'res' && frame.id === 'b2')
+  assert.deepEqual(wrote.result, { written: true })
+  assert.deepEqual(runtime.terminals.get('term-1')?.written, ['x'])
+  await assert.rejects(
+    browser.until((frame) => frame.t === 'subFailed' && frame.sub === 's1'),
+    /No matching frame/,
+  )
 })
 
 test('an owner’s connection other than the window is never sent a prompt or MCP secrets', async () => {
