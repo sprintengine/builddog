@@ -103,6 +103,7 @@ test('a surface that the agent drew stands outside the runs of steps, and a chan
     ...tools[0],
     id: name,
     name,
+    input: { surfaceId: 's', components: [] },
     ...(serverName ? { serverName } : {}),
   })
   expect(agentSurfaceCall(call('mcp__sprintengine-studio__surface_show'))).toBe('show')
@@ -113,4 +114,17 @@ test('a surface that the agent drew stands outside the runs of steps, and a chan
   expect(stepShownToUser(call('mcp__sprintengine-studio__surface_update'))).toBe(false)
   expect(stepShownToUser(call('mcp__sprintengine-studio__surface_check'))).toBe(false)
   expect(stepShownToUser({ ...call('mcp__sprintengine-studio__surface_ask'), outputStatus: 'error' })).toBe(false)
+})
+
+test('an ask that only waits again on a surface stays a step, so the surface is drawn once', () => {
+  const ask = (input: TranscriptToolEntry['input'], inputTruncated?: boolean): TranscriptToolEntry => ({
+    ...tools[0],
+    name: 'mcp__sprintengine-studio__surface_ask',
+    input,
+    ...(inputTruncated ? { inputTruncated } : {}),
+  })
+  expect(agentSurfaceCall(ask({ surfaceId: 's' }))).toBe(null)
+  expect(stepShownToUser(ask({ surfaceId: 's', waitSeconds: 60 }))).toBe(false)
+  // A drawing call too large to keep has no components left in its input, and is still the surface.
+  expect(agentSurfaceCall(ask({}, true))).toBe('ask')
 })

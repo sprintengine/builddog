@@ -69,12 +69,21 @@ export function isFileView(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'
  * it, as `isPluginOffer` reads one: a surface that the agent drew in its chat
  * for the person. Null for any other call, and for `surface.update`,
  * `surface.close` and `surface.check`, which change or check a surface and
- * stay steps of the work.
+ * stay steps of the work. A `surface.ask` that gives no components waits
+ * again on a surface already drawn, so it is a step too, unless its input was
+ * too large to keep, which only a call that draws one can be.
  */
-export function agentSurfaceCall(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): 'show' | 'ask' | null {
+export function agentSurfaceCall(
+  tool: Pick<TranscriptToolEntry, 'name' | 'serverName' | 'input' | 'inputTruncated'>,
+): 'show' | 'ask' | null {
   const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
   const drawn = studio ? /(?:^|__|[./])surface[._](show|ask)$/u.exec(tool.name) : null
-  return drawn ? (drawn[1] as 'show' | 'ask') : null
+  if (!drawn) return null
+  const input = tool.input
+  const draws =
+    tool.inputTruncated === true ||
+    (typeof input === 'object' && input !== null && !Array.isArray(input) && 'components' in input)
+  return drawn[1] === 'show' || draws ? (drawn[1] as 'show' | 'ask') : null
 }
 
 /** The agents a turn spawned, drawn as cards outside its runs' folds. */
