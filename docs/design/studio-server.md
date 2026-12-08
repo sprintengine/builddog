@@ -1353,7 +1353,7 @@ and a paired machine's rows in the sidebar read the same status.
 | App menu, context menus                         | the in-app command palette and DOM menus                                                                             |
 | Multiple windows, aux windows (checkpoint diff) | tabs and in-app modals                                                                                               |
 | The browser pane (`WebContentsView`)            | previews of the server's dev servers on an origin of their own (8.2); no `browser` toolset in v1                     |
-| Terminals                                       | hidden (ruling a)                                                                                                    |
+| Terminals                                       | the server machine's, over the tab's socket, to an owner's grant (2026-12-08; ruling a before)                       |
 | Auto-update, window material, splash            | none                                                                                                                 |
 | Deep links (`sprintengine://`)                  | URL routes                                                                                                           |
 | Appearance                                      | `prefers-color-scheme` plus a stored choice                                                                          |

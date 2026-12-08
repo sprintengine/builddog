@@ -22,7 +22,7 @@ export function chatResumesInTerminal(
   catalog: readonly PluginRegistryListEntry[],
 ): boolean {
   if (agent?.runtimeKind !== 'conversation') return false
-  // A shell with no terminals (a browser tab) has nowhere to resume it.
+  // A shell with no terminals has nowhere to resume it.
   if (!clientSupports('terminals')) return false
   const cli = cliForConversationProvider(agent.conversation?.providerId)
   return cli !== null && agentCliSupportsConversationResume(resumeCapabilitiesForCli(cli, catalog))

@@ -93,7 +93,7 @@ export function composerRosterRows({
   showTerminal: boolean
   conversationAvailable: boolean
   noAgentCliInstalled: boolean
-  /** Whether this shell has terminals at all. A browser tab does not (ruling a): only the chat row is offered there. */
+  /** Whether this shell has terminals at all. Without them only the chat row is offered. */
   terminals?: boolean
 }): ComposerRow[] {
   const rows: ComposerRow[] = []
