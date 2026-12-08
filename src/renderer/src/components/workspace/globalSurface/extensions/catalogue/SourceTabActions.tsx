@@ -204,7 +204,11 @@ export function SourceTabActions({
   return (
     <>
       <OutlineButton size="sm" onClick={() => void sync.run(source)} disabled={syncing}>
-        {sync.syncingId === source.id ? 'Syncing…' : sourceHasUpdate(source) ? 'Sync — update available' : 'Sync'}
+        {sync.syncingId === source.id
+          ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncing
+          : sourceHasUpdate(source)
+            ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncUpdateAvailable
+            : copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.sync}
       </OutlineButton>
       <OverflowMenu
         ariaLabel={copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.moreActionsFor(

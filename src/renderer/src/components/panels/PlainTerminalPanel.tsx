@@ -722,8 +722,7 @@ function PlainTerminalPanelOnThisComputer({
         ) : null}
         {folderBlocked && folderMissing ? (
           <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
-            {folderStatusMessage ??
-              'Saved workspace folder is missing. Relink it from the Files pane before starting this terminal.'}
+            {folderStatusMessage ?? appCopy.panels.plainTerminalPanel.savedWorkspaceFolderIsMissing}
           </div>
         ) : null}
       </div>

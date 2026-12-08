@@ -159,7 +159,11 @@ function RevertTurnButton({
     >
       <span className={className}>
         <GhostButton size="inline" disabled={running || pending} onClick={() => void revert()}>
-          {pending ? 'Preparing…' : reverted ? 'Undo revert' : 'Revert to before this turn'}
+          {pending
+            ? copy.panels.agentChat.changedFilesCard.preparing
+            : reverted
+              ? copy.panels.agentChat.changedFilesCard.undoRevert
+              : copy.panels.agentChat.changedFilesCard.revertToBeforeThisTurn2}
         </GhostButton>
       </span>
     </Tooltip>
@@ -415,6 +419,7 @@ export async function changedFileLocation(
 async function openChangedFile(files: ChatFileSource, context: ConversationLinkContext, path: string) {
   try {
     const resolved = await changedFileLocation(context.workspaceRoot, path, (folder) => files.repoRoot(folder))
+    // not-copy: The catch below swallows this error and shows its own toast, so no person reads it.
     if (!(await files.stat(resolved)).isFile) throw new Error('not a file')
     openFileSurface({
       workspaceId: context.workspaceId,
@@ -647,17 +652,22 @@ export function ChangedFilesCard({
           aria-expanded={open}
           aria-label={copy.panels.agentChat.changedFilesCard.changedAddedRemoved(
             summary.files,
-            summary.files === 1 ? 'file' : 'files',
             summary.addedLines,
             summary.removedLines,
-            reverted ? copy.panels.agentChat.changedFilesCard.reverted : '',
+            reverted,
           )}
           onClick={() => setOpen(!open)}
         >
-          {summary.files} {summary.files === 1 ? 'file' : 'files'}
-          {copy.panels.agentChat.changedFilesCard.changed}{' '}
-          <DiffStat addedLines={summary.addedLines} removedLines={summary.removedLines} muted={reverted} />
-          {reverted ? ' · Reverted' : ''}
+          {copy.panels.agentChat.changedFilesCard.filesChanged(
+            summary.files,
+            <DiffStat
+              key="diffStat"
+              addedLines={summary.addedLines}
+              removedLines={summary.removedLines}
+              muted={reverted}
+            />,
+            reverted,
+          )}
         </GhostButton>
         {open && folders.length ? (
           <Tooltip

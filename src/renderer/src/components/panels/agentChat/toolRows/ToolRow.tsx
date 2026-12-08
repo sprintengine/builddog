@@ -190,7 +190,7 @@ function CommandPanel({
                 exitCode ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-subtle)]'
               }`}
             >
-              exit {exitCode}
+              {appCopy.panels.agentChat.toolRows.toolRow.exitCode(exitCode)}
             </span>
           </span>
         ) : null}
@@ -238,7 +238,9 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   if (status === 'declined' || status === 'stopped')
     return (
       <p className="text-[color:var(--text-muted)]">
-        {status === 'declined' ? 'Tool request declined' : 'Tool stopped'}
+        {status === 'declined'
+          ? appCopy.panels.agentChat.toolRows.toolRow.toolRequestDeclined
+          : appCopy.panels.agentChat.toolRows.toolRow.toolStopped}
       </p>
     )
   if (kind === 'command') {
@@ -262,7 +264,11 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   if (kind === 'file_read') {
     // A read that failed says why; there is no file behind it to show.
     if (status === 'error')
-      return <ToolPanel copyText={output || undefined}>{output || 'The file could not be read.'}</ToolPanel>
+      return (
+        <ToolPanel copyText={output || undefined}>
+          {output || appCopy.panels.agentChat.toolRows.toolRow.theFileCouldNotBe}
+        </ToolPanel>
+      )
     return previewsAsImage(path) ? (
       <ImagePreview path={path} toolUseId={tool.id} />
     ) : (
@@ -328,7 +334,9 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
         {query && !presentation.title.includes(query) ? (
           <div className="mb-1.5 text-[color:var(--text-strong)]">{conversationText(query)}</div>
         ) : null}
-        <div className="text-[color:var(--text-muted)]">{output ? <LinkedOutput output={output} /> : 'No results'}</div>
+        <div className="text-[color:var(--text-muted)]">
+          {output ? <LinkedOutput output={output} /> : appCopy.panels.agentChat.toolRows.toolRow.noResults}
+        </div>
         <ToolImages images={tool.images} toolUseId={tool.id} />
       </ToolPanel>
     )
@@ -359,8 +367,7 @@ function ToolImages({ images, toolUseId }: { images: readonly string[] | undefin
   if (!openDocument)
     return (
       <p className="mt-2 text-[color:var(--text-muted)]">
-        {images.length === 1 ? 'This step returned a picture' : `This step returned ${images.length} pictures`}
-        {appCopy.panels.agentChat.toolRows.toolRow.onTheMachineThatRan}
+        {appCopy.panels.agentChat.toolRows.toolRow.stepReturnedPictures(images.length)}
       </p>
     )
   return (
@@ -694,11 +701,13 @@ export function toolHasBody(tool: TranscriptToolEntry, kind: ToolPresentation['i
 // Clock setting (which it reads) does.
 const StepClock = memo(function StepClock({ at, started = false }: { at: number; started?: boolean }) {
   useClockFormat()
-  const full = `${started ? 'Started' : 'Finished'} ${formatMessageDateTime(at)}`
+  const full = appCopy.panels.agentChat.toolRows.toolRow.stepClock(started, formatMessageDateTime(at))
   return (
     <Tooltip content={full}>
       <time dateTime={new Date(at).toISOString()}>
-        <span aria-hidden="true">{started ? `from ${formatMessageTime(at)}` : formatMessageTime(at)}</span>
+        <span aria-hidden="true">
+          {started ? appCopy.panels.agentChat.toolRows.toolRow.from(formatMessageTime(at)) : formatMessageTime(at)}
+        </span>
         <span className="sr-only">{full}</span>
       </time>
     </Tooltip>
@@ -773,7 +782,7 @@ export const ToolRow = memo(function ToolRow({
   const generatedPrompt = typeof toolInput.prompt === 'string' ? toolInput.prompt : undefined
   async function fetchDetail() {
     if (!context?.agentId) {
-      setError('Tool detail is unavailable for this conversation')
+      setError(appCopy.panels.agentChat.toolRows.toolRow.toolDetailIsUnavailableFor)
       return
     }
     const stillRunning = running
@@ -793,7 +802,9 @@ export const ToolRow = memo(function ToolRow({
         setDetail(result.detail)
       } else setError(result.message)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not load tool output')
+      setError(
+        failure instanceof Error ? failure.message : appCopy.panels.agentChat.toolRows.toolRow.couldNotLoadToolOutput,
+      )
     } finally {
       setLoading(false)
     }
@@ -829,9 +840,13 @@ export const ToolRow = memo(function ToolRow({
           · {heading.aside}
         </span>
       ) : null}
-      {origin ? <span className="shrink-0 text-micro text-[color:var(--text-disabled)]">from {origin}</span> : null}
-      {running ? <span className="sr-only">running</span> : null}
-      {tone === 'error' ? <span className="sr-only">failed</span> : null}
+      {origin ? (
+        <span className="shrink-0 text-micro text-[color:var(--text-disabled)]">
+          {appCopy.panels.agentChat.toolRows.toolRow.from(origin)}
+        </span>
+      ) : null}
+      {running ? <span className="sr-only">{appCopy.panels.agentChat.toolRows.toolRow.running}</span> : null}
+      {tone === 'error' ? <span className="sr-only">{appCopy.panels.agentChat.toolRows.toolRow.failed}</span> : null}
     </>
   )
   return (
@@ -931,7 +946,9 @@ export const ToolRow = memo(function ToolRow({
           ) : null}
           {detail && partial && !loading ? (
             <GhostButton size="inline" onClick={() => void fetchDetail()}>
-              {running ? 'Refresh output' : 'Show final output'}
+              {running
+                ? appCopy.panels.agentChat.toolRows.toolRow.refreshOutput
+                : appCopy.panels.agentChat.toolRows.toolRow.showFinalOutput}
             </GhostButton>
           ) : null}
         </div>

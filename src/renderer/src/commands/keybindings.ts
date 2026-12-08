@@ -123,6 +123,7 @@ function normalizeKeyToken(token: string): string {
   return KEY_ALIASES[compact] ?? compact
 }
 
+// not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
 export function parseKeybinding(input: string): ParsedKeybinding {
   const raw = input.trim()
   if (!raw) return { ok: false, error: 'Keybinding is empty.' }

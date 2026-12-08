@@ -155,7 +155,7 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
   return (
     <>
       <span className="block font-medium text-[color:var(--text-strong)]">
-        {subagentLaneLabel(tool)} · {running ? 'Working' : outcome}
+        {subagentLaneLabel(tool)} · {running ? copy.panels.agentChat.subagentStatus.working : outcome}
       </span>
       {task ? <span className="block text-[color:var(--text-default)]">{task}</span> : null}
       {description ? <span className="block">{description}</span> : null}

@@ -397,18 +397,18 @@ function StudioNoticeRow({ entry }: { entry: Extract<TranscriptEntry, { kind: 'u
   if (notices?.length)
     return (
       <div className="pb-6" data-studio-notice={entry.origin?.reason ?? ''}>
-        <MessageAuthorHeading>{`${STUDIO_PRODUCT_NAME} said`}</MessageAuthorHeading>
+        <MessageAuthorHeading>{appCopy.panels.agentChat.timelineRows.said(STUDIO_PRODUCT_NAME)}</MessageAuthorHeading>
         <AgentNoticeRows id={entry.id} notices={notices} at={entry.createdAt ?? 0} />
       </div>
     )
   return (
     <div className="pb-6" data-studio-notice={entry.origin?.reason ?? ''}>
-      <MessageAuthorHeading>{`${STUDIO_PRODUCT_NAME} said`}</MessageAuthorHeading>
+      <MessageAuthorHeading>{appCopy.panels.agentChat.timelineRows.said(STUDIO_PRODUCT_NAME)}</MessageAuthorHeading>
       <p className="whitespace-pre-wrap break-words text-meta text-[color:var(--text-muted)]">
         <span className="font-medium text-[color:var(--text-subtle)]">{STUDIO_PRODUCT_NAME}</span>
         {' · '}
         {entry.subagentMessage
-          ? `You wrote to a subagent, and this chat was asked to pass it on: ${entry.subagentMessage.text}`
+          ? appCopy.panels.agentChat.timelineRows.youWroteToASubagent(entry.subagentMessage.text)
           : withoutStudioNoticePrefix(entry.text)}
       </p>
       {files.length ? (
@@ -572,8 +572,13 @@ export function AssistantTurnBlock({
               them, now that no single line folds the whole turn. */}
           {steps ? (
             <span>
-              {steps} {steps === 1 ? 'step' : 'steps'}
-              {failed ? <span className="text-[color:var(--tone-error)]"> · {failed} failed</span> : null}
+              {appCopy.panels.agentChat.timelineRows.stepCount(steps)}
+              {failed ? (
+                <span className="text-[color:var(--tone-error)]">
+                  {' · '}
+                  {appCopy.panels.agentChat.timelineRows.failedCount(failed)}
+                </span>
+              ) : null}
             </span>
           ) : null}
           <TurnMeta entry={entry} modelSwitched={modelSwitched} />
@@ -884,7 +889,11 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
             <span className="min-w-0 truncate text-[color:var(--text-subtle)] group-hover/tool-row:text-[color:var(--text-muted)]">
               {summary}
             </span>
-            {failed ? <span className="shrink-0 text-[color:var(--tone-error)]">· {failed} failed</span> : null}
+            {failed ? (
+              <span className="shrink-0 text-[color:var(--tone-error)]">
+                · {appCopy.panels.agentChat.timelineRows.failedCount(failed)}
+              </span>
+            ) : null}
             <ChevronRightGlyph
               className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}
             />
@@ -976,7 +985,7 @@ const AgentLaneCard = memo(function AgentLaneCard({
       ref={cardRef}
       variant="bordered"
       onClick={onOpen}
-      aria-label={appCopy.panels.agentChat.timelineRows.openIt(subagentLaneLabel(lane), laneTask(lane) || 'agent')}
+      aria-label={appCopy.panels.agentChat.timelineRows.openIt(subagentLaneLabel(lane), laneTask(lane))}
       className={`w-full py-2 pl-3 ${stoppable ? 'pr-8' : 'pr-3'}`}
     >
       <AgentLaneSummary lane={lane} />
@@ -1117,8 +1126,7 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
               onClick={() => setShowAllSteps(true)}
               className="self-start"
             >
-              {appCopy.panels.agentChat.timelineRows.show}
-              {hiddenSteps} earlier {hiddenSteps === 1 ? 'step' : 'steps'}
+              {appCopy.panels.agentChat.timelineRows.showEarlierSteps(hiddenSteps)}
             </GhostButton>
           ) : null}
           {visibleChildren.map((child) => (
@@ -1187,15 +1195,18 @@ export function TurnErrorBlock({
       `${presented.sentence}${chrome.signInNote ? ` ${chrome.signInNote}` : ''} ${kept}`
     ) : command ? (
       <>
-        {words.signInFailedOrExpired}{' '}
-        <code className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone">
-          {command}
-        </code>{' '}
-        {words.inATerminalThenRetry}
+        {words.signInFailedRunCommand(
+          <code
+            key="command"
+            className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone"
+          >
+            {command}
+          </code>,
+        )}
         {kept}
       </>
     ) : (
-      `Sign-in failed or expired. Sign in to ${chrome.assistantName} in a terminal, then retry. ${kept}`
+      `${words.signInFailedSignInTo(chrome.assistantName)} ${kept}`
     )
   const signIn = () => {
     if (!onSignIn || signingIn) return
@@ -1259,7 +1270,9 @@ export function TurnErrorBlock({
             onClick={() => setShowDetails((value) => !value)}
             className="ml-auto"
           >
-            {showDetails ? 'Hide details' : 'Show details'}
+            {showDetails
+              ? appCopy.panels.agentChat.timelineRows.hideDetails
+              : appCopy.panels.agentChat.timelineRows.showDetails}
           </LinkButton>
         ) : null}
       </div>
@@ -1400,7 +1413,7 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
             />
           ) : (
             <div className="text-meta leading-5 text-[color:var(--text-muted)]">
-              {entry.requestKind === 'plan' ? 'Proposed a plan' : entry.summary}
+              {entry.requestKind === 'plan' ? appCopy.panels.agentChat.timelineRows.proposedAPlan : entry.summary}
             </div>
           )}
           {entry.status === 'approved' ? (

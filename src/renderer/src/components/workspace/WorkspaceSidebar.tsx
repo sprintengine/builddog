@@ -3145,8 +3145,7 @@ function WorkspaceSidebar({
               <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
                 <span aria-hidden="true">{snoozeWakeLabel(asleepUntil, now)}</span>
                 <span className="sr-only">
-                  {appCopy.workspace.workspaceSidebar.wakesIn}
-                  {snoozeWakeLabel(asleepUntil, now)}
+                  {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
                 </span>
               </span>
             </RowTooltip>
@@ -3165,8 +3164,7 @@ function WorkspaceSidebar({
               <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
                 <span aria-hidden="true">{idleText}</span>
                 <span className="sr-only">
-                  {appCopy.workspace.workspaceSidebar.idle2}
-                  {formatRelativeMsAgo(idleSince, now)}
+                  {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(idleSince, now))}
                 </span>
               </span>
             </RowTooltip>
@@ -3271,9 +3269,7 @@ function WorkspaceSidebar({
               />
             ) : null}
             <span className="sr-only">
-              {appCopy.workspace.workspaceSidebar.on}
-              {conversation.machineName}
-              {conversation.layerId === null ? appCopy.workspace.workspaceSidebar.notOpenHere : null}
+              {appCopy.workspace.workspaceSidebar.onMachine(conversation.machineName, conversation.layerId === null)}
             </span>
             {asleepUntil !== null ? (
               <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
@@ -4096,7 +4092,9 @@ function WorkspaceSidebar({
               >
                 <NewChatIcon className="icon-sm pointer-events-none shrink-0" />
                 <span className="min-w-0 flex-1 truncate">
-                  {tabDropTarget?.kind === 'new' ? 'Drop to extract' : 'New chat'}
+                  {tabDropTarget?.kind === 'new'
+                    ? appCopy.workspace.workspaceSidebar.dropToExtract
+                    : appCopy.workspace.workspaceSidebar.newChat}
                 </span>
               </RowButton>
             </Tooltip>
@@ -4615,7 +4613,7 @@ function WorkspaceSidebar({
                   />
                   <ModalFooter>
                     <ModalButton onClick={() => setPendingTypeAction(null)} disabled={typeActionBusy}>
-                      {copy.cancelLabel ?? 'Cancel'}
+                      {copy.cancelLabel ?? appCopy.workspace.workspaceSidebar.cancel}
                     </ModalButton>
                     <ModalButton
                       variant="danger"
@@ -4662,10 +4660,7 @@ function WorkspaceSidebar({
                   <ModalHeader
                     titleId="ws-forget-title"
                     title={appCopy.workspace.workspaceSidebar.forgetFolder(folderDisplayName(confirmForget))}
-                    subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(
-                      count,
-                      count === 1 ? '' : 's',
-                    )}
+                    subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
                     onClose={() => setConfirmForget(null)}
                   />
                   <ModalFooter>
@@ -5283,8 +5278,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
               <span aria-hidden="true">{snoozeWakeLabel(asleepUntil, now)}</span>
               <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.wakesIn}
-                {snoozeWakeLabel(asleepUntil, now)}
+                {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
               </span>
             </span>
           </RowTooltip>
@@ -5319,8 +5313,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             >
               <span aria-hidden="true">{idleRecencyText}</span>
               <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.idle2}
-                {formatRelativeMsAgo(recency!.idleSince!, now)}
+                {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(recency!.idleSince!, now))}
               </span>
             </span>
           </RowTooltip>
@@ -5802,7 +5795,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             emphasis === 'quiet' ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
           }`}
         >
-          +{rowLines.overflow} more {rowLines.overflow === 1 ? 'terminal' : 'terminals'}
+          {appCopy.workspace.workspaceSidebar.moreTerminals(rowLines.overflow)}
         </div>
       ) : null}
       {/* The number key that opens this row, while its modifier is held.

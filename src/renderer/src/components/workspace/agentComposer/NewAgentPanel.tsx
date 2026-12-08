@@ -2886,7 +2886,9 @@ export default function NewAgentPanel({
       className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
     >
       <FolderIdentityIcon folderPath={null} className="icon-xs shrink-0" color={null} />
-      <span className="min-w-0 truncate">{remoteProjectOfFolder([], editing.folderPath)?.name ?? 'Project'}</span>
+      <span className="min-w-0 truncate">
+        {remoteProjectOfFolder([], editing.folderPath)?.name ?? appCopy.workspace.agentComposer.newAgentPanel.project}
+      </span>
     </span>
   ) : remoteTarget ? (
     <RemoteProjectPicker
@@ -3314,7 +3316,9 @@ export default function NewAgentPanel({
                     data-schedule-editor-pause={editing.pausedAt !== undefined ? 'resume' : 'pause'}
                     onClick={() => void setEditingPaused(editing, editing.pausedAt === undefined)}
                   >
-                    {editing.pausedAt !== undefined ? 'Resume' : 'Pause'}
+                    {editing.pausedAt !== undefined
+                      ? appCopy.workspace.agentComposer.newAgentPanel.resume
+                      : appCopy.workspace.agentComposer.newAgentPanel.pause}
                   </GhostButton>
                 </Tooltip>
                 <GhostButton size="xs" onClick={() => void runSavedNow()}>
@@ -3361,7 +3365,9 @@ export default function NewAgentPanel({
                   aria-keyshortcuts="Enter"
                   className="shrink-0 gap-1.5 pl-3 pr-2.5"
                 >
-                  {editing ? 'Save' : 'Schedule'}
+                  {editing
+                    ? appCopy.workspace.agentComposer.newAgentPanel.save
+                    : appCopy.workspace.agentComposer.newAgentPanel.schedule}
                   <SendGlyph className="icon-sm" />
                 </SendButton>
               ) : isTerminalLaunch ? (
@@ -3520,8 +3526,7 @@ export default function NewAgentPanel({
           </p>
         ) : extensionMode && extensionTargetState === 'extension' ? (
           <p role="status" className="mt-1.5 text-meta leading-5 text-[color:var(--text-muted)]">
-            {extensionName}
-            {appCopy.workspace.agentComposer.newAgentPanel.alreadyExistsThereTheChat}
+            {appCopy.workspace.agentComposer.newAgentPanel.alreadyExistsOnThisMachine(extensionName)}
           </p>
         ) : null}
 
@@ -3534,7 +3539,9 @@ export default function NewAgentPanel({
                 {appCopy.workspace.agentComposer.newAgentPanel.startFromAnIdea}
               </h2>
               <LinkButton ink="quiet" onClick={() => setAllIdeas((current) => !current)}>
-                {allIdeas ? 'Show fewer' : `Show all ${EXTENSION_IDEAS.length}`}
+                {allIdeas
+                  ? appCopy.workspace.agentComposer.newAgentPanel.showFewer
+                  : appCopy.workspace.agentComposer.newAgentPanel.showAll(EXTENSION_IDEAS.length)}
               </LinkButton>
             </div>
             <div className="grid grid-cols-1 gap-2 @[520px]:grid-cols-2">

@@ -1,3 +1,4 @@
+import { copy } from '../../../shared/copy'
 import { webPageUrl } from './webLocation'
 
 // A web tab's dropped files that have no path (phase 9 spec, 4.1 #10; 14.14):
@@ -19,7 +20,7 @@ export async function uploadFilesToServer(files: File[], fetcher: typeof fetch =
         body: file,
       })
     } catch {
-      throw new Error(`${file.name || 'That file'} could not be uploaded: BuildDog did not answer.`)
+      throw new Error(copy.web.webUploads.couldNotBeUploadedNoAnswer(file.name))
     }
     const answer = (await response.json().catch(() => null)) as {
       ok?: boolean
@@ -28,7 +29,7 @@ export async function uploadFilesToServer(files: File[], fetcher: typeof fetch =
     } | null
     if (!response.ok || answer?.ok !== true || typeof answer.path !== 'string')
       throw new Error(
-        typeof answer?.message === 'string' ? answer.message : `${file.name || 'That file'} could not be uploaded.`,
+        typeof answer?.message === 'string' ? answer.message : copy.web.webUploads.couldNotBeUploaded(file.name),
       )
     paths.push(answer.path)
   }

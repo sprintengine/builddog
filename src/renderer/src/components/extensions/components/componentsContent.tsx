@@ -142,7 +142,11 @@ function useImage(src: string | undefined): string | null | undefined {
 function MarkdownImage({ src, alt }: { src: string; alt: string }): JSX.Element {
   const url = useImage(src)
   if (!url)
-    return <span className="text-[color:var(--text-muted)]">{alt ? alt : url === undefined ? '' : 'Image'}</span>
+    return (
+      <span className="text-[color:var(--text-muted)]">
+        {alt ? alt : url === undefined ? '' : copy.extensions.components.componentsContent.image}
+      </span>
+    )
   return <img src={url} alt={alt} className="inline-block max-w-full" />
 }
 
@@ -384,7 +388,7 @@ export function UnsupportedView({ name }: { name: string }): JSX.Element {
       data-component-placeholder={name}
       className="rounded-sm border border-dashed border-[color:var(--border-default)] px-2 py-1 text-meta text-[color:var(--text-muted)]"
     >
-      {`${name} is not available in this copy of BuildDog.`}
+      {copy.extensions.components.componentsContent.isNotAvailableInThis(name)}
     </div>
   )
 }

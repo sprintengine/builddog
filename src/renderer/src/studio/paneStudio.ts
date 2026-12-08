@@ -11,6 +11,7 @@ import { machineRouteOfPath, machineSpellingOf } from '../../../shared/machine-s
 import { followedEnvironmentChats } from './environmentChats'
 import { withEnvironmentStudio } from './environmentStudio'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // Which Studio answers the window's files, git and worktrees about a folder:
 // the one on the folder's machine. A folder on this
@@ -171,9 +172,7 @@ async function askStudioWhere<M extends StudioMethod>(
     async (client: StudioClient) => {
       if (!client.supports(capability))
         throw new Error(
-          ssh
-            ? 'The BuildDog server on that SSH machine is older than this app. Update it in Settings › Machines.'
-            : 'The BuildDog server in that WSL distribution is older than this app. Restart it in Settings › Machines.',
+          ssh ? copy.studio.paneStudio.theBuildDogServerOnThat : copy.studio.paneStudio.theBuildDogServerInThat,
         )
       const spelling = machineSpellingOf(route, () => client.welcome.environment.driveMountRoot)
       if (!spelling) throw new Error(MIXED_MACHINES)

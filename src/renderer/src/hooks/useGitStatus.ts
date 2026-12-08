@@ -331,6 +331,7 @@ function startGitStatusWatch(subscription: GitStatusSubscription): void {
   if (hostPlatform() === 'win32') {
     logPerfEvent('GitStatus', 'watch-disabled', {
       repoRoot: subscription.repoRoot,
+      // not-copy: the reason only reaches the performance log.
       reason: 'Windows recursive fs.watch can retrigger Git status refresh loops.',
     })
     resetGitStatusRecoveryDelay(subscription)

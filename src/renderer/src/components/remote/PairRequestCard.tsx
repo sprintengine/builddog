@@ -93,7 +93,7 @@ export function PairRequestCard({
         <span className="min-w-0 flex-1 truncate font-medium text-[color:var(--text-default)]">
           {signIn ? signIn.clientName : asker}{' '}
           <span className="font-normal text-[color:var(--text-subtle)]">
-            {signIn ? 'wants access to this copy of BuildDog' : 'asks to pair'}
+            {signIn ? copy.remote.pairRequestCard.wantsAccessToThisCopy : copy.remote.pairRequestCard.asksToPair}
           </span>
         </span>
       </div>
@@ -102,20 +102,26 @@ export function PairRequestCard({
           name is whatever the asker typed. */}
       <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-micro">
         <dt className="text-[color:var(--text-subtle)]">
-          {signIn ? 'Sign-in page opened on' : request.peerNode ? 'Tailnet node' : 'Address (unverified)'}
+          {signIn
+            ? copy.remote.pairRequestCard.signInPageOpenedOn
+            : request.peerNode
+              ? copy.remote.pairRequestCard.tailnetNode
+              : copy.remote.pairRequestCard.addressUnverified}
         </dt>
         <dd className="truncate font-mono text-[color:var(--text-default)]">
-          {asker}
-          {signIn && !request.peerNode ? ' (unverified)' : ''}
-          {signIn?.viaServe && request.peerNode ? ' (as Tailscale Serve reports it)' : ''}
+          {copy.remote.pairRequestCard.askerAddress(
+            asker,
+            Boolean(signIn && !request.peerNode),
+            Boolean(signIn?.viaServe && request.peerNode),
+          )}
         </dd>
         {signIn ? (
           <>
             <dt className="text-[color:var(--text-subtle)]">{copy.remote.pairRequestCard.accessGoesTo}</dt>
             <dd className="truncate text-[color:var(--text-default)]">
               {signIn.redirectKind === 'loopback'
-                ? `An MCP client on ${asker} (${signIn.redirectHost})`
-                : `${signIn.redirectHost} — whoever runs it gets the access`}
+                ? copy.remote.pairRequestCard.anMCPClientOn(asker, signIn.redirectHost)
+                : copy.remote.pairRequestCard.whoeverRunsItGetsThe(signIn.redirectHost)}
             </dd>
           </>
         ) : (
@@ -165,7 +171,7 @@ export function PairRequestCard({
           id={helpId}
           className={`mt-1 text-micro ${codeError ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-subtle)]'}`}
         >
-          {codeError ?? `After ${PAIR_REQUEST_CODE_ATTEMPTS} wrong codes, the request is declined.`}
+          {codeError ?? copy.remote.pairRequestCard.afterWrongCodesTheRequest(PAIR_REQUEST_CODE_ATTEMPTS)}
         </p>
       </div>
       <div className="pb-2">
@@ -173,18 +179,18 @@ export function PairRequestCard({
       </div>
       <div className="flex items-center gap-2">
         <span className="font-mono text-micro tabular-nums text-[color:var(--tone-warn)]">
-          {answerable.canAnswer ? `${minutes}:${String(seconds).padStart(2, '0')}` : 'Lapsed'}
+          {answerable.canAnswer ? `${minutes}:${String(seconds).padStart(2, '0')}` : copy.remote.pairRequestCard.lapsed}
         </span>
         <span className="flex-1" />
         <OutlineButton size="sm" disabled={disabled} onClick={() => void answer('decline', scopes)}>
-          {busy === 'decline' ? 'Declining…' : 'Decline'}
+          {busy === 'decline' ? copy.remote.pairRequestCard.declining : copy.remote.pairRequestCard.decline}
         </OutlineButton>
         <PrimaryButton
           size="sm"
           disabled={disabled || scopes.length === 0 || code.length !== 6}
           onClick={() => void answer('allow', scopes)}
         >
-          {busy === 'allow' ? 'Allowing…' : 'Allow'}
+          {busy === 'allow' ? copy.remote.pairRequestCard.allowing : copy.remote.pairRequestCard.allow}
         </PrimaryButton>
       </div>
       {answerable.note ? <p className="mt-1.5 text-micro text-[color:var(--text-subtle)]">{answerable.note}</p> : null}

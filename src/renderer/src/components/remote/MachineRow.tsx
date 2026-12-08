@@ -210,7 +210,7 @@ function ScopesPopover({
       className="align-baseline"
       renderTrigger={({ ref, togglePopover, triggerProps }) => (
         <LinkButton ref={ref} {...triggerProps} ink="quiet" onClick={togglePopover}>
-          {shown.length === 1 ? '1 scope' : `${shown.length} scopes`}
+          {appCopy.remote.machineRow.scopes(shown.length)}
         </LinkButton>
       )}
     >

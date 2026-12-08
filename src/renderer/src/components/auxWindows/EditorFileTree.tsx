@@ -127,7 +127,9 @@ export function EditorFileTree({
         <Tooltip content={rootPath ?? ''} placement="bottom" wrapperClassName="flex min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2 text-meta">
             <FileTreeFolderIcon />
-            <span className="truncate font-medium text-[color:var(--text-strong)]">{rootName || 'Files'}</span>
+            <span className="truncate font-medium text-[color:var(--text-strong)]">
+              {rootName || appCopy.auxWindows.editorFileTree.files}
+            </span>
           </span>
         </Tooltip>
         <FilterMenu

@@ -521,7 +521,7 @@ export function CliModelPopoverSurface({
         <ScrollArea id={listId} role="listbox" aria-label={ariaLabel} className="max-h-[300px] flex-1 p-1">
           {visible.length === 0 ? (
             <p className="px-2 py-3 text-meta text-[color:var(--text-subtle)]">
-              {searching ? 'No models match.' : 'No models here yet.'}
+              {searching ? copy.ui.cliModelPicker.noModelsMatch : copy.ui.cliModelPicker.noModelsHereYet}
             </p>
           ) : (
             visible.map((entry, index) => (

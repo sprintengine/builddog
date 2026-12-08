@@ -31,6 +31,7 @@ import {
 import { resolveStoreTextGenerationEngine } from '../../../store/generatedWorkspaceTitle'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { agentSettingsApi, windowHasStudio } from '../../../studio/agentSettings'
+import { copy } from '../../../../../shared/copy'
 
 /** Why the button cannot draft right now, in words its tooltip and accessible name carry. */
 export function commitMessageDraftUnavailableReason(input: {
@@ -177,7 +178,7 @@ export function useCommitMessageDraft(options: {
       stillCurrent: () => isThisDraft() && running.current?.scopeKey === latest.current.scopeKey,
       request: () => {
         setDrafting(true)
-        latest.current.report({ tone: 'neutral', text: 'Writing a commit message from the staged changes…' })
+        latest.current.report({ tone: 'neutral', text: copy.panels.git.commitMessageDraft.writingACommitMessageFrom })
         return agentSettingsApi.draftCommitMessage({
           repoRoot,
           engine: chosen,
@@ -193,13 +194,13 @@ export function useCommitMessageDraft(options: {
       setDrafting(false)
       const { report, focusMessage } = latest.current
       if (outcome.kind === 'filled') {
-        report({ tone: 'success', text: 'Drafted a commit message. Edit it before you commit.' })
+        report({ tone: 'success', text: copy.panels.git.commitMessageDraft.draftedACommitMessageEdit })
         // After the box is writable again, which is the next paint.
         window.requestAnimationFrame(() => focusMessage())
       } else if (outcome.kind === 'stopped') {
-        report({ tone: 'neutral', text: 'Stopped writing the commit message.' })
+        report({ tone: 'neutral', text: copy.panels.git.commitMessageDraft.stoppedWritingTheCommitMessage })
       } else if (outcome.kind === 'failed') {
-        report({ tone: 'error', text: `The commit message could not be written: ${outcome.reason}` })
+        report({ tone: 'error', text: copy.panels.git.commitMessageDraft.theCommitMessageCouldNot(outcome.reason) })
       }
     })
   }, [unavailableReason])

@@ -397,8 +397,9 @@ export function SkillsCatalogue({
           meta={item.plugin || undefined}
           summary={
             orphan
-              ? 'Installed in this workspace'
-              : item.description || `${item.fileCount} file${item.fileCount === 1 ? '' : 's'}`
+              ? appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.installedInThisWorkspace
+              : item.description ||
+                appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.fileCount(item.fileCount)
           }
           // Not "Skill": every row in the Skills door is one. What a chip is for
           // is a fact the name does not carry.
@@ -444,7 +445,9 @@ export function SkillsCatalogue({
                 className="border border-[color:var(--border-default)]"
                 aria-label={appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.install(item.name)}
               >
-                {installing === item.skillId ? 'Installing…' : 'Install'}
+                {installing === item.skillId
+                  ? appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.installing
+                  : appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.install2}
               </GhostButton>
             )
           }

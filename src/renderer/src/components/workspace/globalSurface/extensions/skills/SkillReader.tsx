@@ -108,7 +108,7 @@ function SkillFileList({
   return (
     <nav aria-label={copy.workspace.globalSurface.extensions.skills.skillReader.filesInThisSkill} className="min-w-0">
       <p className="px-2 pb-2 text-meta font-medium text-[color:var(--text-muted)]">
-        {`${files.length} file${files.length === 1 ? '' : 's'}`}
+        {copy.workspace.globalSurface.extensions.skills.skillReader.fileCount(files.length)}
       </p>
       <ul role="list" className="flex flex-col gap-px">
         {files.map((file) => {
@@ -190,7 +190,7 @@ export function SkillDocument({
     return (
       <div className="flex items-center gap-2 py-6 text-body text-[color:var(--text-muted)]">
         <Spinner size={14} />
-        {`Reading ${file.path}…`}
+        {copy.workspace.globalSurface.extensions.skills.skillReader.reading(file.path)}
       </div>
     )
   }
@@ -221,7 +221,9 @@ export function SkillDocument({
   const body = stripSkillFrontmatter(read.content).trim()
   if (!body) {
     return (
-      <p className="text-body text-[color:var(--text-subtle)]">{`${file.path} carries frontmatter and no body.`}</p>
+      <p className="text-body text-[color:var(--text-subtle)]">
+        {copy.workspace.globalSurface.extensions.skills.skillReader.carriesFrontmatterAndNoBody(file.path)}
+      </p>
     )
   }
   return <>{renderMarkdown(body, { density: 'compact', links })}</>

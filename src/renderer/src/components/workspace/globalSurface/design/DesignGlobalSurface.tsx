@@ -596,7 +596,9 @@ export default function DesignGlobalSurface(): JSX.Element {
             {appCopy.workspace.globalSurface.design.designGlobalSurface.reveal}
           </GhostButton>
           <GhostButton onClick={() => void reloadBundle(selectedEntry.path)} disabled={reloadingPath !== null}>
-            {reloadingPath !== null ? 'Reloading…' : 'Reload'}
+            {reloadingPath !== null
+              ? appCopy.workspace.globalSurface.design.designGlobalSurface.reloading
+              : appCopy.workspace.globalSurface.design.designGlobalSurface.reload}
           </GhostButton>
         </>
       ) : undefined,

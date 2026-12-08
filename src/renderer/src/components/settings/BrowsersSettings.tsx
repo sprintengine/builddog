@@ -50,7 +50,8 @@ export function BrowsersSettings() {
     setError(null)
     try {
       const result = await work()
-      if (typeof result === 'object' && !result.ok) setError(result.message ?? 'That did not work.')
+      if (typeof result === 'object' && !result.ok)
+        setError(result.message ?? copy.settings.browsersSettings.thatDidNotWork)
       await refresh()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))

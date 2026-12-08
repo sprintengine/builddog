@@ -174,7 +174,9 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
         subtitle={state.conflict.relativePath}
         primaryAction={
           <PrimaryButton onClick={() => void saveResolved()} disabled={state.saving}>
-            {state.saving ? 'Saving…' : 'Save & mark resolved'}
+            {state.saving
+              ? copy.panels.gitConflictResolverPanel.saving
+              : copy.panels.gitConflictResolverPanel.saveMarkResolved}
           </PrimaryButton>
         }
       />

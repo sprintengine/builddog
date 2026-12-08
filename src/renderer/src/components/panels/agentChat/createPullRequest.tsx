@@ -377,7 +377,9 @@ export function CreatePullRequestControl({ slot }: { slot: CreatePullRequestSlot
           className="shrink-0 gap-1.5 whitespace-nowrap"
         >
           <PullRequestGlyph state="open" className="icon-xs" />
-          {forge === 'gitlab' ? 'Create MR' : 'Create PR'}
+          {forge === 'gitlab'
+            ? appCopy.panels.agentChat.createPullRequest.createMR
+            : appCopy.panels.agentChat.createPullRequest.createPR}
         </GhostButton>
       )}
     </span>

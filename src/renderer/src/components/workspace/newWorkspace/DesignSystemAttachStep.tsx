@@ -133,9 +133,11 @@ export function DesignSystemAttachStep({ workspaceRoot, selection, onSelect }: D
   if (existingBundle) {
     return (
       <p className="text-meta leading-5 text-[color:var(--text-muted)]">
-        {appCopy.workspace.newWorkspace.designSystemAttachStep.thisFolderAlreadyHasA}
-        <span className="font-mono text-[color:var(--text-default)]">design-system/</span>{' '}
-        {appCopy.workspace.newWorkspace.designSystemAttachStep.directoryAttachingLeavesItAs}
+        {appCopy.workspace.newWorkspace.designSystemAttachStep.thisFolderAlreadyHasADirectory(
+          <span key="folder" className="font-mono text-[color:var(--text-default)]">
+            design-system/
+          </span>,
+        )}
       </p>
     )
   }
@@ -162,8 +164,7 @@ export function DesignSystemAttachStep({ workspaceRoot, selection, onSelect }: D
         ) : null}
         {library.kind === 'unavailable' ? (
           <p className="px-1 text-meta leading-5 text-[color:var(--tone-error)]">
-            {appCopy.workspace.newWorkspace.designSystemAttachStep.theDesignSystemLibraryCould}
-            {library.message}
+            {appCopy.workspace.newWorkspace.designSystemAttachStep.theDesignSystemLibraryCould(library.message)}
           </p>
         ) : null}
         {library.kind === 'ready' && library.entries.length === 0 ? (
@@ -201,10 +202,9 @@ export function DesignSystemAttachStep({ workspaceRoot, selection, onSelect }: D
       </div>
       {library.kind === 'ready' && library.rejectedCount > 0 ? (
         <p className="text-micro leading-4 text-[color:var(--text-subtle)]">
-          {library.rejectedCount} release{library.rejectedCount === 1 ? '' : 's'}
-          {appCopy.workspace.newWorkspace.designSystemAttachStep.inTheLibraryCouldNot}{' '}
-          {library.rejectedCount === 1 ? 'is' : 'are'}
-          {appCopy.workspace.newWorkspace.designSystemAttachStep.notListed}
+          {appCopy.workspace.newWorkspace.designSystemAttachStep.releasesInTheLibraryCouldNotBeRead(
+            library.rejectedCount,
+          )}
         </p>
       ) : null}
       {folderSelection ? (

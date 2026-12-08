@@ -118,11 +118,11 @@ function ListingRow({
         </span>
         <span className="text-meta text-[color:var(--text-subtle)]">
           {state.kind === 'installed'
-            ? 'Installed'
+            ? copy.settings.extensionCatalogueBrowse.installed
             : state.kind === 'update'
-              ? `Update to ${state.version}`
+              ? copy.settings.extensionCatalogueBrowse.updateTo(state.version)
               : state.kind === 'elsewhere'
-                ? 'Installed from elsewhere'
+                ? copy.settings.extensionCatalogueBrowse.installedFromElsewhere
                 : state.kind === 'blocked'
                   ? state.words
                   : null}
@@ -217,8 +217,8 @@ export function ExtensionCatalogueBrowse({
       {current?.error && current.error !== 'Not read yet.' ? (
         <InlineNotice tone="warn">
           {current.entries.length > 0
-            ? `${current.name} could not be read now, so this is its last copy: ${current.error}`
-            : `${current.name} could not be read: ${current.error}`}
+            ? copy.settings.extensionCatalogueBrowse.couldNotBeReadNow(current.name, current.error)
+            : copy.settings.extensionCatalogueBrowse.couldNotBeRead(current.name, current.error)}
         </InlineNotice>
       ) : null}
       {current?.kind === 'added' && current.url && onRemoveCatalogue ? (

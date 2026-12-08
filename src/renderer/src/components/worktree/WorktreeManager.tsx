@@ -179,6 +179,9 @@ function cleanupMeta(cleanup: CleanupFacts | null): string | null {
   }
 }
 
+// not-copy: the word that a person types to force a removal is compared by code, as a command name is.
+const FORCE_REMOVE_WORD = 'remove'
+
 function messageFromResult<T>(result: GitWorktreeOperationResult<T>, success: string): WorktreeMessage {
   if (result.ok) return { tone: 'success', text: result.message ?? success }
   return { tone: 'error', text: result.message }
@@ -380,7 +383,7 @@ export default function WorktreeManager({
     const slug = slugifyWorktreeName(worktreeName)
     const branch = branchName.trim()
     if (!slug || !branch) {
-      setMessage({ tone: 'error', text: 'Enter a worktree name and branch.' })
+      setMessage({ tone: 'error', text: appCopy.worktree.worktreeManager.enterAWorktreeNameAnd })
       return
     }
 
@@ -430,7 +433,7 @@ export default function WorktreeManager({
   const handleReveal = async (row: WorktreeRow) => {
     await runWorktreeAction('Revealing worktree', async () => {
       await window.api.showItemInFolder(row.path)
-      setMessage({ tone: 'success', text: 'Revealed worktree path.' })
+      setMessage({ tone: 'success', text: appCopy.worktree.worktreeManager.revealedWorktreePath })
     })
   }
 
@@ -473,7 +476,7 @@ export default function WorktreeManager({
         return
       }
       focusOrAddTerminalTab(workspaceId, terminalId, `WT ${branchLabel(row)}`)
-      setMessage({ tone: 'success', text: 'Opened terminal in worktree.' })
+      setMessage({ tone: 'success', text: appCopy.worktree.worktreeManager.openedTerminalInWorktree })
     })
   }
 
@@ -484,22 +487,25 @@ export default function WorktreeManager({
         title: appCopy.worktree.worktreeManager.forceRemoveWorktree,
         body: (
           <>
-            {appCopy.worktree.worktreeManager.worktree}
-            <span className="font-mono">{branchLabel(row)}</span>
-            {appCopy.worktree.worktreeManager.hasUncommittedChangesThatWill}
-            <span className="font-mono">remove</span>
-            {appCopy.worktree.worktreeManager.toConfirm}
+            {appCopy.worktree.worktreeManager.worktreeHasUncommittedChanges(
+              <span key="branch" className="font-mono">
+                {branchLabel(row)}
+              </span>,
+              <span key="word" className="font-mono">
+                {FORCE_REMOVE_WORD}
+              </span>,
+            )}
           </>
         ),
         inputLabel: appCopy.worktree.worktreeManager.typeRemoveToConfirm,
-        placeholder: 'remove',
+        placeholder: FORCE_REMOVE_WORD,
         required: true,
         confirmLabel: appCopy.worktree.worktreeManager.forceRemove,
         tone: 'danger',
-        validate: (value) => (value.trim() === 'remove' ? null : 'Type "remove" exactly to confirm'),
+        validate: (value) => (value.trim() === FORCE_REMOVE_WORD ? null : 'Type "remove" exactly to confirm'),
       })
-      if (confirmation === null || confirmation.trim() !== 'remove') {
-        setMessage({ tone: 'neutral', text: 'Remove cancelled.' })
+      if (confirmation === null || confirmation.trim() !== FORCE_REMOVE_WORD) {
+        setMessage({ tone: 'neutral', text: appCopy.worktree.worktreeManager.removeCancelled })
         return
       }
     }
@@ -523,9 +529,11 @@ export default function WorktreeManager({
         title: appCopy.worktree.worktreeManager.discardTheChanges,
         body: (
           <>
-            {appCopy.worktree.worktreeManager.uncommittedChangesIn}
-            <span className="font-mono">{slot.held?.branch ?? branchLabel(row)}</span>
-            {appCopy.worktree.worktreeManager.areDeletedCommitsStayThe}
+            {appCopy.worktree.worktreeManager.uncommittedChangesAreDeleted(
+              <span key="branch" className="font-mono">
+                {slot.held?.branch ?? branchLabel(row)}
+              </span>,
+            )}
           </>
         ),
         confirmLabel: appCopy.worktree.worktreeManager.discardChanges,
@@ -542,7 +550,9 @@ export default function WorktreeManager({
     await runWorktreeAction(labels[action], async () => {
       const result = await worktreesApi.worktreePoolAction({ kind: 'held', repoRoot, slotId: slot.id, action })
       setMessage(
-        result.ok ? { tone: 'success', text: result.message ?? 'Done.' } : { tone: 'error', text: result.message },
+        result.ok
+          ? { tone: 'success', text: result.message ?? appCopy.worktree.worktreeManager.done }
+          : { tone: 'error', text: result.message },
       )
       await refreshWorktrees()
     })
@@ -560,7 +570,9 @@ export default function WorktreeManager({
     await runWorktreeAction('Removing the pooled worktree', async () => {
       const result = await worktreesApi.worktreePoolAction({ kind: 'evict', repoRoot, slotId: slot.id })
       setMessage(
-        result.ok ? { tone: 'success', text: result.message ?? 'Removed.' } : { tone: 'error', text: result.message },
+        result.ok
+          ? { tone: 'success', text: result.message ?? appCopy.worktree.worktreeManager.removed }
+          : { tone: 'error', text: result.message },
       )
       await refreshWorktrees()
       await onChanged()
@@ -574,9 +586,11 @@ export default function WorktreeManager({
       title: appCopy.worktree.worktreeManager.releaseTheAgentLock,
       body: (
         <>
-          {appCopy.worktree.worktreeManager.worktree}
-          <span className="font-mono">{branchLabel(row)}</span>
-          {appCopy.worktree.worktreeManager.isLockedByAnAgent}
+          {appCopy.worktree.worktreeManager.worktreeIsLockedByAnAgent(
+            <span key="branch" className="font-mono">
+              {branchLabel(row)}
+            </span>,
+          )}
         </>
       ),
       confirmLabel: appCopy.worktree.worktreeManager.releaseLock,
@@ -690,7 +704,7 @@ export default function WorktreeManager({
               disabled={formDisabled}
               aria-expanded={creating}
             >
-              {creating ? 'Cancel' : '+ New worktree'}
+              {creating ? appCopy.worktree.worktreeManager.cancel : appCopy.worktree.worktreeManager.newWorktree}
             </GhostButton>
             <OverflowMenu
               ariaLabel={appCopy.worktree.worktreeManager.worktreeListActions}
@@ -729,7 +743,7 @@ export default function WorktreeManager({
                   value={worktreeName}
                   onChange={(event) => setWorktreeName(event.target.value)}
                   disabled={formDisabled}
-                  placeholder="feature-login"
+                  placeholder={appCopy.worktree.worktreeManager.featureLogin}
                   className="min-w-0"
                 />
               </Field>

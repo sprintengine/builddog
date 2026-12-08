@@ -110,7 +110,7 @@ function LimitsWindow({ window, now }: { window: UsageLimitWindow; now: number }
         <span className="flex items-baseline gap-1.5">
           <span className="text-title font-semibold tracking-tight text-[color:var(--text-strong)]">{figure}</span>
           {used !== null && !reset && window.status !== 'rejected' ? (
-            <span className="text-meta text-[color:var(--text-muted)]">used</span>
+            <span className="text-meta text-[color:var(--text-muted)]">{copy.usage.usageLimitsView.used}</span>
           ) : null}
         </span>
       </div>

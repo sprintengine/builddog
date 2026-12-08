@@ -262,7 +262,7 @@ export function GitChangesToolbar({
                 onMoveToChangelist(list.id)
               }}
             >
-              {list.active ? `${list.name} (active)` : list.name}
+              {list.active ? copy.panels.git.gitChangesToolbar.active(list.name) : list.name}
             </MenuItem>
           ))}
           <MenuDivider />

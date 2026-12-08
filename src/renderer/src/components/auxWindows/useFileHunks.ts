@@ -31,6 +31,7 @@ import {
   type HunkOverride,
 } from './hunkGutterModel'
 import { gitApi } from '../../studio/git'
+import { copy } from '../../../../shared/copy'
 
 export type FileHunksState = {
   hunks: GitHunkView[]
@@ -133,7 +134,7 @@ export function useFileHunks({
         setRevision(landed)
         setHunks(EMPTY)
         setSummary(null)
-        setError(failure instanceof Error ? failure.message : 'Could not read this file\u2019s changes.')
+        setError(failure instanceof Error ? failure.message : copy.auxWindows.useFileHunks.couldNotReadThisFiles)
         setOverride((current) => settleOverride(current, key, landed))
       })
     // `key` is `<kind>:<path>`, which is what makes the same file's staged and
@@ -188,7 +189,7 @@ export function useFileHunks({
           if (!result.ok) {
             // Let the real state win rather than leaving a box that lies.
             setOverride(null)
-            setError(result.message ?? result.stderr ?? 'Could not change what is included.')
+            setError(result.message ?? result.stderr ?? copy.auxWindows.useFileHunks.couldNotChangeWhatIs)
           } else {
             setError(null)
           }
@@ -197,7 +198,7 @@ export function useFileHunks({
           await refreshGitStatus()
         } catch (failure) {
           setOverride(null)
-          setError(failure instanceof Error ? failure.message : 'Could not change what is included.')
+          setError(failure instanceof Error ? failure.message : copy.auxWindows.useFileHunks.couldNotChangeWhatIs)
         } finally {
           busyRef.current = false
           // git has answered; from here the next completed read supersedes the

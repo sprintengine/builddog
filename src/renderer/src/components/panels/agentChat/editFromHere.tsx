@@ -69,7 +69,9 @@ function EditFromHereButton({ entry, running, canRestoreFiles, onRestoreDraft, c
           disabled={running || edit.pending}
           onClick={() => void edit.run(entry, { running, canRestoreFiles, onRestoreDraft })}
         >
-          {edit.pending ? 'Preparing…' : 'Edit from here'}
+          {edit.pending
+            ? copy.panels.agentChat.editFromHere.preparing
+            : copy.panels.agentChat.editFromHere.editFromHere2}
         </GhostButton>
       </span>
     </Tooltip>

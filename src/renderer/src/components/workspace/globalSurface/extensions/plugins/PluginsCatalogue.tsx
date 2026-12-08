@@ -795,7 +795,9 @@ export function PluginsCatalogue({
             // row is for is saying it is there, and which version.
             actions={
               <span className="pr-1 text-meta font-medium text-[color:var(--text-muted)]">
-                {row.updateAvailable ? 'Refreshes on reopen' : 'Always installed'}
+                {row.updateAvailable
+                  ? appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.refreshesOnReopen
+                  : appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.alwaysInstalled}
               </span>
             }
           />
@@ -930,7 +932,9 @@ export function PluginsCatalogue({
           name={server.name}
           summary={
             needsPlugin
-              ? `Runs from the ${server.declaredBy || 'plugin'}'s own directory — open the plugin to install this server.`
+              ? appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.runsFromThePluginsOwnDirectory(
+                  server.declaredBy,
+                )
               : server.description || server.declaredIn
           }
           chips={needsPlugin ? ['MCP server', 'Part of a plugin'] : ['MCP server']}
@@ -1070,7 +1074,9 @@ export function PluginsCatalogue({
       ) : null}
       {sources.installedPluginsRead.status === 'error' ? (
         <InlineNotice tone="warn">
-          {`Couldn't read installed plugins, so none are marked: ${sources.installedPluginsRead.message}`}
+          {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.couldntReadInstalledPluginsSo(
+            sources.installedPluginsRead.message,
+          )}
         </InlineNotice>
       ) : null}
     </>

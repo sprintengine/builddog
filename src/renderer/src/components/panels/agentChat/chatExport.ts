@@ -77,16 +77,14 @@ export async function readStudioChatExport(
   chat: { workspaceId: string; agentId: string },
 ): Promise<ChatExportSource> {
   if (!client.supports(STUDIO_CHAT_EXPORT_CAPABILITY))
-    throw new Error(
-      'This copy of BuildDog is older than this window and cannot export a chat. Update it, then try again.',
-    )
+    throw new Error(appCopy.panels.agentChat.chatExport.thisCopyOfBuildDogIs)
   const exportId = randomId()
   const events: ChatExportSource['events'] = []
   const attachments: ChatExportSource['attachments'] = {}
   let offset: number | null = 0
   let chatRead: Omit<ChatExportSource, 'events' | 'attachments'> | null = null
   for (let pages = 0; offset !== null; pages++) {
-    if (pages === MAX_EXPORT_PAGES) throw new Error('The chat did not finish reading.')
+    if (pages === MAX_EXPORT_PAGES) throw new Error(appCopy.panels.agentChat.chatExport.theChatDidNotFinish)
     const page: StudioChatExportPage = await client.request('conversation.exportPage', {
       key: { workspaceId: chat.workspaceId, agentId: chat.agentId },
       exportId,
@@ -96,10 +94,11 @@ export async function readStudioChatExport(
     for (const event of page.events) events.push(event)
     Object.assign(attachments, page.attachments)
     // A page that moves nowhere would be asked for again forever.
-    if (page.nextOffset !== null && page.nextOffset <= offset) throw new Error('The chat could not be read.')
+    if (page.nextOffset !== null && page.nextOffset <= offset)
+      throw new Error(appCopy.panels.agentChat.chatExport.theChatCouldNotBe2)
     offset = page.nextOffset
   }
-  if (!chatRead) throw new Error('The chat could not be read.')
+  if (!chatRead) throw new Error(appCopy.panels.agentChat.chatExport.theChatCouldNotBe2)
   return { ...chatRead, events, attachments }
 }
 

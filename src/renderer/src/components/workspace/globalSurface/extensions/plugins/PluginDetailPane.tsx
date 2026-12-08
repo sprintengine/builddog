@@ -136,7 +136,9 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         {props.reading ? (
           <div className="flex items-center gap-2 px-3 pt-3 text-body text-[color:var(--text-muted)]">
             <Spinner size={14} />
-            {origin.kind === 'linked' ? `Reading ${origin.repo || origin.url}…` : 'Reading…'}
+            {origin.kind === 'linked'
+              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.reading(origin.repo || origin.url)
+              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.reading2}
           </div>
         ) : null}
         {props.readError ? (
@@ -292,7 +294,9 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         ) : (
           <Section level={4} title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.components}>
             <p className="text-meta text-[color:var(--text-muted)]">
-              {props.reading ? 'Reading…' : describeUnreadPlugin(plugin)}
+              {props.reading
+                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.reading2
+                : describeUnreadPlugin(plugin)}
             </p>
           </Section>
         )}
@@ -337,9 +341,10 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         ) : null}
         {props.install.kind === 'update-available' ? (
           <p className="px-3 pb-3 text-meta text-[color:var(--text-muted)]">
-            {`Installed from this source at ${shortCommit(props.install.record.commitSha)}; the source now reads ${
-              commitLine(plugin, props.source).sha || 'a newer commit'
-            }.`}
+            {copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.installedFromThisSourceAt(
+              shortCommit(props.install.record.commitSha),
+              commitLine(plugin, props.source).sha,
+            )}
           </p>
         ) : null}
       </ScrollArea>
@@ -360,7 +365,9 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
               disabled={busy || props.install.record.sourceId === ''}
               onClick={() => props.install.kind !== 'not-installed' && props.onUninstall(props.install.record)}
             >
-              {props.busyItem === 'plugin' ? 'Removing…' : 'Remove plugin'}
+              {props.busyItem === 'plugin'
+                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removing
+                : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removePlugin}
             </OutlineButton>
           ) : null}
           {props.install.kind === 'update-available' ? (
@@ -369,7 +376,9 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
               disabled={!props.availability.enabled || busy || props.reading}
               onClick={props.onUpdateInstalled}
             >
-              {props.busyItem === 'update' ? 'Updating…' : 'Update installed'}
+              {props.busyItem === 'update'
+                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.updating
+                : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.updateInstalled}
             </PrimaryButton>
           ) : null}
         </ModalFooter>
@@ -415,7 +424,9 @@ function SkillItemRow({
               onClick={onRemove}
               aria-label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.remove(skill.name)}
             >
-              {busyThis ? 'Removing…' : 'Remove'}
+              {busyThis
+                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removing
+                : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.remove3}
             </GhostButton>
             <UseSkillInAgentAction
               skillId={dirName}
@@ -431,7 +442,9 @@ function SkillItemRow({
             onClick={onInstall}
             aria-label={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.install(skill.name)}
           >
-            {busyThis ? 'Installing…' : 'Install'}
+            {busyThis
+              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.installing
+              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.install3}
           </OutlineButton>
         )}
       </span>
@@ -475,7 +488,9 @@ function McpItemRow({
               server.name || server.id,
             )}
           >
-            {busyThis ? 'Removing…' : 'Remove'}
+            {busyThis
+              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.removing
+              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.remove3}
           </GhostButton>
         ) : (
           <OutlineButton
@@ -486,7 +501,9 @@ function McpItemRow({
               server.name || server.id,
             )}
           >
-            {busyThis ? 'Installing…' : 'Install'}
+            {busyThis
+              ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.installing
+              : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.install3}
           </OutlineButton>
         )}
       </span>
@@ -536,7 +553,9 @@ function describeOrigin(plugin: ScannedPlugin, source: SkillSource, shape: Sourc
       <span>
         <span className="font-mono">{origin.repo ? skillRepoLabel(origin.repo) : origin.url}</span>
         {origin.path ? <span className="font-mono">{` · ${origin.path}`}</span> : null}
-        {origin.repo === '' ? ' · hosted where this app does not read' : ''}
+        {origin.repo === ''
+          ? ` · ${copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.hostedWhereThisAppDoesNotRead}`
+          : ''}
       </span>
     )
   }

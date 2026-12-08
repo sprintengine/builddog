@@ -175,12 +175,12 @@ export function readFileAsBase64(file: File): Promise<{ mediaType: string; dataB
       const result = typeof reader.result === 'string' ? reader.result : ''
       const match = /^data:([^;,]+);base64,(.*)$/s.exec(result)
       if (!match) {
-        reject(new Error(`Could not read ${file.name || 'the image'}.`))
+        reject(new Error(appCopy.utils.imageFileTransfer.couldNotRead(file.name)))
         return
       }
       resolve({ mediaType: match[1], dataBase64: match[2] })
     }
-    reader.onerror = () => reject(new Error(`Could not read ${file.name || 'the image'}.`))
+    reader.onerror = () => reject(new Error(appCopy.utils.imageFileTransfer.couldNotRead(file.name)))
     reader.readAsDataURL(file)
   })
 }

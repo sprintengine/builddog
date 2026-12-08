@@ -70,6 +70,7 @@ export const SELECTION_EDGE_CLASS = 'outline-2 -outline-offset-2 outline-[color:
 // `hidden` class on the <aside> below), so no stripe survives here.
 export const SELECTED_ROW_ACCENT: RowAccent = {
   bg: 'bg-[color:var(--bg-selected)]',
+  // not-copy: a CSS class name, which no person reads.
   text: 'text-[color:var(--text-strong)]',
 }
 

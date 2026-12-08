@@ -153,7 +153,7 @@ function ForkFromHereButton({
     <Tooltip content={running ? copy.panels.agentChat.forkFromHere.stopTheRunningTurnTo : tooltip}>
       <span className={className}>
         <GhostButton size="inline" disabled={running || pending} onClick={() => void fork()}>
-          {pending ? 'Forking…' : 'Fork from here'}
+          {pending ? copy.panels.agentChat.forkFromHere.forking : copy.panels.agentChat.forkFromHere.forkFromHere}
         </GhostButton>
       </span>
     </Tooltip>
@@ -184,7 +184,7 @@ export async function forkChat(input: {
   open?: ForkOpener
 }): Promise<void> {
   const { key, target } = input
-  if (!input.transport.fork) throw new Error('This chat cannot be forked here.')
+  if (!input.transport.fork) throw new Error(copy.panels.agentChat.forkFromHere.thisChatCannotBeForked)
   const newAgentId = `conversation-${input.providerId}-${newAgentIdSuffix()}`
   const forked = await input.transport.fork({
     key,

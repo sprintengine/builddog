@@ -340,7 +340,7 @@ function MachineRow({
           wrapperClassName="shrink-0"
         >
           <OutlineButton size="xs" onClick={onPairAgain}>
-            {state?.actionLabel ?? 'Pair again'}
+            {state?.actionLabel ?? copy.workspace.topbar.remotePopover.pairAgain}
           </OutlineButton>
         </Tooltip>
       ) : null}

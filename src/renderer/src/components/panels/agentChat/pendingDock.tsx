@@ -624,7 +624,7 @@ export function ConversationPlanCard({
           {long ? (
             <div className="mx-3 mt-1">
               <GhostButton size="inline" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                {expanded ? 'Show less' : 'Show full plan'}
+                {expanded ? copy.panels.agentChat.pendingDock.showLess : copy.panels.agentChat.pendingDock.showFullPlan}
               </GhostButton>
             </div>
           ) : null}
@@ -791,7 +791,7 @@ export function ConversationQuestionCard({
             {copy.panels.agentChat.pendingDock.dismiss}
           </GhostButton>
           <OutlineButton size="sm" onClick={advance} disabled={busy || !currentAnswered}>
-            {isLast ? 'Answer' : 'Next'}
+            {isLast ? copy.panels.agentChat.pendingDock.answer : copy.panels.agentChat.pendingDock.next}
           </OutlineButton>
         </>
       }

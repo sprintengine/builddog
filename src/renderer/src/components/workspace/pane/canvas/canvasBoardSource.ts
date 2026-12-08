@@ -241,8 +241,7 @@ export async function readCanvasBoardAccess(source: CanvasBoardSource): Promise<
       ok: true,
       live: false,
       canEdit: false,
-      reason:
-        "A browser tab shows a paired machine's boards as pictures. Open the chat in the desktop app to edit them.",
+      reason: appCopy.workspace.pane.canvas.canvasBoardSource.aBrowserTabShowsA,
     }
   try {
     return await windowPairedCanvas(pairedMachineOf(source)).access(source.connectionId)

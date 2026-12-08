@@ -428,7 +428,7 @@ export function createStudioChatServices(
       stat: async (path) => {
         // Asked by an absolute path, a stat is answered in the path's shape.
         const { stat } = await ask(client, 'files.stat', { path })
-        if (!('isFile' in stat)) throw new Error('BuildDog answered that stat in another shape.')
+        if (!('isFile' in stat)) throw new Error(copy.panels.agentChat.studioChat.buildDogAnsweredThatStatIn)
         return stat
       },
       readImage: async (path) => (await ask(client, 'files.readImage', { path })).dataUrl,
@@ -516,12 +516,10 @@ export function createStudioConversationParts(
     // A Studio that does not read `files` would drop them without a word and
     // send the message as if nothing were attached; better the send says so.
     if (files?.length && !sendsUp && !(await client()).supports(STUDIO_SESSION_FILES_CAPABILITY))
-      throw new Error('This copy of BuildDog cannot take attached files. Remove them, or update it, and send again.')
+      throw new Error(copy.panels.agentChat.studioChat.thisCopyOfBuildDogCannot)
     // Nor is a path on this disk any use to another machine.
     if (sendsUp && !(await client()).supports(STUDIO_SESSION_FILE_UPLOADS_CAPABILITY))
-      throw new Error(
-        'BuildDog on that machine cannot take files from this computer. Update it in Settings › Machines, or remove them, and send again.',
-      )
+      throw new Error(copy.panels.agentChat.studioChat.buildDogOnThatMachineCannot)
     // What this send staged, given back if the send cannot go: Studio would
     // otherwise hold it against this window's budget until it expires. One
     // that finishes staging after the send has failed is given back as it does.

@@ -381,18 +381,12 @@ function AgentsSection({
         })}
         {out > 0 ? (
           <SectionRow
-            glyph={
-              <WorkingMark label={appCopy.workspace.conversationPeekCard.subAgentRunning(out, out === 1 ? '' : 's')} />
-            }
-            ariaLabel={appCopy.workspace.conversationPeekCard.subAgentRunning2(
-              out,
-              out === 1 ? '' : 's',
-              identity.open ? appCopy.workspace.conversationPeekCard.openTheAgentThatStarted : '',
-            )}
+            glyph={<WorkingMark label={appCopy.workspace.conversationPeekCard.subAgentRunning(out)} />}
+            ariaLabel={appCopy.workspace.conversationPeekCard.subAgentRunning2(out, Boolean(identity.open))}
             onOpen={identity.open ?? null}
           >
             <span className="min-w-0 flex-1 truncate text-[color:var(--text-muted)]">
-              {out} sub-agent{out === 1 ? '' : 's'} running
+              {appCopy.workspace.conversationPeekCard.subAgentRunning(out)}
             </span>
           </SectionRow>
         ) : null}
@@ -473,7 +467,7 @@ function ServersSection({
                 server.title,
                 address,
                 state.toLowerCase(),
-                openServer ? appCopy.workspace.conversationPeekCard.openIt : '',
+                Boolean(openServer),
               )}
               onOpen={openServer ? () => openServer(server) : null}
             >

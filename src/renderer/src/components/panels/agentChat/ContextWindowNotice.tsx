@@ -49,10 +49,11 @@ export function ContextWindowNotice({
         </>
       }
     >
-      {copy.panels.agentChat.contextWindowNotice.context}
-      {Math.min(100, Math.round(fraction * 100))}
-      {copy.panels.agentChat.contextWindowNotice.full}
-      {formatTokenCount(used)} of {formatTokenCount(total)} tokens
+      {copy.panels.agentChat.contextWindowNotice.contextFull(
+        Math.min(100, Math.round(fraction * 100)),
+        formatTokenCount(used),
+        formatTokenCount(total),
+      )}
     </ComposerTrayRow>
   )
 }

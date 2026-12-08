@@ -301,7 +301,7 @@ function PromptStashList({
             >
               <span className="truncate text-body">{title}</span>
               <span className="truncate text-meta text-[color:var(--text-subtle)]">
-                {here ? detail : `${detail ? `${detail} · ` : ''}this chat takes no images`}
+                {here ? detail : copy.panels.agentChat.promptStashPicker.thisChatTakesNoImages(detail)}
               </span>
             </MenuOption>
           )

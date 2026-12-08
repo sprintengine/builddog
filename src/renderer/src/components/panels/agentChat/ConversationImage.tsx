@@ -47,7 +47,7 @@ async function openImage(source: ImageSource, dataUrl: string | undefined, name:
     }
     if (source.kind === 'path' && open) return open()
     const match = dataUrl ? DATA_IMAGE.exec(dataUrl) : null
-    if (!match) throw new Error('The image could not be read')
+    if (!match) throw new Error(copy.panels.agentChat.conversationImage.theImageCouldNotBe)
     await window.api.openImageAttachment({ mediaType: match[1], dataBase64: match[2].replace(/\s/gu, ''), name })
   } catch (error) {
     showToast({
@@ -90,7 +90,7 @@ export function ConversationImage({
   const name = alt || (source?.kind === 'path' ? (source.path.split(/[\\/]/u).at(-1) ?? source.path) : 'Image')
   const unavailable = (reason: string) => (
     <span className="text-[color:var(--text-muted)]" title={source?.kind === 'path' ? source.path : undefined}>
-      {alt ? `[Image: ${alt}]` : '[Image]'}
+      {alt ? copy.panels.agentChat.conversationImage.image(alt) : copy.panels.agentChat.conversationImage.image2}
       <span className="sr-only">{` — ${reason}`}</span>
     </span>
   )
@@ -114,7 +114,12 @@ export function ConversationImage({
     )
   }
   const url = source.kind === 'path' ? local.src : source.url
-  if (!url) return <span className="text-[color:var(--text-muted)]">{alt || 'Loading image…'}</span>
+  if (!url)
+    return (
+      <span className="text-[color:var(--text-muted)]">
+        {alt || copy.panels.agentChat.conversationImage.loadingImage}
+      </span>
+    )
   if (broken === url) return unavailable('the image could not be loaded')
   const image = (
     <img

@@ -190,14 +190,16 @@ export function ArtifactsSettingsTab(): JSX.Element {
                 </span>
               ) : null}
               <OutlineButton size="md" disabled={busy !== null || draft.host === 'off'} onClick={() => void run(false)}>
-                {busy === 'test' ? 'Testing…' : 'Test'}
+                {busy === 'test' ? copy.settings.artifactsSettingsTab.testing : copy.settings.artifactsSettingsTab.test}
               </OutlineButton>
               <PrimaryButton
                 size="md"
                 disabled={busy !== null || (draft.host === 'off' && view.provider === null)}
                 onClick={() => void run(true)}
               >
-                {busy === 'save' ? 'Setting up…' : 'Save'}
+                {busy === 'save'
+                  ? copy.settings.artifactsSettingsTab.settingUp
+                  : copy.settings.artifactsSettingsTab.save}
               </PrimaryButton>
             </div>
             {result ? <SetupResult result={result} /> : null}
@@ -241,7 +243,7 @@ function GitHubSection({
             id={id}
             value={draft.repositoryUrl}
             onChange={(event) => update({ repositoryUrl: event.target.value })}
-            placeholder="https://github.com/acme/artifacts"
+            placeholder={copy.settings.artifactsSettingsTab.httpsGithubComAcmeArtifacts}
             spellCheck={false}
             autoCapitalize="none"
             autoCorrect="off"
@@ -366,7 +368,7 @@ function CloudflareSection({
           aria-controls={ids.advanced}
           onClick={() => setAdvanced(!advanced)}
         >
-          {advanced ? 'Hide advanced' : 'Advanced'}
+          {advanced ? copy.settings.artifactsSettingsTab.hideAdvanced : copy.settings.artifactsSettingsTab.advanced}
         </GhostButton>
       </div>
       {advanced ? (

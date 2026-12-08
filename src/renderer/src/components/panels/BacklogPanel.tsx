@@ -1692,7 +1692,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
       <div className="flex items-center gap-2 px-3 py-1.5 text-micro text-[color:var(--text-subtle)]">
         <TruncatedText
           as="span"
-          text={`Backlog folder: ${backlogLocation.root}`}
+          text={appCopy.panels.backlogPanel.backlogFolder(backlogLocation.root)}
           className="min-w-0 flex-1 font-mono"
         />
         <GhostButton size="sm" onClick={chooseBacklogFolder}>
@@ -1847,9 +1847,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
       {partialErrors ? (
         <div className="shrink-0 px-3 py-2">
           <InlineNotice tone="warn">
-            {partialErrors.length} {partialErrors.length === 1 ? 'item' : 'items'}
-            {appCopy.panels.backlogPanel.couldnTBeReadAnd} {partialErrors.length === 1 ? 'is' : 'are'}
-            {appCopy.panels.backlogPanel.notListed}
+            {appCopy.panels.backlogPanel.itemsCouldNotBeRead(partialErrors.length)}
             {': '}
             <span className="font-mono text-meta tabular-nums">
               {partialErrors.map((error) => error.relativePath).join(', ')}
@@ -1861,8 +1859,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
       {duplicateIdWarnings ? (
         <div className="shrink-0 px-3 py-2">
           <InlineNotice tone="warn">
-            {duplicateIdWarnings.length === 1 ? 'A duplicate id' : 'Duplicate ids'}
-            {appCopy.panels.backlogPanel.fromConcurrentEditsReAllocate}
+            {appCopy.panels.backlogPanel.duplicateIds(duplicateIdWarnings.length)}
             {duplicateIdWarnings.map((warning) => (
               <span key={warning.label} className="mt-0.5 block font-mono text-meta tabular-nums">
                 {warning.label}: {warning.paths.join(', ')}
@@ -2420,7 +2417,9 @@ export function BacklogDetail({
                 this is the way forward; beside Create it is the one rung down. */}
             {actions.chooseFolder ? (
               <OutlineButton onClick={actions.chooseFolder}>
-                {redirected ? 'Choose a different folder' : 'Choose a folder…'}
+                {redirected
+                  ? appCopy.panels.backlogPanel.chooseADifferentFolder
+                  : appCopy.panels.backlogPanel.chooseAFolder}
               </OutlineButton>
             ) : null}
             {redirected && actions.useDefaultFolder ? (
@@ -3000,8 +2999,7 @@ function BacklogEpicChildren({
           <span className="flex items-baseline gap-2">
             {blockedRollup && blockedRollup.blocked > 0 ? (
               <span className="whitespace-nowrap text-micro tabular-nums text-[color:var(--text-muted)]">
-                {blockedRollup.blocked} of {blockedRollup.remaining}
-                {appCopy.panels.backlogPanel.remainingBlocked}
+                {appCopy.panels.backlogPanel.blockedOfRemaining(blockedRollup.blocked, blockedRollup.remaining)}
               </span>
             ) : null}
             <EpicProgressMeter progress={{ done, total }} color={color} />
@@ -3290,7 +3288,7 @@ function uniquePlanFileName(baseName: string, existingRelativeLower: Set<string>
 }
 
 function assertBacklogMutation(result: { ok: boolean; message?: string }): void {
-  if (!result.ok) throw new Error(result.message || 'Unable to update Backlog metadata.')
+  if (!result.ok) throw new Error(result.message || appCopy.panels.backlogPanel.unableToUpdateBacklogMetadata)
 }
 
 function listEmptyHint(

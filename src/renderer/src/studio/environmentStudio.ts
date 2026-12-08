@@ -17,6 +17,7 @@ import {
 import type { ElectronApi } from '../../../shared/electron-api'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { watchWindowStudio, windowHasStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // This window's own client of each other environment's Studio:
 // the protocol every
@@ -306,11 +307,11 @@ export async function withEnvironmentStudio<T>(
   // afterwards, when a connection that took that long opens at last.
   let over = false
   let started = false
-  const away = () => new StudioError('unavailable', `${target.name} is not connected.`)
+  const away = () => new StudioError('unavailable', copy.studio.environmentStudio.isNotConnected(target.name))
   try {
     return await Promise.race([
       entry.opening.then((client) => {
-        if (over) throw new StudioError('unavailable', `${target.name} did not answer in time.`)
+        if (over) throw new StudioError('unavailable', copy.studio.environmentStudio.didNotAnswerInTime(target.name))
         if (options.onlyWhenConnected && client.state !== 'open') throw away()
         started = true
         return work(client)
@@ -322,7 +323,7 @@ export async function withEnvironmentStudio<T>(
           reject(
             options.onlyWhenConnected && !started
               ? away()
-              : new StudioError('unavailable', `${target.name} did not answer in time.`),
+              : new StudioError('unavailable', copy.studio.environmentStudio.didNotAnswerInTime(target.name)),
           )
         }, options.timeoutMs ?? ASK_TIMEOUT_MS)
       }),

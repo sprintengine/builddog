@@ -143,7 +143,7 @@ export function MachinesSettingsTab({
               void refresh().finally(() => setRefreshing(false))
             }}
           >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
+            {refreshing ? copy.settings.machinesSettingsTab.refreshing : copy.settings.machinesSettingsTab.refresh}
           </GhostButton>
         }
       />
@@ -270,8 +270,9 @@ export function MachinesSettingsTab({
         </section>
       ) : listing?.wsl?.available && !(listing.hosts ?? []).some((host) => host.kind === 'wsl') ? (
         <p className={MUTED}>
-          {copy.settings.machinesSettingsTab.noWSLDistributionsInstallOne}
-          <ProviderStateId>{copy.settings.machinesSettingsTab.wslInstall}</ProviderStateId>.
+          {copy.settings.machinesSettingsTab.noWslDistributionsInstallOneWith(
+            <ProviderStateId key="command">{copy.settings.machinesSettingsTab.wslInstall}</ProviderStateId>,
+          )}
         </p>
       ) : null}
 

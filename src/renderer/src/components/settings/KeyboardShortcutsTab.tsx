@@ -483,7 +483,9 @@ function ChordList({ chords, platform }: { chords: readonly string[]; platform: 
     <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
       {chords.map((chord, index) => (
         <React.Fragment key={chord}>
-          {index > 0 ? <span className="text-meta text-[color:var(--text-subtle)]">or</span> : null}
+          {index > 0 ? (
+            <span className="text-meta text-[color:var(--text-subtle)]">{copy.settings.keyboardShortcutsTab.or}</span>
+          ) : null}
           <KbdChord chord={chord} platform={platform} />
         </React.Fragment>
       ))}
@@ -570,7 +572,7 @@ function KeybindingCell({
         )}
       </GhostButton>
       <span id={liveId} role="status" aria-live="polite" className="sr-only">
-        {recording ? `Recording a shortcut for ${row.title}. Press Escape to cancel.` : ''}
+        {recording ? copy.settings.keyboardShortcutsTab.recordingAShortcutForPress(row.title) : ''}
       </span>
     </>
   )

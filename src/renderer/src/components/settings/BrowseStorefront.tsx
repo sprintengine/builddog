@@ -309,7 +309,9 @@ function PluginSkillsList({ skills }: { skills: NonNullable<MarketplacePluginEnt
       </ul>
       {skills.length > SKILLS_COLLAPSE_LIMIT ? (
         <GhostButton size="sm" className="mt-1.5" onClick={() => setShowAll((value) => !value)}>
-          {showAll ? 'Show fewer' : `Show ${hiddenCount} more`}
+          {showAll
+            ? appCopy.settings.browseStorefront.showFewer
+            : appCopy.settings.browseStorefront.showMore(hiddenCount)}
         </GhostButton>
       ) : null}
     </div>

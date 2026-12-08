@@ -444,7 +444,9 @@ export function ModulesSettingsTab(): JSX.Element {
                 setView(view === 'browse' ? 'installed' : 'browse')
               }}
             >
-              {view === 'browse' ? 'Installed' : 'Browse'}
+              {view === 'browse'
+                ? appCopy.settings.modulesSettingsTab.installed
+                : appCopy.settings.modulesSettingsTab.browse}
             </GhostButton>
             <InstallMenu
               installing={extensions.installing}
@@ -598,7 +600,7 @@ export function ModulesSettingsTab(): JSX.Element {
                   {query.trim()}&rdquo;.
                 </>
               ) : (
-                'Nothing here.'
+                appCopy.settings.modulesSettingsTab.nothingHere
               )}
             </p>
           ) : null}

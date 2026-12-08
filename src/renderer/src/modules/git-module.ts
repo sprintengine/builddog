@@ -1,6 +1,7 @@
 import React from 'react'
 
 import type { RendererModule } from './renderer-host'
+import { copy } from '../../../shared/copy'
 
 // Lazy so the GitPanel bundle only loads when rendered — never, when disabled.
 const GitPanel = React.lazy(() => import('../components/panels/GitPanel'))
@@ -16,8 +17,7 @@ export const gitRendererModule: RendererModule = {
     version: 1,
     publisher: 'sprintengine',
     category: 'vcs',
-    summary:
-      'Commit, stage, branch, and view diffs. Disabling hides the panel; change indicators in the editor and explorer stay.',
+    summary: copy.modules.gitModule.commitStageBranchAndView,
     defaultEnabled: true,
   },
   registerRenderer(host) {

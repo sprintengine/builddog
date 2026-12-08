@@ -79,7 +79,9 @@ export function SubagentStartRow({ tool }: { tool: TranscriptToolEntry }): JSX.E
             aria-expanded={replyOpen}
             onClick={() => setReplyOpen(!replyOpen)}
           >
-            {replyOpen ? 'Hide its reply' : 'Show its reply'}
+            {replyOpen
+              ? copy.panels.agentChat.subagentStartRow.hideItsReply
+              : copy.panels.agentChat.subagentStartRow.showItsReply}
           </GhostButton>
           {replyOpen ? (
             <div className="min-w-0 px-2 pb-1 text-body">

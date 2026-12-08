@@ -1401,13 +1401,13 @@ function normalizeSurfaceViews(
   return views.map((view) => {
     const id = view.id.trim()
     if (id.length === 0) {
-      throw new Error(`${kind} "${surfaceId}" has a view with an empty id.`)
+      throw new Error(appCopy.modules.rendererHost.hasAViewWithAn(kind, surfaceId))
     }
     if (view.label.trim().length === 0) {
-      throw new Error(`${kind} view "${surfaceId}/${id}" must have a non-empty label.`)
+      throw new Error(appCopy.modules.rendererHost.viewMustHaveANon(kind, surfaceId, id))
     }
     if (seen.has(id)) {
-      throw new Error(`${kind} "${surfaceId}" registers view "${id}" twice.`)
+      throw new Error(appCopy.modules.rendererHost.registersViewTwice(kind, surfaceId, id))
     }
     seen.add(id)
     return { ...view, id }
@@ -1495,10 +1495,10 @@ export function createRendererHost(): RendererKernel {
   // as enabled, matching the Backlog gate's boot window.
   const requireAgentRuntime = <T>(backend: T | null, surface: string): T => {
     if (agentRuntimeDisabled()) {
-      throw new Error(`${surface} is not available — the Agent Runtime module is disabled.`)
+      throw new Error(appCopy.modules.rendererHost.isNotAvailableTheAgent(surface))
     }
     if (!backend) {
-      throw new Error(`${surface} is not available — the shell has not wired the agent-runtime backend.`)
+      throw new Error(appCopy.modules.rendererHost.isNotAvailableTheShell(surface))
     }
     return backend
   }
@@ -1507,10 +1507,10 @@ export function createRendererHost(): RendererKernel {
   // the backlog module off".
   const requireBacklogReader = (): BacklogReader => {
     if (!backlogReader) {
-      throw new Error('No Backlog reader is registered — the backlog module did not load.')
+      throw new Error(appCopy.modules.rendererHost.noBacklogReaderIsRegistered)
     }
     if (moduleEnabledResolver && !moduleEnabledResolver(backlogReader.moduleId)) {
-      throw new Error('Backlog is turned off.')
+      throw new Error(appCopy.modules.rendererHost.backlogIsTurnedOff)
     }
     return backlogReader.reader
   }
@@ -1544,57 +1544,53 @@ export function createRendererHost(): RendererKernel {
         },
         registerPanel(componentId, component) {
           if (panels.has(componentId)) {
-            throw new Error(`Renderer panel "${componentId}" is already registered.`)
+            throw new Error(appCopy.modules.rendererHost.rendererPanelIsAlreadyRegistered(componentId))
           }
           panels.set(componentId, component)
           panelModules.set(componentId, moduleId)
         },
         registerWorkspaceType(definition) {
           if (definition.id.trim().length === 0) {
-            throw new Error('Workspace type id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.workspaceTypeIdMustBe)
           }
           if (definition.id === 'standard') {
-            throw new Error('Workspace type "standard" is shell-owned and cannot be registered.')
+            throw new Error(appCopy.modules.rendererHost.workspaceTypeStandardIsShell)
           }
           if (workspaceTypes.has(definition.id)) {
-            throw new Error(`Workspace type "${definition.id}" is already registered.`)
+            throw new Error(appCopy.modules.rendererHost.workspaceTypeIsAlreadyRegistered(definition.id))
           }
           workspaceTypes.set(definition.id, { ...definition, moduleId })
         },
         registerBacklogItemAction(action) {
           if (backlogItemActions.has(action.id)) {
-            throw new Error(`Backlog item action "${action.id}" is already registered.`)
+            throw new Error(appCopy.modules.rendererHost.backlogItemActionIsAlready(action.id))
           }
           backlogItemActions.set(action.id, { ...action, moduleId })
         },
         registerFileAction(action) {
           if (action.id.trim().length === 0) {
-            throw new Error('File action id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.fileActionIdMustBe)
           }
           if (fileActions.has(action.id)) {
-            throw new Error(`File action "${action.id}" is already registered.`)
+            throw new Error(appCopy.modules.rendererHost.fileActionIsAlreadyRegistered(action.id))
           }
           fileActions.set(action.id, { ...action, moduleId })
         },
         registerBacklogLinkProvider(provider) {
           if (provider.moduleId !== moduleId) {
-            throw new Error(
-              `Backlog link provider "${provider.moduleId}" must be registered by its owning module "${moduleId}".`,
-            )
+            throw new Error(appCopy.modules.rendererHost.backlogLinkProviderMustBe(provider.moduleId, moduleId))
           }
           if (provider.targetKinds.length === 0) {
-            throw new Error(`Backlog link provider "${provider.moduleId}" must own at least one target kind.`)
+            throw new Error(appCopy.modules.rendererHost.backlogLinkProviderMustOwn(provider.moduleId))
           }
           const uniqueTargetKinds = new Set(provider.targetKinds)
           if (uniqueTargetKinds.size !== provider.targetKinds.length) {
-            throw new Error(`Backlog link provider "${provider.moduleId}" declares duplicate target kinds.`)
+            throw new Error(appCopy.modules.rendererHost.backlogLinkProviderDeclaresDuplicate(provider.moduleId))
           }
           for (const targetKind of provider.targetKinds) {
             const owner = backlogLinkProviders.get(targetKind)
             if (owner) {
-              throw new Error(
-                `Backlog link target kind "${targetKind}" is already owned by module "${owner.moduleId}".`,
-              )
+              throw new Error(appCopy.modules.rendererHost.backlogLinkTargetKindIs(targetKind, owner.moduleId))
             }
           }
           for (const targetKind of provider.targetKinds) {
@@ -1606,34 +1602,32 @@ export function createRendererHost(): RendererKernel {
           // the only source it may claim: a provider on a core source would
           // put its actions on rows the app wrote.
           if (manifest?.source === 'third-party' && provider.source !== moduleId) {
-            throw new Error(
-              `Extension "${moduleId}" may only register a notification action provider for its own rows (source "${moduleId}"); got "${provider.source}".`,
-            )
+            throw new Error(appCopy.modules.rendererHost.extensionMayOnlyRegisterA(moduleId, provider.source))
           }
           if (notificationActionProviders.has(provider.source)) {
             const owner = notificationActionProviders.get(provider.source)
             throw new Error(
-              `Notification action provider for source "${provider.source}" is already registered by module "${owner?.moduleId}".`,
+              appCopy.modules.rendererHost.notificationActionProviderForSource(provider.source, owner?.moduleId),
             )
           }
           notificationActionProviders.set(provider.source, { ...provider, moduleId })
         },
         registerCommand(definition) {
           if (definition.id.trim().length === 0) {
-            throw new Error('Module command id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.moduleCommandIdMustBe)
           }
           const commandId = `${moduleId}.${definition.id}`
           if (SHELL_COMMAND_IDS.has(commandId)) {
-            throw new Error(`Command "${commandId}" is already registered by the application command registry.`)
+            throw new Error(appCopy.modules.rendererHost.commandIsAlreadyRegisteredBy(commandId))
           }
           if (moduleCommands.has(commandId)) {
-            throw new Error(`Module command "${commandId}" is already registered.`)
+            throw new Error(appCopy.modules.rendererHost.moduleCommandIsAlreadyRegistered(commandId))
           }
           if (definition.title.trim().length === 0) {
-            throw new Error(`Module command "${commandId}" must have a non-empty title.`)
+            throw new Error(appCopy.modules.rendererHost.moduleCommandMustHaveA(commandId))
           }
           if (definition.scopes.length === 0) {
-            throw new Error(`Module command "${commandId}" must declare at least one scope.`)
+            throw new Error(appCopy.modules.rendererHost.moduleCommandMustDeclareAt(commandId))
           }
           // The shell only ever activates `panel:<moduleId>` for a module's
           // workspaces — a typo'd panel scope would register cleanly and then
@@ -1641,9 +1635,7 @@ export function createRendererHost(): RendererKernel {
           for (const scope of definition.scopes) {
             if (!scope.startsWith('panel:')) continue
             if (scope !== `panel:${moduleId}`) {
-              throw new Error(
-                `Module command "${commandId}" declares scope "${scope}", but the shell only activates "panel:${moduleId}" for module "${moduleId}" — the command would never be offered.`,
-              )
+              throw new Error(appCopy.modules.rendererHost.moduleCommandDeclaresScopeBut(commandId, scope, moduleId))
             }
           }
           // A function-form availability lands on the shared contribution
@@ -1662,12 +1654,12 @@ export function createRendererHost(): RendererKernel {
         },
         registerSettingsSection(definition) {
           if (definition.id.trim().length === 0) {
-            throw new Error('Settings section id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.settingsSectionIdMustBe)
           }
           const existing = settingsSections.get(definition.id)
           if (existing) {
             throw new Error(
-              `Settings section "${definition.id}" is already registered by module "${existing.moduleId}".`,
+              appCopy.modules.rendererHost.settingsSectionIsAlreadyRegistered(definition.id, existing.moduleId),
             )
           }
           settingsSections.set(definition.id, { ...definition, moduleId })
@@ -1677,21 +1669,21 @@ export function createRendererHost(): RendererKernel {
         registerDoorBadge(contribution) {
           const rowId = contribution.rowId.trim()
           if (rowId.length === 0) {
-            throw new Error('Door badge row id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.doorBadgeRowIdMust)
           }
           const existing = doorBadges.get(rowId)
           if (existing) {
-            throw new Error(`Door badge for row "${rowId}" is already registered by module "${existing.moduleId}".`)
+            throw new Error(appCopy.modules.rendererHost.doorBadgeForRowIs(rowId, existing.moduleId))
           }
           doorBadges.set(rowId, { ...contribution, rowId, moduleId })
         },
         registerTopBarItem(definition) {
           if (definition.id.trim().length === 0) {
-            throw new Error('Top bar item id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.topBarItemIdMust)
           }
           const existing = topBarItems.get(definition.id)
           if (existing) {
-            throw new Error(`Top bar item "${definition.id}" is already registered by module "${existing.moduleId}".`)
+            throw new Error(appCopy.modules.rendererHost.topBarItemIsAlready(definition.id, existing.moduleId))
           }
           topBarItems.set(definition.id, { ...definition, moduleId })
         },
@@ -1703,7 +1695,7 @@ export function createRendererHost(): RendererKernel {
           // the surface's own id had the same hole.
           const id = definition.id.trim()
           if (id.length === 0) {
-            throw new Error('Global surface id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.globalSurfaceIdMustBe)
           }
           // The Extensions home is core (the app rail's Extensions glyph,
           // Extensions drawer ruling 2026-09-05): it is where the product's own
@@ -1714,10 +1706,10 @@ export function createRendererHost(): RendererKernel {
           // a module that claimed either id would put its page where the app's
           // own opens.
           if (APP_PAGE_SURFACE_IDS.has(id)) {
-            throw new Error(`Global surface id "${id}" is reserved for the app's own page by that name.`)
+            throw new Error(appCopy.modules.rendererHost.globalSurfaceIdIsReserved(id))
           }
           if (definition.label !== undefined && definition.label.trim().length === 0) {
-            throw new Error(`Global surface "${id}" has an empty label; omit it instead.`)
+            throw new Error(appCopy.modules.rendererHost.globalSurfaceHasAnEmpty(id))
           }
           // `railPlacement` decides whether the door TAKES the sidebar column.
           // A typo fell through to the `sidebar` default, which is the more
@@ -1731,35 +1723,37 @@ export function createRendererHost(): RendererKernel {
             definition.railPlacement !== 'inline'
           ) {
             throw new Error(
-              `Global surface "${id}" declares an unknown railPlacement "${String(definition.railPlacement)}"; use "sidebar" or "inline".`,
+              appCopy.modules.rendererHost.globalSurfaceDeclaresAnUnknown(id, String(definition.railPlacement)),
             )
           }
           const views = normalizeSurfaceViews('Global surface', id, definition.views)
           const existing = globalSurfaces.get(id)
           if (existing) {
-            throw new Error(`Global surface "${id}" is already registered by module "${existing.moduleId}".`)
+            throw new Error(appCopy.modules.rendererHost.globalSurfaceIsAlreadyRegistered(id, existing.moduleId))
           }
           globalSurfaces.set(id, { ...definition, id, ...(views ? { views } : {}), moduleId })
         },
         registerModalSurface(definition) {
           if (definition.id.trim().length === 0) {
-            throw new Error('Modal surface id must be a non-empty string.')
+            throw new Error(appCopy.modules.rendererHost.modalSurfaceIdMustBe)
           }
           // Settings and Usage are the app's pages now, and the store sends a
           // modal request for either id to the page. A module modal by either
           // id would never be shown, so the ids stay reserved here too.
           if (definition.id === 'settings') {
-            throw new Error('Modal surface id "settings" is reserved for the app\'s own Settings.')
+            throw new Error(appCopy.modules.rendererHost.modalSurfaceIdSettingsIs)
           }
           if (definition.id === 'usage') {
-            throw new Error('Modal surface id "usage" is reserved for the app\'s own usage dashboard.')
+            throw new Error(appCopy.modules.rendererHost.modalSurfaceIdUsageIs)
           }
           if (definition.label.trim().length === 0) {
-            throw new Error(`Modal surface "${definition.id}" must have a non-empty label.`)
+            throw new Error(appCopy.modules.rendererHost.modalSurfaceMustHaveA(definition.id))
           }
           const existing = modalSurfaces.get(definition.id)
           if (existing) {
-            throw new Error(`Modal surface "${definition.id}" is already registered by module "${existing.moduleId}".`)
+            throw new Error(
+              appCopy.modules.rendererHost.modalSurfaceIsAlreadyRegistered(definition.id, existing.moduleId),
+            )
           }
           // The pane row, normalised at the door rather than at the pane: the
           // letter is a keyboard accelerator the "+" menu compares against an
@@ -1768,15 +1762,13 @@ export function createRendererHost(): RendererKernel {
           const launcher = definition.launcher
           if (launcher) {
             if (launcher.label.trim().length === 0) {
-              throw new Error(`Modal surface "${definition.id}" has a launcher with an empty label.`)
+              throw new Error(appCopy.modules.rendererHost.modalSurfaceHasALauncher(definition.id))
             }
             if ([...launcher.letter].length !== 1) {
-              throw new Error(
-                `Modal surface "${definition.id}" has a launcher letter "${launcher.letter}"; it must be exactly one character.`,
-              )
+              throw new Error(appCopy.modules.rendererHost.modalSurfaceHasALauncher2(definition.id, launcher.letter))
             }
             if (typeof launcher.Glyph !== 'function') {
-              throw new Error(`Modal surface "${definition.id}" has a launcher without a Glyph component.`)
+              throw new Error(appCopy.modules.rendererHost.modalSurfaceHasALauncher3(definition.id))
             }
           }
           modalSurfaces.set(definition.id, {
@@ -1805,10 +1797,10 @@ export function createRendererHost(): RendererKernel {
           // The Backlog read API is the backlog module's to serve; another
           // module providing it would answer every listBacklogItems caller.
           if (moduleId !== 'backlog') {
-            throw new Error(`Extension "${moduleId}" cannot provide the Backlog reader; only the backlog module can.`)
+            throw new Error(appCopy.modules.rendererHost.extensionCannotProvideTheBacklog(moduleId))
           }
           if (backlogReader) {
-            throw new Error(`The Backlog reader is already provided by module "${backlogReader.moduleId}".`)
+            throw new Error(appCopy.modules.rendererHost.theBacklogReaderIsAlready(backlogReader.moduleId))
           }
           backlogReader = { moduleId, reader }
         },
@@ -1853,12 +1845,12 @@ export function createRendererHost(): RendererKernel {
         },
         async openWorkspace(typeId) {
           if (workspaceTypes.get(typeId)?.moduleId !== moduleId) {
-            throw new Error(`Workspace type "${typeId}" is not registered by module "${moduleId}".`)
+            throw new Error(appCopy.modules.rendererHost.workspaceTypeIsNotRegistered(typeId, moduleId))
           }
           if (moduleEnabledResolver && !moduleEnabledResolver(moduleId)) {
-            throw new Error(`Extension "${moduleId}" is disabled.`)
+            throw new Error(appCopy.modules.rendererHost.extensionIsDisabled(moduleId))
           }
-          if (!workspaceOpener) throw new Error('Workspace opening is not available yet.')
+          if (!workspaceOpener) throw new Error(appCopy.modules.rendererHost.workspaceOpeningIsNotAvailable)
           return workspaceOpener(typeId)
         },
         async listWorkspaces() {
@@ -1975,14 +1967,15 @@ export function createRendererHost(): RendererKernel {
           return chatRuntimeSource ? chatRuntimeSource() : []
         },
         toast(input) {
-          if (!input || typeof input !== 'object') throw new Error('toast(...) requires a payload object.')
+          if (!input || typeof input !== 'object')
+            throw new Error(appCopy.modules.rendererHost.toastRequiresAPayloadObject)
           if (typeof input.tone !== 'string' || !TOAST_TONES.has(input.tone)) {
-            throw new Error('toast(...) tone must be "neutral", "accent", "good", "warn" or "error".')
+            throw new Error(appCopy.modules.rendererHost.toastToneMustBeNeutral)
           }
           const message = typeof input.message === 'string' ? input.message.trim() : ''
-          if (message.length === 0) throw new Error('toast(...) requires a non-empty message.')
+          if (message.length === 0) throw new Error(appCopy.modules.rendererHost.toastRequiresANonEmpty)
           if (input.detail !== undefined && typeof input.detail !== 'string') {
-            throw new Error('toast(...) detail must be a string when provided.')
+            throw new Error(appCopy.modules.rendererHost.toastDetailMustBeA)
           }
           const action = input.action
           if (
@@ -1992,7 +1985,7 @@ export function createRendererHost(): RendererKernel {
               action.label.trim().length === 0 ||
               typeof action.run !== 'function')
           ) {
-            throw new Error('toast(...) action must be { label, run } with a non-empty label.')
+            throw new Error(appCopy.modules.rendererHost.toastActionMustBeLabel)
           }
           if (!toastSink || moduleIsDisabled(moduleId)) return () => {}
           const detail = input.detail?.trim()

@@ -334,7 +334,8 @@ export function ExtensionSurfaceMount({
           })
         const stage = window.api?.stageExtensionFrame
         if (stage) {
-          if (!(await stage(document.hash, document.html))) throw new Error('This window could not hold the frame.')
+          if (!(await stage(document.hash, document.html)))
+            throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
           return { url: desktopExtensionFrameUrl(document.hash), wrapped: false }
         }
         // Relative to the page, as the tab reaches its Studio (web/webLocation.ts).

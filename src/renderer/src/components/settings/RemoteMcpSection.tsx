@@ -113,7 +113,11 @@ function McpClientRow({
   const seen = relativeSeen(device.lastSeenAt, now)
   const ends = signInEnds(device.signInEndsAt ?? null, now)
   const supporting: React.ReactNode[] = [
-    <span key="from">{device.lastPeerNode ? `On ${device.lastPeerNode}` : 'Not used yet'}</span>,
+    <span key="from">
+      {device.lastPeerNode
+        ? copy.settings.remoteMcpSection.on(device.lastPeerNode)
+        : copy.settings.remoteMcpSection.notUsedYet}
+    </span>,
     <Popover
       key="scopes"
       open={open}
@@ -124,7 +128,7 @@ function McpClientRow({
       className="align-baseline"
       renderTrigger={({ ref, togglePopover, triggerProps }) => (
         <LinkButton ref={ref} {...triggerProps} ink="quiet" onClick={togglePopover}>
-          {device.scopes.length === 1 ? '1 scope' : `${device.scopes.length} scopes`}
+          {copy.settings.remoteMcpSection.scopes(device.scopes.length)}
         </LinkButton>
       )}
     >

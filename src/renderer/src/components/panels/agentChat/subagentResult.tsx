@@ -103,7 +103,7 @@ export function SubagentLaneResult({ tool }: { tool: TranscriptToolEntry }) {
       if (result.ok) setFull(text(result.detail.output))
       else setError(result.message)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not load the full report')
+      setError(failure instanceof Error ? failure.message : copy.panels.agentChat.subagentResult.couldNotLoadTheFull)
     } finally {
       setLoading(false)
     }
@@ -122,7 +122,9 @@ export function SubagentLaneResult({ tool }: { tool: TranscriptToolEntry }) {
           onClick={() => setOpen(!open)}
         >
           {open ? (
-            <span className={`min-w-0 ${ink}`}>{failed ? 'Error' : 'Report'}</span>
+            <span className={`min-w-0 ${ink}`}>
+              {failed ? copy.panels.agentChat.subagentResult.error : copy.panels.agentChat.subagentResult.report}
+            </span>
           ) : (
             <span className={`min-w-0 truncate ${ink}`}>{preview}</span>
           )}

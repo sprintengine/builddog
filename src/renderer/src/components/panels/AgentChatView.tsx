@@ -3511,7 +3511,7 @@ function ConversationChatBodyAt({
   // there, read back to its first page as Replay reads it, with what that
   // machine lists about it; its pictures stay there and are named.
   const remoteExportSourceRef = useRef<() => Promise<ChatExportSource>>(async () => {
-    throw new Error('This chat could not be read.')
+    throw new Error(appCopy.panels.agentChatView.thisChatCouldNotBe)
   })
   remoteExportSourceRef.current = async () => {
     const held = { events, hasMore, beforeCursor }
@@ -4077,7 +4077,7 @@ function ConversationChatBodyAt({
     handingOffRef.current = true
     try {
       const root = binding.sessionRoot ?? workspaceRoot
-      if (!root) throw new Error('This chat has no folder to hand off from.')
+      if (!root) throw new Error(appCopy.panels.agentChatView.thisChatHasNoFolder)
       const handed = await transport.handoff({ key: { workspaceRoot: root, workspaceId, agentId } })
       if (!handed.ok) throw new Error(handed.message)
     } catch (error) {
@@ -4107,7 +4107,7 @@ function ConversationChatBodyAt({
       transport.capabilities.startSession
     )
       await ensureSession()
-    if (!conversation?.providerId) throw new Error('This chat cannot be forked here.')
+    if (!conversation?.providerId) throw new Error(appCopy.panels.agentChatView.thisChatCannotBeForked)
     await forkChat({
       transport,
       key: chatKey,
@@ -5293,7 +5293,9 @@ function ConversationChatBodyAt({
                               void loadEarlier().catch(() => undefined)
                             }}
                           >
-                            {loadingEarlier ? 'Loading earlier…' : 'Load earlier'}
+                            {loadingEarlier
+                              ? appCopy.panels.agentChatView.loadingEarlier
+                              : appCopy.panels.agentChatView.loadEarlier}
                           </OutlineButton>
                         </div>
                       ) : null}
@@ -5354,7 +5356,9 @@ function ConversationChatBodyAt({
                     className="absolute bottom-full left-1/2 z-[var(--z-float)] mb-5 -translate-x-1/2 whitespace-nowrap"
                   >
                     <ChevronDownIcon className="icon-xs shrink-0" />
-                    {newReplies > 0 ? `${newReplies} new ${newReplies === 1 ? 'reply' : 'replies'}` : 'Jump to latest'}
+                    {newReplies > 0
+                      ? appCopy.panels.agentChatView.newReplies(newReplies)
+                      : appCopy.panels.agentChatView.jumpToLatest}
                   </FloatingButton>
                 ) : null}
                 {/* What the chat has going on, one pill each, above the tray and
@@ -5658,7 +5662,9 @@ function ConversationChatBodyAt({
                         disabled={restoringClipped}
                         onClick={showClippedWhole}
                       >
-                        {restoringClipped ? 'Reading…' : 'Show in full'}
+                        {restoringClipped
+                          ? appCopy.panels.agentChatView.reading
+                          : appCopy.panels.agentChatView.showInFull}
                       </OutlineButton>
                     }
                   >

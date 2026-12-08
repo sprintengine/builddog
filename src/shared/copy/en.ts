@@ -85,6 +85,9 @@ export const en = {
       checkpointDiff: 'Checkpoint diff',
       loadingCheckpointDiff: 'Loading checkpoint diff',
       retry: 'Retry',
+      turnChanges: 'Turn changes',
+      recordedEditAndSurroundingContext: 'Recorded edit and surrounding context',
+      beforeAfterTurn: 'Before / after turn',
     },
     // src/renderer/src/components/auxWindows/DiffChatToolbar.tsx
     diffChatToolbar: {
@@ -141,7 +144,8 @@ export const en = {
         `Include ${name}\u2019s changes to ${relativePath} in the commit`,
       includeInTheCommit: (relativePath: unknown) => `Include ${relativePath} in the commit`,
       viewed: 'Viewed',
-      showing: 'Showing ',
+      showing: (shown: number, total: number) =>
+        `Showing ${shown} of ${total} changed ${total === 1 ? 'file' : 'files'}`,
       showAll: 'Show all',
       loadingChangesU2026: 'Loading changes\\u2026',
       thisChangelist: 'this changelist',
@@ -222,6 +226,22 @@ export const en = {
         theQuestionWasNotSent: 'The question was not sent.',
         newTourReady: 'New tour ready →',
       },
+      // src/renderer/src/components/auxWindows/tours/useTourSession.ts
+      useTourSession: {
+        couldNotReadTheTour: 'Could not read the tour.',
+      },
+    },
+    // src/renderer/src/components/auxWindows/diffToolbarModel.ts
+    diffToolbarModel: {
+      newFile: 'New file',
+      deleted: 'Deleted',
+      currentVersion: 'Current version',
+      stagedVersion: 'Staged version',
+    },
+    // src/renderer/src/components/auxWindows/useFileHunks.ts
+    useFileHunks: {
+      couldNotReadThisFiles: 'Could not read this file’s changes.',
+      couldNotChangeWhatIs: 'Could not change what is included.',
     },
   },
   backlog: {
@@ -257,6 +277,8 @@ export const en = {
       noAgentCLIIsInstalled: 'No agent CLI is installed.',
       reasoningEffort: 'Reasoning effort',
       openAgent: 'Open agent',
+      couldNotLoadAgentPlugins: 'Could not load agent plugins.',
+      loadingInstalledAgents: 'Loading installed agents…',
     },
     // src/renderer/src/components/backlog/BacklogItemContextMenu.tsx
     backlogItemContextMenu: {
@@ -296,6 +318,8 @@ export const en = {
       archiveEpic: 'Archive epic',
       archive: 'Archive',
       delete: 'Delete…',
+      unstar: 'Unstar',
+      star: 'Star',
     },
     // src/renderer/src/components/backlog/BacklogItemSearchPicker.tsx
     backlogItemSearchPicker: {
@@ -329,6 +353,8 @@ export const en = {
       searchMockupFiles: 'Search mockup files',
       mockupFiles: 'Mockup files',
       attachPath: 'Attach path',
+      noMockupFilesFoundUnder: 'No mockup files found under backlog/mockups.',
+      noMatchingMockups: 'No matching mockups.',
     },
     // src/renderer/src/components/backlog/BacklogRow.tsx
     backlogRow: {
@@ -337,8 +363,8 @@ export const en = {
       ofComplete: (done: unknown, total: unknown) => `${done} of ${total} complete`,
       blockedByPrerequisites: 'Blocked by prerequisites',
       blocked: 'Blocked',
-      ofRemainingBlockedByPrerequisites: (blocked: unknown, remaining: unknown, value: unknown) =>
-        `${blocked} of ${remaining} remaining ${value} blocked by prerequisites`,
+      ofRemainingBlockedByPrerequisites: (blocked: number, remaining: number) =>
+        `${blocked} of ${remaining} remaining ${remaining === 1 ? 'item' : 'items'} blocked by prerequisites`,
       waitingOnPrerequisites: 'Waiting on prerequisites',
       waiting: 'Waiting',
       openEpic: (title: unknown) => `Open epic: ${title}`,
@@ -352,6 +378,35 @@ export const en = {
       priority2: (value: unknown) => `Priority ${value}`,
       expand: (title: unknown) => `Expand ${title}`,
       collapse: (title: unknown) => `Collapse ${title}`,
+      epicComplete: (done: number, total: number) => `${done}/${total} complete`,
+      missingMockups: (count: number) => (count === 1 ? 'Missing mockup' : `${count} missing mockups`),
+      blockedCount: (count: number) => `${count} blocked`,
+    },
+  },
+  canvasWorker: {
+    // src/renderer/src/canvasWorker/applyEdit.ts
+    applyEdit: {
+      cannotBeDeleted: (id: unknown) => `${id} is not on this board, so it cannot be deleted.`,
+      cannotBeUpdated: (id: unknown) => `${id} is not on this board, so it cannot be updated.`,
+    },
+    // src/renderer/src/canvasWorker/handleRequest.ts
+    handleRequest: {
+      noneOfThoseElementsAre: 'None of those elements are on this board.',
+    },
+    // src/renderer/src/canvasWorker/layout.ts
+    layout: {
+      isNotOnThisBoard: (id: unknown) => `${id} is not on this board.`,
+      aLayoutOperationNeedsAt: 'A layout operation needs at least one element to work on.',
+      thoseElementsAreNotIn: 'Those elements are not in a group together.',
+    },
+    // src/renderer/src/canvasWorker/libraryBridge.ts
+    libraryBridge: {
+      aSceneMustBeAn: 'A scene must be an object or an array of elements.',
+      aSceneMustCarryAn: 'A scene must carry an `elements` array.',
+      thatSceneCouldNotBe: (reason: unknown) => `That scene could not be read: ${reason}`,
+      thereIsNothingOnThis: 'There is nothing on this board to render.',
+      theDiagramImporterCouldNot: (reason: unknown) => `The diagram importer could not be loaded: ${reason}`,
+      thatDiagramDefinitionCouldNot: (reason: unknown) => `That diagram definition could not be parsed: ${reason}`,
     },
   },
   commands: {
@@ -485,35 +540,33 @@ export const en = {
       fDs: 'FDs',
       processMetricsUnavailable: 'Process metrics unavailable.',
       memoryTrend: 'Memory trend',
-      reportedProcessMemory2: 'Reported process memory ',
-      rendererJSHeap: 'renderer JS heap ',
-      estimatedSystemUtilization: 'Estimated system utilization',
-      estimatedNonReclaimable2: ' estimated non-reclaimable)',
-      estimatedAvailable: 'estimated available ',
+      reportedProcessMemory2: <T>(total: T) => ['Reported process memory ', total] as const,
+      rendererJSHeap: (bytes: string) => `renderer JS heap ${bytes}`,
+      estimatedSystemUtilization: <T>(percent: T, used: string, total: string) =>
+        ['Estimated system utilization ', percent, ` (${used} / ${total} estimated non-reclaimable)`] as const,
+      estimatedAvailable: (bytes: string) => `estimated available ${bytes}`,
       rendererRSSOverRecentSamples: 'Renderer RSS over recent samples',
       gPURSSOverRecentSamples: 'GPU RSS over recent samples',
       rendererJSHeapOverRecent: 'Renderer JS heap over recent samples',
-      growth: 'Growth (',
-      sRSS: 's): RSS',
+      growth: <T>(seconds: number, rate: T) => [`Growth (${seconds}s): RSS `, rate] as const,
       rSSIsGrowing: 'RSS is growing',
-      peakThisSessionReportedMemory: 'Peak this session: reported memory ',
-      estimatedUtilization2: 'estimated utilization ',
-      vsBaseline: 'vs baseline (',
-      total: 'Δ total ',
-      renderer: 'Δ renderer ',
-      heap: 'Δ heap ',
-      longTasksMainThreadStalls: 'Long tasks (main-thread stalls > 50ms, last ',
+      peakThisSessionReportedMemory: (bytes: string) => `Peak this session: reported memory ${bytes}`,
+      vsBaseline: (ago: string) => `vs baseline (${ago || 'just now'}):`,
+      total: (change: string) => `Δ total ${change}`,
+      renderer: (change: string) => `Δ renderer ${change}`,
+      heap: (change: string) => `Δ heap ${change}`,
+      longTasksMainThreadStalls: (seconds: number) => `Long tasks (main-thread stalls > 50ms, last ${seconds}s)`,
       longTasksRecorded: 'Long tasks recorded',
-      count: 'Count ',
-      blocking: 'Blocking ',
-      max: 'Max ',
-      renderingCadenceFramesLast: 'Rendering cadence (frames, last ',
+      count: <T>(count: T) => ['Count ', count] as const,
+      blocking: (ms: unknown) => `Blocking ${ms} ms`,
+      max: (ms: string) => `Max ${ms} ms`,
+      renderingCadenceFramesLast: (seconds: number) => `Rendering cadence (frames, last ${seconds}s)`,
       frameRateBelow50: 'Frame rate below 50',
-      fPS: 'FPS ',
+      fPS: <T>(fps: T) => ['FPS ', fps] as const,
       longFramesRecorded: 'Long frames recorded',
-      longFrames: 'Long frames ',
+      longFrames: (count: unknown, percent: unknown) => `Long frames ${count} (${percent}%)`,
       frameDurationsMs: 'Frame durations (ms)',
-      perfEvents: 'Perf events (',
+      perfEvents: (count: unknown) => `Perf events (${count})`,
       scope: 'Scope',
       event: 'Event',
       count2: 'Count',
@@ -522,7 +575,7 @@ export const en = {
       maxMs: 'Max ms',
       lastMs: 'Last ms',
       noPerfEventsYet: 'No perf events yet.',
-      terminals2: 'Terminals (',
+      terminals2: (count: unknown) => `Terminals (${count})`,
       sort: 'Sort',
       sortTerminalsBy: 'Sort terminals by',
       agentTerm: 'Agent / term',
@@ -533,12 +586,12 @@ export const en = {
       tier: 'Tier',
       runtimeVisibleButWorkspaceIs: 'Runtime-visible but workspace is hidden',
       noTerminalSessions: 'No terminal sessions.',
-      reapedTerminals: 'Reaped terminals (',
+      reapedTerminals: (count: unknown) => `Reaped terminals (${count})`,
       reaped: 'Reaped',
       reason: 'Reason',
       idleUnseen: 'Idle / unseen',
       nothingReapedYetThisSession: 'No terminals cleaned up this session.',
-      workspaces2: 'Workspaces (',
+      workspaces2: (count: unknown) => `Workspaces (${count})`,
       active: 'Active',
       idle: 'Idle',
       hiddenVis: 'Hidden+vis',
@@ -546,12 +599,12 @@ export const en = {
       terminalsVisibleWhileTheWorkspace: 'Terminals visible while the workspace is hidden',
       noWorkspaceTerminals: 'No workspace terminals.',
       terminalSubsystem: 'Terminal subsystem',
-      scrollback: 'Scrollback: ',
-      instances: ' instances ·',
-      lines: ' lines · ~',
-      writeTotal: 'Write total ',
+      scrollback: <T>(instances: T, lines: string, bytes: string) =>
+        ['Scrollback: ', instances, ` instances · ${lines} lines · ~${bytes} est.`] as const,
+      writeTotal: (bytes: string) => `Write total ${bytes}/s`,
       hiddenTerminalsAreWriting: 'Hidden terminals are writing',
-      iPCThroughput: 'IPC throughput ',
+      iPCThroughput: (channels: number | null) =>
+        channels === null ? 'IPC throughput ' : `IPC throughput (${channels} channels)`,
       channel: 'Channel',
       callsS: 'Calls/s',
       outS: 'Out/s',
@@ -559,7 +612,7 @@ export const en = {
       inS: 'In/s',
       totalCalls: 'Total calls',
       iPCAccountingNeedsDiagnosticsOn: 'IPC accounting needs diagnostics on (dev or SPRINTENGINE_DIAGNOSTICS=1).',
-      recentReplayProfiles: 'Recent replay profiles (',
+      recentReplayProfiles: (count: unknown) => `Recent replay profiles (${count})`,
       when: 'When',
       session: 'Session',
       payload: 'Payload',
@@ -568,6 +621,31 @@ export const en = {
       maxWriteMs: 'Max write ms',
       liveBuffered: 'Live buffered',
       noReplayProfilesHereThey: 'No replay profiles here. They record in the window that owns the terminal.',
+      rendererMemory: (bytes: string) => `renderer ${bytes}`,
+      mainMemory: (bytes: string) => `main ${bytes}`,
+      gpuMemory: (bytes: string) => `gpu ${bytes}`,
+      childrenMemory: (bytes: string) => `children ${bytes}`,
+      compressedMemory: (bytes: string) => `compressed ${bytes}`,
+      swapMemory: (bytes: string) => `swap ${bytes}`,
+      rendererTrend: 'renderer',
+      gpuTrend: 'gpu',
+      heapTrend: 'heap',
+      heapPerMin: (rate: string) => `heap ${rate}`,
+      samples: (count: unknown) => `${count} samples`,
+      p95: (ms: string) => `p95 ${ms} ms`,
+      worst: (ms: string) => `worst ${ms} ms`,
+      frames: (count: unknown) => `${count} frames`,
+      lastLongTask: (ago: string | null) => (ago === null ? 'none' : `last ${ago}`),
+      yes: 'yes',
+      no: 'no',
+      hidden: 'hidden',
+      hiddenWrites: (bytes: string) => `hidden ${bytes}/s`,
+      visibleWrites: (bytes: string) => `visible ${bytes}/s`,
+      now: 'now',
+      clearBaseline: 'Clear baseline',
+      markBaseline: 'Mark baseline',
+      copied: 'Copied!',
+      copy: 'Copy',
     },
     // src/renderer/src/components/diagnostics/DiagnosticsOverlay.tsx
     diagnosticsOverlay: {
@@ -587,21 +665,29 @@ export const en = {
     },
     // src/renderer/src/components/environments/SshPromptDialog.tsx
     sshPromptDialog: {
-      studioHasnTConnectedTo: "BuildDog hasn't connected to ",
-      beforeCheckThisFingerprintWith: ' before. Check this fingerprint with its owner before trusting it.',
+      studioHasnTConnectedTo: (label: string) =>
+        `BuildDog hasn't connected to ${label} before. Check this fingerprint with its owner before trusting it.`,
       host: 'Host',
-      keyFingerprint: ' key fingerprint',
-      sshOr: 'ssh or ',
-      thisComputerSOpenSSHIs:
-        "This computer's OpenSSH is older than 8.4, so BuildDog can't tell if this comes from ssh here or from",
-      answerOnlyIfYouExpected: '. Answer only if you expected it.',
-      touchYourSecurityKeyTo: 'Touch your security key to sign in to ',
+      keyFingerprint: (keyType: string) => `${keyType} key fingerprint`,
+      sshOr: (label: string) => `ssh or ${label} asks:`,
+      touchYourSecurityKeyTo: (label: string) => `Touch your security key to sign in to ${label}.`,
       openInBrowser: 'Open in browser',
       answer: 'Answer',
       password: 'Password',
       code: 'Code',
       passphrase: 'Passphrase',
       cancel: 'Cancel',
+      asks: (label: string) => `${label} asks:`,
+      thisComputerSOpenSSHIs: (label: string) =>
+        `This computer's OpenSSH is older than 8.4, so BuildDog can't tell if this comes from ssh here or from ${label}. Answer only if you expected it.`,
+      openTheLinkInYour: 'Open the link in your browser here, sign in, and enter this code there:',
+      trustAndConnect: 'Trust and connect',
+      allow: 'Allow',
+      continue: 'Continue',
+      openTheLinkAndPasteTheCode:
+        'Open the link in your browser here, sign in, and paste the code the page shows below.',
+      openTheLinkAndSignIn:
+        'Open the link in your browser here and sign in. This closes by itself when the machine is signed in.',
     },
   },
   extensions: {
@@ -659,8 +745,9 @@ export const en = {
       unverifiedPublisherItsCodeRuns: 'Unverified publisher. Its code runs with the app’s access, not in a sandbox.',
       signingKey: 'Signing key',
       accessItRequests: 'Access it requests',
-      adds: 'Adds ',
-      toTheWorkspace: ' to the workspace',
+      adds: (count: number) => `Adds ${count} skill${count === 1 ? '' : 's'} to the workspace`,
+      publisherNotVerified: 'publisher not verified',
+      more: (count: number) => `+${count} more`,
     },
     // src/renderer/src/components/extensions/ExtensionsPage.tsx
     extensionsPage: {
@@ -702,6 +789,8 @@ export const en = {
       componentsContent: {
         yes: 'Yes',
         no: 'No',
+        image: 'Image',
+        isNotAvailableInThis: (name: unknown) => `${name} is not available in this copy of BuildDog.`,
       },
       // src/renderer/src/components/extensions/components/componentsTable.tsx
       componentsTable: {
@@ -709,6 +798,7 @@ export const en = {
         no: 'No',
         loadingMore: 'Loading more…',
         loading: 'Loading',
+        nothingToShow: 'Nothing to show.',
       },
       // src/renderer/src/components/extensions/components/componentsTree.tsx
       componentsTree: {
@@ -766,6 +856,7 @@ export const en = {
       notAvailableHere: 'This extension is not available here',
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
+      thisWindowCouldNotHold: 'This window could not hold the frame.',
     },
     // src/renderer/src/components/extensions/extensionOpener.ts
     extensionOpener: {
@@ -838,6 +929,10 @@ export const en = {
       itMayHaveBeenRemoved: 'It may have been removed or not written yet. Pick another file, or reload.',
       thisFileCanTBe: 'This file can’t be previewed',
       loadingPreview: 'Loading preview…',
+      couldNotRead: (relativePath: unknown, message: unknown) => `Could not read ${relativePath}: ${message}`,
+      opening: 'Opening…',
+      openInBrowser: 'Open in browser',
+      couldNotReadFile: (relativePath: unknown) => `Could not read ${relativePath}.`,
     },
   },
   highlight: {
@@ -859,6 +954,20 @@ export const en = {
       couldNotBeUsed: (message: unknown) => `Its grammar could not be used: ${message}`,
     },
   },
+  lib: {
+    diagram: {
+      // src/renderer/src/lib/diagram/mermaidDiagram.ts
+      mermaidDiagram: {
+        theDiagramRendererCouldNot: 'The diagram renderer could not be loaded',
+      },
+    },
+    visual: {
+      // src/renderer/src/lib/visual/visualDocument.ts
+      visualDocument: {
+        theVisualRendererCouldNot: 'the visual renderer could not be loaded',
+      },
+    },
+  },
   modules: {
     // src/shared/modules/permissions.ts: a permission's short title, for one this file does not hold inline.
     permissions: {
@@ -874,6 +983,11 @@ export const en = {
       messageTooLarge: 'A message from a frame is at most 64 KiB.',
       tooManyMessages: 'This frame sent too many messages; try again shortly.',
       onlyCustomEditor: 'Only a custom editor has a document.',
+      shellOpenExternalOpensAnHttps:
+        '"shell.openExternal" opens an https:, http: or mailto: URL of at most 2048 characters.',
+      eventsSubscribeTakesAnEvent: '"events.subscribe" takes an event.',
+      tabsFocusTakesAWorkspaceId: '"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.',
+      isNotCarriedOutIn: (method: unknown) => `"${method}" is not carried out in a window.`,
     },
     // src/renderer/src/modules/extension-editor-session.ts
     extensionEditorSession: {
@@ -902,19 +1016,24 @@ export const en = {
       copyMessage: 'Copy message',
       plugins: 'Plugins',
       skills: 'Skills',
+      terminalsAgentLaunchAndThe:
+        'Terminals, agent launch, and the session runtime that every other capability builds on. Always on.',
     },
     // src/renderer/src/modules/backlog-reader.ts
     backlogReader: {
       workspaceHasNoProjectFolder: (workspaceId: unknown) =>
         `Workspace "${workspaceId}" has no project folder, so it has no Backlog.`,
-      couldnTReadTheBacklog: (workspaceId: unknown, value: unknown) =>
-        `Couldn't read the Backlog for "${workspaceId}"${value}`,
+      couldnTReadTheBacklog: (workspaceId: string, cause: { relativePath: string; message: string } | undefined) =>
+        cause
+          ? `Couldn't read the Backlog for "${workspaceId}": ${cause.relativePath}: ${cause.message}`
+          : `Couldn't read the Backlog for "${workspaceId}".`,
       couldnTFindWorkspace: (workspaceId: unknown, value: unknown) =>
         `Couldn't find workspace "${workspaceId}": ${value}`,
     },
     // src/renderer/src/modules/design-module.ts
     designModule: {
       design: 'Design',
+      theDesignDoorSeeThe: 'The Design door: see the design systems you have, rendered, and point at new ones on disk.',
     },
     // src/renderer/src/modules/index.ts
     index: {
@@ -946,6 +1065,120 @@ export const en = {
       thisWindowCannotOpenLinks: 'This window cannot open links yet.',
       couldNotOpenTheLink: 'Could not open the link.',
       thisWindowHasNoStudio: 'This window has no BuildDog connection for extension calls.',
+      hasAViewWithAn: (kind: unknown, surfaceId: unknown) => `${kind} "${surfaceId}" has a view with an empty id.`,
+      viewMustHaveANon: (kind: unknown, surfaceId: unknown, id: unknown) =>
+        `${kind} view "${surfaceId}/${id}" must have a non-empty label.`,
+      registersViewTwice: (kind: unknown, surfaceId: unknown, id: unknown) =>
+        `${kind} "${surfaceId}" registers view "${id}" twice.`,
+      isNotAvailableTheAgent: (surface: unknown) =>
+        `${surface} is not available — the Agent Runtime module is disabled.`,
+      isNotAvailableTheShell: (surface: unknown) =>
+        `${surface} is not available — the shell has not wired the agent-runtime backend.`,
+      noBacklogReaderIsRegistered: 'No Backlog reader is registered — the backlog module did not load.',
+      backlogIsTurnedOff: 'Backlog is turned off.',
+      rendererPanelIsAlreadyRegistered: (componentId: unknown) =>
+        `Renderer panel "${componentId}" is already registered.`,
+      workspaceTypeIdMustBe: 'Workspace type id must be a non-empty string.',
+      workspaceTypeStandardIsShell: 'Workspace type "standard" is shell-owned and cannot be registered.',
+      workspaceTypeIsAlreadyRegistered: (id: unknown) => `Workspace type "${id}" is already registered.`,
+      backlogItemActionIsAlready: (id: unknown) => `Backlog item action "${id}" is already registered.`,
+      fileActionIdMustBe: 'File action id must be a non-empty string.',
+      fileActionIsAlreadyRegistered: (id: unknown) => `File action "${id}" is already registered.`,
+      backlogLinkProviderMustBe: (providerModuleId: unknown, ownerModuleId: unknown) =>
+        `Backlog link provider "${providerModuleId}" must be registered by its owning module "${ownerModuleId}".`,
+      backlogLinkProviderMustOwn: (moduleId: unknown) =>
+        `Backlog link provider "${moduleId}" must own at least one target kind.`,
+      backlogLinkProviderDeclaresDuplicate: (moduleId: unknown) =>
+        `Backlog link provider "${moduleId}" declares duplicate target kinds.`,
+      backlogLinkTargetKindIs: (targetKind: unknown, moduleId: unknown) =>
+        `Backlog link target kind "${targetKind}" is already owned by module "${moduleId}".`,
+      extensionMayOnlyRegisterA: (moduleId: unknown, source: unknown) =>
+        `Extension "${moduleId}" may only register a notification action provider for its own rows (source "${moduleId}"); got "${source}".`,
+      notificationActionProviderForSource: (source: unknown, moduleId: unknown) =>
+        `Notification action provider for source "${source}" is already registered by module "${moduleId}".`,
+      moduleCommandIdMustBe: 'Module command id must be a non-empty string.',
+      commandIsAlreadyRegisteredBy: (commandId: unknown) =>
+        `Command "${commandId}" is already registered by the application command registry.`,
+      moduleCommandIsAlreadyRegistered: (commandId: unknown) => `Module command "${commandId}" is already registered.`,
+      moduleCommandMustHaveA: (commandId: unknown) => `Module command "${commandId}" must have a non-empty title.`,
+      moduleCommandMustDeclareAt: (commandId: unknown) =>
+        `Module command "${commandId}" must declare at least one scope.`,
+      moduleCommandDeclaresScopeBut: (commandId: unknown, scope: unknown, moduleId: unknown) =>
+        `Module command "${commandId}" declares scope "${scope}", but the shell only activates "panel:${moduleId}" for module "${moduleId}" — the command would never be offered.`,
+      settingsSectionIdMustBe: 'Settings section id must be a non-empty string.',
+      settingsSectionIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
+        `Settings section "${id}" is already registered by module "${moduleId}".`,
+      doorBadgeRowIdMust: 'Door badge row id must be a non-empty string.',
+      doorBadgeForRowIs: (rowId: unknown, moduleId: unknown) =>
+        `Door badge for row "${rowId}" is already registered by module "${moduleId}".`,
+      topBarItemIdMust: 'Top bar item id must be a non-empty string.',
+      topBarItemIsAlready: (id: unknown, moduleId: unknown) =>
+        `Top bar item "${id}" is already registered by module "${moduleId}".`,
+      globalSurfaceIdMustBe: 'Global surface id must be a non-empty string.',
+      globalSurfaceIdIsReserved: (id: unknown) =>
+        `Global surface id "${id}" is reserved for the app's own page by that name.`,
+      globalSurfaceHasAnEmpty: (id: unknown) => `Global surface "${id}" has an empty label; omit it instead.`,
+      globalSurfaceDeclaresAnUnknown: (id: unknown, railPlacement: unknown) =>
+        `Global surface "${id}" declares an unknown railPlacement "${railPlacement}"; use "sidebar" or "inline".`,
+      globalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
+        `Global surface "${id}" is already registered by module "${moduleId}".`,
+      modalSurfaceIdMustBe: 'Modal surface id must be a non-empty string.',
+      modalSurfaceIdSettingsIs: 'Modal surface id "settings" is reserved for the app\'s own Settings.',
+      modalSurfaceIdUsageIs: 'Modal surface id "usage" is reserved for the app\'s own usage dashboard.',
+      modalSurfaceMustHaveA: (id: unknown) => `Modal surface "${id}" must have a non-empty label.`,
+      modalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
+        `Modal surface "${id}" is already registered by module "${moduleId}".`,
+      modalSurfaceHasALauncher: (id: unknown) => `Modal surface "${id}" has a launcher with an empty label.`,
+      modalSurfaceHasALauncher2: (id: unknown, letter: unknown) =>
+        `Modal surface "${id}" has a launcher letter "${letter}"; it must be exactly one character.`,
+      modalSurfaceHasALauncher3: (id: unknown) => `Modal surface "${id}" has a launcher without a Glyph component.`,
+      extensionCannotProvideTheBacklog: (moduleId: unknown) =>
+        `Extension "${moduleId}" cannot provide the Backlog reader; only the backlog module can.`,
+      theBacklogReaderIsAlready: (moduleId: unknown) =>
+        `The Backlog reader is already provided by module "${moduleId}".`,
+      workspaceTypeIsNotRegistered: (typeId: unknown, moduleId: unknown) =>
+        `Workspace type "${typeId}" is not registered by module "${moduleId}".`,
+      extensionIsDisabled: (moduleId: unknown) => `Extension "${moduleId}" is disabled.`,
+      workspaceOpeningIsNotAvailable: 'Workspace opening is not available yet.',
+      toastRequiresAPayloadObject: 'toast(...) requires a payload object.',
+      toastToneMustBeNeutral: 'toast(...) tone must be "neutral", "accent", "good", "warn" or "error".',
+      toastRequiresANonEmpty: 'toast(...) requires a non-empty message.',
+      toastDetailMustBeA: 'toast(...) detail must be a string when provided.',
+      toastActionMustBeLabel: 'toast(...) action must be { label, run } with a non-empty label.',
+    },
+    // src/renderer/src/modules/backlog-module.ts
+    backlogModule: {
+      localWorkIntakeItemsBacked: 'Local work-intake items backed by backlog files and sidecar metadata.',
+    },
+    // src/renderer/src/modules/canvas-module.ts
+    canvasModule: {
+      aWhiteboardTabInThe:
+        'A whiteboard tab in the workspace pane, backed by a board file in the project. Disabling hides the tab; the board files and the canvas tools stay.',
+    },
+    // src/renderer/src/modules/dev-tools-module.ts
+    devToolsModule: {
+      fileExplorerAndCodeEditor:
+        'File explorer and code editor. Disabling hides these panels; the filesystem backend stays available to agents and the search palette.',
+    },
+    // src/renderer/src/modules/git-module.ts
+    gitModule: {
+      commitStageBranchAndView:
+        'Commit, stage, branch, and view diffs. Disabling hides the panel; change indicators in the editor and explorer stay.',
+    },
+    // src/renderer/src/modules/scheduled-agents-module.ts
+    scheduledAgentsModule: {
+      startAChatAgentWith: 'Start a chat agent with a prompt on a schedule.',
+    },
+    // src/renderer/src/modules/workspace-file-watch.ts
+    workspaceFileWatch: {
+      workspaceHasNoProjectFolder: (workspaceId: unknown) =>
+        `Workspace "${workspaceId}" has no project folder to watch (unknown, folderless, or not resolvable yet).`,
+    },
+    // src/renderer/src/modules/workspace-opener.ts
+    workspaceOpener: {
+      workspaceTypeIsUnavailableOr: (typeId: unknown) => `Workspace type "${typeId}" is unavailable or disabled.`,
+      workspaceTypeRequiresSetupAnd: (typeId: unknown) =>
+        `Workspace type "${typeId}" requires setup and cannot be opened without configuration.`,
     },
   },
   onboarding: {
@@ -955,6 +1188,9 @@ export const en = {
       adoptionFailed: 'Adoption failed',
       couldnTBringOverYour: 'Couldn’t bring over your existing setup.',
       adoptedExistingSetup: 'Adopted existing setup',
+      broughtOver: (mcpServers: number, skills: number) =>
+        `Brought over ${mcpServers} MCP server${mcpServers === 1 ? '' : 's'} and ${skills} skill${skills === 1 ? '' : 's'}.`,
+      nothingToBringOverFrom: 'Nothing to bring over from your existing setup.',
     },
     // src/renderer/src/components/onboarding/conversationImport.ts
     conversationImport: {
@@ -965,9 +1201,11 @@ export const en = {
     // src/renderer/src/components/onboarding/ConversationImportCard.tsx
     conversationImportCard: {
       bringYourConversations: 'Bring your conversations',
-      youRanInTheTerminal: ' you ran in the terminal (',
-      eachBecomesAChatWith: '). Each becomes a chat with its history and continues the same session.',
       notNow: 'Not now',
+      foundSessions: (count: number, sources: string) =>
+        `${count === 1 ? 'Found 1 session' : `Found ${count} sessions`} you ran in the terminal (${sources}). Each becomes a chat with its history and continues the same session.`,
+      importing: 'Importing…',
+      importSessions: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
     },
     // src/renderer/src/components/onboarding/ConversationImportPicker.tsx
     conversationImportPicker: {
@@ -982,6 +1220,9 @@ export const en = {
       choose: 'Choose',
       sessionsIn: (value: unknown, name: unknown) => `${value} sessions in ${name}`,
       sessionsIn2: (name: unknown) => `Sessions in ${name}`,
+      thisWindowCantReachBuildDog: "This window can't reach BuildDog.",
+      allImported: 'All imported',
+      imported: 'Imported',
     },
     // src/renderer/src/components/onboarding/FirstRunCliCard.tsx
     firstRunCliCard: {
@@ -990,6 +1231,7 @@ export const en = {
       noAgentCLIsAreAvailable: 'No agent CLIs are available to install.',
       installing: 'Installing',
       notNow: 'Not now',
+      install: 'Install',
     },
     // src/renderer/src/components/onboarding/useConversationImportScan.ts
     useConversationImportScan: {
@@ -1000,6 +1242,7 @@ export const en = {
     // src/renderer/src/components/palette/ConversationResultRow.tsx
     conversationResultRow: {
       pullRequest: (number: unknown) => `Pull request ${number}`,
+      more: (count: unknown) => `+${count} more`,
     },
     // src/renderer/src/components/palette/InstalledSkillsPanel.tsx
     installedSkillsPanel: {
@@ -1022,6 +1265,20 @@ export const en = {
       showMore: 'Show more',
       runningAgentsMayNeedARestart:
         'Agents that are already running may need a restart before they see a skill you add or remove.',
+      linkedFolder: 'Linked folder',
+      cliSkills: (cliName: unknown, wsl: boolean) => `${cliName} skills${wsl ? ' in WSL' : ''}`,
+      countMore: (count: unknown) => `${count} more`,
+      moveThisToTrash: (linked: boolean, scope: string) =>
+        `${linked ? 'Move this link to Trash? The source folder stays in place.' : `Move this ${scope} installation to Trash?`}${scope === 'global' ? ' This affects every project using this installation.' : ''}`,
+      theActionFailed: 'The action failed.',
+      thisInstallationChangedRefreshAnd: 'This installation changed. Refresh and choose it again.',
+      focusARunningAgentUsing: 'Focus a running agent using this CLI, then choose the skill again.',
+      project: 'Project',
+      global: 'Global',
+      noAgentInFocus: 'No agent in focus',
+      noMatchingSkills: 'No matching skills.',
+      openAProjectToSee: 'Open a project to see its skills.',
+      noSkillsInstalledHere: 'No skills installed here.',
     },
     // src/renderer/src/components/palette/scheduledAgentsCommands.ts
     scheduledAgentsCommands: {
@@ -1275,15 +1532,8 @@ export const en = {
         couldnTOpenDiff: (value: unknown) => `Couldn't open diff: ${value}`,
         onlyBinaryFilesChangedNo: 'Only binary files changed; no diff to show',
         turnFileChanges: 'Turn file changes',
-        reverted: ', reverted',
-        changedAddedRemoved: (
-          files: unknown,
-          value: unknown,
-          addedLines: unknown,
-          removedLines: unknown,
-          value2: unknown,
-        ) => `${files} ${value} changed, ${addedLines} added, ${removedLines} removed${value2}`,
-        changed: ' changed ·',
+        changedAddedRemoved: (files: number, addedLines: unknown, removedLines: unknown, reverted: boolean) =>
+          `${files} ${files === 1 ? 'file' : 'files'} changed, ${addedLines} added, ${removedLines} removed${reverted ? ', reverted' : ''}`,
         collapseAllFolders: 'Collapse all folders',
         expandAllFolders: 'Expand all folders',
         openThisTurnSChanges: "Open this turn's changes in the diff viewer",
@@ -1292,6 +1542,10 @@ export const en = {
         loadingTurnChanges: 'Loading turn changes',
         retry: 'Retry',
         binaryFileChangedNoText: 'Binary file changed; no text preview is available.',
+        filesChanged: <T>(files: number, diffStat: T, reverted: boolean) =>
+          [`${files} ${files === 1 ? 'file' : 'files'} changed · `, diffStat, reverted ? ' · Reverted' : ''] as const,
+        preparing: 'Preparing…',
+        revertToBeforeThisTurn2: 'Revert to before this turn',
       },
       // src/renderer/src/components/panels/agentChat/chatActivity.ts
       chatActivity: {
@@ -1309,6 +1563,10 @@ export const en = {
         couldNotExportTheChat: 'Could not export the chat',
         chatCopied: 'Chat copied',
         chatExported: 'Chat exported',
+        thisCopyOfBuildDogIs:
+          'This copy of BuildDog is older than this window and cannot export a chat. Update it, then try again.',
+        theChatDidNotFinish: 'The chat did not finish reading.',
+        theChatCouldNotBe2: 'The chat could not be read.',
       },
       // src/renderer/src/components/panels/agentChat/chatQuotes.tsx
       chatQuotes: {
@@ -1328,6 +1586,14 @@ export const en = {
         retry: 'Retry',
         startInTheProject: 'Start in the project',
         useAnotherModel: 'Use another model',
+        conversationProvidersAreUnavailable: 'Conversation providers are unavailable.',
+        openAWorkspaceFolder: 'Open a workspace folder before starting a conversation agent.',
+        preparingWorktree: 'Preparing worktree…',
+        providerNotInstalled: 'This conversation provider is not installed. Reinstall it to use this agent.',
+        modelNotOffered: 'The selected model is not offered by this provider. Pick another model in settings.',
+        addAnApiKey: 'Add an API key for this provider in Settings → Providers before starting.',
+        ready: 'Ready',
+        checkingProvider: 'Checking provider…',
       },
       // src/renderer/src/components/panels/agentChat/chatSubagents.tsx
       chatSubagents: {
@@ -1335,6 +1601,13 @@ export const en = {
         working: 'Working',
         // A sub-agent its parent resumed: one row, saying which task it is on.
         round: (round: number) => `Round ${round}`,
+        failedAfter: (took: unknown) => `Failed after ${took}`,
+        failed: 'Failed',
+        stoppedAfter: (took: unknown) => `Stopped after ${took}`,
+        stopped: 'Stopped',
+        doneIn: (took: unknown) => `Done in ${took}`,
+        done: 'Done',
+        couldNotRecordTheAnswer: 'Could not record the answer.',
       },
       // src/renderer/src/components/panels/agentChat/ChatViewErrorBoundary.tsx
       chatViewErrorBoundary: {
@@ -1348,6 +1621,7 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/commandOutputRow.tsx
       commandOutputRow: {
         copyOutput: 'Copy output',
+        commandOutput: 'Command output',
       },
       // src/renderer/src/components/panels/agentChat/composerContextPicker.tsx
       composerContextPicker: {
@@ -1356,6 +1630,11 @@ export const en = {
         openSkill: 'Open skill',
         attachedContext: 'Attached context',
         remove2: (path: unknown) => `Remove ${path}`,
+        searchingFiles: 'Searching files…',
+        noMatchingWorkspaceFiles: 'No matching workspace files.',
+        typeAFileOrFolder: 'Type a file or folder name.',
+        availableToInstall: 'Available to install',
+        installed: 'Installed',
       },
       // src/renderer/src/components/panels/agentChat/composerControls.tsx
       composerControls: {
@@ -1406,13 +1685,16 @@ export const en = {
         reportsHowFull: (agentName: unknown) =>
           `${agentName} reports how full the context window is, not what is in it.`,
         readingContext: 'Reading context usage…',
+        usedOfTotal: (used: string, total: string) => `${used} of ${total}`,
+        thisAgent: 'This agent',
+        notLoaded: 'not loaded',
       },
       // src/renderer/src/components/panels/agentChat/ContextWindowNotice.tsx
       contextWindowNotice: {
         compact: 'Compact',
         notNow: 'Not now',
-        context: 'Context ',
-        full: '% full · ',
+        contextFull: (percent: number, used: string, total: string) =>
+          `Context ${percent}% full · ${used} of ${total} tokens`,
       },
       // src/renderer/src/components/panels/agentChat/ConversationCodeBlock.tsx
       conversationCodeBlock: {
@@ -1427,6 +1709,10 @@ export const en = {
       conversationImage: {
         couldNotOpenThatImage: 'Could not open that image',
         open: (name: unknown) => `Open ${name}`,
+        theImageCouldNotBe: 'The image could not be read',
+        image: (alt: unknown) => `[Image: ${alt}]`,
+        image2: '[Image]',
+        loadingImage: 'Loading image…',
       },
       // src/renderer/src/components/panels/agentChat/conversationLinks.tsx
       conversationLinks: {
@@ -1454,6 +1740,7 @@ export const en = {
         showEarlierMessages: 'Show earlier messages',
         endOfTheConversation: 'End of the conversation',
         fromTheStart: 'From the start',
+        replay: (title: unknown) => `Replay · ${title}`,
       },
       // src/renderer/src/components/panels/agentChat/conversationVisual.tsx
       conversationVisual: {
@@ -1471,6 +1758,8 @@ export const en = {
         description: 'Description',
         cancel: 'Cancel',
         create: 'Create',
+        createMR: 'Create MR',
+        createPR: 'Create PR',
       },
       // src/renderer/src/components/panels/agentChat/diagramViewer.tsx
       diagramViewer: {
@@ -1498,6 +1787,7 @@ export const en = {
         n1File: '1 file',
         files: (length: unknown) => `${length} files`,
         alsoRestoreToBeforeThis: (value: unknown) => `Also restore ${value} to before this message`,
+        preparing: 'Preparing…',
       },
       // src/renderer/src/components/panels/agentChat/followUpDispatch.ts
       followUpDispatch: {
@@ -1517,6 +1807,9 @@ export const en = {
         findItUnderInThe: (machineName: unknown) => `Find it under ${machineName} in the sidebar`,
         forkedIntoOnBothShare: (name: unknown, machineName: unknown) =>
           `Forked into ${name} on ${machineName}. Both share the same files.`,
+        forking: 'Forking…',
+        forkFromHere: 'Fork from here',
+        thisChatCannotBeForked: 'This chat cannot be forked here.',
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {
@@ -1568,6 +1861,10 @@ export const en = {
         typeYourOwnAnswer: 'Type your own answer',
         yourAnswer: 'Your answer…',
         otherAnswerFor: (plainInlineText: unknown) => `Other answer for: ${plainInlineText}`,
+        showLess: 'Show less',
+        showFullPlan: 'Show full plan',
+        answer: 'Answer',
+        next: 'Next',
       },
       // src/renderer/src/components/panels/agentChat/pendingFirstMessage.tsx
       pendingFirstMessage: {
@@ -1597,6 +1894,14 @@ export const en = {
           hasNoSkillsOrServers: ' has no skills or MCP servers to install here. Open it in Extensions.',
           itWasNotInstalled: 'Could not install this plugin.',
           cancel: 'Cancel',
+          skill: 'Skill',
+          skillsOf: (size: unknown, skillsCount: unknown) => `Skills · ${size} of ${skillsCount}`,
+          selectNone: 'Select none',
+          selectAll: 'Select all',
+          showFewer: 'Show fewer',
+          showAll: (skillsCount: unknown) => `Show all ${skillsCount}`,
+          installing: 'Installing…',
+          trustInstall: 'Trust & install',
         },
         // src/renderer/src/components/panels/agentChat/pluginOffer/PluginOfferCard.tsx
         pluginOfferCard: {
@@ -1659,10 +1964,14 @@ export const en = {
         nothingStashed: 'No stashed prompts. Press ',
         withSomethingTypedSetsIt: ' while drafting to save a prompt here.',
         pressToDelete: (keys: string) => `Press ${keys} to delete the highlighted prompt.`,
+        thisChatTakesNoImages: (detail: string | undefined) =>
+          `${detail ? `${detail} · ` : ''}this chat takes no images`,
       },
       // src/renderer/src/components/panels/agentChat/pullRequestHost.ts
       pullRequestHost: {
         itWasNotRecorded: 'Could not link the pull request to this chat.',
+        thisCopyOfBuildDogIs:
+          'This copy of BuildDog is older than this window and cannot open a pull request. Update it.',
       },
       // src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx
       queuedTurnBubble: {
@@ -1719,6 +2028,8 @@ export const en = {
         sendsWhenTurnEnds: 'Sends when this turn ends',
         sendsWhenLimitResets: (when: unknown) => `Sends when the limit resets, ${when}`,
         sendsAt: (when: unknown) => `Sends ${when}`,
+        retry: 'Retry',
+        sendNow: 'Send now',
       },
       // src/renderer/src/components/panels/agentChat/sideQuestion.tsx
       sideQuestion: {
@@ -1738,10 +2049,14 @@ export const en = {
         askAboutThisChatNotKept:
           'Ask about this chat. The agent answers from the conversation so far without stopping its work. The machine this chat runs on does not keep side questions, so they are gone once you close this.',
         sideQuestion2: (question: unknown) => `Side question: ${question}`,
+        calledOffBeforeItWas: 'Called off before it was answered.',
+        theSideQuestionWasNot: 'The side question was not answered.',
+        forking: 'Forking…',
+        continueInANewChat: 'Continue in a new chat',
       },
       // src/renderer/src/components/panels/agentChat/slashCommandMenu.tsx
       slashCommandMenu: {
-        couldnTList: 'Couldn’t list ',
+        couldnTList: (cliLabel: unknown, error: unknown) => `Couldn’t list ${cliLabel} commands: ${error}`,
         loadingCommands: 'Loading commands…',
         noCommandMatches: 'No command matches “/',
         sendsItAsTyped: '”. ⏎ sends it as typed.',
@@ -1759,12 +2074,15 @@ export const en = {
       studioChat: {
         thisStudioCanTOpen: "This copy of BuildDog can't open a terminal to resume in.",
         forkedButCouldnTFind: "Forked, but couldn't find it. Reload the window.",
+        buildDogAnsweredThatStatIn: 'BuildDog answered that stat in another shape.',
+        thisCopyOfBuildDogCannot:
+          'This copy of BuildDog cannot take attached files. Remove them, or update it, and send again.',
+        buildDogOnThatMachineCannot:
+          'BuildDog on that machine cannot take files from this computer. Update it in Settings › Machines, or remove them, and send again.',
       },
       // src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx
       subagentChatHost: {
-        oneMoreStep: 'One more step',
-        moreSteps: (length: unknown) => `${length} more steps`,
-        backUp: (value: unknown) => `${value} back up`,
+        backUp: (steps: number) => `${steps === 1 ? 'One more step' : `${steps} more steps`} back up`,
         backUpToTheChat: 'Back up to the chat',
         thisSubagent: 'This subagent',
         itEndedWithAnError: (name: unknown) => `${name} ended with an error`,
@@ -1773,6 +2091,7 @@ export const en = {
         openParent: (parent: unknown) => `Open ${parent}`,
         toReachThisSubagentSpeak: 'To message this subagent, use ',
         goBack: 'Go back',
+        goTo: (parentName: unknown) => `Go to ${parentName}`,
       },
       // src/renderer/src/components/panels/agentChat/subagentRequests.tsx
       subagentRequests: {
@@ -1786,10 +2105,13 @@ export const en = {
         loadingTheFullReport: 'Loading the full report',
         retry: 'Retry',
         showFullReport: 'Show full report',
+        couldNotLoadTheFull: 'Could not load the full report',
       },
       // src/renderer/src/components/panels/agentChat/subagentStartRow.tsx
       subagentStartRow: {
         openIt: (words: unknown) => `${words}. Open it`,
+        hideItsReply: 'Hide its reply',
+        showItsReply: 'Show its reply',
       },
       // src/renderer/src/components/panels/agentChat/subagentStatus.tsx
       subagentStatus: {
@@ -1817,13 +2139,10 @@ export const en = {
         interrupted: 'Interrupted',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         agents: 'Agents',
-        openIt: (subagentLaneLabel: unknown, value: unknown) => `${subagentLaneLabel}: ${value}. Open it`,
+        openIt: (laneLabel: unknown, task: string) => `${laneLabel}: ${task || 'agent'}. Open it`,
         working: 'Working',
         openThisSubagent: 'Open this subagent',
         open: (subagentLaneLabel: unknown) => `Open ${subagentLaneLabel}`,
-        show: 'Show ',
-        signInFailedOrExpired: 'Sign-in failed or expired. Run',
-        inATerminalThenRetry: 'in a terminal, then retry. ',
         turnFailed: 'Turn failed',
         messageIsKept: 'Your message is kept; retrying resumes the same conversation.',
         updateInSettings: 'Update',
@@ -1844,6 +2163,19 @@ export const en = {
         stoppingThisAgent: 'Stopping this agent…',
         stopThisAgent: 'Stop this agent',
         stoppingThisAgent2: 'Stopping this agent',
+        stepCount: (steps: number) => `${steps} ${steps === 1 ? 'step' : 'steps'}`,
+        failedCount: (failed: unknown) => `${failed} failed`,
+        showEarlierSteps: (count: number) => `Show ${count} earlier ${count === 1 ? 'step' : 'steps'}`,
+        signInFailedRunCommand: <T>(command: T) =>
+          ['Sign-in failed or expired. Run ', command, ' in a terminal, then retry. '] as const,
+        signInFailedSignInTo: (assistantName: unknown) =>
+          `Sign-in failed or expired. Sign in to ${assistantName} in a terminal, then retry.`,
+        said: (productName: unknown) => `${productName} said`,
+        youWroteToASubagent: (text: unknown) =>
+          `You wrote to a subagent, and this chat was asked to pass it on: ${text}`,
+        hideDetails: 'Hide details',
+        showDetails: 'Show details',
+        proposedAPlan: 'Proposed a plan',
       },
       toolRows: {
         // src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx
@@ -1853,7 +2185,6 @@ export const en = {
           codexDidNotReturnA: 'Codex did not return a picture to show.',
           task: 'Task',
           inProgress: ' (in progress)',
-          onTheMachineThatRan: ', on the machine that ran it.',
           thisImageIsOnAnother: 'This image is on another machine.',
           thisImageIsNoLonger: 'This image is no longer available to preview.',
           loadingImage: 'Loading image',
@@ -1863,6 +2194,21 @@ export const en = {
           loadingToolOutput: 'Loading tool output',
           retry: 'Retry',
           showFullOutput: 'Show full output',
+          exitCode: (code: unknown) => `exit ${code}`,
+          stepClock: (started: boolean, when: string) => `${started ? 'Started' : 'Finished'} ${when}`,
+          running: 'running',
+          failed: 'failed',
+          stepReturnedPictures: (count: number) =>
+            `${count === 1 ? 'This step returned a picture' : `This step returned ${count} pictures`}, on the machine that ran it.`,
+          toolRequestDeclined: 'Tool request declined',
+          toolStopped: 'Tool stopped',
+          theFileCouldNotBe: 'The file could not be read.',
+          noResults: 'No results',
+          from: (what: unknown) => `from ${what}`,
+          toolDetailIsUnavailableFor: 'Tool detail is unavailable for this conversation',
+          couldNotLoadToolOutput: 'Could not load tool output',
+          refreshOutput: 'Refresh output',
+          showFinalOutput: 'Show final output',
         },
         // src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx, and the phone's
         // mobile/src/features/conversations/KnowledgeStepRows.tsx
@@ -1932,6 +2278,27 @@ export const en = {
         installingThisWorktreeSDependencies: 'Installing worktree dependencies (',
         theAgentStartsOnThem: '). Your message will send automatically when finished.',
       },
+      // src/renderer/src/components/panels/agentChat/imageAttachments.ts
+      imageAttachments: {
+        couldNotRead: (name: string | undefined) => `Could not read ${name || 'the image'}.`,
+        couldNotPrepare: (name: string | undefined) => `Could not prepare ${name || 'the image'} for sending.`,
+        stillOverAfterResizing: (name: string | undefined, limit: string) =>
+          `${name || 'That image'} is still over ${limit} after resizing.`,
+        thatImageCouldNotBe: 'That image could not be decoded.',
+        thisWindowCannotResizeImages: 'This window cannot resize images right now.',
+      },
+      // src/renderer/src/components/panels/agentChat/composerSkillReader.tsx
+      composerSkillReader: {
+        thisSkillContainsTooMany: 'This skill contains too many files to preview.',
+        theRequestedFileIsNot: 'The requested file is not part of this skill.',
+        theSourceFilesForThis: 'The source files for this skill are no longer available.',
+        readingSkill: 'Reading skill…',
+      },
+      // src/renderer/src/components/panels/agentChat/userMessageFold.tsx
+      userMessageFold: {
+        showLess: 'Show less',
+        showFullMessage: 'Show full message',
+      },
     },
     // src/renderer/src/components/panels/AgentChatView.tsx
     agentChatView: {
@@ -1996,6 +2363,15 @@ export const en = {
         `Couldn't restore ${left} from ${machineName}. Attach them again to send.`,
       theOtherMachine: 'the other machine',
       couldNotRemoveQueuedMessage: "Couldn't remove the queued message.",
+      newReplies: (count: number) => `${count} new ${count === 1 ? 'reply' : 'replies'}`,
+      thisChatCouldNotBe: 'This chat could not be read.',
+      thisChatHasNoFolder: 'This chat has no folder to hand off from.',
+      thisChatCannotBeForked: 'This chat cannot be forked here.',
+      loadingEarlier: 'Loading earlier…',
+      loadEarlier: 'Load earlier',
+      jumpToLatest: 'Jump to latest',
+      reading: 'Reading…',
+      showInFull: 'Show in full',
     },
     // src/renderer/src/components/panels/AgentPanel.tsx
     agentPanel: {
@@ -2026,6 +2402,8 @@ export const en = {
       itemPriority: 'Item priority',
       couldnTCreateTheItem: 'Couldn’t create the item: ',
       cancel: 'Cancel',
+      creating: 'Creating…',
+      createItem: 'Create item',
     },
     // src/renderer/src/components/panels/BacklogPanel.tsx
     backlogPanel: {
@@ -2078,9 +2456,6 @@ export const en = {
       searchItems: 'Search items…',
       clearBacklogSearch: 'Clear backlog search',
       dismiss: 'Dismiss',
-      couldnTBeReadAnd: ' couldn’t be read and',
-      notListed: ' not listed',
-      fromConcurrentEditsReAllocate: ' caused by concurrent edits — assign a new ID to one item:',
       loadingBacklog: 'Loading backlog…',
       backlogItems: 'Backlog items',
       noWorkspaceFolder: 'No workspace folder',
@@ -2117,7 +2492,6 @@ export const en = {
       delete2: 'Delete…',
       openEpic: (title: unknown) => `Open epic ${title}`,
       children: 'Children',
-      remainingBlocked: ' remaining blocked',
       epic: 'Epic',
       moveToEpic: 'Move to epic',
       searchEpics: 'Search epics',
@@ -2126,6 +2500,15 @@ export const en = {
       newEpic2: 'New epic…',
       removeFromEpic: 'Remove from epic',
       noDescriptionBeyondTheTitle: 'No description beyond the title yet.',
+      itemsCouldNotBeRead: (count: number) =>
+        `${count} ${count === 1 ? 'item' : 'items'} couldn’t be read and ${count === 1 ? 'is' : 'are'} not listed`,
+      duplicateIds: (count: number) =>
+        `${count === 1 ? 'A duplicate id' : 'Duplicate ids'} caused by concurrent edits — assign a new ID to one item:`,
+      blockedOfRemaining: (blocked: unknown, remaining: unknown) => `${blocked} of ${remaining} remaining blocked`,
+      backlogFolder: (root: unknown) => `Backlog folder: ${root}`,
+      chooseADifferentFolder: 'Choose a different folder',
+      chooseAFolder: 'Choose a folder…',
+      unableToUpdateBacklogMetadata: 'Unable to update Backlog metadata.',
     },
     // src/renderer/src/components/panels/ComposerAttachmentStrip.tsx
     composerAttachmentStrip: {
@@ -2164,6 +2547,11 @@ export const en = {
         aPIKEYANOTHERVAR: 'API_KEY, ANOTHER_VAR',
         cancel: 'Cancel',
         addServer: 'Add server',
+        httpsExampleComMcp: 'https://example.com/mcp',
+        terminalsThatAreAlreadyRunning:
+          'Terminals that are already running keep their old MCP settings until you restart them.',
+        openAWorkspaceFolderTo: 'Open a workspace folder to sync MCPs to terminal agents.',
+        serverIdPlaceholder: 'server-id',
       },
       // src/renderer/src/components/panels/ConnectorsPanel/ExtensionUpdateBanner.tsx
       extensionUpdateBanner: {
@@ -2174,6 +2562,9 @@ export const en = {
       extensionUpdates: {
         updateToV: (latestVersion: unknown) => `Update to v${latestVersion}`,
         updateAll: 'Update all',
+        updateFromTo: (installedVersion: unknown, latestVersion: unknown) =>
+          ` update · v${installedVersion} → v${latestVersion}`,
+        updatesAvailableExtensions: (count: unknown) => `Updates available · ${count} extensions`,
       },
       // src/renderer/src/components/panels/ConnectorsPanel/InstalledExtensionsInventory.tsx
       installedExtensionsInventory: {
@@ -2194,6 +2585,13 @@ export const en = {
         newChat: 'New chat',
         remove: 'Remove',
         remove2: (name: unknown) => `Remove ${name}`,
+        couldNotListInstalledModules2: 'Could not list installed modules.',
+        couldNotListInstalledAgent: 'Could not list installed agent CLIs.',
+        couldNotListInstalledSkills: 'Could not list installed skills.',
+        couldNotCheckForUpdates: 'Could not check for updates.',
+        couldNotVerifyThisUpdate: 'Could not verify this update.',
+        active: 'Active',
+        notActive: 'Not active',
       },
       // src/renderer/src/components/panels/ConnectorsPanel/useConnectorSources.ts
       useConnectorSources: {
@@ -2275,6 +2673,8 @@ export const en = {
       relink: 'Relink',
       noFolderOpen: 'No folder open',
       openFolder: 'Open folder',
+      collapse: 'Collapse',
+      expand: 'Expand',
     },
     git: {
       // src/renderer/src/components/panels/git/changeRowMenu.tsx
@@ -2330,11 +2730,11 @@ export const en = {
         whatThisSetOfChanges: 'What this set of changes is',
         makeThisTheActiveChangelist: 'Make this the active changelist',
         cancel: 'Cancel',
+        create: 'Create',
+        save: 'Save',
       },
       // src/renderer/src/components/panels/git/GitChangesList.tsx
       gitChangesList: {
-        partial: ', partial: ',
-        sChangesOnlyTickingStages: '’s changes only. Ticking stages just those hunks.',
         changedFiles: 'Changed files',
         stageEveryFileIn: (title: unknown) => `Stage every file in ${title}`,
         actionsFor: (title: unknown) => `Actions for ${title}`,
@@ -2342,6 +2742,10 @@ export const en = {
         actionsForSChangesTo: (groupTitle: unknown, relativePath: unknown) =>
           `Actions for ${groupTitle}’s changes to ${relativePath}`,
         actionsFor2: (relativePath: unknown) => `Actions for ${relativePath}`,
+        partialChangesOnly: (groupTitle: unknown) =>
+          `, partial: ${groupTitle}’s changes only. Ticking stages just those hunks.`,
+        partialChip: 'partial',
+        active: 'active',
       },
       // src/renderer/src/components/panels/git/gitChangesModel.ts
       gitChangesModel: {
@@ -2355,8 +2759,7 @@ export const en = {
         changedFiles: 'Changed files',
         refreshTheWorkingTree: 'Refresh the working tree',
         discardChangesInTheSelected: 'Discard changes in the selected files',
-        moveToAnotherChangelist: (UNTRACKED_MOVE_REASON: unknown) =>
-          `Move to another changelist — ${UNTRACKED_MOVE_REASON}`,
+        moveToAnotherChangelist: (reason: unknown) => `Move to another changelist — ${reason}`,
         moveToAnotherChangelist2: 'Move to another changelist',
         stashAllChanges: 'Stash all changes…',
         stashAllChanges2: 'Stash all changes',
@@ -2365,12 +2768,20 @@ export const en = {
         writeCommitMessageFromThe: 'Write commit message from the checked files',
         writeCommitMessage2: 'Write commit message',
         showDiff: 'Show diff',
-        groupBy: (toLowerCase: unknown) => `Group by — ${toLowerCase}`,
-        groupBy2: (toLowerCase: unknown) => `Group by ${toLowerCase}`,
+        groupBy: (mode: unknown) => `Group by — ${mode}`,
+        groupBy2: (mode: unknown) => `Group by ${mode}`,
         expandAllGroups: 'Expand all groups',
         collapseAllGroups: 'Collapse all groups',
         newChangelist: 'New changelist…',
         groupBy3: 'Group by',
+        active: (name: unknown) => `${name} (active)`,
+      },
+      // src/renderer/src/components/panels/git/commitMessageDraft.ts
+      commitMessageDraft: {
+        writingACommitMessageFrom: 'Writing a commit message from the staged changes…',
+        draftedACommitMessageEdit: 'Drafted a commit message. Edit it before you commit.',
+        stoppedWritingTheCommitMessage: 'Stopped writing the commit message.',
+        theCommitMessageCouldNot: (reason: unknown) => `The commit message could not be written: ${reason}`,
       },
     },
     // src/renderer/src/components/panels/GitConflictResolverPanel.tsx
@@ -2389,6 +2800,8 @@ export const en = {
       noConflictMarkersRemain: 'No conflict markers remain.',
       conflict: 'Conflict ',
       useBoth: 'Use both',
+      saving: 'Saving…',
+      saveMarkResolved: 'Save & mark resolved',
     },
     // src/renderer/src/components/panels/GitGraphView.tsx
     gitGraphView: {
@@ -2426,6 +2839,8 @@ export const en = {
       graph: 'Graph',
       totalShowing: ' total · showing ',
       loadOlderCommitsAcrossAll: 'Load older commits across all branches',
+      loading: 'Loading…',
+      loadMore: 'Load more',
     },
     // src/renderer/src/components/panels/GitPanel.tsx
     gitPanel: {
@@ -2440,22 +2855,18 @@ export const en = {
       replaceMessage: 'Replace message',
       discardChangesInFiles: (length: unknown) => `Discard changes in ${length} files?`,
       discardChangesTo: (relativePath: unknown) => `Discard changes to ${relativePath}?`,
-      throwsAwayEveryChangeTo: 'Throws away every change to ',
-      thisCanTBeUndone: '. This can’t be undone.',
-      skippedThisListOwnsOnly: ' skipped because this changelist includes only part of',
-      discard: '. Discard ',
-      fromTheFileSOwn: ' from the file’s own row.',
-      scopePath: 'Scope path: ',
+      throwsAwayEveryChangeTo: (count: number, path: string, scope: string) =>
+        `Throws away every change to ${count > 1 ? `these ${count} files` : path} in ${scope}. This can’t be undone.`,
+      skippedThisListOwnsOnly: (count: number) =>
+        `${count === 1 ? '1 file is' : `${count} files are`} skipped because this changelist includes only part of ${count === 1 ? 'it' : 'them'}. Discard ${count === 1 ? 'it' : 'them'} from the file’s own row.`,
+      scopePath: (path: string) => `Scope path: ${path}`,
       discardChanges: 'Discard changes',
       deleteTheChangelist: (name: unknown) => `Delete the changelist “${name}”?`,
-      the: 'The ',
-      inIt: ' in it ',
-      toChangesFilesAndStaging: ' to Changes. Files and staging are untouched.',
       deleteChangelist: 'Delete changelist',
       deleteFiles: (length: unknown) => `Delete ${length} files?`,
       delete: (relativePath: unknown) => `Delete ${relativePath}?`,
-      removes: 'Removes ',
-      fromDiskIn: ' from disk in ',
+      removes: (count: number, scope: string) =>
+        `Removes ${count > 1 ? `these ${count} files` : 'the file'} from disk in ${scope}. This can’t be undone.`,
       delete2: 'Delete',
       branchAlreadyCheckedOut: 'Branch already checked out',
       branch: 'Branch ',
@@ -2463,12 +2874,18 @@ export const en = {
       gitMayRefuseToSwitch: 'Git may refuse to switch to it here.',
       switchAnyway: 'Switch anyway',
       mergeInto: (currentBranch: unknown) => `Merge into ${currentBranch}?`,
-      merges: 'Merges ',
-      conflictsAreLeftForYou: '. Conflicts are left for you to resolve.',
+      merges: <T>(subject: T, branch: T, scope: string) =>
+        ['Merges ', subject, ' into ', branch, ` in ${scope}. Conflicts are left for you to resolve.`] as const,
       merge: 'Merge',
       rebaseOnto: (currentBranch: unknown, subjectLabel: unknown) => `Rebase ${currentBranch} onto ${subjectLabel}?`,
-      replays: 'Replays ',
-      rewritingItsCommitHashesConflicts: ', rewriting its commit hashes. Conflicts pause it for you to resolve.',
+      replays: <T>(branch: T, onto: T, scope: string) =>
+        [
+          'Replays ',
+          branch,
+          ' onto ',
+          onto,
+          ` in ${scope}, rewriting its commit hashes. Conflicts pause it for you to resolve.`,
+        ] as const,
       rebase: 'Rebase',
       cherryPickInto: (shortHash: unknown, currentBranch: unknown) => `Cherry-pick ${shortHash} into ${currentBranch}?`,
       applies: 'Applies “',
@@ -2568,6 +2985,46 @@ export const en = {
       commitMessage: 'Commit message',
       commitPush: 'Commit & Push…',
       commit: 'Commit',
+      theFilesInItReturn: (count: number) =>
+        `The ${count === 1 ? 'file' : `${count} files`} in it ${count === 1 ? 'returns' : 'return'} to Changes. Files and staging are untouched.`,
+      copiedAPatchOf: (count: number) => `Copied a patch of ${count === 1 ? '1 file' : `${count} files`}.`,
+      commitSubject: <T>(hash: T) => ['commit ', hash] as const,
+      onBranch: (branch: string) => `on ${branch}`,
+      usingTheCurrentBranchUpstream: 'using the current branch upstream',
+      usingTheNearestStandardLocal: 'using the nearest standard local base branch',
+      usingHEAD1BecauseNo: 'using HEAD~1 because no upstream or standard base branch is available',
+      usingHEAD1: 'using HEAD~1',
+      gitCommandFailed: 'Git command failed.',
+      thatRowIsOneChangelists:
+        'That row is one changelist’s changes to a file that lives in another list. Discard it from the file’s own row.',
+      thoseRowsAreChangelistsChanges:
+        'Those rows are changelists’ changes to files that live in other lists. Discard them from the files’ own rows.',
+      theDefaultChangelistCannotBe: 'The default changelist cannot be deleted.',
+      hasNothingToStage: (title: unknown) => `${title} has nothing to stage.`,
+      copied: (text: unknown) => `Copied ${text}`,
+      copiedPaths: (count: unknown) => `Copied ${count} paths.`,
+      couldNotCopyToThe: 'Could not copy to the clipboard.',
+      onlyUntrackedFilesCanBe: 'Only untracked files can be added to git.',
+      couldNotBuildThePatch: 'Could not build the patch.',
+      nothingToPutInA: 'Nothing to put in a patch.',
+      couldNotWriteThePatch: 'Could not write the patch.',
+      wrote: (path: unknown) => `Wrote ${path}`,
+      branchSwitchCancelledIsChecked: (branchName: unknown, path: unknown) =>
+        `Branch switch cancelled. ${branchName} is checked out at ${path}.`,
+      checkOutABranchBefore: 'Check out a branch before merging.',
+      cannotOpenReviewDiffBecause: (baseRef: unknown) =>
+        `Cannot open review diff because the base ref needs manual shell escaping: ${baseRef}`,
+      openedReviewDiff: (range: unknown, reason: unknown) => `Opened review diff: ${range} (${reason}).`,
+      unableToOpenConflictResolver: 'Unable to open conflict resolver tab.',
+      hasNoChangedFilesTo: (title: unknown) => `${title} has no changed files to show.`,
+      stashedChanges: 'Stashed changes',
+      restartToEnableFetch: 'Restart the app to enable Git fetch.',
+      restartToEnablePull: 'Restart the app to enable Git pull.',
+      restartToEnableMerge: 'Restart the app to enable Git merge.',
+      restartToEnable: (label: unknown) => `Restart the app to enable ${label}.`,
+      checkOutABranchBeforeRebasing: 'Check out a branch before rebasing.',
+      checkOutABranchBeforeCherryPicking: 'Check out a branch before cherry-picking.',
+      checkOutABranchBeforeResetting: 'Check out a branch before resetting.',
     },
     // src/renderer/src/components/panels/PlainTerminalPanel.tsx
     plainTerminalPanel: {
@@ -2578,21 +3035,25 @@ export const en = {
       failedToStartTerminal: 'Failed to start terminal.',
       couldNotDropTheCommit: 'Could not drop the commit into the terminal.',
       couldNotDropTheFile: 'Could not drop the file into the terminal.',
+      savedWorkspaceFolderIsMissing:
+        'Saved workspace folder is missing. Relink it from the Files pane before starting this terminal.',
     },
     // src/renderer/src/components/panels/TerminalView.tsx
     terminalView: {
       unableToResolveWorkspaceKnowledge: 'Unable to resolve workspace knowledge.',
-      wasNotStarted: (value: unknown) => `${value} was not started`,
+      wasNotStarted: (agentName: unknown) => `${agentName} was not started`,
       agentTerminalIsMissingIts: 'Agent terminal is missing its CLI selection.',
-      exited: (value: unknown) => `${value} exited`,
+      exited: (agentName: unknown) => `${agentName} exited`,
       terminalExitedWithCode: (code: unknown) => `Terminal exited with code ${code}.`,
-      failedToStart: (value: unknown) => `${value} failed to start`,
+      failedToStart: (agentName: unknown) => `${agentName} failed to start`,
       failedToResumeTerminal: 'Failed to resume terminal.',
       failedToStartTerminal: 'Failed to start terminal.',
       couldNotDropTheSkill: 'Could not drop the skill into the terminal.',
       couldNotDropTheCommit: 'Could not drop the commit into the terminal.',
       couldNotDropTheFile: 'Could not drop the file into the terminal.',
       resumingAgent: 'Resuming agent',
+      savedWorkspaceFolderIsMissing:
+        'Saved workspace folder is missing. Relink it from the Files pane before starting this terminal.',
     },
   },
   phone: {
@@ -3823,6 +4284,7 @@ export const en = {
       notGranted: 'Not granted',
       grant: 'Grant',
       whatYouCanDoThere: 'What you can do there',
+      scopes: (count: number) => (count === 1 ? '1 scope' : `${count} scopes`),
     },
     // src/renderer/src/components/remote/OutboundPairRequestCard.tsx
     outboundPairRequestCard: {
@@ -3836,6 +4298,9 @@ export const en = {
       didNotRespondInTime: (machineName: unknown) =>
         `${machineName} didn't respond in time. Try again when someone is at that machine.`,
       typeCodeOnMachine: (machineName: unknown) => `Type this code on ${machineName} to allow it.`,
+      lapsed: 'Lapsed',
+      stopping: 'Stopping…',
+      stopWaiting: 'Stop waiting',
     },
     // src/renderer/src/components/remote/pairRouteModel.ts
     pairRouteModel: {
@@ -3848,6 +4313,8 @@ export const en = {
       pairADevice: 'Pair a device',
       pairWith: 'Pair with',
       cancel: 'Cancel',
+      askToPair: 'Ask to pair',
+      createLink: 'Create link',
     },
     // src/renderer/src/components/remote/pairRequestAnswer.ts
     pairRequestAnswer: {
@@ -3863,10 +4330,32 @@ export const en = {
       onlyAllowASignIn: 'Only allow a sign-in you just started. It lasts 30 days.',
       enterTheCodeShownOn: 'Enter the code shown on ',
       codeShownOn: (codeSource: unknown) => `Code shown on ${codeSource}`,
+      askerAddress: (asker: unknown, unverified: boolean, viaServe: boolean) =>
+        `${asker}${unverified ? ' (unverified)' : ''}${viaServe ? ' (as Tailscale Serve reports it)' : ''}`,
+      wantsAccessToThisCopy: 'wants access to this copy of BuildDog',
+      asksToPair: 'asks to pair',
+      signInPageOpenedOn: 'Sign-in page opened on',
+      tailnetNode: 'Tailnet node',
+      addressUnverified: 'Address (unverified)',
+      anMCPClientOn: (asker: unknown, redirectHost: unknown) => `An MCP client on ${asker} (${redirectHost})`,
+      whoeverRunsItGetsThe: (redirectHost: unknown) => `${redirectHost} — whoever runs it gets the access`,
+      afterWrongCodesTheRequest: (attempts: unknown) => `After ${attempts} wrong codes, the request is declined.`,
+      lapsed: 'Lapsed',
+      declining: 'Declining…',
+      decline: 'Decline',
+      allowing: 'Allowing…',
+      allow: 'Allow',
     },
     // src/renderer/src/components/remote/PairRequestToastAccept.tsx
     pairRequestToastAccept: {
       codeShownOn: (codeSource: unknown) => `Code shown on ${codeSource}`,
+      declining: 'Declining…',
+      decline: 'Decline',
+      allowing: 'Allowing…',
+      allow: 'Allow',
+      typeTheCodeShownOn:
+        'Type the code shown on its sign-in page. Allow gives it read-only access; to give it more, answer from Remote.',
+      typeTheCodeItIs: 'Type the code it is showing.',
     },
     // src/renderer/src/components/remote/ScopePicker.tsx
     scopePicker: {
@@ -3940,6 +4429,15 @@ export const en = {
       pasteAPIKey: 'Paste API key',
       setByAnEnvironmentVariable: 'Set by an environment variable. Change it there.',
       keptUntilTheAppQuits: 'BuildDog keeps this key only until you quit the app.',
+      agentClisCouldNotBeChecked: (machineLabel: string | null, error: unknown) =>
+        `Agent CLIs could not be checked${machineLabel === null ? '' : ` on ${machineLabel}`}: ${error}`,
+      installedFromAFolder: 'installed from a folder',
+      aPIKeySaved: 'API key saved.',
+      aPIKeyRemoved: 'API key removed.',
+      removing: 'Removing…',
+      remove: 'Remove',
+      saving: 'Saving…',
+      save: 'Save',
     },
     // src/renderer/src/components/settings/CliUpdatePanel.tsx
     cliUpdatePanel: {
@@ -4005,6 +4503,8 @@ export const en = {
       retryTheUpdateCheck: 'Retry the update check',
       downloadingSprintEngineStudio: (next: unknown) => `Downloading BuildDog ${next}`,
       downloadingTheUpdate: 'Downloading the update',
+      restarting: 'Restarting…',
+      restartToUpdate: 'Restart to update',
     },
     // src/renderer/src/components/settings/ArtifactsSettingsTab.tsx
     artifactsSettingsTab: {
@@ -4042,12 +4542,21 @@ export const en = {
       andAnyCustomDomainThat: ' (and any custom domain) that allows your email.',
       whatTheSetUpFound: 'What the set-up found',
       steps: 'Steps',
+      testing: 'Testing…',
+      test: 'Test',
+      settingUp: 'Setting up…',
+      save: 'Save',
+      httpsGithubComAcmeArtifacts: 'https://github.com/acme/artifacts',
+      hideAdvanced: 'Hide advanced',
+      advanced: 'Advanced',
     },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
     automationServerSettings: {
       automation: 'Automation',
       bridgeCommand: 'Bridge command',
       copyTheBridgeCommand: 'Copy the bridge command',
+      alwaysOn: 'Always on',
+      off: 'Off',
     },
     // src/renderer/src/components/settings/BrowseStorefront.tsx
     browseStorefront: {
@@ -4063,6 +4572,8 @@ export const en = {
       unsigned: 'Unsigned',
       verified: 'Verified',
       community: 'Community',
+      showFewer: 'Show fewer',
+      showMore: (hiddenCount: unknown) => `Show ${hiddenCount} more`,
     },
     // src/renderer/src/components/settings/BrowsersSettings.tsx
     browsersSettings: {
@@ -4078,6 +4589,7 @@ export const en = {
       decline: 'Decline',
       thisBrowser: (name: unknown) => `${name} (this browser)`,
       pairAnotherBrowser: 'Pair another browser',
+      thatDidNotWork: 'That did not work.',
     },
     // src/renderer/src/components/settings/ChatAppearanceRows.tsx
     chatAppearanceRows: {
@@ -4104,11 +4616,18 @@ export const en = {
       reCheck: 'Re-check',
       install: 'Install',
       loading: ' Loading…',
-      noInstallerForThisPlatform: 'No installer for this platform. Install',
-      yourselfThenSetItsPath: ' yourself, then set its path',
+      noInstallerForThisPlatform: <T>(binary: T, hostDriven: boolean) =>
+        [
+          'No installer for this platform. Install ',
+          binary,
+          ` yourself, then set its path ${hostDriven ? 'in Settings → Agents.' : 'above.'}`,
+        ] as const,
       installMethod: (displayName: unknown) => `${displayName} install method`,
       cancel: 'Cancel',
       willRun: 'Will run:',
+      installing: 'Installing…',
+      runInstall: 'Run install',
+      starting: 'Starting…',
     },
     // src/renderer/src/components/settings/CliModelList.tsx
     cliModelList: {
@@ -4175,11 +4694,7 @@ export const en = {
       giveItAName: 'Give it a name first',
       makeContainer: 'Make container',
       makingTheContainer: 'Making the container',
-      studioCouldNotLookInside: "Couldn't check this container for unsaved work: ",
       deletingItRemovesItsRepositories: 'Deleting it removes its repositories and everything else in it.',
-      onNoRemote: ' on no remote',
-      changedAndNotCommitted: ' changed and not committed',
-      onADetachedHEADOn: ' on a detached HEAD, on no branch or remote',
       thisExistsOnlyInThe: 'These changes exist only in the container and will be deleted:',
       inItsRepositoriesInThe:
         'No unpushed commits, uncommitted changes or stashes found in its repositories (up to three folders deep in its home, outside hidden folders) or their worktrees. Deleting it removes everything else inside.',
@@ -4188,17 +4703,14 @@ export const en = {
       delete: (label: unknown) => `Delete ${label}?`,
       deleteContainer: 'Delete container',
       forgetOnlySRecord: (label: unknown) => `Forget only ${label}'s record?`,
-      forgettingItsRecordLeavesWhatever: (message: unknown) =>
-        `${message} Forgetting its record leaves whatever Docker has untouched, and BuildDog stops listing it.`,
+      forgettingItsRecordLeavesWhatever: (reason: unknown) =>
+        `${reason} Forgetting its record leaves whatever Docker has untouched, and BuildDog stops listing it.`,
       forgetItsRecord: 'Forget its record',
       rebuild: (label: unknown) => `Rebuild ${label}?`,
       studioCouldNotAskIts: 'BuildDog could not ask its server whether a chat is running in it.',
-      n1ChatIs: '1 chat is',
-      chatsAre: (running: unknown) => `${running} chats are`,
-      runningInItNowAnd: (value: unknown) => `${value} currently running and will stop during rebuild.`,
       noChatIsRunningIn: 'No chat is running in it.',
-      itsRepositoriesWorktreesStudioS: (value: unknown) =>
-        `${value} Repositories, worktrees, BuildDog's server, and logins are kept. Packages installed outside the home directory will be removed.`,
+      itsRepositoriesWorktreesStudioS: (chats: unknown) =>
+        `${chats} Repositories, worktrees, BuildDog's server, and logins are kept. Packages installed outside the home directory will be removed.`,
       rebuild2: 'Rebuild',
       dockerName: 'Docker name',
       image: 'Image',
@@ -4207,6 +4719,30 @@ export const en = {
       studioServer: 'BuildDog server',
       cloneARepository: 'Clone a repository',
       diagnostics: 'Diagnostics',
+      couldNotCheckForUnsavedWork: (message: unknown) => `Couldn't check this container for unsaved work: ${message}`,
+      branchCommitsOnNoRemote: <T>(branch: T, repo: T, commits: number) =>
+        [branch, ' in ', repo, `: ${commits} ${commits === 1 ? 'commit' : 'commits'} on no remote`] as const,
+      filesChangedNotCommitted: <T>(worktree: T, files: number) =>
+        [worktree, `: ${files} ${files === 1 ? 'file' : 'files'} changed and not committed`] as const,
+      commitsOnDetachedHead: <T>(worktree: T, commits: number) =>
+        [
+          worktree,
+          `: ${commits} ${commits === 1 ? 'commit' : 'commits'} on a detached HEAD, on no branch or remote`,
+        ] as const,
+      stashCount: <T>(repo: T, count: number) => [repo, `: ${count} ${count === 1 ? 'stash' : 'stashes'}`] as const,
+      chatsRunningInItNow: (count: number) =>
+        `${count} ${count === 1 ? 'chat is' : 'chats are'} running in it now, and stop with it.`,
+      sandbox: 'sandbox',
+      isMadeAgainOnThe: (label: unknown) =>
+        `${label} is made again on the new image, with its repositories and logins.`,
+      signedInToEveryContainer: (name: unknown, host: unknown) =>
+        `Signed in to ${name}. Every container on ${host} has it.`,
+      clonedInto: (folder: unknown) => `Cloned into ${folder}.`,
+      rebuilding: 'Rebuilding…',
+      cloning: 'Cloning…',
+      lookingForUnpushedWork: 'Looking for unpushed work…',
+      chatsCurrentlyRunning: (count: number) =>
+        `${count === 1 ? '1 chat is' : `${count} chats are`} currently running and will stop during rebuild.`,
     },
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {
@@ -4217,6 +4753,8 @@ export const en = {
       noRememberedPermissions: 'No remembered permissions.',
       on: 'On ',
       revokeOn: (label: unknown, machineName: unknown) => `Revoke ${label} on ${machineName}`,
+      removing: 'Removing…',
+      revoke2: 'Revoke',
     },
     // src/renderer/src/components/settings/ConversationImportSettings.tsx
     conversationImportSettings: {
@@ -4225,6 +4763,8 @@ export const en = {
       picksSessionsFromTheLast: 'Only sessions from the last 30 days are listed.',
       close: 'Close',
       cancel: 'Cancel',
+      importing: 'Importing…',
+      importSessions: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
     },
     // src/renderer/src/components/settings/DesignSystemSettings.tsx
     designSystemSettings: {
@@ -4246,6 +4786,11 @@ export const en = {
       noDesignSystemAttached: 'No design system attached.',
       attach: 'Attach',
       cancel: 'Cancel',
+      componentCount: (count: number) => `${count} ${count === 1 ? 'component' : 'components'}`,
+      versionAvailable: <T>(version: T) => [version, ' available'] as const,
+      detaching: 'Detaching…',
+      updating: 'Updating…',
+      attaching: 'Attaching…',
     },
     // src/renderer/src/components/settings/extensionContributions.ts
     extensionContributions: {
@@ -4328,6 +4873,8 @@ export const en = {
       couldnTListFontsType: 'Couldn’t list fonts. Type an installed font’s name.',
       readingInstalledFonts: 'Reading installed fonts…',
       noFontsMatch: 'No fonts match.',
+      useThisName: 'Use this name',
+      monospace: 'Monospace',
     },
     // src/renderer/src/components/settings/installFlow.ts
     installFlow: {
@@ -4365,6 +4912,8 @@ export const en = {
       addAShortcutFor: (title: unknown) => `Add a shortcut for ${title}`,
       pressKeys: 'Press keys…',
       addShortcut: 'Add shortcut',
+      or: 'or',
+      recordingAShortcutForPress: (title: unknown) => `Recording a shortcut for ${title}. Press Escape to cancel.`,
     },
     // src/renderer/src/components/settings/LocalAppsSettings.tsx
     localAppsSettings: {
@@ -4405,20 +4954,37 @@ export const en = {
       whichAgentsItsToolsReach: 'Which agents its tools reach',
       loosestPresetItsChatsMay: 'Maximum permission level for its chats',
       makePairingCode: 'Make pairing code',
+      couldntMakeAPairingCode: 'Couldn’t make a pairing code.',
+      hasNotOfferedAnyTools: 'Has not offered any tools yet.',
+      ready: 'Ready',
+      off: 'Off',
+      releaseBot: 'release-bot',
+      pairAndRevokeAppsFrom: (lastError: unknown) =>
+        `${lastError} Pair and revoke apps from the copy of BuildDog that is serving it.`,
     },
     // src/renderer/src/components/settings/MachineGhRow.tsx
     machineGhRow: {
-      checking: 'Checking ',
-      didNotSayWhether: ' did not say whether ',
-      isInstalled: ' is installed.',
-      notInstalledNo: 'Not installed — no ',
-      installItThereWith: 'Install it there with ',
-      installItThereAs: 'Install it there as ',
-      installedNotSignedInRun: 'Installed, not signed in. Run ',
-      inATerminalOn: ' in a terminal on ',
-      orReuseThisPCS: ", or reuse This PC's sign-in with ",
-      insideWSL: ' inside WSL',
       gitHubCLIOn: (label: unknown) => `GitHub CLI on ${label}`,
+      checkingMachine: (machine: string) => `Checking ${machine}…`,
+      didNotSayWhetherInstalled: <T>(machine: string, gh: T) =>
+        [machine, ' did not say whether ', gh, ' is installed.'] as const,
+      notInstalledOn: <T>(gh: T, machine: string) => ['Not installed — no ', gh, ' on ', machine, '.'] as const,
+      installItThereWithCommand: <T>(command: T) => ['Install it there with ', command, '.'] as const,
+      installItThereAsUrlDescribes: <T>(url: T) => ['Install it there as ', url, ' describes.'] as const,
+      notSignedInRun: <T>(login: T, machine: string, reuse: T | null) =>
+        reuse === null
+          ? (['Installed, not signed in. Run ', login, ' in a terminal on ', machine, '.'] as const)
+          : ([
+              'Installed, not signed in. Run ',
+              login,
+              ' in a terminal on ',
+              machine,
+              ", or reuse This PC's sign-in with ",
+              reuse,
+              ' inside WSL.',
+            ] as const),
+      installedAndSignedIn: 'Installed and signed in.',
+      installed: 'Installed.',
     },
     // src/renderer/src/components/settings/MachineMarkPicker.tsx
     machineMarkPicker: {
@@ -4438,7 +5004,6 @@ export const en = {
       machines: 'Machines',
       wSLDidNotAnswer: "WSL didn't respond. Check that WSL is running.",
       wSLDistributionsNotTurnedOn: 'WSL distributions not turned on',
-      noWSLDistributionsInstallOne: 'No WSL distributions. Install one with ',
       wslInstall: 'wsl --install',
       newContainer: 'New container',
       addAnSSHMachine: 'Add an SSH machine',
@@ -4454,6 +5019,10 @@ export const en = {
       nAMEValue: 'NAME=value, one per line',
       studioServer: 'BuildDog server',
       serverConnection: (label: unknown) => `Server connection, ${label}`,
+      noWslDistributionsInstallOneWith: <T>(command: T) =>
+        ['No WSL distributions. Install one with ', command, '.'] as const,
+      refreshing: 'Refreshing…',
+      refresh: 'Refresh',
     },
     // src/renderer/src/components/settings/McpHttpSettings.tsx
     mcpHttpSettings: {
@@ -4466,6 +5035,12 @@ export const en = {
       cancel: 'Cancel',
       makeANewMCPURL: 'Make a new MCP URL in the desktop app, or on the server with',
       studioServerMcpTokenName: 'studio-server mcp-token --name <client>',
+      theTokenCouldNotBe: 'The token could not be made.',
+      on: 'On',
+      off: 'Off',
+      editor: 'editor',
+      copiedTheURLAndA: (copied: unknown) =>
+        `Copied the URL and a token for ${copied}. Paste it into that client's MCP settings; the token is not shown again.`,
     },
     // src/renderer/src/components/settings/modelDiscoveryLine.ts
     modelDiscoveryLine: {
@@ -4515,6 +5090,10 @@ export const en = {
       whatChanged: 'What changed',
       whatChangedIn: (version: unknown) => `What changed in ${version}`,
       releasesListed: (versions: unknown) => `Releases listed: ${versions}.`,
+      installedFromElsewhere: 'Installed from elsewhere',
+      couldNotBeReadNow: (name: unknown, error: unknown) =>
+        `${name} could not be read now, so this is its last copy: ${error}`,
+      couldNotBeRead: (name: unknown, error: unknown) => `${name} could not be read: ${error}`,
     },
     // src/renderer/src/components/settings/GitInstallDialog.tsx
     gitInstallDialog: {
@@ -4527,6 +5106,7 @@ export const en = {
       pluginFolders: 'Plugin folders',
       cancel: 'Cancel',
       install: 'Install',
+      httpsGithubComAcmeNotes: 'https://github.com/acme/notes.git',
     },
     // src/renderer/src/components/settings/DevFolderApprovalHost.tsx
     devFolderApprovalHost: {
@@ -4576,6 +5156,8 @@ export const en = {
       removeCatalogueUrl: (url: unknown) => `Remove catalogue ${url}?`,
       installedStays: 'What you installed from it stays, and no longer updates.',
       remove: 'Remove',
+      browse: 'Browse',
+      nothingHere: 'Nothing here.',
     },
     // src/renderer/src/components/settings/ProjectKnowledgeList.tsx
     projectKnowledgeList: {
@@ -4611,8 +5193,15 @@ export const en = {
       aPIKeyIsSaved: (displayName: unknown) => `${displayName} API key is saved`,
       setFromTheEnvironment: 'Set from the environment.',
       keptForThisSessionOnly: 'BuildDog keeps this key only until you quit the app.',
-      aPIKey: ' API key',
       pasteAPIKey: 'Paste API key',
+      apiKeyFor: (provider: string) => `${provider} API key`,
+      enterAnAPIKeyBefore: 'Enter an API key before saving.',
+      aPIKeySaved: 'API key saved.',
+      aPIKeyRemoved: 'API key removed.',
+      removing: 'Removing…',
+      remove: 'Remove',
+      saving: 'Saving…',
+      save: 'Save',
     },
     // src/renderer/src/components/settings/QuitConfirmationSetting.tsx
     quitConfirmationSetting: {
@@ -4630,6 +5219,9 @@ export const en = {
       cancel: 'Cancel',
       save: 'Save',
       revoke: 'Revoke',
+      on: (lastPeerNode: unknown) => `On ${lastPeerNode}`,
+      notUsedYet: 'Not used yet',
+      scopes: (count: number) => (count === 1 ? '1 scope' : `${count} scopes`),
     },
     // src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx
     remoteTailnetSettingsTab: {
@@ -4655,6 +5247,7 @@ export const en = {
       askedForASixDigit: "Asked for a six-digit code? It's shown on the machine that asked, not here.",
       scopesInThisCode: 'Scopes in this code',
       copyLink: 'Copy link',
+      noMachinesYet: 'No machines yet.',
     },
     // src/renderer/src/components/settings/RestartBanner.tsx
     restartBanner: {
@@ -4746,6 +5339,13 @@ export const en = {
       organization: 'Organization',
       refreshAccount: 'Refresh account',
       signOut: 'Sign out',
+      authenticatedAs: <T>(login: T) => ['Authenticated as ', login] as const,
+      notAuthenticatedRun: <T>(command: T) => ['Not authenticated — ', command] as const,
+      notInstalledRun: <T>(command: T, thenAuthenticate: boolean) =>
+        thenAuthenticate
+          ? (['Not installed — ', command, ', then authenticate'] as const)
+          : (['Not installed — ', command] as const),
+      notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed — no ', binary, ' on PATH'] as const,
     },
     // src/renderer/src/components/settings/settingsRegistry.ts
     settingsRegistry: {
@@ -4767,18 +5367,19 @@ export const en = {
         `Settle a chat from its menu, or let Auto-settle do it after ${quietDays} without activity.`,
       allSelected: (length: unknown) => `All ${length} selected`,
       selectAll: 'Select all',
-      show: 'Show ',
       clearSelection: 'Clear selection',
       deleteTheSelectedChatsAnd: 'Delete the selected chats and their history for good',
-      delete: 'Delete ',
       deleteOne: 'Delete',
       select: (title: unknown) => `Select ${title}`,
-      settled: ' · Settled ',
       unSettle: (title: unknown) => `Un-settle ${title}`,
       unSettle2: 'Un-settle',
       open: (title: unknown) => `Open ${title}`,
       open2: 'Open',
       deleteChat: (title: unknown) => `Delete ${title}`,
+      showMore: (count: number) => `Show ${count} more`,
+      countSelected: (count: number) => `${count} selected`,
+      deleteChats: (count: number) => (count === 1 ? 'Delete 1 chat' : `Delete ${count} chats`),
+      projectSettledAgo: (project: string, ago: string) => `${project} · Settled ${ago}`,
     },
     // src/renderer/src/components/settings/SshMachinesSection.tsx
     sshMachinesSection: {
@@ -4808,7 +5409,6 @@ export const en = {
       stopTheStudioServerOn: (label: unknown) => `Stop the BuildDog server on ${label}?`,
       runningChatsGetAMinute: 'Running chats get a minute to finish.',
       stopIt: 'Stop it',
-      stopServerOn: 'Stop server on ',
       diagnostics: 'Diagnostics',
       forget: (label: unknown) => `Forget ${label}?`,
       itsChatsStayOnThe: 'Its chats stay on the machine. Its server stops on its own when idle.',
@@ -4825,9 +5425,23 @@ export const en = {
       aliasOrUserHostPort: 'SSH alias or user@host:port',
       check: 'Check',
       fromYourSSHConfig: 'From your SSH config:',
-      studioWillConnectTo: 'BuildDog will connect to',
-      sSHWillShowItsFingerprint: '. SSH will show its fingerprint to check on first connect.',
-      add: 'Add ',
+      addressVia: (address: string, proxyJump: string | null) => (proxyJump ? `${address} via ${proxyJump}` : address),
+      stopServerOnMachine: (machine: string) => `Stop server on ${machine}`,
+      willConnectTo: <T>(address: T, proxyJump: T | null) =>
+        proxyJump === null
+          ? ([
+              'BuildDog will connect to ',
+              address,
+              '. SSH will show its fingerprint to check on first connect.',
+            ] as const)
+          : ([
+              'BuildDog will connect to ',
+              address,
+              ' through ',
+              proxyJump,
+              '. SSH will show its fingerprint to check on first connect.',
+            ] as const),
+      addDestination: (destination: string) => `Add ${destination}`,
     },
     // src/renderer/src/components/settings/StudioServerSettings.tsx
     studioServerSettings: {
@@ -4837,6 +5451,8 @@ export const en = {
       openLog: 'Open log',
       restartServer: 'Restart server',
       retry: 'Retry',
+      sSHMachinesAppearAfterA: 'SSH machines appear after a restart.',
+      sSHMachinesGoAwayAfter: 'SSH machines go away after a restart.',
     },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
     systemThemeRows: {
@@ -4893,6 +5509,12 @@ export const en = {
       noExtensionsInstalled: 'No extensions installed',
       removeDevelopmentFolder: 'Remove development folder',
       originAt: (url: unknown, path: unknown, commit: unknown) => `${url}${path}${commit ? ` at ${commit}` : ''}`,
+      extensionFoldersCouldNotBeLoaded: (count: number, issues: string) =>
+        count === 1
+          ? `An extension folder couldn’t be loaded: ${issues}`
+          : `${count} extension folders couldn’t be loaded: ${issues}`,
+      reviewVersion: (version: unknown) => `Review version ${version}`,
+      updateTo: (version: unknown) => `Update to ${version}`,
     },
     // src/renderer/src/components/settings/TicketTrackerSection.tsx
     ticketTrackerSection: {
@@ -4923,6 +5545,8 @@ export const en = {
       access: 'Access',
       cancel: 'Cancel',
       approveAndTurnOn: 'Approve and turn on',
+      aDevelopmentFolder: (folder: unknown, waiting: unknown, overrides: unknown) =>
+        `A development folder, ${folder}${waiting ? '. Approving it replaces the installed extension with its id, which runs until then' : overrides ? ', in place of the installed extension with its id' : ''}. BuildDog runs its code as it is on disk and again after every save, so you approve what it may do, not one version of its code. A save that asks for more asks you again.`,
     },
     // src/renderer/src/components/settings/UpdateChannelSettings.tsx
     updateChannelSettings: {
@@ -4937,6 +5561,7 @@ export const en = {
       updateEverything: 'Update everything',
       nothingToUpdate: 'Nothing to update',
       updatesOn: (executionHostLabel: unknown) => `Updates on ${executionHostLabel}`,
+      updating: 'Updating…',
     },
     // src/renderer/src/components/settings/AutoCompactChatsSetting.tsx
     autoCompactChatsSetting: {
@@ -4955,6 +5580,18 @@ export const en = {
       uninstall2: 'Uninstall',
       couldNotUninstall: (name: unknown) => `Couldn’t uninstall ${name}.`,
       cannotInstallHere: 'This window cannot install on its copy of BuildDog.',
+      couldntListInstalledExtensions: 'Couldn’t list installed extensions.',
+      symbolicLinksWereLeftOut: (links: unknown) =>
+        `Symbolic links were left out: ${links}. An extension ships regular files only.`,
+      couldntInstallIt: 'Couldn’t install it.',
+      couldntSwitchIt: 'Couldn’t switch it.',
+      couldntApprove: (displayName: unknown) => `Couldn’t approve ${displayName}.`,
+      couldntApproveIt: 'Couldn’t approve it.',
+      isADevelopmentFolderRemove: (name: unknown) =>
+        `${name} is a development folder. Remove it from a window on BuildDog’s own machine.`,
+      couldntRemove: (name: unknown) => `Couldn’t remove ${name}.`,
+      uninstallFailed: 'Uninstall failed.',
+      couldntOpenItsFolder: 'Couldn’t open its folder.',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
@@ -4982,6 +5619,9 @@ export const en = {
       haveUnmergedCommitsRemoveOne: (names: unknown) =>
         `${names} have unmerged commits. Remove one from its own row; its branch is kept.`,
       cancel: 'Cancel',
+      freesAbout: (freed: string | null, nothingRemoved: boolean, clearsInstalls: boolean) =>
+        `${freed ? `Frees about ${freed}` : nothingRemoved ? 'Nothing to remove' : ''}${clearsInstalls ? `${freed ? ', ' : 'Frees '}what installs took` : ''}`,
+      free: (bytes: unknown) => `Free ${bytes}`,
     },
     // src/renderer/src/components/settings/worktreesSettingsModel.ts
     worktreesSettingsModel: {
@@ -5006,26 +5646,16 @@ export const en = {
       holdingWork: 'Holding work',
       notInThePool: 'Not in the pool',
       stopReusingWorktrees: 'Stop reusing worktrees?',
-      the: 'The ',
-      readyWorktree: ' ready worktree',
-      removedNow: ' removed now',
-      onesInUseHoldingChanges: ". Ones in use, holding changes or holding a chat's history stay.",
       turnOffAndRemove: 'Turn off and remove',
       remove: (name: unknown) => `Remove ${name}?`,
-      deletesTheFolder: 'Deletes the folder',
-      itHasNoUncommittedChanges: '. It has no uncommitted changes.',
       remove2: 'Remove',
-      removeWorktree: (length: unknown, value: unknown) => `Remove ${length} worktree${value}?`,
-      deletesTheirFolders: 'Deletes their folders',
-      noneHasUncommittedChangesBranches: '. None has uncommitted changes; branches are kept.',
-      removed: (value: unknown, join: unknown) => `Removed ${value}. ${join}`,
+      removeWorktree: (count: number) => `Remove ${count} worktree${count === 1 ? '' : 's'}?`,
+      removed: (removedCount: number, failures: string) => `Removed ${removedCount}. ${failures}`,
       clearIgnoredFilesIn: (name: unknown) => `Clear ignored files in ${name}?`,
       deletesItsDependenciesAndBuild:
         'Deletes its dependencies and build output. The next agent here reinstalls from scratch.',
       clear: 'Clear',
       commitTheChangesIn: (name: unknown) => `Commit the changes in ${name}`,
-      commitsEverythingInItOn: 'Commits everything in it on ',
-      thenTheWorktreeGoesBack: ', then the worktree goes back to the pool.',
       commitMessage: 'Commit message',
       commit: 'Commit',
       discardTheChangesIn: (name: unknown) => `Discard the changes in ${name}?`,
@@ -5033,11 +5663,11 @@ export const en = {
         "Deletes uncommitted changes and untracked files. Commits are kept. Can't be undone.",
       discard: 'Discard',
       gitPrunedMissingWorktreesBut: (name: unknown) => `Git pruned missing worktrees but couldn't confirm ${name}.`,
-      gitKeptItIsLocked: (name: unknown, value: unknown) =>
-        `Couldn't remove ${name} because it is locked${value}. Unlock it in the Worktree manager.`,
+      gitKeptItIsLocked: (name: string, lockedReason: string | null | undefined) =>
+        `Couldn't remove ${name} because it is locked${lockedReason ? ` (${lockedReason})` : ''}. Unlock it in the Worktree manager.`,
       gitStillLists: (name: unknown) => `Git still lists ${name}.`,
-      gitForgotAndOtherMissing: (name: unknown, others: unknown, value: unknown) =>
-        `Removed ${name} and ${others} other missing worktree${value} from Git.`,
+      gitForgotAndOtherMissing: (name: string, others: number) =>
+        `Removed ${name} and ${others} other missing worktree${others === 1 ? '' : 's'} from Git.`,
       gitForgot: (name: unknown) => `Removed missing worktree ${name} from Git.`,
       worktrees: 'Worktrees',
       worktreesAreManagedFromThe: 'Worktrees are managed from the desktop app.',
@@ -5064,13 +5694,11 @@ export const en = {
       notInThePool2: (other: unknown) => `Not in the pool ${other}`,
       filterWorktrees: 'Filter worktrees',
       filterByBranchChatOr: 'Filter by branch, chat or path',
-      readingEveryWorktree: ' Reading every worktree…',
+      readingEveryWorktree: 'Reading every worktree…',
       noWorktreesYet: 'No worktrees yet.',
       nothingMatches: 'Nothing matches.',
       eachNewChatGetsIts: 'Each new chat gets its own worktree, listed here.',
       clearSelection: 'Clear selection',
-      remove3: 'Remove ',
-      free: ' · free ',
       showFolder: 'Show folder',
       copyPath: 'Copy path',
       anotherCopyOfStudioManages: 'Another copy of BuildDog manages this pool',
@@ -5104,17 +5732,64 @@ export const en = {
       fromTheLockfile: 'From the lockfile',
       branchPrefix: 'Branch prefix',
       noPrefix: 'No prefix',
-      newWorktreesAreNamed: 'New worktrees are named ',
-      settled: ' (settled)',
-      byTheAgentWorktreeLease: ', leased by an agent',
-      returnsToThePoolWhen: (leasedAt: unknown, value: unknown) =>
-        `${leasedAt}${value}. Returns to the pool when its chat is done, or once idle, clean and pushed.`,
+      returnsToThePoolWhen: (leasedAgo: string, byAgent: boolean) =>
+        `${leasedAgo}${byAgent ? ', leased by an agent' : ''}. Returns to the pool when its chat is done, or once idle, clean and pushed.`,
       staysOnDiskUntilIts: (toUpperCase: unknown, slice: unknown) =>
         `${toUpperCase}${slice}. Stays on disk until its ignored files are cleared.`,
-      commitTo: 'Commit to ',
       stashAndReuse: 'Stash and reuse',
       removeFromThePool: 'Remove from the pool…',
       notMeasuredYet: 'Not measured yet.',
+      couldNotReadThePoolsSettings: (message: string) => `Could not read the pool's settings: ${message}`,
+      readyWorktreesRemovedNow: (count: number, freed: string | null) =>
+        `The ${count} ready worktree${count === 1 ? ' is' : 's are'} removed now${freed ? `, freeing up to ${freed}` : ''}. Ones in use, holding changes or holding a chat's history stay.`,
+      deletesTheFolderAndFrees: (freed: string | null) =>
+        `Deletes the folder${freed ? ` and frees ${freed}` : ''}. It has no uncommitted changes.`,
+      deletesTheirFoldersAndFrees: (freed: string | null) =>
+        `Deletes their folders${freed ? ` and frees ${freed}` : ''}. None has uncommitted changes; branches are kept.`,
+      removedName: (name: string) => `Removed ${name}.`,
+      notRemoved: 'not removed',
+      removedWorktrees: (count: number) => `Removed ${count} worktree${count === 1 ? '' : 's'}.`,
+      cleared: 'Cleared.',
+      committedBackInThePool: 'Committed; back in the pool.',
+      stashedBackInThePool: 'Stashed; back in the pool.',
+      discardedBackInThePool: 'Discarded; back in the pool.',
+      keptAsAnOrdinaryWorktree: 'Kept as an ordinary worktree, outside the pool.',
+      commitsEverythingInItOnBranch: (branch: string | null) =>
+        `Commits everything in it on ${branch ?? 'its branch'}, then the worktree goes back to the pool.`,
+      poolLimitGb: (gb: number) => `pool limit ${gb} GB`,
+      noPoolLimit: 'no pool limit',
+      countSelected: (count: number) => `${count} selected`,
+      removeCountFreeSize: (count: number, size: string) => `Remove ${count} · free ${size}`,
+      worktreeCount: (count: number) => `${count} worktree${count === 1 ? '' : 's'}`,
+      newWorktreesAreNamedExample: <T>(example: T, hasPrefix: boolean) =>
+        hasPrefix
+          ? (['New worktrees are named ', example] as const)
+          : (['New worktrees are named ', example, ', with no prefix'] as const),
+      chatTitle: (title: string, settled: boolean) => (settled ? `${title} (settled)` : title),
+      andMore: (count: number) => `\n… and ${count} more`,
+      commitToBranch: (branch: string | null) => `Commit to ${branch ?? 'a branch'}…`,
+      stoppedTheAgentStartsWithout: (command: unknown) => `Stopped ${command}. The agent starts without it.`,
+      thatInstallHadAlreadyEnded: 'That install had already ended.',
+      theBranchAndItsCommits: (branch: unknown, commits: unknown) =>
+        `The branch ${branch} and its ${commits} commits not on the default branch are kept.`,
+      theNextChatGetsA: 'The next chat gets a new worktree, with no dependencies installed.',
+      theBranchIsKept: (branch: unknown) => `The branch ${branch} is kept.`,
+      workLeftInAPooled: 'Work left in a pooled worktree',
+      poolOverItsGBLimit: (diskLimitGb: unknown) => `Pool over its ${diskLimitGb} GB limit`,
+      underThePoolLimit: (size: unknown) => `${size} under the pool limit`,
+      projectSprintengineWorktreesProject: '<project>/../.sprintengine-worktrees/<project>/',
+      noBranch: 'no branch',
+      installingDependencies: (progress: unknown) => `installing dependencies · ${progress}`,
+      theChatWasDoneWith:
+        'The chat was done with changes that are not committed. Nothing is reused or removed until you decide what happens to them.',
+    },
+    // src/renderer/src/components/settings/cliModelListEdit.ts
+    cliModelListEdit: {
+      typeAModelIdFirst: 'Type a model id first.',
+      aModelIdHasNo: 'A model id has no spaces in it.',
+      aModelIdCannotStart: 'A model id cannot start with a dash.',
+      aModelIdIsAt: (max: unknown) => `A model id is at most ${max} characters.`,
+      isAlreadyInSList: (id: unknown, displayName: unknown) => `${id} is already in ${displayName}'s list.`,
     },
   },
   store: {
@@ -5275,10 +5950,74 @@ export const en = {
     // src/renderer/src/studio/environmentChats.ts
     environmentChats: {
       offline: 'Offline.',
+      closed: 'Closed.',
+      didNotAnswerInTime: (name: unknown) => `${name} did not answer in time.`,
     },
     // src/renderer/src/studio/terminals.double.ts
     terminalsDouble: {
       noTerminalsHere: 'No terminals here.',
+    },
+    // src/renderer/src/studio/access.ts
+    access: {
+      thisCopyOfBuildDogDoes: 'This copy of BuildDog does not say who may reach it.',
+    },
+    // src/renderer/src/studio/agentSettings.ts
+    agentSettings: {
+      thisCopyOfBuildDogDoes: (method: unknown) => `This copy of BuildDog does not serve ${method}.`,
+    },
+    // src/renderer/src/studio/environmentChatSnapshots.ts
+    environmentChatSnapshots: {
+      theChatSnapshotStoreDid: 'The chat snapshot store did not open.',
+      theChatSnapshotStoreIs: 'The chat snapshot store is held open by another window.',
+      theChatSnapshotStoreRefused: 'The chat snapshot store refused the change.',
+    },
+    // src/renderer/src/studio/environmentChatsCache.ts
+    environmentChatsCache: {
+      theChatListStoreDid: 'The chat list store did not open.',
+      theChatListStoreIs: 'The chat list store is held open by another window.',
+      theChatListStoreRefused: 'The chat list store refused the change.',
+    },
+    // src/renderer/src/studio/environmentStudio.ts
+    environmentStudio: {
+      isNotConnected: (name: unknown) => `${name} is not connected.`,
+      didNotAnswerInTime: (name: unknown) => `${name} did not answer in time.`,
+    },
+    // src/renderer/src/studio/extensionCatalogue.ts
+    extensionCatalogue: {
+      thisCopyOfBuildDogDoes: 'This copy of BuildDog does not run extensions.',
+    },
+    // src/renderer/src/studio/extensions.ts
+    extensions: {
+      thisCopyOfBuildDogDoes: (method: unknown) => `This copy of BuildDog does not serve ${method}.`,
+    },
+    // src/renderer/src/studio/hosts.ts
+    hosts: {
+      thisCopyOfBuildDogDoes: "This copy of BuildDog does not list this computer's machines.",
+    },
+    // src/renderer/src/studio/paneStudio.ts
+    paneStudio: {
+      theBuildDogServerOnThat:
+        'The BuildDog server on that SSH machine is older than this app. Update it in Settings › Machines.',
+      theBuildDogServerInThat:
+        'The BuildDog server in that WSL distribution is older than this app. Restart it in Settings › Machines.',
+    },
+    // src/renderer/src/studio/tailnet.ts
+    tailnet: {
+      thisCopyOfBuildDogDoes: 'This copy of BuildDog does not serve tailnet remote control.',
+    },
+    // src/renderer/src/studio/terminals.ts
+    terminals: {
+      thisWindowHasNoBuildDog: 'This window has no BuildDog connection.',
+      thisCopyOfBuildDogDoes:
+        'This copy of BuildDog does not run terminals on its machine: its terminal module did not load.',
+    },
+    // src/renderer/src/studio/webDevices.ts
+    webDevices: {
+      thisCopyOfBuildDogRuns: 'This copy of BuildDog runs no web listener.',
+    },
+    // src/renderer/src/studio/webTab.ts
+    webTab: {
+      thisCopyOfBuildDogRuns: 'This copy of BuildDog runs no web listener.',
     },
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
@@ -5471,6 +6210,8 @@ export const en = {
       agentRuntime: (runtimeLabel: unknown) => `Agent runtime: ${runtimeLabel}`,
       options: (ariaLabel: unknown) => `${ariaLabel} options`,
       reasoningFor: (ariaLabel: unknown) => `Reasoning for ${ariaLabel}`,
+      noModelsMatch: 'No models match.',
+      noModelsHereYet: 'No models here yet.',
     },
     // src/renderer/src/components/ui/CodeBlock.tsx
     codeBlock: {
@@ -5481,11 +6222,12 @@ export const en = {
       wrapLines: 'Wrap lines',
       showSource: 'Show source',
       copyCode: 'Copy code',
-      highlightingStoppedAt: 'Highlighting stopped at ',
+      highlightingStoppedAt: (limit: number) => `Highlighting stopped at ${limit} lines`,
+      showAllLines: (lineCount: unknown) => `Show all ${lineCount} lines`,
+      showLess: 'Show less',
     },
     // src/renderer/src/components/ui/CommandPalette.tsx
     commandPalette: {
-      textInFiles: 'Text in files',
       commandPalette: 'CommandPalette',
       gitRefreshStatus: 'Git: Refresh status',
       gitFetchRemotes: 'Git: Fetch remotes',
@@ -5526,6 +6268,40 @@ export const en = {
       searchResults: 'Search results',
       working: 'Working',
       searching: 'Searching',
+      groupLabels: {
+        agents: 'Conversations',
+        skills: 'Skills',
+        extensions: 'Plugins',
+        commands: 'Commands',
+        actions: 'Actions',
+        files: 'Files',
+        content: 'Text in files',
+      },
+      scopeLabels: {
+        all: 'All',
+        skills: 'Skills',
+        conversations: 'Conversations',
+        files: 'Files',
+        text: 'Text',
+        actions: 'Actions',
+      },
+      scopePlaceholders: {
+        all: 'Search chats, skills, plugins, files, text, actions…',
+        skills: 'Filter installed skills…',
+        conversations: 'Search chats by title, folder or what was said…',
+        files: 'Search file names…',
+        text: 'Search text in files…',
+        actions: 'Search commands and actions…',
+      },
+      scopeInputLabels: {
+        all: 'Search chats, skills, plugins, files, text in files, and actions',
+        skills: 'Filter installed skills for this agent CLI',
+        conversations: 'Search chats by title, folder or what was said in them',
+        files: 'Search file names',
+        text: 'Search text in files',
+        actions: 'Search commands and actions',
+      },
+      noResults: 'No results',
     },
     // src/renderer/src/components/ui/ContextMenu.tsx
     contextMenu: {
@@ -5563,6 +6339,9 @@ export const en = {
       loadingFolder: 'Loading folder',
       in: (fileName: unknown, toLowerCase: unknown, directory: unknown) =>
         `${fileName}, ${toLowerCase}, in ${directory}`,
+      anAgentIsInHere: (verb: string, count: number) =>
+        `, an agent is ${verb} ${count} ${count === 1 ? 'file' : 'files'} in here`,
+      anAgentIsOnThis: (verb: string) => `, an agent is ${verb} this`,
     },
     // src/renderer/src/components/ui/FilterMenu.tsx
     filterMenu: {
@@ -5619,6 +6398,8 @@ export const en = {
     // src/renderer/src/components/ui/SafeMarkdown.tsx
     safeMarkdown: {
       copyLink: (url: unknown) => `Copy link: ${url}`,
+      image: (alt: unknown) => `Image: ${alt}`,
+      image2: 'Image',
     },
     // src/renderer/src/components/ui/SkillPickerPopover.tsx
     skillPickerPopover: {
@@ -5630,6 +6411,11 @@ export const en = {
       searchSkills: 'Search skills…',
       searchSkills2: 'Search skills',
       manageSkills: 'Manage skills →',
+      thisAgentDoesNotRead: 'This agent does not read workspace skills.',
+      couldNotRead: (path: unknown, message: unknown) => `Could not read ${path} — ${message}`,
+      unableToListWorkspaceSkills: 'Unable to list workspace skills.',
+      noSkillsMatch: (query: unknown) => `No skills match “${query}”`,
+      noSkillsYet: 'No skills yet',
     },
     // src/renderer/src/components/ui/SlidingMenu.tsx
     slidingMenu: {
@@ -5669,19 +6455,26 @@ export const en = {
       askAboutThis: 'Ask about this…',
       askAboutStep: (value: unknown) => `Ask about step ${value}`,
       ask: 'Ask',
-      asked: 'Asked — ',
-      isAnsweringInItsTerminal: ' is answering in its terminal.',
-      answeredInItsTerminal: ' answered in its terminal.',
       theAgentIsAnswering: 'The agent is answering',
+      askedAgentIsAnswering: (agentName: string | null) =>
+        `Asked — ${agentName ?? 'the agent'} is answering in its terminal.`,
+      agentAnsweredInItsTerminal: (agentName: string | null) => `${agentName ?? 'The agent'} answered in its terminal.`,
     },
     // src/renderer/src/components/ui/TourStepList.tsx
     tourStepList: {
       tourSteps: 'Tour steps',
       fileNoLongerInThe: 'file no longer in the diff',
       codeHasChanged: 'code has changed',
-      step: (value: unknown, title: unknown, value2: unknown) => `Step ${value}: ${title}${value2}`,
+      step: (index: number, title: string, state: string | null) =>
+        `Step ${index}: ${title}${state ? ` (${state})` : ''}`,
       tourReady: (title: unknown) => `Tour ready: ${title}`,
       notNow: 'Not now',
+      fileCaveat: (file: string) => `${file} · caveat`,
+      tour: 'Tour',
+      tourReady2: 'Tour ready',
+      resumeAtStep: (step: unknown) => `Resume at step ${step}`,
+      start: 'Start',
+      visited: 'visited',
     },
     // src/renderer/src/components/ui/TourStrip.tsx
     tourStrip: {
@@ -5702,6 +6495,53 @@ export const en = {
       findingRunningAgents: 'Finding running agents…',
       noRunningAgents: 'No running agents',
       newAgent: 'New agent…',
+    },
+    // src/renderer/src/components/ui/KbdChord.tsx
+    kbdChord: {
+      then: 'then',
+    },
+    // src/renderer/src/components/ui/FileTypeGlyph.tsx
+    fileTypeGlyph: {
+      fileTypeLabels: {
+        typescript: 'TypeScript',
+        'typescript-test': 'TypeScript test',
+        javascript: 'JavaScript',
+        'javascript-test': 'JavaScript test',
+        react: 'React component',
+        'react-test': 'React component test',
+        json: 'JSON',
+        markdown: 'Markdown',
+        yaml: 'YAML',
+        html: 'HTML',
+        css: 'Stylesheet',
+        shell: 'Shell script',
+        python: 'Python',
+        'python-test': 'Python test',
+        rust: 'Rust',
+        'rust-test': 'Rust test',
+        go: 'Go',
+        'go-test': 'Go test',
+        java: 'Java',
+        image: 'Image',
+        pdf: 'PDF',
+        document: 'Document',
+        spreadsheet: 'Spreadsheet',
+        presentation: 'Presentation',
+        archive: 'Archive',
+        lock: 'Lockfile',
+        config: 'Configuration',
+        text: 'Text',
+        generic: 'File',
+      },
+    },
+    // src/renderer/src/components/ui/ConfirmDialog.tsx
+    confirmDialog: {
+      cancel: 'Cancel',
+      continue: 'Continue',
+    },
+    // src/renderer/src/components/ui/CopyGlyphButton.tsx
+    copyGlyphButton: {
+      copied: 'Copied',
     },
   },
   usage: {
@@ -5750,6 +6590,11 @@ export const en = {
       agents: 'Agents',
       tokens2: (usageAgentLabel: unknown, costUsd: unknown, tokens: unknown) =>
         `${usageAgentLabel}: ${costUsd} · ${tokens} tokens`,
+      sessionCount: (count: number) => `${count.toLocaleString()} ${count === 1 ? 'session' : 'sessions'}`,
+      shareOfCost: (share: string, tokens: string, partlyUnpriced: boolean) =>
+        `${share} of cost · ${tokens} tokens${partlyUnpriced ? ' · partly unpriced' : ''}`,
+      shareOfTokens: (share: string, cost: string) => `${share} of tokens · ${cost}`,
+      agentCostAndTokens: (agent: string, cost: string, tokens: string) => `${agent}: ${cost}, ${tokens} tokens`,
     },
     // src/renderer/src/components/usage/usageDashboardModel.ts
     usageDashboardModel: {
@@ -5762,12 +6607,28 @@ export const en = {
       uncachedInput: 'Uncached input',
       cacheWrites: 'Cache writes',
       output: 'Output',
+      offlineFiguresFrom: (at: string | null) => (at === null ? 'Offline' : `Offline, figures from ${at}`),
+      thisMachine: 'This machine',
+      readingItsLogs: 'Reading its logs…',
+      upToDate: 'Up to date',
+      logsRead: (scannedAt: unknown) => `Logs read ${scannedAt}`,
+      asking: 'Asking…',
+      askingFiguresFrom: (fetchedAt: unknown) => `Asking… (figures from ${fetchedAt})`,
+      offlineNeverCountedHereYet: 'Offline, never counted here yet',
+      updateBuildDogOnToInclude: (label: unknown) => `Update BuildDog on ${label} to include its usage`,
+      thisPairingMayNotRead: 'This pairing may not read its usage',
+      itsUsageCouldNotBe: 'Its usage could not be read',
     },
     // src/renderer/src/components/usage/UsageLimitsView.tsx
     usageLimitsView: {
       noUsageLimitsReportedYet: 'No usage limits reported yet',
       theyAppearAfterASubscription:
         'When a subscription chat finishes a turn, or a Claude terminal shows its status line, its limits will show here.',
+      used: 'used',
+    },
+    // src/renderer/src/components/usage/useUsageReport.ts
+    useUsageReport: {
+      usageIsNotAvailableIn: 'Usage is not available in this window.',
     },
   },
   utils: {
@@ -5837,6 +6698,7 @@ export const en = {
     imageFileTransfer: {
       couldnTRead: (name: unknown) => `Couldn't read ${name}.`,
       couldnTAttach: (name: unknown, pastedPathFailure: unknown) => `Couldn't attach ${name}: ${pastedPathFailure}`,
+      couldNotRead: (name: string) => `Could not read ${name || 'the image'}.`,
     },
     // src/renderer/src/utils/markdown.tsx
     markdown: {
@@ -5985,23 +6847,35 @@ export const en = {
       webCanvasToolset: {
         canvas: 'Canvas',
       },
+      // src/renderer/src/web/canvas/frameWorkerTransport.ts
+      frameWorkerTransport: {
+        theCanvasWorkerDidNot: 'The canvas worker did not report ready.',
+        theCanvasWorkerDocumentDid: 'The canvas worker document did not load.',
+        theCanvasWorkerFrameIs: 'The canvas worker frame is gone.',
+      },
     },
     // src/renderer/src/web/createWebApi.ts
     createWebApi: {
       thatLinkIsNotA: 'That link is not a web address.',
       aBrowserTabDoesNot: (protocol: unknown) => `A browser tab does not open ${protocol} links.`,
+      theBrowserDidNotCopy: 'The browser did not copy the text.',
     },
     embed: {
       // src/renderer/src/web/embed/embedMain.tsx
       embedMain: {
         waitingForThisConversationS: 'Waiting for the conversation to connect…',
         openingTheConversation: 'Opening the conversation…',
+        buildDogCouldNotBeReached: 'BuildDog could not be reached.',
       },
       // src/renderer/src/web/embed/EmbeddedConversation.tsx
       embeddedConversation: {
         thisViewIsReadOnly: 'This view is read-only.',
         thisConversationHasNoMessages: 'This conversation has no messages yet.',
         conversation: 'Conversation',
+      },
+      // src/renderer/src/web/embed/embedClient.ts
+      embedClient: {
+        buildDogCouldNotBeReached: 'BuildDog could not be reached.',
       },
     },
     // src/renderer/src/web/FolderBrowserDialog.tsx
@@ -6022,6 +6896,12 @@ export const en = {
       studioWasUpdated: 'BuildDog was updated',
       later: 'Later',
       reload: 'Reload',
+    },
+    // src/renderer/src/web/webUploads.ts
+    webUploads: {
+      couldNotBeUploadedNoAnswer: (name: string) =>
+        `${name || 'That file'} could not be uploaded: BuildDog did not answer.`,
+      couldNotBeUploaded: (name: string) => `${name || 'That file'} could not be uploaded.`,
     },
   },
   workspace: {
@@ -6054,6 +6934,10 @@ export const en = {
         neverAsksUseOnlyIn: 'Never asks. Use only in repos you trust',
         noFlag: 'No flag',
         usesTheCLISConfigured: 'Uses the CLI’s configured permissions',
+        asksBeforeEveryEditAnd: 'Asks before every edit and command.',
+        editsGoThroughCommandsAnd: 'Edits go through; commands and the rest ask.',
+        skipEveryPromptTrustedRepos: 'Skip every prompt. Trusted repos only.',
+        theCLIsDefaultNoPermission: 'The CLI’s default — no permission flag is passed.',
       },
       // src/renderer/src/components/workspace/agentComposer/ComposerOptionsMenu.tsx
       composerOptionsMenu: {
@@ -6148,6 +7032,7 @@ export const en = {
         notChosen: 'not chosen',
         extensionFolder: (value: unknown) => `Extension folder: ${value}`,
         makeItInANew: 'Make it in a new folder instead',
+        chooseAFolder: 'Choose a folder',
       },
       // src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx
       machineScopePicker: {
@@ -6220,10 +7105,17 @@ export const en = {
         startsAChatOnEach: (cliLabel: unknown) => `Starts a ${cliLabel} chat on each run`,
         openTerminal: 'Open terminal',
         startAgent: 'Start agent',
-        alreadyExistsThereTheChat: ' already exists on this machine and will be used.',
         extensionIdeas: 'Extension ideas',
         startFromAnIdea: 'Start from an idea',
         thingsToTry: 'Things to try',
+        alreadyExistsOnThisMachine: (name: string) => `${name} already exists on this machine and will be used.`,
+        project: 'Project',
+        resume: 'Resume',
+        pause: 'Pause',
+        save: 'Save',
+        schedule: 'Schedule',
+        showFewer: 'Show fewer',
+        showAll: (count: unknown) => `Show all ${count}`,
       },
       // src/renderer/src/components/workspace/agentComposer/NewChatCards.tsx
       newChatCards: {
@@ -6260,6 +7152,9 @@ export const en = {
         noProjectsYet: 'No projects yet.',
         openAFolder: 'Open a folder…',
         newProject: 'New project',
+        folderName: 'folder-name',
+        cloning: 'Cloning…',
+        clone: 'Clone',
       },
       // src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx
       remoteProjectPicker: {
@@ -6309,6 +7204,8 @@ export const en = {
         scheduleSlashPicker: {
           scheduleThisAgent: 'Schedule this agent',
           recent: 'Recent',
+          sayWhenEveryWeekdayAt: 'Say when — “every weekday at 9”, “sundays 9pm”, “every 2 hours”, or cron.',
+          sayWhenEveryWeekdayAt2: 'Say when — “every weekday at 9”, “daily at 9am and 1pm”, or cron.',
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/ScheduledRuns.tsx
         scheduledRuns: {
@@ -6357,10 +7254,11 @@ export const en = {
           at: 'At',
           whenItSends: 'When it sends',
           thatTimeHasPassedPick: 'That time has passed — pick one ahead.',
-          yourTime: 'Your time · ',
           donTScheduleSendAs: "Don't schedule — send as usual",
           sendAt: 'Send at',
           sendsChangeTheTime: (spoken: unknown) => `Sends ${spoken}. Change the time`,
+          yourTimeZone: (timezone: string) => `Your time · ${timezone}`,
+          whenTheUsageLimitResets: 'When the usage limit resets',
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx
         timeField: {
@@ -6390,6 +7288,23 @@ export const en = {
         marketplace: 'Marketplace',
         installed: 'Installed',
         install: 'Install',
+        thatDidNotWork: 'That did not work.',
+        openAProjectFolderTo: 'Open a project folder to install skills.',
+        openAProjectFolderTo2: 'Open a project folder to add MCP servers.',
+        mCPSettingsAreUnavailable: 'MCP settings are unavailable.',
+        mCPSyncIsTurnedOff: 'MCP sync is turned off in Settings; turn it on to add servers.',
+        nothingWasWrittenToThe: 'Nothing was written to the workspace config for this CLI.',
+        unableToAddTheMCP: 'Unable to add the MCP server.',
+        skillsMCPs: 'Skills & MCPs',
+        nothingMatches: (query: unknown) => `Nothing matches “${query}”`,
+        noMCPServersYet: 'No MCP servers yet',
+        noSkillsYet: 'No skills yet',
+        tools: (count: number) => (count === 1 ? '1 tool' : `${count} tools`),
+        couldntInstall: 'Couldn’t install',
+        couldntAdd: 'Couldn’t add',
+        couldNotListThatMachines: 'Could not list that machine’s skills.',
+        theMarketplaceCouldNotBe: 'The marketplace could not be read.',
+        theMarketplaceIsEmpty: 'The marketplace is empty',
       },
       // src/renderer/src/components/workspace/agentComposer/spawnFooter.tsx
       spawnFooter: {
@@ -6428,6 +7343,9 @@ export const en = {
         runInAWorktreeOf: 'Run in a worktree of its own',
         runInAWorktree: 'Run in a worktree',
         worktreeNameLeaveEmptyTo: 'Worktree name (leave blank to auto-generate)',
+        worktree: 'Worktree',
+        noWorktree: 'No worktree',
+        autoNamed: 'auto-named',
       },
     },
     // src/renderer/src/components/workspace/AgentRevealStrip.tsx
@@ -6450,7 +7368,7 @@ export const en = {
     // src/renderer/src/components/workspace/BandActions.tsx
     bandActions: {
       view: 'View',
-      panels: (value: unknown) => `${value} panels`,
+      panels: (label: string) => `${label} panels`,
       toggleWorkspacePanels: 'Toggle workspace panels',
     },
     // src/renderer/src/components/workspace/ChatAppToolsMenuItems.tsx
@@ -6470,16 +7388,15 @@ export const en = {
       agents: 'Agents',
       agentsInThisChat: 'Agents in this chat',
       openThisAgent: '. Open this agent',
-      subAgentRunning: (out: unknown, value: unknown) => `${out} sub-agent${value} running`,
-      openTheAgentThatStarted: '. Open the agent that started them',
-      subAgentRunning2: (out: unknown, value: unknown, value2: unknown) => `${out} sub-agent${value} running${value2}`,
+      subAgentRunning: (count: number) => `${count} sub-agent${count === 1 ? '' : 's'} running`,
+      subAgentRunning2: (count: number, canOpen: boolean) =>
+        `${count} sub-agent${count === 1 ? '' : 's'} running${canOpen ? '. Open the agent that started them' : ''}`,
       pullRequests: 'Pull requests',
       pullRequestsFromThisChat: 'Pull requests from this chat',
       servers: 'Servers',
       localServersInThisChat: 'Local servers in this chat',
-      openIt: '. Open it',
-      localServer: (title: unknown, address: unknown, toLowerCase: unknown, value: unknown) =>
-        `Local server ${title}, ${address}, ${toLowerCase}${value}`,
+      localServer: (title: string, address: string, state: string, canOpen: boolean) =>
+        `Local server ${title}, ${address}, ${state}${canOpen ? '. Open it' : ''}`,
       machine: 'Machine',
       branch: 'Branch',
       model: 'Model',
@@ -6519,11 +7436,9 @@ export const en = {
         // src/renderer/src/components/workspace/globalSurface/design/DesignCanvas.tsx
         designCanvas: {
           contents: (name: unknown) => `${name} contents`,
-          couldNotBeRead: ' could not be read',
           someAssetsWereTooLarge: 'Some assets were too large to preview',
           thisSystemDeclaresNothingTo: 'This system declares nothing to show yet.',
           noPreviewInThisComponent: 'No preview in this component',
-          couldNotBeLoaded: ' could not be loaded',
           showingOf: (value: unknown, to: unknown, total: unknown) => `Showing ${value}–${to} of ${total}`,
           in: (noun: unknown, systemName: unknown) => `${noun} in ${systemName}`,
           glyphs: (mode: unknown) => `Glyphs — ${mode}`,
@@ -6534,7 +7449,10 @@ export const en = {
           space: 'Space',
           radius: 'Radius',
           shadow: 'Shadow',
-          declaredButNotOnDisk: ' declared but not on disk: ',
+          tokensCouldNotBeRead: (count: number) => `${count} token${count === 1 ? '' : 's'} could not be read`,
+          referencesCouldNotBeLoaded: (count: number) =>
+            `${count} reference${count === 1 ? '' : 's'} could not be loaded`,
+          declaredButNotOnDiskList: (count: number, missing: string) => `${count} declared but not on disk: ${missing}`,
         },
         // src/renderer/src/components/workspace/globalSurface/design/DesignGlobalSurface.tsx
         designGlobalSurface: {
@@ -6555,6 +7473,8 @@ export const en = {
           rePoint: 'Change folder…',
           forget: 'Forget',
           reading: (path: unknown) => `Reading ${path}…`,
+          reloading: 'Reloading…',
+          reload: 'Reload',
         },
         // src/renderer/src/components/workspace/globalSurface/design/DesignRail.tsx
         designRail: {
@@ -6565,6 +7485,7 @@ export const en = {
           searchDesignSystems: 'Search design systems…',
           searchYourDesignSystems: 'Search your design systems',
           filterDesignSystems: 'Filter design systems',
+          new2: (newCount: unknown) => `${newCount} new`,
         },
         // src/renderer/src/components/workspace/globalSurface/design/designRailState.ts
         designRailState: {
@@ -6622,6 +7543,7 @@ export const en = {
             thatSourceWasNotAdded: 'That source was not added.',
             addAsASource: (repo: unknown) => `Add ${repo} as a source`,
             adding: 'Adding',
+            add: 'Add',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/SourceTabActions.tsx
           sourceTabActions: {
@@ -6632,6 +7554,9 @@ export const en = {
             removeSource: 'Remove source',
             updateAvailable: 'An update is available. Sync to get it.',
             upToDate: 'This source is up to date.',
+            syncing: 'Syncing…',
+            syncUpdateAvailable: 'Sync — update available',
+            sync: 'Sync',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/sourceStatus.ts
           sourceStatus: {
@@ -6699,6 +7624,18 @@ export const en = {
             install: (name: unknown) => `Install ${name}`,
             remove2: (value: unknown) => `Remove ${value}`,
             install2: (value: unknown) => `Install ${value}`,
+            installedFromThisSourceAt: (installedAt: string, sourceSha: string | null | undefined) =>
+              `Installed from this source at ${installedAt}; the source now reads ${sourceSha || 'a newer commit'}.`,
+            hostedWhereThisAppDoesNotRead: 'hosted where this app does not read',
+            reading: (source: unknown) => `Reading ${source}…`,
+            reading2: 'Reading…',
+            removing: 'Removing…',
+            removePlugin: 'Remove plugin',
+            updating: 'Updating…',
+            updateInstalled: 'Update installed',
+            remove3: 'Remove',
+            installing: 'Installing…',
+            install3: 'Install',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginsCatalogue.tsx
           pluginsCatalogue: {
@@ -6729,6 +7666,19 @@ export const en = {
             searchAllSources: 'Search all sources',
             addAGitHubToken: 'Add a GitHub token',
             removed: (name: unknown) => `${name} removed.`,
+            runsFromThePluginsOwnDirectory: (declaredBy: string) =>
+              `Runs from the ${declaredBy || 'plugin'}'s own directory — open the plugin to install this server.`,
+            refreshesOnReopen: 'Refreshes on reopen',
+            alwaysInstalled: 'Always installed',
+            couldntReadInstalledPluginsSo: (message: unknown) =>
+              `Couldn't read installed plugins, so none are marked: ${message}`,
+          },
+          // src/renderer/src/components/workspace/globalSurface/extensions/plugins/pluginsSurfaceModel.ts
+          pluginsSurfaceModel: {
+            openAWorkspaceToInstall:
+              'Open a workspace to install a plugin — a plugin installs into a workspace, not into the app.',
+            noAgentCLIOnThis: 'No agent CLI on this machine reads plugins or skills.',
+            readThisPluginBeforeInstalling: 'Read this plugin before installing from it.',
           },
         },
         skills: {
@@ -6747,6 +7697,15 @@ export const en = {
             plugins: 'Plugins',
             skills: 'Skills',
             mCPServers: 'MCP servers',
+            pluginCount: (count: number, linked: number) =>
+              linked > 0 ? `${count} · ${linked} of them link to other repositories, read when opened` : `${count}`,
+            walking: (repo: unknown) => `Walking ${repo}…`,
+            hideSearch: 'Hide search',
+            dontHaveOneInMind: "Don't have one in mind? Search GitHub",
+            removing: 'Removing…',
+            removeSource: 'Remove source',
+            adding: 'Adding…',
+            add: 'Add',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillPage.tsx
           skillPage: {
@@ -6754,6 +7713,14 @@ export const en = {
             thisProjectOnly: 'This project only',
             noDescription: 'No description',
             whatItMayRun: 'What it may run',
+            allowedToolsAndExecutables: (hasAllowedTools: boolean, hasExecutables: boolean) =>
+              `${hasAllowedTools ? "Declared by the skill's own allowed-tools." : 'This skill declares no allowed-tools.'} ${hasExecutables ? 'It ships executable files, which an agent may run once installed.' : 'It ships no executable files.'}`,
+            removing: 'Removing…',
+            remove: 'Remove',
+            installing: 'Installing…',
+            reinstall: 'Reinstall',
+            less: 'Less',
+            more: 'More',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillReader.tsx
           skillReader: {
@@ -6762,6 +7729,9 @@ export const en = {
             entry: 'Entry',
             couldNotBeRead: (path: unknown) => `${path} could not be read.`,
             tryAgain: 'Try again',
+            fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
+            reading: (path: unknown) => `Reading ${path}…`,
+            carriesFrontmatterAndNoBody: (path: unknown) => `${path} carries frontmatter and no body.`,
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsCatalogue.tsx
           skillsCatalogue: {
@@ -6781,6 +7751,9 @@ export const en = {
             itsSkillsCanTBe: "Its skills can't be shown right now.",
             skills: 'Skills',
             searchAllSources: 'Search all sources',
+            fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
+            installedInThisWorkspace: 'Installed in this workspace',
+            installing: 'Installing…',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsDiscover.tsx
           skillsDiscover: {
@@ -6803,7 +7776,6 @@ export const en = {
             thatSearchDidNotRun: 'That search did not run.',
             resultsFor: (query: unknown) => `Results for “${query}”`,
             nothingWasReturnedForThis2: 'No skills match your search.',
-            added: 'Added',
             scan: (repo: unknown) => `Scan ${repo}`,
             scan2: 'Scan',
             openOnGitHub: (repo: unknown) => `Open ${repo} on GitHub`,
@@ -6811,6 +7783,8 @@ export const en = {
             openInOnGitHub: (path: unknown, repo: unknown) => `Open ${path} in ${repo} on GitHub`,
             needsAGitHubTokenMost: 'The Most starred list works without one.',
             addAGitHubToken: 'Add a GitHub token',
+            addedAlreadyASource: (repo: string) => ['Added', ` — ${repo} is already one of your sources`] as const,
+            starCount: (stars: string) => [stars, ' stars'] as const,
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/skillsSurfaceModel.ts
           skillsSurfaceModel: {
@@ -6839,6 +7813,7 @@ export const en = {
       surfaceSubstrate: {
         project: 'Project',
         filter: 'Filter',
+        tryAgain: 'Try again',
       },
     },
     // src/renderer/src/components/workspace/LocalServerMarks.tsx
@@ -6873,7 +7848,6 @@ export const en = {
       studioCouldNotReachTailscale: "Tailscale isn't reachable on this machine.",
       couldNotAskBeforeRunning: "Couldn't show the confirmation dialog",
       runItAgainFromThe: 'Run this command from the BuildDog window.',
-      on: 'On ',
       updateBuildDogThereToOpen: (machineName: unknown) =>
         `It listens on ${machineName} only. Update BuildDog there to open it here.`,
       couldNotShareOnTheTailnet: (machineName: unknown, title: unknown) =>
@@ -6882,6 +7856,12 @@ export const en = {
         `${title} is now shared on your tailnet from ${machineName}`,
       howToStopSharingThere: (machineName: unknown) =>
         `Anyone on your tailnet can open it, and it stays shared after BuildDog quits. To stop sharing it, open this chat's local servers in BuildDog on ${machineName} and choose Stop sharing.`,
+      inFolder: (cwd: string | null | undefined) => `in ${cwd ?? 'the conversation’s folder'}`,
+      onMachine: (machine: string) => `On ${machine}`,
+      everyTailnetPortBuildDogCan:
+        'Every tailnet port BuildDog can publish on is taken. Stop sharing another server first.',
+      hideOutput: 'Hide output',
+      showOutput: 'Show output',
     },
     manager: {
       // src/renderer/src/components/workspace/manager/appUpdateToast.ts
@@ -6944,27 +7924,21 @@ export const en = {
       // src/renderer/src/components/workspace/newWorkspace/DesignSystemAttachStep.tsx
       designSystemAttachStep: {
         couldNotReadTheDesign: 'Could not read the design-system library.',
-        thisFolderAlreadyHasA: 'This folder already has a ',
-        directoryAttachingLeavesItAs: 'directory. Attaching leaves it as is.',
         designSystemToAttach: 'Design system to attach',
         none: 'None',
         readingYourLibrary: 'Reading your library…',
-        theDesignSystemLibraryCould: 'The design-system library could not be read: ',
+        theDesignSystemLibraryCould: (message: unknown) => `The design-system library could not be read: ${message}`,
         noDesignSystemsInYour: 'No design systems in your library yet. Browse to a bundle below.',
         browseToABundleFolder: 'Browse to a bundle folder…',
-        inTheLibraryCouldNot: ' in the library could not be read and',
-        notListed: ' not listed.',
         chooseADifferentFolder: 'Choose a different folder…',
+        releasesInTheLibraryCouldNotBeRead: (count: number) =>
+          `${count} release${count === 1 ? '' : 's'} in the library could not be read and ${count === 1 ? 'is' : 'are'} not listed.`,
+        thisFolderAlreadyHasADirectory: <T>(folder: T) =>
+          ['This folder already has a ', folder, ' directory. Attaching leaves it as is.'] as const,
       },
       // src/renderer/src/components/workspace/newWorkspace/NewProjectStep.tsx
       newProjectStep: {
         confirmTheGitHubRepository: 'Confirm the GitHub repository',
-        create: 'Create ',
-        repositoryOnGitHub: ' repository on GitHub?',
-        goesOnYourGitHubAccount: ' goes on your GitHub account',
-        withTheFirstCommitPushed: ' with the first commit pushed.',
-        creating: 'Creating ',
-        andPublishingIt: ' and publishing it…',
         back: 'Back',
         name: 'Name',
         projectName: 'Project name',
@@ -6976,11 +7950,28 @@ export const en = {
         retry: 'Retry',
         askingGitHubWhoYouAre: 'Asking GitHub who you are…',
         owner: 'Owner',
-        yourAccountOrOneOf: 'Your account, or one of: ',
+        yourAccountOrOneOf: (orgs: unknown) => `Your account, or one of: ${orgs}`,
         visibility: 'Visibility',
         repositoryVisibility: 'Repository visibility',
         private: 'Private',
         public: 'Public',
+        createRepositoryOnGitHub: (isPrivate: boolean) =>
+          `Create ${isPrivate ? 'a private' : 'a public'} repository on GitHub?`,
+        repositoryGoesOnYourGitHubAccount: <T>(repository: T, isPublic: boolean) =>
+          [
+            repository,
+            ` goes on your GitHub account${isPublic ? ', visible to everyone,' : ''} with the first commit pushed.`,
+          ] as const,
+        couldNotCreateTheProject: 'Could not create the project.',
+        creating2: 'Creating…',
+        createRepository: 'Create repository',
+        myProject: 'my-project',
+        addAGitHubTokenIn: 'Add a GitHub token in Settings → Version control to publish.',
+        owner2: 'owner',
+        createAndPublish: 'Create and publish…',
+        createProject: 'Create project',
+        creatingAndPublishingIt: (name: unknown) => `Creating ${name} and publishing it…`,
+        creatingName: (name: unknown) => `Creating ${name}…`,
       },
     },
     pane: {
@@ -7119,6 +8110,12 @@ export const en = {
         useTailnetShares: {
           studioCouldNotReachTailscale: "Tailscale isn't reachable on this machine.",
         },
+        // src/renderer/src/components/workspace/pane/browser/browserRecording.ts
+        browserRecording: {
+          thisBuildCannotEncodeWebM: 'This build cannot encode WebM video.',
+          theCaptureGaveNoVideo: 'The capture gave no video.',
+          theTabGaveNoPicture: 'The tab gave no picture to record.',
+        },
       },
       canvas: {
         // src/renderer/src/components/workspace/pane/canvas/CanvasBoardPicker.tsx
@@ -7146,10 +8143,13 @@ export const en = {
             `When an agent on ${machineName} draws a board, it will be listed here.`,
           boardsLiveOutsideYourRepository: 'When you or an agent makes a board, it will be listed here.',
           boardsInThisProject: 'Boards in this project',
+          boardsOn: (machineName: unknown) => `Boards on ${machineName}`,
         },
         // src/renderer/src/components/workspace/pane/canvas/canvasBoardSource.ts
         canvasBoardSource: {
           couldNotBeReached: (machineName: unknown) => `${machineName} could not be reached.`,
+          aBrowserTabShowsA:
+            "A browser tab shows a paired machine's boards as pictures. Open the chat in the desktop app to edit them.",
         },
         // src/renderer/src/components/workspace/pane/canvas/CanvasEditor.tsx
         canvasEditor: {
@@ -7175,13 +8175,14 @@ export const en = {
           sVGImage: 'SVG image',
           theBoardWasNotExported: 'The board was not exported',
           cancel: 'Cancel',
+          exporting: 'Exporting…',
+          chooseFolderAndExport: 'Choose folder and export',
         },
         // src/renderer/src/components/workspace/pane/canvas/CanvasFarBoard.tsx
         canvasFarBoard: {
           sentNoPictureOfThis: (machineName: unknown) => `No preview received from ${machineName} for this board.`,
           couldNotBeReached: (machineName: unknown) => `${machineName} could not be reached.`,
           couldNotStartAChat: (machineName: unknown) => `Could not start a chat on ${machineName}`,
-          toChangeItContinueIn: ' To change it, continue in a new chat there.',
           boards: 'Boards',
           refresh: 'Refresh',
           continueInANewChat: 'Continue in a new chat',
@@ -7189,6 +8190,8 @@ export const en = {
           thisBoardCouldNotBe: 'This board could not be shown',
           tryAgain: 'Try again',
           theBoard: (name: unknown) => `The board ${name}`,
+          pictureToChangeItContinueIn: (reason: string | null, machineName: unknown) =>
+            `${reason ?? `A picture of this board on ${machineName}.`} To change it, continue in a new chat there.`,
         },
         // src/renderer/src/components/workspace/pane/canvas/canvasPickerModel.ts
         canvasPickerModel: {
@@ -7242,9 +8245,12 @@ export const en = {
           whosePictures: 'Whose pictures',
           pictures: 'Pictures',
           noPicturesFromHereYet: 'No pictures from here yet.',
-          jumpToItsMessage: ', jump to its message',
+          jumpToItsMessage: (caption: string, canJump: boolean) =>
+            `${caption}${canJump ? ', jump to its message' : ''}`,
           jumpToMessage: 'Jump to message',
           loadingPicture: 'Loading picture',
+          onAnotherMachine: 'On another machine',
+          noLongerAvailable: 'No longer available',
         },
       },
       // src/renderer/src/components/workspace/pane/paneKinds.tsx
@@ -7308,6 +8314,8 @@ export const en = {
           subagents: 'Subagents',
           theMainChat: (name: unknown) => `the main chat, ${name}`,
           backTo: (value: unknown) => `Back to ${value}`,
+          loadingEarlierTurns: 'Loading earlier turns…',
+          loadEarlierTurnsToSee: 'Load earlier turns to see older subagents',
         },
         // src/renderer/src/components/workspace/pane/panel/panelFactsFixture.tsx
         panelFactsFixture: {
@@ -7488,6 +8496,11 @@ export const en = {
         projectIcon: 'Project icon…',
         projectColor: 'Project color',
         forgetFolder: 'Forget folder…',
+        unstar: 'Unstar',
+        star: 'Star',
+        newChatWithoutAProject: 'New chat without a project',
+        resumeThisSchedule: 'Resume this schedule',
+        pauseThisSchedule: 'Pause this schedule',
       },
       // src/renderer/src/components/workspace/sidebar/DraftsSection.tsx
       draftsSection: {
@@ -7509,6 +8522,8 @@ export const en = {
         noLogoFound: 'No logo was found in the project’s folder, so the folder icon is shown.',
         cancel: 'Cancel',
         save: 'Save',
+        chooseAnother: 'Choose another…',
+        chooseFile: 'Choose file…',
       },
       // src/renderer/src/components/workspace/sidebar/restGesture.ts
       restGesture: {
@@ -7530,23 +8545,28 @@ export const en = {
         paused: 'Paused',
         pausedWithEveryScheduledAgent: 'Paused (all scheduled agents are paused)',
         nextRun: (nextFull: unknown) => `Next run ${nextFull}`,
-        runsNext: 'Runs next ',
+        runsNext: (when: unknown) => `Runs next ${when}`,
         closeStopsTheSchedule: 'Close — stops the schedule',
         closeScheduledAgent: (title: unknown) => `Close scheduled agent: ${title}`,
-        on: (name: unknown) => ` on ${name}`,
-        allScheduledAgentsPaused: ' All scheduled agents paused.',
         scheduledAgentIn: (
-          title: unknown,
-          name: unknown,
-          value: unknown,
-          words: unknown,
-          value2: unknown,
-          value3: unknown,
-        ) => `Scheduled agent: ${title}, in ${name}${value}. ${words}.${value2}${value3}`,
+          title: string,
+          project: string,
+          machine: string | null,
+          schedule: string,
+          status: string | null,
+          allPaused: boolean,
+        ) =>
+          `Scheduled agent: ${title}, in ${project}${machine ? ` on ${machine}` : ''}. ${schedule}.${status ? ` ${status}.` : ''}${allPaused ? ' All scheduled agents paused.' : ''}`,
         scheduledAgentActions: (title: unknown) => `Scheduled agent actions: ${title}`,
         open: 'Open',
         runNow: 'Run now',
         closeSchedule: 'Close schedule',
+        runInProgress: 'Run in progress',
+        runWaitingOnYou: 'Run waiting on you',
+        lastRunFailed: (failure: unknown) => `Last run failed — ${failure}`,
+        waiting: (waiting: unknown) => `Waiting: ${waiting}`,
+        resumeSchedule: 'Resume schedule',
+        pauseSchedule: 'Pause schedule',
       },
       // src/renderer/src/components/workspace/sidebar/ScheduledPauseControls.tsx
       scheduledPauseControls: {
@@ -7638,6 +8658,7 @@ export const en = {
         checkWhetherIsAnswering: (name: unknown) => `Check connection to ${name}`,
         tookBackItsPairingAsk: (name: unknown) => `${name} revoked this pairing. Click to pair again.`,
         removeFromThisDevice: (name: unknown) => `Remove ${name} from this device`,
+        pairAgain: 'Pair again',
       },
       // src/renderer/src/components/workspace/topbar/remoteGlyph.ts
       remoteGlyph: {
@@ -7860,13 +8881,9 @@ export const en = {
       settle: 'Settle',
       settle2: (title: unknown) => `Settle ${title}`,
       wakes: (relativeFromNow: unknown, toLocaleString: unknown) => `Wakes ${relativeFromNow} (${toLocaleString})`,
-      wakesIn: 'Wakes in ',
       idle: (idleSince: unknown, toLocaleString: unknown) => `Idle ${idleSince} (${toLocaleString})`,
-      idle2: 'Idle ',
       starred: 'Starred',
       rename: (title: unknown) => `Rename ${title}`,
-      on: ' (on ',
-      notOpenHere: ', not open here)',
       snoozed: ' (snoozed)',
       needsYourInput: ' (needs your input)',
       finishedWhileYouWereAway: ' (finished while you were away)',
@@ -7894,8 +8911,8 @@ export const en = {
       newScheduledAgent: 'New scheduled agent',
       starredWorkspaces: 'Starred workspaces',
       forgetFolder: (folderDisplayName: unknown) => `Forget folder “${folderDisplayName}”?`,
-      closesWorkspaceAndRemovesIt: (count: unknown, value: unknown) =>
-        `Closes ${count} workspace${value} and removes it from recents. Files on disk are kept.`,
+      closesWorkspaceAndRemovesIt: (count: number) =>
+        `Closes ${count} workspace${count === 1 ? '' : 's'} and removes it from recents. Files on disk are kept.`,
       cancel: 'Cancel',
       forgetFolder2: 'Forget folder',
       workspaceActions: 'Workspace actions',
@@ -7913,6 +8930,11 @@ export const en = {
       worktreeFreedAfterMergeRestored: 'Worktree freed after merge · restored when you open the chat',
       agentWorking: 'Agent working',
       watchingPullRequest2: (watching: unknown) => `Watching pull request #${watching}`,
+      wakesInWhen: (when: string) => `Wakes in ${when}`,
+      idleAgo: (ago: string) => `Idle ${ago}`,
+      onMachine: (machine: string, notOpenHere: boolean) => ` (on ${machine}${notOpenHere ? ', not open here)' : ''}`,
+      moreTerminals: (count: number) => `+${count} more ${count === 1 ? 'terminal' : 'terminals'}`,
+      dropToExtract: 'Drop to extract',
     },
   },
   worktree: {
@@ -7922,22 +8944,15 @@ export const en = {
       prunable: 'Prunable',
       locked: 'Locked',
       forceRemoveWorktree: 'Force remove worktree?',
-      worktree: 'Worktree ',
-      hasUncommittedChangesThatWill: ' has uncommitted changes that will be lost. Type ',
-      toConfirm: ' to confirm.',
       typeRemoveToConfirm: 'Type "remove" to confirm',
       forceRemove: 'Force remove',
       discardTheChanges: 'Discard the changes?',
-      uncommittedChangesIn: 'Uncommitted changes in ',
-      areDeletedCommitsStayThe: ' are deleted; commits stay. The worktree returns to the pool.',
       discardChanges: 'Discard changes',
       remove: (id: unknown) => `Remove ${id}?`,
       deletesTheFolderNothingUncommitted:
         "Deletes the folder; nothing uncommitted is lost. The next chat's worktree starts without dependencies.",
       remove2: 'Remove',
       releaseTheAgentLock: 'Release the agent lock?',
-      isLockedByAnAgent:
-        ' is locked by an agent in another BuildDog profile. Release it only if that profile no longer uses it.',
       releaseLock: 'Release lock',
       worktrees: 'Worktrees',
       worktreeListActions: 'Worktree list actions',
@@ -7964,6 +8979,24 @@ export const en = {
       removeWorktree: 'Remove worktree',
       onlyTheDefaultCheckoutAdd:
         'This repository has only its default checkout. Add a worktree to run agents side by side.',
+      worktreeHasUncommittedChanges: <T>(branch: T, word: T) =>
+        ['Worktree ', branch, ' has uncommitted changes that will be lost. Type ', word, ' to confirm.'] as const,
+      uncommittedChangesAreDeleted: <T>(branch: T) =>
+        ['Uncommitted changes in ', branch, ' are deleted; commits stay. The worktree returns to the pool.'] as const,
+      worktreeIsLockedByAnAgent: <T>(branch: T) =>
+        [
+          'Worktree ',
+          branch,
+          ' is locked by an agent in another BuildDog profile. Release it only if that profile no longer uses it.',
+        ] as const,
+      enterAWorktreeNameAnd: 'Enter a worktree name and branch.',
+      revealedWorktreePath: 'Revealed worktree path.',
+      openedTerminalInWorktree: 'Opened terminal in worktree.',
+      removeCancelled: 'Remove cancelled.',
+      done: 'Done.',
+      removed: 'Removed.',
+      newWorktree: '+ New worktree',
+      featureLogin: 'feature-login',
     },
   },
 }

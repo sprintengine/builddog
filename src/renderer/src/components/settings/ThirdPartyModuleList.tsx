@@ -275,8 +275,8 @@ export function ExtensionListRow({
               {updatable && module.update ? (
                 <OutlineButton size="xs" disabled={pending} onClick={() => actions.onUpdate?.(module)}>
                   {module.update.held
-                    ? `Review version ${module.update.version}`
-                    : `Update to ${module.update.version}`}
+                    ? appCopy.settings.thirdPartyModuleList.reviewVersion(module.update.version)
+                    : appCopy.settings.thirdPartyModuleList.updateTo(module.update.version)}
                 </OutlineButton>
               ) : null}
               <span className="flex-1" />
@@ -346,10 +346,10 @@ export function RejectedFolders({
   if (rejected.length === 0) return null
   return (
     <InlineNotice tone="warn">
-      {rejected.length === 1
-        ? 'An extension folder couldn’t be loaded: '
-        : `${rejected.length} extension folders couldn’t be loaded: `}
-      {rejected.map((entry) => entry.issues[0]?.message ?? entry.path).join('; ')}
+      {appCopy.settings.thirdPartyModuleList.extensionFoldersCouldNotBeLoaded(
+        rejected.length,
+        rejected.map((entry) => entry.issues[0]?.message ?? entry.path).join('; '),
+      )}
     </InlineNotice>
   )
 }

@@ -80,7 +80,9 @@ function LoadEarlier({ family }: { family: SubagentFamily }) {
       onClick={family.loadEarlier}
       className="mt-1"
     >
-      {family.loadingEarlier ? 'Loading earlier turns…' : 'Load earlier turns to see older subagents'}
+      {family.loadingEarlier
+        ? copy.workspace.pane.panel.chatPanelSubagents.loadingEarlierTurns
+        : copy.workspace.pane.panel.chatPanelSubagents.loadEarlierTurnsToSee}
     </GhostButton>
   )
 }

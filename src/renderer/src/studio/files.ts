@@ -179,6 +179,7 @@ export const filesApi: FilesApi = {
   watchPath: async (path, cb, options = {}) => {
     // A folder on an SSH machine is not watched: its views refresh by asking again.
     if (isMachinePath(path) || !(await call('files.exists', { path })).exists)
+      // not-copy: every caller of watchPath catches this and carries on without a watch, showing nothing.
       throw new Error(`Cannot watch missing path: ${path}`)
     const stop = followWindowStudioPush({
       topic: 'files.watchPath',

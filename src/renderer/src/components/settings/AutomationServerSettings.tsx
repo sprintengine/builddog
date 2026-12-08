@@ -53,7 +53,11 @@ export function AutomationServerSettings() {
             )
           }
         >
-          <span className="text-body text-[color:var(--text-muted)]">{status.running ? 'Always on' : 'Off'}</span>
+          <span className="text-body text-[color:var(--text-muted)]">
+            {status.running
+              ? appCopy.settings.automationServerSettings.alwaysOn
+              : appCopy.settings.automationServerSettings.off}
+          </span>
         </SettingsRow>
         {bridgeCommand ? (
           <SettingsRow label={appCopy.settings.automationServerSettings.bridgeCommand}>

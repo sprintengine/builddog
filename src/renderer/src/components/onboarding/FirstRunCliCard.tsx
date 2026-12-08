@@ -165,7 +165,7 @@ export default function FirstRunCliCard({ onDismiss }: { onDismiss: () => void }
                               {appCopy.onboarding.firstRunCliCard.installing}
                             </>
                           ) : (
-                            'Install'
+                            appCopy.onboarding.firstRunCliCard.install
                           )}
                         </PrimaryButton>
                       ) : null

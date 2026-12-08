@@ -89,6 +89,7 @@ export function loadCodeLanguage(language: string): Promise<HighlighterCore> {
   if (promise) return promise
   // Only Studio's own grammars load here, on the window's thread; an
   // extension's are tokenized in a worker of their own (grammarHost.ts).
+  // not-copy: every caller catches this and leaves the code plain without showing the message.
   if (!Object.hasOwn(languages, language)) return Promise.reject(new Error(`No bundled grammar for ${language}.`))
   highlighter ??= createHighlighterCore({
     themes: [CODE_THEME_REGISTRATION],

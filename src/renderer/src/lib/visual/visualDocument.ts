@@ -29,6 +29,7 @@ import {
   visualThemeFrom,
   type VisualTheme,
 } from '../../../../shared/visual-document'
+import { copy } from '../../../../shared/copy'
 
 type Purify = typeof import('dompurify').default
 
@@ -196,7 +197,7 @@ export async function drawVisual(appearance: string, source: string): Promise<Vi
     return refused
   }
   const purify = await loadPurify().catch(() => null)
-  if (!purify) return { error: 'the visual renderer could not be loaded', retry: true }
+  if (!purify) return { error: copy.lib.visual.visualDocument.theVisualRendererCouldNot, retry: true }
   const result = buildVisualDocument(purify, source, readVisualTheme())
   remember(key, result)
   return result

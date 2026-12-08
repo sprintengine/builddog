@@ -32,6 +32,7 @@ import { canvasRoundness, carryFrom, patchNeedsRebuild, toLibrarySkeleton } from
 import type { LibrarySkeleton, SkeletonCarry } from './skeletonMap'
 import { SceneDraft, stampVersion } from './versioning'
 import type { Stamp } from './versioning'
+import { copy as appCopy } from '../../../shared/copy'
 
 export type ApplyEditOutcome = {
   elements: CanvasElement[]
@@ -139,7 +140,7 @@ function runDeletes(draft: SceneDraft, ids: string[], stamp: Stamp, warnings: st
   for (const id of ids) {
     const element = draft.get(id)
     if (!element) {
-      throw new CanvasWorkerError('unknown_element', `${id} is not on this board, so it cannot be deleted.`)
+      throw new CanvasWorkerError('unknown_element', appCopy.canvasWorker.applyEdit.cannotBeDeleted(id))
     }
     if (element.isDeleted === true) {
       warnings.push(`${id} was already deleted; the tombstone was left as it was.`)
@@ -196,7 +197,7 @@ function runStyleUpdates(
   for (const entry of updates) {
     const element = draft.get(entry.id)
     if (!element) {
-      throw new CanvasWorkerError('unknown_element', `${entry.id} is not on this board, so it cannot be updated.`)
+      throw new CanvasWorkerError('unknown_element', appCopy.canvasWorker.applyEdit.cannotBeUpdated(entry.id))
     }
     if (element.isDeleted === true) {
       warnings.push(`${entry.id} is deleted; the update to it was skipped.`)

@@ -297,6 +297,7 @@ const ComposerTrayMinimised = React.memo(function ComposerTrayMinimised({
 // a row stays readable stacked beside rows of another.
 const TINT: Record<ComposerTrayTone, string | undefined> = {
   warn: 'color-mix(in srgb, var(--tone-warn) 7%, transparent)',
+  // not-copy: A CSS colour value, which the browser reads and no person does.
   error: 'color-mix(in srgb, var(--tone-error) 7%, transparent)',
   neutral: undefined,
 }

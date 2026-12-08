@@ -115,7 +115,9 @@ export function SkillPage({
           ) : null}
           {installed && onRemove ? (
             <OutlineButton size="md" onClick={onRemove} disabled={installing}>
-              {installing ? 'Removing…' : 'Remove'}
+              {installing
+                ? appCopy.workspace.globalSurface.extensions.skills.skillPage.removing
+                : appCopy.workspace.globalSurface.extensions.skills.skillPage.remove}
             </OutlineButton>
           ) : null}
           {/* Installing is no longer the end of the page. Once the skill is in
@@ -131,11 +133,15 @@ export function SkillPage({
           ) : null}
           {installed ? (
             <OutlineButton size="md" onClick={onInstall} disabled={!availability.enabled || installing}>
-              {installing ? 'Installing…' : 'Reinstall'}
+              {installing
+                ? appCopy.workspace.globalSurface.extensions.skills.skillPage.installing
+                : appCopy.workspace.globalSurface.extensions.skills.skillPage.reinstall}
             </OutlineButton>
           ) : (
             <PrimaryButton size="md" onClick={onInstall} disabled={!availability.enabled || installing}>
-              {installing ? 'Installing…' : INSTALL_SKILL_LABEL}
+              {installing
+                ? appCopy.workspace.globalSurface.extensions.skills.skillPage.installing
+                : INSTALL_SKILL_LABEL}
             </PrimaryButton>
           )}
           {installed || onInstallForUse ? (
@@ -195,7 +201,9 @@ function SkillFacts({
           {longDescription ? (
             <div className="mt-1">
               <LinkButton ink="quiet" onClick={() => setDescriptionOpen((open) => !open)}>
-                {descriptionOpen ? 'Less' : 'More'}
+                {descriptionOpen
+                  ? appCopy.workspace.globalSurface.extensions.skills.skillPage.less
+                  : appCopy.workspace.globalSurface.extensions.skills.skillPage.more}
               </LinkButton>
             </div>
           ) : null}
@@ -237,12 +245,10 @@ function SkillFacts({
           </ul>
         ) : null}
         <p className="mt-1.5 text-meta leading-5 text-[color:var(--text-subtle)]">
-          {skill.allowedTools.length > 0
-            ? "Declared by the skill's own allowed-tools. "
-            : 'This skill declares no allowed-tools. '}
-          {skill.hasExecutables
-            ? 'It ships executable files, which an agent may run once installed.'
-            : 'It ships no executable files.'}
+          {appCopy.workspace.globalSurface.extensions.skills.skillPage.allowedToolsAndExecutables(
+            skill.allowedTools.length > 0,
+            skill.hasExecutables,
+          )}
         </p>
       </section>
     </div>

@@ -185,7 +185,7 @@ export function RecommendedSources({
                       label={appCopy.workspace.globalSurface.extensions.catalogue.recommendedSources.adding}
                     />
                   ) : (
-                    'Add'
+                    appCopy.workspace.globalSurface.extensions.catalogue.recommendedSources.add
                   )}
                 </GhostButton>
               }

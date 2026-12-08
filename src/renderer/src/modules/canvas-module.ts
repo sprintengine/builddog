@@ -1,5 +1,6 @@
 import { CANVAS_MODULE_DEFAULT_ENABLED } from '../../../shared/modules/manifest'
 import type { RendererModule } from './renderer-host'
+import { copy } from '../../../shared/copy'
 
 // The Canvas pane tab as a renderer-only capability module. Like git, the
 // BACKEND is foundational: main owns the `.excalidraw` file,
@@ -25,8 +26,7 @@ export const canvasRendererModule: RendererModule = {
     version: 1,
     publisher: 'sprintengine',
     category: 'insight',
-    summary:
-      'A whiteboard tab in the workspace pane, backed by a board file in the project. Disabling hides the tab; the board files and the canvas tools stay.',
+    summary: copy.modules.canvasModule.aWhiteboardTabInThe,
     // Shared with main, which has no manifest of this module to resolve.
     defaultEnabled: CANVAS_MODULE_DEFAULT_ENABLED,
   },

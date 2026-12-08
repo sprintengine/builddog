@@ -102,7 +102,7 @@ export function UpdateEverythingCard() {
     <>
       <SettingsRow label={copy.settings.updateEverythingCard.updateEverything} help={summary}>
         <OutlineButton disabled={running || outdated.count === 0} onClick={() => void run()}>
-          {running ? 'Updating…' : 'Update everything'}
+          {running ? copy.settings.updateEverythingCard.updating : copy.settings.updateEverythingCard.updateEverything}
         </OutlineButton>
       </SettingsRow>
       {items && items.length === 0 ? (

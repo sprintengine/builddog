@@ -128,7 +128,7 @@ export function ProviderSettingsTab() {
     async (provider: ConversationProviderListEntry) => {
       const draft = (drafts[provider.id] ?? '').trim()
       if (!draft) {
-        setMessage(provider.id, { tone: 'warn', text: 'Enter an API key before saving.' })
+        setMessage(provider.id, { tone: 'warn', text: appCopy.settings.providerSettingsTab.enterAnAPIKeyBefore })
         return
       }
       setPending((current) => ({ ...current, [provider.id]: 'saving' }))
@@ -138,7 +138,7 @@ export function ProviderSettingsTab() {
         if (result.ok) {
           applyStatusResult(provider.id, result)
           setDrafts((current) => ({ ...current, [provider.id]: '' }))
-          setMessage(provider.id, { tone: 'info', text: 'API key saved.' })
+          setMessage(provider.id, { tone: 'info', text: appCopy.settings.providerSettingsTab.aPIKeySaved })
         } else {
           setMessage(provider.id, { tone: 'error', text: result.message })
         }
@@ -165,7 +165,7 @@ export function ProviderSettingsTab() {
         const result = await windowChatServices().providers.clearSecret({ providerId: provider.id })
         if (result.ok) {
           applyStatusResult(provider.id, result)
-          setMessage(provider.id, { tone: 'info', text: 'API key removed.' })
+          setMessage(provider.id, { tone: 'info', text: appCopy.settings.providerSettingsTab.aPIKeyRemoved })
         } else {
           setMessage(provider.id, { tone: 'error', text: result.message })
         }
@@ -309,7 +309,9 @@ function ProviderRow({
                 />
                 {canClear ? (
                   <OutlineButton size="md" onClick={onClear} disabled={busy} className="shrink-0">
-                    {pending === 'clearing' ? 'Removing…' : 'Remove'}
+                    {pending === 'clearing'
+                      ? appCopy.settings.providerSettingsTab.removing
+                      : appCopy.settings.providerSettingsTab.remove}
                   </OutlineButton>
                 ) : null}
               </div>
@@ -326,8 +328,7 @@ function ProviderRow({
           ) : (
             <div className="space-y-1.5">
               <label htmlFor={inputId} className="sr-only">
-                {provider.displayName}
-                {appCopy.settings.providerSettingsTab.aPIKey}
+                {appCopy.settings.providerSettingsTab.apiKeyFor(provider.displayName)}
               </label>
               <div className="flex items-center gap-2">
                 <Input
@@ -347,7 +348,9 @@ function ProviderRow({
                   className={`min-w-0 flex-1 ${MONO_FIELD}`}
                 />
                 <PrimaryButton size="md" onClick={onSave} disabled={busy || !draft.trim()} className="shrink-0">
-                  {pending === 'saving' ? 'Saving…' : 'Save'}
+                  {pending === 'saving'
+                    ? appCopy.settings.providerSettingsTab.saving
+                    : appCopy.settings.providerSettingsTab.save}
                 </PrimaryButton>
               </div>
             </div>

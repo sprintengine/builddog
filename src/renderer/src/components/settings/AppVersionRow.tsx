@@ -151,7 +151,9 @@ export function AppVersionRow({
               disabled={pending || action === 'installing'}
             >
               {pending || action === 'installing' ? <Spinner className="icon-sm" /> : null}
-              {pending || action === 'installing' ? 'Restarting…' : 'Restart to update'}
+              {pending || action === 'installing'
+                ? copy.settings.appVersionRow.restarting
+                : copy.settings.appVersionRow.restartToUpdate}
             </PrimaryButton>
           ) : action === 'download' ? (
             <PrimaryButton

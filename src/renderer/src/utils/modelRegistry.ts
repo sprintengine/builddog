@@ -46,6 +46,7 @@ const models = new Map<string, Model>()
 // is a corrupt model rather than a state to handle.
 function rootRowId(model: Model): string {
   const row = model.getRootRow()
+  // not-copy: every layout model has a root row, so only a programming mistake can raise this.
   if (!row) throw new Error('The layout model has no root row.')
   return row.getId()
 }

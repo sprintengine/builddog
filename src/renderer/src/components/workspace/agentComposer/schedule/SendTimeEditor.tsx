@@ -114,7 +114,9 @@ export function SendTimeEditor({
         ) : (
           <>
             <p className="text-heading font-medium text-[color:var(--text-strong)]">
-              {limitReset?.on ? 'When the usage limit resets' : sendTimeWords(at, now)}
+              {limitReset?.on
+                ? copy.workspace.agentComposer.schedule.sendTimeEditor.whenTheUsageLimitResets
+                : sendTimeWords(at, now)}
             </p>
             <p className="mt-0.5 text-meta tabular-nums text-[color:var(--text-subtle)]">
               {limitReset?.on ? `${sendTimeWords(at, now)} · ${fromNow}` : fromNow}
@@ -127,8 +129,7 @@ export function SendTimeEditor({
         <div className="flex items-center gap-2 text-meta text-[color:var(--text-subtle)]">
           <ScheduleGlyph className="icon-xs shrink-0" />
           <span className="min-w-0 flex-1 truncate">
-            {copy.workspace.agentComposer.schedule.sendTimeEditor.yourTime}
-            {timezone}
+            {copy.workspace.agentComposer.schedule.sendTimeEditor.yourTimeZone(timezone)}
           </span>
         </div>
       ) : null}

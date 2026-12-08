@@ -1,6 +1,7 @@
 import type { CanvasWorkerTransport } from '../../../../main/canvas/canvas-worker-host'
 import type { CanvasWorkerReport, CanvasWorkerResponse } from '../../../../shared/canvas/worker-protocol'
 import { CANVAS_FRAME_CHANNEL, readFrameMessage } from './frameProtocol'
+import { copy } from '../../../../shared/copy'
 
 // The page's end of the canvas worker in a web tab (phase 9 spec, 3.8): the
 // worker document the desktop opens in a hidden window, loaded here in a
@@ -67,7 +68,10 @@ export function createFrameWorkerTransport(options: FrameWorkerTransportOptions 
     })
     frame = element
     const handshake = new Promise<void>((settle, reject) => {
-      const timer = setTimeout(() => reject(new Error('The canvas worker did not report ready.')), readyTimeoutMs)
+      const timer = setTimeout(
+        () => reject(new Error(copy.web.canvas.frameWorkerTransport.theCanvasWorkerDidNot)),
+        readyTimeoutMs,
+      )
       const onMessage = (event: MessageEvent) => {
         const message = readFrameMessage(event, { source: element.contentWindow, origin: window.location.origin })
         if (!message) return
@@ -94,7 +98,7 @@ export function createFrameWorkerTransport(options: FrameWorkerTransportOptions 
       element.addEventListener('error', () => {
         clearTimeout(timer)
         if (report && frame === element) crashed('the worker document failed')
-        else reject(new Error('The canvas worker document did not load.'))
+        else reject(new Error(copy.web.canvas.frameWorkerTransport.theCanvasWorkerDocumentDid))
       })
     })
     element.src = src()
@@ -114,7 +118,7 @@ export function createFrameWorkerTransport(options: FrameWorkerTransportOptions 
     },
     post(request) {
       const target = frame?.contentWindow
-      if (!target) throw new Error('The canvas worker frame is gone.')
+      if (!target) throw new Error(copy.web.canvas.frameWorkerTransport.theCanvasWorkerFrameIs)
       target.postMessage({ channel: CANVAS_FRAME_CHANNEL, type: 'request', request }, window.location.origin)
     },
     onResponse(cb) {

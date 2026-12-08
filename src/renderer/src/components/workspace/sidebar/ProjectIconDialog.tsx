@@ -190,7 +190,9 @@ function ProjectIconDialogBody({
               <>
                 <div className="flex min-w-0 items-center gap-2">
                   <OutlineButton size="sm" onClick={() => void chooseFile()}>
-                    {file ? 'Choose another…' : 'Choose file…'}
+                    {file
+                      ? copy.workspace.sidebar.projectIconDialog.chooseAnother
+                      : copy.workspace.sidebar.projectIconDialog.chooseFile}
                   </OutlineButton>
                   {file ? (
                     <span

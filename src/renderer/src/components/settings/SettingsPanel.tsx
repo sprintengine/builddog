@@ -457,29 +457,30 @@ function VersionControlStateLine({ view }: { view: VersionControlRowView }) {
     case 'authenticated':
       return (
         <>
-          {'Authenticated as '}
-          <ProviderStateId>{view.login}</ProviderStateId>
+          {appCopy.settings.settingsPanel.authenticatedAs(<ProviderStateId key="login">{view.login}</ProviderStateId>)}
         </>
       )
     case 'unauthenticated':
       return (
         <>
-          {'Not authenticated — '}
-          <ProviderStateId>{view.command}</ProviderStateId>
+          {appCopy.settings.settingsPanel.notAuthenticatedRun(
+            <ProviderStateId key="command">{view.command}</ProviderStateId>,
+          )}
         </>
       )
     case 'not-installed':
       return view.command ? (
         <>
-          {'Not installed — '}
-          <ProviderStateId>{view.command}</ProviderStateId>
-          {view.thenAuthenticate ? ', then authenticate' : null}
+          {appCopy.settings.settingsPanel.notInstalledRun(
+            <ProviderStateId key="command">{view.command}</ProviderStateId>,
+            Boolean(view.thenAuthenticate),
+          )}
         </>
       ) : (
         <>
-          {'Not installed — no '}
-          <ProviderStateId>{view.binary}</ProviderStateId>
-          {' on PATH'}
+          {appCopy.settings.settingsPanel.notInstalledNoBinaryOnPath(
+            <ProviderStateId key="binary">{view.binary}</ProviderStateId>,
+          )}
         </>
       )
     case 'probe-failed':

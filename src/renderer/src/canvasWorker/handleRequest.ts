@@ -14,6 +14,7 @@ import { applyEdit } from './applyEdit'
 import type { CanvasEditorBridge } from './editorBridge'
 import { CanvasWorkerError, toCanvasError } from './errors'
 import { applyLayout } from './layout'
+import { copy } from '../../../shared/copy'
 
 export function createRequestHandler(bridge: CanvasEditorBridge) {
   return async function handleRequest(request: CanvasWorkerRequest): Promise<CanvasWorkerResponse> {
@@ -85,6 +86,7 @@ async function dispatch(
     }
     default: {
       const kind = isRecord(request) ? String((request as { kind?: unknown }).kind) : 'nothing'
+      // not-copy: Main checks the request kind before it sends a request, so only a broken caller reaches this and no person reads it.
       throw new CanvasWorkerError('invalid_edit', `This worker does not know the request kind "${kind}".`)
     }
   }
@@ -130,7 +132,7 @@ function framedElements(elements: CanvasElement[], elementIds: string[] | undefi
     (element) => wanted.has(element.id) || (typeof element.containerId === 'string' && wanted.has(element.containerId)),
   )
   if (out.length === 0) {
-    throw new CanvasWorkerError('invalid_scene', 'None of those elements are on this board.')
+    throw new CanvasWorkerError('invalid_scene', copy.canvasWorker.handleRequest.noneOfThoseElementsAre)
   }
   return out
 }

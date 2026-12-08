@@ -135,7 +135,7 @@ function ReplayBand({
         className="min-w-0 truncate text-body font-medium tracking-tight text-[color:var(--text-strong)]"
         title={title}
       >
-        {`Replay · ${title}`}
+        {copy.panels.agentChat.conversationReplayView.replay(title)}
       </span>
       {children ?? <span className="flex-1" />}
       <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-[color:var(--border-subtle)]" />

@@ -2070,8 +2070,7 @@ export function DiffViewer({
             className="flex h-7 shrink-0 items-center gap-1.5 px-3 text-meta text-[color:var(--text-muted)]"
           >
             <span className="truncate">
-              {appCopy.auxWindows.diffViewer.showing}
-              {narrowedCounts.shown} of {narrowedCounts.total} changed {narrowedCounts.total === 1 ? 'file' : 'files'}
+              {appCopy.auxWindows.diffViewer.showing(narrowedCounts.shown, narrowedCounts.total)}
             </span>
             <span aria-hidden="true">·</span>
             <LinkButton onClick={() => setPathsShownAll(pathsKey)}>{appCopy.auxWindows.diffViewer.showAll}</LinkButton>

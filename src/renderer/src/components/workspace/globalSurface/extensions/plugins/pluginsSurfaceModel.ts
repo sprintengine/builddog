@@ -22,6 +22,7 @@ import {
   type SkillSource,
   isGithubDotComRepo,
 } from '../../../../../../../shared/skills'
+import { copy } from '../../../../../../../shared/copy'
 
 const HARNESS_LABEL: Record<SkillHarness, string> = {
   claude: 'Claude Code',
@@ -317,13 +318,20 @@ export function derivePluginInstallAvailability(
   if (!workspaceRoot) {
     return {
       enabled: false,
-      reason: 'Open a workspace to install a plugin — a plugin installs into a workspace, not into the app.',
+      reason: copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.openAWorkspaceToInstall,
     }
   }
   if (!plugin) return { enabled: false, reason: null }
-  if (harnesses.length === 0) return { enabled: false, reason: 'No agent CLI on this machine reads plugins or skills.' }
+  if (harnesses.length === 0)
+    return {
+      enabled: false,
+      reason: copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.noAgentCLIOnThis,
+    }
   if (!plugin.componentsKnown) {
-    return { enabled: false, reason: 'Read this plugin before installing from it.' }
+    return {
+      enabled: false,
+      reason: copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.readThisPluginBeforeInstalling,
+    }
   }
   return { enabled: true, reason: null }
 }

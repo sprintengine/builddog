@@ -22,6 +22,8 @@
 // the page (`withoutRemoteImages`); and the SVG that comes back is sanitized
 // once more before the page keeps it (`sanitizeDiagramSvg`).
 
+import { copy } from '../../../../shared/copy'
+
 type Mermaid = typeof import('mermaid').default
 type Purify = typeof import('dompurify').default
 type Engine = { mermaid: Mermaid; purify: Purify }
@@ -630,7 +632,7 @@ export function drawDiagram(appearance: string, source: string): Promise<Diagram
       return refused
     }
     const loaded = await loadEngine().catch(() => null)
-    if (!loaded) return { error: 'The diagram renderer could not be loaded', retry: true }
+    if (!loaded) return { error: copy.lib.diagram.mermaidDiagram.theDiagramRendererCouldNot, retry: true }
     const result = await render(loaded, source)
     if (!('retry' in result)) remember(key, result)
     return result

@@ -27,7 +27,7 @@ export const designRendererModule: RendererModule = {
     version: 1,
     publisher: 'sprintengine',
     category: 'insight',
-    summary: 'The Design door: see the design systems you have, rendered, and point at new ones on disk.',
+    summary: copy.modules.designModule.theDesignDoorSeeThe,
     defaultEnabled: true,
   },
   registerRenderer(host) {

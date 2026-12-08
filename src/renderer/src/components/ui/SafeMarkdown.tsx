@@ -101,7 +101,7 @@ function renderSafeLink(links: SafeMarkdownLinks, href: string, label: React.Rea
 function renderImageChip(_src: string, alt: string): React.ReactNode {
   return (
     <span className="inline-block rounded-xs border border-[color:var(--border-subtle)] px-[0.35em] text-[0.9em] text-[color:var(--text-muted)]">
-      {alt ? `Image: ${alt}` : 'Image'}
+      {alt ? appCopy.ui.safeMarkdown.image(alt) : appCopy.ui.safeMarkdown.image2}
     </span>
   )
 }

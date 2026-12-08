@@ -2458,7 +2458,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
                 )
               }
             >
-              {contextMenu.directoryToggle === 'collapse' ? 'Collapse' : 'Expand'}
+              {contextMenu.directoryToggle === 'collapse'
+                ? appCopy.panels.fileExplorer.collapse
+                : appCopy.panels.fileExplorer.expand}
             </MenuItem>
           ) : null}
           {contextMenu.entry ? <MenuDivider /> : null}

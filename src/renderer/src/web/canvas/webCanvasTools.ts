@@ -137,6 +137,7 @@ export function createWebCanvasTools(
   })
   const definitions = registrations.map((registration): ToolDefinition => {
     if (!registration.name.startsWith('canvas.'))
+      // not-copy: createCanvasTools only makes canvas tools, so only a programming mistake can raise this.
       throw new Error(`"${registration.name}" is not a canvas tool and cannot be offered in the canvas toolset.`)
     return {
       name: registration.name.slice('canvas.'.length),

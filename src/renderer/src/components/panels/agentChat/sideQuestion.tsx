@@ -113,11 +113,13 @@ export function useSideQuestion(api: SideQuestionApi | null): SideQuestionState 
       .ask({ requestId: id, question, history })
       .then((result) => {
         if (result.ok) settle({ answer: result.answer })
-        else if (result.cancelled) settle({ error: 'Called off before it was answered.' })
+        else if (result.cancelled) settle({ error: copy.panels.agentChat.sideQuestion.calledOffBeforeItWas })
         else settle({ error: result.message })
       })
       .catch((error: unknown) =>
-        settle({ error: error instanceof Error ? error.message : 'The side question was not answered.' }),
+        settle({
+          error: error instanceof Error ? error.message : copy.panels.agentChat.sideQuestion.theSideQuestionWasNot,
+        }),
       )
   }, [])
 
@@ -257,7 +259,9 @@ export function SideQuestionDrawer({
                 .finally(() => setContinuing(false))
             }}
           >
-            {continuing ? 'Forking…' : 'Continue in a new chat'}
+            {continuing
+              ? copy.panels.agentChat.sideQuestion.forking
+              : copy.panels.agentChat.sideQuestion.continueInANewChat}
           </GhostButton>
         </span>
       </Tooltip>

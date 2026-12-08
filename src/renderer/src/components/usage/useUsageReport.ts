@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UsagePeerMode, UsageReport, UsageReportRequest } from '../../../../shared/usage-report'
 import { windowChatStores, type ChatStoresApi } from '../../studio/chatStores'
 import { usageWindow, type UsageRange, type UsageWindow } from './usageDashboardModel'
+import { copy } from '../../../../shared/copy'
 
 // The dashboard's report for a range, asked of main when the range is shown
 // and again on refresh. The last answer per range is kept for this session of
@@ -60,7 +61,7 @@ export function useUsageReport(
       const ticket = ++request.current
       setAsking(false)
       if (typeof api?.usageReport !== 'function') {
-        setError('Usage is not available in this window.')
+        setError(copy.usage.useUsageReport.usageIsNotAvailableIn)
         return
       }
       const usageReport = api.usageReport

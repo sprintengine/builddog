@@ -159,7 +159,7 @@ export function LocalAppsSettings() {
       setDraft(null)
       setNow(Date.now())
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Couldn’t make a pairing code.')
+      setError(failure instanceof Error ? failure.message : copy.settings.localAppsSettings.couldntMakeAPairingCode)
     }
   }
 
@@ -220,7 +220,9 @@ export function LocalAppsSettings() {
               {app.scopes.includes('tools:offer') ? (
                 <div className="mt-2 space-y-2">
                   <p className="whitespace-pre-line text-meta text-[color:var(--text-muted)]">
-                    {app.toolsets.length > 0 ? toolsetsLine(app.toolsets) : 'Has not offered any tools yet.'}
+                    {app.toolsets.length > 0
+                      ? toolsetsLine(app.toolsets)
+                      : copy.settings.localAppsSettings.hasNotOfferedAnyTools}
                   </p>
                   <Field label={copy.settings.localAppsSettings.itsToolsReach}>
                     <Select
@@ -252,7 +254,9 @@ export function LocalAppsSettings() {
             label={copy.settings.localAppsSettings.noAppsArePaired}
             help="When a script or app built with @builddog/agent-sdk pairs with BuildDog, it will be listed here."
           >
-            <span className="text-body text-[color:var(--text-muted)]">{status.running ? 'Ready' : 'Off'}</span>
+            <span className="text-body text-[color:var(--text-muted)]">
+              {status.running ? copy.settings.localAppsSettings.ready : copy.settings.localAppsSettings.off}
+            </span>
           </SettingsRow>
         ) : null}
       </SettingCard>
@@ -279,7 +283,7 @@ export function LocalAppsSettings() {
               <Field label={copy.settings.localAppsSettings.name} htmlFor={nameId}>
                 <Input
                   value={draft.name}
-                  placeholder="release-bot"
+                  placeholder={copy.settings.localAppsSettings.releaseBot}
                   onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                 />
               </Field>
@@ -338,9 +342,7 @@ export function LocalAppsSettings() {
       {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
       {status.lastError ? (
         <InlineNotice tone="error">
-          {elsewhere
-            ? `${status.lastError} Pair and revoke apps from the copy of BuildDog that is serving it.`
-            : status.lastError}
+          {elsewhere ? copy.settings.localAppsSettings.pairAndRevokeAppsFrom(status.lastError) : status.lastError}
         </InlineNotice>
       ) : null}
     </section>

@@ -13,6 +13,7 @@
 // - the resolved unsubscribe closure tears down the fs watcher.
 
 import { watchEventPaths } from '../../../shared/file-watch-event'
+import { copy } from '../../../shared/copy'
 
 export type WorkspaceFileWatchEvent = {
   relativePath: string
@@ -63,9 +64,7 @@ export function createWorkspaceFileWatcher(ports: WorkspaceFileWatchPorts): Work
     if (pathIssue) throw new Error(pathIssue)
     const folderPath = ports.resolveFolderPath(workspaceId)
     if (!folderPath) {
-      throw new Error(
-        `Workspace "${workspaceId}" has no project folder to watch (unknown, folderless, or not resolvable yet).`,
-      )
+      throw new Error(copy.modules.workspaceFileWatch.workspaceHasNoProjectFolder(workspaceId))
     }
     const separator = folderPath.includes('\\') && !folderPath.includes('/') ? '\\' : '/'
     const absolutePath = `${folderPath.replace(/[\\/]+$/, '')}${separator}${relativePath}`

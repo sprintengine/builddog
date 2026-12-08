@@ -378,9 +378,12 @@ export function CliInstallControl({
             </div>
           ) : methods.length === 0 ? (
             <p className="text-body leading-5 text-[color:var(--text-muted)]">
-              {copy.settings.cliInstallControl.noInstallerForThisPlatform}{' '}
-              <span className="font-mono text-[color:var(--text-default)]">{binary}</span>
-              {copy.settings.cliInstallControl.yourselfThenSetItsPath} {hostDriven ? 'in Settings → Agents.' : 'above.'}
+              {copy.settings.cliInstallControl.noInstallerForThisPlatform(
+                <span key="binary" className="font-mono text-[color:var(--text-default)]">
+                  {binary}
+                </span>,
+                hostDriven,
+              )}
             </p>
           ) : (
             <>
@@ -404,7 +407,9 @@ export function CliInstallControl({
                       disabled={installing || !selectedMethod?.available}
                       className="h-control-md"
                     >
-                      {installing ? 'Installing…' : 'Run install'}
+                      {installing
+                        ? copy.settings.cliInstallControl.installing
+                        : copy.settings.cliInstallControl.runInstall}
                     </PrimaryButton>
                     {!installing && (
                       <GhostButton
@@ -432,7 +437,7 @@ export function CliInstallControl({
 
               {(installing || log) && (
                 <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] bg-[color:var(--bg-app)] px-2.5 py-1.5 font-mono text-meta leading-[1.5] text-[color:var(--text-muted)]">
-                  {plainLog || 'Starting…'}
+                  {plainLog || copy.settings.cliInstallControl.starting}
                 </pre>
               )}
 

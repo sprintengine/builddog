@@ -78,6 +78,7 @@ export function findKeybindingConflicts(
           keybinding,
           conflictingCommandId: command.commandId,
           conflictingCommandTitle: command.commandTitle ?? command.commandId,
+          // not-copy: No surface shows the reason; the shortcuts tab words a conflict from its severity and the other command's title.
           reason: 'same-scope keybinding conflict',
         })
       } else if (scopesAreMutuallyExclusive(candidate.scopes, command.scopes)) {
@@ -86,6 +87,7 @@ export function findKeybindingConflicts(
           keybinding,
           conflictingCommandId: command.commandId,
           conflictingCommandTitle: command.commandTitle ?? command.commandId,
+          // not-copy: No surface shows the reason; the shortcuts tab words a conflict from its severity and the other command's title.
           reason: 'same keys in mutually exclusive scopes',
         })
       }

@@ -468,7 +468,7 @@ export function RemoteTailnetSettingsTab() {
           </MachineList>
         ) : (
           <p className="text-body leading-5 text-[color:var(--text-muted)]">
-            {scan?.unavailableReason ?? 'No machines yet.'}
+            {scan?.unavailableReason ?? appCopy.settings.remoteTailnetSettingsTab.noMachinesYet}
           </p>
         )}
       </section>

@@ -282,9 +282,7 @@ function UsageOverview({
             {format(headline)}
           </div>
           <div className="flex items-center gap-1.5 text-meta text-[color:var(--text-muted)]">
-            <span className="tabular-nums">
-              {report.totals.sessions.toLocaleString()} {report.totals.sessions === 1 ? 'session' : 'sessions'}
-            </span>
+            <span className="tabular-nums">{copy.usage.usageDashboard.sessionCount(report.totals.sessions)}</span>
             {metric === 'cost' ? (
               <>
                 <span aria-hidden="true">·</span>
@@ -309,14 +307,21 @@ function UsageOverview({
                     {usageAgentLabel(agent.id)}
                   </span>
                   <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-subtle)]">
-                    {agent.sessions.toLocaleString()} {agent.sessions === 1 ? 'session' : 'sessions'}
+                    {copy.usage.usageDashboard.sessionCount(agent.sessions)}
                   </span>
                 </span>
                 <span className="font-medium tabular-nums text-[color:var(--text-strong)]">{format(value)}</span>
                 <div className="col-span-2 col-start-2 text-meta tabular-nums text-[color:var(--text-muted)]">
-                  {formatUsageShare(value, share)} of {metric === 'cost' ? 'cost' : 'tokens'} ·{' '}
-                  {metric === 'cost' ? `${formatUsageTokens(tokens)} tokens` : formatUsageUsd(agent.costUsd)}
-                  {agent.unpricedTokens > 0 && metric === 'cost' ? ' · partly unpriced' : ''}
+                  {metric === 'cost'
+                    ? copy.usage.usageDashboard.shareOfCost(
+                        formatUsageShare(value, share),
+                        formatUsageTokens(tokens),
+                        agent.unpricedTokens > 0,
+                      )
+                    : copy.usage.usageDashboard.shareOfTokens(
+                        formatUsageShare(value, share),
+                        formatUsageUsd(agent.costUsd),
+                      )}
                 </div>
               </li>
             )
@@ -610,8 +615,11 @@ function PeriodTable({
                       <span tabIndex={0} className="inline-flex rounded-sm focus-visible:focus-ring">
                         <UsageAgentKey agent={agent.agent} />
                         <span className="sr-only">
-                          {usageAgentLabel(agent.agent)}: {formatUsageUsd(agent.costUsd)},{' '}
-                          {formatUsageTokens(agent.tokens)} tokens
+                          {copy.usage.usageDashboard.agentCostAndTokens(
+                            usageAgentLabel(agent.agent),
+                            formatUsageUsd(agent.costUsd),
+                            formatUsageTokens(agent.tokens),
+                          )}
                         </span>
                       </span>
                     </Tooltip>

@@ -173,7 +173,7 @@ function LibraryTile({ image, workspaceId, agentId }: { image: ChatImage; worksp
         density="flush"
         onClick={jump}
         disabled={!jump}
-        aria-label={`${image.caption}${jump ? copy.workspace.pane.library.libraryTab.jumpToItsMessage : ''}`}
+        aria-label={copy.workspace.pane.library.libraryTab.jumpToItsMessage(image.caption, Boolean(jump))}
         className="group block min-w-0 p-0"
       >
         <span className="relative block aspect-[16/10] overflow-hidden rounded-lg border border-[color:var(--border-default)] bg-[color:var(--bg-well)]">
@@ -218,9 +218,9 @@ function ToolPicture({ toolUseId, path }: { toolUseId: string; path: string }) {
   return (
     <span className="flex h-full items-center justify-center px-2 text-center text-micro text-[color:var(--text-subtle)]">
       {!picture.resolved ? (
-        'On another machine'
+        copy.workspace.pane.library.libraryTab.onAnotherMachine
       ) : picture.failed ? (
-        'No longer available'
+        copy.workspace.pane.library.libraryTab.noLongerAvailable
       ) : (
         <Spinner label={copy.workspace.pane.library.libraryTab.loadingPicture} />
       )}

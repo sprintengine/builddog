@@ -101,11 +101,8 @@ export function AgentConfigAdoptionStatus({ adoption }: { adoption: AgentConfigA
       <div className="min-w-0">
         <p className="text-meta text-[color:var(--text-default)]">
           {nothingAdopted
-            ? 'Nothing to bring over from your existing setup.'
-            : `Brought over ${describeAdoptionCount(adoption.mcpServerCount, 'MCP server')} and ${describeAdoptionCount(
-                adoption.skillCount,
-                'skill',
-              )}.`}
+            ? copy.onboarding.agentConfigAdoption.nothingToBringOverFrom
+            : copy.onboarding.agentConfigAdoption.broughtOver(adoption.mcpServerCount, adoption.skillCount)}
         </p>
         {adoption.warnings.length > 0 ? (
           <ul className="mt-1 space-y-0.5">

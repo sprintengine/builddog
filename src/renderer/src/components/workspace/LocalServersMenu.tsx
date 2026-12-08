@@ -201,7 +201,7 @@ export function localServerActions(
         id: 'share-tailnet',
         label: appCopy.workspace.localServersMenu.shareOnTailnet,
         disabled: true,
-        reason: 'Every tailnet port BuildDog can publish on is taken. Stop sharing another server first.',
+        reason: appCopy.workspace.localServersMenu.everyTailnetPortBuildDogCan,
       })
     else actions.push({ id: 'share-tailnet', label: appCopy.workspace.localServersMenu.shareOnTailnet })
   }
@@ -280,7 +280,7 @@ export function localServerRunQuestion(server: StudioLocalServer): ConfirmDialog
         <span className="break-all font-mono text-meta text-[color:var(--text-strong)]" data-local-server-confirm="">
           $ {server.command}
           <span className="block break-all text-[color:var(--text-subtle)]">
-            in {server.cwd ?? 'the conversation’s folder'}
+            {appCopy.workspace.localServersMenu.inFolder(server.cwd)}
           </span>
         </span>
       </div>
@@ -620,8 +620,7 @@ function ServerSection({
         ) : null}
         {context.elsewhere ? (
           <span className="text-micro text-[color:var(--text-subtle)]" data-local-server-elsewhere="">
-            {appCopy.workspace.localServersMenu.on}
-            {context.elsewhere.machineName}
+            {appCopy.workspace.localServersMenu.onMachine(context.elsewhere.machineName)}
           </span>
         ) : null}
         {server.command ? (
@@ -629,7 +628,9 @@ function ServerSection({
           // person sees it before they run it.
           <span className="break-all font-mono text-micro text-[color:var(--text-subtle)]" data-local-server-command="">
             $ {server.command}
-            {server.cwd ? <span className="block truncate">in {server.cwd}</span> : null}
+            {server.cwd ? (
+              <span className="block truncate">{appCopy.workspace.localServersMenu.inFolder(server.cwd)}</span>
+            ) : null}
           </span>
         ) : null}
         {exit ? (
@@ -646,7 +647,7 @@ function ServerSection({
       {output ? (
         <>
           <MenuItem expanded={showOutput} onClick={() => setShowOutput((shown) => !shown)}>
-            {showOutput ? 'Hide output' : 'Show output'}
+            {showOutput ? appCopy.workspace.localServersMenu.hideOutput : appCopy.workspace.localServersMenu.showOutput}
           </MenuItem>
           {showOutput ? (
             // The end of what the run printed, as it printed it. Selectable,

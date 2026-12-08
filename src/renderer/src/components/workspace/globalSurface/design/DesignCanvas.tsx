@@ -137,9 +137,7 @@ export function DesignCanvas({
           broken; both are the door's to admit. */}
       {view.specimen.problems.length > 0 ? (
         <p className="px-3 pt-2 text-meta text-[color:var(--text-muted)]">
-          {view.specimen.problems.length} token
-          {view.specimen.problems.length === 1 ? '' : 's'}
-          {copy.workspace.globalSurface.design.designCanvas.couldNotBeRead}
+          {copy.workspace.globalSurface.design.designCanvas.tokensCouldNotBeRead(view.specimen.problems.length)}
         </p>
       ) : null}
       {view.assetBudgetExhausted ? (
@@ -339,9 +337,7 @@ function ComponentSpecimen({
       )}
       {component.unresolvedRefs.length > 0 ? (
         <p className="text-meta text-[color:var(--text-muted)]">
-          {component.unresolvedRefs.length} reference
-          {component.unresolvedRefs.length === 1 ? '' : 's'}
-          {copy.workspace.globalSurface.design.designCanvas.couldNotBeLoaded}
+          {copy.workspace.globalSurface.design.designCanvas.referencesCouldNotBeLoaded(component.unresolvedRefs.length)}
         </p>
       ) : null}
     </Section>
@@ -805,9 +801,7 @@ function MissingEntries({
   if (missing.length === 0) return null
   return (
     <p className="px-3 pt-3 text-meta text-[color:var(--text-muted)]">
-      {missing.length}
-      {copy.workspace.globalSurface.design.designCanvas.declaredButNotOnDisk}
-      {missing.join(', ')}
+      {copy.workspace.globalSurface.design.designCanvas.declaredButNotOnDiskList(missing.length, missing.join(', '))}
     </p>
   )
 }

@@ -254,7 +254,7 @@ function resolveReviewDiffTarget(
 ): ReviewDiffTarget {
   const currentBranch = branches?.branches.find((branch) => branch.current) ?? null
   if (currentBranch?.upstream) {
-    return { baseRef: currentBranch.upstream, reason: 'using the current branch upstream' }
+    return { baseRef: currentBranch.upstream, reason: appCopy.panels.gitPanel.usingTheCurrentBranchUpstream }
   }
 
   const fallbackBranches = ['main', 'master', 'develop', 'trunk']
@@ -262,14 +262,14 @@ function resolveReviewDiffTarget(
     (branch) => fallbackBranches.includes(branch.name) && branch.name !== branches.current,
   )
   if (fallback) {
-    return { baseRef: fallback.name, reason: 'using the nearest standard local base branch' }
+    return { baseRef: fallback.name, reason: appCopy.panels.gitPanel.usingTheNearestStandardLocal }
   }
 
   if (activeScope?.kind === 'worktree') {
-    return { baseRef: 'HEAD~1', reason: 'using HEAD~1 because no upstream or standard base branch is available' }
+    return { baseRef: 'HEAD~1', reason: appCopy.panels.gitPanel.usingHEAD1BecauseNo }
   }
 
-  return { baseRef: 'HEAD~1', reason: 'using HEAD~1' }
+  return { baseRef: 'HEAD~1', reason: appCopy.panels.gitPanel.usingHEAD1 }
 }
 
 // Scope health is earned, not decorated: a healthy checkout shows no mark (the
@@ -290,7 +290,7 @@ function resultMessage(result: GitCommandResult, fallback: string): GitPanelMess
   // Stopping on conflicts is what a conflicting merge does; the conflict state
   // below it carries Continue and Abort, so this is news, not an alarm.
   if (result.stoppedOnConflicts && result.message) return { tone: 'neutral', text: result.message }
-  return { tone: 'error', text: result.message || result.stderr.trim() || 'Git command failed.' }
+  return { tone: 'error', text: result.message || result.stderr.trim() || appCopy.panels.gitPanel.gitCommandFailed }
 }
 
 function pushedCommitMessage(result: GitCommandResult): string {
@@ -921,25 +921,16 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         : appCopy.panels.gitPanel.discardChangesTo(unique[0].relativePath),
       body: (
         <>
-          {appCopy.panels.gitPanel.throwsAwayEveryChangeTo}
-          {many ? `these ${unique.length} files` : unique[0].relativePath} in {activeScopeLabel}
-          {appCopy.panels.gitPanel.thisCanTBeUndone}
+          {appCopy.panels.gitPanel.throwsAwayEveryChangeTo(unique.length, unique[0].relativePath, activeScopeLabel)}
           {/* There is no per-hunk revert in the git layer, and `git checkout --`
               takes the whole file — so a file this list only owns a piece of is
               LEFT ALONE rather than discarded on another list's behalf, and the
               dialog says so before the person agrees to anything. */}
           {skippedPartial > 0 ? (
-            <div className="mt-2">
-              {skippedPartial === 1 ? '1 file is' : `${skippedPartial} files are`}
-              {appCopy.panels.gitPanel.skippedThisListOwnsOnly} {skippedPartial === 1 ? 'it' : 'them'}
-              {appCopy.panels.gitPanel.discard}
-              {skippedPartial === 1 ? 'it' : 'them'}
-              {appCopy.panels.gitPanel.fromTheFileSOwn}
-            </div>
+            <div className="mt-2">{appCopy.panels.gitPanel.skippedThisListOwnsOnly(skippedPartial)}</div>
           ) : null}
           <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
-            {appCopy.panels.gitPanel.scopePath}
-            {activeScopePath}
+            {appCopy.panels.gitPanel.scopePath(activeScopePath)}
           </div>
         </>
       ),
@@ -1198,8 +1189,8 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         tone: 'neutral',
         text:
           skipped === 1
-            ? 'That row is one changelist’s changes to a file that lives in another list. Discard it from the file’s own row.'
-            : 'Those rows are changelists’ changes to files that live in other lists. Discard them from the files’ own rows.',
+            ? appCopy.panels.gitPanel.thatRowIsOneChangelists
+            : appCopy.panels.gitPanel.thoseRowsAreChangelistsChanges,
       })
       return null
     }
@@ -1333,7 +1324,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     // The default holds every path nobody assigned, so there is nowhere for its
     // own files to go. The model refuses it too — this is the half that says so.
     if (changelistId === DEFAULT_CHANGELIST_ID) {
-      setMessage({ tone: 'error', text: 'The default changelist cannot be deleted.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.theDefaultChangelistCannotBe })
       return
     }
     const list = changelists.find((entry) => entry.id === changelistId)
@@ -1345,15 +1336,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       changeGroups.find((group) => group.changelistId === changelistId)?.totalCount ?? list.paths.length
     const confirmed = await dialog.confirm({
       title: appCopy.panels.gitPanel.deleteTheChangelist(list.name),
-      body: (
-        <>
-          {appCopy.panels.gitPanel.the}
-          {shownCount === 1 ? 'file' : `${shownCount} files`}
-          {appCopy.panels.gitPanel.inIt}
-          {shownCount === 1 ? 'returns' : 'return'}
-          {appCopy.panels.gitPanel.toChangesFilesAndStaging}
-        </>
-      ),
+      body: <>{appCopy.panels.gitPanel.theFilesInItReturn(shownCount)}</>,
       confirmLabel: appCopy.panels.gitPanel.deleteChangelist,
       tone: 'danger',
     })
@@ -1401,7 +1384,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
    */
   const handleCommitChangelist = async (group: GitChangeGroup): Promise<void> => {
     if (group.allRows.length === 0) {
-      setMessage({ tone: 'neutral', text: `${group.title} has nothing to stage.` })
+      setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.hasNothingToStage(group.title) })
       return
     }
     await handleCommitFiles(group.allRows, `Staging ${group.title}`)
@@ -1419,12 +1402,16 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       await window.api.clipboardWriteText(text)
       setMessage({
         tone: 'success',
-        text: rows.length === 1 ? `Copied ${text}` : `Copied ${rows.length} paths.`,
+        text:
+          rows.length === 1 ? appCopy.panels.gitPanel.copied(text) : appCopy.panels.gitPanel.copiedPaths(rows.length),
       })
     } catch (error) {
       // A clipboard write that fails silently is a person pasting the last
       // thing they copied and not noticing for ten minutes.
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Could not copy to the clipboard.' })
+      setMessage({
+        tone: 'error',
+        text: error instanceof Error ? error.message : appCopy.panels.gitPanel.couldNotCopyToThe,
+      })
     }
   }
 
@@ -1435,7 +1422,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     if (additions.length === 0) {
       // Reachable by ⌥⌘A on a tracked row, where the menu item is not offered.
       // Saying so beats a key that appears to do nothing.
-      setMessage({ tone: 'neutral', text: 'Only untracked files can be added to git.' })
+      setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.onlyUntrackedFilesCanBe })
       return
     }
     await stagePaths(additions.map((row) => row.path))
@@ -1453,14 +1440,9 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         : appCopy.panels.gitPanel.delete(rows[0].relativePath),
       body: (
         <>
-          {appCopy.panels.gitPanel.removes}
-          {many ? `these ${rows.length} files` : 'the file'}
-          {appCopy.panels.gitPanel.fromDiskIn}
-          {activeScopeLabel}
-          {appCopy.panels.gitPanel.thisCanTBeUndone}
+          {appCopy.panels.gitPanel.removes(rows.length, activeScopeLabel)}
           <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
-            {appCopy.panels.gitPanel.scopePath}
-            {activeScopePath}
+            {appCopy.panels.gitPanel.scopePath(activeScopePath)}
           </div>
         </>
       ),
@@ -1504,11 +1486,11 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       cached,
     )
     if (!result.ok) {
-      setMessage({ tone: 'error', text: result.message ?? 'Could not build the patch.' })
+      setMessage({ tone: 'error', text: result.message ?? appCopy.panels.gitPanel.couldNotBuildThePatch })
       return null
     }
     if (!result.patch) {
-      setMessage({ tone: 'neutral', text: result.message ?? 'Nothing to put in a patch.' })
+      setMessage({ tone: 'neutral', text: result.message ?? appCopy.panels.gitPanel.nothingToPutInA })
       return null
     }
     return result.patch
@@ -1521,10 +1503,13 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       await window.api.clipboardWriteText(patch)
       setMessage({
         tone: 'success',
-        text: `Copied a patch of ${rows.length === 1 ? '1 file' : `${rows.length} files`}.`,
+        text: appCopy.panels.gitPanel.copiedAPatchOf(rows.length),
       })
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Could not copy to the clipboard.' })
+      setMessage({
+        tone: 'error',
+        text: error instanceof Error ? error.message : appCopy.panels.gitPanel.couldNotCopyToThe,
+      })
     }
   }
 
@@ -1533,11 +1518,11 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     if (patch === null || !repoRoot || typeof window.api.saveGitPatch !== 'function') return
     const saved = await window.api.saveGitPatch(repoRoot, patch)
     if (!saved.ok) {
-      setMessage({ tone: 'error', text: saved.message ?? 'Could not write the patch.' })
+      setMessage({ tone: 'error', text: saved.message ?? appCopy.panels.gitPanel.couldNotWriteThePatch })
       return
     }
     // A dismissed save dialog is not a failure and does not deserve an error.
-    if (saved.path) setMessage({ tone: 'success', text: `Wrote ${saved.path}` })
+    if (saved.path) setMessage({ tone: 'success', text: appCopy.panels.gitPanel.wrote(saved.path) })
   }
 
   // The changelist half of both menus, built once: the row menu and the band
@@ -1587,7 +1572,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const handleFetch = async () => {
     if (!repoRoot) return
     if (typeof gitApi.fetchGitRemotes !== 'function') {
-      setMessage({ tone: 'error', text: 'Restart the app to enable Git fetch.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.restartToEnableFetch })
       return
     }
     await runAction('Fetching', () => gitApi.fetchGitRemotes(repoRoot), 'Fetched remotes.')
@@ -1596,7 +1581,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const handlePull = async () => {
     if (!repoRoot) return
     if (typeof gitApi.pullGitBranchWithStash !== 'function') {
-      setMessage({ tone: 'error', text: 'Restart the app to enable Git pull.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.restartToEnablePull })
       return
     }
     await runAction(
@@ -1707,7 +1692,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       if (!confirmed) {
         setMessage({
           tone: 'neutral',
-          text: `Branch switch cancelled. ${branchName} is checked out at ${checkedOutElsewhere.path}.`,
+          text: appCopy.panels.gitPanel.branchSwitchCancelledIsChecked(branchName, checkedOutElsewhere.path),
         })
         return
       }
@@ -1722,35 +1707,38 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const handleMergeTarget = async (target: GitMergeTarget) => {
     if (!repoRoot) return
     if (typeof gitApi.mergeGitRef !== 'function') {
-      setMessage({ tone: 'error', text: 'Restart the app to enable Git merge.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.restartToEnableMerge })
       return
     }
     const currentBranch = branches?.current
     if (!currentBranch) {
-      setMessage({ tone: 'error', text: 'Check out a branch before merging.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.checkOutABranchBefore })
       return
     }
 
     const subject =
       target.kind === 'commit' ? (
-        <>
-          commit <span className="font-mono">{target.commit.shortHash}</span>
-        </>
+        appCopy.panels.gitPanel.commitSubject(
+          <span key="hash" className="font-mono">
+            {target.commit.shortHash}
+          </span>,
+        )
       ) : (
-        <>
-          <span className="font-mono">{target.label}</span>
-        </>
+        <span className="font-mono">{target.label}</span>
       )
     const confirmed = await dialog.confirm({
       title: appCopy.panels.gitPanel.mergeInto(currentBranch),
       body: (
         <>
-          {appCopy.panels.gitPanel.merges}
-          {subject} into <span className="font-mono">{currentBranch}</span> in {activeScopeLabel}
-          {appCopy.panels.gitPanel.conflictsAreLeftForYou}
+          {appCopy.panels.gitPanel.merges(
+            <React.Fragment key="subject">{subject}</React.Fragment>,
+            <span key="branch" className="font-mono">
+              {currentBranch}
+            </span>,
+            activeScopeLabel,
+          )}
           <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
-            {appCopy.panels.gitPanel.scopePath}
-            {activeScopePath}
+            {appCopy.panels.gitPanel.scopePath(activeScopePath)}
           </div>
         </>
       ),
@@ -1771,7 +1759,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   // instead of a dead menu item (same idiom as merge/pull above).
   const requireApi = (api: unknown, label: string): boolean => {
     if (typeof api === 'function') return true
-    setMessage({ tone: 'error', text: `Restart the app to enable ${label}.` })
+    setMessage({ tone: 'error', text: appCopy.panels.gitPanel.restartToEnable(label) })
     return false
   }
 
@@ -1779,7 +1767,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     if (!repoRoot || !requireApi(gitApi.rebaseGitBranch, 'Git rebase')) return
     const currentBranch = branches?.current
     if (!currentBranch) {
-      setMessage({ tone: 'error', text: 'Check out a branch before rebasing.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.checkOutABranchBeforeRebasing })
       return
     }
 
@@ -1788,13 +1776,17 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       title: appCopy.panels.gitPanel.rebaseOnto(currentBranch, subjectLabel),
       body: (
         <>
-          {appCopy.panels.gitPanel.replays}
-          <span className="font-mono">{currentBranch}</span> onto <span className="font-mono">{subjectLabel}</span> in{' '}
-          {activeScopeLabel}
-          {appCopy.panels.gitPanel.rewritingItsCommitHashesConflicts}
+          {appCopy.panels.gitPanel.replays(
+            <span key="branch" className="font-mono">
+              {currentBranch}
+            </span>,
+            <span key="onto" className="font-mono">
+              {subjectLabel}
+            </span>,
+            activeScopeLabel,
+          )}
           <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
-            {appCopy.panels.gitPanel.scopePath}
-            {activeScopePath}
+            {appCopy.panels.gitPanel.scopePath(activeScopePath)}
           </div>
         </>
       ),
@@ -1813,7 +1805,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     if (!repoRoot || !requireApi(gitApi.cherryPickGitCommit, 'Git cherry-pick')) return
     const currentBranch = branches?.current
     if (!currentBranch) {
-      setMessage({ tone: 'error', text: 'Check out a branch before cherry-picking.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.checkOutABranchBeforeCherryPicking })
       return
     }
 
@@ -1864,7 +1856,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     if (!repoRoot || !requireApi(gitApi.resetGitBranchToCommit, 'Git reset')) return
     const currentBranch = branches?.current
     if (!currentBranch) {
-      setMessage({ tone: 'error', text: 'Check out a branch before resetting.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.checkOutABranchBeforeResetting })
       return
     }
 
@@ -1884,8 +1876,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
           {commit.subject}” ({mode}
           {appCopy.panels.gitPanel.reset} {consequence}
           <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
-            {appCopy.panels.gitPanel.scopePath}
-            {activeScopePath}
+            {appCopy.panels.gitPanel.scopePath(activeScopePath)}
           </div>
         </>
       ),
@@ -2094,7 +2085,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       await window.api.clipboardWriteText(value)
       setMessage({ tone: 'success', text: success })
     } catch {
-      setMessage({ tone: 'error', text: 'Could not copy to the clipboard.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.couldNotCopyToThe })
     }
   }
 
@@ -2121,7 +2112,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     if (!isSafeGitRefForShell(reviewDiffTarget.baseRef)) {
       setMessage({
         tone: 'error',
-        text: `Cannot open review diff because the base ref needs manual shell escaping: ${reviewDiffTarget.baseRef}`,
+        text: appCopy.panels.gitPanel.cannotOpenReviewDiffBecause(reviewDiffTarget.baseRef),
       })
       return
     }
@@ -2159,7 +2150,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
     await writeTerminal(`terminal-${terminalId}`, command)
     focusOrAddTerminalTab(workspaceId, terminalId, `Diff ${branchOrHeadLabel(activeScope.branch, activeScope.head)}`)
-    setMessage({ tone: 'neutral', text: `Opened review diff: ${range} (${reviewDiffTarget.reason}).` })
+    setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.openedReviewDiff(range, reviewDiffTarget.reason) })
   }
 
   const handleResolveConflict = (entry: GitStatusEntry) => {
@@ -2167,7 +2158,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     const label = `Resolve ${entry.relativePath.split('/').filter(Boolean).pop() ?? entry.relativePath}`
     const opened = focusOrAddGitConflictTab(workspaceId, repoRoot, entry.path, label)
     if (!opened) {
-      setMessage({ tone: 'error', text: 'Unable to open conflict resolver tab.' })
+      setMessage({ tone: 'error', text: appCopy.panels.gitPanel.unableToOpenConflictResolver })
     }
   }
 
@@ -2202,7 +2193,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     if (!repoRoot || !group.changelistId) return
     const row = group.allRows[0]
     if (!row) {
-      setMessage({ tone: 'neutral', text: `${group.title} has no changed files to show.` })
+      setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.hasNoChangedFilesTo(group.title) })
       return
     }
     openGitDiff({
@@ -2928,7 +2919,7 @@ function StashList({
           <div key={entry.ref} className="group/row flex flex-col py-1">
             <TruncatedText
               as="span"
-              text={entry.message || 'Stashed changes'}
+              text={entry.message || appCopy.panels.gitPanel.stashedChanges}
               className="min-w-0 text-meta text-[color:var(--text-default)]"
             />
             <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -2939,7 +2930,7 @@ function StashList({
                     <span aria-hidden="true" className="shrink-0">
                       ·
                     </span>
-                    <span className="min-w-0 truncate">on {entry.branch}</span>
+                    <span className="min-w-0 truncate">{appCopy.panels.gitPanel.onBranch(entry.branch)}</span>
                   </>
                 ) : null}
               </span>

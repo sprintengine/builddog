@@ -130,8 +130,7 @@ export function SlashCommandMenu({
   const trimmed = query.trim()
   const notice = status.error ? (
     <p role="status" className="px-2.5 py-2 text-meta text-[color:var(--tone-error)]">
-      {copy.panels.agentChat.slashCommandMenu.couldnTList}
-      {status.cliLabel} commands: {status.error}
+      {copy.panels.agentChat.slashCommandMenu.couldnTList(status.cliLabel, status.error)}
     </p>
   ) : status.loading ? (
     <p role="status" className="flex items-center gap-2 px-2.5 py-2 text-meta text-[color:var(--text-muted)]">

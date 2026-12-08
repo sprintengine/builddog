@@ -217,20 +217,11 @@ export function TourCallout({
         </div>
         {ask.kind === 'answering' || ask.kind === 'answered' || ask.kind === 'failed' ? (
           <p className="mt-1.5 text-meta text-[color:var(--text-muted)]">
-            {ask.kind === 'failed' ? (
-              ask.message
-            ) : ask.kind === 'answering' ? (
-              <>
-                {copy.ui.tourCallout.asked}
-                {ask.agentName ?? 'the agent'}
-                {copy.ui.tourCallout.isAnsweringInItsTerminal}
-              </>
-            ) : (
-              <>
-                {ask.agentName ?? 'The agent'}
-                {copy.ui.tourCallout.answeredInItsTerminal}
-              </>
-            )}
+            {ask.kind === 'failed'
+              ? ask.message
+              : ask.kind === 'answering'
+                ? copy.ui.tourCallout.askedAgentIsAnswering(ask.agentName)
+                : copy.ui.tourCallout.agentAnsweredInItsTerminal(ask.agentName)}
           </p>
         ) : null}
         {answering ? <WorkingEdge label={copy.ui.tourCallout.theAgentIsAnswering} /> : null}

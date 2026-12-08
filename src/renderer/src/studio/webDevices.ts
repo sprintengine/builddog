@@ -1,6 +1,7 @@
 import { STUDIO_WEB_DEVICES_CAPABILITY, type WebDevicesStatus } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // A web tab's way to the browsers paired with its server's web listener
 // (`webDevices.*`, and the `webDevices.changed` stream), over the tab's own
@@ -26,7 +27,7 @@ function commandId(): string {
 
 async function served() {
   const client = await windowStudioClient()
-  if (!client.supports(STUDIO_WEB_DEVICES_CAPABILITY)) throw new Error('This copy of BuildDog runs no web listener.')
+  if (!client.supports(STUDIO_WEB_DEVICES_CAPABILITY)) throw new Error(copy.studio.webDevices.thisCopyOfBuildDogRuns)
   return client
 }
 

@@ -73,7 +73,9 @@ export function SshMachinesPreviewSwitch() {
             </GhostButton>
           }
         >
-          {status.saved ? 'SSH machines appear after a restart.' : 'SSH machines go away after a restart.'}
+          {status.saved
+            ? copy.settings.studioServerSettings.sSHMachinesAppearAfterA
+            : copy.settings.studioServerSettings.sSHMachinesGoAwayAfter}
         </InlineNotice>
       ) : null}
     </>

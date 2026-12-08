@@ -1,5 +1,6 @@
 import type { BrowserPointerEvent, BrowserRecordingStart } from '../../../../../../shared/browser'
 import { AGENT_CURSOR_LINGER_MS } from './agentCursor'
+import { copy } from '../../../../../../shared/copy'
 
 // Recording a browser tab, in the window that hosts it (main's half is
 // `src/main/browser/recording-encoder.ts`).
@@ -175,7 +176,7 @@ export async function startGuestRecording(
   io: GuestRecordingIo,
 ): Promise<GuestRecording> {
   const mimeType = chooseRecordingMimeType((type) => MediaRecorder.isTypeSupported(type))
-  if (!mimeType) throw new Error('This build cannot encode WebM video.')
+  if (!mimeType) throw new Error(copy.workspace.pane.browser.browserRecording.thisBuildCannotEncodeWebM)
   const stream = await navigator.mediaDevices.getDisplayMedia({
     audio: false,
     video: {
@@ -187,7 +188,7 @@ export async function startGuestRecording(
   const track = stream.getVideoTracks()[0]
   if (!track) {
     for (const other of stream.getTracks()) other.stop()
-    throw new Error('The capture gave no video.')
+    throw new Error(copy.workspace.pane.browser.browserRecording.theCaptureGaveNoVideo)
   }
 
   const box = globalThis as unknown as BreakoutBox
@@ -249,7 +250,10 @@ export async function startGuestRecording(
     }
 
     const firstFrame = new Promise<{ width: number; height: number }>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('The tab gave no picture to record.')), FIRST_FRAME_TIMEOUT_MS)
+      const timer = setTimeout(
+        () => reject(new Error(copy.workspace.pane.browser.browserRecording.theTabGaveNoPicture)),
+        FIRST_FRAME_TIMEOUT_MS,
+      )
       void (async () => {
         try {
           for (;;) {

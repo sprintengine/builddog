@@ -218,8 +218,8 @@ export function HtmlArtifactFrame({
           kind: 'error',
           reason:
             error instanceof Error
-              ? `Could not read ${relativePath}: ${error.message}`
-              : `Could not read ${relativePath}.`,
+              ? appCopy.htmlArtifact.htmlArtifactFrame.couldNotRead(relativePath, error.message)
+              : appCopy.htmlArtifact.htmlArtifactFrame.couldNotReadFile(relativePath),
         })
       }
     }
@@ -409,7 +409,9 @@ export function HtmlArtifactFrame({
             disabled={browserOpenState.kind === 'opening'}
             busy={browserOpenState.kind === 'opening'}
           >
-            {browserOpenState.kind === 'opening' ? 'Opening…' : 'Open in browser'}
+            {browserOpenState.kind === 'opening'
+              ? appCopy.htmlArtifact.htmlArtifactFrame.opening
+              : appCopy.htmlArtifact.htmlArtifactFrame.openInBrowser}
           </GhostButton>
         </span>
       </div>

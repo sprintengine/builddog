@@ -257,7 +257,7 @@ function LegendRow({ segment, name, detail, tokens, share, level, outside = fals
       ) : null}
       <span className="min-w-2 flex-1" />
       <span className={`${TOKENS_CLASS} text-[color:var(--text-subtle)]`}>
-        {outside ? 'not loaded' : formatTokenCount(tokens)}
+        {outside ? copy.panels.agentChat.contextBreakdown.notLoaded : formatTokenCount(tokens)}
       </span>
       {/* Empty below the top level, and still there, so the tokens stay in their column. */}
       <span className={SHARE_CLASS}>{level === 0 ? (share ?? '') : ''}</span>
@@ -455,7 +455,7 @@ export function ContextBreakdownPanel({
   const used = breakdown?.usedTokens ?? context.used
   const total = breakdown?.windowTokens ?? context.total
   const percent = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0
-  const agentName = source?.agentName ?? 'This agent'
+  const agentName = source?.agentName ?? copy.panels.agentChat.contextBreakdown.thisAgent
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3" data-context-breakdown="">
       <div className="flex items-center gap-3">
@@ -463,8 +463,8 @@ export function ContextBreakdownPanel({
           {copy.panels.agentChat.contextBreakdown.contextWindow}
         </h3>
         <span className="ml-auto shrink-0 tabular-nums text-meta text-[color:var(--text-subtle)]">
-          <span className="font-medium text-[color:var(--text-strong)]">{percent}%</span> · {formatTokenCount(used)} of{' '}
-          {formatTokenCount(total)}
+          <span className="font-medium text-[color:var(--text-strong)]">{percent}%</span> ·{' '}
+          {copy.panels.agentChat.contextBreakdown.usedOfTotal(formatTokenCount(used), formatTokenCount(total))}
         </span>
         {/* Always here while there is an agent to ask, busy while it
             answers: the one control the dialog is sure to hold, so focus
