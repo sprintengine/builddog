@@ -1037,7 +1037,11 @@ Settled:
   composition. An agent sees a surface panel with `extension.dev.panel`
   (`src/server/extensions/surfaces/surface-check-tools.ts`): a headless viewer
   on the server, through the surface hub, the surface reader and the SDK's
-  headless window, which needs no window and acts as the caller. The proof is
+  headless window, which needs no window and acts as the caller. A paired
+  device names the extension by its key, never a folder's path, and the panel
+  judges it by its own grant and client id, as over `surfaces.panel`. The
+  viewer paces what it types, so the hub's bound on waiting actions never
+  loses text, and it bounds what it answers. The proof is
   the last test in `src/server/studio-server.extensions.test.ts`: an agent on
   a standalone server creates a project from `surface-panel`, loads it from
   its folder, is refused the panel until the person approves it, draws and

@@ -620,7 +620,9 @@ development folders and its own disk, and none of them approves anything: an
 install or a development folder that runs code waits for the person, who
 approves it over the owner-only lifecycle methods, as on the desktop. On a
 server with no window of its own, `extension.list` reads the modules that its
-kernel resolved, since no window reports a registry there.
+kernel resolved, since no window reports a registry there, and
+`extension.status` reports what each one's extension.json contributes, under
+the ids that a window registers it with.
 `extension.open` is offered only by the desktop's server, which has a window
 to show a panel in (see below). The desktop relays none of its extensions to
 the agents in its WSL distributions: not the tools that its extensions add,
