@@ -2,6 +2,7 @@ import { isRecord } from '../../shared/records'
 import {
   claudeUsageWindowDurationMs,
   claudeUsageWindowLabel,
+  claudeUsageWindowModel,
   claudeUsageWindowScope,
   isClaudeUsageWindowId,
   usageEpochMs,
@@ -111,6 +112,7 @@ export function readClaudeRateLimitInfo(raw: unknown, model?: string | null): Cl
     ? {
         id: windowId,
         label: claudeUsageWindowLabel(windowId, model),
+        ...modelOf(windowId, model),
         ...(fraction !== null ? { usedPercent: fraction } : {}),
         ...(resetsAt !== null ? { resetsAt } : {}),
         ...(claudeUsageWindowDurationMs(windowId) ? { durationMs: claudeUsageWindowDurationMs(windowId) } : {}),
@@ -136,6 +138,7 @@ export function readClaudeRateLimitInfo(raw: unknown, model?: string | null): Cl
     updates.push({
       id,
       label: claudeUsageWindowLabel(id, model),
+      ...modelOf(id, model),
       usedPercent,
       ...(windowResetsAt !== null ? { resetsAt: windowResetsAt } : {}),
       ...(claudeUsageWindowDurationMs(id) ? { durationMs: claudeUsageWindowDurationMs(id) } : {}),
@@ -151,6 +154,12 @@ export function readClaudeRateLimitInfo(raw: unknown, model?: string | null): Cl
     type: type ?? 'unknown',
     rejected: refused ? { windowId, resetsAt } : null,
   }
+}
+
+// The model family a window meters, carried beside the label that names it.
+function modelOf(id: string, model?: string | null): { model?: string } {
+  const family = claudeUsageWindowModel(id, model)
+  return family ? { model: family } : {}
 }
 
 /** One window from a Claude Code status line, as the forwarder carries it: 0..100, reset in epoch ms. */
@@ -173,6 +182,7 @@ export function claudeStatusLineUpdates(
     updates.push({
       id,
       label: claudeUsageWindowLabel(id),
+      ...modelOf(id),
       usedPercent,
       ...(resetsAt !== null ? { resetsAt } : {}),
       ...(claudeUsageWindowDurationMs(id) ? { durationMs: claudeUsageWindowDurationMs(id) } : {}),

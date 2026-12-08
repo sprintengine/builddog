@@ -98,17 +98,21 @@ export function claudeUsageWindowScope(id: string): 'model' | undefined {
 }
 
 /**
- * The model family a Claude window meters, in lower case (`opus`), or null for
- * a window of the account or one whose model nobody named. The model-included
- * weekly is known only by its label, which `claudeUsageWindowLabel` wrote from
- * the model of the session that reported it.
+ * The model family that a Claude window meters, in lower case (`opus`), as a
+ * source reports it beside the label: the model weeklies by their id, and the
+ * model-included weekly by the model of the session that reported it. Null for
+ * a window of the account, or one whose model nobody named.
  */
-export function claudeUsageWindowModelFamily(window: Pick<UsageLimitWindow, 'id' | 'label'>): string | null {
-  if (window.id === 'seven_day_opus') return 'opus'
-  if (window.id === 'seven_day_sonnet') return 'sonnet'
-  if (window.id !== CLAUDE_OVERAGE_INCLUDED_WINDOW) return null
-  const family = /^Weekly · ([A-Z][a-z]{2,19})$/u.exec(window.label)?.[1]
-  return family && family !== 'Model' ? family.toLowerCase() : null
+export function claudeUsageWindowModel(id: string, model?: string | null): string | undefined {
+  if (id === 'seven_day_opus') return 'opus'
+  if (id === 'seven_day_sonnet') return 'sonnet'
+  if (id !== CLAUDE_OVERAGE_INCLUDED_WINDOW) return undefined
+  return claudeModelFamily(model)?.toLowerCase()
+}
+
+/** The model family that a Claude window meters, in lower case (`opus`), or null when it names none. */
+export function claudeUsageWindowModelFamily(window: Pick<UsageLimitWindow, 'id' | 'model'>): string | null {
+  return window.model ?? claudeUsageWindowModel(window.id) ?? null
 }
 
 // "Opus" from `claude-opus-5`, `claude-opus-4-1-20250805` or the alias `opus`;

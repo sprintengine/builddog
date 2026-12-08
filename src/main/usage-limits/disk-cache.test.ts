@@ -148,3 +148,44 @@ test('a model’s own window read back from a cache that predates its scope is s
     ['codex_spark:primary', 'model'],
   ])
 })
+
+test('a cache from before a window carried its model still names the model each weekly meters', async () => {
+  const file = await scratchFile()
+  const now = Date.now()
+  const window = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    label,
+    usedPercent: 40,
+    resetsAt: now + HOUR,
+    scope: 'model',
+    status: 'allowed',
+    observedAt: now,
+    ...extra,
+  })
+  await writeFile(
+    file,
+    JSON.stringify({
+      version: 1,
+      snapshots: [
+        {
+          provider: 'claude',
+          billing: 'subscription',
+          observedAt: now,
+          windows: [
+            window('seven_day_opus', 'Weekly · Opus'),
+            window('seven_day_overage_included', 'Weekly · Fable'),
+            window('seven_day_sonnet', 'Weekly · Sonnet', { model: 'sonnet' }),
+          ],
+        },
+      ],
+    }),
+  )
+  const models = (await readUsageLimitsCache(file)).flatMap((snapshot) =>
+    snapshot.windows.map((entry) => [entry.id, entry.model ?? null]),
+  )
+  expect(models).toEqual([
+    ['seven_day_opus', 'opus'],
+    ['seven_day_overage_included', 'fable'],
+    ['seven_day_sonnet', 'sonnet'],
+  ])
+})
