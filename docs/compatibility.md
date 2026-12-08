@@ -1633,8 +1633,9 @@ update channel offers, so a `targetVersion` it does not offer is refused, and
 so is an installation that needs an administrator, which Windows asks for at
 that PC. A BuildDog that does not update itself refuses it `update_unavailable`
 with its words. Owners hold
-`environment:maintain`; a paired app only when Settings gave it; a browser on
-the tailnet never.
+`environment:maintain`, a browser of the owner's on the tailnet included (since
+2026-12-07; before that it was never given one); a paired app holds it only
+when Settings gave it.
 
 A server's data directory says the format its files are in
 (`<data>/format.json`, `{ format, writtenBy }`; `src/server/environment/

@@ -63,12 +63,15 @@ test('a code is spent even when the exchange is refused', () => {
   expect(sessions.exchange(code, { route: 'loopback' }).ok).toBe(false)
 })
 
-test('a browser that paired over the tailnet is the owner’s, but never offers tools', () => {
+test('a browser that paired over the tailnet holds what one on this machine holds', () => {
   const sessions = store()
   const exchanged = sessions.exchange(sessions.mintPairingCode().code, { route: 'tailnet' })
-  expect(exchanged.ok && exchanged.session.route).toBe('tailnet')
-  expect(exchanged.ok && exchanged.session.scopes).not.toContain('tools:offer')
-  expect(exchanged.ok && sessions.grantFor(exchanged.session.id)?.scopes).not.toContain('tools:offer')
+  const local = sessions.exchange(sessions.mintPairingCode().code, { route: 'loopback' })
+  if (!exchanged.ok || !local.ok) throw new Error('not paired')
+  expect(exchanged.session.route).toBe('tailnet')
+  expect(exchanged.session.scopes).toEqual(local.session.scopes)
+  for (const scope of ['tools:offer', 'environment:maintain', 'settings:write'] as const)
+    expect(sessions.grantFor(exchanged.session.id)?.scopes).toContain(scope)
 })
 
 test('only the hash reaches disk, owner-only', async () => {
@@ -172,12 +175,8 @@ test('an owner’s browser and another browser are told apart by every remote ch
   })
   expect(authorizeStudioMethod(grant(guest.session.id), 'conversation.send')).toEqual({ ok: true })
   expect(authorizeStudioTopic(grant(guest.session.id), 'conversation.session')).toEqual({ ok: true })
-  // A browser on the tailnet is the owner's, but never offers tools.
-  expect(authorizeStudioMethod(grant(tailnet.session.id), 'tools.offer')).toEqual({
-    ok: false,
-    reason: 'permission_required',
-    permission: 'tools:offer',
-  })
+  // A browser on the tailnet is the owner's, and offers tools as one on this machine does.
+  expect(authorizeStudioMethod(grant(tailnet.session.id), 'tools.offer')).toEqual({ ok: true })
   expect(authorizeStudioMethod(grant(owned.session.id), 'tools.offer')).toEqual({ ok: true })
   expect(authorizeStudioMethod(grant(owned.session.id), 'conversation.compact')).toEqual({
     ok: false,

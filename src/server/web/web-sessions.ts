@@ -64,19 +64,10 @@ type PairingCode = { hash: string; expiresAtMs: number; route: WebRoute; owner: 
 export type WebTicketSubject = { kind: 'session'; sessionId: string } | { kind: 'embed'; embedId: string }
 type Ticket = { hash: string; expiresAtMs: number; subject: WebTicketSubject }
 
-// What a browser holds. No scope reaches the terminals: a browser never does,
-// an owner's tab included (`studio-browser-reach.ts`). Nor does it load an
-// extension's window code, so it does not operate extensions.
+// What a browser holds, whichever way it reached the server: on this machine
+// or over the tailnet. It does not load an extension's window code, so it
+// does not operate extensions.
 const BROWSER_SCOPES: StudioScope[] = STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate')
-/**
- * The scopes a tailnet browser holds: everything but offering tools (P5c
- * §7.1, R79), updating this machine's Studio, which drains and restarts it,
- * and changing its settings (a provider's key): a browser that reaches it over
- * the tailnet is told how, not given it.
- */
-const TAILNET_SCOPES: StudioScope[] = BROWSER_SCOPES.filter(
-  (scope) => scope !== 'tools:offer' && scope !== 'environment:maintain' && scope !== 'settings:write',
-)
 
 export type WebSessionStore = {
   /** The cookie this server's sessions are kept under. */
@@ -281,9 +272,7 @@ export function createWebSessionStore(options: {
       kind: 'web',
       route: input.route,
       owner: input.owner,
-      // A tailnet browser never offers tools (R79); what else it may not do
-      // is held where it is served (no previews, no folder browser).
-      scopes: input.route === 'loopback' ? [...BROWSER_SCOPES] : [...TAILNET_SCOPES],
+      scopes: [...BROWSER_SCOPES],
       createdAt: new Date(at).toISOString(),
       expiresAt: new Date(at + SESSION_LIFETIME_MS).toISOString(),
       lastSeenAt: new Date(at).toISOString(),
@@ -303,7 +292,6 @@ export function createWebSessionStore(options: {
       if (codes.length >= MAX_CODES) codes.shift()
       const code = secret('sepair_')
       const expiresAtMs = now() + PAIRING_CODE_TTL_MS
-      // A code minted for the tailnet pairs a browser that may not offer tools.
       const route = input.route ?? 'loopback'
       codes.push({ hash: hashSecret(code), expiresAtMs, route, owner: true })
       return { code, expiresAt: new Date(expiresAtMs).toISOString() }
@@ -316,8 +304,7 @@ export function createWebSessionStore(options: {
       if (index < 0) return { ok: false, message: WEB_PAIRING_FAILED }
       const [spent] = codes.splice(index, 1)
       if (spent.expiresAtMs <= now()) return { ok: false, message: WEB_PAIRING_FAILED }
-      // A browser that arrived over the tailnet never holds more than a
-      // tailnet pairing may, whatever the code was minted for.
+      // Where it paired, for Settings: over the tailnet if either the code or the browser was.
       const route: WebRoute = spent.route === 'tailnet' || input.route === 'tailnet' ? 'tailnet' : 'loopback'
       return issue({ userAgent: input.userAgent ?? null, route, owner: spent.owner })
     },
