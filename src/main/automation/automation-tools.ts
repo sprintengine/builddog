@@ -94,6 +94,7 @@ import { installProjection } from './conversation-tools'
 import type { TerminalOutputTail } from '../terminal-output-tail'
 import { terminalPlainText } from './terminal-plain-text'
 import type { MachineSchedule, MachineScheduleAction, MachineSchedules } from '../../shared/machine-schedules'
+import { copy } from '../../shared/copy'
 
 // The automation tool surface: agent.launch / agent.status, the terminals,
 // the backlog, scheduled agents and the extensions this desktop runs. (The
@@ -2447,11 +2448,7 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
   > {
     const snapshot = backends.getModuleRegistrySnapshot()
     if (!snapshot) {
-      return failure(
-        'module_registry_unavailable',
-        'The running app has not reported its module registry yet (no window has finished starting). ' +
-          'Retry once the app window is up.',
-      )
+      return failure('module_registry_unavailable', copy.server.extensions.registryNotResolved)
     }
     let installed: ThirdPartyModuleListResult | null = null
     let thirdPartyUnavailable: string | undefined

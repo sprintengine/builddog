@@ -3720,6 +3720,11 @@ test('automation', async () => {
         'module_registry_unavailable',
         `${name} never reports an empty registry as fact`,
       )
+      assert.match(
+        (answered.structuredContent as { error: { message: string } }).error.message,
+        /has not resolved its extensions yet/u,
+        'the sentence is true on a server with no window too',
+      )
     }
   }
 
