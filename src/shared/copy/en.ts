@@ -958,6 +958,24 @@ export const en = {
         time: (label: unknown) => `${label}, time`,
         clear: (label: unknown) => `Clear ${label}`,
       },
+      // src/renderer/src/components/extensions/components/componentsCharts.tsx
+      componentsCharts: {
+        arrowKeys: (label: unknown) => `${label}. The arrow keys move through its points.`,
+        noValue: 'No value',
+        total: 'Total',
+        sparkline: (label: unknown, count: number, first: unknown, last: unknown, low: unknown, high: unknown) =>
+          count === 0
+            ? `${label}: no values yet`
+            : `${label}: ${count} ${count === 1 ? 'value' : 'values'}, from ${first} to ${last}, lowest ${low}, highest ${high}`,
+        stepState: {
+          pending: 'Not started',
+          current: 'In progress',
+          done: 'Done',
+          failed: 'Failed',
+          blocked: 'Blocked',
+          skipped: 'Skipped',
+        },
+      },
     },
     // src/renderer/src/components/extensions/ExtensionSettingsForm.tsx
     extensionSettingsForm: {
@@ -12554,6 +12572,8 @@ export const en = {
     // src/renderer/src/components/settings/DevFolderApprovalHost.tsx
     devFolderApprovalHost: {
       couldNotApprove: (name: unknown) => `Couldn’t approve ${name}. Review it in Settings > Extensions.`,
+      couldNotApproveOn: (name: unknown, machine: unknown) =>
+        `Couldn’t approve ${name} on ${machine}. Pick ${machine} in Settings > Extensions to review it.`,
     },
     // src/renderer/src/components/settings/useExtensionCatalogues.ts
     useExtensionCatalogues: {
@@ -12561,6 +12581,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/ModulesSettingsTab.tsx
     modulesSettingsTab: {
+      machineExtensionsRunOn: 'The machine whose extensions this page shows',
       install: 'Install',
       fromAFolder: 'From a folder',
       asADevelopmentFolder: 'As a development folder',
@@ -13138,6 +13159,12 @@ export const en = {
       symbolicLinksWereLeftOut2: (links: unknown) => `Symbolic links were left out: ${links}.`,
       buildDogInstalledTheClaudeCode: (leftOut: unknown) =>
         `BuildDog installed the Claude Code plugin’s skills and MCP servers. Left out: ${leftOut}.`,
+      folderOn: (machine: unknown) => `Install an extension from a folder on ${machine}`,
+      developmentFolderOn: (machine: unknown) => `Load a development folder on ${machine}`,
+      folderPath: 'The folder’s full path',
+      folderPathPlaceholder: '/home/dev/my-extension',
+      install: 'Install',
+      load: 'Load',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
@@ -14641,6 +14668,10 @@ export const en = {
     // src/renderer/src/studio/files.double.ts
     filesDouble: {
       nothingIsThere: 'Nothing is there.',
+    },
+    // src/renderer/src/studio/machineExtensions.ts
+    machineExtensions: {
+      runsNoExtensions: (machine: unknown) => `BuildDog on ${machine} does not run extensions.`,
     },
     // src/renderer/src/studio/moduleMethods.ts
     moduleMethods: {

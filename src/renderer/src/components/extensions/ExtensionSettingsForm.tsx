@@ -6,6 +6,7 @@ import type {
   ExtensionSettingValue,
 } from '../../../../shared/modules/third-party-manifest'
 import { extensionsApi } from '../../studio/extensions'
+import type { ExtensionSettingsApi } from '../../studio/machineExtensions'
 import { showToast } from '../../store/toastStore'
 import { EmptyState, GhostButton, Input, Select, SettingCard, SettingRow, Switch, Textarea } from '../ui'
 
@@ -37,38 +38,41 @@ function defaultsOf(settings: readonly ExtensionSettingContribution[]): Values {
 export function ExtensionSettingsForm({
   extensionKey,
   settings,
+  api = extensionsApi,
 }: {
   extensionKey: string
   settings: readonly ExtensionSettingContribution[]
+  /** The Studio that keeps the values: the window's own, or the machine's that Settings ▸ Extensions shows. */
+  api?: ExtensionSettingsApi
 }): ReactElement {
   const [state, setState] = useState<State>({ status: 'loading' })
   useEffect(() => {
     let current = true
     const read = async () => {
       try {
-        const writable = await extensionsApi.canChangeExtensionSettings()
-        const values = writable ? await extensionsApi.extensionSettings(extensionKey) : defaultsOf(settings)
+        const writable = await api.canChangeExtensionSettings()
+        const values = writable ? await api.extensionSettings(extensionKey) : defaultsOf(settings)
         if (current) setState({ status: 'ready', values, writable })
       } catch (error) {
         if (current) setState({ status: 'failed', message: error instanceof Error ? error.message : String(error) })
       }
     }
     void read()
-    const stop = extensionsApi.onExtensionSettingsChanged((moduleId) => {
+    const stop = api.onExtensionSettingsChanged((moduleId) => {
       if (moduleId === null || moduleId === extensionKey) void read()
     })
     return () => {
       current = false
       stop()
     }
-  }, [extensionKey, settings])
+  }, [api, extensionKey, settings])
 
   if (state.status === 'failed')
     return <EmptyState title={copy.extensions.extensionSettingsForm.couldNotRead} body={state.message} />
   if (state.status === 'loading') return <SettingCard aria-busy="true">{null}</SettingCard>
 
   const save = async (setting: ExtensionSettingContribution, value: ExtensionSettingValue | null): Promise<boolean> => {
-    const answer = await extensionsApi.setExtensionSetting({ moduleId: extensionKey, key: setting.key, value })
+    const answer = await api.setExtensionSetting({ moduleId: extensionKey, key: setting.key, value })
     if (answer.ok) setState({ status: 'ready', values: answer.values, writable: true })
     else
       showToast({

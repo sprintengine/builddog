@@ -578,6 +578,33 @@ export function summarizePanel(tree: PanelTreeNode | null): string[] {
         )
         break
       }
+      case 'Chart': {
+        const records = Array.isArray(p.data) ? p.data.length : 0
+        const series = Array.isArray(p.series) ? (p.series as Array<{ label?: unknown }>) : []
+        lines.push(
+          `${p.stacked === true ? 'stacked ' : ''}${String(p.kind ?? 'line')} chart "${String(p.label ?? '')}": ${series.map((each) => String(each.label ?? '')).join(', ')}; ${records} record${records === 1 ? '' : 's'}`,
+        )
+        break
+      }
+      case 'Stat':
+        lines.push(
+          `stat "${String(p.label ?? '')}": ${String(p.value ?? '')}${typeof p.unit === 'string' ? ` ${p.unit}` : ''}${p.change === undefined ? '' : `, change ${typeof p.change === 'number' && p.change > 0 ? '+' : ''}${String(p.change)}`}`,
+        )
+        break
+      case 'Sparkline': {
+        const values = Array.isArray(p.values) ? p.values.filter((value) => typeof value === 'number') : []
+        lines.push(
+          `sparkline "${String(p.label ?? '')}": ${values.length} value${values.length === 1 ? '' : 's'}${values.length > 0 ? `, last ${String(values.at(-1))}` : ''}`,
+        )
+        break
+      }
+      case 'Steps': {
+        const steps = Array.isArray(p.steps) ? (p.steps as Array<{ label?: unknown; state?: unknown }>) : []
+        lines.push(
+          `steps "${String(p.label ?? '')}": ${steps.map((step) => `${String(step.label ?? '')} ${String(step.state ?? '')}`).join(', ') || 'none'}`,
+        )
+        break
+      }
       case 'Unsupported':
         lines.push(`placeholder: ${String(p.name ?? '')}`)
         break

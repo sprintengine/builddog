@@ -51,7 +51,7 @@ Stack({
 
 `definePanel` checks the layout against the catalogue and throws a
 `SurfaceLayoutError` that names the first component that is wrong. The
-catalogue's id is `builddog/catalog/7` (`COMPONENT_CATALOG_ID`), and its A2UI
+catalogue's id is `builddog/catalog/8` (`COMPONENT_CATALOG_ID`), and its A2UI
 document ships as `@builddog/extension-sdk/components.catalog.json`. The types
 of the builders' props are the authority on each prop.
 
@@ -138,6 +138,10 @@ component writes itself as the person opens and closes it.
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: action` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` · `open?: binding under /view` · `onOpenChange?: action` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: action` |
+| `Chart` | 8 | nothing | `label: string` · `kind?: 'line' \| 'area' \| 'bar'` · `stacked?: boolean` · `data: ChartRecord[]` · `x: string` · `series: ChartSeries[]` · `unit?: string` · `height?: 'sm' \| 'md' \| 'lg'` |
+| `Stat` | 8 | nothing | `label: string` · `value: string \| number` · `unit?: string` · `change?: number \| string` · `tone?: Tone` · `caption?: string` |
+| `Sparkline` | 8 | nothing | `label: string` · `values: (number \| null)[]` · `area?: boolean` · `tone?: Tone` |
+| `Steps` | 8 | nothing | `label: string` · `steps: Step[]` · `orientation?: 'vertical' \| 'horizontal'` |
 
 More of the shapes, as BuildDog checks them:
 
@@ -149,6 +153,11 @@ More of the shapes, as BuildDog checks them:
   }`; `TableSort` is `{ column, direction: 'asc' | 'desc' }`. `TreeItem` is
   `{ key, label, description?, icon?, disabled?, hasChildren?, children? }`.
   `KeyValueItem` is `{ label, value, tone?, code? }`.
+- `ChartRecord` is an object of fields, each text, a number or null.
+  `ChartSeries` is `{ key, label }`, at most 8 of them, each key once. `Step`
+  is `{ key, label, state, description? }`, its state one of `pending`,
+  `current`, `done`, `failed`, `blocked` and `skipped`, and a `Steps` holds at
+  most 100.
 - `Progress`'s `value` is 0 to 100 (none: it runs without an end); `Grid` and
   `Box` take 1 to 6 `columns`; `Textarea`'s `rows` is 2 to 20; `Skeleton`'s
   `lines` 1 to 10.
@@ -222,6 +231,69 @@ something. Each takes a `label` that names it for a screen reader.
 
 ```ts
 StackedProgress({ label: 'Sprint', done: bind('/done'), inProgress: bind('/doing'), remaining: bind('/left') })
+```
+
+## Charts and figures
+
+A `Chart` draws the records of `data` along its axis, by the field that `x`
+names, and one series for each entry of `series`, whose `key` names the field
+that holds its values. Bind `data` to a list that the worker keeps, and the
+chart follows it:
+
+```ts
+Chart({
+  label: 'Pull requests this week',
+  kind: 'bar',
+  stacked: true,
+  data: bind('/week'),
+  x: 'day',
+  series: [
+    { key: 'opened', label: 'Opened' },
+    { key: 'merged', label: 'Merged' },
+  ],
+})
+```
+
+with a model such as `{ week: [{ day: 'Mon', opened: 4, merged: 2 }, { day:
+'Tue', opened: 7, merged: 5 }] }`.
+
+- `kind` is `line` (the default), `area` or `bar`. `stacked` piles an area's
+  or a bar's series on each other, and the readout then adds their total.
+- BuildDog draws the axis from zero, on round steps, and the legend when there
+  are two series or more. Series N takes the design system's chart colour N,
+  and each line ends in a marker of its own shape, so no series is told apart
+  by colour alone. A single series has no legend: say what it is in a
+  `Heading` or a `Text` above it.
+- A pointer over the chart, or the arrow keys once it has focus, shows every
+  series at that record. A screen reader reads `label` and a table of the same
+  records.
+- A value is a number, or null where there is none, which breaks a line there.
+  `x` is a field of every record, text or a number, and the records are drawn
+  in their order. `unit` follows each value in the readout (`ms`, `%`).
+- A chart draws at most 8 series: fold the smallest into one, or draw a second
+  chart. A chart draws at most 5000 records, and a `Sparkline` at most 5000
+  values. A chart is one component however many records it draws.
+- Records that do not fit the series draw the chart as a placeholder, with a
+  warning that says which record and what to change. `definePanel` refuses
+  such records when the layout writes them as themselves.
+
+`Stat` is one figure: what it measures (`label`), its `value` with a `unit`,
+and how it changed. A number in `change` is drawn with its sign and an arrow,
+and text is drawn as it is (`'+4.2%'`). `tone` colours the change, since only
+you know whether up is good, and `caption` says against what (`'since last
+week'`). `Sparkline` is a small trend with no axis, for beside a `Stat`, whose
+name for a screen reader says its range. `Steps` draws the stages of a run,
+each with its state's glyph and word, and marks the current one.
+
+```ts
+Row({
+  gap: 'lg',
+  children: [
+    Stat({ label: 'Merged', value: bind('/merged'), change: bind('/mergedChange'), tone: 'success', caption: 'since last week' }),
+    Sparkline({ label: 'Merged by day', values: bind('/mergedByDay'), area: true }),
+    Steps({ label: 'Release', steps: bind('/release') }),
+  ],
+})
 ```
 
 ## Actions
@@ -584,5 +656,8 @@ placeholder, with a warning, and the rest of the panel draws:
 | `RadioGroup` options | 50 |
 | `KeyValue` items | 200 |
 | `Markdown` and `CodeView` text | 64 KiB |
+| A `Chart`'s series, records | 8, 5000 |
+| A `Sparkline`'s values | 5000 |
+| `Steps` steps | 100 |
 
 The limits of the model, the view and the messages are in the `panels` topic.

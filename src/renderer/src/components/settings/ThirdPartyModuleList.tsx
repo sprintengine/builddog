@@ -39,6 +39,8 @@ import {
   updateText,
 } from './extensionsModel'
 import { SettingsSectionTitle } from './SettingsAtoms'
+import { ExtensionSettingsForm } from '../extensions/ExtensionSettingsForm'
+import type { ExtensionSettingsApi } from '../../studio/machineExtensions'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // Settings → Extensions: the two groups of extensions a person installed.
@@ -123,12 +125,21 @@ export function ExtensionListRow({
   actions,
   detailsOpen,
   onDetailsOpenChange,
+  farSettings = null,
+  manages = true,
 }: {
   module: ThirdPartyModuleView
   overrides: ModuleEnablementOverrides
   actions: ExtensionActions
   detailsOpen: boolean
   onDetailsOpenChange: (open: boolean) => void
+  /**
+   * Another machine's extension: that machine keeps its declared settings,
+   * and this window loads none of its halves. Null for the window's own.
+   */
+  farSettings?: ExtensionSettingsApi | null
+  /** False for another machine whose connection is not the owner's: its row reads and changes nothing. */
+  manages?: boolean
 }): JSX.Element {
   const id = module.manifest.id
   const name = module.manifest.displayName
@@ -136,10 +147,12 @@ export function ExtensionListRow({
   const invalid = module.signature === 'invalid'
   const enabled = resolveModuleEnabled(overrides, module)
   const pending = actions.pendingId === id
-  const rendererLoadState = getThirdPartyRendererLoadState(id)
-  const contributionError = getModuleContributionError(id)
+  // What this window loaded of it says nothing about another machine's.
+  const rendererLoadState = farSettings ? undefined : getThirdPartyRendererLoadState(id)
+  const contributionError = farSettings ? undefined : getModuleContributionError(id)
+  const declaredSettings = module.extension.contributes.settings ?? []
   const problem = moduleProblem(module, rendererLoadState, contributionError)
-  const reviewable = !approved && !invalid && module.approval.state === 'pending'
+  const reviewable = manages && !approved && !invalid && module.approval.state === 'pending'
   const state = runState(module, enabled, rendererLoadState, contributionError)
   const doorIcon = moduleDoorIcon(module.extension)
   const { care, standard } = accessItems(module.manifest.permissions)
@@ -147,13 +160,19 @@ export function ExtensionListRow({
   const trailing = invalid ? (
     <CannotApproveTrailing />
   ) : !approved ? (
-    <ReviewTrailing name={name} onReview={() => actions.onReview(module)} />
+    manages ? (
+      <ReviewTrailing name={name} onReview={() => actions.onReview(module)} />
+    ) : (
+      <span className="whitespace-nowrap text-meta text-[color:var(--tone-warn)]">
+        {appCopy.settings.thirdPartyModuleList.notApproved}
+      </span>
+    )
   ) : (
     <InstalledTrailing
       name={name}
       state={state}
       enabled={enabled}
-      pending={pending}
+      pending={pending || !manages}
       onToggle={(next) => actions.onSetEnabled(id, next)}
     />
   )
@@ -167,7 +186,7 @@ export function ExtensionListRow({
             label: enabled
               ? appCopy.settings.thirdPartyModuleList.turnOff
               : appCopy.settings.thirdPartyModuleList.turnOn,
-            disabled: pending,
+            disabled: pending || !manages,
             onSelect: () => actions.onSetEnabled(id, !enabled),
           },
         ]
@@ -271,6 +290,12 @@ export function ExtensionListRow({
           care={care}
           standard={standard}
           facts={facts}
+          local={farSettings === null}
+          settings={
+            farSettings && approved && declaredSettings.length > 0 ? (
+              <ExtensionSettingsForm extensionKey={id} settings={declaredSettings} api={farSettings} />
+            ) : null
+          }
           actions={
             <>
               {reviewable ? (
