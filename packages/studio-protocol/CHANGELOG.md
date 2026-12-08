@@ -10,6 +10,9 @@
   desktop's own window is. What a client may do is decided by its grant, never
   by what kind of client it is. A Studio that has no Resume in terminal of its
   own does not offer `session-terminal-handoff` to any client.
+- `webFolders.browse` answers an owner's browser that paired over the
+  tailnet as it answers one on the Studio's loopback. Previews stay with a
+  browser on that loopback, where they open.
 
 ### Changed (discovery)
 

@@ -689,7 +689,7 @@
   "src/server/web/mcp-http-routes.ts": 2,
   "src/server/web/preview-proxy.ts": 2,
   "src/server/web/preview-service.ts": 6,
-  "src/server/web/web-front-door.ts": 4,
+  "src/server/web/web-front-door.ts": 3,
   "src/server/web/web-http.ts": 1,
   "src/server/web/web-listener.ts": 4,
   "src/server/web/web-pair-requests.ts": 4,

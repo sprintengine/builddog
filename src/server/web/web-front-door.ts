@@ -126,9 +126,11 @@ export async function startWebFrontDoor(input: {
     log: input.log,
   })
   // What only a web tab asks: the folder browser and previews, each as the
-  // asking browser, whose grant names its session (`web:<session id>`). Both
-  // show this machine, so a browser paired over the tailnet is told so in
-  // words (R77: previews are not granted to tailnet pairings by default).
+  // asking browser, whose grant names its session (`web:<session id>`). The
+  // folder browser answers any browser whose grant reaches it, wherever it
+  // paired. A preview opens on this machine's loopback, which a browser on
+  // another computer cannot reach, so one paired over the tailnet is told so
+  // in words and offered no port.
   const sessionOfClient = (clientId: string): string | null =>
     clientId.startsWith('web:') ? clientId.slice('web:'.length) : null
   const onLoopback = (clientId: string): boolean => sessions.get(sessionOfClient(clientId) ?? '')?.route === 'loopback'
@@ -137,10 +139,7 @@ export async function startWebFrontDoor(input: {
     for (const listener of [...previewsChanged]) listener()
   })
   rpc.provideWebTab({
-    browse: async (clientId, request) =>
-      onLoopback(clientId)
-        ? browseFolders(request)
-        : { ok: false, message: 'Folders are browsed from a browser on the machine BuildDog runs on.' },
+    browse: async (_clientId, request) => browseFolders(request),
     ports: async (clientId) => (onLoopback(clientId) ? previews.list() : { ports: [] }),
     open: async (clientId, request) => {
       const sessionId = sessionOfClient(clientId)

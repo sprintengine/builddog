@@ -1545,8 +1545,9 @@ folder picker), `webPreviews.list`, `.open` (under a command id, naming the
 loopback `host` the tab was opened on) and `.close`, and the
 `webPreviews.changed` stream (this browser's open previews, whole at
 subscribing and on each change). Each is an owner's, an owner's web tab
-included, and a browser paired over the tailnet is shown no folder and no
-port. Same build on both ends: a web tab's `web:browse-folders` and 4
+included. A browser paired over the tailnet is shown no port, because a
+preview opens on the loopback of the BuildDog's machine; since 2026-12-07 it is
+shown folders as one on that machine is. Same build on both ends: a web tab's `web:browse-folders` and 4
 `web:previews:*` tunnel channels are gone, and with them `/ws/ipc`: a tab
 reaches its BuildDog on `/ws` alone. `terminal.peek` and
 `terminal.refreshPullRequests` (owner-only, as every `terminal.*` method)
