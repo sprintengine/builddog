@@ -3191,7 +3191,8 @@ test('a chat over there that a usage limit stopped says so in the tray, and its 
     expect(chat.host.textContent).toContain("Claude's session limit is used up.")
     // The composer draws that machine's reading of the plan, as a local chat's draws this one's.
     const mark = chat.host.querySelector<HTMLElement>('[data-composer-usage-limits="claude"]')
-    expect(mark?.getAttribute('aria-label')).toContain('on mac-mini')
+    // It names no machine: the limits are the account's, whichever machine reported them.
+    expect(mark?.getAttribute('aria-label')).toMatch(/^Usage limits, Claude: \d+%$/u)
     await chat.act(async () => chat.button('Resume at reset')!.click())
     expect(chat.far['conversation.usageLimitResume']).toHaveBeenCalledExactlyOnceWith({ key: ref, action: 'schedule' })
     await chat.act(async () => chat.button('Always resume at reset')!.click())
