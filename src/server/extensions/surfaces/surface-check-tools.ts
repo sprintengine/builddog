@@ -9,7 +9,7 @@ import {
 } from '../../../../packages/extension-sdk/src/testing-window'
 import { panelOpenArgsProblem } from '../../../../packages/extension-sdk/src/panels'
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
-import type { StudioSurfacePush } from '../../../../packages/studio-protocol/src/surfaces'
+import { STUDIO_SURFACE_LIMITS, type StudioSurfacePush } from '../../../../packages/studio-protocol/src/surfaces'
 import {
   isRecord,
   toolError,
@@ -45,8 +45,17 @@ export const EXTENSION_DEV_PANEL_TOOL = 'extension.dev.panel'
 
 /** How long the first snapshot may take: a worker that is not running starts first. */
 const FIRST_DRAW_MS = 30_000
-/** How long one step may wait for the panel to answer it. */
+/** How long one step may wait for the panel to answer it, counted again each time the panel answers one of its actions. */
 const STEP_ANSWER_MS = 10_000
+/** How long one step may take in all, however steadily the panel answers it. */
+const STEP_MAX_MS = 60_000
+/**
+ * The viewer's actions that may wait for the panel at once. Typing sends one
+ * action for each character, and the hub starts a viewer again from a snapshot
+ * past `waitingActions`, which would lose what was typed. So the viewer holds
+ * each new action while this many are unanswered, half the hub's bound.
+ */
+const MAX_UNANSWERED = STUDIO_SURFACE_LIMITS.waitingActions / 2
 /** How long the viewer waits after an answer for what the panel sends next. */
 const QUIET_MS = 150
 const MAX_STEPS = 20
@@ -324,6 +333,24 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
       let appliedEdit = 0
       let lastDown = Date.now()
       let gesture = false
+      /** Actions that the window dispatched and the viewer holds until fewer than `MAX_UNANSWERED` wait. */
+      const held: Array<{ callback: string; args: unknown[]; edit?: number; gesture: boolean }> = []
+      let releasing = false
+      const release = (): void => {
+        if (releasing) return
+        releasing = true
+        try {
+          while (held.length > 0 && viewer !== null && sentEdit - appliedEdit < MAX_UNANSWERED) {
+            const next = held.shift()!
+            reader.dispatch(next.callback, next.args, {
+              ...(next.edit === undefined ? {} : { edit: next.edit }),
+              gesture: next.gesture,
+            })
+          }
+        } finally {
+          releasing = false
+        }
+      }
 
       const redraw = (): void => {
         const view = reader.view()
@@ -351,13 +378,25 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         viewer = payload.viewer
         appliedEdit = payload.down.appliedEdit
         if (received.refused !== undefined) refusals.push(received.refused)
+        release()
         redraw()
       }
-      /** Until the panel answered every action sent, and then sent nothing for a moment. */
+      /**
+       * Until the panel answered every action, held ones too, and then sent
+       * nothing for a moment. The wait starts again each time the panel answers
+       * an action, so long typing is not cut off, up to `STEP_MAX_MS` in all.
+       */
       const settled = async (timeoutMs: number): Promise<boolean> => {
-        const deadline = Date.now() + timeoutMs
-        while (Date.now() < deadline) {
-          if (viewer !== null && appliedEdit >= sentEdit && Date.now() - lastDown >= QUIET_MS) return true
+        const stop = Date.now() + STEP_MAX_MS
+        let deadline = Date.now() + timeoutMs
+        let answered = appliedEdit
+        while (Date.now() < Math.min(deadline, stop)) {
+          if (viewer !== null && held.length === 0 && appliedEdit >= sentEdit && Date.now() - lastDown >= QUIET_MS)
+            return true
+          if (appliedEdit !== answered) {
+            answered = appliedEdit
+            deadline = Date.now() + timeoutMs
+          }
           await new Promise((resolve) => setTimeout(resolve, 25))
         }
         return false
@@ -366,7 +405,8 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         dispatch(callback, callArgs, edit) {
           const granted = gesture
           gesture = false
-          reader.dispatch(callback, callArgs, { ...(edit === undefined ? {} : { edit }), gesture: granted })
+          held.push({ callback, args: callArgs, ...(edit === undefined ? {} : { edit }), gesture: granted })
+          release()
           redraw()
         },
         act: async (run) => {
