@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 import type { StudioClient } from '../../../../../../packages/client-runtime/src/public'
 import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
@@ -39,6 +39,9 @@ export function SurfacePanelPane({
   const machineName = chat.environment?.name ?? null
   const [session, setSession] = useState<SurfacePanelSession | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  // What the tab was last opened with. Taking it hands it over once, so it is kept here for a session that the
+  // effect makes again while the tab shows (the chat's machine or the window's host changed).
+  const openArgs = useRef<{ tab: string; args: unknown } | null>(null)
 
   useEffect(() => {
     let ended = false
@@ -63,7 +66,9 @@ export function SurfacePanelPane({
           setFailure(copy.extensions.surfacePanel.noStudio)
           return
         }
-        const args = paneTabId ? takePanelOpenArgs(paneTabId) : undefined
+        const taken = paneTabId ? takePanelOpenArgs(paneTabId) : undefined
+        if (paneTabId && taken !== undefined) openArgs.current = { tab: paneTabId, args: taken }
+        const args = paneTabId && openArgs.current?.tab === paneTabId ? openArgs.current.args : undefined
         made = createSurfacePanelSession({
           client: studio,
           panel: {
@@ -96,6 +101,7 @@ export function SurfacePanelPane({
     const stopOpens = paneTabId
       ? onPanelOpenArgs(paneTabId, (args) => {
           if (!made) return false
+          openArgs.current = { tab: paneTabId, args }
           made.reopen(args)
           return true
         })
