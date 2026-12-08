@@ -47,14 +47,31 @@ const DEFAULT_WIDTH = 600
 const BAR_MAX = 24
 const GAP = 2
 const RADIUS = 4
+/** The width of a bar's band, in pixels, that leaves room for its own label below it. */
+const BAR_LABEL_ROOM = 48
 
 // ── Numbers ─────────────────────────────────────────────────────────────────
 
-function numberFormats(locale: string): { full: Intl.NumberFormat; compact: Intl.NumberFormat } {
+type NumberFormats = {
+  full: Intl.NumberFormat
+  small: Intl.NumberFormat
+  compact: Intl.NumberFormat
+  plain: Intl.NumberFormat
+}
+
+function numberFormats(locale: string): NumberFormats {
   return {
     full: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
+    small: new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }),
     compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
+    // A numeric x is a place along the axis, such as a year, so it has no thousands separator.
+    plain: new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 6 }),
   }
+}
+
+/** A value as the readout, the table and a stat show it: below 1, to three significant digits, so 0.0034 is not "0". */
+function formatNumber(value: number, formats: NumberFormats): string {
+  return Math.abs(value) < 1 ? formats.small.format(value) : formats.full.format(value)
 }
 
 /** A value with its unit; a percent sign sits against the number, as it is written. */
@@ -63,8 +80,8 @@ function withUnit(text: string, unit: unknown): string {
   return unit === '%' ? `${text}%` : `${text} ${unit}`
 }
 
-function xText(value: unknown, full: Intl.NumberFormat): string {
-  return typeof value === 'number' ? full.format(value) : String(value ?? '')
+function xText(value: unknown, formats: NumberFormats): string {
+  return typeof value === 'number' ? formats.plain.format(value) : String(value ?? '')
 }
 
 /** A value scale from the lowest to the highest value, through zero, on round steps. */
@@ -77,6 +94,28 @@ function valueScale(low: number, high: number, ticks: number): { bottom: number;
   }
   const { step } = niceScale(hi - lo, ticks)
   return { bottom: Math.floor(lo / step) * step, top: Math.max(step, Math.ceil(hi / step) * step), step }
+}
+
+/** The fraction digits that a step needs, such as 2 for 0.25, up to 6. */
+function stepDecimals(step: number): number {
+  const text = step.toFixed(6).replace(/0+$/, '')
+  return text.length - text.indexOf('.') - 1
+}
+
+/**
+ * The tick values from the top of a scale to its bottom. Each is counted from
+ * the bottom and rounded to the step's digits, so that adding up steps leaves
+ * no remainder such as -0.00000001 where the zero line is.
+ */
+export function chartTicks(scale: { bottom: number; top: number; step: number }): number[] {
+  const decimals = stepDecimals(scale.step)
+  const count = Math.round((scale.top - scale.bottom) / scale.step)
+  const ticks: number[] = []
+  for (let index = count; index >= 0; index--) {
+    const value = Number((scale.bottom + index * scale.step).toFixed(decimals))
+    ticks.push(Math.abs(value) < scale.step / 1e6 ? 0 : value)
+  }
+  return ticks
 }
 
 // ── Marks ───────────────────────────────────────────────────────────────────
@@ -194,7 +233,7 @@ export function ChartView({ node }: Props): JSX.Element {
   const xKey = String(p.x ?? '')
   const height = PLOT_HEIGHT[String(p.height)] ?? PLOT_HEIGHT.md!
   const ticks = height <= PLOT_HEIGHT.sm! ? 2 : 4
-  const { full, compact } = useMemo(() => numberFormats(view.locale), [view.locale])
+  const formats = useMemo(() => numberFormats(view.locale), [view.locale])
   const [plotRef, width] = usePlotWidth()
   const [active, setActive] = useState<number | null>(null)
   const count = data.length
@@ -228,12 +267,14 @@ export function ChartView({ node }: Props): JSX.Element {
   const band = count > 0 ? width / count : width
   const xAt = (index: number): number =>
     kind === 'bar' ? (index + 0.5) * band : count > 1 ? (index / (count - 1)) * width : width / 2
-  const tickValues: number[] = []
-  for (let value = scale.top; value >= scale.bottom - scale.step / 2; value -= scale.step) tickValues.push(value)
+  const tickValues = chartTicks(scale)
+  const tickFormat = new Intl.NumberFormat(view.locale, { maximumFractionDigits: stepDecimals(scale.step) })
   const tickText = (value: number): string =>
-    Math.max(Math.abs(scale.top), Math.abs(scale.bottom)) >= 10_000 ? compact.format(value) : full.format(value)
+    Math.max(Math.abs(scale.top), Math.abs(scale.bottom)) >= 10_000
+      ? formats.compact.format(value)
+      : tickFormat.format(value)
   const formatValue = (value: number | null): string =>
-    value === null ? t.noValue : withUnit(full.format(value), p.unit)
+    value === null ? t.noValue : withUnit(formatNumber(value, formats), p.unit)
 
   const marks = series.map((each, seriesIndex) => {
     const color = seriesColor(seriesIndex)
@@ -312,7 +353,7 @@ export function ChartView({ node }: Props): JSX.Element {
   }
 
   const labelIndexes =
-    kind === 'bar' && count <= 12
+    kind === 'bar' && count <= 12 && band >= BAR_LABEL_ROOM
       ? [...Array(count).keys()]
       : count > 2
         ? [0, Math.floor((count - 1) / 2), count - 1]
@@ -407,7 +448,7 @@ export function ChartView({ node }: Props): JSX.Element {
                 className={`pointer-events-none absolute top-2 z-[var(--z-popover)] min-w-36 px-3 py-2 ${OVERLAY_SURFACE_CLASS}`}
                 style={left > 60 ? { right: `calc(${100 - left}% + 12px)` } : { left: `calc(${left}% + 12px)` }}
               >
-                <div className="mb-1.5 text-micro text-[color:var(--text-subtle)]">{xText(readout[xKey], full)}</div>
+                <div className="mb-1.5 text-micro text-[color:var(--text-subtle)]">{xText(readout[xKey], formats)}</div>
                 <div className="flex flex-col gap-1">
                   {series.map((each, index) => (
                     <div key={each.key} className="flex items-center gap-2 text-meta">
@@ -449,7 +490,7 @@ export function ChartView({ node }: Props): JSX.Element {
               }`}
               style={{ left: `${at(index)}%` }}
             >
-              {xText(data[index]![xKey], full)}
+              {xText(data[index]![xKey], formats)}
             </span>
           ))}
         </div>
@@ -469,7 +510,7 @@ export function ChartView({ node }: Props): JSX.Element {
         <tbody>
           {data.map((datum, index) => (
             <tr key={index}>
-              <th scope="row">{xText(datum[xKey], full)}</th>
+              <th scope="row">{xText(datum[xKey], formats)}</th>
               {series.map((each) => (
                 <td key={each.key}>{formatValue(valueOf(datum, each.key))}</td>
               ))}
@@ -508,12 +549,12 @@ function SeriesKey({ index, kind }: { index: number; kind: 'line' | 'area' | 'ba
 
 export function StatView({ node }: Props): JSX.Element {
   const view = useComponents()
-  const { full } = useMemo(() => numberFormats(view.locale), [view.locale])
+  const formats = useMemo(() => numberFormats(view.locale), [view.locale])
   const p = node.props
-  const value = typeof p.value === 'number' ? full.format(p.value) : String(p.value ?? '')
+  const value = typeof p.value === 'number' ? formatNumber(p.value, formats) : String(p.value ?? '')
   const change =
     typeof p.change === 'number'
-      ? `${p.change > 0 ? '+' : p.change < 0 ? '−' : ''}${full.format(Math.abs(p.change))}`
+      ? `${p.change > 0 ? '+' : p.change < 0 ? '−' : ''}${formatNumber(Math.abs(p.change), formats)}`
       : typeof p.change === 'string'
         ? p.change
         : null
@@ -576,13 +617,18 @@ const SPARK_INSET = 3
 
 export function SparklineView({ node }: Props): JSX.Element {
   const view = useComponents()
-  const { full } = useMemo(() => numberFormats(view.locale), [view.locale])
+  const formats = useMemo(() => numberFormats(view.locale), [view.locale])
   const p = node.props
   const values = (p.values ?? []) as Array<number | null>
   const color = toneInk(p.tone) ?? seriesColor(0)
   const present = values.filter((value): value is number => value !== null)
-  const low = present.length > 0 ? Math.min(...present) : 0
-  const high = present.length > 0 ? Math.max(...present) : 0
+  // A loop rather than Math.min(...present), which overflows the stack on a long series.
+  let low = present.length > 0 ? Infinity : 0
+  let high = present.length > 0 ? -Infinity : 0
+  for (const value of present) {
+    if (value < low) low = value
+    if (value > high) high = value
+  }
   const range = high - low || 1
   const n = values.length
   const points = values.map((value, index) =>
@@ -598,10 +644,10 @@ export function SparklineView({ node }: Props): JSX.Element {
   const name = t.sparkline(
     String(p.label ?? ''),
     present.length,
-    full.format(present[0] ?? 0),
-    full.format(present.at(-1) ?? 0),
-    full.format(low),
-    full.format(high),
+    formatNumber(present[0] ?? 0, formats),
+    formatNumber(present.at(-1) ?? 0, formats),
+    formatNumber(low, formats),
+    formatNumber(high, formats),
   )
   return (
     <svg

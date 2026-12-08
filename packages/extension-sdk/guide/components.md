@@ -271,8 +271,8 @@ with a model such as `{ week: [{ day: 'Mon', opened: 4, merged: 2 }, { day:
   `x` is a field of every record, text or a number, and the records are drawn
   in their order. `unit` follows each value in the readout (`ms`, `%`).
 - A chart draws at most 8 series: fold the smallest into one, or draw a second
-  chart. Its records have no cap of their own; the size of the model bounds
-  them. A chart is one component however many records it draws.
+  chart. A chart draws at most 5000 records, and a `Sparkline` at most 5000
+  values. A chart is one component however many records it draws.
 - Records that do not fit the series draw the chart as a placeholder, with a
   warning that says which record and what to change. `definePanel` refuses
   such records when the layout writes them as themselves.
@@ -656,7 +656,8 @@ placeholder, with a warning, and the rest of the panel draws:
 | `RadioGroup` options | 50 |
 | `KeyValue` items | 200 |
 | `Markdown` and `CodeView` text | 64 KiB |
-| A `Chart`'s series | 8 |
+| A `Chart`'s series, records | 8, 5000 |
+| A `Sparkline`'s values | 5000 |
 | `Steps` steps | 100 |
 
 The limits of the model, the view and the messages are in the `panels` topic.

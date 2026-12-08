@@ -454,9 +454,9 @@ const unit = str({ min: 1, max: 16 })
 const chartSeries = obj({ key: req(fieldKey), label: req(requiredLabel) })
 
 /**
- * A Chart's records: one for each place along its axis. Its own cap is the
- * whole render's (the tree's size), which is the size of the model that a
- * bound chart reads, so a chart holds as many records as a panel can send.
+ * A Chart's records: one for each place along its axis. A chart draws at most
+ * as many records as a Table has rows, and its check says so in a sentence
+ * (chartProblem) rather than as an invalid prop.
  */
 const chartData = arr(record(fieldKey, anyOf(label, num(), nul), L.maxTableColumns), {
   max: Number.MAX_SAFE_INTEGER,
@@ -464,6 +464,12 @@ const chartData = arr(record(fieldKey, anyOf(label, num(), nul), L.maxTableColum
 
 function quoted(value: unknown): string {
   return JSON.stringify(value)?.slice(0, 64) ?? String(value)
+}
+
+/** A Sparkline's values against the cap that a chart's records have. */
+function sparklineProblem(props: Readonly<Record<string, unknown>>): string | null {
+  if (!Array.isArray(props.values) || props.values.length <= L.maxTableRows) return null
+  return `it has ${props.values.length} values, and a sparkline draws at most ${L.maxTableRows}: sum them into wider steps, or draw the latest ${L.maxTableRows}`
 }
 
 /** A Chart's data against its `x` and its series, in a sentence for the author. */
@@ -476,6 +482,8 @@ function chartProblem(props: Readonly<Record<string, unknown>>): string | null {
     return `the field "${x}" is both its x and a series; x names the field that places each record along the axis`
   if (!Array.isArray(props.data)) return null
   const data = props.data as Array<Record<string, unknown>>
+  if (data.length > L.maxTableRows)
+    return `it has ${data.length} records, and a chart draws at most ${L.maxTableRows}: sum them into wider steps, such as weeks for days, or draw the latest ${L.maxTableRows}`
   for (let index = 0; index < data.length; index++) {
     const record = data[index]!
     if (x !== null) {
@@ -1008,6 +1016,7 @@ export const COMPONENT_CATALOG = {
     },
     'none',
     8,
+    sparklineProblem,
   ),
   // A sequence of steps, each in its state: a run's stages.
   Steps: entry(
