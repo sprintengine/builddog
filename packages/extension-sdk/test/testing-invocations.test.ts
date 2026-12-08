@@ -34,7 +34,15 @@ test("a call from an action's work after the action answered is refused, and one
       'note.save': async () => {
         answered.push((await storage.set({ key: 'now', value: 1 })).ok)
         // Left running after the action answers, as a timer is.
-        later.push(new Promise((done) => setTimeout(done, 5)).then(() => storage.set({ key: 'later', value: 2 })))
+        // Its refusal is caught where it is made, since it may come before the test waits for it.
+        later.push(
+          new Promise((done) => setTimeout(done, 5))
+            .then(() => storage.set({ key: 'later', value: 2 }))
+            .then(
+              () => null,
+              (error: unknown) => error,
+            ),
+        )
       },
     },
     viewActions: {
@@ -48,10 +56,12 @@ test("a call from an action's work after the action answered is refused, and one
   const person = await openSurface(fake)
   await person.press({ role: 'button', text: 'Save' })
   assert.deepEqual(answered, [true])
-  await assert.rejects(later[0]!, {
-    code: 'invocation_ended',
-    message: 'Extension "local.notes" called BuildDog for a call that has already ended, so BuildDog refused it.',
-  })
+  const refused = (await later[0]) as { code?: string; message?: string } | null
+  assert.equal(refused?.code, 'invocation_ended')
+  assert.equal(
+    refused?.message,
+    'Extension "local.notes" called BuildDog for a call that has already ended, so BuildDog refused it.',
+  )
   assert.equal(fake.services.storage.peek('later'), undefined)
   // Work that no action set going runs as the person at the machine.
   assert.equal((await storage.set({ key: 'own', value: 4 })).ok, true)
