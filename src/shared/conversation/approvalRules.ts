@@ -11,6 +11,7 @@ export type ApprovalRuleRequest = {
   suppressAlwaysAllowRule?: boolean
 }
 import type { ConversationApprovalRule } from '../../../packages/conversation-protocol/src/public'
+import { copy } from '../copy'
 export type { ConversationApprovalRule }
 type ApprovalCommandMatcher = Extract<ConversationApprovalRule['matcher'], { type: 'command' }>
 export function approvalInput(value: unknown): Record<string, unknown> {
@@ -685,7 +686,11 @@ export function approvalRuleCandidate(
     if (!path || !prefix || !isPathWithinApprovalRoot(path, prefix) || Array.isArray(input.edits)) return null
     if (isApprovalPathInGitDirectory(path, prefix)) return null
     const matcher = { type: 'path' as const, prefix }
-    return { ...base, matcher, label: `${request.action}: files within ${prefix} except .git` }
+    return {
+      ...base,
+      matcher,
+      label: copy.shared.conversation.approvalRules.filesWithinExceptGit(request.action, prefix),
+    }
   }
   if (kind === 'mcp') {
     const call = mcpCallOf(request.action)

@@ -164,53 +164,89 @@ export type CapabilityAccess = {
 
 const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
   // Needs care.
-  'workspace:operate': { title: 'Makes workspaces', care: true, why: 'Writes skills into your projects' },
-  'conversation:read': { title: 'Reads all your chats', care: true, why: 'Every chat on this machine' },
-  'conversation:own': { title: 'Runs chats with your agents', care: true, why: 'Starts, messages and stops chats' },
-  'conversation:bypass': {
-    title: 'Lets agents act without asking',
+  'workspace:operate': {
+    title: copy.modules.permissions.makesWorkspaces,
     care: true,
-    why: 'Edits and commands without approval',
+    why: copy.modules.permissions.makesWorkspacesWhy,
   },
-  'github:api': { title: 'Uses your GitHub sign-in', care: true, why: 'Calls GitHub as you' },
-  'secrets:own': { title: 'Holds your API keys', care: true, why: 'Sends them to sites it names' },
-  'usage:read': { title: 'Sees your usage and cost', care: true, why: 'Every agent session on this machine' },
+  'conversation:read': {
+    title: copy.modules.permissions.readsAllYourChats,
+    care: true,
+    why: copy.modules.permissions.readsAllYourChatsWhy,
+  },
+  'conversation:own': {
+    title: copy.modules.permissions.runsChatsWithYourAgents,
+    care: true,
+    why: copy.modules.permissions.runsChatsWithYourAgentsWhy,
+  },
+  'conversation:bypass': {
+    title: copy.modules.permissions.letsAgentsActWithoutAsking,
+    care: true,
+    why: copy.modules.permissions.letsAgentsActWithoutAskingWhy,
+  },
+  'github:api': {
+    title: copy.modules.permissions.usesYourGitHubSignIn,
+    care: true,
+    why: copy.modules.permissions.usesYourGitHubSignInWhy,
+  },
+  'secrets:own': {
+    title: copy.modules.permissions.holdsYourAPIKeys,
+    care: true,
+    why: copy.modules.permissions.holdsYourAPIKeysWhy,
+  },
+  'usage:read': {
+    title: copy.modules.permissions.seesYourUsageAndCost,
+    care: true,
+    why: copy.modules.permissions.seesYourUsageAndCostWhy,
+  },
   'pull-requests:read': {
     title: copy.modules.permissions.seesPullRequests,
     care: true,
     why: copy.modules.permissions.seesPullRequestsWhy,
   },
-  'backlog:operate': { title: 'Changes Backlog items', care: true, why: 'Creates and edits your items' },
-  'terminals:send': { title: 'Types into your terminals', care: true, why: 'Runs commands as you' },
-  'terminals:read': { title: 'Reads your terminals', care: true, why: 'Sees what your commands print' },
-  'workspace-files:write': {
-    title: 'Changes your project files',
+  'backlog:operate': {
+    title: copy.modules.permissions.changesBacklogItems,
     care: true,
-    why: 'Full access: project files run code',
+    why: copy.modules.permissions.changesBacklogItemsWhy,
+  },
+  'terminals:send': {
+    title: copy.modules.permissions.typesIntoYourTerminals,
+    care: true,
+    why: copy.modules.permissions.typesIntoYourTerminalsWhy,
+  },
+  'terminals:read': {
+    title: copy.modules.permissions.readsYourTerminals,
+    care: true,
+    why: copy.modules.permissions.readsYourTerminalsWhy,
+  },
+  'workspace-files:write': {
+    title: copy.modules.permissions.changesYourProjectFiles,
+    care: true,
+    why: copy.modules.permissions.changesYourProjectFilesWhy,
   },
   // Standard.
-  'workspace:read': { title: 'Sees workspaces and git state', care: false },
-  'workspace-files:read': { title: 'Reads your project files', care: false },
-  'backlog:read': { title: 'Reads the Backlog', care: false },
-  'providers:read': { title: 'Sees your agents', care: false },
+  'workspace:read': { title: copy.modules.permissions.seesWorkspacesAndGitState, care: false },
+  'workspace-files:read': { title: copy.modules.permissions.readsYourProjectFiles, care: false },
+  'backlog:read': { title: copy.modules.permissions.readsTheBacklog, care: false },
+  'providers:read': { title: copy.modules.permissions.seesYourAgents, care: false },
   'limits:read': { title: copy.modules.permissions.seesLimits, care: false },
-  'storage:own': { title: 'Saves its own data', care: false },
-  'settings:own': { title: 'Reads its own settings', care: false },
-  'notifications:show': { title: 'Shows notifications', care: false },
-  'chat:draft': { title: 'Drafts messages for you to send', care: false },
-  'schedules:own': { title: 'Schedules agents', care: false },
-  'agents:generate': { title: 'Sends prompts to your models', care: false },
-  'agents:companion': { title: 'Runs background agents', care: false },
-  'tools:contribute': { title: 'Adds tools for agents', care: false },
+  'storage:own': { title: copy.modules.permissions.savesItsOwnData, care: false },
+  'settings:own': { title: copy.modules.permissions.readsItsOwnSettings, care: false },
+  'notifications:show': { title: copy.modules.permissions.showsNotifications, care: false },
+  'chat:draft': { title: copy.modules.permissions.draftsMessagesForYouTo, care: false },
+  'schedules:own': { title: copy.modules.permissions.schedulesAgents, care: false },
+  'agents:generate': { title: copy.modules.permissions.sendsPromptsToYourModels, care: false },
+  'agents:companion': { title: copy.modules.permissions.runsBackgroundAgents, care: false },
+  'tools:contribute': { title: copy.modules.permissions.addsToolsForAgents, care: false },
 }
 
 /** The short title, care flag and why for one permission; unknown ones always need care. */
 export function capabilityAccess(permission: string): CapabilityAccess {
   return (
     CAPABILITY_ACCESS[permission] ?? {
-      title: `Unrecognized: ${permission}`,
+      title: copy.modules.permissions.unrecognized(permission),
       care: true,
-      why: 'Not a permission this version knows',
+      why: copy.modules.permissions.unrecognizedWhy,
     }
   )
 }

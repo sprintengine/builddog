@@ -4,6 +4,8 @@
 // no user-agent or touch emulation; a dev server's responsive CSS is what a
 // person is checking.
 
+import { copy } from './copy'
+
 export type BrowserDevicePreset = {
   id: string
   label: string
@@ -13,23 +15,53 @@ export type BrowserDevicePreset = {
 }
 
 export const BROWSER_DEVICE_PRESETS: readonly BrowserDevicePreset[] = [
-  { id: 'iphone-se', label: 'iPhone SE', category: 'Phone', width: 375, height: 667 },
-  { id: 'iphone-xr', label: 'iPhone XR', category: 'Phone', width: 414, height: 896 },
-  { id: 'iphone-12-pro', label: 'iPhone 12 Pro', category: 'Phone', width: 390, height: 844 },
-  { id: 'iphone-14-pro-max', label: 'iPhone 14 Pro Max', category: 'Phone', width: 430, height: 932 },
-  { id: 'pixel-7', label: 'Pixel 7', category: 'Phone', width: 412, height: 915 },
-  { id: 'samsung-galaxy-s8-plus', label: 'Galaxy S8+', category: 'Phone', width: 360, height: 740 },
-  { id: 'samsung-galaxy-s20-ultra', label: 'Galaxy S20 Ultra', category: 'Phone', width: 412, height: 915 },
-  { id: 'ipad-mini', label: 'iPad Mini', category: 'Tablet', width: 768, height: 1024 },
-  { id: 'ipad-air', label: 'iPad Air', category: 'Tablet', width: 820, height: 1180 },
-  { id: 'ipad-pro', label: 'iPad Pro', category: 'Tablet', width: 1024, height: 1366 },
-  { id: 'surface-pro-7', label: 'Surface Pro 7', category: 'Tablet', width: 912, height: 1368 },
-  { id: 'surface-duo', label: 'Surface Duo', category: 'Tablet', width: 540, height: 720 },
-  { id: 'galaxy-z-fold-5', label: 'Galaxy Z Fold 5', category: 'Phone', width: 344, height: 882 },
-  { id: 'asus-zenbook-fold', label: 'Asus Zenbook Fold', category: 'Laptop', width: 853, height: 1280 },
-  { id: 'samsung-galaxy-a51-71', label: 'Galaxy A51/71', category: 'Phone', width: 412, height: 914 },
-  { id: 'nest-hub', label: 'Nest Hub', category: 'Display', width: 1024, height: 600 },
-  { id: 'nest-hub-max', label: 'Nest Hub Max', category: 'Display', width: 1280, height: 800 },
+  { id: 'iphone-se', label: copy.shared.browserDevices.iPhoneSE, category: 'Phone', width: 375, height: 667 },
+  { id: 'iphone-xr', label: copy.shared.browserDevices.iPhoneXR, category: 'Phone', width: 414, height: 896 },
+  { id: 'iphone-12-pro', label: copy.shared.browserDevices.iPhone12Pro, category: 'Phone', width: 390, height: 844 },
+  {
+    id: 'iphone-14-pro-max',
+    label: copy.shared.browserDevices.iPhone14ProMax,
+    category: 'Phone',
+    width: 430,
+    height: 932,
+  },
+  { id: 'pixel-7', label: copy.shared.browserDevices.pixel7, category: 'Phone', width: 412, height: 915 },
+  {
+    id: 'samsung-galaxy-s8-plus',
+    label: copy.shared.browserDevices.galaxyS8,
+    category: 'Phone',
+    width: 360,
+    height: 740,
+  },
+  {
+    id: 'samsung-galaxy-s20-ultra',
+    label: copy.shared.browserDevices.galaxyS20Ultra,
+    category: 'Phone',
+    width: 412,
+    height: 915,
+  },
+  { id: 'ipad-mini', label: copy.shared.browserDevices.iPadMini, category: 'Tablet', width: 768, height: 1024 },
+  { id: 'ipad-air', label: copy.shared.browserDevices.iPadAir, category: 'Tablet', width: 820, height: 1180 },
+  { id: 'ipad-pro', label: copy.shared.browserDevices.iPadPro, category: 'Tablet', width: 1024, height: 1366 },
+  { id: 'surface-pro-7', label: copy.shared.browserDevices.surfacePro7, category: 'Tablet', width: 912, height: 1368 },
+  { id: 'surface-duo', label: copy.shared.browserDevices.surfaceDuo, category: 'Tablet', width: 540, height: 720 },
+  { id: 'galaxy-z-fold-5', label: copy.shared.browserDevices.galaxyZFold5, category: 'Phone', width: 344, height: 882 },
+  {
+    id: 'asus-zenbook-fold',
+    label: copy.shared.browserDevices.asusZenbookFold,
+    category: 'Laptop',
+    width: 853,
+    height: 1280,
+  },
+  {
+    id: 'samsung-galaxy-a51-71',
+    label: copy.shared.browserDevices.galaxyA5171,
+    category: 'Phone',
+    width: 412,
+    height: 914,
+  },
+  { id: 'nest-hub', label: copy.shared.browserDevices.nestHub, category: 'Display', width: 1024, height: 600 },
+  { id: 'nest-hub-max', label: copy.shared.browserDevices.nestHubMax, category: 'Display', width: 1280, height: 800 },
 ]
 
 // The preset the toolbar opens on: the phone size most sites are still

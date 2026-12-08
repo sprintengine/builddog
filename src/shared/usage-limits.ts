@@ -9,6 +9,7 @@
 // app never asks a provider for them itself and never reads a credential to.
 
 import type { UsageLimitProvider, UsageLimitWindow } from '../../packages/studio-protocol/src/public'
+import { copy } from './copy'
 
 export { USAGE_LIMIT_PROVIDERS } from '../../packages/studio-protocol/src/public'
 export type {
@@ -64,11 +65,11 @@ export const USAGE_LIMIT_STALE_AFTER_MS = 15 * 60 * 1000
 // plan's extra usage covers, which the SDK names only by kind: it is labelled
 // by the model of the session that reported it (`claudeUsageWindowLabel`).
 const CLAUDE_WINDOWS: Record<string, { label: string; durationMs: number; scope?: 'model' }> = {
-  five_hour: { label: 'Session (5h)', durationMs: 5 * HOUR_MS },
-  seven_day: { label: 'Weekly', durationMs: 7 * DAY_MS },
-  seven_day_opus: { label: 'Weekly · Opus', durationMs: 7 * DAY_MS, scope: 'model' },
-  seven_day_sonnet: { label: 'Weekly · Sonnet', durationMs: 7 * DAY_MS, scope: 'model' },
-  seven_day_overage_included: { label: 'Weekly · Model', durationMs: 7 * DAY_MS, scope: 'model' },
+  five_hour: { label: copy.shared.usageLimits.session5h, durationMs: 5 * HOUR_MS },
+  seven_day: { label: copy.shared.usageLimits.weekly, durationMs: 7 * DAY_MS },
+  seven_day_opus: { label: copy.shared.usageLimits.weeklyOpus, durationMs: 7 * DAY_MS, scope: 'model' },
+  seven_day_sonnet: { label: copy.shared.usageLimits.weeklySonnet, durationMs: 7 * DAY_MS, scope: 'model' },
+  seven_day_overage_included: { label: copy.shared.usageLimits.weeklyModel, durationMs: 7 * DAY_MS, scope: 'model' },
 }
 
 const CLAUDE_OVERAGE_INCLUDED_WINDOW = 'seven_day_overage_included'

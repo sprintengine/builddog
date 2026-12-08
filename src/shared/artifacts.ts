@@ -39,6 +39,7 @@ import {
   type ArtifactsSettings,
   type CloudflarePagesSettings,
 } from '../../packages/studio-protocol/src/artifacts-types'
+import { copy } from './copy'
 
 /** The Pages project Studio looks for, and makes when there is none, unless told another name. */
 export const DEFAULT_CLOUDFLARE_PROJECT = 'studio-artifacts'
@@ -89,11 +90,9 @@ function ownerAndName(path: string): { owner: string; name: string } | null {
   return { owner, name }
 }
 
-const SIGN_IN_REFUSED =
-  'Leave the sign-in out of the address. BuildDog uses the credentials this machine already has for the host (gh, or git’s own).'
+const SIGN_IN_REFUSED = copy.shared.artifacts.leaveTheSignInOut
 
-const REPOSITORY_HELP =
-  'Enter the repository’s address, such as https://github.com/acme/artifacts, git@github.com:acme/artifacts.git, or acme/artifacts on github.com.'
+const REPOSITORY_HELP = copy.shared.artifacts.enterTheRepositorysAddress
 
 /**
  * A repository from what the person typed: `owner/name` (on github.com), its
@@ -138,7 +137,7 @@ export function parseArtifactsRepositoryUrl(
     return { ok: true, repository: { host: '', ...parsed, remoteUrl: url.toString(), transport: 'file' } }
   }
   if (url.protocol !== 'https:' && url.protocol !== 'ssh:') {
-    return { ok: false, message: 'Use the repository’s https or ssh address.' }
+    return { ok: false, message: copy.shared.artifacts.useTheRepositorysHttpsOr }
   }
   if (url.password || (url.protocol === 'https:' && url.username)) {
     return { ok: false, message: SIGN_IN_REFUSED }

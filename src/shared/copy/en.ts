@@ -974,6 +974,42 @@ export const en = {
       seesPullRequests: 'Sees pull requests',
       seesPullRequestsWhy: 'Any pull request you can see',
       seesLimits: 'Sees your plans’ limits',
+      makesWorkspaces: 'Makes workspaces',
+      readsAllYourChats: 'Reads all your chats',
+      runsChatsWithYourAgents: 'Runs chats with your agents',
+      letsAgentsActWithoutAsking: 'Lets agents act without asking',
+      usesYourGitHubSignIn: 'Uses your GitHub sign-in',
+      holdsYourAPIKeys: 'Holds your API keys',
+      seesYourUsageAndCost: 'Sees your usage and cost',
+      changesBacklogItems: 'Changes Backlog items',
+      typesIntoYourTerminals: 'Types into your terminals',
+      readsYourTerminals: 'Reads your terminals',
+      changesYourProjectFiles: 'Changes your project files',
+      seesWorkspacesAndGitState: 'Sees workspaces and git state',
+      readsYourProjectFiles: 'Reads your project files',
+      readsTheBacklog: 'Reads the Backlog',
+      seesYourAgents: 'Sees your agents',
+      savesItsOwnData: 'Saves its own data',
+      readsItsOwnSettings: 'Reads its own settings',
+      showsNotifications: 'Shows notifications',
+      draftsMessagesForYouTo: 'Drafts messages for you to send',
+      schedulesAgents: 'Schedules agents',
+      sendsPromptsToYourModels: 'Sends prompts to your models',
+      runsBackgroundAgents: 'Runs background agents',
+      addsToolsForAgents: 'Adds tools for agents',
+      unrecognized: (permission: unknown) => `Unrecognized: ${permission}`,
+      makesWorkspacesWhy: 'Writes skills into your projects',
+      readsAllYourChatsWhy: 'Every chat on this machine',
+      runsChatsWithYourAgentsWhy: 'Starts, messages and stops chats',
+      letsAgentsActWithoutAskingWhy: 'Edits and commands without approval',
+      usesYourGitHubSignInWhy: 'Calls GitHub as you',
+      holdsYourAPIKeysWhy: 'Sends them to sites it names',
+      seesYourUsageAndCostWhy: 'Every agent session on this machine',
+      changesBacklogItemsWhy: 'Creates and edits your items',
+      typesIntoYourTerminalsWhy: 'Runs commands as you',
+      readsYourTerminalsWhy: 'Sees what your commands print',
+      changesYourProjectFilesWhy: 'Full access: project files run code',
+      unrecognizedWhy: 'Not a permission this version knows',
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
@@ -6041,6 +6077,566 @@ export const en = {
       aModelIdCannotStart: 'A model id cannot start with a dash.',
       aModelIdIsAt: (max: unknown) => `A model id is at most ${max} characters.`,
       isAlreadyInSList: (id: unknown, displayName: unknown) => `${id} is already in ${displayName}'s list.`,
+    },
+  },
+  shared: {
+    // src/shared/app-theme.ts
+    appTheme: {
+      matchSystem: 'Match system',
+      followsYourOSPreference: 'Follows your OS preference',
+      dark: 'Dark',
+      calmNeutralInkGreenAccent: 'Calm neutral ink, green accent',
+      light: 'Light',
+      coolNeutralWhiteGreenAccent: 'Cool-neutral white, green accent',
+      paper: 'Paper',
+      warmCreamAndSageGreen: 'Warm cream and sage, green accent',
+      vellum: 'Vellum',
+      warmVintageParchment: 'Warm vintage parchment',
+      herbarium: 'Herbarium',
+      sageGreenParchmentWarmCards: 'Sage-green parchment, warm cards',
+      herbariumDark: 'Herbarium Dark',
+      darkSlateSageGreenAccent: 'Dark slate, sage-green accent',
+      slate: 'Slate',
+      neutralEditorGrey: 'Neutral editor grey',
+      sage: 'Sage',
+      mutedGrayGreenTerracottaAccent: 'Muted gray-green, terracotta accent',
+      lantern: 'Lantern',
+      lateNightWarmAmber: 'Late-night warm amber',
+      tokyoNight: 'Tokyo Night',
+      mutedBlueNightCoding: 'Muted blue night coding',
+      rosePine: 'Rose Pine',
+      softMauveAndRose: 'Soft mauve and rose',
+      nord: 'Nord',
+      arcticBlueGreyFrostAccent: 'Arctic blue-grey, frost accent',
+      dracula: 'Dracula',
+      darkVioletNeonPinkAccent: 'Dark violet, neon pink accent',
+      catppuccinMocha: 'Catppuccin Mocha',
+      deepPastelNightMauveAccent: 'Deep pastel night, mauve accent',
+      catppuccinLatte: 'Catppuccin Latte',
+      softPastelDayMauveAccent: 'Soft pastel day, mauve accent',
+    },
+    // src/shared/artifacts.ts
+    artifacts: {
+      useTheRepositorysHttpsOr: 'Use the repository’s https or ssh address.',
+      leaveTheSignInOut:
+        'Leave the sign-in out of the address. BuildDog uses the credentials this machine already has for the host (gh, or git’s own).',
+      enterTheRepositorysAddress:
+        'Enter the repository’s address, such as https://github.com/acme/artifacts, git@github.com:acme/artifacts.git, or acme/artifacts on github.com.',
+    },
+    // src/shared/background-mode.ts
+    backgroundMode: {
+      buildDogIsRunningInThe: 'BuildDog is running in the background',
+      openBuildDog: 'Open BuildDog',
+      quitBuildDog: 'Quit BuildDog',
+      noAgentSessionsRunning: 'No agent sessions running',
+      agentSessionsRunning: (count: number) => `${count} agent session${count === 1 ? '' : 's'} running`,
+      gatewayListening: 'BuildDog gateway listening',
+      gatewayNotListening: 'BuildDog gateway not listening',
+      runningInTheBackgroundTooltip: (sessions: string, gateway: string) =>
+        `BuildDog — running in the background · ${sessions} · ${gateway}`,
+    },
+    backlog: {
+      // src/shared/backlog/durable-links.ts
+      durableLinks: {
+        pullRequest: (repoLabel: string | undefined) => (repoLabel ? `Pull request (${repoLabel})` : 'Pull request'),
+      },
+    },
+    // src/shared/browser-devices.ts
+    browserDevices: {
+      iPhoneSE: 'iPhone SE',
+      iPhoneXR: 'iPhone XR',
+      iPhone12Pro: 'iPhone 12 Pro',
+      iPhone14ProMax: 'iPhone 14 Pro Max',
+      pixel7: 'Pixel 7',
+      galaxyS8: 'Galaxy S8+',
+      galaxyS20Ultra: 'Galaxy S20 Ultra',
+      iPadMini: 'iPad Mini',
+      iPadAir: 'iPad Air',
+      iPadPro: 'iPad Pro',
+      surfacePro7: 'Surface Pro 7',
+      surfaceDuo: 'Surface Duo',
+      galaxyZFold5: 'Galaxy Z Fold 5',
+      asusZenbookFold: 'Asus Zenbook Fold',
+      galaxyA5171: 'Galaxy A51/71',
+      nestHub: 'Nest Hub',
+      nestHubMax: 'Nest Hub Max',
+    },
+    canvas: {
+      // src/shared/canvas/lint.ts
+      lint: {
+        idAppearsTimesEveryMerge: (id: unknown, count: unknown) =>
+          `Id ${id} appears ${count} times. Every merge and every binding resolves it to one element, so the others are unreachable.`,
+        textNamesContainerWhichIs: (id: unknown, containerId: unknown) =>
+          `Text ${id} names container ${containerId}, which is not on the board. The label floats free.`,
+        bindsToButDoesNot: (id: unknown, targetId: unknown) =>
+          `${id} binds to ${targetId}, but ${targetId} does not list it in boundElements. Dragging ${targetId} will leave the arrow behind.`,
+        labelNamesContainerButDoes: (id: unknown, containerId: unknown) =>
+          `Label ${id} names container ${containerId}, but ${containerId} does not list it. The label will not move with the shape.`,
+        listsLabelButThatText: (id: unknown, boundId: unknown) =>
+          `${id} lists label ${boundId}, but that text names a different container.`,
+        listsInBoundElementsButIs: (id: unknown, boundId: unknown) =>
+          `${id} lists ${boundId} in boundElements, but ${boundId} is not bound to it at either end.`,
+        theLabelOnNeedsAbout: (containerId: unknown, estimatedWidth: unknown, width: unknown) =>
+          `The label on ${containerId} needs about ${estimatedWidth}px but the shape is ${width}px wide. Widen the shape or shorten the label.`,
+        theLabelOnNeedsAbout2: (containerId: unknown, estimatedHeight: unknown, height: unknown) =>
+          `The label on ${containerId} needs about ${estimatedHeight}px of height but the shape is ${height}px tall.`,
+        andOverlapMoveOneAside: (id: unknown, otherId: unknown) =>
+          `${id} and ${otherId} overlap. Move one aside or make the containment deliberate by putting one fully inside the other.`,
+        andArePxApartBelow: (id: unknown, otherId: unknown, gap: unknown, crampedGap: unknown) =>
+          `${id} and ${otherId} are ${gap}px apart; below ${crampedGap}px they read as one shape.`,
+        arrowIsPxLongBelow: (id: unknown, length: unknown, shortArrow: unknown) =>
+          `Arrow ${id} is ${length}px long; below ${shortArrow}px its head and tail are hard to tell apart. Move the shapes further apart.`,
+        theOfArrowSitsInside: (end: 'start' | 'end', id: unknown, shapeId: unknown) =>
+          `The ${end} of arrow ${id} sits inside ${shapeId} without being bound to it. Bind it, or stop the arrow at the edge.`,
+        arrowsAndBothLandOn: (id: unknown, otherId: unknown, targetId: unknown) =>
+          `Arrows ${id} and ${otherId} both land on ${targetId} at the same point from the same side. Spread their focus so the fan reads.`,
+        isBoundAtItsTo: (type: unknown, id: unknown, which: 'startBinding' | 'endBinding', target: unknown) =>
+          `${type} ${id} is bound at its ${which === 'startBinding' ? 'start' : 'end'} to ${target}, which is not on the board. The end will not follow anything.`,
+        thisBoardIsLargeEnough:
+          'This board is large enough that the overlap, arrow-tip and fan-in checks stopped early. Lint a region of it by drawing the section on its own board, or reduce the number of elements.',
+      },
+    },
+    // src/shared/cli-plugin-manifest.ts
+    cliPluginManifest: {
+      cLIPluginManifestMustBe: 'CLI plugin manifest must be a JSON object.',
+      kindMustBeCliWhen: "kind must be 'cli' when present (provider manifests are validated separately).",
+      isOnlyValidOnProvider: (field: unknown) => `${field} is only valid on provider manifests with kind "provider".`,
+      versionMustBeAPositive: 'version must be a positive integer.',
+      permissionPresetsMustBeAnObject: 'permissionPresets must be an object.',
+      presetMustBeAnObject: 'Preset must be an object.',
+      argsMustBeAnArray: 'args must be an array of strings.',
+      envMustBeAnObject: 'env must be an object of strings.',
+      mustBeAString: (key: unknown) => `${key} must be a string.`,
+      aKeyIsTheLevel: (name: unknown, generic: unknown) => `A ${name} key is the ${generic} level; omit level.`,
+      aModeIdIsA: 'A mode id is a letter, then up to 39 letters, digits, - or _.',
+      aModeOfTheCLIs: "A mode of the CLI's own names the preset it sits at: manual, auto or bypass.",
+      mustBeANonEmpty: (path: unknown) => `${path} must be a non-empty array of argv tokens.`,
+      argvTokensMustBeStrings: 'argv tokens must be strings or directive objects.',
+      argvDirectiveMustUseExactly: 'argv directive must use exactly one of: spread, spreadIf, valueIf.',
+      valueIfMustBeAString: 'valueIf must be a string variable name.',
+      valueMustBeAString: 'value must be a string template.',
+      mustBeAStringVariable: (directive: unknown) => `${directive} must be a string variable name.`,
+      launchMustBeAnObject: 'launch must be an object.',
+      launchCwdMustBeA: 'launch.cwd must be a string when present.',
+      launchEnvMustBeAn: 'launch.env must be an object of string values.',
+      resumeMustBeAnObject: 'resume must be an object when present.',
+      resumeSupportedMustBeA: 'resume.supported must be a boolean.',
+      promptInjectionMustBeAnObject: 'promptInjection must be an object.',
+      modeMustBeOneOf: (choices: unknown) => `mode must be one of: ${choices}.`,
+      sendAfterReadyRequiresA: 'send-after-ready requires a readiness signal.',
+      sendAfterReadyTypesThe: 'send-after-ready types the first message in, so its overflow must be input.',
+      readinessMustBeAnObject: 'readiness must be an object when present.',
+      readinessTypeMustBeOne: 'readiness.type must be one of: output-match, bracketed-paste.',
+      readinessPatternMustBeA: 'readiness.pattern must be a non-empty string.',
+      readinessPatternMustBeA2: 'readiness.pattern must be a valid regex.',
+      readinessTimeoutMsMustBeA: 'readiness.timeoutMs must be a positive number.',
+      overflowMustBeAnObject: 'overflow must be an object when present.',
+      overflowModeMustBeOne: 'overflow.mode must be one of: input, file.',
+      overflowArgsMustBeAn: 'overflow.args must be an array of strings.',
+      overflowEnvIsOnlyValid: 'overflow.env is only valid for input.',
+      overflowEnvMustMapNames: 'overflow.env must map names to strings.',
+      aFileOverflowMustName: 'A file overflow must name {{promptFile}} in its args.',
+      contextInjectionMustBeAnObject: 'contextInjection must be an object when present.',
+      contextInjectionArgsMustBeAn: 'contextInjection.args must be an array of string templates.',
+      contextInjectionEnvMustBeAn: 'contextInjection.env must be an object of string templates.',
+      argvContextInjectionRequiresA: 'argv context injection requires a non-empty args array.',
+      envContextInjectionRequiresA: 'env context injection requires a non-empty env object.',
+      promptContextInjectionRendersNo:
+        'prompt context injection renders no args and no env; remove them or declare argv/env.',
+      mustBeAnObject: (path: unknown) => `${path} must be an object.`,
+      outputSentinelCompletionRequiresA: 'output-sentinel completion requires a sentinel string.',
+      mcpSignalCompletionRequiresA: 'mcp-signal completion requires a signalTool name.',
+      idleAtPromptRequiresA: 'idle-at-prompt requires a positive idleMs.',
+      idleAtPromptRequiresA2: 'idle-at-prompt requires a non-empty promptPattern.',
+      mcpConfigMustBeAnObject: 'mcpConfig must be an object.',
+      mcpConfigPathMustBeA: 'mcpConfig.path must be a non-empty string.',
+      mcpConfigUserPathMustBeA: 'mcpConfig.userPath must be a non-empty string when present.',
+      mcpConfigFormatMustBeOne: (choices: unknown) => `mcpConfig.format must be one of: ${choices}.`,
+      agentStateSpecMustBeAnObject: 'agentStateSpec must be an object when present.',
+      agentStateSpecRegistrationMustBeAn: 'agentStateSpec.registration must be an object.',
+      registrationKindMustBeOne: (choices: unknown) => `registration.kind must be one of: ${choices}.`,
+      registrationPathMustBeA:
+        'registration.path must be a safe workspace-relative path (forward slashes, no traversal).',
+      pluginFileRegistrationRequiresA: 'plugin-file registration requires a bundled reporter template name.',
+      registrationTemplateIsOnlyValid: 'registration.template is only valid for plugin-file registrations.',
+      registrationScopeMustBeOne: (choices: unknown) => `registration.scope must be one of: ${choices}.`,
+      statusLineMustBeABoolean: 'statusLine must be a boolean when present.',
+      statusLineIsNotSupportedFor: 'statusLine is not supported for a user-scoped registration.',
+      statusLineIsOnlySupportedFor: 'statusLine is only supported for a settings-json registration.',
+      agentStateSpecEventsMustBeA: 'agentStateSpec.events must be a non-empty array.',
+      eventSpecMustBeAn: 'Event spec must be an object.',
+      eventMustBeANon: 'event must be a non-empty string.',
+      duplicateEvent: (event: unknown) => `duplicate event "${event}".`,
+      phaseMustBeOneOf: (choices: unknown) => `phase must be one of: ${choices}.`,
+      matcherMustBeAString: 'matcher must be a string when present.',
+      mustBeABooleanWhen: (flag: unknown) => `${flag} must be a boolean when present.`,
+      backgroundMustBeStartOr: "background must be 'start' or 'stop' when present.",
+      fieldMustBeOneOf: (clause: unknown, choices: unknown) => `${clause}.field must be one of: ${choices}.`,
+      oneOfMustBeANon: (clause: unknown) => `${clause}.oneOf must be a non-empty array of strings.`,
+      capabilitiesMustBeAnObject: 'capabilities must be an object.',
+      mustBeABoolean: (name: unknown) => `${name} must be a boolean.`,
+      imageInputMustBeABoolean: 'imageInput must be a boolean when present.',
+      chatHistoryFileMustBeAString: 'chatHistoryFile must be a string when present.',
+      launchPluginsMustBeAnObject: 'launchPlugins must be an object when present.',
+      launchPluginsArgsMustBeA: 'launchPlugins.args must be a non-empty array of string templates.',
+      launchPluginsArgsMustReference:
+        'launchPlugins.args must reference {{pluginDir}} — it is rendered once per directory.',
+      launchSettingsMustBeAnObject: 'launchSettings must be an object when present.',
+      launchSettingsArgsMustBeA: 'launchSettings.args must be a non-empty array of string templates.',
+      launchSettingsArgsMustReference:
+        'launchSettings.args must reference {{launchSettingsJson}} — it carries the merged settings document.',
+      themeSelectionMustBeAnObject: 'themeSelection must be an object when present.',
+      themeSelectionArgsMustBeA: 'themeSelection.args must be a non-empty array of string templates.',
+      themeSelectionSchemesMustBeAn:
+        'themeSelection.schemes must be an object mapping "light" and "dark" to theme names.',
+      themeSelectionSchemesMustBeA: (scheme: unknown) =>
+        `themeSelection.schemes.${scheme} must be a non-empty string when schemes is present.`,
+      reasoningSelectionMustBeAnObject: 'reasoningSelection must be an object when present.',
+      reasoningSelectionArgsMustBeA: 'reasoningSelection.args must be a non-empty array of string templates.',
+      reasoningSelectionLevelsMustBeA: 'reasoningSelection.levels must be a non-empty array of level options.',
+      reasoningLevelMustBeAn: 'Reasoning level must be an object.',
+      reasoningSelectionDefaultMustBeA: 'reasoningSelection.default must be a non-empty string when present.',
+      reasoningSelectionDefaultMustBeOne: 'reasoningSelection.default must be one of the declared level ids.',
+      modelSelectionMustBeAnObject: 'modelSelection must be an object when present.',
+      modelSelectionArgsMustBeA: 'modelSelection.args must be a non-empty array of string templates.',
+      modelSelectionAllowCustomIdMustBeA: 'modelSelection.allowCustomId must be a boolean when present.',
+      variablesMustBeAnObject: 'variables must be an object.',
+      variableDeclarationMustBeAn: 'Variable declaration must be an object.',
+      typeMustBeOneOf: (choices: unknown) => `type must be one of: ${choices}.`,
+      labelMustBeAString: 'label must be a string.',
+      enumVariablesRequireANon: 'enum variables require a non-empty options array.',
+      enumOptionsMustBeStrings: 'enum options must be strings.',
+      authMustBeAnObject: 'auth must be an object when present.',
+      authTypeMustBeOne: (choices: unknown) => `auth.type must be one of: ${choices}.`,
+      mustBeAnObjectWhen: (path: unknown) => `${path} must be an object when present.`,
+      argsMustBeANon: (path: unknown) => `${path}.args must be a non-empty list of non-empty strings.`,
+      skillIntegrationMustBeAnObject: 'skillIntegration must be an object when present.',
+      skillIntegrationSupportMustBeOne: (choices: unknown) => `skillIntegration.support must be one of: ${choices}.`,
+      nativeSkillIntegrationRequiresAt: 'native skillIntegration requires at least one install target.',
+      installTargetsAreOnlyValidWhen: 'installTargets are only valid when skillIntegration.support is "native".',
+      skillInstallTargetMustBe: 'Skill install target must be an object.',
+      scopeMustBeOneOf: (choices: unknown) => `scope must be one of: ${choices}.`,
+      formatMustBeOneOf: (choices: unknown) => `format must be one of: ${choices}.`,
+      restartRequiredMustBeABoolean: 'restartRequired must be a boolean when present.',
+      pathMustBeANon: 'path must be a non-empty string template.',
+      pathMustIncludeSkillIdSo: 'path must include {{skillId}} so each skill has its own directory.',
+      pathMustNotContainNUL: 'path must not contain NUL bytes.',
+      workspaceSkillPathsMustBe: 'workspace skill paths must be relative or start with {{workspaceRoot}}/.',
+      userSkillPathsMustStart: 'user skill paths must start with {{home}}/.',
+      invocationMustBeAnObject: 'invocation must be an object when present.',
+      mustBeANonEmpty2: (key: unknown) => `${key} must be a non-empty string.`,
+      mustBeABooleanWhen2: (key: unknown) => `${key} must be a boolean when present.`,
+      mentionPrefixMustBeASingle: 'mentionPrefix must be a single non-space character when present.',
+      mentionTemplateMustBeANon: 'mentionTemplate must be a non-empty string.',
+      mentionTemplateNeedsAMentionPrefix:
+        'mentionTemplate needs a mentionPrefix — without one there is no trigger to insert it from.',
+      unsupportedTemplateVariableAllowed: (name: unknown, allowed: unknown) =>
+        `Unsupported template variable {{${name}}}. Allowed variables: ${allowed}.`,
+      isRequiredAndMustBe: (path: unknown) => `${path} is required and must be a non-empty string.`,
+      doesNotMatchTheRequired: (path: unknown, pattern: unknown) =>
+        `${path} does not match the required pattern ${pattern}.`,
+      invalidJson: (error: unknown) => `Invalid JSON: ${error instanceof Error ? error.message : 'parse error'}.`,
+    },
+    // src/shared/connector-launch.ts
+    connectorLaunch: {
+      isDisabled: (name: unknown) => `${name} is disabled`,
+      isDisabledInMCPSettings: (name: unknown) =>
+        `${name} is disabled in MCP settings. Enable it to launch a connector chat.`,
+      connectorUnavailable: 'Connector unavailable',
+      theMCPIsNotIn: (connectorId: unknown) =>
+        `The ${connectorId} MCP is not in MCP settings. Install the plugin that carries it to launch a chat.`,
+    },
+    conversation: {
+      // src/shared/conversation/approvalRules.ts
+      approvalRules: {
+        filesWithinExceptGit: (action: unknown, prefix: unknown) => `${action}: files within ${prefix} except .git`,
+      },
+    },
+    // src/shared/cron.ts
+    cron: {
+      typeAScheduleLike0: 'Type a schedule, like 0 9 * * 1-5.',
+      isntAShorthandCronKnows: (expression: unknown) => `${expression} isn’t a shorthand cron knows.`,
+      aScheduleHasFiveParts: (partsCount: unknown) =>
+        `A schedule has five parts — minute hour day month weekday — and this has ${partsCount}.`,
+      hasAnEmptyEntry: (field: unknown) => `${field} has an empty entry.`,
+      hasTwoSteps: (field: unknown, item: unknown) => `${field} “${item}” has two steps.`,
+      stepMustBeAWhole: (field: unknown, stepPart: unknown) =>
+        `${field} step “/${stepPart}” must be a whole number above 0.`,
+      isntARangeCronReads: (field: unknown, item: unknown) => `${field} “${item}” isn’t a range cron reads.`,
+      rangeRunsBackwards: (field: unknown, fromRaw: unknown, toRaw: unknown) =>
+        `${field} range ${fromRaw}-${toRaw} runs backwards.`,
+      doesntExistUse: (field: unknown, raw: unknown, range: unknown) => `${field} ${raw} doesn’t exist — use ${range}.`,
+      isntSomethingCronReadsUse: (field: unknown, raw: unknown, range: unknown) =>
+        `${field} “${raw}” isn’t something cron reads — use ${range}.`,
+      fieldLabels: {
+        minute: 'Minute',
+        hour: 'Hour',
+        day: 'Day of the month',
+        month: 'Month',
+        weekday: 'Weekday',
+      },
+      fieldRangeHints: {
+        minute: '0–59',
+        hour: '0–23',
+        day: '1–31',
+        month: '1–12 or jan–dec',
+        weekday: '0–6 or sun–sat',
+      },
+    },
+    tours: {
+      // src/shared/tours/tour-anchor.ts
+      tourAnchor: {
+        step: (id: string) => `Step "${id}"`,
+        wasRenamedTo: (label: string, path: string, renamedPath: string) =>
+          `${label}: ${path} was renamed to ${renamedPath}; use path "${renamedPath}" with oldPath "${path}".`,
+        isNotInThisToursChanges: (label: string, path: string, changedFiles: string) =>
+          `${label}: ${path} is not in this tour's changes. Changed files: ${changedFiles}.`,
+        noneListed: '(none)',
+        andMore: (shown: string, more: number) => `${shown}, and ${more} more`,
+        cannotPointIntoFile: (label: string, path: string, binary: boolean) =>
+          `${label}: ${path} ${binary ? 'is binary' : 'is too large to show as text'}; only a file-level step (fileOnly: true) can point at it.`,
+        linesPastItsEnd: (label: string, path: string, lineCount: number, side: string, start: number, end: number) =>
+          `${label}: ${path} has ${lineCount} lines on the ${side} side, so ${start === end ? `line ${start}` : `lines ${start}–${end}`} is past its end. Prefer a match or hunk anchor over counted lines.`,
+        hunkDoesNotExist: (label: string, path: string, hunkCount: number, hunk: number) =>
+          `${label}: ${path} has ${hunkCount} ${hunkCount === 1 ? 'hunk' : 'hunks'}; hunk ${hunk} does not exist (hunks are numbered from 1).`,
+        hunkHasNothingOnSide: (label: string, hunk: number, path: string, side: string, other: string) =>
+          `${label}: hunk ${hunk} of ${path} only ${side === 'new' ? 'removes' : 'adds'} lines, so it has nothing on the ${side} side. Use side "${other}".`,
+        wasDeletedSoItHas: (label: unknown, path: unknown) =>
+          `${label}: ${path} was deleted, so it has no new side. Use side "old".`,
+        isANewFileSo: (label: unknown, path: unknown) =>
+          `${label}: ${path} is a new file, so it has no old side. Use side "new".`,
+        linesMustBeStartEnd: (label: unknown, a: unknown, b: unknown) =>
+          `${label}: lines must be [start, end] with 1 ≤ start ≤ end; got [${a}, ${b}].`,
+        doesNotAppearOnThe: (label: unknown, match: unknown, side: unknown, path: unknown) =>
+          `${label}: "${match}" does not appear on the ${side} side of ${path}.`,
+        appearsTimesOnTheSide: (
+          label: unknown,
+          match: unknown,
+          count: unknown,
+          side: unknown,
+          path: unknown,
+          lines: unknown,
+        ) =>
+          `${label}: "${match}" appears ${count} times on the ${side} side of ${path} (lines ${lines}); make it unique, or use lines.`,
+        lineCountFromLineRunsPast: (label: unknown, span: unknown, start: unknown, path: unknown, lineCount: unknown) =>
+          `${label}: lineCount ${span} from line ${start} runs past the end of ${path} (${lineCount} lines).`,
+      },
+    },
+    // src/shared/hosted-card-feed.ts
+    hostedCardFeed: {
+      duplicateSlug: (index: number, slug: string) => `cards[${index}]: duplicate slug "${slug}".`,
+      mayOnlyCloneWhatWePublish: (repo: string, owners: readonly string[]) =>
+        `clone.repo may only clone a repository we publish, and "${repo}" is not under ${owners.map((owner) => `${owner}/`).join(' or ')}.`,
+      cardFeedIsNotValid: (error: unknown) => `Card feed is not valid JSON. ${error}`,
+      cardFeedMustBeA: 'Card feed must be a JSON object.',
+      cardFeedSchemaVersionIsNot: (schemaVersion: unknown, supported: unknown) =>
+        `Card feed schemaVersion ${schemaVersion} is not one this build reads (${supported}).`,
+      cardFeedUpdatedAtMustBe: 'Card feed updatedAt must be an ISO date-time.',
+      cardFeedCardsMustBe: 'Card feed cards must be an array.',
+      rowMustBeAnObject: 'row must be an object.',
+      slugMustBeANon: 'slug must be a non-empty string.',
+      hasKindWhichIsNot: (slug: unknown, kind: unknown) =>
+        `"${slug}" has kind ${kind}, which is not one this build knows.`,
+      hasNoTitle: (slug: unknown) => `"${slug}" has no title.`,
+      hasNoDek: (slug: unknown) => `"${slug}" has no dek.`,
+      mustNameArtworkThisBuild: (slug: unknown) => `"${slug}" must name artwork this build ships, not a URL.`,
+      hasNoPublishedAtDate: (slug: unknown) => `"${slug}" has no publishedAt date.`,
+      hasNoGoList: (slug: unknown) => `"${slug}" has no go list.`,
+      go: (slug: unknown, index: unknown, message: unknown) => `"${slug}" go[${index}]: ${message}`,
+      wasDropped: (slug: unknown, refusal: unknown) => `"${slug}" was dropped: ${refusal}`,
+      actionMustBeAnObject: 'action must be an object.',
+      requireCliNeedsACli: 'require.cli needs a cli id.',
+      installMcpNeedsAServer: 'install.mcp needs a server id.',
+      needsASourceAndAn: (verb: unknown) => `${verb} needs a source and an id.`,
+      openChatNeedsAPrompt: 'open.chat needs a prompt.',
+      openChatPromptMustNot:
+        'open.chat prompt must not begin with "-" — a leading dash is an option to a CLI, not a sentence.',
+      openChatNeedsSendTrue: 'open.chat needs send: true or false.',
+      openSurfaceViewIsNot: (view: unknown) => `open.surface view ${view} is not one this build knows.`,
+      cloneRepoNeedsARepo: 'clone.repo needs a repo as owner/name.',
+      cloneRepoFolderNameMustBe: 'clone.repo folderName must be a single folder name.',
+      isNotAVerbThis: (verb: unknown) => `${verb} is not a verb this build implements.`,
+    },
+    marketplace: {
+      // src/shared/marketplace/manifest.ts
+      manifest: {
+        invalidJson: (error: unknown) => `Invalid JSON: ${error instanceof Error ? error.message : 'parse error'}.`,
+        skillFilesWhenPresentMust: 'skill files, when present, must be a non-empty array.',
+        eachSkillFileMustCarry:
+          'each skill file must carry a safe relative path, a lowercase 64-hex sha256, and a non-negative integer size.',
+        skillFilePathsMustBe: 'skill file paths must be unique.',
+        skillsMustBeAnArray: 'skills must be an array.',
+        eachSkillMustBeAn: 'each skill must be an object with a non-empty name and a string description.',
+        skillPathWhenPresentMust: 'skill path, when present, must be a non-empty string.',
+        skillPathMustBeA: 'skill path must be a safe relative path (no traversal, absolute, or backslash segments).',
+        skillFilesAndContentDigestMust: 'skill files and contentDigest must be present together.',
+        aSkillWithBundledContent: 'a skill with bundled content digests requires a path.',
+        contentDigestMustBeALowercase: 'contentDigest must be a lowercase 64-hex sha256.',
+        publisherMustBeAnObject: 'publisher must be an object.',
+        publisherNameIsRequiredAnd: 'publisher.name is required and must be a non-empty string.',
+        publisherVerifiedMustBeA: 'publisher.verified must be a boolean.',
+        providesMustBeAnArray: 'provides must be an array.',
+        providesMustContainAtLeast: 'provides must contain at least one component kind.',
+        providesEntriesMustBeOne: (kinds: unknown) => `provides entries must be one of: ${kinds}.`,
+        mustBeAnArrayOf: (field: unknown) => `${field} must be an array of strings.`,
+        entriesMustBeNonEmpty: (field: unknown) => `${field} entries must be non-empty strings.`,
+        cliMustBeAnObject: 'cli must be an object.',
+        cliPluginIdMustBeA: 'cli.pluginId must be a lowercase plugin id (a–z, 0–9, hyphen), 1–63 chars.',
+        marketplacePluginEntryMustBe: 'marketplace plugin entry must be an object.',
+        isRequiredAndMustBe: (key: unknown) => `${key} is required and must be a non-empty string.`,
+        categoryMustBeANon: 'category must be a non-empty string.',
+        categoryOrCategoriesIsRequired: 'category or categories[] is required.',
+        entryMustBeExactlyOne: 'entry must be exactly one of: Claude Code plugin (source), inline-CLI (cli).',
+        entryMustDeclareAClaude: 'entry must declare a Claude Code plugin source or an inline cli block.',
+        sourceIsRequiredAndMust: 'source is required and must be a non-empty string.',
+        claudeCodePluginEntriesCannot: 'Claude Code plugin entries cannot provide cli: agent CLIs ship with the app.',
+        inlineCLIEntriesMustSet: "inline-CLI entries must set provides to ['cli'].",
+        marketplaceIndexMustBeA: 'Marketplace index must be a JSON object.',
+        schemaVersionMustBe1: 'schemaVersion must be 1.',
+        pluginsMustBeAnArray: 'plugins must be an array.',
+      },
+    },
+    designSystem: {
+      // src/shared/design-system/manifest.ts
+      manifest: {
+        designSystemJsonMustBe: (field: unknown) => `design-system.json: "${field}" must be an object of string values`,
+        designSystemJsonIsNot: (message: unknown) => `design-system.json is not valid JSON: ${message}`,
+        designSystemJsonTopLevel: 'design-system.json: top level must be an object',
+        designSystemJsonSchemaVersionMust: 'design-system.json: "schemaVersion" must be a positive integer',
+        designSystemJsonNameMust: 'design-system.json: "name" must be a non-empty kebab-case string',
+        designSystemJsonVersionMust: 'design-system.json: "version" must be a semver string',
+        designSystemJsonSummaryMust: 'design-system.json: "summary" must be a non-empty string',
+        designSystemJsonModesMust: 'design-system.json: "modes" must be a string array including "light" and "dark"',
+        designSystemJsonContentsMust: 'design-system.json: "contents" must be an object',
+        designSystemJsonProvenanceMust: 'design-system.json: "provenance" must be an object',
+        designSystemJsonContentsKeyMust: (key: unknown) =>
+          `design-system.json: "contents.${key}" must be an array of strings`,
+      },
+    },
+    // src/shared/editor-reveal.ts
+    editorReveal: {
+      rangeMustBeAnObject: '`range` must be an object with a 1-based `startLine`.',
+      rangeStartLineMustBeA: '`range.startLine` must be a positive integer (1-based).',
+      rangeMustBeAPositive: (key: unknown) => `\`range.${key}\` must be a positive integer (1-based).`,
+      rangeEndLineIsBeforeRange: '`range.endLine` is before `range.startLine`.',
+      eachLocationMustBeAn: 'Each location must be an object with a `path`.',
+      eachLocationNeedsANon: 'Each location needs a non-empty `path`.',
+      pathContainsANULByte: '`path` contains a NUL byte.',
+      viewMustBeFileOr: '`view` must be "file" or "diff".',
+      sideMustBeModifiedOr: '`side` must be "modified" or "original".',
+    },
+    // src/shared/environment-connections.ts
+    environmentConnections: {
+      paired: 'Paired',
+      revokedThisDevice: 'Revoked this device',
+      checking: 'Checking…',
+      offline: 'Offline',
+    },
+    // src/shared/folder-open-targets.ts
+    folderOpenTargets: {
+      thisEditorCannotOpenA: 'This editor cannot open a folder on an SSH machine.',
+      namesAPortOrSomething: (host: unknown) =>
+        `"${host}" names a port or something else an editor's link cannot carry. Save the machine as a Host in your SSH config and open it by that name.`,
+      theFolderOnTheSSH: 'The folder on the SSH machine has no absolute path.',
+    },
+    // src/shared/git-clone-url.ts
+    gitCloneUrl: {
+      enterARepositoryURL: 'Enter a repository URL.',
+      removeThePasswordFromThe:
+        'Remove the password from the URL — sign in with a saved token, a credential helper, or ssh.',
+      theURLIsMissingA: 'The URL is missing a repository path.',
+      enterACloneURLHttps: 'Enter a clone URL (https://… or git@host:owner/repo) or a GitHub owner/repo.',
+    },
+    // src/shared/hosted-sources-feed.ts
+    hostedSourcesFeed: {
+      theSourcesFeedIsNot: 'The sources feed is not valid JSON.',
+      theSourcesFeedMustBe: 'The sources feed must be a JSON object.',
+      theSourcesFeedDeclaresSchemaVersion: (schemaVersion: unknown) =>
+        `The sources feed declares schemaVersion ${schemaVersion}; this build reads 1.`,
+      theSourcesFeedNeedsAn: 'The sources feed needs an ISO `updatedAt`.',
+      theSourcesFeedNeedsA: 'The sources feed needs a `sources` array.',
+      sourcesIsNotAnObject: (index: unknown) => `sources[${index}] is not an object.`,
+      sourcesHasNoId: (index: unknown) => `sources[${index}] has no id.`,
+      sourcesRepeatsTheId: (index: unknown, id: unknown) => `sources[${index}] repeats the id "${id}".`,
+      sourcesNeedsARepoAs: (index: unknown, id: unknown) => `sources[${index}] ("${id}") needs a repo as owner/name.`,
+      sourcesRepeatsTheRepository: (index: unknown, repo: unknown) =>
+        `sources[${index}] repeats the repository "${repo}".`,
+      sourcesHasKindExpectedOne: (index: unknown, id: unknown, kind: unknown, kinds: unknown) =>
+        `sources[${index}] ("${id}") has kind ${kind}; expected one of ${kinds}.`,
+      sourcesHasNoDescription: (index: unknown, id: unknown) => `sources[${index}] ("${id}") has no description.`,
+    },
+    layouts: {
+      // src/shared/layouts/templates.ts
+      templates: {
+        startOnTheNewChat: 'Start on the New chat surface and choose what to spawn.',
+        singleAITerminalForFocused: 'Single AI terminal for focused work.',
+        twoAITerminalsSideBy: 'Two AI terminals side by side.',
+        editorAndOneAITerminal: 'Editor and one AI terminal.',
+        editorFlowWithTwoStacked: 'Editor flow with two stacked AI terminals.',
+        editorPlusFourVisibleAI: 'Editor plus four visible AI terminals.',
+        nineTiledAITerminalsIn: 'Nine tiled AI terminals in a dense grid.',
+      },
+    },
+    // src/shared/machine-schedules.ts
+    machineSchedules: {
+      didNotAnswerInTime: (route: unknown) => `${route} did not answer in time.`,
+    },
+    mcp: {
+      // src/shared/mcp/server-from-scanned.ts
+      serverFromScanned: {
+        declaredByThePlugin: (declaredBy: unknown) => `Declared by the ${declaredBy} plugin.`,
+      },
+    },
+    modules: {
+      // src/shared/modules/events.ts
+      events: {
+        emitRequiresANonEmpty: 'emit(...) requires a non-empty topic.',
+        emitTopicMustBeAt: (max: unknown) => `emit(...) topic must be at most ${max} characters.`,
+      },
+      // src/shared/modules/notifications.ts
+      notifications: {
+        notifyRequiresAPayloadObject: 'notify(...) requires a payload object.',
+        notifySeverityMustBeInfo: 'notify(...) severity must be "info", "warning", or "error".',
+        notifyRequiresANonEmpty: 'notify(...) requires a non-empty title.',
+        notifyBodyMustBeA: 'notify(...) body must be a string when provided.',
+        notifyTargetMustBeSurfaceId: 'notify(...) target must be { surfaceId, viewId? } when provided.',
+        notifyTargetSurfaceIdMustBe: 'notify(...) target.surfaceId must be a non-empty string.',
+        notifyTargetViewIdMustBe: 'notify(...) target.viewId must be a non-empty string when provided.',
+      },
+      // src/shared/modules/resolve.ts
+      resolve: {
+        duplicateModuleIdIgnoringThe: (id: unknown) => `Duplicate module id "${id}"; ignoring the later definition.`,
+        extensionConflictsWithEnabled: (id: unknown, conflict: unknown) =>
+          `Extension "${id}" conflicts with enabled extension "${conflict}".`,
+        dependencyCycleDetectedAmongEnabled: 'Dependency cycle detected among enabled modules.',
+        requiresWhichIsNotInstalled: (id: unknown, dep: unknown) =>
+          `Extension "${id}" requires "${dep}", which is not installed.`,
+        requiresWhichIsNotEnabled: (id: unknown, dep: unknown) =>
+          `Extension "${id}" requires "${dep}", which is not enabled.`,
+      },
+    },
+    // src/shared/scheduled-agents.ts
+    scheduledAgents: {
+      aScheduledAgentMustBe: 'A scheduled agent must be an object.',
+      isNotATimezoneThis: (timezone: unknown) => `"${timezone}" is not a timezone this computer knows.`,
+      aOneTimeScheduleNeeds: 'A one-time schedule needs the time it runs at.',
+      thatTimeHasAlreadyPassed: 'That time has already passed.',
+      invalidDateThisScheduleWont: "Invalid date — this schedule won't run",
+      aScheduledAgentRunsOn: 'A scheduled agent runs on this machine or one of its WSL distributions.',
+      isNotAPermissionPreset: (permissionPreset: unknown) => `"${permissionPreset}" is not a permission preset.`,
+      aScheduledAgentsNameIs: (max: unknown) => `A scheduled agent's name is text of at most ${max} characters.`,
+      aScheduledAgentsTagIs: (max: unknown) => `A scheduled agent's tag is text of at most ${max} characters.`,
+      needsAPrompt: 'A scheduled agent needs a prompt.',
+      needsAProjectFolder: 'A scheduled agent needs a project folder to run in.',
+      needsAnAgentCli: 'A scheduled agent needs an agent CLI to run.',
+    },
+    // src/shared/usage-limits.ts
+    usageLimits: {
+      session5h: 'Session (5h)',
+      weekly: 'Weekly',
+      weeklyOpus: 'Weekly · Opus',
+      weeklySonnet: 'Weekly · Sonnet',
+      weeklyModel: 'Weekly · Model',
     },
   },
   store: {

@@ -168,6 +168,7 @@ export function buildCursorHostContextPluginManifest(): string {
   return `${JSON.stringify(
     {
       name: CURSOR_HOST_CONTEXT_PLUGIN_NAME,
+      // not-copy: this manifest is written for the agent CLI to load, and the description speaks to the agent like the prompt it carries.
       description: 'Per-session host context from BuildDog. Not part of the user request.',
       version: '1.0.0',
     },
@@ -215,6 +216,7 @@ function knowledgeSection(knowledge: HostContextInput['knowledge']): string | nu
     ok: false,
     status: 'inaccessible',
     relativeRoot: knowledge.relativeRoot,
+    // not-copy: knowledgeLaunchContext ignores the message of a failed status, so nothing reads it.
     message: 'Unable to resolve workspace knowledge.',
   }).promptSuffix
 }

@@ -16,6 +16,8 @@
 // Pure: no clock, no store. Wall-clock time in a zone comes from `Intl`, which
 // both processes have.
 
+import { copy } from './copy'
+
 export const CRON_FIELD_NAMES = ['minute', 'hour', 'day', 'month', 'weekday'] as const
 export type CronFieldName = (typeof CRON_FIELD_NAMES)[number]
 
@@ -74,28 +76,16 @@ const SHORTHANDS: Record<string, string> = {
   '@annually': '0 0 1 1 *',
 }
 
-const FIELD_LABEL: Record<CronFieldName, string> = {
-  minute: 'Minute',
-  hour: 'Hour',
-  day: 'Day of the month',
-  month: 'Month',
-  weekday: 'Weekday',
-}
+const FIELD_LABEL: Record<CronFieldName, string> = copy.shared.cron.fieldLabels
 
-const FIELD_RANGE_HINT: Record<CronFieldName, string> = {
-  minute: '0–59',
-  hour: '0–23',
-  day: '1–31',
-  month: '1–12 or jan–dec',
-  weekday: '0–6 or sun–sat',
-}
+const FIELD_RANGE_HINT: Record<CronFieldName, string> = copy.shared.cron.fieldRangeHints
 
 export function parseCronSchedule(text: string): CronParseResult {
   const expressions = text
     .split(';')
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
-  if (expressions.length === 0) return { ok: false, error: 'Type a schedule, like 0 9 * * 1-5.' }
+  if (expressions.length === 0) return { ok: false, error: copy.shared.cron.typeAScheduleLike0 }
   const lines: CronLine[] = []
   for (const expression of expressions) {
     const parsed = parseCronLine(expression)
@@ -109,12 +99,12 @@ function parseCronLine(
   expression: string,
 ): { ok: true; line: CronLine } | { ok: false; error: string; field?: CronFieldName } {
   const expanded = SHORTHANDS[expression.toLowerCase()] ?? expression
-  if (expanded.startsWith('@')) return { ok: false, error: `${expression} isn’t a shorthand cron knows.` }
+  if (expanded.startsWith('@')) return { ok: false, error: copy.shared.cron.isntAShorthandCronKnows(expression) }
   const parts = expanded.split(/\s+/u)
   if (parts.length !== 5) {
     return {
       ok: false,
-      error: `A schedule has five parts — minute hour day month weekday — and this has ${parts.length}.`,
+      error: copy.shared.cron.aScheduleHasFiveParts(parts.length),
     }
   }
   const values: number[][] = []
@@ -149,13 +139,13 @@ function isOpenField(raw: string): boolean {
 function parseField(raw: string, spec: FieldSpec): { ok: true; values: number[] } | { ok: false; error: string } {
   const values = new Set<number>()
   for (const item of raw.split(',')) {
-    if (item.length === 0) return { ok: false, error: `${FIELD_LABEL[spec.name]} has an empty entry.` }
+    if (item.length === 0) return { ok: false, error: copy.shared.cron.hasAnEmptyEntry(FIELD_LABEL[spec.name]) }
     const [rangePart, stepPart, extra] = item.split('/')
-    if (extra !== undefined) return { ok: false, error: `${FIELD_LABEL[spec.name]} “${item}” has two steps.` }
+    if (extra !== undefined) return { ok: false, error: copy.shared.cron.hasTwoSteps(FIELD_LABEL[spec.name], item) }
     let step = 1
     if (stepPart !== undefined) {
       if (!/^\d+$/u.test(stepPart) || Number(stepPart) === 0) {
-        return { ok: false, error: `${FIELD_LABEL[spec.name]} step “/${stepPart}” must be a whole number above 0.` }
+        return { ok: false, error: copy.shared.cron.stepMustBeAWhole(FIELD_LABEL[spec.name], stepPart) }
       }
       step = Number(stepPart)
     }
@@ -167,7 +157,7 @@ function parseField(raw: string, spec: FieldSpec): { ok: true; values: number[] 
     } else {
       const [fromRaw, toRaw, over] = (rangePart ?? '').split('-')
       if (over !== undefined)
-        return { ok: false, error: `${FIELD_LABEL[spec.name]} “${item}” isn’t a range cron reads.` }
+        return { ok: false, error: copy.shared.cron.isntARangeCronReads(FIELD_LABEL[spec.name], item) }
       const from = fieldValue(fromRaw ?? '', spec)
       if (from === null) return outOfRange(fromRaw ?? '', spec)
       start = from
@@ -175,7 +165,7 @@ function parseField(raw: string, spec: FieldSpec): { ok: true; values: number[] 
         const to = fieldValue(toRaw, spec)
         if (to === null) return outOfRange(toRaw, spec)
         if (to < from) {
-          return { ok: false, error: `${FIELD_LABEL[spec.name]} range ${fromRaw}-${toRaw} runs backwards.` }
+          return { ok: false, error: copy.shared.cron.rangeRunsBackwards(FIELD_LABEL[spec.name], fromRaw, toRaw) }
         }
         end = to
       } else {
@@ -202,9 +192,9 @@ function fieldValue(raw: string, spec: FieldSpec): number | null {
 function outOfRange(raw: string, spec: FieldSpec): { ok: false; error: string } {
   const label = FIELD_LABEL[spec.name]
   if (/^\d+$/u.test(raw)) {
-    return { ok: false, error: `${label} ${raw} doesn’t exist — use ${FIELD_RANGE_HINT[spec.name]}.` }
+    return { ok: false, error: copy.shared.cron.doesntExistUse(label, raw, FIELD_RANGE_HINT[spec.name]) }
   }
-  return { ok: false, error: `${label} “${raw}” isn’t something cron reads — use ${FIELD_RANGE_HINT[spec.name]}.` }
+  return { ok: false, error: copy.shared.cron.isntSomethingCronReadsUse(label, raw, FIELD_RANGE_HINT[spec.name]) }
 }
 
 // ── When it runs ─────────────────────────────────────────────────────────────

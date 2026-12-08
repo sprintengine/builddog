@@ -4,6 +4,7 @@ import type { EnvironmentConnection } from './environments'
 import { executionHostStateWords, type ExecutionHostSummary } from './execution-host'
 import type { SshEnvironmentSummary } from './ssh-environments'
 import type { MeshMachineReachability } from './tailnet-mesh'
+import { copy } from './copy'
 
 // How each kind of machine's own owner says it stands, as an environment's
 // connection: the SSH machines' state machine, the
@@ -44,19 +45,20 @@ export function sshConnection(
 
 /** A paired desktop's connection, from the mesh's last reachability check of it. */
 export function meshConnection(reach: MeshMachineReachability | undefined): EnvironmentConnection {
-  if (!reach) return { state: 'unknown', detail: 'Paired', lastReachedAt: null }
+  if (!reach) return { state: 'unknown', detail: copy.shared.environmentConnections.paired, lastReachedAt: null }
   if (reach.unauthorized)
     return {
       state: 'signed-out',
-      detail: 'Revoked this device',
+      detail: copy.shared.environmentConnections.revokedThisDevice,
       lastReachedAt: reach.lastReachedAt,
       remedy: 'Pair again',
     }
   if (reach.checking && reach.checkedAt === null)
-    return { state: 'connecting', detail: 'Checking…', lastReachedAt: null }
-  if (reach.checkedAt === null) return { state: 'unknown', detail: 'Paired', lastReachedAt: null }
+    return { state: 'connecting', detail: copy.shared.environmentConnections.checking, lastReachedAt: null }
+  if (reach.checkedAt === null)
+    return { state: 'unknown', detail: copy.shared.environmentConnections.paired, lastReachedAt: null }
   if (reach.reachable) return { state: 'up', detail: null, lastReachedAt: null }
-  return { state: 'offline', detail: 'Offline', lastReachedAt: reach.lastReachedAt }
+  return { state: 'offline', detail: copy.shared.environmentConnections.offline, lastReachedAt: reach.lastReachedAt }
 }
 
 /** A WSL distribution's connection, from its state on this PC. Only those turned on as machines are listed. */

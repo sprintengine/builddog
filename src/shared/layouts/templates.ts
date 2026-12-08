@@ -1,4 +1,5 @@
 import type { LayoutTemplate, PreviewSlot } from '../workspace'
+import { copy } from '../copy'
 
 // Layout templates live in `shared` because main mints workspaces
 // now: a headless `workspace.create` — the gateway, a scheduled agent's run,
@@ -47,7 +48,7 @@ const editorTab = { type: 'tab', name: 'Editor', component: 'editor' }
 export const EMPTY_CHAT_TEMPLATE: LayoutTemplate = {
   id: 'empty-chat',
   name: 'New chat',
-  description: 'Start on the New chat surface and choose what to spawn.',
+  description: copy.shared.layouts.templates.startOnTheNewChat,
   previewSlots: [],
   layout: {
     global: { tabSetEnableDrop: true, tabEnableClose: true },
@@ -72,7 +73,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: SOLO_CHAT_TEMPLATE_ID,
     name: 'Solo',
-    description: 'Single AI terminal for focused work.',
+    description: copy.shared.layouts.templates.singleAITerminalForFocused,
     previewSlots: [agent('Agent', 4, 4, 292, 102)],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
@@ -86,7 +87,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'duo',
     name: 'Duo',
-    description: 'Two AI terminals side by side.',
+    description: copy.shared.layouts.templates.twoAITerminalsSideBy,
     previewSlots: [agent('Agent 1', 4, 4, 144, 102), agent('Agent 2', 152, 4, 144, 102)],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
@@ -103,7 +104,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'solo-dev',
     name: 'Solo Dev',
-    description: 'Editor and one AI terminal.',
+    description: copy.shared.layouts.templates.editorAndOneAITerminal,
     previewSlots: [editor('Editor', 4, 4, 196, 102), agent('Agent', 204, 4, 92, 102)],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
@@ -120,7 +121,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'duo-dev',
     name: 'Duo Dev',
-    description: 'Editor flow with two stacked AI terminals.',
+    description: copy.shared.layouts.templates.editorFlowWithTwoStacked,
     previewSlots: [
       editor('Editor', 4, 4, 196, 102),
       agent('Agent 1', 204, 4, 92, 49),
@@ -148,7 +149,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'quad-dev',
     name: 'Quad Dev',
-    description: 'Editor plus four visible AI terminals.',
+    description: copy.shared.layouts.templates.editorPlusFourVisibleAI,
     previewSlots: [
       editor('Editor', 4, 4, 146, 102),
       agent('A1', 154, 4, 69, 49),
@@ -192,7 +193,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'command-center',
     name: 'Command Center',
-    description: 'Nine tiled AI terminals in a dense grid.',
+    description: copy.shared.layouts.templates.nineTiledAITerminalsIn,
     previewSlots: [
       agent('A1', 4, 4, 94, 32),
       agent('A2', 104, 4, 94, 32),

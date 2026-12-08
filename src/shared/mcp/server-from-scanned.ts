@@ -10,6 +10,7 @@
 
 import type { McpServerConfig, McpServerSourceRef } from '../electron-api'
 import type { ScannedMcpServer } from '../skills'
+import { copy } from '../copy'
 
 /**
  * `sourceRef` is what makes the entry Sync's to refresh. Omitting it yields a
@@ -25,7 +26,9 @@ export function mcpServerConfigFromScanned(
   return {
     id: server.id,
     name: server.name,
-    description: server.description || (server.declaredBy ? `Declared by the ${server.declaredBy} plugin.` : undefined),
+    description:
+      server.description ||
+      (server.declaredBy ? copy.shared.mcp.serverFromScanned.declaredByThePlugin(server.declaredBy) : undefined),
     transport: server.transport,
     ...(server.command ? { command: server.command } : {}),
     args: server.args,

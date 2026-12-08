@@ -19,6 +19,8 @@
  */
 
 /** Which kind of server a URL points at, for the preview's mark and the sign-in hint. */
+import { copy } from './copy'
+
 export type GitHostProvider = 'github' | 'gitlab' | 'bitbucket' | 'azure' | 'gitea' | 'sourcehut' | 'git'
 
 export type CloneUrlValidation =
@@ -211,7 +213,7 @@ const INVALID = 'That does not look like a repository URL.'
 
 export function validateCloneUrl(raw: string): CloneUrlValidation {
   const pasted = raw.trim()
-  if (!pasted) return { ok: false, error: 'Enter a repository URL.' }
+  if (!pasted) return { ok: false, error: copy.shared.gitCloneUrl.enterARepositoryURL }
   const unwrapped = unwrapCloneCommand(pasted)
   let trimmed = unwrapped.source.replace(/^<|>$/g, '')
   if (!trimmed) return { ok: false, error: INVALID }
@@ -232,7 +234,7 @@ export function validateCloneUrl(raw: string): CloneUrlValidation {
     if (parsed.password) {
       return {
         ok: false,
-        error: 'Remove the password from the URL — sign in with a saved token, a credential helper, or ssh.',
+        error: copy.shared.gitCloneUrl.removeThePasswordFromThe,
       }
     }
     const scheme = web[1].toLowerCase()
@@ -246,13 +248,13 @@ export function validateCloneUrl(raw: string): CloneUrlValidation {
       return { ok: false, error: INVALID }
     }
     const repo = repositoryPath(provider, segments, parsed.searchParams)
-    if (!repo || !repo.segments.length) return { ok: false, error: 'The URL is missing a repository path.' }
+    if (!repo || !repo.segments.length) return { ok: false, error: copy.shared.gitCloneUrl.theURLIsMissingA }
     if (repo.segments.some((segment) => segment === '.' || segment === '..' || /[\s\\]/.test(segment))) {
       return { ok: false, error: INVALID }
     }
     const pathname = `/${repo.segments.map(encodeURIComponent).join('/')}`
     const repoName = repoNameFromPath(repo.segments.join('/'))
-    if (!repoName) return { ok: false, error: 'The URL is missing a repository path.' }
+    if (!repoName) return { ok: false, error: copy.shared.gitCloneUrl.theURLIsMissingA }
     // A user name stays: Azure DevOps and Bitbucket put the account there so
     // the credential helper knows whose sign-in to answer with.
     const user = parsed.username ? `${parsed.username}@` : ''
@@ -279,7 +281,7 @@ export function validateCloneUrl(raw: string): CloneUrlValidation {
       return { ok: false, error: INVALID }
     }
     const repoName = repoNameFromPath(parsed.pathname)
-    if (!repoName) return { ok: false, error: 'The URL is missing a repository path.' }
+    if (!repoName) return { ok: false, error: copy.shared.gitCloneUrl.theURLIsMissingA }
     const host = parsed.hostname.toLowerCase()
     return {
       ok: true,
@@ -297,7 +299,7 @@ export function validateCloneUrl(raw: string): CloneUrlValidation {
   const scp = trimmed.match(SCP_LIKE)
   if (scp) {
     const repoName = repoNameFromPath(scp[3])
-    if (!repoName) return { ok: false, error: 'The URL is missing a repository path.' }
+    if (!repoName) return { ok: false, error: copy.shared.gitCloneUrl.theURLIsMissingA }
     const host = scp[2].toLowerCase()
     const provider = providerForHost(host)
     // Azure's ssh form carries a `v3/` protocol prefix that is not part of the repository's name.
@@ -317,6 +319,6 @@ export function validateCloneUrl(raw: string): CloneUrlValidation {
 
   return {
     ok: false,
-    error: 'Enter a clone URL (https://… or git@host:owner/repo) or a GitHub owner/repo.',
+    error: copy.shared.gitCloneUrl.enterACloneURLHttps,
   }
 }

@@ -148,6 +148,7 @@ export function prefilledPullRequestPage(
   const page = newPullRequestPageUrl(remote, base, head)
   if (!page) return null
   const q = encodeURIComponent
+  // not-copy: these are the query parameter names that each forge's new pull request page reads.
   const fields =
     remote.forge === 'gitlab'
       ? { title: 'merge_request%5Btitle%5D', body: 'merge_request%5Bdescription%5D', join: '&' }
