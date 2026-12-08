@@ -861,6 +861,7 @@ export function WorktreesSettingsTab({
             poolRows={poolRows}
             otherRows={otherRows}
             now={now}
+            narrowed={filter !== 'all' || query.trim() !== ''}
             expanded={expanded}
             selected={selected}
             busy={busy}
@@ -951,6 +952,7 @@ function ProjectCard({
   poolRows,
   otherRows,
   now,
+  narrowed,
   expanded,
   selected,
   busy,
@@ -966,6 +968,8 @@ function ProjectCard({
   poolRows: WorktreeRow[]
   otherRows: WorktreeRow[]
   now: number
+  /** Whether a filter or a search is narrowing the list, so the rows shown are the ones that were asked for. */
+  narrowed: boolean
   expanded: ReadonlySet<string>
   selected: ReadonlySet<string>
   busy: ReadonlySet<string>
@@ -978,7 +982,12 @@ function ProjectCard({
   installs: ReadonlyMap<string, WorktreeDependencyInstallView>
   actions: RowActions
 }) {
-  const [open, setOpen] = useState(true)
+  // A project starts closed, as its name, its count and its size: the page
+  // opens on a summary of every project and not on every worktree of all of
+  // them. A filter or a search opens the projects it leaves, because the rows
+  // it found are what was asked for. A person's own click wins over both.
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const open = chosen ?? narrowed
   const count = project.poolRows.length + project.otherRows.length
   const facts = [
     project.defaultRef ? appCopy.settings.worktreesSettingsTab.forksFrom(project.defaultRef) : null,
@@ -998,7 +1007,8 @@ function ProjectCard({
           <GhostButton
             size="xs"
             aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
+            data-worktree-project={project.name}
+            onClick={() => setChosen(!open)}
             className="min-w-0 whitespace-nowrap"
           >
             <ChevronDownIcon
