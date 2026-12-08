@@ -244,11 +244,15 @@ export function createSurfacePanelHub(options: {
   function swapSlowViewer(sub: Subscription): void {
     endViewer(sub, true)
     sub.subscriber.dropBacklog()
+    let told = false
     const tryStart = (): void => {
       sub.cancelTimer = null
       if (sub.closed) return
-      if (roomFor(sub)) start(sub)
-      else sub.cancelTimer = setTimer(tryStart, ROOM_RETRY_MS)
+      if (roomFor(sub)) return start(sub)
+      // The client is told why the panel stopped answering, so its presses do not go to a viewer that is gone.
+      if (!told) unavailable(sub, surfaces.catchingUp)
+      told = true
+      sub.cancelTimer = setTimer(tryStart, ROOM_RETRY_MS)
     }
     tryStart()
   }

@@ -265,11 +265,16 @@ test('a panel behind on a full connection is swapped before the connection would
   const [first] = subscribed(calls)
   one.backlog.connection.bytes = 3 * 1024 * 1024
   hub.workers.down('acme.tasks', first!, snapshot)
-  assert.equal(one.pushed.length, 0)
   assert.deepEqual(left, [first])
   assert.equal(subscribed(calls).length, 1, 'no new viewer while the connection is full')
+  const waiting = {
+    type: 'unavailable',
+    message: 'This window fell behind the panel, so the panel waits for it to catch up.',
+  }
+  assert.deepEqual(one.pushed, [waiting], 'the client is told, so that its presses do not go to a dead viewer')
   advance(1_000)
   assert.equal(subscribed(calls).length, 1)
+  assert.deepEqual(one.pushed, [waiting], 'told once, not at each look for room')
   one.backlog.connection.bytes = 0
   advance(1_000)
   assert.equal(subscribed(calls).length, 2, 'a new viewer once there is room')
