@@ -68,6 +68,7 @@ import { AgentPickerView } from './componentsAgentPicker'
 import { MenuView } from './componentsMenu'
 import { DateTimeInputView } from './componentsDateTime'
 import { DialogView, DrawerView } from './componentsOverlays'
+import { ChartView, SparklineView, StatView, StepsView } from './componentsCharts'
 import { TableView } from './componentsTable'
 import { TreeView } from './componentsTree'
 import type { ComponentsViewProps } from './componentsViewTypes'
@@ -124,6 +125,10 @@ const VIEWS: Record<string, NodeView> = {
   Dialog: DialogView,
   Drawer: DrawerView,
   DateTimeInput: DateTimeInputView,
+  Chart: ChartView,
+  Stat: StatView,
+  Sparkline: SparklineView,
+  Steps: StepsView,
 }
 
 /** One node, by its type; a Tab outside its Tabs, or a component this Studio does not draw, is a placeholder. */

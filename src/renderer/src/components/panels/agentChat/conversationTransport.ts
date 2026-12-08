@@ -3,7 +3,12 @@ import { createContext, useContext, useSyncExternalStore } from 'react'
 import { negotiateChatCapabilities, type ChatCapabilities } from '../../../../../../packages/client-runtime/src/public'
 import { watchWindowStudioWelcome, windowStudioWelcome } from '../../../studio/windowStudioClient'
 import { followWindowStudioPush } from '../../../studio/windowStudioPush'
-import type { EnvironmentId, StudioWelcomeFrame } from '../../../../../../packages/studio-protocol/src/public'
+import type {
+  EnvironmentId,
+  StudioAgentSurfacePush,
+  StudioSurfaceUp,
+  StudioWelcomeFrame,
+} from '../../../../../../packages/studio-protocol/src/public'
 
 import type { ChatServices } from './chatServices'
 import { copy as appCopy } from '../../../../../shared/copy'
@@ -352,10 +357,28 @@ export type ConversationTransport = {
     ifMatch: string
   }): Promise<ChatFileViewWrite>
   /**
+   * Follow a surface that the chat's agent drew in the chat (`surface.show`
+   * or `surface.ask`), on the Studio the chat lives on
+   * (`agentSurfaces.surface`). The follower hears whether this connection's
+   * grant may press it, then every push, and resubscribes after a reconnect.
+   */
+  followAgentSurface?(input: { key: ConversationKey; surfaceId: string }, follower: AgentSurfaceFollower): () => void
+  /** A press on a surface that the chat's agent drew, under the viewer of the newest envelope (`agentSurfaces.act`). */
+  actOnAgentSurface?(input: { viewer: string; up: StudioSurfaceUp; commandId: string }): Promise<unknown>
+  /**
    * The Studio this window belongs to: providers, files, plans and command
    * lists. The same for every chat in the window, whichever machine it runs on.
    */
   services: ChatServices
+}
+
+/** Who hears a surface that a chat's agent drew. */
+export type AgentSurfaceFollower = {
+  /** Whether this connection's grant may press the surface, said before its first push. */
+  onAccess(canPress: boolean): void
+  onPayload(payload: StudioAgentSurfacePush): void
+  /** The subscription ended, with why in a sentence when the Studio said. */
+  onEnd(message: string | null): void
 }
 
 /** A shown file as read: its text and the hash a save is conditional on; or why it cannot be. */
@@ -508,6 +531,8 @@ function studioCalls(
     usageLimitResume: (input) => parts().usageLimitResume(input),
     readFileView: (input) => parts().readFileView(input),
     writeFileView: (input) => parts().writeFileView(input),
+    followAgentSurface: (input, follower) => parts().followAgentSurface(input, follower),
+    actOnAgentSurface: (input) => parts().actOnAgentSurface(input),
     services: implementation.services,
   }
 }
@@ -562,6 +587,7 @@ const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTran
   'toolImage',
   'readContextBreakdown',
   'readFileView',
+  'followAgentSurface',
   'searchMentions',
   'listCommands',
 ])

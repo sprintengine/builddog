@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added (the surfaces that a chat's agent draws)
+
+- Capability `agent-surfaces`, the push `agentSurfaces.surface` and the method
+  `agentSurfaces.act` (`agent-surfaces.ts`). A chat's agent draws a surface in
+  its chat with BuildDog's MCP tools, and the surface is a record of the chat
+  on the Studio that the chat lives on. A client follows one with
+  `agentSurfaces.surface`, naming the chat's key and the id that the agent
+  gave the surface (`isStudioAgentSurfaceId`). Each push is an envelope or a
+  sentence, as `surfaces.panel` pushes them, or
+  `{ type: 'state', state, ... }`, which says whether the surface takes
+  presses: `open` (with its `mode`, `show` or `ask`, and the newest press that
+  was sent), `answered` with the choice, or `closed`. `agentSurfaces.act` sends
+  one press up for the viewer id of the newest envelope that the client
+  applied. Following one is under `conversation:read`, and a press is under
+  `conversation:operate`, as a send in the chat is.
+
 ### Changed (a panel is a surface or a desktop-only frame)
 
 - `ExtensionPanelContributionView`'s `ui` is `html` or `surface`: the

@@ -1,0 +1,287 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'vitest'
+
+import type { StudioAgentSurfacePush } from '../../../packages/studio-protocol/src/public'
+import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { testDatabaseAt } from '../../../tests/studio-database'
+import { createAgentSurfaceTools } from './agent-surface-tools'
+import { createAgentSurfaces, type AgentSurfaceInvoker } from './agent-surfaces'
+
+// The surfaces that a chat's agent draws in its chat: shown, asked with and
+// answered, changed and closed, kept beside the chat, and pressed only by a
+// client whose grant drives the chat.
+
+const CHAT = { workspaceId: 'ws-1', agentId: 'agent-1' }
+const AGENT: McpConnectionContext = { metadata: { kind: 'studio-agent', ...CHAT } }
+
+const COMPONENTS = [
+  { id: 'root', component: 'Stack', children: ['title', 'go', 'stop'] },
+  { id: 'title', component: 'Text', text: 'Deploy to staging?' },
+  {
+    id: 'go',
+    component: 'Button',
+    text: 'Deploy',
+    onPress: { event: { name: 'deploy', context: { env: { '@path': '/env' } } } },
+  },
+  { id: 'stop', component: 'Button', text: 'Not now', onPress: { event: { name: 'cancel' } } },
+]
+
+function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-'))) {
+  const delivered: Array<{ text: string; source: string }> = []
+  const withdrawn: Array<{ id: string; text: string }> = []
+  let running = false
+  const surfaces = createAgentSurfaces({
+    database: testDatabaseAt(dataDir),
+    deliver: (_chat, text, source) => {
+      delivered.push({ text, source })
+      return { ok: true, id: `held-${delivered.length}` }
+    },
+    withdraw: (id, text) => withdrawn.push({ id, text }),
+    turnRunning: () => running,
+  })
+  const tools = new Map(createAgentSurfaceTools({ surfaces }).map((tool) => [tool.name, tool]))
+  // A refusal's code and message are read beside the rest of what a call answers.
+  const call = async (name: string, args: Record<string, unknown>, context: McpConnectionContext = AGENT) => {
+    const answer = (await (tools.get(name) as McpToolRegistration).handler(args, context)).structuredContent as Record<
+      string,
+      unknown
+    >
+    return { ...answer, ...(answer.error as Record<string, unknown> | undefined) }
+  }
+  return { dataDir, surfaces, delivered, withdrawn, call, setRunning: (value: boolean) => (running = value) }
+}
+
+/** A client that follows a surface, with what it was pushed and a way to press. */
+function follow(
+  f: ReturnType<typeof fixture>,
+  surfaceId: string,
+  invoker: AgentSurfaceInvoker | null = { name: null, mayAnswer: true },
+  connectionId = 'c1',
+) {
+  const pushed: StudioAgentSurfacePush[] = []
+  const opened = f.surfaces.open({
+    connectionId,
+    chat: CHAT,
+    surfaceId,
+    invoker: () => invoker,
+    push: (p) => pushed.push(p),
+  })
+  assert.ok(opened.ok)
+  let edit = 0
+  const viewer = () => {
+    const down = pushed.find((p) => p.type === 'down')
+    return down && down.type === 'down' ? down.viewer : ''
+  }
+  return {
+    pushed,
+    state: () => [...pushed].reverse().find((p) => p.type === 'state'),
+    refusals: () => pushed.flatMap((p) => (p.type === 'down' && p.down.refused ? [p.down.refused] : [])),
+    press: (sourceComponentId: string, name: string, context: Record<string, unknown> = {}) => {
+      edit += 1
+      f.surfaces.act(connectionId, viewer(), {
+        surface: surfaceId,
+        edit,
+        revision: 1,
+        message: { version: '1.0', action: { name, surfaceId, sourceComponentId, timestamp: '', context } },
+      })
+    },
+    close: () => opened.ok && opened.close(),
+  }
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
+async function until(ready: () => unknown): Promise<void> {
+  for (let tries = 0; !ready(); tries += 1) {
+    assert.ok(tries < 400, 'waited too long')
+    await tick()
+  }
+}
+
+test('a shown surface is drawn for a client that follows it, and each press reaches the agent as its next message', async () => {
+  const f = fixture()
+  const shown = await f.call('surface.show', { surfaceId: 'plan', components: COMPONENTS, data: { env: 'staging' } })
+  assert.equal(shown.ok, true)
+  const client = follow(f, 'plan')
+  await tick()
+  await f.surfaces.settled()
+  const downs = client.pushed.filter((p) => p.type === 'down')
+  assert.equal(downs.length, 2, 'the snapshot is two envelopes: the surface with its data, then its components')
+  assert.deepEqual(client.state(), { type: 'state', state: 'open', mode: 'show' })
+
+  f.setRunning(true)
+  client.press('go', 'deploy', { env: 'staging' })
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 1)
+  assert.match(f.delivered[0]!.text, /Deploy/u)
+  assert.deepEqual(JSON.parse(f.delivered[0]!.text.split('\n').at(-1)!), {
+    surfaceId: 'plan',
+    action: 'deploy',
+    context: { env: 'staging' },
+  })
+  const state = client.state()
+  assert.ok(state?.type === 'state' && state.state === 'open' && state.sent?.label === 'Deploy' && state.sent.waiting)
+  // The same press again is a replay, and goes nowhere.
+  f.surfaces.act('c1', (client.pushed[0] as { viewer: string }).viewer, {
+    surface: 'plan',
+    edit: 1,
+    revision: 1,
+    message: {
+      version: '1.0',
+      action: { name: 'deploy', surfaceId: 'plan', sourceComponentId: 'go', timestamp: '', context: {} },
+    },
+  })
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 1)
+})
+
+test('an ask waits for the first press, which answers it, and the surface takes no more', async () => {
+  const f = fixture()
+  // The client follows the surface as soon as the call is in the chat, before the surface is checked.
+  const client = follow(f, 'ship')
+  const asking = f.call('surface.ask', { surfaceId: 'ship', components: COMPONENTS, data: { env: 'prod' } })
+  await until(() => client.state())
+  assert.equal(client.pushed[0]?.type, 'unavailable')
+  await tick()
+  client.press('go', 'deploy', { env: 'prod' })
+  const answered = await asking
+  assert.equal(answered.answered, true)
+  assert.equal(answered.action, 'deploy')
+  assert.deepEqual(answered.context, { env: 'prod' })
+  assert.equal(answered.pressed, 'Deploy')
+  assert.equal(f.delivered.length, 0, 'the waiting call took the answer')
+  const state = client.state()
+  assert.ok(state?.type === 'state' && state.state === 'answered' && state.choice.label === 'Deploy')
+
+  client.press('stop', 'cancel')
+  await f.surfaces.settled()
+  assert.equal(client.refusals().length, 1)
+  // Asked again, the call answers at once with the choice it kept.
+  const again = await f.call('surface.ask', { surfaceId: 'ship' })
+  assert.equal(again.action, 'deploy')
+})
+
+test('an answer that comes after the agent stopped waiting reaches it as its next message', async () => {
+  const f = fixture()
+  const waited = await f.call('surface.ask', { surfaceId: 'later', components: COMPONENTS, waitSeconds: 1 })
+  assert.equal(waited.answered, false)
+  const client = follow(f, 'later')
+  await tick()
+  await f.surfaces.settled()
+  client.press('stop', 'cancel')
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 1)
+  assert.match(f.delivered[0]!.text, /"action":"cancel"/u)
+})
+
+test('a client whose grant does not drive the chat sees the surface and cannot answer it', async () => {
+  const f = fixture()
+  await f.call('surface.show', { surfaceId: 'look', components: COMPONENTS })
+  const reader = follow(f, 'look', { name: 'a phone', mayAnswer: false })
+  await tick()
+  await f.surfaces.settled()
+  assert.equal(reader.pushed.filter((p) => p.type === 'down').length, 2)
+  reader.press('go', 'deploy')
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 0)
+  assert.equal(reader.refusals().length, 1)
+  // A press from another connection is not this viewer's, and is dropped.
+  f.surfaces.act('c2', (reader.pushed[0] as { viewer: string }).viewer, {
+    surface: 'look',
+    edit: 5,
+    revision: 1,
+    message: {
+      version: '1.0',
+      action: { name: 'deploy', surfaceId: 'look', sourceComponentId: 'go', timestamp: '', context: {} },
+    },
+  })
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 0)
+})
+
+test('a change is checked as a whole and reaches every client; a closed surface takes no presses', async () => {
+  const f = fixture()
+  await f.call('surface.show', { surfaceId: 'live', components: COMPONENTS, data: { env: 'a' } })
+  const client = follow(f, 'live')
+  await tick()
+  await f.surfaces.settled()
+
+  const bad = await f.call('surface.update', {
+    surfaceId: 'live',
+    components: [{ id: 'title', component: 'Text', txt: 'x' }],
+  })
+  assert.equal(bad.code, 'invalid_surface')
+  assert.match(String(bad.message), /Text takes: .*text/u, 'the error names the props that the component takes')
+
+  const updated = await f.call('surface.update', { surfaceId: 'live', patches: [{ path: '/env', value: 'b' }] })
+  assert.equal(updated.ok, true)
+  const last = [...client.pushed].reverse().find((p) => p.type === 'down')
+  assert.ok(last?.type === 'down' && last.down.revision === 2)
+  assert.deepEqual(last.down.messages, [
+    { version: '1.0', updateDataModel: { surfaceId: 'live', path: '/env', value: 'b' } },
+  ])
+
+  await f.call('surface.close', { surfaceId: 'live' })
+  assert.deepEqual(client.state(), { type: 'state', state: 'closed' })
+  client.press('go', 'deploy')
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 0)
+})
+
+test('a surface is kept beside the chat: a server that starts again draws the same one', async () => {
+  const f = fixture()
+  await f.call('surface.show', { surfaceId: 'kept', components: COMPONENTS, data: { env: 'x' } })
+  await f.call('surface.update', { surfaceId: 'kept', data: { env: 'y' } })
+  await f.surfaces.settled()
+  const again = fixture(f.dataDir)
+  const client = follow(again, 'kept')
+  await until(() => client.pushed.length > 0)
+  await again.surfaces.settled()
+  assert.notEqual(client.pushed[0]?.type, 'unavailable', JSON.stringify(client.pushed[0]))
+  const created = client.pushed.find((p) => p.type === 'down')
+  assert.ok(created?.type === 'down')
+  assert.deepEqual((created.down.messages?.[0] as { createSurface: { dataModel: unknown } }).createSurface.dataModel, {
+    env: 'y',
+  })
+  const taken = await again.call('surface.show', { surfaceId: 'kept', components: COMPONENTS })
+  assert.equal(taken.code, 'already_shown')
+})
+
+test('surface.check describes components and says what would refuse a surface, and only an agent may draw', async () => {
+  const f = fixture()
+  const described = await f.call('surface.check', { describe: ['Button', 'Nope'] })
+  assert.ok((described.components as Record<string, string[]>).Button!.some((line) => line.startsWith('onPress')))
+  assert.equal((described.unknown as string[]).length, 1)
+  const unknown = await f.call('surface.check', { components: [{ id: 'root', component: 'Buton' }] })
+  assert.equal(unknown.code, 'invalid_surface')
+  assert.match(String(unknown.message), /The catalogue has: .*Button/u)
+  const fine = await f.call('surface.check', { components: COMPONENTS })
+  assert.equal(fine.ok, true)
+  assert.ok((fine.outline as string[]).length > 0)
+
+  const notAgent = await f.call(
+    'surface.show',
+    { surfaceId: 'x', components: COMPONENTS },
+    { metadata: { kind: 'external-local' } },
+  )
+  assert.equal(notAgent.code, 'not_an_agent')
+})
+
+test('an answer held for the agent is taken back when it asks again and takes it, so it hears the answer once', async () => {
+  const f = fixture()
+  const waited = await f.call('surface.ask', { surfaceId: 'once', components: COMPONENTS, waitSeconds: 1 })
+  assert.equal(waited.answered, false)
+  const client = follow(f, 'once')
+  await until(() => client.state())
+  client.press('go', 'deploy', { env: 'prod' })
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 1, 'with no call waiting, the answer is held as the next message')
+  const again = await f.call('surface.ask', { surfaceId: 'once' })
+  assert.equal(again.action, 'deploy')
+  assert.deepEqual(f.withdrawn, [{ id: 'held-1', text: f.delivered[0]!.text }])
+  // Taken back once: asking a third time takes back nothing more.
+  await f.call('surface.ask', { surfaceId: 'once' })
+  assert.equal(f.withdrawn.length, 1)
+})

@@ -40,18 +40,10 @@ import { AgentNoticeRows } from './agentNoticeRow'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegment'
 import { presentToolItem, summarizeToolGroup } from '../../../../../shared/conversation/presentation'
 import type { ConversationToolKind } from '../../../../../shared/conversation-runtime'
-import {
-  isFileView,
-  isPluginOffer,
-  stepShownToUser,
-  turnAgentLanes,
-  turnFoldedSteps,
-  turnFoldFailures,
-} from './turnFolds'
+import { stepShownToUser, turnAgentLanes, turnFoldedSteps, turnFoldFailures } from './turnFolds'
 import { formatStepDuration } from './stepDuration'
 import { useLiveRowMotion } from './liveVisibility'
-import { PluginOfferCard } from './pluginOffer/PluginOfferCard'
-import { FileViewCard } from './fileView/FileViewCard'
+import { transcriptCardOf } from './transcriptCards'
 import { formatMessageDateTime, formatMessageTime, LiveElapsed } from './liveElapsed'
 import { useClockFormat } from '../../../utils/clockFormat'
 import { showCodexFollowupLabels } from '../../../utils/markdownCodexFollowups'
@@ -919,15 +911,10 @@ export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool:
     return <WorkflowRow tool={tool} fallback={<ToolRow tool={tool} />} />
   if (tool.subagentLane) return <SubagentLane tool={tool} />
   if (isSubagentStart(tool)) return <SubagentStartRow tool={tool} />
-  // A plugin the agent offered is a card for the person, not a step of its
-  // work. One that cannot be drawn (gone from its source, a chat on another
-  // machine) falls back to its tool row, so the call is never lost.
-  if (isPluginOffer(tool) && tool.outputStatus !== 'error')
-    return <PluginOfferCard tool={tool} fallback={<ToolRow tool={tool} />} />
-  // Files the agent showed: an editor of each, in tabs. Still running, or
-  // with an answer that names no file, the call is its tool row.
-  if (isFileView(tool) && tool.status === 'done' && tool.outputStatus !== 'error')
-    return <FileViewCard tool={tool} fallback={<ToolRow tool={tool} />} />
+  // A plugin the agent offered, files it showed and a surface it drew are
+  // cards for the person, not steps of its work (transcriptCards.tsx).
+  const Card = transcriptCardOf(tool)
+  if (Card) return <Card tool={tool} fallback={<ToolRow tool={tool} />} />
   return <ToolRow tool={tool} />
 })
 

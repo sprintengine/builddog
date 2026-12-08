@@ -1,8 +1,9 @@
-import { studioGrantPrincipal, type StudioGrant } from '../../../packages/studio-protocol/src/public'
+import { studioGrantAllows, studioGrantPrincipal, type StudioGrant } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
 import type { ExtensionInvoker } from '../../main/module-host/extension-invocation'
 import type { AgentStarter } from '../../shared/agent-state'
 import type { WorkerSurfaceInvoker } from '../extensions/workers/worker-protocol'
+import type { AgentSurfaceInvoker } from '../agent-surfaces/agent-surfaces'
 import type { StudioRequestContext } from './studio-rpc-types'
 
 // Who a Studio connection is to an extension, built from its grant as it
@@ -39,4 +40,17 @@ export function surfaceInvokerOfGrant(grant: StudioGrant): WorkerSurfaceInvoker 
   const grants = [...studioGrantPrincipal(grant).permissions]
   if (grant.owner) return { clientId: 'owner', grants }
   return { clientId: grant.clientId, deviceName: grant.name, grants }
+}
+
+/**
+ * The connection as a chat's agent surface judges a press (agent-surfaces.ts):
+ * named unless it holds the owner's grant, whatever kind of client it is, as a
+ * surface panel judges it, and able to answer only when its grant drives the
+ * chat, as sending in it would.
+ */
+export function agentSurfaceInvokerOfGrant(grant: StudioGrant): AgentSurfaceInvoker {
+  return {
+    name: grant.owner ? null : grant.name,
+    mayAnswer: studioGrantAllows(grant, 'agentSurfaces.act'),
+  }
 }

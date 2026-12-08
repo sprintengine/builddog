@@ -5,6 +5,7 @@ import {
   studioUtf8Bytes,
   type StudioSurfacePanelRef,
   type StudioSurfacePush,
+  type StudioSurfaceUp,
 } from '../../studio-protocol/src/public.js'
 import type { SurfaceFileTarget } from './functions.js'
 import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './reader.js'
@@ -26,6 +27,10 @@ import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './rea
 // refused. An action names the viewer of the newest envelope that was
 // applied, so the Studio drops one from before a fresh start. A panel that
 // stopped is tried again by subscribing afresh (`retry`).
+//
+// The same session draws a surface that a chat's agent drew in its chat
+// (`createSurfaceSession` over the chat's own channel): only where its
+// envelopes come from, where its presses go and its sentences differ.
 
 /** What a surface panel session needs of a Studio client. */
 export type SurfacePanelClient = Pick<StudioClient, 'subscribe' | 'request'>
@@ -72,9 +77,30 @@ export type SurfacePanelWords = {
   chatNotHere: string
 }
 
-export type SurfacePanelSessionOptions = {
+/** Where a surface's envelopes come from and where its actions go: a panel's subscription, or a chat's surface. */
+export type SurfaceChannel = {
+  /** Subscribe afresh, opening with `args` where the surface takes them. */
+  subscribe(
+    args: { value: unknown } | null,
+    on: { onPayload(payload: StudioSurfacePush): void; onEnd(message: string | null): void },
+  ): () => void
+  act(viewer: string, up: StudioSurfaceUp, commandId: string): Promise<unknown>
+  /** The surface was opened again with new args: a panel's alone. */
+  reopen?(viewer: string, args: unknown): Promise<unknown>
+}
+
+export type SurfacePanelSessionOptions = SurfaceSessionCommon & {
   client: SurfacePanelClient
   panel: StudioSurfacePanelRef
+}
+
+export type SurfaceSessionOptions = SurfaceSessionCommon & {
+  channel: SurfaceChannel
+  /** What the first subscription opens with; none for a surface without args. */
+  args?: unknown
+}
+
+type SurfaceSessionCommon = {
   /** The client's own handlers, which the reader calls only from a granted press. */
   openUrl(url: string): void
   /** Brings a chat to the front, and answers whether it could: when it could not, the panel says so. */
@@ -88,7 +114,31 @@ export type SurfacePanelSessionOptions = {
   warn?: (message: string) => void
 }
 
+/** The channel of an extension's surface panel, over the Studio that runs its extension. */
+function panelChannel(client: SurfacePanelClient, ref: StudioSurfacePanelRef): SurfaceChannel {
+  const { args: _first, ...panel } = ref
+  return {
+    subscribe: (args, on) =>
+      client.subscribe(
+        'surfaces.panel',
+        { ...panel, ...(args === null ? {} : { args: args.value }) },
+        { onPayload: on.onPayload, onEnd: (error) => on.onEnd(error?.message ?? null) },
+      ),
+    act: (viewer, up, commandId) => client.request('surfaces.act', { viewer, up, commandId }),
+    reopen: (viewer, args) => client.request('surfaces.reopen', { viewer, ...(args === undefined ? {} : { args }) }),
+  }
+}
+
 export function createSurfacePanelSession(options: SurfacePanelSessionOptions): SurfacePanelSession {
+  const { client, panel, ...common } = options
+  return createSurfaceSession({
+    ...common,
+    channel: panelChannel(client, panel),
+    ...(panel.args === undefined ? {} : { args: panel.args }),
+  })
+}
+
+export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePanelSession {
   const { words } = options
   const listeners = new Set<() => void>()
   let state: SurfacePanelState = {
@@ -105,7 +155,7 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
   // An opening that came while no viewer was there, sent to the next one.
   let opening: { args: unknown } | null = null
   // The newest args: what a fresh subscription opens with, and what a viewer that the Studio made again is sent.
-  let args: { value: unknown } | null = options.panel.args === undefined ? null : { value: options.panel.args }
+  let args: { value: unknown } | null = options.args === undefined ? null : { value: options.args }
   let reopened = false
 
   function change(next: Partial<SurfacePanelState>): void {
@@ -122,8 +172,8 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
         return
       }
       // Answered in an envelope; a refusal of the request itself has nothing to tell the person.
-      void options.client
-        .request('surfaces.act', { viewer: to, up, commandId: options.commandId() })
+      void options.channel
+        .act(to, up, options.commandId())
         .catch((error: unknown) => {
           // not-copy: A warning for the client's diagnostics log, which no person reads in the panel.
           options.warn?.(`an action was not sent: ${error instanceof Error ? error.message : String(error)}`)
@@ -211,25 +261,18 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
       opening = { args: next }
       return
     }
-    void options.client
-      .request('surfaces.reopen', { viewer: to, ...(next === undefined ? {} : { args: next }) })
-      .catch(() => undefined)
+    void options.channel.reopen?.(to, next).catch(() => undefined)
   }
 
   function subscribe(): () => void {
-    const { args: _first, ...panel } = options.panel
-    return options.client.subscribe(
-      'surfaces.panel',
-      { ...panel, ...(args === null ? {} : { args: args.value }) },
-      {
-        onPayload: heard,
-        onEnd: (error) => {
-          if (closed) return
-          viewer = null
-          change({ unavailable: error?.message ?? words.ended })
-        },
+    return options.channel.subscribe(args, {
+      onPayload: heard,
+      onEnd: (message) => {
+        if (closed) return
+        viewer = null
+        change({ unavailable: message ?? words.ended })
       },
-    )
+    })
   }
   let unsubscribe = subscribe()
 

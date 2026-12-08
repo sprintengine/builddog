@@ -59,7 +59,7 @@ import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, MCP_SECRET_ENV_PREFIX } from '../../shared/studio-env'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
 import { ClaudeWorkflows, type WorkflowEventSpec } from './claude-workflows'
-import { VISUALS_INSTRUCTION } from './visuals-guidance'
+import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
 import {
   CLAUDE_WORKTREE_LEASE_TOOLS,
   isInGitCheckout,
@@ -1157,6 +1157,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const systemAppend = [
       leasesWorktrees ? worktreeLeaseInstruction(CLAUDE_WORKTREE_LEASE_TOOLS) : '',
       VISUALS_INSTRUCTION,
+      studioGateway ? SURFACES_INSTRUCTION : '',
       state.knowledgeBase?.instruction ?? '',
       instructions,
     ]

@@ -97,7 +97,9 @@ function legacyLocalOnly(toolName: string): boolean {
     // Since agents compact their own chats: a device has no chat of its own.
     toolName === 'conversation.compact' ||
     // Since agents show files in their chats: a device saves them with `fileViews.*`.
-    toolName.startsWith('file.')
+    toolName.startsWith('file.') ||
+    // Since agents draw surfaces in their chats: a device follows and answers them with `agentSurfaces.*`.
+    toolName.startsWith('surface.')
   )
 }
 function legacyRequiredScopeForTool(toolName: string, isMutation: boolean): TailnetScope {

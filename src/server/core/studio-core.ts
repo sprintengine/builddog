@@ -121,7 +121,7 @@ import {
   onlyOwnChatTurn,
 } from '../../main/automation/conversation-lifecycle'
 import { createConversationMove, isDirectory, moveConversationStorage } from '../../main/automation/conversation-move'
-import { conversationSessionWorking, terminalAgentWorking } from '../../shared/conversation/phase'
+import { conversationSessionWorking, conversationTurnOpen, terminalAgentWorking } from '../../shared/conversation/phase'
 import { forkedAgentPatch, forkName } from '../../shared/conversation/fork'
 import {
   runsTurnMode,
@@ -164,6 +164,7 @@ import { createStudioScheduledMessages, studioHeldMessages, studioScheduledSends
 import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } from './studio-auto-compact'
 import { createConversationSelfCompact } from '../../main/automation/conversation-self-compact'
 import { createFileViews } from '../file-views/file-views'
+import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { createStudioSettlement } from './studio-settlement'
 import { createStudioWorktreePool, WORKTREE_QUIT_WAIT_MS } from './studio-worktree-pool'
@@ -1685,6 +1686,34 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   })
   void scheduledMessages.start()
 
+  // The surfaces that chats' agents draw in their chats (`surface.show`,
+  // `surface.ask`): kept here beside the chats, so every client draws the same
+  // one. A press reaches the agent as the person's next message, held until
+  // its turn ends, as a paired machine's queued message is.
+  const agentSurfaces = createAgentSurfaces({
+    database,
+    deliver: (chat, text, source) => {
+      const held = scheduledMessages.hold(chat, text, source)
+      return held.ok ? { ok: true, id: held.id } : { ok: false, reason: held.reason }
+    },
+    withdraw: (id, text) => {
+      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
+      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
+      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
+    },
+    turnRunning: ({ workspaceId, agentId }) => {
+      const listed = conversations.listSessions({ workspaceId, agentId })
+      return (listed.ok ? listed.sessions : []).some((session) => conversationTurnOpen(session))
+    },
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Agent surfaces', message })
+    },
+  })
+  conversations.onEvent((event) => {
+    if (event.type === 'turn_completed' || event.type === 'turn_failed' || event.type === 'session_closed')
+      agentSurfaces.turnEnded({ workspaceId: event.workspaceId, agentId: event.agentId })
+  })
+
   // The first messages of chats a launch made that the last stop cut off,
   // sent now through each chat's ordinary send under the id they were meant
   // to go under: one that went before the stop is answered from the chat's
@@ -2029,6 +2058,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversationMove,
     selfCompact,
     fileViews,
+    /** The surfaces that chats' agents draw in their chats (agent-surfaces.ts). */
+    agentSurfaces,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */
     settledChatsSettings,
     /** The rest sweep, for the module run states the windows push. */
