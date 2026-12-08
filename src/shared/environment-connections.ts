@@ -31,7 +31,7 @@ export function sshConnection(
     case 'reconnecting':
       return at('connecting')
     case 'needs-sign-in':
-      return { ...at('signed-out'), remedy: 'Sign in' }
+      return { ...at('signed-out'), remedy: copy.shared.environmentConnections.signIn }
     case 'version-blocked':
     case 'unsupported':
     case 'failed':
@@ -51,7 +51,7 @@ export function meshConnection(reach: MeshMachineReachability | undefined): Envi
       state: 'signed-out',
       detail: copy.shared.environmentConnections.revokedThisDevice,
       lastReachedAt: reach.lastReachedAt,
-      remedy: 'Pair again',
+      remedy: copy.shared.environmentConnections.pairAgain,
     }
   if (reach.checking && reach.checkedAt === null)
     return { state: 'connecting', detail: copy.shared.environmentConnections.checking, lastReachedAt: null }

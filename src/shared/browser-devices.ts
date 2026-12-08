@@ -14,6 +14,7 @@ export type BrowserDevicePreset = {
   height: number
 }
 
+// not-copy: the category is a kind from a union of literals that nothing shows, and the labels already come from the catalogue.
 export const BROWSER_DEVICE_PRESETS: readonly BrowserDevicePreset[] = [
   { id: 'iphone-se', label: copy.shared.browserDevices.iPhoneSE, category: 'Phone', width: 375, height: 667 },
   { id: 'iphone-xr', label: copy.shared.browserDevices.iPhoneXR, category: 'Phone', width: 414, height: 896 },

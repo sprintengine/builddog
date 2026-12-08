@@ -4556,6 +4556,48 @@ export const en = {
       readsYourTerminalsWhy: 'Sees what your commands print',
       changesYourProjectFilesWhy: 'Full access: project files run code',
       unrecognizedWhy: 'Not a permission this version knows',
+      seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
+      makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
+      readEveryChatOnThis: 'Read every chat on this machine, including what you and the agents wrote (broad)',
+      readBacklogItems: 'Read Backlog items',
+      createBacklogItemsAndChange: 'Create Backlog items and change their status, triage, links and metadata',
+      seeWhichAgentsAChat: 'See which agents a chat can run on',
+      seeYourPlansLimitsAnd: 'See your plans’ limits and when they reset',
+      seeTokenUsageAndCost: 'See token usage and cost of every agent session on this machine',
+      seeTheStateTitleAnd:
+        'See the state, title and checks of any GitHub pull request that your GitHub sign-in on this machine can see, including private repositories, and have BuildDog keep reading the ones it names',
+      readTheFilesInYour: 'Read the files in your workspaces’ folders',
+      changeAndCreateFilesIn:
+        'Change and create files in your workspaces’ folders, which can run code as you (full access)',
+      saveItsOwnData: 'Save its own data',
+      readTheValuesOfIts: 'Read the values of its own Settings section',
+      storeAPIKeysAndSend:
+        'Store API keys and send them to the sites it names (the key is never shown back to the extension)',
+      showNotificationsInTheLog: 'Show notifications in the log',
+      startChatsOfItsOwn: 'Start chats of its own with your agents, send them messages, read them and stop them',
+      letTheAgentsInIts: 'Let the agents in its chats edit files and run commands without asking you first',
+      openAChatWithA: 'Open a chat with a message drafted for you to read and send',
+      scheduleAgentsOfItsOwn: 'Schedule agents of its own that start a chat on a timer',
+      sendPromptsToYourAI: 'Send prompts to your AI models in the background, without opening a chat',
+      runItsOwnBackgroundAgents: 'Run its own background agents inside a workspace',
+      useYourGitHubSignIn: 'Use your GitHub sign-in to call the GitHub API (the token is never shown to the extension)',
+      addToolsThatAgentsIn: 'Add tools that agents in your workspaces can call',
+      typeIntoYourTerminalsAnd:
+        'Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened',
+      readWhatYourTerminalsShow: 'Read what your terminals show, which can include what commands print',
+      yourAgentsWillRunIts:
+        'Your agents will run its local MCP servers on this machine, with full access to your account: read each command, its arguments and its environment below. An update that changes them, or the files they run, asks again.',
+      chatsCanUseItsModel:
+        'Chats can use its model providers; a key you enter for one is sent only to the address shown below.',
+      itsCodeRunsIsolatedBut:
+        'Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on this machine.',
+      itOnlyCarriesContentAnd: 'It only carries content, and runs nothing.',
+      itAddsCommandsMenuItems:
+        'It adds commands, menu items and buttons to BuildDog that run BuildDog’s own actions. It runs no code of its own.',
+      itsCodeRunsIsolatedAnd:
+        'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through BuildDog, which checks every call.',
+      itsCodeRunsOnThis:
+        'Its code runs on this machine with full access: your files, your programs, your network and your accounts. BuildDog checks the calls it makes into BuildDog against what you allow below; its own code is not limited.',
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
@@ -10497,6 +10539,8 @@ export const en = {
         'Leave the sign-in out of the address. BuildDog uses the credentials this machine already has for the host (gh, or git’s own).',
       enterTheRepositorysAddress:
         'Enter the repository’s address, such as https://github.com/acme/artifacts, git@github.com:acme/artifacts.git, or acme/artifacts on github.com.',
+      settingsArtifacts: 'Settings ▸ Artifacts',
+      buildDogArtifacts: 'BuildDog artifacts',
     },
     // src/shared/background-mode.ts
     backgroundMode: {
@@ -10514,6 +10558,11 @@ export const en = {
       // src/shared/backlog/durable-links.ts
       durableLinks: {
         pullRequest: (repoLabel: string | undefined) => (repoLabel ? `Pull request (${repoLabel})` : 'Pull request'),
+      },
+      // src/shared/backlog/epics.ts
+      epics: {
+        noEpic: 'No epic',
+        unknownEpic: 'Unknown epic',
       },
     },
     // src/shared/browser-devices.ts
@@ -10569,6 +10618,116 @@ export const en = {
           `${type} ${id} is bound at its ${which === 'startBinding' ? 'start' : 'end'} to ${target}, which is not on the board. The end will not follow anything.`,
         thisBoardIsLargeEnough:
           'This board is large enough that the overlap, arrow-tip and fan-in checks stopped early. Lint a region of it by drawing the section on its own board, or reduce the number of elements.',
+      },
+      // src/shared/canvas/commit-checks.ts
+      commitChecks: {
+        thisCallCarriedNoBoard: 'This call carried no board.',
+        thisCallNamedNoWorkspace: 'This call named no workspace.',
+        aBoardPathMustBe: 'A board path must be a string.',
+        thatIsNotABoard: 'That is not a board store.',
+        aCommitMustCarryAn: 'A commit must carry an array of elements.',
+        aBoardMayHoldAt: (max: unknown, count: unknown) =>
+          `A board may hold at most ${max} elements; this one has ${count}.`,
+        everyElementMustBeAn: 'Every element must be an object.',
+        everyElementMustCarryAn: 'Every element must carry an id.',
+        everyElementMustCarryA: 'Every element must carry a type.',
+        elementHasNoVersionTo: (id: unknown) => `Element ${id} has no version to merge on.`,
+        elementHasNoVersionNonceTo: (id: unknown) => `Element ${id} has no versionNonce to merge on.`,
+        thisSceneCouldNotBe: 'This scene could not be serialized.',
+        theDrawingItselfIsOver: (size: unknown, max: unknown) =>
+          `The drawing itself is ${size}, over the ${max} a board may hold. Split it across two boards.`,
+        theEmbeddedFileCouldNot: (id: unknown) => `The embedded file ${id} could not be serialized.`,
+        theEmbeddedFileIsOver: (id: unknown, size: unknown, max: unknown) =>
+          `The embedded file ${id} is ${size}, over the ${max} one image may be. Remove it, or bring in a smaller copy.`,
+        theImagesOnThisBoard: (total: unknown, max: unknown) =>
+          `The images on this board come to ${total}, over the ${max} a board may hold. Remove some of them.`,
+        thisBoardComesToWith: (total: unknown, max: unknown) =>
+          `This board comes to ${total} with its images, over the ${max} one board may hold. Split it, or remove an embedded image.`,
+      },
+      // src/shared/canvas/describe.ts
+      describe: {
+        elements: 'Elements',
+        connections: 'Connections',
+        groups: 'Groups',
+        frames: 'Frames',
+        boardElementS: (count: number, breakdown: string) =>
+          `Board: ${count} element(s)${breakdown ? ` (${breakdown})` : ''}.`,
+        boundsX: (x: unknown, y: unknown, width: unknown, height: unknown) => `Bounds: (${x},${y}) ${width}x${height}.`,
+        boundsEmptyBoard: 'Bounds: empty board.',
+        labelledOf: (labelled: unknown, visibleCount: unknown) => `Labelled: ${labelled} of ${visibleCount}.`,
+        truncatedAt: (maxChars: number, elements: number, lines: number) =>
+          `... truncated at ${maxChars} characters: ${elements} more element(s) and ${lines} more line(s) omitted. Narrow the read with canvas.find.`,
+      },
+      // src/shared/canvas/diff.ts
+      diff: {
+        addedIdAt: (type: unknown, name: unknown, x: unknown, y: unknown) => `Added ${type} ${name} at (${x},${y})`,
+        andMoreChangeSRe: (count: unknown) => `... and ${count} more change(s). Re-read the board.`,
+        removed: (name: string) => `Removed ${name}`,
+        movedAndResized: (name: string, at: string, size: string) => `Moved ${name} to ${at} and resized to ${size}`,
+        moved: (name: string, at: string) => `Moved ${name} to ${at}`,
+        resized: (name: string, size: string) => `Resized ${name} to ${size}`,
+        relabelled: (subject: string, label: string | null | undefined) =>
+          `Relabelled ${subject} -> ${label ? `"${label}"` : '(no label)'}`,
+      },
+      // src/shared/canvas/paths.ts
+      paths: {
+        aBoardIdIsCanvas: (input: unknown) => `A board id is canvas://ws_…/<board>, from canvas.list: ${input}`,
+        aBoardPathMustBe: 'A board path must be a string.',
+        aBoardPathMustNot: 'A board path must not be empty.',
+        aBoardPathMustNot2: 'A board path must not contain a NUL byte.',
+        aBoardPathMustBe2: (input: unknown) => `A board path must be project-relative, not a drive path: ${input}`,
+        aBoardPathMustBe3: (input: unknown) => `A board path must be project-relative, not absolute: ${input}`,
+        aBoardPathMustNot3: (input: unknown) => `A board path must not climb out of the project: ${input}`,
+        aBoardPathMustNot4: (segment: unknown, input: unknown) =>
+          `A board path must not lead through ${segment}: ${input}`,
+        aBoardPathMustName: 'A board path must name a file.',
+        aBoardMustBeA: (extension: unknown, input: unknown) => `A board must be a ${extension} file: ${input}`,
+      },
+      // src/shared/canvas/scene-file.ts
+      sceneFile: {
+        theBoardFileIsNot: (message: unknown) => `The board file is not valid JSON: ${message}`,
+        theBoardFileMustContain: 'The board file must contain a JSON object.',
+        theBoardFileDeclaresType: (declaredType: unknown) =>
+          `The board file declares type ${declaredType}, not a scene.`,
+      },
+      // src/shared/canvas/skeleton.ts
+      skeleton: {
+        mustBeAnObject: (label: unknown) => `${label} must be an object.`,
+        hasAnUnknownFieldKnown: (label: unknown, key: unknown, join: unknown) =>
+          `${label} has an unknown field "${key}". Known fields: ${join}.`,
+        mustNotSetItIs: (label: unknown, key: unknown) =>
+          `${label} must not set "${key}" — it is fixed for the element's life.`,
+        isRequiredAndMustBe: (label: unknown, axis: unknown) =>
+          `${label}.${axis} is required and must be a finite number.`,
+        mustBeAString: (where: unknown) => `${where} must be a string.`,
+        mustBeAStringOr: (where: unknown) => `${where} must be a string or null.`,
+        mustBeTrueOrFalse: (where: unknown) => `${where} must be true or false.`,
+        mustBeAFiniteNumber: (where: unknown) => `${where} must be a finite number.`,
+        mustBeOneOf: (where: unknown, join: unknown) => `${where} must be one of ${join}.`,
+        mustBeAnArrayOf: (where: unknown) => `${where} must be an array of ids.`,
+        mustContainIdsOnly: (where: unknown) => `${where} must contain ids only.`,
+        mustBeAnArrayOf2: (where: unknown) => `${where} must be an array of [x, y] pairs.`,
+        mustBeAPairOf: (where: unknown, i: unknown) => `${where}[${i}] must be a pair of finite numbers.`,
+        anEditMustBeAn: 'An edit must be an object.',
+        anEditHasAnUnknown: (key: unknown) =>
+          `An edit has an unknown field "${key}". Known fields: delete, update, create.`,
+        editDeleteMustBeAn: 'edit.delete must be an array of ids.',
+        deleteMustBeAnId: (i: unknown) => `delete[${i}] must be an id string.`,
+        deleteNamesWhichIsNot: (i: unknown, id: unknown) => `delete[${i}] names ${id}, which is not on this board.`,
+        editUpdateMustBeAn: 'edit.update must be an array of { id, set } entries.',
+        mustBeAnObjectWith: (label: unknown) => `${label} must be an object with id and set.`,
+        hasAnUnknownFieldKnown2: (label: unknown, key: unknown) =>
+          `${label} has an unknown field "${key}". Known fields: id, set.`,
+        idMustBeAnId: (label: unknown) => `${label}.id must be an id string.`,
+        idNamesWhichIsNot: (label: unknown, id: unknown) => `${label}.id names ${id}, which is not on this board.`,
+        setIsRequired: (label: unknown) => `${label}.set is required.`,
+        editCreateMustBeAn: 'edit.create must be an array of elements.',
+        tempIdIsUsedTwiceIn: (label: unknown, tempId: unknown) =>
+          `${label}.tempId "${tempId}" is used twice in this edit.`,
+        namesWhichIsNeitherOn: (label: unknown, field: unknown, value: unknown) =>
+          `${label}.${field} names ${value}, which is neither on this board nor a tempId in this edit.`,
+        childrenNamesWhichIsNeither: (label: unknown, i: unknown, child: unknown) =>
+          `${label}.children[${i}] names ${child}, which is neither on this board nor a tempId in this edit.`,
       },
     },
     // src/shared/cli-plugin-manifest.ts
@@ -10725,6 +10884,31 @@ export const en = {
       // src/shared/conversation/approvalRules.ts
       approvalRules: {
         filesWithinExceptGit: (action: unknown, prefix: unknown) => `${action}: files within ${prefix} except .git`,
+        withNoArguments: (program: unknown) => `"${program}" with no arguments`,
+        onAnyFileInThis: (toolName: unknown) => `${toolName} on any file in this workspace except .git`,
+        allowForThisConversation: (scope: unknown) => `Allow ${scope} for this conversation`,
+        alwaysAllowInThisWorkspace: (scope: unknown) => `Always allow ${scope} in this workspace`,
+      },
+      // src/shared/conversation/editHunks.ts
+      editHunks: {
+        omittedUnchangedLines: '… omitted unchanged lines …',
+      },
+      // src/shared/conversation/macosPrivacyFolders.ts
+      macosPrivacyFolders: {
+        macOSMayBeBlockingAccess:
+          'macOS may be blocking access to this folder. Allow it in System Settings › Privacy & Security › Files and Folders.',
+      },
+      // src/shared/conversation/permissionModes.ts
+      permissionModes: {
+        bypassPermissions: 'Bypass permissions',
+        auto: 'Auto',
+        manual: 'Manual',
+        noFlag: 'No flag',
+        bypassPermissionsMode: 'Bypass permissions mode',
+        autoMode: 'Auto mode',
+        modeNamed: (mode: string) => `${mode} mode`,
+        wouldNotStartWith: (runtime: string, mode: string, reason: string) =>
+          `${runtime} would not start with ${mode}, so this chat runs with no permission flag: ${runtime}'s own settings decide what it asks about. Pick a mode again from the chat box to retry it.${reason ? ` (${reason})` : ''}`,
       },
     },
     // src/shared/cron.ts
@@ -10757,6 +10941,60 @@ export const en = {
         month: '1–12 or jan–dec',
         weekday: '0–6 or sun–sat',
       },
+      weekdayNames: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+      monthNames: [
+        '',
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
+      ],
+      daysAtTimes: (days: string, times: string) => `${days} at ${times}`,
+      inMonths: (months: string) => ` in ${months}`,
+      theDays: (days: string) => `the ${days}`,
+      everyDayIn: (inMonths: string) => `every day${inMonths}`,
+      everyDayInLead: (inMonths: string) => `Every day${inMonths}`,
+      everyDay: 'every day',
+      daily: 'Daily',
+      ofMonths: (months: string) => `of ${months}`,
+      ofEveryMonth: 'of every month',
+      onDays: (days: string, monthly: string) => `on ${days} ${monthly}`,
+      onDaysLead: (days: string, monthly: string) => `On ${days} ${monthly}`,
+      onDaysAndWeekdays: (days: string, monthly: string, weekdays: string) => `on ${days} ${monthly} and ${weekdays}`,
+      onDaysAndWeekdaysLead: (days: string, monthly: string, weekdays: string) =>
+        `On ${days} ${monthly} and ${weekdays}`,
+      weekdays: 'weekdays',
+      onWeekdays: 'on weekdays',
+      weekends: 'weekends',
+      onWeekends: 'on weekends',
+      dailyInline: 'daily',
+      everyNamedDay: (names: string) => `every ${names}`,
+      everyMinute: 'Every minute',
+      everyMinutes: (step: number) => `Every ${step} minutes`,
+      atMinutePast: (minute: string) => ` at :${minute}`,
+      everyHour: (atMinute: string) => `Every hour${atMinute}`,
+      everyHours: (step: number, atMinute: string) => `Every ${step} hours${atMinute}`,
+      everyMinuteInline: 'every minute',
+      atMinutes: (count: number, minutes: string) => `at ${count === 1 ? 'minute' : 'minutes'} ${minutes}`,
+      ofEveryHour: 'of every hour',
+      pastHours: (hours: string) => `past ${hours}`,
+      am: 'AM',
+      pm: 'PM',
+      ordinal: (value: number) => {
+        const tens = value % 100
+        if (tens >= 11 && tens <= 13) return `${value}th`
+        const ones = value % 10
+        return ones === 1 ? `${value}st` : ones === 2 ? `${value}nd` : ones === 3 ? `${value}rd` : `${value}th`
+      },
+      andList: (head: string, last: string) => `${head} and ${last}`,
     },
     tours: {
       // src/shared/tours/tour-anchor.ts
@@ -10796,6 +11034,53 @@ export const en = {
         lineCountFromLineRunsPast: (label: unknown, span: unknown, start: unknown, path: unknown, lineCount: unknown) =>
           `${label}: lineCount ${span} from line ${start} runs past the end of ${path} (${lineCount} lines).`,
       },
+      // src/shared/tours/tour-ask.ts
+      tourAsk: {
+        wholeFile: (path: unknown, side: unknown) => `${path} (whole file, ${side})`,
+      },
+      // src/shared/tours/tour-input.ts
+      tourInput: {
+        changesRequiredKindChangelistKind:
+          'changes: required — {kind: "changelist"}, {kind: "worktree"} or {kind: "range", base, head}.',
+        changesARangeNeedsBoth: 'changes: a range needs both `base` and `head` (a commit, branch or tag each).',
+        mustBeAnObject: (where: unknown) => `${where}: must be an object.`,
+        step: (position: unknown, id: unknown) => `Step ${position} ("${id}")`,
+        idIsRequiredAShort: (where: unknown) => `${where}: \`id\` is required (a short slug such as "retry-loop").`,
+        idMayUseLettersDigits: (label: unknown) => `${label}: id may use letters, digits, ".", "_" and "-" (max 64).`,
+        titleIsRequired: (label: unknown) => `${label}: \`title\` is required.`,
+        bodyIsRequiredMarkdown: (label: unknown) => `${label}: \`body\` is required (markdown).`,
+        pathIsRequiredRepositoryRelative: (label: unknown) => `${label}: \`path\` is required (repository-relative).`,
+        pathMustBeRelativeTo: (label: unknown, path: unknown) =>
+          `${label}: path "${path}" must be relative to the repository root.`,
+        sideMustBeNewOr: (label: unknown) => `${label}: side must be "new" or "old".`,
+        giveExactlyOneAnchorMatch: (label: unknown) =>
+          `${label}: give exactly one anchor — match, hunk, lines or fileOnly: true.`,
+        linesMustBeStartEnd: (label: unknown) => `${label}: lines must be [start, end], two positive integers.`,
+        hunkMustBeAPositive: (label: unknown) =>
+          `${label}: hunk must be a positive integer (1 is the file's first change).`,
+        matchMustBeNonEmpty: (label: unknown) => `${label}: match must be non-empty text.`,
+        lineCountMustBeAPositive: (label: unknown) => `${label}: lineCount must be a positive integer.`,
+        lineCountOnlyGoesWithMatch: (label: unknown) => `${label}: lineCount only goes with match.`,
+        fileOnlyMustBeTrue: (label: unknown) => `${label}: fileOnly must be true.`,
+        stepsRequiredANonEmpty: 'steps: required — a non-empty array of steps.',
+        stepIdIsUsedMore: (id: unknown) => `Step id "${id}" is used more than once; ids must be unique within a tour.`,
+        tourIdRequired: 'tourId: required.',
+        insertAfterMustBeAfterStepId: 'insertAfter: must be {after?: stepId | null, steps: [...]}.',
+        removeMustBeAnArray: 'remove: must be an array of step ids.',
+        nothingToUpdateGiveInsertAfter: 'Nothing to update: give insertAfter, replace, remove, title or overview.',
+        giveExactlyOneAnchorThisStepHas: (label: string, anchors: readonly string[]) =>
+          `${label}: give exactly one anchor; this step has ${anchors.join(' and ')}.`,
+        changesKindMustBe: (kind: string | undefined) =>
+          `changes.kind: must be "changelist", "worktree" or "range"; got ${kind}.`,
+        titleIsOver: (label: string, max: number) => `${label}: title is over ${max} characters.`,
+        bodyIsOver: (label: string, max: number) => `${label}: body is over ${max} characters.`,
+        kindMustBeOneOf: (label: string, kinds: readonly string[]) =>
+          `${label}: kind must be one of ${kinds.join(', ')}.`,
+        stepsAtMost: (max: number) => `steps: at most ${max} per tour; split a longer walk into two tours.`,
+        titleRequired: 'title: required.',
+        titleAtMost: (max: number) => `title: at most ${max} characters.`,
+        overviewAtMost: (max: number) => `overview: at most ${max} characters.`,
+      },
     },
     // src/shared/hosted-card-feed.ts
     hostedCardFeed: {
@@ -10831,6 +11116,11 @@ export const en = {
       cloneRepoNeedsARepo: 'clone.repo needs a repo as owner/name.',
       cloneRepoFolderNameMustBe: 'clone.repo folderName must be a single folder name.',
       isNotAVerbThis: (verb: unknown) => `${verb} is not a verb this build implements.`,
+      thisCardOpensMoreThan: 'This card opens more than one chat, so it was not run.',
+      thisCardOpensItsChat: 'This card opens its chat before it has finished setting up, so it was not run.',
+      thisCardClonesAProject: 'This card clones a project after it has already installed something, so it was not run.',
+      thisCardOpensAChat: (missing: unknown) =>
+        `This card opens a chat with ${missing}, which it never installs, so it was not run.`,
     },
     marketplace: {
       // src/shared/marketplace/manifest.ts
@@ -10906,6 +11196,8 @@ export const en = {
       revokedThisDevice: 'Revoked this device',
       checking: 'Checking…',
       offline: 'Offline',
+      signIn: 'Sign in',
+      pairAgain: 'Pair again',
     },
     // src/shared/folder-open-targets.ts
     folderOpenTargets: {
@@ -10921,6 +11213,7 @@ export const en = {
         'Remove the password from the URL — sign in with a saved token, a credential helper, or ssh.',
       theURLIsMissingA: 'The URL is missing a repository path.',
       enterACloneURLHttps: 'Enter a clone URL (https://… or git@host:owner/repo) or a GitHub owner/repo.',
+      thatDoesNotLookLike: 'That does not look like a repository URL.',
     },
     // src/shared/hosted-sources-feed.ts
     hostedSourcesFeed: {
@@ -10950,6 +11243,19 @@ export const en = {
         editorFlowWithTwoStacked: 'Editor flow with two stacked AI terminals.',
         editorPlusFourVisibleAI: 'Editor plus four visible AI terminals.',
         nineTiledAITerminalsIn: 'Nine tiled AI terminals in a dense grid.',
+        editor: 'Editor',
+        newChat: 'New chat',
+        solo: 'Solo',
+        agent: 'Agent',
+        duo: 'Duo',
+        agent1: 'Agent 1',
+        agent2: 'Agent 2',
+        soloDev: 'Solo Dev',
+        duoDev: 'Duo Dev',
+        quadDev: 'Quad Dev',
+        agent3: 'Agent 3',
+        agent4: 'Agent 4',
+        commandCenter: 'Command Center',
       },
     },
     // src/shared/machine-schedules.ts
@@ -10988,6 +11294,10 @@ export const en = {
           `Extension "${id}" requires "${dep}", which is not installed.`,
         requiresWhichIsNotEnabled: (id: unknown, dep: unknown) =>
           `Extension "${id}" requires "${dep}", which is not enabled.`,
+        extensionHasAnInvalidSignature: (id: unknown) =>
+          `Extension "${id}" has an invalid signature and will not load.`,
+        extensionWaitsForYourApproval: (id: string) =>
+          `Extension "${id}" waits for your approval; approve it in Settings → Extensions to enable.`,
       },
     },
     // src/shared/scheduled-agents.ts
@@ -11004,6 +11314,7 @@ export const en = {
       needsAPrompt: 'A scheduled agent needs a prompt.',
       needsAProjectFolder: 'A scheduled agent needs a project folder to run in.',
       needsAnAgentCli: 'A scheduled agent needs an agent CLI to run.',
+      scheduledAgent: 'Scheduled agent',
     },
     // src/shared/usage-limits.ts
     usageLimits: {
@@ -11012,6 +11323,268 @@ export const en = {
       weeklyOpus: 'Weekly · Opus',
       weeklySonnet: 'Weekly · Sonnet',
       weeklyModel: 'Weekly · Model',
+      usage: 'Usage',
+      underAMinute: 'under a minute',
+    },
+    // src/shared/skills.ts
+    skills: {
+      partlyReadFilesCouldNotBe: (count: number) =>
+        `Partly read — ${count} ${count === 1 ? 'file' : 'files'} could not be read`,
+      skillCount: (count: number) => `${count} ${count === 1 ? 'skill' : 'skills'}`,
+      commandCount: (count: number) => `${count} ${count === 1 ? 'command' : 'commands'}`,
+      agentCount: (count: number) => `${count} ${count === 1 ? 'agent' : 'agents'}`,
+      mcpCount: (count: number) => `${count} MCP`,
+      lspServerCount: (count: number) => `${count} ${count === 1 ? 'LSP server' : 'LSP servers'}`,
+      hookCount: (count: number) => `${count} ${count === 1 ? 'hook' : 'hooks'}`,
+      itsNameIsCharacters: (length: number, max: number) =>
+        `Its name is ${length} characters; the Agent Skills specification allows ${max}.`,
+      minutesAgo: (minutes: number) => `${minutes} minute${minutes === 1 ? '' : 's'} ago`,
+      hoursAgo: (hours: number) => `${hours} hour${hours === 1 ? '' : 's'} ago`,
+      daysAgo: (days: number) => `${days} day${days === 1 ? '' : 's'} ago`,
+      addFromFolder: 'Add from folder…',
+      installSkill: 'Install skill',
+      claudeCodePluginMarketplace: 'Claude Code plugin marketplace',
+      claudeCodePlugin: 'Claude Code plugin',
+      mCPServer: 'MCP server',
+      skills: 'Skills',
+      skillsAndMCPServers: 'Skills and MCP servers',
+      nothingInstallable: 'Nothing installable',
+      partlyRead: 'Partly read',
+      notScanned: 'Not scanned',
+      couldNotBeRead: 'Could not be read',
+      rateLimited: 'Rate limited',
+      gitHubUnreachable: 'GitHub unreachable',
+      notReadYet: 'Not read yet',
+      couldNotBeReadSo: (unread: readonly string[]) =>
+        `${unread.length === 1 ? unread[0] : `${unread.length} of its files`} could not be read, so this is not all of the plugin — its hooks and servers may be understated. Open it, or Sync the source, to read it again.`,
+      thisSourceListsMorePlugins:
+        'This source lists more plugins than one scan reads, and this one was past the limit. Its components are unknown, and opening it reads nothing — Sync the source when it has fewer.',
+      itsComponentsCannotBeListed: (message: unknown) => `${message} Its components cannot be listed from here.`,
+      gitHubRateLimitedTheScan:
+        'GitHub rate-limited the scan before this plugin was read. Open it to read it now, or Sync once the limit resets.',
+      gitHubCouldNotBeReached:
+        'GitHub could not be reached while the scan was reading this plugin. Sync when the connection is back.',
+      notReadYetItsComponents: 'Not read yet. Its components are unknown until its repository is read.',
+      notReadByThisScan: 'Not read by this scan',
+      readWhenOpened: 'Read when opened',
+      notReadGitHubRateLimit: 'Not read — GitHub rate limit reached',
+      notReadGitHubCouldNot: 'Not read — GitHub could not be reached',
+      notReadYetReadWhen: 'Not read yet — read when opened',
+      noComponentsDeclared: 'No components declared',
+      repoRoot: '(repo root)',
+      everythingElse: 'Everything else',
+      itsNameUsesCharactersThe: (name: unknown) =>
+        `Its name “${name}” uses characters the Agent Skills specification does not allow — lowercase letters, numbers and hyphens only.`,
+      itsNameStartsOrEnds: (name: unknown) =>
+        `Its name “${name}” starts or ends with a hyphen, which the Agent Skills specification does not allow.`,
+      itsNameHasADoubled: (name: unknown) =>
+        `Its name “${name}” has a doubled hyphen, which the Agent Skills specification does not allow.`,
+      itsNameIsNotIts: (name: unknown, dirName: unknown) =>
+        `Its name “${name}” is not its directory name “${dirName}”, which the Agent Skills specification requires.`,
+      justNow: 'just now',
+      checkedTheStudioChecksEach: (age: unknown) =>
+        `Checked ${age}; the studio checks each source once an hour over git.`,
+      checkedTheStudioChecksEach2: (age: unknown) => `Checked ${age}; the studio checks each source once an hour.`,
+      checkedWithoutAGitHubToken: (age: unknown) =>
+        `Checked ${age}; without a GitHub token the studio checks each source once a day.`,
+      withoutAGitHubTokenBuildDog:
+        'Without a GitHub token, BuildDog checks plugin sources for updates once a day instead of every hour.',
+    },
+    git: {
+      // src/shared/git/pull-request-watch.ts
+      pullRequestWatch: {
+        watchWaiting: 'Watch waiting',
+        approvedMergingWhenGreen: 'Approved · merging when green',
+        approvedChecksRunning: 'Approved · checks running',
+        watchingChecksRunning: 'Watching · checks running',
+        checksFailed: (count: number) => `${count} checks failed`,
+        checkFailed: 'Check failed',
+        behind: (base: string | undefined) => `Behind ${base || 'its base'}`,
+        conflictsWith: (base: string | undefined) => `Conflicts with ${base || 'its base'}`,
+        changesRequested: 'Changes requested',
+        waitingForReview: 'Waiting for review',
+        approvedMerging: 'Approved · merging',
+        merging: 'Merging',
+        approvedReadyToMerge: 'Approved · ready to merge',
+        readyToMerge: 'Ready to merge',
+        watching: 'Watching',
+        theAgentIsWoken: 'The agent is woken when it needs a look.',
+        theWatchIsWaiting: (waiting: string) =>
+          `The watch is waiting: ${waiting}. It reads the pull request again once it can.`,
+        watchingWhileChecksRun: (wakes: string) => `BuildDog is watching it while its checks run. ${wakes}`,
+        watchingCheckFailed: 'BuildDog is watching it: a check failed, and the agent was woken to fix it.',
+        watchingBranchNeedsBase: (base: string | undefined) =>
+          `BuildDog is watching it: its branch needs ${base || 'its base'} merged in, and the agent was woken to do it.`,
+        watchingChangesRequested:
+          'BuildDog is watching it: a reviewer asked for changes, and the agent was woken to make them.',
+        watchingUntilReviewed: (wakes: string) => `BuildDog is watching it until someone reviews it. ${wakes}`,
+        watchingAutoMerge: 'BuildDog is watching it: GitHub merges it on its own once it may.',
+        watchingReadyToMerge: 'BuildDog is watching it: it is ready to merge, and the agent was woken to merge it.',
+        watchingIt: (wakes: string) => `BuildDog is watching it. ${wakes}`,
+      },
+      // src/shared/git/pull-request.ts
+      pullRequest: {
+        opened: 'opened',
+        merged: 'merged',
+        closedWithoutMerging: 'closed without merging',
+        openADraft: 'open, a draft',
+        open: 'open',
+        openItInTheBrowser: 'Open it in the browser',
+        openItOnGitHub: 'Open it on GitHub',
+      },
+      // src/shared/git/changelists.ts
+      changelists: {
+        changes: 'Changes',
+        changelist: 'Changelist',
+      },
+      // src/shared/git/pull-request-create.ts
+      pullRequestCreate: {
+        mergeRequest: 'merge request',
+        pullRequest: 'pull request',
+      },
+    },
+    // src/shared/machine-identity.ts
+    machineIdentity: {
+      laptop: 'Laptop',
+      desktop: 'Desktop',
+      mini: 'Mini',
+      tower: 'Tower',
+      server: 'Server',
+      cloudVM: 'Cloud VM',
+      container: 'Container',
+      board: 'Board',
+      blue: 'Blue',
+      teal: 'Teal',
+      cyan: 'Cyan',
+      orange: 'Orange',
+      yellow: 'Yellow',
+      violet: 'Violet',
+      red: 'Red',
+      neutral: 'Neutral',
+    },
+    // src/shared/machine-spelling.ts
+    machineSpelling: {
+      isInWSLNotIn: (folder: unknown, share: unknown, distro: unknown) =>
+        `${folder} is in WSL: ${share}, not in ${distro}.`,
+      isANetworkShareWhich: (folder: unknown, distro: unknown) =>
+        `${folder} is a network share, which WSL: ${distro} cannot open.`,
+      wSLMountsNoWindowsDrives: (distro: unknown, folder: unknown) =>
+        `WSL: ${distro} mounts no Windows drives (automount is off in its /etc/wsl.conf), so a chat in ${folder} cannot run there.`,
+    },
+    // src/shared/new-project-name.ts
+    newProjectName: {
+      nameTheProject: 'Name the project.',
+      useLettersNumbersDotsDashes: 'Use letters, numbers, dots, dashes and underscores only.',
+    },
+    // src/shared/projectless-chats.ts
+    projectlessChats: {
+      noProject: 'No project',
+    },
+    // src/shared/studio-plugin.ts
+    studioPlugin: {
+      theBridgeToThisApp: 'The bridge to this app, and the hook that tells it what each agent is doing.',
+      versionOpenAWorkspaceAnd: (bundledVersion: unknown) =>
+        `Version ${bundledVersion}. Open a workspace and it is installed into it.`,
+      thisWorkspaceHasTheApp: (installedVersion: unknown, bundledVersion: unknown) =>
+        `This workspace has ${installedVersion}; the app ships ${bundledVersion}. Reopening it applies the newer one.`,
+      versionInstalledInThisWorkspace: (bundledVersion: unknown) =>
+        `Version ${bundledVersion}. Installed in this workspace.`,
+      plugin: 'Plugin',
+      builtIn: 'Built in',
+      installed: 'Installed',
+      updateAvailable: 'Update available',
+    },
+    // src/shared/tailnet-machines.ts
+    tailnetMachines: {
+      lastSeenJustNow: 'Last seen just now',
+      now: 'now',
+      lastSeenMinutesAgo: (count: number) => `Last seen ${count} minute${count === 1 ? '' : 's'} ago`,
+      lastSeenHoursAgo: (count: number) => `Last seen ${count} hour${count === 1 ? '' : 's'} ago`,
+      lastSeenDaysAgo: (count: number) => `Last seen ${count} day${count === 1 ? '' : 's'} ago`,
+      lastSeenWeeksAgo: (count: number) => `Last seen ${count} week${count === 1 ? '' : 's'} ago`,
+    },
+    // src/shared/visual-document.ts
+    visualDocument: {
+      theVisualIsLargerThan: 'the visual is larger than 256 KB',
+      theVisualHasNothingTo: 'the visual has nothing to draw',
+    },
+    // src/shared/worktree-branch.ts
+    worktreeBranch: {
+      isANameGitKeeps: (name: unknown) => `“${name}” is a name git keeps for itself, so it is left out of the prefix.`,
+      aBranchUnderWouldHide: (name: unknown) =>
+        `A branch under “${name}/” would hide the branches of a remote named ${name}, so a repository with one refuses worktrees with this prefix.`,
+    },
+    // src/shared/agent-launch.ts
+    agentLaunch: {
+      thePromptBeginsWithADash:
+        'The prompt begins with a dash, which an agent CLI would read as an option, so it was not sent. Start it with a word instead.',
+    },
+    // src/shared/build-stamp.ts
+    buildStamp: {
+      mainAndWindowAreRunningDifferentBuilds: 'Main and window are running different builds.',
+      skewDetail: (mainCommit: string, mainBuiltAt: string, windowCommit: string, windowBuiltAt: string) =>
+        `Main process: ${mainCommit}, built ${mainBuiltAt}. Window: ${windowCommit}, built ${windowBuiltAt}. The working tree changed under the running app, so the window reloaded onto another commit and main did not. Restart BuildDog — anything crossing the two can disagree until you do.`,
+    },
+    // src/shared/cli-update-failure.ts
+    cliUpdateFailure: {
+      theInstaller: 'The installer',
+    },
+    // src/shared/browser.ts
+    browser: {
+      browser: 'Browser',
+    },
+    // src/shared/chat-quotes.ts
+    chatQuotes: {
+      fromAWebPage: 'From a web page:',
+    },
+    // src/shared/chat-reference.ts
+    chatReference: {
+      untitledChat: 'Untitled chat',
+    },
+    // src/shared/cli-model-families.ts
+    cliModelFamilies: {
+      standard: 'Standard',
+    },
+    // src/shared/conversation-harness.ts
+    conversationHarness: {
+      cursorEditsFilesWithoutAsking: 'Cursor edits files without asking, so it cannot ask before every change.',
+      kimiCodeEditsFilesIn:
+        'Kimi Code edits files in a git project without asking, so it cannot ask before every change.',
+      buildDogCannotYetConfirmThat: 'BuildDog cannot yet confirm that Antigravity asks before every change in a chat.',
+      buildDogCannotYetConfirmWhich:
+        "BuildDog cannot yet confirm which of Antigravity's own modes matches Auto in a chat.",
+    },
+    // src/shared/execution-host.ts
+    executionHost: {
+      running: 'Running',
+      stoppedStartsWhenAWorkspace: 'Stopped — starts when a workspace on it needs it',
+      starting: 'Starting',
+      unavailable: 'Unavailable',
+      thisPCWindows: 'This PC (Windows)',
+      thisMac: 'This Mac',
+      thisComputer: 'This computer',
+    },
+    // src/shared/extension-install-link.ts
+    extensionInstallLink: {
+      thatExtensionLinkIsNot: 'That extension link is not one BuildDog can open.',
+      thatExtensionLinkIsToo: 'That extension link is too long.',
+      thatExtensionLinkDoesNot: 'That extension link does not name an extension as <publisher>.<id>.',
+      thatExtensionLinkNamesA: 'That extension link names a catalogue that is not an HTTPS or SSH git URL.',
+      isANameOnlyBuildDogs: (id: unknown) => `${id} is a name only BuildDog’s official catalogue lists.`,
+    },
+    // src/shared/extension-scaffold.ts
+    extensionScaffold: {
+      nameTheExtension: 'Name the extension.',
+      useLowercaseLettersDigitsAnd: 'Use lowercase letters, digits and hyphens, starting with a letter or digit.',
+      idsStartingStudioOrSprintengine: `Ids starting "studio-" or "sprintengine-" are BuildDog’s own; choose another name.`,
+    },
+    // src/shared/host-gh.ts
+    hostGh: {
+      neededToOpenPullRequests: 'Needed to open pull requests and show pull request marks for chats on this machine.',
+    },
+    // src/shared/usage-report.ts
+    usageReport: {
+      other: 'Other',
     },
   },
   store: {

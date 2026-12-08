@@ -139,9 +139,9 @@ export function claudeUsageWindowDurationMs(id: string): number | undefined {
 
 /** A window named by its length, as Codex reports it in minutes. */
 export function usageWindowLabelForMinutes(minutes: number | null | undefined): string {
-  if (!minutes || minutes <= 0) return 'Usage'
-  if (minutes === 5 * 60) return 'Session (5h)'
-  if (minutes === 7 * 24 * 60) return 'Weekly'
+  if (!minutes || minutes <= 0) return copy.shared.usageLimits.usage
+  if (minutes === 5 * 60) return copy.shared.usageLimits.session5h
+  if (minutes === 7 * 24 * 60) return copy.shared.usageLimits.weekly
   if (minutes % (24 * 60) === 0) return `${minutes / (24 * 60)}-day`
   if (minutes % 60 === 0) return `${minutes / 60}h`
   return `${minutes}m`
@@ -206,7 +206,7 @@ export function usageWindowPace(
 /** "2h 13m", "3d 4h", "12m", "under a minute": the time until `at`. */
 export function formatUsageResetIn(at: number, now: number): string {
   const ms = at - now
-  if (ms < 60_000) return 'under a minute'
+  if (ms < 60_000) return copy.shared.usageLimits.underAMinute
   const minutes = Math.floor(ms / 60_000)
   const days = Math.floor(minutes / (24 * 60))
   const hours = Math.floor((minutes % (24 * 60)) / 60)
@@ -218,5 +218,6 @@ export function formatUsageResetIn(at: number, now: number): string {
 
 /** The provider's name as the popover heads its section. */
 export function usageProviderLabel(provider: UsageLimitProvider): string {
+  // not-copy: these are the providers' product names, not words
   return provider === 'claude' ? 'Claude' : 'Codex'
 }

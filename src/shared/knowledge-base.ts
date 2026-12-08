@@ -162,6 +162,7 @@ export function knowledgeFolderOf(knowledge: KnowledgeBaseSetting | null): strin
  * knowledge base is, and nothing about how to use it. The knowledge base says
  * that itself, in its README, or in the MCP server's own tools.
  */
+// not-copy: the line is part of the prompt that a chat's agent is given, and no window shows it
 export function knowledgeBaseInstruction(knowledge: KnowledgeBaseSetting): string {
   if (knowledge.kind === 'mcp') return `A knowledge base is available through the ${knowledge.name} MCP server.`
   return `A knowledge base is configured at ${knowledge.path}.`

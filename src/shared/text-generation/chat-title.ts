@@ -41,6 +41,7 @@ export const CHAT_TITLE_OUTPUT_SCHEMA = {
 /** Truncate a prompt section, marking the cut so the model knows it saw a prefix. */
 export function limitSection(value: string, maxChars: number): string {
   if (value.length <= maxChars) return value
+  // not-copy: the marker is part of a prompt section that a model reads
   return `${sliceWhole(value, maxChars)}\n\n[truncated]`
 }
 

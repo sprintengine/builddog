@@ -1,3 +1,4 @@
+// not-copy: a pool of given names that agents are called by, which are names rather than words.
 export const AGENT_FIRST_NAMES = [
   'Aed',
   'Aidan',
@@ -89,6 +90,7 @@ export const AGENT_FIRST_NAMES = [
   'Una',
 ] as const
 
+// not-copy: a pool of surnames that agents are called by, which are names rather than words.
 export const AGENT_SURNAMES = [
   'Ahern',
   'Barry',

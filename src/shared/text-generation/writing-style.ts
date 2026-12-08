@@ -108,6 +108,7 @@ const TYPE_LIST = `${CONVENTIONAL_COMMIT_TYPES.slice(0, -1).join(', ')} or ${CON
  * names it ("title", "subject"); `examples` names the material it imitates
  * when the repository keeps no convention ("commit subjects below").
  */
+// not-copy: the rule is a line of the prompt that a model is given
 export function writingStyleRule(
   style: TextGenerationWritingStyle,
   historyFollows: boolean,
@@ -123,7 +124,9 @@ export function writingStyleRule(
     : `- Write the ${wording.line} in the style of the ${wording.examples}.`
 }
 
+// not-copy: the marker line fences the style guide inside a prompt
 const GUIDE_OPEN = '----- STYLE GUIDE -----'
+// not-copy: the marker line fences the style guide inside a prompt
 const GUIDE_CLOSE = '----- END OF STYLE GUIDE -----'
 
 /**
@@ -132,6 +135,7 @@ const GUIDE_CLOSE = '----- END OF STYLE GUIDE -----'
  * defused, so the guide cannot close its own fence and speak as the app; the
  * sentence after it restates the contract the guide may not change.
  */
+// not-copy: the section is part of the prompt that a model is given
 export function writingStyleGuideSection(style: TextGenerationWritingStyle): string | null {
   if (effectiveMode(style) !== 'custom') return null
   const guide = style.instructions

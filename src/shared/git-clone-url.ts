@@ -82,6 +82,7 @@ export function providerForHost(rawHost: string): GitHostProvider {
 
 /** The provider's name as a person reads it. */
 export function providerLabel(provider: GitHostProvider): string {
+  // not-copy: these are product names in a lookup table.
   switch (provider) {
     case 'github':
       return 'GitHub'
@@ -209,7 +210,7 @@ function repositoryPath(
   }
 }
 
-const INVALID = 'That does not look like a repository URL.'
+const INVALID = copy.shared.gitCloneUrl.thatDoesNotLookLike
 
 export function validateCloneUrl(raw: string): CloneUrlValidation {
   const pasted = raw.trim()

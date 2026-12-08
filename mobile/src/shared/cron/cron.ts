@@ -351,22 +351,9 @@ function weekdayOf(date: LocalDate): number {
 
 // ── What it says ────────────────────────────────────────────────────────────
 
-const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTH_LONG = [
-  '',
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
+const words = copy.shared.cron
+const WEEKDAY_LONG = words.weekdayNames
+const MONTH_LONG = words.monthNames
 
 /**
  * The schedule in words: "Every Sunday at 9:00 PM", "Daily at 9:00 AM and
@@ -405,7 +392,7 @@ function describeGroup(lines: CronLine[]): string {
   const perLine = lines.map(explicitTimes)
   if (perLine.every((times): times is number[] => times !== null)) {
     const sorted = [...new Set(perLine.flat())].sort((a, b) => a - b)
-    return `${days.lead} at ${listWords(sorted.map(clockWords))}`
+    return words.daysAtTimes(days.lead, listWords(sorted.map(clockWords)))
   }
   return lines.map((line) => `${describeDays(line).lead} ${literalTimeWords(line)}`).join('; ')
 }
@@ -414,13 +401,14 @@ type DayWords = { everyDay: boolean; phrase: string; lead: string }
 
 function describeDays(line: CronLine): DayWords {
   const monthPhrase =
-    line.months.length === 12 ? '' : ` in ${listWords(line.months.map((m) => MONTH_LONG[m] as string))}`
+    line.months.length === 12 ? '' : words.inMonths(listWords(line.months.map((m) => MONTH_LONG[m] as string)))
   const weekdayPhrase = weekdayWords(line.daysOfWeek)
-  const domPhrase = `the ${listWords(line.daysOfMonth.map(ordinal))}`
+  const domPhrase = words.theDays(listWords(line.daysOfMonth.map(words.ordinal)))
 
   if (line.dayOfMonthOpen && line.dayOfWeekOpen) {
-    if (monthPhrase) return { everyDay: false, phrase: `every day${monthPhrase}`, lead: `Every day${monthPhrase}` }
-    return { everyDay: true, phrase: 'every day', lead: 'Daily' }
+    if (monthPhrase)
+      return { everyDay: false, phrase: words.everyDayIn(monthPhrase), lead: words.everyDayInLead(monthPhrase) }
+    return { everyDay: true, phrase: words.everyDay, lead: words.daily }
   }
   if (line.dayOfMonthOpen) {
     return {
@@ -429,25 +417,27 @@ function describeDays(line: CronLine): DayWords {
       lead: `${capitalise(weekdayPhrase.lead)}${monthPhrase}`,
     }
   }
-  const monthly = monthPhrase ? `of ${listWords(line.months.map((m) => MONTH_LONG[m] as string))}` : 'of every month'
+  const monthly = monthPhrase
+    ? words.ofMonths(listWords(line.months.map((m) => MONTH_LONG[m] as string)))
+    : words.ofEveryMonth
   if (line.dayOfWeekOpen) {
-    return { everyDay: false, phrase: `on ${domPhrase} ${monthly}`, lead: `On ${domPhrase} ${monthly}` }
+    return { everyDay: false, phrase: words.onDays(domPhrase, monthly), lead: words.onDaysLead(domPhrase, monthly) }
   }
   return {
     everyDay: false,
-    phrase: `on ${domPhrase} ${monthly} and ${weekdayPhrase.inline}`,
-    lead: `On ${domPhrase} ${monthly} and ${weekdayPhrase.inline}`,
+    phrase: words.onDaysAndWeekdays(domPhrase, monthly, weekdayPhrase.inline),
+    lead: words.onDaysAndWeekdaysLead(domPhrase, monthly, weekdayPhrase.inline),
   }
 }
 
 // Weekday sets people have words for, then the plain list.
 function weekdayWords(days: number[]): { lead: string; inline: string } {
   const key = days.join(',')
-  if (key === '1,2,3,4,5') return { lead: 'weekdays', inline: 'on weekdays' }
-  if (key === '0,6') return { lead: 'weekends', inline: 'on weekends' }
-  if (days.length === 7) return { lead: 'daily', inline: 'every day' }
+  if (key === '1,2,3,4,5') return { lead: words.weekdays, inline: words.onWeekdays }
+  if (key === '0,6') return { lead: words.weekends, inline: words.onWeekends }
+  if (days.length === 7) return { lead: words.dailyInline, inline: words.everyDay }
   const names = listWords(days.map((day) => WEEKDAY_LONG[day] as string))
-  return { lead: `every ${names}`, inline: `every ${names}` }
+  return { lead: words.everyNamedDay(names), inline: words.everyNamedDay(names) }
 }
 
 // Every (hour, minute) pair as minutes-past-midnight, when the pairs are few
@@ -464,7 +454,7 @@ function repeatingTimeWords(line: CronLine): string | null {
   const hoursAll = line.hours.length === 24
   // Every n minutes, all day or within a run of hours.
   if (minuteStep !== null && line.minutes[0] === 0) {
-    const every = minuteStep === 1 ? 'Every minute' : `Every ${minuteStep} minutes`
+    const every = minuteStep === 1 ? words.everyMinute : words.everyMinutes(minuteStep)
     if (hoursAll) return every
     if (isContiguous(line.hours)) {
       const from = (line.hours[0] as number) * 60
@@ -475,10 +465,10 @@ function repeatingTimeWords(line: CronLine): string | null {
   // Every n hours at a fixed minute.
   if (line.minutes.length === 1) {
     const minute = line.minutes[0] as number
-    const past = minute === 0 ? '' : ` at :${pad(minute)}`
-    if (hoursAll) return `Every hour${past}`
+    const past = minute === 0 ? '' : words.atMinutePast(pad(minute))
+    if (hoursAll) return words.everyHour(past)
     const hourStep = arithmeticStep(line.hours, 24)
-    if (hourStep !== null && line.hours[0] === 0) return `Every ${hourStep} hours${past}`
+    if (hourStep !== null && line.hours[0] === 0) return words.everyHours(hourStep, past)
   }
   return null
 }
@@ -501,42 +491,27 @@ function isContiguous(values: number[]): boolean {
 function literalTimeWords(line: CronLine): string {
   const minutes =
     line.minutes.length === 60
-      ? 'every minute'
-      : `at ${line.minutes.length === 1 ? 'minute' : 'minutes'} ${listWords(line.minutes.map(String))}`
-  const hours = line.hours.length === 24 ? 'of every hour' : `past ${listWords(line.hours.map(hourWords))}`
+      ? words.everyMinuteInline
+      : words.atMinutes(line.minutes.length, listWords(line.minutes.map(String)))
+  const hours = line.hours.length === 24 ? words.ofEveryHour : words.pastHours(listWords(line.hours.map(hourWords)))
   return `${minutes} ${hours}`
 }
 
 function hourWords(hour: number): string {
-  return `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? 'AM' : 'PM'}`
+  return `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? words.am : words.pm}`
 }
 
 function clockWords(minutesPastMidnight: number): string {
   const hour = Math.floor(minutesPastMidnight / 60)
   const minute = minutesPastMidnight % 60
-  const suffix = hour < 12 ? 'AM' : 'PM'
+  const suffix = hour < 12 ? words.am : words.pm
   const twelve = hour % 12 === 0 ? 12 : hour % 12
   return `${twelve}:${pad(minute)} ${suffix}`
 }
 
-function ordinal(value: number): string {
-  const tens = value % 100
-  if (tens >= 11 && tens <= 13) return `${value}th`
-  switch (value % 10) {
-    case 1:
-      return `${value}st`
-    case 2:
-      return `${value}nd`
-    case 3:
-      return `${value}rd`
-    default:
-      return `${value}th`
-  }
-}
-
 function listWords(items: string[]): string {
   if (items.length <= 1) return items[0] ?? ''
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+  return words.andList(items.slice(0, -1).join(', '), items[items.length - 1] as string)
 }
 
 function capitalise(text: string): string {

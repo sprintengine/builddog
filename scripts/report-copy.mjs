@@ -121,7 +121,7 @@ const NOT_SENTENCE_NAMES =
   /(prompt|command|cmd|sql|query|script|pattern|selector|url|href|path|cwd|args|style|css|className|font|mime|contentType|accept|regex|html|markdown|instructions)$/i
 // The sources that the sentence shapes apply to, an area at a time while the
 // words they find move into the catalog.
-const SENTENCE_ROOTS = ['src/renderer/src']
+const SENTENCE_ROOTS = ['src/renderer/src', 'src/shared']
 
 // An agent tool's definition: its description is read by an agent.
 const TOOL_DEFINITION_FILE = /(-tools|mcp-dispatch)\.tsx?$/

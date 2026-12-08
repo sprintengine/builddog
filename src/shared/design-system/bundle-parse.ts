@@ -139,6 +139,7 @@ export function representativeStage(stages: readonly DesignSystemStage[], mode: 
 // ── component.md ─────────────────────────────────────────────────────────────
 
 /** The five headings the bundle format fixes and test-enforces. */
+// not-copy: these are the headings that the bundle format fixes, matched against the headings in component.md.
 const DOC_SECTIONS = ['Anatomy', 'Variants', 'States', 'Usage', 'Accessibility'] as const
 
 /**

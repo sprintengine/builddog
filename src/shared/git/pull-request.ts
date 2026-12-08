@@ -10,6 +10,7 @@
 
 import { classifyPullRequestUrl } from './pr-url'
 import { canonicalRepositoryKey } from '../repository-identity'
+import { copy } from '../copy'
 
 import type { BranchPullRequest, StudioPullRequestState } from '../../../packages/studio-protocol/src/public'
 
@@ -42,17 +43,17 @@ export const PULL_REQUEST_TONE_VAR: Record<PullRequestTone, string> = {
 export function pullRequestStateLabel(pr: Pick<BranchPullRequest, 'state' | 'isDraft' | 'forge'>): string {
   // A forge whose state the app cannot read: it is known to have been
   // opened, and nothing more is claimed.
-  if (pr.forge) return 'opened'
-  if (pr.state === 'merged') return 'merged'
+  if (pr.forge) return copy.shared.git.pullRequest.opened
+  if (pr.state === 'merged') return copy.shared.git.pullRequest.merged
   // "closed" alone reads as resolved; the mockup's wording says the work did
   // NOT land, which is the fact the red cross is drawing.
-  if (pr.state === 'closed') return 'closed without merging'
-  return pr.isDraft ? 'open, a draft' : 'open'
+  if (pr.state === 'closed') return copy.shared.git.pullRequest.closedWithoutMerging
+  return pr.isDraft ? copy.shared.git.pullRequest.openADraft : copy.shared.git.pullRequest.open
 }
 
 /** What clicking a pull request does, said in words: the forge's own name for GitHub, a browser for the rest. */
 export function pullRequestOpenLabel(pr: Pick<BranchPullRequest, 'forge'>): string {
-  return pr.forge ? 'Open it in the browser' : 'Open it on GitHub'
+  return pr.forge ? copy.shared.git.pullRequest.openItInTheBrowser : copy.shared.git.pullRequest.openItOnGitHub
 }
 
 /**

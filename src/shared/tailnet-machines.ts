@@ -1,6 +1,7 @@
 import type { TailnetDevice, TailnetScope } from './tailnet'
 import type { MeshConnection } from './tailnet-mesh'
 import type { TailnetPeer } from './tailnet-peers'
+import { copy } from './copy'
 
 // One machine, from three directions at once.
 //
@@ -259,16 +260,17 @@ export function relativeSeen(iso: string | null | undefined, now: number | Date)
   // A clock ahead of ours is not the future; it is skew, and it reads as now.
   const elapsed = Math.max(0, nowMs - seen)
 
-  if (elapsed < MINUTE_MS) return { short: 'now', long: 'Last seen just now' }
-  if (elapsed < HOUR_MS) return token(Math.floor(elapsed / MINUTE_MS), 'm', 'minute')
-  if (elapsed < DAY_MS) return token(Math.floor(elapsed / HOUR_MS), 'h', 'hour')
-  if (elapsed < WEEK_MS) return token(Math.floor(elapsed / DAY_MS), 'd', 'day')
-  return token(Math.floor(elapsed / WEEK_MS), 'w', 'week')
+  const words = copy.shared.tailnetMachines
+  if (elapsed < MINUTE_MS) return { short: words.now, long: words.lastSeenJustNow }
+  if (elapsed < HOUR_MS) return token(Math.floor(elapsed / MINUTE_MS), 'm', words.lastSeenMinutesAgo)
+  if (elapsed < DAY_MS) return token(Math.floor(elapsed / HOUR_MS), 'h', words.lastSeenHoursAgo)
+  if (elapsed < WEEK_MS) return token(Math.floor(elapsed / DAY_MS), 'd', words.lastSeenDaysAgo)
+  return token(Math.floor(elapsed / WEEK_MS), 'w', words.lastSeenWeeksAgo)
 }
 
-function token(count: number, suffix: string, unit: string): { short: string; long: string } {
+function token(count: number, suffix: string, long: (count: number) => string): { short: string; long: string } {
   return {
     short: `${count}${suffix}`,
-    long: `Last seen ${count} ${unit}${count === 1 ? '' : 's'} ago`,
+    long: long(count),
   }
 }

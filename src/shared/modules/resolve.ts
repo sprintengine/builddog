@@ -156,8 +156,8 @@ function ineligibleMessage(manifest: CapabilityManifest, reason: ModuleResolutio
   const id = manifest.id
   switch (reason) {
     case 'invalid_signature':
-      return `Extension "${id}" has an invalid signature and will not load.`
+      return copy.shared.modules.resolve.extensionHasAnInvalidSignature(id)
     default:
-      return `Extension "${id}" waits for your approval; approve it in Settings → Extensions to enable.`
+      return copy.shared.modules.resolve.extensionWaitsForYourApproval(id)
   }
 }

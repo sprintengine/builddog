@@ -77,6 +77,7 @@ export type HostContextInput = {
  * reach for the editor tools instead of pasting paths, and the one answer an
  * agent must not retry into. The tool descriptions carry the rest.
  */
+// not-copy: this is part of the host-context document, which the agent reads as standing instructions.
 export const EDITOR_TOOLS_HOST_CONTEXT_SECTION = [
   'To point the person at code, open it rather than pasting paths: `editor_open` with the files and line ranges you mean, or `editor_open_diff` for your changes (optionally `paths` and a `focus`).',
   'They open in the app without taking focus. Add a one-line `note` saying why you are showing it.',
@@ -93,6 +94,7 @@ export function buildHostContextDocument(input: HostContextInput): string | null
   const sections: string[] = []
 
   if (input.designSystem?.bundlePath) {
+    // not-copy: this is part of the host-context document, which the agent reads as standing instructions.
     sections.push(
       [
         '## Design system',
@@ -109,6 +111,7 @@ export function buildHostContextDocument(input: HostContextInput): string | null
   }
 
   if (input.editorTools) {
+    // not-copy: this is part of the host-context document, which the agent reads as standing instructions.
     sections.push(['## Showing files and diffs', '', EDITOR_TOOLS_HOST_CONTEXT_SECTION].join('\n'))
   }
 
@@ -152,6 +155,7 @@ export const CURSOR_HOST_CONTEXT_PLUGIN_NAME = 'sprintengine-host-context'
  * `sessionStart`). The body is the same document every other channel sends.
  */
 export function buildCursorHostContextRuleFile(document: string): string {
+  // not-copy: this is the frontmatter of a rule file that the agent's CLI parses.
   return [
     '---',
     'description: Standing instructions from BuildDog about this machine and project.',

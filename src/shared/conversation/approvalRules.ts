@@ -192,8 +192,10 @@ const GIT_STASH_PUSH: GitOptions = {
   valued: 'm',
   long: 'message= include-untracked no-include-untracked keep-index no-keep-index all quiet staged',
 }
+// not-copy: these are git option names that the approval check compares arguments against.
 const GIT_STASH_APPLY: GitOptions = { short: 'q', long: 'index quiet' }
 
+// not-copy: these are git subcommands and option names that the approval check compares arguments against.
 const GIT_OPTIONS: Record<string, GitOptions> = {
   status: {
     short: 'sbvz',
@@ -536,7 +538,7 @@ export function isNeverAutoApprovableCommand(command: string, workspaceRoot?: st
 
 function commandText(matcher: ApprovalCommandMatcher): string {
   if (matcher.subcommand === undefined) return `"${matcher.program} …"`
-  if (!matcher.subcommand) return `"${matcher.program}" with no arguments`
+  if (!matcher.subcommand) return copy.shared.conversation.approvalRules.withNoArguments(matcher.program)
   return `"${matcher.program} ${matcher.subcommand} …"`
 }
 
@@ -544,7 +546,7 @@ function commandText(matcher: ApprovalCommandMatcher): string {
 function approvalRuleScopeText(rule: Pick<ConversationApprovalRule, 'toolName' | 'matcher'>): string {
   const { matcher } = rule
   if (matcher.type === 'command') return commandText(matcher)
-  if (matcher.type === 'path') return `${rule.toolName} on any file in this workspace except .git`
+  if (matcher.type === 'path') return copy.shared.conversation.approvalRules.onAnyFileInThis(rule.toolName)
   return `${matcher.server} ${matcher.tool}`
 }
 
@@ -554,7 +556,10 @@ export function approvalRememberLabels(rule: Pick<ConversationApprovalRule, 'too
   always: string
 } {
   const scope = approvalRuleScopeText(rule)
-  return { conversation: `Allow ${scope} for this conversation`, always: `Always allow ${scope} in this workspace` }
+  return {
+    conversation: copy.shared.conversation.approvalRules.allowForThisConversation(scope),
+    always: copy.shared.conversation.approvalRules.alwaysAllowInThisWorkspace(scope),
+  }
 }
 
 function normalizedPath(value: string): string | null {

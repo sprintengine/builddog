@@ -15,5 +15,6 @@ export type {
  * Injected when and only when `design-system/` exists in the agent's
  * execution root — KG-independent by design (plan contract line).
  */
+// not-copy: this line is part of the instructions that an agent reads when it is launched.
 export const DESIGN_SYSTEM_ATTACHED_PROMPT_LINE =
   'A design system is attached at `design-system/`; read `USAGE.md` + `foundations/tokens.css` + `components/` and conform — do not invent styles.'

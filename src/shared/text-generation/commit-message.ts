@@ -84,6 +84,7 @@ export function commitMessageIsConventional(input: Pick<CommitMessageInput, 'con
  */
 export function buildCommitMessagePrompt(input: CommitMessageInput): string {
   const branch = input.branch?.trim().slice(0, MAX_BRANCH_NAME_LENGTH)
+  // not-copy: these rules are the prompt that a model is given to write a commit message
   const rules = [
     branch
       ? `Write the commit message for the staged changes below, which are committed on the branch "${branch}".`

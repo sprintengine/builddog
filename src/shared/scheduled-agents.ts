@@ -90,7 +90,7 @@ export function scheduledAgentTitle(prompt: string, name?: string): string {
       .map((line) => line.trim())
       .find((line) => line.length > 0) ||
     ''
-  if (!firstLine) return 'Scheduled agent'
+  if (!firstLine) return copy.shared.scheduledAgents.scheduledAgent
   return firstLine.length > MAX_TITLE_LENGTH ? `${firstLine.slice(0, MAX_TITLE_LENGTH - 1).trimEnd()}…` : firstLine
 }
 

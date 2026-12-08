@@ -77,6 +77,7 @@ export const FILE_EXTENSIONS: ReadonlySet<string> = Object.freeze(
   ]),
 )
 
+// not-copy: these are file names that a link token is matched against, not words
 export const EXTENSIONLESS_FILES: ReadonlySet<string> = Object.freeze(
   new Set([
     'Makefile',
@@ -149,6 +150,7 @@ export const HOST_TLDS: ReadonlySet<string> = Object.freeze(
   ]),
 )
 
+// not-copy: these are folder names that a path is matched against, not words
 const FILE_ROOTS = new Set([
   'Users',
   'home',

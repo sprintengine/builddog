@@ -11,6 +11,7 @@ import type {
   StudioPullRequestCheckoutPin,
   StudioPushForPullRequestOutcome,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../copy'
 
 // The shapes a creation answers in are the protocol's (`pull-request-create.ts`
 // in the package), under the names the app has always used.
@@ -110,8 +111,10 @@ export function forgeOfRemote(remoteUrl: string): ForgeRemote | null {
  * forge "pull request". The chat's button, dialog and notes use the forge's
  * own word.
  */
-export function pullRequestNoun(forge: PullRequestForge | null): 'merge request' | 'pull request' {
-  return forge === 'gitlab' ? 'merge request' : 'pull request'
+export function pullRequestNoun(forge: PullRequestForge | null): string {
+  return forge === 'gitlab'
+    ? copy.shared.git.pullRequestCreate.mergeRequest
+    : copy.shared.git.pullRequestCreate.pullRequest
 }
 
 /** The longest new-request page address the app opens; past it a server may refuse the request line. */

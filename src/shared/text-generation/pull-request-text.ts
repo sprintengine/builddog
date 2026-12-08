@@ -68,6 +68,7 @@ export type PullRequestText = { title: string; body: string }
  */
 export function buildPullRequestTextPrompt(input: PullRequestTextInput): string {
   const style = input.style ?? DEFAULT_WRITING_STYLE
+  // not-copy: these rules are the prompt that a model is given to write a pull request
   const rules = [
     `Write the title and description of a pull request that proposes merging the branch "${input.head}" into "${input.base}".`,
     'Return JSON with exactly two keys: title and body.',

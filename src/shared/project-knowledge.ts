@@ -50,12 +50,14 @@ export function knowledgeLaunchContext(status: KnowledgeRootStatus): KnowledgeLa
     return {
       rootPath: status.rootPath,
       relativeRoot: status.relativeRoot,
+      // not-copy: the suffix is part of the prompt that a launched agent is given
       promptSuffix: `This project keeps its notes as Markdown in \`${status.relativeRoot}\`. Read the index notes there first.`,
     }
   }
   return {
     rootPath: undefined,
     ...(status.relativeRoot ? { relativeRoot: status.relativeRoot } : {}),
+    // not-copy: the suffix is part of the prompt that a launched agent is given
     promptSuffix: status.relativeRoot
       ? `This project keeps its notes as Markdown in \`${status.relativeRoot}\`, but that folder is missing or inaccessible. Do not guess another knowledge folder.`
       : null,

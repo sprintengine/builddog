@@ -12,7 +12,7 @@
 // tool an agent offers the person to set it up in conversation.
 
 /** Where the setting lives, as the tools' refusal and the docs name it. */
-export const ARTIFACTS_SETTINGS_PAGE = 'Settings ▸ Artifacts'
+export const ARTIFACTS_SETTINGS_PAGE = copy.shared.artifacts.settingsArtifacts
 
 /** The tool an agent sets a host up with, the person confirming in Studio. */
 export const ARTIFACTS_SETUP_TOOL = 'artifacts.setup'
@@ -52,7 +52,7 @@ export const CLOUDFLARE_TOKEN_URL =
   'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=' +
   encodeURIComponent(JSON.stringify([{ key: 'page', type: 'edit' }])) +
   '&name=' +
-  encodeURIComponent('BuildDog artifacts')
+  encodeURIComponent(copy.shared.artifacts.buildDogArtifacts)
 
 export const EMPTY_ARTIFACTS_SETTINGS: ArtifactsSettings = {
   provider: null,

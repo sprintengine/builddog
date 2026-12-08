@@ -346,15 +346,15 @@ const INSTALL_VERBS: readonly CardActionVerb[] = ['install.mcp', 'install.skill'
  */
 export function refuseCardActions(actions: readonly CardAction[]): string | null {
   const chats = actions.filter((action) => action.verb === 'open.chat')
-  if (chats.length > 1) return 'This card opens more than one chat, so it was not run.'
+  if (chats.length > 1) return copy.shared.hostedCardFeed.thisCardOpensMoreThan
   if (chats.length === 1 && actions[actions.length - 1]?.verb !== 'open.chat') {
-    return 'This card opens its chat before it has finished setting up, so it was not run.'
+    return copy.shared.hostedCardFeed.thisCardOpensItsChat
   }
 
   const clone = actions.findIndex((action) => action.verb === 'clone.repo')
   const install = actions.findIndex((action) => INSTALL_VERBS.includes(action.verb))
   if (clone >= 0 && install >= 0 && install < clone) {
-    return 'This card clones a project after it has already installed something, so it was not run.'
+    return copy.shared.hostedCardFeed.thisCardClonesAProject
   }
 
   const installed = new Set<string>()
@@ -362,7 +362,7 @@ export function refuseCardActions(actions: readonly CardAction[]): string | null
     if (action.verb === 'install.mcp') installed.add(action.id)
     if (action.verb !== 'open.chat') continue
     const missing = (action.mcpServers ?? []).find((id) => !installed.has(id))
-    if (missing) return `This card opens a chat with ${missing}, which it never installs, so it was not run.`
+    if (missing) return copy.shared.hostedCardFeed.thisCardOpensAChat(missing)
   }
   return null
 }
