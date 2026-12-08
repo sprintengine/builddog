@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
 
@@ -9,7 +9,7 @@ import type {
   StudioCatalogueView,
   StudioExtensionInstallSource,
 } from '../../../../../packages/studio-protocol/src/public'
-import { extensionCatalogueApi } from '../../studio/extensionCatalogue'
+import { extensionCatalogueApi, type ExtensionCatalogueApi } from '../../studio/extensionCatalogue'
 import {
   AccessCareList,
   AccessChips,
@@ -45,6 +45,9 @@ import {
 // address, never from the extension's own words. Installing is a button on
 // the page; nothing here installs on its own.
 
+/** Whose catalogues Browse reads: the window's own Studio's, or the machine's that the page shows. */
+export const ExtensionCatalogueApiContext = createContext<ExtensionCatalogueApi>(extensionCatalogueApi)
+
 /** One catalogue image, read through the Studio and held to its digest. */
 function CatalogueImage({
   catalogue,
@@ -55,16 +58,17 @@ function CatalogueImage({
   image: StudioCatalogueImage
   className?: string
 }): JSX.Element | null {
+  const api = useContext(ExtensionCatalogueApiContext)
   const [src, setSrc] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    void extensionCatalogueApi.image(catalogue, image.path, image.sha256).then((url) => {
+    void api.image(catalogue, image.path, image.sha256).then((url) => {
       if (live) setSrc(url)
     })
     return () => {
       live = false
     }
-  }, [catalogue, image.path, image.sha256])
+  }, [api, catalogue, image.path, image.sha256])
   if (!src) return null
   return <img src={src} alt={image.alt} className={className} />
 }
@@ -281,13 +285,14 @@ export function ExtensionCataloguePage({
 }): JSX.Element {
   const [entry, setEntry] = useState<StudioCatalogueEntryView | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const api = useContext(ExtensionCatalogueApiContext)
   const load = useCallback(async () => {
-    const answer = await extensionCatalogueApi.entry(catalogue, id)
+    const answer = await api.entry(catalogue, id)
     if (answer.ok) {
       setEntry(answer.entry)
       setFailure(null)
     } else setFailure(answer.message)
-  }, [catalogue, id])
+  }, [api, catalogue, id])
   // Read again when it opens, and once an install or update on it settles.
   useEffect(() => setEntry(null), [catalogue, id])
   useEffect(() => {

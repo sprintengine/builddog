@@ -4558,6 +4558,8 @@ export const en = {
     // src/renderer/src/components/settings/DevFolderApprovalHost.tsx
     devFolderApprovalHost: {
       couldNotApprove: (name: unknown) => `Couldn’t approve ${name}. Review it in Settings > Extensions.`,
+      couldNotApproveOn: (name: unknown, machine: unknown) =>
+        `Couldn’t approve ${name} on ${machine}. Pick ${machine} in Settings > Extensions to review it.`,
     },
     // src/renderer/src/components/settings/useExtensionCatalogues.ts
     useExtensionCatalogues: {
@@ -4565,6 +4567,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/ModulesSettingsTab.tsx
     modulesSettingsTab: {
+      machineExtensionsRunOn: 'The machine whose extensions this page shows',
       install: 'Install',
       fromAFolder: 'From a folder',
       asADevelopmentFolder: 'As a development folder',
@@ -4986,6 +4989,13 @@ export const en = {
       uninstall2: 'Uninstall',
       couldNotUninstall: (name: unknown) => `Couldn’t uninstall ${name}.`,
       cannotInstallHere: 'This window cannot install on its copy of BuildDog.',
+      couldNotList: 'Couldn’t list installed extensions.',
+      folderOn: (machine: unknown) => `Install an extension from a folder on ${machine}`,
+      developmentFolderOn: (machine: unknown) => `Load a development folder on ${machine}`,
+      folderPath: 'The folder’s full path',
+      folderPathPlaceholder: '/home/dev/my-extension',
+      install: 'Install',
+      load: 'Load',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
@@ -5224,6 +5234,10 @@ export const en = {
     // src/renderer/src/studio/files.double.ts
     filesDouble: {
       nothingIsThere: 'Nothing is there.',
+    },
+    // src/renderer/src/studio/machineExtensions.ts
+    machineExtensions: {
+      runsNoExtensions: (machine: unknown) => `BuildDog on ${machine} does not run extensions.`,
     },
     // src/renderer/src/studio/moduleMethods.ts
     moduleMethods: {

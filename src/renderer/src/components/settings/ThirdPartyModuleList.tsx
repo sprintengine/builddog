@@ -39,6 +39,8 @@ import {
   updateText,
 } from './extensionsModel'
 import { SettingsSectionTitle } from './SettingsAtoms'
+import { ExtensionSettingsForm } from '../extensions/ExtensionSettingsForm'
+import type { ExtensionSettingsApi } from '../../studio/machineExtensions'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // Settings → Extensions: the two groups of extensions a person installed.
@@ -119,12 +121,18 @@ export function ExtensionListRow({
   actions,
   detailsOpen,
   onDetailsOpenChange,
+  farSettings = null,
 }: {
   module: ThirdPartyModuleView
   overrides: ModuleEnablementOverrides
   actions: ExtensionActions
   detailsOpen: boolean
   onDetailsOpenChange: (open: boolean) => void
+  /**
+   * Another machine's extension: that machine keeps its declared settings,
+   * and this window loads none of its halves. Null for the window's own.
+   */
+  farSettings?: ExtensionSettingsApi | null
 }): JSX.Element {
   const id = module.manifest.id
   const name = module.manifest.displayName
@@ -132,8 +140,10 @@ export function ExtensionListRow({
   const invalid = module.signature === 'invalid'
   const enabled = resolveModuleEnabled(overrides, module)
   const pending = actions.pendingId === id
-  const rendererLoadState = getThirdPartyRendererLoadState(id)
-  const contributionError = getModuleContributionError(id)
+  // What this window loaded of it says nothing about another machine's.
+  const rendererLoadState = farSettings ? undefined : getThirdPartyRendererLoadState(id)
+  const contributionError = farSettings ? undefined : getModuleContributionError(id)
+  const declaredSettings = module.extension.contributes.settings ?? []
   const problem = moduleProblem(module, rendererLoadState, contributionError)
   const reviewable = !approved && !invalid && module.approval.state === 'pending'
   const state = runState(module, enabled, rendererLoadState, contributionError)
@@ -265,6 +275,12 @@ export function ExtensionListRow({
           care={care}
           standard={standard}
           facts={facts}
+          local={farSettings === null}
+          settings={
+            farSettings && approved && declaredSettings.length > 0 ? (
+              <ExtensionSettingsForm extensionKey={id} settings={declaredSettings} api={farSettings} />
+            ) : null
+          }
           actions={
             <>
               {reviewable ? (
