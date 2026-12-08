@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict'
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import {
   action,
@@ -20,6 +20,7 @@ import {
   Drawer,
   each,
   Heading,
+  Image,
   Input,
   Lane,
   Menu,
@@ -457,4 +458,39 @@ test('the headless viewer subscribes again when the panel closes it, and starts 
   assert.equal(view.appliedEdit, 1)
   assert.deepEqual(view.errors, [])
   await view.close()
+})
+
+test('a layout that holds an Image is warned of, by definePanel and by the viewer, since BuildDog does not draw it yet', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  try {
+    const panel = definePanel({
+      id: 'board',
+      model: () => ({}),
+      view: () => ({}),
+      layout: (
+        <Stack>
+          <Image src="media/logo.png" alt="The logo" />
+        </Stack>
+      ),
+    })
+    panel.setLayout(
+      <Stack>
+        <Image src="media/other.png" alt="Another" />
+      </Stack>,
+    )
+    assert.deepEqual(warned.mock.calls, [
+      [
+        '[panel board] An Image is not drawn yet: BuildDog shows an empty frame in its place. Leave it out until BuildDog draws images.',
+      ],
+    ])
+    const fake = createFakeMainHost({ manifest: MANIFEST, permissions: [] } as never)
+    fake.host.registerPanels([panel])
+    const view = await openSurface(fake)
+    assert.deepEqual(view.warnings, [
+      'An Image is not drawn yet: BuildDog shows an empty frame in its place. Leave it out until BuildDog draws images.',
+    ])
+    await view.close()
+  } finally {
+    warned.mockRestore()
+  }
 })

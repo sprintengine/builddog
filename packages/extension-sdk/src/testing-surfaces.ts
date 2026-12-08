@@ -26,7 +26,12 @@ import { SURFACE_VIEW_STATE } from './components/surface-catalog.js'
 import type { ComponentNode } from './components/tree.js'
 import type { JsonValue } from './json-value.js'
 import type { SurfaceDown, SurfaceUp } from './surfaces/envelope.js'
-import { SURFACE_PANEL_LIMITS, type SurfaceInvoker, type SurfacePanelServer } from './surfaces/panel.js'
+import {
+  IMAGE_NOT_DRAWN,
+  SURFACE_PANEL_LIMITS,
+  type SurfaceInvoker,
+  type SurfacePanelServer,
+} from './surfaces/panel.js'
 import {
   createFakeMainHost,
   DEFAULT_FAKE_CHAT_RUNTIMES,
@@ -263,6 +268,13 @@ export async function openSurface(
     for (const child of children ?? []) closedOverlayWarnings(child, readerWarnings)
   }
 
+  /** Whether a drawn tree holds an Image, which a surface panel does not draw yet. */
+  function holdsImage(node: unknown): boolean {
+    if (typeof node !== 'object' || node === null) return false
+    const { type, children } = node as { type?: string; children?: unknown[] }
+    return type === 'Image' || (children ?? []).some(holdsImage)
+  }
+
   function redraw(): void {
     const view = reader.view()
     if (!view.ok) {
@@ -272,6 +284,7 @@ export async function openSurface(
     }
     for (const warning of view.warnings) warnings.add(warning)
     closedOverlayWarnings(view.tree, view.warnings)
+    if (holdsImage(view.tree)) warnings.add(IMAGE_NOT_DRAWN)
     const tree = view.tree as { type: string; props: Record<string, unknown> } | null
     if (tree?.type === 'Unsupported') warnings.add(`unknown component ${String(tree.props.name)}`)
     window.draw(tree && tree.type !== 'Unsupported' ? (tree as ComponentNode) : null)

@@ -705,7 +705,8 @@ export const COMPONENT_CATALOG = {
           min: 1,
           max: 512,
           check: isComponentImagePath,
-          checkSays: 'A PNG, JPEG or WebP file inside the extension, by a relative path: never a URL.',
+          checkSays:
+            'A PNG, JPEG or WebP file inside the extension, by a relative path, never a URL. A surface panel does not draw the file yet: it shows an empty frame in its place, which a screen reader names by `alt`.',
         }),
       ),
       alt: req(label),

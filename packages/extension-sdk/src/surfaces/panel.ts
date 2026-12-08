@@ -58,6 +58,10 @@ import {
  * together, as the difference since the last that went out, in one envelope
  * to each viewer. The reader takes at most 256 messages in one envelope.
  */
+/** What `definePanel` and the testing kit say of a layout that holds an `Image`. */
+export const IMAGE_NOT_DRAWN =
+  'An Image is not drawn yet: BuildDog shows an empty frame in its place. Leave it out until BuildDog draws images.'
+
 export const SURFACE_PANEL_LIMITS = {
   maxSharedSize: 448 * 1024,
   maxViewSize: 32 * 1024,
@@ -386,9 +390,15 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     throw new TypeError('A panel needs the id that extension.json gives it.')
   for (const [name, handler] of Object.entries(definition.actions ?? {}))
     if (typeof handler !== 'function') throw new TypeError(`The action "${name}" of panel "${panelId}" has no handler.`)
+  let warnedImage = false
   /** A layout whose every action has a handler, compiled. */
   const compiled = (layout: SurfaceNode): readonly SurfaceComponent[] => {
     const made = compileLayout(layout)
+    // Said once for each panel, when a layout first holds one.
+    if (!warnedImage && made.components.some((component) => component.component === 'Image')) {
+      warnedImage = true
+      console.warn(`[panel ${panelId}] ${IMAGE_NOT_DRAWN}`)
+    }
     for (const [name, source] of made.events)
       if (!definition.actions || !Object.hasOwn(definition.actions, name))
         throw new Error(

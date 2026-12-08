@@ -156,8 +156,9 @@ More of the shapes, as BuildDog checks them:
   is widened.
 - `CodeView` takes `lineNumbers`, and BuildDog does not draw line numbers yet.
 - `Link`'s `href` is `https:`, `http:` or `mailto:`.
-- `Image` is in the catalogue, but a surface panel does not draw one yet:
-  leave it out.
+- `Image` is in the catalogue, but a surface panel does not draw one yet. It
+  shows an empty frame in its place, and `definePanel`, `openSurface` and
+  `check` warn of it. Leave it out.
 - A `ListItem` with `onPress` is one press target: it cannot hold another
   control.
 - `Tabs` holds only `Tab`, `List` only `ListItem`, and `Menu` only `MenuItem`

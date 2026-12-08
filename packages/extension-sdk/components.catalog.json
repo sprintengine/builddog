@@ -2877,7 +2877,7 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 512,
-                  "description": "A PNG, JPEG or WebP file inside the extension, by a relative path: never a URL."
+                  "description": "A PNG, JPEG or WebP file inside the extension, by a relative path, never a URL. A surface panel does not draw the file yet: it shows an empty frame in its place, which a screen reader names by `alt`."
                 },
                 {
                   "$ref": "common_types.json#/$defs/DataBinding"
