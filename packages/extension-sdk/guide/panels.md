@@ -348,7 +348,7 @@ handler:
 
 | When | The sentence |
 | --- | --- |
-| The viewer may only look: a device paired to read the chats, without `extension:operate` | "Laptop may look at this panel but not change it." (with the device's name) |
+| The viewer may only look: a device paired to read the chats, without `extension:operate`, sent an action from `actions` | "Laptop may look at this panel but not change it." (with the device's name) |
 | The panel has no handler for the action | "This panel cannot do that." |
 | The handler throws, or its promise rejects | "The extension could not do this." |
 | The handler takes longer than 30 seconds | "The extension took too long to do this." |
@@ -361,6 +361,36 @@ handler does not await, and write its result to the model when it is done.
 
 A handler runs as the viewer who acted: what it calls is checked against what
 that client holds, as well as against the extension's approval.
+
+### Actions that change only the viewer's own view
+
+Some actions change nothing that another viewer sees: which tab a viewer
+shows, what it filters by, which page of a long list it reads. Put their
+handlers in `viewActions` instead of `actions`, and a viewer that may only look
+can run them too:
+
+```ts
+const board = definePanel({
+  id: 'board',
+  layout,
+  actions: { 'task.move': moveTask },
+  viewActions: {
+    'filter.set': ({ context, model, view }) => {
+      const lanes = model.read('/lanes') as Array<{ id: string }>
+      view.write('/view/lane', lanes.some((lane) => lane.id === context.lane) ? context.lane! : 'all')
+    },
+  },
+})
+```
+
+A view action's `model` can be read and not written. While a view action runs
+for a viewer that may only look, the panel refuses every write to the shared
+model of that workspace, wherever in the worker it comes from, since the
+worker cannot tell which of its writes the action set off. So keep a view
+action short, and leave shared changes to `actions`. What the handler calls in
+BuildDog is checked against what the viewer holds, as for any action, so a
+call that needs `extension:operate`, such as `storage.set`, is refused. A
+name is in `actions` or in `viewActions`, never in both.
 
 ### What runs in the viewer, without an action
 

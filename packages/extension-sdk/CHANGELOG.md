@@ -12,6 +12,10 @@
   view for each viewer; a press is a named action that the worker handles
   and answers, applied or refused with a sentence. The worker may write a
   viewer's view at any time (`panel.view`, `panel.views`).
+- `definePanel` takes `viewActions`: the handlers of actions that change only
+  the viewer's own view, which a viewer that may only look can run too.
+  Their model can be read and not written, and while one runs for such a
+  viewer, every write to that workspace's shared model is refused.
 - The catalogue's functions gain `equals` and `includes`, which compare
   values on the client and change nothing.
 - `openSurface` in `@builddog/extension-sdk/testing` opens one in a headless

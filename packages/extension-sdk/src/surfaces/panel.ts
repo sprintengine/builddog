@@ -244,6 +244,22 @@ export type SurfaceActionHandler<M extends JsonObject = JsonObject> = (
   event: SurfaceActionEvent<M>,
 ) => void | Promise<void>
 
+/** The shared model as an action that changes only the viewer's own view reads it: it cannot write it. */
+export type SurfaceModelReader<M extends JsonObject = JsonObject> = Pick<
+  SurfaceModel<M>,
+  'workspaceId' | 'revision' | 'read'
+>
+
+/** What the handler of an action that changes only the viewer's own view is handed. */
+export type SurfaceViewActionEvent<M extends JsonObject = JsonObject> = Omit<SurfaceActionEvent<M>, 'model'> & {
+  /** The shared model of the panel in the viewer's workspace, which this action may read but not change. */
+  model: SurfaceModelReader<M>
+}
+
+export type SurfaceViewActionHandler<M extends JsonObject = JsonObject> = (
+  event: SurfaceViewActionEvent<M>,
+) => void | Promise<void>
+
 /** A panel as the worker defines it. */
 export type SurfacePanelDefinition<M extends JsonObject = JsonObject, V extends JsonObject = JsonObject> = {
   /** The panel's id in extension.json, whose `ui` is `surface`. */
@@ -260,6 +276,16 @@ export type SurfacePanelDefinition<M extends JsonObject = JsonObject, V extends 
   view?(opening: SurfaceOpening): V
   /** The handlers of the actions that the layout names, by name. */
   actions?: Readonly<Record<string, SurfaceActionHandler<M>>>
+  /**
+   * The handlers of actions that change only the viewer's own view, such as
+   * which tab it shows or what it filters by, by name. A viewer that may only
+   * look runs them too. Their model can be read but not written, and while
+   * one runs for a viewer that may only look, every write to that
+   * workspace's shared model is refused, from anywhere in the worker. What
+   * the handler calls in BuildDog is checked against what that viewer holds.
+   * A name is in `actions` or here, never both.
+   */
+  viewActions?: Readonly<Record<string, SurfaceViewActionHandler<M>>>
 }
 
 /** A panel that the worker owns: what it registers with `studio.registerPanels`, and how it changes the panel's data. */
@@ -346,6 +372,8 @@ type Room = {
   release: (() => void) | null
   lastFlush: number
   handle: SurfaceModel
+  /** How many view actions run now for viewers that may only look. While any does, the model refuses a write. */
+  lookers: number
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -388,8 +416,26 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
   const panelId = definition.id
   if (typeof panelId !== 'string' || panelId.length === 0)
     throw new TypeError('A panel needs the id that extension.json gives it.')
-  for (const [name, handler] of Object.entries(definition.actions ?? {}))
+  for (const [name, handler] of [
+    ...Object.entries(definition.actions ?? {}),
+    ...Object.entries(definition.viewActions ?? {}),
+  ])
     if (typeof handler !== 'function') throw new TypeError(`The action "${name}" of panel "${panelId}" has no handler.`)
+  for (const name of Object.keys(definition.viewActions ?? {}))
+    if (definition.actions && Object.hasOwn(definition.actions, name))
+      throw new Error(
+        `The action "${name}" of panel "${panelId}" is in both actions and viewActions: keep it in one, so that it is clear whether a viewer that may only look can run it.`,
+      )
+  /** The handler of an action, and whether it changes only the viewer's own view. */
+  const handlerOf = (
+    name: string,
+  ): { run: SurfaceActionHandler<M> | SurfaceViewActionHandler<M>; viewOnly: boolean } | undefined => {
+    if (definition.viewActions && Object.hasOwn(definition.viewActions, name))
+      return { run: definition.viewActions[name]!, viewOnly: true }
+    if (definition.actions && Object.hasOwn(definition.actions, name))
+      return { run: definition.actions[name]!, viewOnly: false }
+    return undefined
+  }
   let warnedImage = false
   /** A layout whose every action has a handler, compiled. */
   const compiled = (layout: SurfaceNode): readonly SurfaceComponent[] => {
@@ -400,9 +446,9 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       console.warn(`[panel ${panelId}] ${IMAGE_NOT_DRAWN}`)
     }
     for (const [name, source] of made.events)
-      if (!definition.actions || !Object.hasOwn(definition.actions, name))
+      if (!handlerOf(name))
         throw new Error(
-          `The ${source} of panel "${panelId}" sends the action "${name}", which has no handler in actions: add one, so that a press is not refused.`,
+          `The ${source} of panel "${panelId}" sends the action "${name}", which has no handler in actions or viewActions: add one, so that a press is not refused.`,
         )
     return made.components
   }
@@ -438,6 +484,7 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       release: null,
       lastFlush: 0,
       handle: null as unknown as SurfaceModel,
+      lookers: 0,
     }
     made.handle = modelHandle(made)
     rooms.set(key, made)
@@ -502,6 +549,11 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       if (!room.loaded)
         throw new Error(
           `${what}: the model of panel "${panelId}" has not loaded yet. Await model(workspaceId).ready() before writing it outside an action.`,
+        )
+      // The worker cannot tell which of its writes a view action set off, so it refuses them all while one runs.
+      if (room.lookers > 0)
+        throw new Error(
+          `${what}: a view action runs for a viewer who may only look, so the model of panel "${panelId}" in this workspace cannot change until it is done.`,
         )
     }
     return {
@@ -792,25 +844,37 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
       return
     }
     const name = read.name
-    if (invoker.clientId !== 'owner' && !invoker.grants.includes('extension:operate')) {
+    const handler = handlerOf(name)
+    const looking = invoker.clientId !== 'owner' && !invoker.grants.includes('extension:operate')
+    if (looking && !handler?.viewOnly) {
       answer(`${invoker.deviceName ?? 'This device'} may look at this panel but not change it.`)
       return
     }
-    const handler = definition.actions && Object.hasOwn(definition.actions, name) ? definition.actions[name] : undefined
     if (!handler) {
       console.warn(`[panel ${panelId}] no handler for the action "${name}"`)
       answer('This panel cannot do that.')
       return
     }
+    const shared = room.handle
+    // A view action reads the model through a handle that has no way to write it.
+    const model: SurfaceModelReader = handler.viewOnly
+      ? {
+          workspaceId: shared.workspaceId,
+          get revision() {
+            return shared.revision
+          },
+          read: shared.read,
+        }
+      : shared
     let answered = false
-    const event: SurfaceActionEvent = {
+    const event: SurfaceActionEvent | SurfaceViewActionEvent = {
       name,
       context: deepFreeze(cloneJson(read.context)),
       source: read.source,
       revision: read.revision,
       workspaceId: room.workspaceId,
       viewer: { id: viewer.info.id, invoker },
-      model: room.handle,
+      model: model as SurfaceModel,
       view: viewWriter(() => [viewer]),
       edit: {
         number: edit,
@@ -832,7 +896,17 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     const late = new Promise<'late'>((resolve) => {
       deadline = setTimeout(() => resolve('late'), SURFACE_PANEL_LIMITS.handlerDeadlineMs)
     })
-    const running = (async () => handler(event as SurfaceActionEvent<never>))()
+    // The model is held for as long as the handler runs, past the deadline too, since what it does late is still
+    // the viewer's doing.
+    const holds = handler.viewOnly && looking
+    if (holds) room.lookers += 1
+    const running = (async () => handler.run(event as SurfaceActionEvent<never>))()
+    if (holds)
+      void running
+        .finally(() => {
+          room.lookers -= 1
+        })
+        .catch(() => undefined)
     try {
       if ((await Promise.race([running, late])) === 'late') {
         console.error(
