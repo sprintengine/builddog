@@ -140,6 +140,11 @@ describe('extensionScaffold.create', () => {
     const manifest = JSON.parse(readFileSync(join(result.folder, 'extension', 'extension.json'), 'utf8'))
     assert.equal(manifest.id, 'pr-radar')
     assert.equal(manifest.name, 'Pr radar', 'the display name comes from the id')
+    // The door starts where extension.create does: a surface panel, which every client draws.
+    assert.deepEqual(
+      manifest.contributes.panels.map((panel: { ui?: string }) => panel.ui),
+      ['surface'],
+    )
     const pkg = JSON.parse(readFileSync(join(result.folder, 'package.json'), 'utf8'))
     assert.equal(
       pkg.devDependencies['@builddog/extension-sdk'],

@@ -6,7 +6,7 @@ import {
   readExtensionGuideTopic,
 } from '../../../packages/extension-sdk/src/guide'
 import {
-  EXTENSION_CREATE_TEMPLATE_ID,
+  EXTENSION_START_TEMPLATE_ID,
   extensionBriefMarkdown,
   extensionIdProblem,
   type ExtensionScaffoldCreateInput,
@@ -208,7 +208,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           ? { ideaMarkdown: extensionBriefMarkdown(name, brief) }
           : {}),
       }
-      const templateId = typeof template === 'string' ? template : EXTENSION_CREATE_TEMPLATE_ID
+      const templateId = typeof template === 'string' ? template : EXTENSION_START_TEMPLATE_ID
       const made = await deps.scaffold.create(input, {
         templateId,
         ...(Array.isArray(parts) && parts.length > 0 ? { parts: parts as string[] } : {}),

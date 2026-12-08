@@ -74,17 +74,17 @@ IDEA.md                       what the person wants: read it first
    changing anything.
 3. Read `IDEA.md`. If the brief leaves the surface, the data or the
    permissions open, ask — at most three questions, each with a suggested
-   answer — before writing code. A project BuildDog's New chat made starts on the
-   `blank` template, and its first message is the person's request as they
+   answer — before writing code. A project that BuildDog's New chat or `extension.create` made starts on the
+   `surface-panel` template, and New chat's first message is the person's request as they
    wrote it (IDEA.md quotes it): that request is the brief.
 4. Pick the smallest surface and the lowest tier that do the job (the
    `surfaces` topic) and change the template toward it. Delete what the idea
    does not need. For a panel, write a surface panel: read the `panels` topic,
    and the `components` topic for the controls. BuildDog draws it with its own
    controls on every client, in light and dark, and there is no HTML, CSS or
-   theme to get right. A project made from the `blank` template has no worker
-   yet: `npx --no-install builddog-extension add main` adds one, and then
-   change the panel in extension.json to `"ui": "surface"` with no `entry`.
+   theme to get right. The `surface-panel` template is a small task board:
+   keep its worker, and change its panel, its model and its actions toward
+   what the person asked for.
    A part that the template lacks is one command,
    `npx --no-install builddog-extension add <part>` (`main`, `mcp`,
    `settings` or `door`): it adds its files and test, merges its contributions and permissions into
