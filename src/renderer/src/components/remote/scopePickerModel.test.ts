@@ -58,10 +58,10 @@ test('scopePickerModel', async () => {
     assert.equal(row('conversation:read').title, 'View conversations')
     assert.match(row('conversation:read').description, /chat transcripts/u)
     assert.equal(row('conversation:operate').title, 'Operate conversations')
-    // The owner's own device: it says that it reaches terminals, and that it never pairs others.
+    // The owner's own device: it leads with what is given, and says the pairing controls are not.
     assert.equal(row('machine:operate').title, 'Operate this machine')
-    assert.match(row('machine:operate').description, /terminals/u)
-    assert.match(row('machine:operate').description, /pairs other devices/u)
+    assert.match(row('machine:operate').description, /^Run commands and change files on this machine/u)
+    assert.match(row('machine:operate').description, /pairing controls are not offered/u)
     assert.equal(SCOPE_ROWS.length, 7)
   })
 

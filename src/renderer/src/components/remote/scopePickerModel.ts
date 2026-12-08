@@ -75,7 +75,7 @@ export const SCOPE_ROWS: readonly ScopeRow[] = [
     scope: 'machine:operate',
     title: appCopy.remote.scopePickerModel.operateThisMachine,
     code: 'machine:operate',
-    description: appCopy.remote.scopePickerModel.everythingItsOwnWindowDoes,
+    description: appCopy.remote.scopePickerModel.runCommandsAndChangeFiles,
   },
 ]
 

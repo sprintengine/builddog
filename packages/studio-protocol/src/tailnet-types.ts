@@ -17,13 +17,14 @@
  * Read and operate are separate grants so "watch my backlog from the laptop"
  * does not carry the power to change it.
  *
- * `machine:operate` makes the device the owner's own on this machine: it does
- * what the desktop's own window does here (terminals, files, settings,
- * providers, git, worktrees, extensions, tools and upkeep included), whatever
- * else it holds, and is held to no folders. It never decides who else reaches
- * the machine: pairing, approving, revoking and publishing a port stay with
- * the desktop's own windows and the owner's credential (`access:manage`). The
- * standard pairing carries it; the read-only one does not.
+ * `machine:operate` makes the device the owner's own on this machine: it runs
+ * commands and changes files here, as the desktop's own window does
+ * (terminals, files, settings, providers, git, worktrees, extensions, tools
+ * and upkeep included), whatever else it holds, and is held to no folders. A
+ * device with a shell is trusted as the owner. The pairing controls
+ * (`access:manage`) are simply not offered to it; that is not a boundary
+ * against a device that can already run commands here. The standard pairing
+ * carries it; the read-only one does not.
  *
  * `terminal:observe` and `terminal:control` were retired on 2026-09-29: a
  * stored device that holds them loads without them (`normalizeTailnetScopes`).

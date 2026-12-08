@@ -21,7 +21,8 @@ import type { TailnetDeviceStore } from './tailnet-devices'
 // - What its scopes carry is `tailnetDeviceStudioScopes` (src/shared/tailnet.ts),
 //   and nothing else. A device paired with `machine:operate` holds an owner's
 //   grant without `access:manage`: it does what the desktop's own window does
-//   here, and cannot pair, approve or revoke anything.
+//   here. A device with a shell is trusted as the owner; the pairing controls
+//   are simply not offered to it.
 
 /** The Studio server the endpoint hands an admitted socket to. */
 export type TailnetStudioHost = {

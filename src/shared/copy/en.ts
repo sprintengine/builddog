@@ -3890,8 +3890,8 @@ export const en = {
       operateConversations: 'Operate conversations',
       sendMessagesStopTurnsAnswer: 'Send messages, stop turns, answer approvals and questions.',
       operateThisMachine: 'Operate this machine',
-      everythingItsOwnWindowDoes:
-        'Everything this machine’s own window does, terminals, files and settings included. Only this machine pairs other devices.',
+      runCommandsAndChangeFiles:
+        'Run commands and change files on this machine, as its own window does. The pairing controls are not offered to this device.',
     },
   },
   settings: {

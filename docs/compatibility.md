@@ -784,9 +784,11 @@ device paired with `machine:operate` (2026-12-08), which the standard pairing
 carries and the read-only one does not, is the owner's own: its grant is an
 owner's with every scope but `access:manage`, so it reaches what the
 desktop's own window reaches there, terminals, files and settings included,
-and is shown what an owner's browser tab is shown, unredacted. It never
-pairs, approves or revokes anything, and the methods marked `window` or
-`shell` stay with the desktop itself. A pairing that gains or loses it is sent
+and is shown what an owner's browser tab is shown, unredacted. A device with
+a shell is trusted as the owner. The pairing controls (`access:manage`) are
+simply not offered to it, and the methods marked `window` or `shell` stay
+with the desktop itself; neither is a boundary against a device that can
+already run commands on the machine. A pairing that gains or loses it is sent
 `bye resync_required` and reconnects as what it now is. Without it a device's
 grant is never an owner's. No default grants it: an approval or an
 offer that names no scopes, the one-click Grant in Settings and an OAuth
@@ -1026,8 +1028,8 @@ credential on the machine holds it, and so does an owner's browser that
 paired on the machine's loopback, which is the owner sitting at the machine:
 a server with no desktop window still manages its browsers and devices from a
 local tab. An owner's browser that paired over the tailnet does not hold it,
-and neither does an owner's paired device. Handing out access stays on the
-machine itself. Which of the two a browser is comes from how its session
+and neither does an owner's paired device: the pairing controls are simply
+not offered to them. Which of the two a browser is comes from how its session
 paired (`route`, recorded since the listener first shipped); a stored session
 that does not record it is read as paired over the tailnet. An owner's
 browser takes its scopes from the build it talks to, not from the list saved
