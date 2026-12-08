@@ -228,7 +228,15 @@ export function ComposerTray({
         {minimise ? <ComposerTrayMinimised store={store} minimise={minimise} /> : null}
         <div
           data-tray-rows=""
-          className={minimised ? 'hidden' : `contents ${minimise ? '[&>*:first-child]:pr-8' : ''}`}
+          // The first row leaves room for the minimise button over its end. The
+          // room is the row's own padding, so the row's tint runs under the
+          // button: on the warning area's wrapper it left an untinted block
+          // there, and the button sat on a different colour from its row.
+          className={
+            minimised
+              ? 'hidden'
+              : `contents ${minimise ? '[&>[data-tray-tone]:first-child]:pr-8 [&>[data-tray-warning-area]:first-child>[data-tray-tone]]:pr-8' : ''}`
+          }
         >
           <ComposerTrayNoticeSlot store={store} />
           {children}
