@@ -256,6 +256,7 @@ test('RemoteTailnetSettingsTab', async () => {
       grant?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
     })
     assert.deepEqual(bridge.scopeCalls.at(-1)?.deviceId, 'tnd_1')
+    // Every family, never the owner's own machine: that is picked at a Standard pairing or by name.
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, [
       'workspace:read',
       'workspace:operate',
@@ -263,7 +264,6 @@ test('RemoteTailnetSettingsTab', async () => {
       'backlog:operate',
       'conversation:read',
       'conversation:operate',
-      'machine:operate',
     ])
     unmount()
   })

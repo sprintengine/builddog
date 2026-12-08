@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { McpConnectionContext, McpToolRegistration } from '../../../shared/modules/mcp-tools'
 import {
   normalizeTailnetScopes,
-  TAILNET_SCOPES,
+  TAILNET_FAMILY_SCOPES,
   type TailnetApprovePairRequestView,
   type TailnetDevice,
   type TailnetDeviceOrigin,
@@ -838,8 +838,8 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
 
     offerPairing(input): TailnetPairingOfferView {
       const requested = normalizeTailnetScopes(input?.scopes)
-      // No scopes asked for means every scope.
-      const scopes = requested.length > 0 ? requested : [...TAILNET_SCOPES]
+      // No scopes asked for means every family; the owner's own device is asked for by name.
+      const scopes = requested.length > 0 ? requested : [...TAILNET_FAMILY_SCOPES]
       const offer = devices.offerPairing({ scopes, origin: input?.origin ?? { kind: 'code', by: null } })
       // The offer's existence (never its token) is status other windows show.
       emit({ kind: 'devices-changed' })

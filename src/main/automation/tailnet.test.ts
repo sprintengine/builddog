@@ -1058,6 +1058,7 @@ test('tailnet', async () => {
     }
     let status: TailnetRemoteStatus = { ...base }
     const minted: Array<{ scopes?: unknown }> = []
+    const approved: Array<{ scopes?: unknown }> = []
     const front: TailnetToolsFrontDoor = {
       getTailnetStatus: () => status,
       setTailnetEnabled: async (enabled) => {
@@ -1081,12 +1082,15 @@ test('tailnet', async () => {
       // This test is about refusing to mint a code that points at nothing, not
       // about approvals — the two request handlers exist to satisfy the front-door
       // contract and are never reached here.
-      approveTailnetPairRequest: () => ({
-        ok: false as const,
-        code: 'request_not_found' as const,
-        message: 'No such pairing request.',
-        status,
-      }),
+      approveTailnetPairRequest: (input) => {
+        approved.push(input)
+        return {
+          ok: false as const,
+          code: 'request_not_found' as const,
+          message: 'No such pairing request.',
+          status,
+        }
+      },
       denyTailnetPairRequest: () => status,
       cancelTailnetPairing: () => status,
       revokeTailnetDevice: () => status,
@@ -1144,6 +1148,10 @@ test('tailnet', async () => {
     assert.equal(errorCode(retired), 'invalid_scopes')
     assert.doesNotMatch(firstText(retired).split('Valid scopes are:')[1] ?? '', /terminal:/u)
     assert.deepEqual(minted, [])
+
+    // An approval that names no scopes grants every family, never the owner's own machine.
+    await run('tailnet.approve_pair_request', { requestId: 'req_1', code: '123456' })
+    assert.deepEqual((approved.at(-1) as { scopes?: unknown }).scopes, [...FAMILY_SCOPES])
 
     const ok = await run('tailnet.offer_pairing', { scopes: ['backlog:read'] })
     assert.notEqual(ok.isError, true)

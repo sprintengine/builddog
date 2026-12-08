@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 
 import { TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
 import {
+  GRANT_SCOPES,
   READ_ONLY_SCOPES,
   SCOPE_ROWS,
+  grantWidens,
   STANDARD_SCOPES,
   conversationGapNote,
   missingScopes,
@@ -74,6 +76,18 @@ test('scopePickerModel', async () => {
     assert.ok(STANDARD_SCOPES.includes('conversation:operate'))
     assert.ok(STANDARD_SCOPES.includes('machine:operate'))
     assert.ok(!READ_ONLY_SCOPES.includes('machine:operate'))
+  })
+
+  check('the one-click Grant widens to every family, never to the owner’s own machine', () => {
+    assert.ok(!GRANT_SCOPES.includes('machine:operate'))
+    assert.deepEqual(
+      [...GRANT_SCOPES],
+      TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate'),
+    )
+    assert.equal(grantWidens(READ_ONLY_SCOPES), true)
+    // Only machine:operate missing: Grant has nothing to give.
+    assert.equal(grantWidens(GRANT_SCOPES), false)
+    assert.equal(grantWidens(STANDARD_SCOPES), false)
   })
 
   check('presetFor names a set, whatever order it arrived in', () => {

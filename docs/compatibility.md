@@ -788,7 +788,10 @@ and is shown what an owner's browser tab is shown, unredacted. It never
 pairs, approves or revokes anything, and the methods marked `window` or
 `shell` stay with the desktop itself. A pairing that gains or loses it is sent
 `bye resync_required` and reconnects as what it now is. Without it a device's
-grant is never an owner's. An older BuildDog drops the name from the pairing
+grant is never an owner's. No default grants it: an approval or an
+offer that names no scopes, the one-click Grant in Settings and an OAuth
+sign-in that asks for none each grant every family but this one. It is given
+at a Standard pairing or by picking it by name. An older BuildDog drops the name from the pairing
 and serves the device on its other scopes. One device may hold at most 32
 sockets at once, these and its tool streams at `/tailnet/v1/stream` counted together
 (`MAX_SOCKETS_PER_DEVICE` in `tailnet-gateway-server.ts`): a paired desktop

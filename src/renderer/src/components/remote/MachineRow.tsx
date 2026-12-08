@@ -4,7 +4,7 @@ import type { TailnetScope } from '../../../../shared/tailnet'
 import type { TailnetMachine } from '../../../../shared/tailnet-machines'
 import { relativeSeen } from '../../../../shared/tailnet-machines'
 import { GhostButton, LinkButton, MicroChip, OutlineButton, Popover, SettingCard, deviceGlyphFor } from '../ui'
-import { conversationGapNote, missingScopes } from './scopePickerModel'
+import { conversationGapNote, grantWidens, missingScopes } from './scopePickerModel'
 import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
 import { copy as appCopy } from '../../../../shared/copy'
@@ -195,6 +195,8 @@ function ScopesPopover({
 }) {
   const granted = machine.inbound?.scopes ?? []
   const missing = missingScopes(granted)
+  // Grant widens to every family; `machine:operate` alone missing is not something it gives.
+  const grantable = grantWidens(granted)
   const note = conversationGapNote(granted)
   const outbound = machine.outbound?.scopes ?? null
   const differs = outbound !== null && !sameScopes(outbound, granted)
@@ -231,9 +233,11 @@ function ScopesPopover({
                   <span className="text-meta font-semibold text-[color:var(--text-muted)]">
                     {appCopy.remote.machineRow.notGranted}
                   </span>
-                  <LinkButton onClick={onGrant} disabled={busy}>
-                    {appCopy.remote.machineRow.grant}
-                  </LinkButton>
+                  {grantable ? (
+                    <LinkButton onClick={onGrant} disabled={busy}>
+                      {appCopy.remote.machineRow.grant}
+                    </LinkButton>
+                  ) : null}
                 </div>
                 <ScopeLines scopes={missing} missing />
               </>

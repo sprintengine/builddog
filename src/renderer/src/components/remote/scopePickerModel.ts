@@ -1,4 +1,4 @@
-import { TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
+import { TAILNET_FAMILY_SCOPES, TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The permission vocabulary a person actually chooses from, DOM-free.
@@ -92,6 +92,18 @@ export const READ_ONLY_SCOPES: readonly TailnetScope[] = TAILNET_SCOPES.filter((
  * what once left paired machines unable to see each other's chats.
  */
 export const STANDARD_SCOPES: readonly TailnetScope[] = TAILNET_SCOPES
+
+/**
+ * What the machine row's one-click Grant widens a device to: every family,
+ * not `machine:operate`. A default never makes a device the owner's own; that
+ * is picked at a Standard pairing or by name.
+ */
+export const GRANT_SCOPES: readonly TailnetScope[] = TAILNET_FAMILY_SCOPES
+
+/** Whether the one-click Grant would widen a device that holds these scopes. */
+export function grantWidens(scopes: readonly TailnetScope[]): boolean {
+  return GRANT_SCOPES.some((scope) => !scopes.includes(scope))
+}
 
 const PRESET_SCOPES: Record<ScopePreset, readonly TailnetScope[]> = {
   'read-only': READ_ONLY_SCOPES,

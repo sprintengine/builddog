@@ -75,6 +75,16 @@ export function tailnetScopeGrantsAccess(granted: ReadonlySet<TailnetScope>, req
 }
 
 /**
+ * Every scope that names a family: all but `machine:operate`. What a default
+ * grants (an approval or an offer that names no scopes, the one-click Grant,
+ * an OAuth sign-in that asks for none). `machine:operate` is given only by a
+ * Standard pairing or by picking it by name.
+ */
+export const TAILNET_FAMILY_SCOPES: readonly TailnetScope[] = TAILNET_SCOPES.filter(
+  (scope) => scope !== 'machine:operate',
+)
+
+/**
  * Whether a device is the owner's own on this machine (`machine:operate`): it
  * holds the owner's grant, short of deciding who else reaches the machine.
  */
