@@ -3569,6 +3569,27 @@ export const en = {
         pairWithADesktop: 'Pair with a desktop',
       },
     },
+    // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
+    panels: {
+      actionTooLarge: 'That was too much to send to the panel at once.',
+      tooLarge: 'The panel sent more than this phone draws at once.',
+      ended: 'This panel is no longer served here.',
+      unreadable: 'The panel sent something that this phone could not read.',
+      loading: 'Opening the panel',
+      tryAgain: 'Try again',
+      back: 'Back',
+      close: 'Close',
+      notDrawn: (name: unknown) => `This phone does not draw a ${name} yet.`,
+      choose: 'Choose',
+      chooseDay: 'Choose a day',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      moveToLaneBefore: 'Move to the lane before',
+      moveToLaneAfter: 'Move to the lane after',
+      ascending: 'Ascending',
+      descending: 'Descending',
+      outsideView: 'A component of a surface panel is drawn outside its view.',
+    },
     projects: {
       // mobile/src/features/projects/ProjectControl.tsx
       projectControl: {
