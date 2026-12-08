@@ -5343,6 +5343,19 @@ export const en = {
         `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
     },
+    // src/main/quit-confirmation.ts: what a quit stops, and what carries on after it.
+    quitConfirmation: {
+      agentsStop: (agents: number, inTerminals: boolean) => {
+        const what = inTerminals ? 'terminal agent' : 'agent'
+        return agents === 1
+          ? `1 ${what} is still working. Quitting stops it.`
+          : `${agents} ${what}s are still working. Quitting stops them.`
+      },
+      chatsCarryOn: (chats: number) =>
+        chats === 1
+          ? '1 chat is still working. It carries on when BuildDog next opens.'
+          : `${chats} chats are still working. They carry on when BuildDog next opens.`,
+    },
     // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.
     tailnetMesh: {
       notPaired: 'That machine is not paired here.',

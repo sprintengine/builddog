@@ -1402,7 +1402,7 @@ export function createAppServices(
   // not hold up the quit, so it stops nothing it can name.
   async function whatQuitStops(): Promise<QuitStopping> {
     const terminals = countWorkingTerminalAgents(shellTerminals.list())
-    if (!server.isServing()) return { agents: terminals, schedules: [], watches: [] }
+    if (!server.isServing()) return { agents: terminals, chats: 0, schedules: [], watches: [] }
     let budget: NodeJS.Timeout | undefined
     const asked = await Promise.race([
       server.rpc.call<unknown>(SERVER_METHODS.quitStops).catch(() => null),
@@ -1414,8 +1414,11 @@ export function createAppServices(
     const answer = (asked && typeof asked === 'object' ? asked : {}) as Partial<QuitStopping>
     const names = (value: unknown) =>
       Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
+    // The server's count is its chats, which carry on when the app next opens.
+    const chats = typeof answer.agents === 'number' && answer.agents > 0 ? answer.agents : 0
     return {
-      agents: terminals + (typeof answer.agents === 'number' && answer.agents > 0 ? answer.agents : 0),
+      agents: terminals + chats,
+      chats,
       schedules: names(answer.schedules),
       watches: names(answer.watches),
     }
