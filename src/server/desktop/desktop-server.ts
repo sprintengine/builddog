@@ -720,6 +720,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     async stop({ drain, onLeg }) {
       clearTimeout(discoveryTimer)
       const legs: Array<readonly [string, () => unknown]> = [
+        // First, while every chat still works: the chats and sub-agents that
+        // the quit cuts short are written down, to be sent on after the restart.
+        ['stopped work', () => core.usageLimitResumes.recordRestart()],
         ['modules (begin)', () => modules.shutdownBegin()],
         // A child's notices are kept for the next run.
         ['launch notices', () => terminals?.launchNotices.freeze()],
@@ -771,6 +774,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       ]
       // A lost parent: nothing can be shown, so only what cannot be lost runs.
       const urgent = new Set([
+        'stopped work',
         'dependency installs',
         'chat transcripts',
         'terminals',
@@ -929,6 +933,7 @@ function serveShellRequests(deps: {
   serveAgentWorktrees(rpc, core.worktrees.installer)
   // The hourly refresh of the hosted feeds, which the shell times.
   rpc.handle(SERVER_METHODS.hostedFeedsRefresh, () => core.extensions?.feeds.refresh())
+  rpc.handle(SERVER_METHODS.recordStoppedWork, () => core.usageLimitResumes.recordRestart())
   rpc.handle(SERVER_METHODS.quitStops, async () => {
     const listed = core.conversations.listSessions()
     const wsl = (await core.wslServers?.manager.backgroundWork({ budgetMs: 800 })) ?? []

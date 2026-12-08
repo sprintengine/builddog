@@ -31,6 +31,12 @@ test("a subagent chat says how it stands in the desktop's words", () => {
   assert.equal(chatSubagentName(subagent({ title: " ", task: "" })), "Subagent");
 });
 
+test("a subagent that a usage limit stopped says until when it waits for the limit", () => {
+  const status = chatSubagentStatus(subagent({ status: "failed", endedAt: 10_000, resumeAt: 3_600_000 }), 0);
+  assert.equal(status.tone, "waiting");
+  assert.match(status.text, /^Waits for the usage limit until /);
+});
+
 test("a resumed subagent is one row that says its round, timed from that round", () => {
   const resumed = (over) => subagent({ round: 2, roundStartedAt: 100_000, ...over });
   assert.deepEqual(chatSubagentStatus(resumed({ status: "starting" }), 112_000), { text: "Round 2 · Working · 12s", tone: "working" });

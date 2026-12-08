@@ -124,6 +124,7 @@ function register(
       onAttentionPhase: () => undefined,
       detectClis: async () => 0,
       refreshCliVersions: async () => undefined,
+      recordStoppedWork: async () => undefined,
       shutdown: async () => 'exited' as const,
     },
     quitConfirmation:

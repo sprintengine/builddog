@@ -28,6 +28,8 @@ import { channelForVersion } from './update-channel-store'
 
 /** How long the boot's workspace pass waits for the Studio server. */
 const BOOT_SERVER_WAIT_MS = 15_000
+/** How long a quit waits for the server to write down the work that it cuts short. */
+const RECORD_STOPPED_WORK_BUDGET_MS = 3_000
 
 // The app proper, loaded by the entry (index.ts) only in the process that holds
 // the single-instance lock. By the time this runs the startup timeline is
@@ -169,6 +171,19 @@ registerAppLifecycle({
         .then((serving) => (serving ? serverHost.link.rpc.call(SERVER_METHODS.cliDetect, { which }) : 0)),
     refreshCliVersions: async () => {
       if (serverHost.link.isServing()) await serverHost.link.rpc.call(SERVER_METHODS.cliVersionsRefresh)
+    },
+    // Bounded: a server that does not answer must not hold up the quit. Its
+    // own drain writes the same down as its first leg.
+    recordStoppedWork: async () => {
+      if (!serverHost.link.isServing()) return
+      let budget: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([
+        serverHost.link.rpc.call(SERVER_METHODS.recordStoppedWork).catch(() => undefined),
+        new Promise<void>((resolve) => {
+          budget = setTimeout(resolve, RECORD_STOPPED_WORK_BUDGET_MS)
+        }),
+      ])
+      clearTimeout(budget)
     },
   },
   backgroundMode: {

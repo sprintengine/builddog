@@ -1260,6 +1260,8 @@ export function createConversationGatewayHost(
         startedAt: wholeNumber(parent.startedAt) ?? 0,
         ...(epoch(agent.subagentEnd?.at) ? { endedAt: Math.trunc(agent.subagentEnd.at) } : {}),
         ...(error ? { error } : {}),
+        // One that a usage limit stopped says when it resumes, as its row here does.
+        ...(epoch(agent.subagentEnd?.resumeAt) ? { resumeAt: Math.trunc(agent.subagentEnd.resumeAt) } : {}),
         // A resumed one says which round it is on, so a device draws one row
         // that ran again rather than a second sub-agent.
         ...(round && round.n > 1 && epoch(round.startedAt)

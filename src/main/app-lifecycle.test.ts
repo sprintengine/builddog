@@ -79,6 +79,9 @@ test('app-lifecycle', async () => {
           onAttentionPhase: () => undefined,
           detectClis: async () => 0,
           refreshCliVersions: async () => undefined,
+          recordStoppedWork: async () => {
+            record.push('server.recordStoppedWork')
+          },
           shutdown: (options: { budgetMs: number }) => {
             record.push('server.shutdown')
             budgets.push(options.budgetMs)
@@ -152,8 +155,10 @@ test('app-lifecycle', async () => {
     for (let pass = 0; pass < 50 && !order.includes('agentState.shutdown'); pass += 1)
       await new Promise((resolve) => setImmediate(resolve))
     // The chats, terminals, registry, pool and modules are the server's: it
-    // drains them itself, while the shell's legs run.
+    // drains them itself, while the shell's legs run. Before anything stops,
+    // it writes down the work that the quit cuts short.
     assert.deepEqual(order, [
+      'server.recordStoppedWork',
       'browserRecorder.stopAll',
       'canvas.dispose',
       'desktopShell.stop',
@@ -176,7 +181,7 @@ test('app-lifecycle', async () => {
       ['canvas'],
     )
     // Not the integrations' removal: the new build writes them straight back.
-    assert.deepEqual(order.slice(5), ['server.exited'])
+    assert.deepEqual(order.slice(6), ['server.exited'])
 
     let prevented = 0
     beforeQuit[0]({
@@ -225,13 +230,13 @@ test('app-lifecycle', async () => {
     splitQuit[0]({ preventDefault: () => undefined })
     for (let pass = 0; pass < 50 && !split.includes('agentState.shutdown'); pass += 1)
       await new Promise((resolve) => setImmediate(resolve))
-    assert.deepEqual(split, ['desktopShell.stop', 'server.shutdown', 'agentState.shutdown'])
+    assert.deepEqual(split, ['server.recordStoppedWork', 'desktopShell.stop', 'server.shutdown', 'agentState.shutdown'])
     assert.deepEqual(second.budgets, [8_000])
     assert.deepEqual(exitCalls, [], 'the app waits for the server')
     second.gone()
     for (let pass = 0; pass < 50 && exitCalls.length === 0; pass += 1)
       await new Promise((resolve) => setImmediate(resolve))
-    assert.deepEqual(split.slice(3), ['server.exited', 'integrations.remove'])
+    assert.deepEqual(split.slice(4), ['server.exited', 'integrations.remove'])
     assert.deepEqual(exitCalls, [0])
 
     // Leaving for an update, the drain's budget counts from the shutdown's

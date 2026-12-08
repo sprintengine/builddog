@@ -38,11 +38,17 @@ export const en = {
     downloading: (percent: number) => `Downloading update… ${percent}%`,
     ready: (version: string | null) => (version ? `Restart to update to ${version}` : 'Restart to update'),
     installing: 'Installing update…',
+    // The update waits for the agents that are working (update-service.ts).
+    waiting: (agents: number) =>
+      `${agents === 1 ? '1 agent is' : `${agents} agents are`} working. The update waits for them to finish.`,
+    updateNowTitle: 'Update now?',
+    updateNowBody: 'The agents that are working stop now, and their chats carry on after the restart.',
+    updateNow: 'Update now',
     confirmTitle: (version: string | null) => (version ? `Update to ${version}?` : 'Install the update?'),
     confirmBody: (requiresAdmin: boolean) =>
       requiresAdmin
-        ? 'BuildDog restarts on the new version, interrupting working agents. Windows will ask for administrator permission.'
-        : 'BuildDog restarts on the new version, interrupting working agents.',
+        ? 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most. Windows asks for administrator permission at that point.'
+        : 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most.',
     confirmLabel: 'Restart to update',
     checkFailedToast: 'Couldn’t check for updates',
     updateFailedToast: 'Update failed',
@@ -1335,6 +1341,8 @@ export const en = {
         working: 'Working',
         // A sub-agent its parent resumed: one row, saying which task it is on.
         round: (round: number) => `Round ${round}`,
+        // A sub-agent that a usage limit stopped, with when Studio resumes it.
+        waitsForLimit: (clock: unknown) => `Waits for the usage limit until ${clock}`,
       },
       // src/renderer/src/components/panels/agentChat/ChatViewErrorBoundary.tsx
       chatViewErrorBoundary: {
@@ -1898,6 +1906,8 @@ export const en = {
         resetsAt: (head: unknown, clock: unknown, resetIn: unknown) => `${head} It resets at ${clock} (in ${resetIn}).`,
         noResetTime: (head: unknown) => `${head} No reset time was provided.`,
         couldNotResume: (reason: unknown) => `Couldn't resume: ${reason}.`,
+        restartCarriesOnAt: (clock: unknown, resumeIn: unknown) =>
+          `BuildDog restarted while this chat was working. It carries on at ${clock} (in ${resumeIn}).`,
         chatCouldNotResume: "the chat couldn't accept the resume",
       },
       // src/renderer/src/components/panels/agentChat/studioConnectionNotice.tsx
@@ -5294,6 +5304,11 @@ export const en = {
       grantChanged: 'This app’s grant changed in BuildDog’s Settings.',
       pairingChanged: 'This device’s pairing changed in BuildDog’s Settings.',
     },
+    // src/main/usage-limits/resume.ts: why a chat's notice waits for the person instead of resuming it.
+    stoppedWork: {
+      stoppedAgainEachTime: (times: number) =>
+        `the usage limit stopped it again each of the ${times} times that it was resumed, so it waits for you`,
+    },
     // src/server/local-servers/local-server-share.ts: why a chat's server was not published on the tailnet.
     localServerShare: {
       notLinked: 'That chat has no server with that id.',
@@ -5340,6 +5355,19 @@ export const en = {
       linkFolderMissing: (folder: string) =>
         `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
+    },
+    // src/main/quit-confirmation.ts: what a quit stops, and what carries on after it.
+    quitConfirmation: {
+      agentsStop: (agents: number, inTerminals: boolean) => {
+        const what = inTerminals ? 'terminal agent' : 'agent'
+        return agents === 1
+          ? `1 ${what} is still working. Quitting stops it.`
+          : `${agents} ${what}s are still working. Quitting stops them.`
+      },
+      chatsCarryOn: (chats: number) =>
+        chats === 1
+          ? '1 chat is still working. It carries on when BuildDog next opens.'
+          : `${chats} chats are still working. They carry on when BuildDog next opens.`,
     },
     // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.
     tailnetMesh: {
@@ -6910,6 +6938,9 @@ export const en = {
         windowsAsksForAdminPermission: 'Windows asks for admin permission, then the app restarts.',
         studioWillRestartInA: 'Restarting in a moment…',
         updateNotInstalled: 'Update not installed',
+        agentsWorking: (agents: number) => (agents === 1 ? '1 agent is working' : `${agents} agents are working`),
+        waitsUntil: (clock: unknown) => `The update waits for them to finish, until ${clock} at the latest.`,
+        updateNow: 'Update now',
       },
       // src/renderer/src/components/workspace/manager/cliUpdateToast.ts
       cliUpdateToast: {
