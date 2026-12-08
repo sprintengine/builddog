@@ -75,6 +75,8 @@ export type WorktreeRow = {
   removal: 'evict' | 'remove' | 'prune' | null
   /** Why it may not be removed, when it may not. */
   keptBecause: string | null
+  /** Another copy of the app manages the pool that the slot is in, so nothing here changes it. */
+  managedElsewhere: boolean
 }
 
 export type WorktreeProjectView = {
@@ -274,6 +276,7 @@ function slotRow(
     bytes: slot.size?.bytes ?? entry?.size?.bytes ?? null,
     lastUsedAt: entry?.lastUsedAt ?? slot.lastUsedAt,
     removal,
+    managedElsewhere: foreign,
     keptBecause: foreign
       ? copy.settings.worktreesSettingsModel.anotherCopyOfBuildDogManages
       : state === 'ready'
@@ -311,6 +314,7 @@ function otherRow(
       lastUsedAt: null,
       removal: 'prune',
       keptBecause: null,
+      managedElsewhere: false,
     }
   }
   const keptBecause = entry.lockedByOther
@@ -348,6 +352,7 @@ function otherRow(
     lastUsedAt: entry.lastUsedAt,
     removal: keptBecause ? null : 'remove',
     keptBecause,
+    managedElsewhere: false,
   }
 }
 

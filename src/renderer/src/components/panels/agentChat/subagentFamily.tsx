@@ -46,7 +46,9 @@ export type SubagentFamilyMember = {
 
 export type SubagentFamilyParent = {
   name: string
-  /** "Main chat" for the chat the tab holds, "Parent agent" for one between. */
+  /** Whether it is the chat that the tab holds, or an agent between that chat and the one in view. */
+  kind: 'main' | 'agent'
+  /** The words for `kind`: "Main chat" or "Parent agent". */
   relation: string
   cli: AgentCli | null
   open(): void
@@ -179,6 +181,7 @@ export function subagentFamilyOf(input: {
     : !under
       ? {
           name: input.rootName,
+          kind: 'main',
           relation: copy.panels.agentChat.subagentFamily.mainChat,
           cli: input.rootCli,
           open: input.pop,
@@ -188,6 +191,7 @@ export function subagentFamilyOf(input: {
             (under.kind === 'chat' ? input.nameOfChat(under.agentId) : undefined) ??
             under.label ??
             copy.panels.agentChat.subagentFamily.subagent,
+          kind: 'agent',
           relation: copy.panels.agentChat.subagentFamily.parentAgent,
           cli: viewedCli,
           open: input.pop,

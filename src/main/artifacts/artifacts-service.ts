@@ -432,8 +432,11 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       if (staged && !staged.ok) return staged
       try {
         const sourced = staged?.ok ? await sourceOf(resolve(input.path as string), input) : null
+        // The change may run more than once, so each run says afresh whether the artifact was missing.
+        let missing = false
         const changed = await active.change(async (root) => {
           const record = await readArtifactRecord(root, input.slug)
+          missing = !record
           if (!record) return { failure: copy.main.artifacts.artifactsService.thereIsNoArtifactArtifacts(input.slug) }
           const at = now().toISOString()
           let next: ArtifactRecord = {
@@ -473,7 +476,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         if (!changed.ok)
           return {
             ok: false as const,
-            code: changed.message.startsWith('There is no artifact') ? 'unknown_artifact' : 'publish_failed',
+            code: missing ? 'unknown_artifact' : 'publish_failed',
             message: changed.message,
           }
         if (!changed.value)
@@ -506,8 +509,11 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
           code: 'invalid_arguments',
           message: copy.main.artifacts.artifactsService.isNotAnArtifactSlug(slug),
         }
+      // The change may run more than once, so each run says afresh whether the artifact was missing.
+      let missing = false
       const changed = await active.change(async (root) => {
         const record = await readArtifactRecord(root, slug)
+        missing = !record
         if (!record) return { failure: copy.main.artifacts.artifactsService.thereIsNoArtifactArtifacts(slug) }
         // Removed from the tree; the folder is only ever the slug's own.
         const folder = join(root, ARTIFACTS_DIR, slug)
@@ -520,7 +526,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       if (!changed.ok) {
         return {
           ok: false as const,
-          code: changed.message.startsWith('There is no artifact') ? 'unknown_artifact' : 'publish_failed',
+          code: missing ? 'unknown_artifact' : 'publish_failed',
           message: changed.message,
         }
       }

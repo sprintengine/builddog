@@ -99,8 +99,8 @@ export interface PullRequestMarkView {
   /** `#42`, beside the glyph. */
   text: string;
   tone: keyof ThemeColors;
-  /** The whole mark spoken: "Pull request #42, open: Fix the login. Opens it in the browser." */
-  accessibilityLabel: string;
+  /** The pull request's title, trimmed, which the spoken label reads out. */
+  title: string;
   /** The mark as a list row says it among its other facts: "pull request #42 open". */
   spokenInRow: string;
   /** How many others the chat has, which the spoken label also counts. */
@@ -125,23 +125,35 @@ export function pullRequestMark(
   const newest = [...shown].sort((a, b) => b.number - a.number);
   const primary = newest.find((pr) => pr.state === "open") ?? newest[0]!;
   const others = shown.length - 1;
-  const title = primary.title.trim();
   return {
     state: primary.state,
     number: primary.number,
     url: primary.url,
     text: `#${primary.number}`,
     tone: PULL_REQUEST_TONE[primary.state],
+    title: primary.title.trim(),
     others,
     spokenInRow: `pull request #${primary.number} ${PULL_REQUEST_STATE_WORDS[primary.state]}`,
-    accessibilityLabel: [
-      copy.phone.conversations.chatMarks.pullRequest(primary.number, PULL_REQUEST_STATE_WORDS[primary.state], title),
-      others > 0 ? copy.phone.conversations.chatMarks.moreOnThisChat(others) : null,
-      copy.phone.conversations.chatMarks.opensItInTheBrowser,
-    ]
-      .filter(Boolean)
-      .join(" "),
   };
+}
+
+/**
+ * The whole mark spoken, saying where it opens: "Pull request #42, open: Fix
+ * the login. Opens it in the browser." It opens here where the chat's desktop
+ * reads pull requests for the phone, and in the browser otherwise.
+ */
+export function pullRequestMarkLabel(
+  mark: Pick<PullRequestMarkView, "number" | "state" | "title" | "others">,
+  opensIn: "browser" | "here",
+): string {
+  const words = copy.phone.conversations.chatMarks;
+  return [
+    words.pullRequest(mark.number, PULL_REQUEST_STATE_WORDS[mark.state], mark.title),
+    mark.others > 0 ? words.moreOnThisChat(mark.others) : null,
+    opensIn === "here" ? words.opensItHere : words.opensItInTheBrowser,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**

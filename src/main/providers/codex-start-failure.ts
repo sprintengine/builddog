@@ -16,6 +16,7 @@ import { join } from 'node:path'
 
 import { executionHostLabel, LOCAL_HOST_ID } from '../../shared/execution-host'
 import { copy } from '../../shared/copy'
+import { CodexRpcTimeoutError } from './codex-json-rpc'
 
 /** Above this, the log database is named as a likely reason for the slow start. */
 export const CODEX_LOG_DATABASE_WARN_BYTES = 500 * 1024 * 1024
@@ -25,7 +26,7 @@ const LOG_DATABASE_FILE = /^logs_.*\.sqlite/u
 
 /** Whether a start failed because Codex never answered `initialize`. */
 export function isCodexInitializeTimeout(error: unknown): boolean {
-  return error instanceof Error && error.message === 'Codex initialize timed out.'
+  return error instanceof CodexRpcTimeoutError && error.method === 'initialize'
 }
 
 /**

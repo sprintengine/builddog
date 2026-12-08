@@ -44,10 +44,13 @@ const LINE_COMMENT = /(^|[^:'"`\\])\/\/.*$/gm
 // that used to carry it (`services.conversationRuntime`, a `conversationRuntime:`
 // key). `AgentConversationRuntime` and `ConversationRuntimeToken` are other names.
 const NAMES_THE_RUNTIME = /\b(?:ConversationRuntime|conversationRuntime)\b/
+// The catalogue's section for the runtime's words (`copy.main.conversationRuntime`)
+// holds text, not the runtime, so a file that reads those words is not a caller.
+const CATALOGUE_SECTION = /\b(?:copy|appCopy)\.main\.conversationRuntime\b/g
 
 /** The first line of `source` that names the runtime, with comments dropped; null when none does. */
 function runtimeReference(source: string): string | null {
-  const code = source.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '$1')
+  const code = source.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '$1').replace(CATALOGUE_SECTION, '')
   return (
     code
       .split('\n')
@@ -79,4 +82,9 @@ test('the scan sees the runtime named by an import, a type, a property or a key,
   assert.equal(runtimeReference('/* the ConversationRuntime */ const a = 1'), null)
   assert.equal(runtimeReference("const url = 'https://example.com' // ConversationRuntime"), null)
   assert.equal(runtimeReference('type A = AgentConversationRuntime | typeof ConversationRuntimeToken'), null)
+  assert.equal(runtimeReference('const words = copy.main.conversationRuntime.conversationSessionIsInvalid'), null)
+  assert.notEqual(
+    runtimeReference('const runtime = services.conversationRuntime ?? copy.main.conversationRuntime'),
+    null,
+  )
 })

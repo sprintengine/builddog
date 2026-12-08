@@ -62,8 +62,8 @@ export function heldSendLanded(
  * `unavailable` carrying the runtime's own sentence, which says this and
  * nothing else; the desktop's chat view reads it the same way.
  */
-// not-copy: this is the runtime's own sentence for a lost session, which the code compares a refusal against.
-const LOST_SESSION_WORDS = "Conversation session is invalid.";
+// An older desktop sends only the runtime's words, so the code is checked first and the words after.
+const LOST_SESSION_WORDS = copy.main.conversationRuntime.conversationSessionIsInvalid;
 export function conversationSessionWasLost(result: { ok: boolean; code?: string; message?: string }): boolean {
   if (result.ok) return false;
   if (result.code === CONVERSATION_SESSION_NOT_FOUND) return true;

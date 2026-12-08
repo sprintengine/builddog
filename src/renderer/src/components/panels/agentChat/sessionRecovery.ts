@@ -13,9 +13,9 @@ type ActionResult = { ok: true } | { ok: false; message: string; code?: string }
 
 // What a runtime from before the refusal carried a code (an SSH machine's
 // server of an older build) says about a session it does not hold, and only
-// about one: every other refusal has words of its own.
-// not-copy: The exact refusal an older server sends, which code compares against the message it receives.
-const LOST_SESSION_WORDS = 'Conversation session is invalid.'
+// about one: every other refusal has words of its own. An older server sends
+// only these words, so the code is checked first and the words after.
+const LOST_SESSION_WORDS = copy.main.conversationRuntime.conversationSessionIsInvalid
 
 /**
  * What an approval or an answer to a lost session is told: nothing waits for

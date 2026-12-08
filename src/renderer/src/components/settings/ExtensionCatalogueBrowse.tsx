@@ -214,7 +214,7 @@ export function ExtensionCatalogueBrowse({
       </div>
 
       {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
-      {current?.error && current.error !== 'Not read yet.' ? (
+      {current?.error && !current.unread ? (
         <InlineNotice tone="warn">
           {current.entries.length > 0
             ? copy.settings.extensionCatalogueBrowse.couldNotBeReadNow(current.name, current.error)

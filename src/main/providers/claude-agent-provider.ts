@@ -139,6 +139,7 @@ import type {
   ConversationTurnRetryingPayload,
   ConversationTurnUsage,
 } from '../../shared/conversation-runtime'
+import { CONVERSATION_SESSION_NOT_FOUND } from '../../shared/conversation-runtime'
 import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { AgentFailureError, failurePayload } from './agent-failure-error'
@@ -1944,6 +1945,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       yield eventFor(state, 'turn_started', { turnId: input.turnId })
       // What waits for the chat's background work, said once the turn opens.
       const waiting: string[] = []
+      // Whether the attached skills are among them, so that the note naming
+      // the skills can leave them out without reading the words above.
+      let skillsWaiting = false
       try {
         const nextMode = input.mode ?? 'default'
         // Each change below goes to the live child where it can, and
@@ -1974,8 +1978,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         }
         const skillIds = [...new Set(input.skills ?? [])].sort()
         if (JSON.stringify(skillIds) !== JSON.stringify(state.skillIds ?? [])) {
-          if (backgroundWorkRunning(state)) waiting.push(copy.main.providers.claudeAgentProvider.theAttachedSkills)
-          else {
+          if (backgroundWorkRunning(state)) {
+            waiting.push(copy.main.providers.claudeAgentProvider.theAttachedSkills)
+            skillsWaiting = true
+          } else {
             disposeChild(state)
             state.skillIds = skillIds
           }
@@ -2043,7 +2049,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         leadingCommandFor(input.message, { cli: CLAUDE_COMMANDS_CLI, cwd: state.workspaceRoot }) !== null
       // Skills that wait for background work are not loaded yet, so the note
       // does not name them.
-      const skillsLoaded = !waiting.includes('the attached skills')
+      const skillsLoaded = !skillsWaiting
       // A handoff's pointer goes ahead of the first message that is not a
       // command, once: a command is the CLI's to run, and read after the
       // pointer it would be prose. It waits for the next message instead.
@@ -2472,7 +2478,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       input: ConversationProviderSideQuestionInput,
     ): Promise<ConversationSideQuestionResult> {
       const state = sessions.get(sessionId)
-      if (!state) return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsInvalid }
+      if (!state)
+        return {
+          ok: false,
+          code: CONVERSATION_SESSION_NOT_FOUND,
+          message: copy.main.providers.claudeAgentProvider.conversationSessionIsInvalid,
+        }
       try {
         if (!state.query) await ensureQuery(state)
       } catch (error) {

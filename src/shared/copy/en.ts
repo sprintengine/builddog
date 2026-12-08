@@ -10917,6 +10917,7 @@ export const en = {
         opensItInTheBrowser: 'Opens it in the browser.',
         pullRequest: (number: number, state: string, title: string) =>
           `Pull request #${number}, ${state}${title ? `: ${title}` : ''}.`,
+        opensItHere: 'Opens it here.',
       },
       // mobile/src/features/conversations/chatPanelLogic.ts
       chatPanelLogic: {

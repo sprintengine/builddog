@@ -128,10 +128,32 @@ test('with nothing telling in what it printed, the sentence points at the detail
   render({
     running: false,
     log: '$ codex update\nChecking…\n',
+    result: result({ outcome: 'failed', error: 'Update command exited with code 1: Checking…', exitCode: 1 }),
+    error: null,
+  })
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+    'The update command stopped with an error. Show details has what it printed.',
+  )
+})
+
+test('a Studio that sends no exit code still gets the pointer at the details', () => {
+  render({
+    running: false,
+    log: '$ codex update\nChecking…\n',
     result: result({ outcome: 'failed', error: 'Update command exited with code 1: Checking…' }),
     error: null,
   })
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(
     'The update command stopped with an error. Show details has what it printed.',
   )
+})
+
+test('a failure that is not an exit code keeps its own words', () => {
+  render({
+    running: false,
+    log: '$ codex update\nChecking…\n',
+    result: result({ outcome: 'failed', error: 'spawn codex ENOENT' }),
+    error: null,
+  })
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('spawn codex ENOENT')
 })

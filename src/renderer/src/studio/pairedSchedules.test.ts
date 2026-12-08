@@ -78,6 +78,25 @@ test('a machine that does not connect in time is asked nothing once it does', as
   assert.deepEqual(calls, [], 'nothing went once it connected')
 })
 
+test('a change that went and was not answered in time may still be carried out there, and says so', async () => {
+  vi.useFakeTimers()
+  configureEnvironmentStudio(api, {
+    connect: async () =>
+      ({
+        state: 'open',
+        supports: () => true,
+        rpc: new Proxy({}, { get: () => () => new Promise(() => undefined) }),
+        closed: new Promise(() => undefined),
+        close: () => undefined,
+      }) as never,
+  })
+  const asked = createPairedScheduledAgent(MACHINE, DRAFT, 'cmd-1')
+  await vi.advanceTimersByTimeAsync(16_000)
+  const answer = await asked
+  assert.equal(answer.ok, false)
+  assert.match(answer.ok ? '' : answer.message, /didn't respond in time\. The schedule may still be/u)
+})
+
 test('every try of one draft goes under the command id given, so the machine makes it once', async () => {
   const studio = fakePairedStudios(api, { 'schedules.create': created })
   await createPairedScheduledAgent(MACHINE, DRAFT, 'draft-1')

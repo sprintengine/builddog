@@ -1613,7 +1613,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         ...(error
           ? { error }
           : !copy
-            ? { error: appCopy.server.extensions.catalogue.extensionCatalogue.notReadYet }
+            ? { error: appCopy.server.extensions.catalogue.extensionCatalogue.notReadYet, unread: true as const }
             : {}),
         entries: (copy?.catalogue.extensions ?? []).flatMap((entry) => {
           const view = listing(id, entry, installed, records)

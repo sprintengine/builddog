@@ -1095,9 +1095,13 @@ async function runCliUpdate(
   }
   const updateEnv = env ?? managedInstallEnv() ?? undefined
   let runError: string | null = null
+  let exitCode: number | undefined
   try {
     const outcome = await runDescriptor(descriptor, capture, updateEnv)
-    if (outcome.code !== 0) runError = updateFailure(outcome.code, log)
+    if (outcome.code !== 0) {
+      exitCode = outcome.code
+      runError = updateFailure(outcome.code, log)
+    }
   } catch (error) {
     runError = error instanceof Error ? error.message : String(error)
   }
@@ -1114,6 +1118,7 @@ async function runCliUpdate(
     error: ok ? null : (runError ?? (detected.installed ? null : copy.main.cliRuntimeInstall.cLINotFoundOnPATH2)),
     outcome: ok ? 'updated' : 'failed',
     command,
+    ...(ok || exitCode === undefined ? {} : { exitCode }),
   }
 }
 

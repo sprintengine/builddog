@@ -1207,7 +1207,7 @@ function WorktreeTableRow({
       },
     )
   }
-  const foreign = row.keptBecause?.startsWith('Another copy of BuildDog') === true
+  const foreign = row.managedElsewhere
 
   return (
     <>

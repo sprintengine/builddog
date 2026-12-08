@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (the code a failed update exited with)
+
+- `CliInstallResult.exitCode`: the code that an update's command exited with,
+  when it ran and exited with a code other than 0. A client tells that case
+  from the others by this field, not by the words of `error`. An older Studio
+  leaves it out.
+
 ### Added (the owner's own device)
 
 - Tailnet scope `machine:operate`, the seventh in `TAILNET_SCOPES`. A device
@@ -395,7 +402,9 @@
 
 - **`extension.catalogues`** `{ refresh? }`: the official, community and
   added catalogues as `StudioCatalogueView`s, each from its last copy, with
-  why it could not be read now.
+  why it could not be read now. One that has never been read says so in
+  `error` and carries `unread: true`, so that a client can tell it from a
+  failure without reading the words.
 - **`extension.catalogueEntry`** `{ catalogue, id }`: one extension's page
   (`StudioCatalogueEntryView`). **`extension.catalogueImage`** `{ catalogue,
 path, sha256 }`: one listing image's bytes, held to its digest.

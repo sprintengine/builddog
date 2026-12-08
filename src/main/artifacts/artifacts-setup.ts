@@ -200,9 +200,12 @@ async function setUpCloudflare(
   })
   const defaultName = name === DEFAULT_CLOUDFLARE_PROJECT
   let found = await client.project()
+  // A project made just now has nothing older to check.
+  let madeNow = false
   if (!found.ok && found.status === 404) {
     const made = await client.createProject()
     if (made.ok) {
+      madeNow = true
       steps.push({
         label: copy.main.artifacts.artifactsSetup.project,
         status: 'pass',
@@ -225,7 +228,7 @@ async function setUpCloudflare(
       found.status === 401 || found.status === 403 ? 'cloudflare.token' : 'cloudflare.projectName',
     )
   }
-  if (!steps.some((step) => step.label === copy.main.artifacts.artifactsSetup.project)) {
+  if (!madeNow) {
     if (found.project.sourceType) {
       const message = copy.main.artifacts.artifactsSetup.projectDeploysFromItsOwnConnection(
         name,

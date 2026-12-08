@@ -44,6 +44,14 @@ export class CodexRpcError extends Error {}
 /** The Codex process could not be started at all. */
 export class CodexSpawnError extends Error {}
 
+/** Codex never answered a request in time. It names the method, so a caller
+ * can tell which step stalled without reading the message. */
+export class CodexRpcTimeoutError extends Error {
+  constructor(readonly method: string) {
+    super(copy.main.providers.codexJsonRpc.codexTimedOut(method))
+  }
+}
+
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
 
 const TOOL_FAILURE_CHARS = 500
@@ -252,7 +260,7 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
         const id = ++sequence
         const timer = setTimeout(() => {
           pending.delete(id)
-          reject(new Error(copy.main.providers.codexJsonRpc.codexTimedOut(method)))
+          reject(new CodexRpcTimeoutError(method))
         }, options.timeoutMs ?? CODEX_RPC_TIMEOUT_MS)
         pending.set(id, { resolve, reject, timer })
         try {

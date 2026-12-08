@@ -2776,9 +2776,14 @@ export class ConversationRuntime {
   // that cannot happen never stops anything.
   async terminalHandoffTarget(input: {
     sessionId: string
-  }): Promise<{ ok: true; target: ConversationTerminalHandoffTarget } | { ok: false; message: string }> {
+  }): Promise<{ ok: true; target: ConversationTerminalHandoffTarget } | { ok: false; message: string; code?: string }> {
     const session = this.sessions.get(input.sessionId)
-    if (!session) return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsInvalid }
+    if (!session)
+      return {
+        ok: false,
+        code: CONVERSATION_SESSION_NOT_FOUND,
+        message: copy.main.conversationRuntime.conversationSessionIsInvalid,
+      }
     // One handoff at a time: a second would open a second terminal on the session.
     if (this.terminalHandoffs.has(session.sessionId))
       return { ok: false, message: copy.main.conversationRuntime.thisChatIsAlreadyMoving }
@@ -2839,9 +2844,16 @@ export class ConversationRuntime {
   // `endTerminalHandoff`, a send is refused (see `sendTurn`).
   async stopForTerminalHandoff(input: {
     sessionId: string
-  }): Promise<{ ok: true; stopped: { turn: boolean; agents: number } } | { ok: false; message: string }> {
+  }): Promise<
+    { ok: true; stopped: { turn: boolean; agents: number } } | { ok: false; message: string; code?: string }
+  > {
     const session = this.sessions.get(input.sessionId)
-    if (!session) return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsInvalid }
+    if (!session)
+      return {
+        ok: false,
+        code: CONVERSATION_SESSION_NOT_FOUND,
+        message: copy.main.conversationRuntime.conversationSessionIsInvalid,
+      }
     this.terminalHandoffs.add(session.sessionId)
     const turn = isSessionBusy(session)
     if (session.activeTurnId) {

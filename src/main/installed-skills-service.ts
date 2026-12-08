@@ -22,7 +22,8 @@ import { isWslDriveMountPath, wslToWindowsPath } from '../shared/host-paths'
 import type { WslHome } from './wsl-home'
 import { copy } from '../shared/copy'
 
-type Root = { path: string; scope: InstalledSkill['scope']; origin: string; managed?: boolean }
+/** `plugin` is the name of the CLI plugin that brings the folder, which picks its skills' artwork. */
+type Root = { path: string; scope: InstalledSkill['scope']; origin: string; managed?: boolean; plugin?: string }
 /** `path.win32` or `path.posix`: the helpers below take either, so tests can speak Windows. */
 type PathApi = typeof path.win32
 type Options = {
@@ -67,7 +68,7 @@ export function wslToHost(value: string, root: string, api: PathApi = path): str
   return value.startsWith('/') ? api.join(root, value) : value
 }
 
-type ReceiptRoot = { path: string; scope: InstalledSkill['scope']; origin: string }
+type ReceiptRoot = { path: string; scope: InstalledSkill['scope']; origin: string; plugin?: string }
 
 /**
  * The skill folders a Claude plugin receipt (`plugins/installed_plugins.json`)
@@ -89,6 +90,8 @@ export function claudeReceiptRoots(
   if (!plugins || typeof plugins !== 'object') return []
   const roots: ReceiptRoot[] = []
   for (const [name, entry] of Object.entries(plugins as Record<string, unknown>)) {
+    // A receipt names a plugin `name@marketplace`.
+    const plugin = /^([^@\s]+)@/.exec(name)?.[1]
     const installs: unknown[] = Array.isArray(entry) ? entry : entry && typeof entry === 'object' ? [entry] : []
     for (const candidate of installs) {
       const install = candidate as Record<string, unknown> | null
@@ -102,6 +105,7 @@ export function claudeReceiptRoots(
         path: api.join(hostPath(install.installPath), 'skills'),
         scope,
         origin: copy.main.installedSkillsService.pluginOrigin(name),
+        ...(plugin ? { plugin } : {}),
       })
     }
   }
@@ -111,15 +115,14 @@ export function claudeReceiptRoots(
 /** Discovery is independent of the catalogue and never installs anything. */
 /**
  * The artwork a skill in `path` wears: a skill a CLI plugin brings, by the
- * plugin's name in its receipt (`Plugin: name@marketplace`); a copy the app
- * installed, by the source and path its marker names. Anything else, none.
+ * plugin's name; a copy the app installed, by the source and path its marker
+ * names. Anything else, none.
  */
 async function skillArtworkAt(
   path: string,
-  origin: string,
+  plugin: string | undefined,
   artwork: SkillPluginArtworkLookup,
 ): Promise<SkillPluginArtwork | undefined> {
-  const plugin = /^Plugin: ([^@\s]+)@/.exec(origin)?.[1]
   if (plugin) return artwork.forPlugin(plugin)
   const marker = await readFile(join(path, SKILL_PROVENANCE_FILE), 'utf8').catch(() => null)
   const provenance = marker === null ? null : parseSkillProvenance(marker)
@@ -152,9 +155,16 @@ export function createInstalledSkillsService(options: Options) {
     const env = wsl?.env ?? hostEnv
     const hostPath = (value: string) => (wsl ? wslToHost(value, wsl.root) : value)
     const roots: Root[] = []
-    const add = (path: string, scope: Root['scope'], origin = plugin.displayName, managed = false) => {
+    const add = (
+      path: string,
+      scope: Root['scope'],
+      origin = plugin.displayName,
+      managed = false,
+      pluginName?: string,
+    ) => {
       const absolute = resolve(path)
-      if (!roots.some((root) => samePath(root.path, absolute))) roots.push({ path: absolute, scope, origin, managed })
+      if (!roots.some((root) => samePath(root.path, absolute)))
+        roots.push({ path: absolute, scope, origin, managed, ...(pluginName ? { plugin: pluginName } : {}) })
     }
     const harness = integration.harnessId
     const nativeDir = integration.installTargets
@@ -270,6 +280,7 @@ export function createInstalledSkillsService(options: Options) {
                       'global',
                       copy.main.installedSkillsService.pluginOrigin(id, settings.enabled === false),
                       true,
+                      name,
                     )
                 } catch (error) {
                   if (!missing(error)) diagnostics.push(`${installed}: ${message(error)}`)
@@ -288,7 +299,7 @@ export function createInstalledSkillsService(options: Options) {
     try {
       const data: unknown = JSON.parse(await readFile(receipt, 'utf8'))
       for (const root of claudeReceiptRoots(data, projectFolders, { hostPath }))
-        add(root.path, root.scope, root.origin, true)
+        add(root.path, root.scope, root.origin, true, root.plugin)
     } catch (error) {
       if (!missing(error))
         diagnostics.push(copy.main.installedSkillsService.cannotReadPluginInstallations(message(error)))
@@ -346,7 +357,7 @@ export function createInstalledSkillsService(options: Options) {
               // mutate the shared target; only a leaf symlink is safe to unlink.
               const sharedParent = (await realpath(dirname(path))) !== resolve(dirname(path))
               const removable = !root.managed && !sharedParent
-              const pluginArtwork = await skillArtworkAt(path, root.origin, artwork)
+              const pluginArtwork = await skillArtworkAt(path, root.plugin, artwork)
               skills.push({
                 id,
                 name: metadata.name || basename(path),

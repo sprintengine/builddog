@@ -81,15 +81,16 @@ export function modelRefreshProblem(input: {
 }
 
 // The reason arrives in the probe's words, which restate what the title says.
-// A managed install's own message is the useful part; keep that.
+// A managed install's own message is the useful part; keep that. The answer
+// carries only the words, so the opening that is stripped off and the sentence
+// for an empty list come from the catalogue entries that the Studio words them
+// with, never from a second copy here.
 function cleanDetail(error: string | undefined, name: string): string | undefined {
   const text = error?.trim()
   if (!text) return undefined
-  // not-copy: the opening of the probe's own message, which code strips off and no person reads here.
-  const lead = `${name} did not list its models: `
-  const stripped = text.startsWith(lead) ? text.slice(lead.length) : text
-  // not-copy: the probe's own message for an empty list, which code compares.
-  if (stripped === `${name} listed no models.`) return undefined
+  const lead = copy.main.modelDiscovery.agentSdkProbe.didNotListItsModels2(name, '')
+  const stripped = lead && text.startsWith(lead) ? text.slice(lead.length) : text
+  if (stripped === copy.main.modelDiscovery.service.listedNoModels(name)) return undefined
   // "process exited with code 1. stderr: <what it said>": what it said is the reason.
   return stripped.replace(/^.*?\bstderr:\s*/s, '').replace(/\s+/g, ' ')
 }

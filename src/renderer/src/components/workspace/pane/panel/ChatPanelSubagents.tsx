@@ -105,7 +105,7 @@ export function ChatPanelSubagents({ family }: { family: SubagentFamily }) {
 
 /** The way up from the agent in view: to the main chat, under the name it goes by, or to the agent that spawned it. */
 export function ChatPanelParentLink({ parent }: { parent: SubagentFamilyParent }) {
-  const main = parent.relation === 'Main chat'
+  const main = parent.kind === 'main'
   const title = main ? copy.workspace.pane.panel.chatPanelSubagents.mainChat : parent.name
   return (
     <div className="mt-1.5" data-panel-parent="">
