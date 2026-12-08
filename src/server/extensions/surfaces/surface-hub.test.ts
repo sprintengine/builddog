@@ -48,6 +48,7 @@ function harness(standing: 'absent' | 'undeclared' | 'declared' = 'declared', wo
   const subscriber = (connectionId = 'c1', workspaceId: string | null = null) => {
     const pushed: StudioSurfacePush[] = []
     let dropped = 0
+    let who: ReturnType<SurfaceSubscriber['invokers']> = invokers()
     const backlog: Backlog = {
       frames: 0,
       bytes: 0,
@@ -56,12 +57,19 @@ function harness(standing: 'absent' | 'undeclared' | 'declared' = 'declared', wo
     const made: SurfaceSubscriber = {
       connectionId,
       params: { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId },
-      invokers,
+      invokers: () => who,
       push: (payload) => void pushed.push(payload),
       backlog: () => structuredClone(backlog),
       dropBacklog: () => void (dropped += 1),
     }
-    return { made, pushed, backlog, dropped: () => dropped }
+    return {
+      made,
+      pushed,
+      backlog,
+      dropped: () => dropped,
+      /** The connection's grant changes, or goes (null). */
+      becomes: (next: ReturnType<SurfaceSubscriber['invokers']>) => void (who = next),
+    }
   }
   return {
     hub,
@@ -111,10 +119,10 @@ test('an action reaches the panel only from the connection whose current viewer 
   hub.open(subscriber().made)
   const [viewer] = subscribed(calls)
   const up = { surface: 'tasks', edit: 1, revision: 1, message: {} }
-  hub.act('c2', viewer!, up, invokers())
-  hub.act('c1', 'made-up', up, invokers())
+  hub.act('c2', viewer!, up)
+  hub.act('c1', 'made-up', up)
   assert.equal(calls.filter((call) => call.kind === 'surface-receive').length, 0)
-  hub.act('c1', viewer!, up, invokers())
+  hub.act('c1', viewer!, up)
   assert.equal(calls.filter((call) => call.kind === 'surface-receive').length, 1)
 })
 
@@ -128,7 +136,7 @@ test('a viewer that the panel closes is replaced under a new id, and the old id 
   assert.ok(second && second !== first)
   hub.workers.down('acme.tasks', first!, snapshot)
   assert.equal(one.pushed.length, 0)
-  hub.act('c1', first!, { surface: 'tasks', edit: 1, revision: 0, message: {} }, invokers())
+  hub.act('c1', first!, { surface: 'tasks', edit: 1, revision: 0, message: {} })
   assert.equal(calls.filter((call) => call.kind === 'surface-receive').length, 0)
 })
 
@@ -237,16 +245,15 @@ test('a viewer’s actions reach the worker one at a time, and past the bound it
   const [viewer] = subscribed(calls)
   const up = (edit: number) => ({ surface: 'tasks', edit, revision: 1, message: {} })
   const received = () => calls.filter((call) => call.kind === 'surface-receive').length
-  hub.act('c1', viewer!, up(1), invokers())
-  hub.act('c1', viewer!, up(2), invokers())
+  hub.act('c1', viewer!, up(1))
+  hub.act('c1', viewer!, up(2))
   assert.equal(received(), 1, 'the second waits for the first to be answered')
   await answer()
   assert.equal(received(), 2)
   // One is with the worker; the bound counts those that wait behind it.
-  for (let edit = 3; edit < 3 + STUDIO_SURFACE_LIMITS.waitingActions; edit += 1)
-    hub.act('c1', viewer!, up(edit), invokers())
+  for (let edit = 3; edit < 3 + STUDIO_SURFACE_LIMITS.waitingActions; edit += 1) hub.act('c1', viewer!, up(edit))
   assert.equal(subscribed(calls).length, 1)
-  hub.act('c1', viewer!, up(999), invokers())
+  hub.act('c1', viewer!, up(999))
   assert.deepEqual(left, [viewer])
   assert.equal(subscribed(calls).length, 2, 'a fresh viewer answers them all with its snapshot')
 })
@@ -285,4 +292,32 @@ test('only the panel’s own closes count toward the restart limit, which lifts 
   assert.equal(subscribed(calls).length, stoppedAt)
   advance(1_000)
   assert.equal(subscribed(calls).length, stoppedAt + 1, 'it starts again once the window has passed')
+})
+
+test('a waiting action acts as the connection is when it reaches the worker, and is dropped once the grant is gone', async () => {
+  const { hub, calls, subscriber, hold, answer } = harness()
+  hold()
+  const one = subscriber()
+  hub.open(one.made)
+  await settle()
+  const [viewer] = subscribed(calls)
+  const up = (edit: number) => ({ surface: 'tasks', edit, revision: 1, message: {} })
+  const receives = () =>
+    calls.filter((call) => call.kind === 'surface-receive') as Array<
+      WorkerSurfaceCall & { invoker: { clientId: string } }
+    >
+  hub.act('c1', viewer!, up(1))
+  hub.act('c1', viewer!, up(2))
+  hub.act('c1', viewer!, up(3))
+  // The grant changes while the second and third wait.
+  one.becomes({ surface: { clientId: 'reader', grants: ['extension:read'] }, extension: ownerInvoker() })
+  await answer()
+  assert.deepEqual(
+    receives().map((call) => call.invoker.clientId),
+    ['owner', 'reader'],
+  )
+  // The grant is gone before the third reaches the worker: it is dropped.
+  one.becomes(null)
+  await answer()
+  assert.equal(receives().length, 2)
 })

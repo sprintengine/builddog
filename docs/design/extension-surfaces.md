@@ -708,7 +708,10 @@ current one is dropped without an answer.
 A subscription's actions reach the worker one at a time, in the order that
 they came, so a quick second press never overtakes the first. At most 64 wait
 behind the one that is running. Past that the viewer ends and a fresh one
-starts, as for a client that cannot keep up.
+starts, as for a client that cannot keep up. Who acts is read from the
+connection's grant when an action reaches the worker, not when it arrived, so
+a grant that changed while the action waited is the one that counts, and a
+grant that is gone drops what waits.
 
 A subscription names a workspace or `null`. The hub refuses a workspace that
 does not exist on this server with a sentence. It adds no rule about which

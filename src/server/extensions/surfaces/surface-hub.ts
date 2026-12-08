@@ -74,8 +74,12 @@ export type SurfacePanelOfViewer = { extensionId: string; panelId: string; works
 export type SurfacePanelHub = {
   /** A client subscribes to a panel. */
   open(subscriber: SurfaceSubscriber): SurfaceOpenOutcome
-  /** One action from a client's viewer; dropped unless it is that connection's current viewer. */
-  act(connectionId: string, viewerId: string, up: StudioSurfaceUp, invokers: SurfaceInvokers): void
+  /**
+   * One action from a client's viewer; dropped unless it is that connection's
+   * current viewer. Who acts is read from the subscriber when the action
+   * reaches the worker, not when it arrived.
+   */
+  act(connectionId: string, viewerId: string, up: StudioSurfaceUp): void
   /** The client opened the panel again with new `args`. */
   reopen(connectionId: string, viewerId: string, args: unknown, invokers: SurfaceInvokers): void
   /** The panel that this connection's viewer views now or lately; null for one that it never had. */
@@ -98,7 +102,7 @@ const RESTART_WINDOW_MS = 60_000
 /** How often a viewer that was swapped for a slow client looks again for room on its connection. */
 const ROOM_RETRY_MS = 1_000
 
-type Waiting = { viewer: string; up: StudioSurfaceUp; invokers: SurfaceInvokers }
+type Waiting = { viewer: string; up: StudioSurfaceUp }
 
 type Subscription = {
   subscriber: SurfaceSubscriber
@@ -254,15 +258,18 @@ export function createSurfacePanelHub(options: {
     if (sub.acting || sub.closed) return
     const next = sub.waiting.shift()
     if (!next) return
-    if (next.viewer !== sub.viewer) {
+    // Who acts is who the connection is now: a grant that changed while the action waited is the one that counts,
+    // and one that is gone takes what waits with it.
+    const invokers = next.viewer === sub.viewer ? sub.subscriber.invokers() : null
+    if (!invokers) {
       sub.waiting = []
       return
     }
     sub.acting = true
     call(
       sub,
-      { kind: 'surface-receive', panel: sub.panelId, viewer: next.viewer, up: next.up, invoker: next.invokers.surface },
-      next.invokers.extension,
+      { kind: 'surface-receive', panel: sub.panelId, viewer: next.viewer, up: next.up, invoker: invokers.surface },
+      invokers.extension,
     )
       .catch((error: unknown) => {
         if ((error as { code?: unknown }).code !== 'worker_stopped')
@@ -405,7 +412,7 @@ export function createSurfacePanelHub(options: {
         },
       }
     },
-    act(connectionId, viewerId, up, invokers) {
+    act(connectionId, viewerId, up) {
       const sub = viewers.get(viewerId)
       if (!sub || sub.closed || sub.viewer !== viewerId || sub.subscriber.connectionId !== connectionId) return
       // An action is never dropped without an answer: past the reader's own bound on actions that wait, the
@@ -418,7 +425,7 @@ export function createSurfacePanelHub(options: {
         start(sub)
         return
       }
-      sub.waiting.push({ viewer: viewerId, up, invokers })
+      sub.waiting.push({ viewer: viewerId, up })
       pump(sub)
     },
     reopen(connectionId, viewerId, args, invokers) {
