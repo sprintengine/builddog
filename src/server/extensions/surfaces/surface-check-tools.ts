@@ -274,6 +274,8 @@ export function boundedLists<K extends string>(
 
 export type ExtensionDevPanelToolDeps = {
   backend: () => ExtensionDevBackend | null
+  /** How long the viewer waits, shortened in tests: for the first snapshot, and for the panel to answer a step. */
+  waits?: { firstDrawMs?: number; stepAnswerMs?: number }
 }
 
 export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): McpToolRegistration {
@@ -409,6 +411,10 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
       let appliedEdit = 0
       let lastDown = Date.now()
       let gesture = false
+      /** The panel kept sending after its first snapshot: a step then waits only for its own actions' answers. */
+      let restless = false
+      const firstDrawMs = deps.waits?.firstDrawMs ?? FIRST_DRAW_MS
+      const stepAnswerMs = deps.waits?.stepAnswerMs ?? STEP_ANSWER_MS
       /** Actions that the window dispatched and the viewer holds until fewer than `MAX_UNANSWERED` wait. */
       const held: Array<{ callback: string; args: unknown[]; edit?: number; gesture: boolean }> = []
       let releasing = false
@@ -467,8 +473,8 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         let deadline = Date.now() + timeoutMs
         let answered = appliedEdit
         while (Date.now() < Math.min(deadline, stop)) {
-          if (viewer !== null && held.length === 0 && appliedEdit >= sentEdit && Date.now() - lastDown >= QUIET_MS)
-            return true
+          const quiet = restless || Date.now() - lastDown >= QUIET_MS
+          if (viewer !== null && held.length === 0 && appliedEdit >= sentEdit && quiet) return true
           if (appliedEdit !== answered) {
             answered = appliedEdit
             deadline = Date.now() + timeoutMs
@@ -487,7 +493,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         },
         act: async (run) => {
           run()
-          await settled(STEP_ANSWER_MS)
+          await settled(stepAnswerMs)
           redraw()
         },
         grantGesture: () => {
@@ -520,12 +526,28 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         return toolError(subscription.code, subscription.message)
       }
       try {
-        if (!(await settled(FIRST_DRAW_MS)))
+        // The first snapshot: a worker that is not running starts first. A panel that sent nothing is unavailable.
+        const firstBy = Date.now() + firstDrawMs
+        while (viewer === null && Date.now() < firstBy) await new Promise((resolve) => setTimeout(resolve, 25))
+        if (viewer === null)
           return toolError(
             'panel_unavailable',
             unavailable.at(-1) ??
-              `${moduleId}'s panel "${panel.id}" sent nothing within ${FIRST_DRAW_MS / 1000} s. Read extension.dev.events for its worker's log.`,
+              `${moduleId}'s panel "${panel.id}" sent nothing within ${firstDrawMs / 1000} s. Read extension.dev.events for its worker's log.`,
           )
+        // Then a moment with nothing new. A panel that never has one is still drawn as it is now, with a warning,
+        // and each step waits only until the panel has answered it.
+        if (!(await settled(stepAnswerMs))) {
+          if (viewer === null)
+            return toolError(
+              'panel_unavailable',
+              unavailable.at(-1) ?? `${moduleId}'s panel "${panel.id}" stopped answering.`,
+            )
+          restless = true
+          warnings.add(
+            `The panel never went quiet: it kept sending changes for ${stepAnswerMs / 1000} s after it was drawn, so this is one moment of it, and each step waited only until the panel answered it.`,
+          )
+        }
         const done: string[] = []
         for (const [at, step] of steps.entries()) {
           try {

@@ -45,7 +45,7 @@ function notesPanel(): SurfacePanel {
 }
 
 /** The tool over a real surface hub, whose worker is the panel itself, run in this process. */
-function harness(panel: SurfacePanel = notesPanel()) {
+function harness(panel: SurfacePanel = notesPanel(), waits?: { firstDrawMs?: number; stepAnswerMs?: number }) {
   // The hub and the port refer to each other: the worker's envelopes go back through the hub.
   let hub: ReturnType<typeof createSurfacePanelHub> | null = null
   const port: SurfaceWorkerPort = {
@@ -91,6 +91,7 @@ function harness(panel: SurfacePanel = notesPanel()) {
       emit: () => undefined,
       surfaces: () => hub!,
     }),
+    ...(waits ? { waits } : {}),
   })
   const call = async (args: Record<string, unknown>, context?: McpConnectionContext): Promise<Answer> =>
     answerOf(await tool.handler(args, context))
@@ -198,4 +199,62 @@ test('the refusals, errors, warnings and openings are listed up to a bound each,
   assert.equal(lists.refusals[0], 'refusal 0')
   assert.deepEqual(leftOut, { refusals: 25 })
   assert.ok(lists.errors[0]!.length <= 501)
+})
+
+test('a panel that never goes quiet is drawn as it is, with a warning, and its steps wait only for their answers', async () => {
+  const panel = definePanel<{ tick: number }>({
+    id: 'notes',
+    layout: Stack({
+      children: [
+        Text({ text: bind('/tick') }),
+        Input({ label: 'Note', value: bind('/view/note'), onChange: action('note.change') }),
+        Text({ text: bind('/view/heard') }),
+      ],
+    }),
+    load: () => ({ tick: 0 }),
+    view: () => ({ note: '', heard: '' }),
+    actions: {
+      'note.change': ({ context, view }) => view.write('/view/heard', String(context.$event ?? '')),
+    },
+  })
+  // The panel changes its model more often than the viewer's moment of quiet, for as long as the test runs.
+  const ticking = setInterval(() => panel.model(null).update((model) => void (model.tick += 1)), 20)
+  try {
+    const { call } = harness(panel, { firstDrawMs: 5_000, stepAnswerMs: 1_000 })
+    const started = Date.now()
+    const answer = await call({
+      moduleId: MODULE_ID,
+      steps: [
+        { action: 'type', target: { label: 'Note' }, text: 'a' },
+        { action: 'type', target: { label: 'Note' }, text: 'b' },
+        { action: 'type', target: { label: 'Note' }, text: 'c' },
+      ],
+    })
+    const took = Date.now() - started
+    assert.equal(answer.isError, false, JSON.stringify(answer.data))
+    assert.equal(answer.data.stepsDone, 3)
+    assert.ok(
+      (answer.data.warnings as string[]).some((warning) => warning.includes('never went quiet')),
+      JSON.stringify(answer.data.warnings),
+    )
+    const outline = answer.data.outline as string[]
+    assert.ok(
+      outline.some((line) => line.trim().startsWith('Text') && line.includes('"c"')),
+      outline.join('\n'),
+    )
+    // One wait for the quiet that never comes, and then each step only as long as the panel takes to answer it.
+    assert.ok(took < 3_000, `the call took ${took} ms`)
+  } finally {
+    clearInterval(ticking)
+  }
+}, 30_000)
+
+test('a panel that sends nothing is unavailable', async () => {
+  const silent = definePanel({ id: 'notes', layout: Stack({ children: [Text({ text: 'never sent' })] }) })
+  // The worker never answers the subscribe, as a worker that hangs in its panel's load.
+  silent.server.subscribe = () => new Promise<void>(() => undefined)
+  const { call } = harness(silent, { firstDrawMs: 300 })
+  const answer = await call({ moduleId: MODULE_ID })
+  assert.equal(answer.isError, true)
+  assert.equal(answer.data.error.code, 'panel_unavailable')
 })
