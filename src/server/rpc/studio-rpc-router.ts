@@ -672,6 +672,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       toolset?: string
       moduleId?: string
       moduleMethod?: string
+      panelId?: string
       serverId?: string
       localPort?: number
     },
@@ -689,12 +690,29 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(params.toolset ? { toolset: params.toolset } : {}),
       ...(params.moduleId ? { moduleId: params.moduleId } : {}),
       ...(params.moduleMethod ? { moduleMethod: params.moduleMethod } : {}),
+      ...(params.panelId ? { panelId: params.panelId } : {}),
       ...(params.serverId ? { serverId: params.serverId } : {}),
       ...(params.localPort ? { localPort: params.localPort } : {}),
       ok: answer.ok,
       ...(answer.ok ? {} : { code: answer.error.code }),
       durationMs: now() - started,
     })
+  }
+
+  /** What a surface panel's action names, for the audit: the extension, its panel and the workspace, from the viewer. */
+  function surfaceAuditTargets(
+    context: StudioRequestContext,
+    read: unknown,
+  ): { moduleId?: string; panelId?: string; workspaceId?: string } {
+    const viewer = (read as { viewer?: unknown } | null)?.viewer
+    const panel =
+      typeof viewer === 'string' ? (options.modules?.surfaces()?.panelOf(context.connectionId, viewer) ?? null) : null
+    if (!panel) return {}
+    return {
+      moduleId: panel.extensionId,
+      panelId: panel.panelId,
+      ...(panel.workspaceId === null ? {} : { workspaceId: panel.workspaceId }),
+    }
   }
 
   type CommandRefused = Refused<StableCode | 'ceiling_exceeded'>
@@ -2375,15 +2393,23 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     // An extension's surface panels: who acts is built from this connection's
     // grant for each action, and the panel decides what that one may do.
-    'surfaces.act': ({ viewer, up }, { grant, context }) => {
-      const surfaces = options.modules?.surfaces() ?? null
-      if (!surfaces) return unserved('surfaces.act')
-      surfaces.act(context.connectionId, viewer, up, {
-        surface: surfaceInvokerOfGrant(grant, context),
-        extension: extensionInvokerOfGrant(grant, context),
-      })
-      return { ok: true, result: {} }
-    },
+    // An action may change the extension's data: it is taken once per command id, so one sent again after a
+    // lost connection reaches the panel once.
+    'surfaces.act': ({ viewer, up, commandId }, { grant, context, voice }) =>
+      once(
+        keptId('surfaces.act', grant, commandId),
+        async () => {
+          const surfaces = options.modules?.surfaces() ?? null
+          if (!surfaces) return unserved('surfaces.act')
+          surfaces.act(context.connectionId, viewer, up, {
+            surface: surfaceInvokerOfGrant(grant, context),
+            extension: extensionInvokerOfGrant(grant, context),
+          })
+          return { ok: true as const, result: {} }
+        },
+        voice,
+        'surfaces.act',
+      ),
     'surfaces.reopen': ({ viewer, args }, { grant, context }) => {
       const surfaces = options.modules?.surfaces() ?? null
       if (!surfaces) return unserved('surfaces.reopen')
@@ -2725,7 +2751,11 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           grant,
           method,
           started,
-          { ...auditTargets(read), ...(published ? { localPort: published } : {}) },
+          {
+            ...auditTargets(read),
+            ...(published ? { localPort: published } : {}),
+            ...(method === 'surfaces.act' ? surfaceAuditTargets(context, read) : {}),
+          },
           answer,
           created,
         )

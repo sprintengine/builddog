@@ -465,6 +465,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
         ...(entry.tools !== undefined ? { tools: entry.tools } : {}),
         ...(entry.moduleId ? { moduleId: entry.moduleId } : {}),
         ...(entry.moduleMethod ? { method: entry.moduleMethod } : {}),
+        ...(entry.panelId ? { panel: entry.panelId } : {}),
         ...(entry.serverId ? { serverId: entry.serverId } : {}),
         ...(entry.localPort ? { port: entry.localPort } : {}),
       },

@@ -15,11 +15,12 @@ import {
 
 const up = { surface: 'tasks', edit: 1, revision: 0, message: { version: 'v1.0', action: { name: 'task.add' } } }
 
-test('the surface panels are read with extensions:read, behind their own capability', () => {
+test('the surface panels are read with extensions:read, behind their own capability, and an action is a mutation', () => {
   for (const [method, spec] of Object.entries(STUDIO_SURFACES_METHODS)) {
     assert.equal(spec.capability, STUDIO_SURFACE_PANELS_CAPABILITY, method)
     assert.equal(spec.scope, 'extensions:read', method)
-    assert.equal(spec.mutation, false, method)
+    // An action may change the extension's data; a reopen starts one viewer's own view again.
+    assert.equal(spec.mutation, method === 'surfaces.act', method)
     assert.equal(spec.owner, undefined, method)
     assert.equal(STUDIO_METHODS[method as keyof typeof STUDIO_METHODS], spec, `${method} is in the merged table`)
   }
@@ -71,17 +72,24 @@ test('a subscription names its extension, panel and workspace, and drops what it
 
 test('an action is measured before its shape is read, and keeps only its own members', () => {
   assert.deepEqual(
-    parseStudioMethodParams('surfaces.act', { viewer: 'v1', up: { ...up, extra: 1 }, invoker: 'owner' }),
+    parseStudioMethodParams('surfaces.act', {
+      viewer: 'v1',
+      up: { ...up, extra: 1 },
+      invoker: 'owner',
+      commandId: 'act-1',
+    }),
     {
       ok: true,
-      params: { viewer: 'v1', up },
+      params: { viewer: 'v1', up, commandId: 'act-1' },
     },
   )
+  // An action is a mutation, once per command id.
+  assert.equal(parseStudioMethodParams('surfaces.act', { viewer: 'v1', up }).ok, false)
   const big = {
     ...up,
     message: { action: { name: 'task.add', context: { text: 'x'.repeat(STUDIO_SURFACE_LIMITS.upBytes) } } },
   }
-  const refused = parseStudioMethodParams('surfaces.act', { viewer: 'v1', up: big })
+  const refused = parseStudioMethodParams('surfaces.act', { viewer: 'v1', up: big, commandId: 'act-2' })
   assert.equal(refused.ok ? null : refused.code, 'too_large')
   for (const wrong of [
     { ...up, edit: 0 },
@@ -89,8 +97,8 @@ test('an action is measured before its shape is read, and keeps only its own mem
     { ...up, message: [] },
     { ...up, surface: '' },
   ])
-    assert.equal(parseStudioMethodParams('surfaces.act', { viewer: 'v1', up: wrong }).ok, false)
-  assert.equal(parseStudioMethodParams('surfaces.act', { up }).ok, false)
+    assert.equal(parseStudioMethodParams('surfaces.act', { viewer: 'v1', up: wrong, commandId: 'act-3' }).ok, false)
+  assert.equal(parseStudioMethodParams('surfaces.act', { up, commandId: 'act-4' }).ok, false)
 })
 
 test('a reopen names its viewer and carries args within the open limits', () => {

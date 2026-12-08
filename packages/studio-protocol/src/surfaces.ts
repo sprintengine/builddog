@@ -86,9 +86,18 @@ export type StudioSurfacePanelRef = {
 }
 
 export type StudioSurfacesMethodMap = {
-  /** Send one action up to the viewer named. Answered once the Studio has taken it; the panel answers with an envelope. */
-  'surfaces.act': { params: { viewer: string; up: StudioSurfaceUp }; result: Record<string, never> }
-  /** The panel is opened again with new `args`: its view starts again from them. */
+  /**
+   * Send one action up to the viewer named, once per `commandId`. Answered
+   * once the Studio has taken it; the panel answers with an envelope. It may
+   * change the extension's data, so it is a mutation, audited and never sent
+   * again to a restarted Studio.
+   */
+  'surfaces.act': { params: { viewer: string; up: StudioSurfaceUp; commandId: string }; result: Record<string, never> }
+  /**
+   * The panel is opened again with new `args`: the viewer's own view starts
+   * again from them. It changes nothing that another viewer sees, and sent
+   * twice it starts the view from the same args, so it is a read.
+   */
   'surfaces.reopen': { params: { viewer: string; args?: unknown }; result: Record<string, never> }
 }
 
@@ -233,17 +242,20 @@ export function parseStudioSurfaceDown(value: unknown): StudioSurfaceDown | null
 }
 
 const VIEWER = '"viewer" is the viewer id that the newest envelope carried.'
+const COMMAND_ID = '"commandId" is the client\'s id for this action.'
 
 const surfaces = { scope: 'extensions:read', mutation: false, capability: STUDIO_SURFACE_PANELS_CAPABILITY } as const
 
 export const STUDIO_SURFACES_METHODS: StudioMethodTable<StudioSurfacesMethodMap> = {
   'surfaces.act': {
     ...surfaces,
+    mutation: true,
     params: (value) => {
       if (!id(value.viewer)) return refuse(VIEWER)
+      if (!id(value.commandId)) return refuse(COMMAND_ID)
       const up = parseStudioSurfaceUp(value.up)
       if (!up.ok) return up
-      return studioParams({ viewer: value.viewer, up: up.params })
+      return studioParams({ viewer: value.viewer, up: up.params, commandId: value.commandId })
     },
   },
   'surfaces.reopen': {
