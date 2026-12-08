@@ -5286,6 +5286,11 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/rpc/studio-rpc-connection.ts: why a connection is sent away to come back.
+    studioConnection: {
+      grantChanged: 'This app’s grant changed in BuildDog’s Settings.',
+      pairingChanged: 'This device’s pairing changed in BuildDog’s Settings.',
+    },
     // src/server/local-servers/local-server-share.ts: why a chat's server was not published on the tailnet.
     localServerShare: {
       notLinked: 'That chat has no server with that id.',

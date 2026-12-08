@@ -273,6 +273,7 @@ test('a paired device that is the owner’s own is shown the window’s view, an
   started.auth.change('laptop', { owner: false, scopes: ['conversation:read'] })
   const bye = await device.until((frame) => frame.t === 'bye')
   assert.equal(bye.code, 'resync_required')
+  assert.equal(bye.message, 'This device’s pairing changed in BuildDog’s Settings.')
   const again = attachRaw(started.server, deviceOptions)
   again.send(hello({ token }))
   await again.until((frame) => frame.t === 'welcome')

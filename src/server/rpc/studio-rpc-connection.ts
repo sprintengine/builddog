@@ -69,6 +69,7 @@ import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../backlog/backlog-domain'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
+import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type {
@@ -1932,7 +1933,9 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     if (options.ownViewFor && options.ownViewFor(grant) !== ownWindow) {
       bye(
         'resync_required',
-        'This app’s grant changed in BuildDog’s Settings.',
+        options.pairedDevice === true
+          ? copy.server.studioConnection.pairingChanged
+          : copy.server.studioConnection.grantChanged,
         options.resyncRetryAfterMs?.(grant.clientId) ?? 1_000,
       )
       return
