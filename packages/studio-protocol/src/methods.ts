@@ -161,6 +161,12 @@ import {
 import { STUDIO_CHAT_LIFECYCLE_METHODS, type StudioChatLifecycleMethodMap } from './chat-lifecycle.js'
 import { STUDIO_FILE_VIEWS_METHODS, type StudioFileViewsMethodMap } from './file-views.js'
 import {
+  STUDIO_AGENT_SURFACES_METHODS,
+  STUDIO_AGENT_SURFACES_TOPICS,
+  type StudioAgentSurfacesMethodMap,
+  type StudioAgentSurfacesTopicMap,
+} from './agent-surfaces.js'
+import {
   STUDIO_AGENT_SYNC_METHODS,
   STUDIO_AGENT_SYNC_TOPICS,
   type StudioAgentSyncMethodMap,
@@ -366,6 +372,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioCanvasMethodMap &
   StudioExtensionsMethodMap &
   StudioSurfacesMethodMap &
+  StudioAgentSurfacesMethodMap &
   StudioArtifactsMethodMap &
   StudioAccessMethodMap &
   StudioWebDevicesMethodMap &
@@ -911,6 +918,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_CANVAS_METHODS,
   ...STUDIO_EXTENSIONS_METHODS,
   ...STUDIO_SURFACES_METHODS,
+  ...STUDIO_AGENT_SURFACES_METHODS,
   ...STUDIO_ARTIFACTS_METHODS,
   ...STUDIO_ACCESS_METHODS,
   ...STUDIO_WEB_DEVICES_METHODS,
@@ -982,6 +990,7 @@ export type StudioTopicMap = {
   StudioCanvasTopicMap &
   StudioExtensionsTopicMap &
   StudioSurfacesTopicMap &
+  StudioAgentSurfacesTopicMap &
   StudioArtifactsTopicMap &
   StudioAccessTopicMap &
   StudioWebDevicesTopicMap &
@@ -1037,6 +1046,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_CANVAS_TOPICS,
   ...STUDIO_EXTENSIONS_TOPICS,
   ...STUDIO_SURFACES_TOPICS,
+  ...STUDIO_AGENT_SURFACES_TOPICS,
   ...STUDIO_ARTIFACTS_TOPICS,
   ...STUDIO_ACCESS_TOPICS,
   ...STUDIO_WEB_DEVICES_TOPICS,
