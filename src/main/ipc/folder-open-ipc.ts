@@ -100,7 +100,7 @@ type EditorLauncherSpec = {
   notTheEditor?(candidate: string, probe: LauncherProbe): boolean
 }
 
-// not-copy: The table holds command names, app bundle names and bundle ids that the search for each editor matches.
+// not-copy-block: The table holds command names, app bundle names and bundle ids that the search for each editor matches.
 const EDITOR_LAUNCHERS: Record<Exclude<FolderOpenTargetId, 'finder'>, EditorLauncherSpec> = {
   vscode: {
     cliNames: ['code'],
@@ -224,7 +224,7 @@ const EDITOR_LAUNCHERS: Record<Exclude<FolderOpenTargetId, 'finder'>, EditorLaun
   },
 }
 
-// not-copy: The table holds the product names of the editors, which are names rather than words.
+// not-copy-block: The table holds the product names of the editors, which are names rather than words.
 const TARGET_NAMES: Record<FolderOpenTargetId, string> = {
   vscode: 'VS Code',
   'vscode-insiders': 'VS Code Insiders',

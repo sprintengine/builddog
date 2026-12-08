@@ -40,7 +40,7 @@ export type SignInFlow = {
   kind: 'device-code' | 'browser' | 'paste'
 }
 
-// not-copy: A table of the command-line tools that sign in here, whose names are product names and not words.
+// not-copy-block: A table of the command-line tools that sign in here, whose names are product names and not words.
 export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
   codex: { name: 'Codex', binary: 'codex', args: ['login', '--device-auth'], kind: 'device-code' },
   cursor: { name: 'Cursor', binary: 'cursor-agent', args: ['login'], env: { NO_OPEN_BROWSER: '1' }, kind: 'browser' },

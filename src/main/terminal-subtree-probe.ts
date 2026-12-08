@@ -306,7 +306,7 @@ function outcomeText(outcome: RunOutcome): string | null {
  * reports. The performance-counter classes would give it directly but can take
  * seconds to answer; two reads of `TotalProcessorTime` do not.
  */
-// not-copy: a PowerShell script that the shell runs, not words that a person reads.
+// not-copy-block: a PowerShell script that the shell runs, not words that a person reads.
 export const WINDOWS_SUBTREE_PROBE_SCRIPT = [
   `$ErrorActionPreference = 'Stop'`,
   `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`,

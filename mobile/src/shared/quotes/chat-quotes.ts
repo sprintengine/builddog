@@ -536,7 +536,7 @@ const neutralise = (text: string) => text.replace(/<\/quotes>/giu, '<\\/quotes>'
  * stood, and the passages follow the message once each, in a `<quotes>` block
  * with their comments. A message with no quotes comes back as it was.
  */
-// not-copy: everything that this builds is the message that the agent reads as its input.
+// not-copy-block: everything that this builds is the message that the agent reads as its input.
 export function expandQuotesForAgent(text: string): string {
   const quotes = collectQuotes(text)
   if (!quotes.length) return text

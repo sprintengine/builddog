@@ -123,9 +123,9 @@ function normalizeKeyToken(token: string): string {
   return KEY_ALIASES[compact] ?? compact
 }
 
-// not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
 export function parseKeybinding(input: string): ParsedKeybinding {
   const raw = input.trim()
+  // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
   if (!raw) return { ok: false, error: 'Keybinding is empty.' }
 
   let rawStrokes = raw
@@ -139,12 +139,15 @@ export function parseKeybinding(input: string): ParsedKeybinding {
       .filter(Boolean)
     if (canonicalLikeStrokes.length > 1) rawStrokes = canonicalLikeStrokes
   }
+  // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
   if (rawStrokes.length === 0) return { ok: false, error: 'Keybinding is empty.' }
+  // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
   if (rawStrokes.length > 2) return { ok: false, error: 'Only one or two-stroke chords are supported.' }
 
   const strokes: KeybindingStroke[] = []
   for (const rawStroke of rawStrokes) {
     const tokens = splitStroke(rawStroke)
+    // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
     if (tokens.length === 0) return { ok: false, error: 'Stroke is empty.' }
 
     // A stroke that is nothing BUT a modifier name is legal: the modifier is
@@ -168,11 +171,14 @@ export function parseKeybinding(input: string): ParsedKeybinding {
         modifiers.add(modifier)
         continue
       }
+      // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
       if (key !== null) return { ok: false, error: `Stroke "${rawStroke}" has more than one key.` }
       key = normalizeKeyToken(token)
     }
 
+    // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
     if (key === null) return { ok: false, error: `Stroke "${rawStroke}" is missing a key.` }
+    // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
     if (MODIFIER_ALIASES[key]) return { ok: false, error: `Stroke "${rawStroke}" is missing a key.` }
     if (
       key.length !== 1 &&
@@ -180,6 +186,7 @@ export function parseKeybinding(input: string): ParsedKeybinding {
         key,
       )
     ) {
+      // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
       return { ok: false, error: `Unsupported key "${key}".` }
     }
 
@@ -202,6 +209,7 @@ export function parseKeybinding(input: string): ParsedKeybinding {
   ) {
     return {
       ok: false,
+      // not-copy: No caller shows these parse errors. Every caller only checks `ok` and drops the reason.
       error: 'A modifier on its own only binds as a double tap of the same modifier, e.g. "Shift Shift".',
     }
   }
@@ -293,7 +301,7 @@ export function renderKeybinding(input: string | KeybindingChord, platform: Keyb
     .join(isModifierTapChord(chord.chord) ? ' ' : ' then ')
 }
 
-// not-copy: these are search words that a typed query is matched against, and nothing shows them.
+// not-copy-block: these are search words that a typed query is matched against, and nothing shows them.
 const GLYPH_WORDS: Record<string, string> = {
   '⌘': 'cmd command',
   '⌃': 'ctrl control',

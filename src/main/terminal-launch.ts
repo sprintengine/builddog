@@ -765,7 +765,7 @@ export const SHELL_INTEGRATION_BASH_PROMPT_COMMAND: string = [
 ].join('; ')
 
 /** zsh's emitter plus the `precmd` hook that runs it, appended to our `.zshrc`. */
-// not-copy: zsh lines that the shell runs, not words that a person reads.
+// not-copy-block: zsh lines that the shell runs, not words that a person reads.
 const OSC7_ZSH_HOOK: string = [
   '__sprintengine_osc7_cwd() {',
   // The user's option set is theirs; this function should not depend on it.
@@ -799,7 +799,7 @@ const OSC7_ZSH_HOOK: string = [
  * same rule independently — see `terminalShellMarks.ts` — because the marks are
  * attacker-controlled and this hook is not the only thing that can print them.)
  */
-// not-copy: zsh lines that the shell runs, not words that a person reads.
+// not-copy-block: zsh lines that the shell runs, not words that a person reads.
 const OSC133_ZSH_HOOK: string = [
   '__sprintengine_osc133_precmd() {',
   // Before `emulate`, before anything: any command at all replaces `$?`.
@@ -852,7 +852,7 @@ const OSC133_ZSH_HOOK: string = [
  * `.zshrc` and a login shell silently loses its `.zprofile`.
  */
 export function buildShellIntegrationZshShim(fileName: '.zshenv' | '.zprofile' | '.zshrc' | '.zlogin'): string {
-  // not-copy: a generated zsh file that the shell runs; its comments are for the shell file, which the app never shows.
+  // not-copy-block: a generated zsh file that the shell runs; its comments are for the shell file, which the app never shows.
   const lines = [
     '# BuildDog shell integration (OSC 7 working directory, OSC 133 prompt marks).',
     '# Generated — rewritten on every terminal launch, so do not edit.',
@@ -2005,7 +2005,7 @@ export function buildCodexLegacyNativeAgentLaunchPowerShellScript(
   // PowerShell 5.1 loses embedded quotes in TOML overrides and user prompts.
   const [encodeArgs, ...invoke] = buildNativeWindowsInvocation(args)
 
-  // not-copy: PowerShell lines that the shell runs, not words that a person reads.
+  // not-copy-block: PowerShell lines that the shell runs, not words that a person reads.
   return [
     `$ErrorActionPreference = 'Continue'`,
     `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,

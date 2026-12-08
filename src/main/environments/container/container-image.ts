@@ -47,7 +47,7 @@ type AgentRecipe = { cli: string; name: string; binary: string } & (
   { npm: string; version: string } | { script: string; dir: string; linkFrom: string }
 )
 
-// not-copy: The table holds the product names of the agent command-line tools that the image installs.
+// not-copy-block: The table holds the product names of the agent command-line tools that the image installs.
 const AGENTS: readonly AgentRecipe[] = [
   { cli: 'claude-code', name: 'Claude Code', npm: '@anthropic-ai/claude-code', version: '2.1.325', binary: 'claude' },
   { cli: 'codex', name: 'Codex', npm: '@openai/codex', version: '0.169.0', binary: 'codex' },
@@ -136,7 +136,7 @@ export function imageFor(clis: readonly string[], without: readonly string[] = [
     cli: name,
     why: copy.main.environments.container.containerImage.hasNoLinuxBuildBuildDog(name),
   }))
-  // not-copy: The Dockerfile is read by Docker and its digest names the image, so its lines are not words that the app shows.
+  // not-copy-block: The Dockerfile is read by Docker and its digest names the image, so its lines are not words that the app shows.
   const dockerfile = lines(
     "# Studio's image for a container: written by Studio (container-image.ts), not edited.",
     `FROM ${BASE_IMAGE}`,

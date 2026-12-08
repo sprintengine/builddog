@@ -27,7 +27,7 @@ function unhandled(item: never): null {
  * traffic the agent lanes carry.
  */
 export function codexTool(item: ThreadItem): CodexTool | null {
-  // not-copy: the names of tools, which the chat's rows compare as they do the CLIs' own tool names.
+  // not-copy-block: the names of tools, which the chat's rows compare as they do the CLIs' own tool names.
   switch (item.type) {
     case 'commandExecution':
       return { name: 'Bash', kind: 'command', input: { command: item.command, cwd: item.cwd } }

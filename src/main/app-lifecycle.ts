@@ -612,7 +612,7 @@ export function registerAppLifecycle({
     releasePollerActivity?.()
     releasePollerActivity = null
     let serverStopped: Promise<unknown> = Promise.resolve()
-    // not-copy: the names of the shutdown steps reach only the log and the diagnostics file.
+    // not-copy-block: the names of the shutdown steps reach only the log and the diagnostics file.
     const legs: Array<[name: string, task: () => unknown]> = [
       // First, while every chat still works: the server writes down what the
       // quit cuts short, before anything of the shell's own stops.

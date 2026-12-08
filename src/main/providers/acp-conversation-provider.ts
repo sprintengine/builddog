@@ -182,7 +182,7 @@ function opencodeRules(rules: Record<string, string>): Record<string, string> {
 }
 
 /** Profiles are protocol observations, not guesses based on a CLI's terminal features. */
-// not-copy: the table holds product names and command lines, and its sentences are already read from the catalogue.
+// not-copy-block: the table holds product names and command lines, and its sentences are already read from the catalogue.
 export const ACP_PROFILES: AcpProfile[] = [
   {
     id: 'cursor-agent',

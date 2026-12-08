@@ -1617,7 +1617,7 @@ function recordGuardHoldSkip(
       cli: session?.cli ?? null,
       workspaceId: session?.workspaceId ?? null,
     })
-    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
+    // not-copy-block: This entry goes only to the diagnostics log on disk, which no window shows.
     logReapDiagnostic?.({
       level: 'info',
       title: 'Terminal reaper',
@@ -1792,7 +1792,7 @@ export function runIdleAgentReapSweep(
       kind: session.kind,
       idleMs,
     })
-    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
+    // not-copy-block: This entry goes only to the diagnostics log on disk, which no window shows.
     logReapDiagnostic?.({
       level: 'info',
       title: 'Terminal reaper',

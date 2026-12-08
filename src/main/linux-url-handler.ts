@@ -69,7 +69,7 @@ export function escapeExecProgram(value: string): string {
 }
 
 export function renderUrlHandlerEntry(scheme: string, appImage: string): string {
-  // not-copy: these are the keys and values of a desktop entry file, which the desktop's URL handling reads.
+  // not-copy-block: these are the keys and values of a desktop entry file, which the desktop's URL handling reads.
   return [
     '[Desktop Entry]',
     'Type=Application',

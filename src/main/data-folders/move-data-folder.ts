@@ -292,7 +292,7 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
 
 /** A sentence for the diagnostics log about a move worth noting, or null for one that is not. */
 export function describeDataFolderMove(move: DataFolderMove, what: string): string | null {
-  // not-copy: These sentences only go into the diagnostics log (see dataFolderMoveLines).
+  // not-copy-block: These sentences only go into the diagnostics log (see dataFolderMoveLines).
   switch (move.outcome) {
     case 'moved':
       return move.linked

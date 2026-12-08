@@ -724,7 +724,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     },
     async stop({ drain, onLeg }) {
       clearTimeout(discoveryTimer)
-      // not-copy: Shutdown legs are named for the log and matched by name against the urgent set below.
+      // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that
         // the quit cuts short are written down, to be sent on after the restart.

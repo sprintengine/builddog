@@ -105,7 +105,7 @@ export function parseDestination(input: string): DestinationCheck {
 }
 
 /** The fixed options every Studio session runs with, before the destination. */
-// not-copy: These are ssh's own command-line options.
+// not-copy-block: These are ssh's own command-line options.
 export const SSH_FIXED_OPTIONS = [
   '-T',
   '-o',

@@ -49,12 +49,13 @@ export function triageLogDirectories(input: {
   env: NodeJS.ProcessEnv
   serverLogsDir: string
 }): string[] {
-  // not-copy: These are the names of folders on disk that the operating system gives each app's logs.
   const desktop = (app: string) =>
     input.platform === 'darwin'
-      ? posix.join(input.home, 'Library', 'Logs', app)
+      ? // not-copy: These are the names of folders on disk that the operating system gives each app's logs.
+        posix.join(input.home, 'Library', 'Logs', app)
       : input.platform === 'win32'
-        ? win32.join(input.env.APPDATA?.trim() || win32.join(input.home, 'AppData', 'Roaming'), app, 'logs')
+        ? // not-copy: These are the names of folders on disk that the operating system gives each app's logs.
+          win32.join(input.env.APPDATA?.trim() || win32.join(input.home, 'AppData', 'Roaming'), app, 'logs')
         : posix.join(input.env.XDG_CONFIG_HOME?.trim() || posix.join(input.home, '.config'), app, 'logs')
   // not-copy: The names that the desktop app has had, which name the folders that its logs were written to.
   return [
@@ -121,7 +122,7 @@ export async function readTriageEntries(
 }
 
 /** What the agent is asked, with the facts and the entries in it. */
-// not-copy: The prompt that is sent to the person's agent CLI as its input.
+// not-copy-block: The prompt that is sent to the person's agent CLI as its input.
 export function triagePrompt(facts: TriageFacts, entries: readonly string[]): string {
   return [
     'You are helping someone work out what is wrong with their BuildDog install, an Electron app that runs agent CLIs (Claude Code, Codex and others) in chats and terminals.',

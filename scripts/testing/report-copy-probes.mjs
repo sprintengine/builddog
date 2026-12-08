@@ -136,6 +136,53 @@ probe('a not-copy marker with a reason covers the next statement, property or el
   )
 })
 
+probe('a plain marker on a function, a class or a long node is refused and covers nothing', () => {
+  const long = Array.from({ length: 14 }, (_, i) => `  'Name ${i}',`).join('\n')
+  const { found, marked, refused } = scanSourceMarked(
+    'src/renderer/src/Probe.ts',
+    `
+// not-copy: the whole function is a prompt
+export function brief() {
+  throw new Error('The folder is gone.')
+}
+// not-copy: names
+const names = [
+${long}
+]
+`,
+  )
+  assert.deepEqual(marked, [])
+  assert.equal(found.length, 15)
+  assert.deepEqual(
+    refused.map((marker) => [marker.line, marker.wide]),
+    [
+      [2, 'a function or a class'],
+      [6, '16 lines'],
+    ],
+  )
+})
+
+probe('a not-copy-block marker covers a whole block and is listed with its line count', () => {
+  const { found, marked, blocks, refused } = scanSourceMarked(
+    'src/renderer/src/Probe.ts',
+    `
+// not-copy-block: the report is pasted into an agent as its input
+export function report() {
+  throw new Error('The folder is gone.')
+}
+`,
+  )
+  assert.deepEqual(found, [])
+  assert.deepEqual(refused, [])
+  assert.deepEqual(
+    marked.map((hit) => [hit.text, hit.block]),
+    [['The folder is gone.', 2]],
+  )
+  assert.deepEqual(blocks, [
+    { file: 'src/renderer/src/Probe.ts', line: 2, lines: 3, reason: 'the report is pasted into an agent as its input' },
+  ])
+})
+
 probe('a refusal helper counts its argument whatever its shape', () => {
   const file = 'src/renderer/src/Probe.ts'
   assert.deepEqual(words(file, "refuse('Pick a folder first')"), ['Pick a folder first'])

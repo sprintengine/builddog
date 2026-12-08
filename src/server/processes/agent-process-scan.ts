@@ -261,13 +261,17 @@ export function parseProcStat(
 const BROWSER =
   /(?:^|\/)(Google Chrome(?: for Testing| Canary| Beta| Dev)?|Chromium|chrome-headless-shell|headless_shell|chrome|chromium(?:-browser)?|msedge|Microsoft Edge|firefox|Brave Browser|brave)( Helper[^/]*?)?(?=\s|$)/iu
 
-// not-copy: The browsers' product names, which are names and not words.
 function browserBrand(name: string): string {
   const lower = name.toLowerCase()
+  // not-copy: The browsers' product names, which are names and not words.
   if (lower.includes('chromium')) return 'Chromium'
+  // not-copy: The browsers' product names, which are names and not words.
   if (lower.includes('edge')) return 'Edge'
+  // not-copy: The browsers' product names, which are names and not words.
   if (lower.includes('firefox')) return 'Firefox'
+  // not-copy: The browsers' product names, which are names and not words.
   if (lower.includes('brave')) return 'Brave'
+  // not-copy: The browsers' product names, which are names and not words.
   return 'Chrome'
 }
 

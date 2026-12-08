@@ -53,7 +53,7 @@ export function offersFolderOpenMenu(available: readonly FolderOpenTargetId[]): 
   return available.length > 1
 }
 
-// not-copy: a table of editor product names, which stay as each product spells them.
+// not-copy-block: a table of editor product names, which stay as each product spells them.
 const EDITOR_LABELS: Record<Exclude<FolderOpenTargetId, 'finder'>, string> = {
   vscode: 'VS Code',
   'vscode-insiders': 'VS Code Insiders',

@@ -76,7 +76,7 @@ function targetLines(): string[] {
 }
 
 function fetchLines(): string[] {
-  // not-copy: This is part of the shell script that the machine runs, and its fail reasons are parsed back by the app.
+  // not-copy-block: This is part of the shell script that the machine runs, and its fail reasons are parsed back by the app.
   return [
     '[ -n "$url" ] || fail "fetch-target $(uname -s)-$(uname -m)"',
     'if command -v curl >/dev/null 2>&1; then curl -fsSL "$url" -o "$stage/node.tgz" || fail "fetch $url"',
@@ -120,7 +120,7 @@ export function buildConnectScript(input: ConnectScriptInput): string {
   const indent = (lines: readonly string[]) => lines.map((line) => `    ${line}`)
   // Never run a program from a tree another user could have put there.
   const ownedCheck = `    { owned "$base" && owned "$app"; } || { printf '%sFAIL base-owner %s\\n' "$P" "$base"; exit 7; }`
-  // not-copy: This is the shell script that the machine runs, and its probe lines are parsed back by the app.
+  // not-copy-block: This is the shell script that the machine runs, and its probe lines are parsed back by the app.
   return compoundScript([
     'set -u',
     `P='${MARK}'`,

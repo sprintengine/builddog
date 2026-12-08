@@ -35,8 +35,8 @@ export const GATEWAY_WORKTREE_LEASE_TOOLS: WorktreeLeaseToolNames = {
   server: STUDIO_MCP_SERVER_ID,
 }
 
-// not-copy: part of the instruction that a chat's agent receives as its input, which no person reads in the app.
 const leaseAndRelease = (tools: WorktreeLeaseToolNames) =>
+  // not-copy: part of the instruction that a chat's agent receives as its input, which no person reads in the app.
   `\`${tools.lease}\`${tools.server ? ` from its \`${tools.server}\` MCP server` : ''} ` +
   `(and \`${tools.release}\` when done)`
 

@@ -88,7 +88,7 @@ const MIN_TITLE_LENGTH = 3
  * "i" — a shorter alternative matching first would strip one word and strand the
  * rest of the filler in the title.
  */
-// not-copy: these openers are matched against what a person types, and are never shown
+// not-copy-block: these openers are matched against what a person types, and are never shown
 const LEADING_FILLER = [
   'i was wondering if you could',
   'i was wondering whether you could',

@@ -83,7 +83,7 @@ export function createMockConversationProvider(
       if (input.message === '/tools') {
         return [
           event(input, 'turn_started', { turnId: input.turnId }),
-          // not-copy: the names of the CLI's tools, which the chat's rows compare.
+          // not-copy-block: the names of the CLI's tools, which the chat's rows compare.
           ...[
             'Bash',
             'Edit',

@@ -26,7 +26,7 @@ const PLAIN_TEXT: LanguageEntry = { name: copy.ui.codeBlockModel.plainText }
 // highlighter colours them; `highlight` is set only for the tags the highlighter
 // would otherwise not recognise, so a `.mjs` read or a ```jsonc block still gets
 // colour.
-// not-copy: the names of languages and file formats, which stay the same in every language; the few plain words among them come from the catalogue.
+// not-copy-block: the names of languages and file formats, which stay the same in every language; the few plain words among them come from the catalogue.
 const LANGUAGES: Record<string, LanguageEntry> = {
   typescript: TYPESCRIPT,
   ts: TYPESCRIPT,

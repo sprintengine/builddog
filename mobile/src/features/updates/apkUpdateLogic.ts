@@ -114,28 +114,37 @@ export function isTrustedApkUrl(url: unknown): url is string {
 }
 
 /** The manifest the publish job writes, checked field by field. */
-// not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
 export function parseUpdateManifest(raw: unknown): ManifestResult {
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, reason: "not an object" };
   const record = raw as Record<string, unknown>;
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (record.schema !== 1) return { ok: false, reason: "unknown schema" };
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (record.packageName !== PACKAGE_NAME) return { ok: false, reason: "another app's manifest" };
   const versionCode = record.versionCode;
   if (typeof versionCode !== "number" || !Number.isSafeInteger(versionCode) || versionCode < 1) {
+    // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
     return { ok: false, reason: "bad versionCode" };
   }
   const versionName = typeof record.versionName === "string" ? record.versionName.trim() : "";
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!versionName || versionName.length > 100) return { ok: false, reason: "bad versionName" };
   const commit = typeof record.commit === "string" ? record.commit.toLowerCase() : "";
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!/^[0-9a-f]{40}$/.test(commit)) return { ok: false, reason: "bad commit" };
   const sha256 = normalizeSha256(record.sha256);
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!sha256) return { ok: false, reason: "bad sha256" };
   const size = record.size;
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 1 || size > MAX_APK_BYTES) {
+    // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
     return { ok: false, reason: "bad size" };
   }
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!isTrustedApkUrl(record.url)) return { ok: false, reason: "untrusted url" };
   const certSha256 = normalizeCertSha256(record.certSha256);
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (certSha256 !== RELEASE_CERT_SHA256) return { ok: false, reason: "not the release certificate" };
   return { ok: true, manifest: { versionCode, versionName, commit, sha256, size, url: record.url, certSha256 } };
 }

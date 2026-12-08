@@ -40,7 +40,7 @@ function inlineStyles(colors: ExportPalette) {
   const ui = cssList(lightTokenValue('--sem-font-family-ui') ?? 'sans-serif')
   const mono = cssList(lightTokenValue('--sem-font-family-mono') ?? 'monospace')
   const hex = (value: string) => `#${value}`
-  // not-copy: these are inline CSS declarations for the exported HTML, not words.
+  // not-copy-block: these are inline CSS declarations for the exported HTML, not words.
   return {
     root: `font-family: ${ui}; font-size: 14px; line-height: 1.5; color: ${hex(colors.text)}; background: ${hex(colors.surface)};`,
     title: `margin: 0 0 8px; font-size: 22px; line-height: 1.25; color: ${hex(colors.strong)};`,

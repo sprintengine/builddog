@@ -74,7 +74,7 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
   // Two chats started together in one checkout share the one catch-up.
   const inFlight = new Map<string, Promise<MainCheckoutCatchUpOutcome>>()
 
-  // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
+  // not-copy-block: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
   return async ({ workspaceId, workspaceRoot }) => {
     const chat = deps.chat(workspaceId)
     const folder = chat?.folderPath
@@ -108,7 +108,6 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
     return outcome
   }
 
-  // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
   async function catchUp(folder: string): Promise<MainCheckoutCatchUpOutcome> {
     const skip = (why: string): MainCheckoutCatchUpOutcome => ({ kind: 'skipped', why })
     const located = await git(folder, [
@@ -118,25 +117,33 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
       '--absolute-git-dir',
       '--git-common-dir',
     ])
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (!located.ok) return skip('not a git checkout')
     const [toplevel, gitDir, common] = located.stdout.split(/\r?\n/u).map((line) => line.trim())
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (!toplevel || !gitDir || !common) return skip('not a git checkout')
     const commonDir = isAbsolute(common) ? common : resolve(toplevel, common)
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (comparablePath(gitDir) !== comparablePath(commonDir)) return skip('a linked worktree')
 
     const ref = await resolvePoolBaseRef(git, toplevel)
     const remoteBranch = ref ? /^[^/]+\/(.+)$/u.exec(ref)?.[1] : undefined
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (!ref || !remoteBranch) return skip('no remote default branch')
     const status = await readSlotStatus(git, toplevel)
     if (!status.ok) return skip(`git status failed: ${status.message}`)
     if (status.status.branch !== remoteBranch) {
+      // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
       return skip(status.status.branch ? `on ${status.status.branch}, not ${remoteBranch}` : 'on a detached HEAD')
     }
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (status.status.trackedPaths.length > 0) return skip('it has uncommitted changes')
     const operation = await operationInProgress(gitDir)
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (operation) return skip(`a ${operation} is in progress`)
     const checkout = await pathSpellings(toplevel)
     for (const path of ((await deps.liveSessionPaths()) ?? []).filter(Boolean)) {
+      // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
       if (insideAny(await pathSpellings(path), checkout)) return skip('another chat has a turn running in it')
     }
 
@@ -145,9 +152,11 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
       log(`${toplevel}: fetching ${ref} failed (${fetched.message ?? 'no reason given'}); using it as it stands`)
     const head = status.status.oid
     const target = await revParseCommit(git, toplevel, ref)
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (!head || !target) return skip(`${ref} could not be read`)
     if (head === target) return { kind: 'current' }
     const behind = await git(toplevel, ['merge-base', '--is-ancestor', head, target])
+    // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
     if (!behind.ok) return skip(`${remoteBranch} has commits ${ref} does not`)
     const counted = await git(toplevel, ['rev-list', '--count', `${head}..${target}`])
     const commits = counted.ok ? Number.parseInt(counted.stdout.trim(), 10) || 0 : 0

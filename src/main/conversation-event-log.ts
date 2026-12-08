@@ -138,8 +138,11 @@ export class ConversationEventLog {
       options.write ??
       (history
         ? (filePath, storageRoot, rows, receipts) => history.append(filePath, storageRoot, rows, receipts)
-        : // not-copy: only a log that was built without a database, which is a programming mistake, raises this.
-          () => Promise.reject(new Error('This chat log keeps nothing: it was given no database.')))
+        : () =>
+            Promise.reject(
+              // not-copy: only a log that was built without a database, which is a programming mistake, raises this.
+              new Error('This chat log keeps nothing: it was given no database.'),
+            ))
     this.onError = options.onError ?? (() => undefined)
     this.onStall =
       options.onStall ??

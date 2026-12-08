@@ -135,7 +135,7 @@ export function createTerminalDiagnostics({ enabled, logMainPerfEvent }: Termina
   ): void {
     if (!session || !enabled) return
 
-    // not-copy: the category of a performance log line, which no window shows.
+    // not-copy-block: the category of a performance log line, which no window shows.
     logMainPerfEvent('Terminal', 'activity-transition', {
       sessionId: session.sessionId,
       kind: session.kind,

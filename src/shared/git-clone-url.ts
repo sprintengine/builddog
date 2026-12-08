@@ -82,7 +82,7 @@ export function providerForHost(rawHost: string): GitHostProvider {
 
 /** The provider's name as a person reads it. */
 export function providerLabel(provider: GitHostProvider): string {
-  // not-copy: these are product names in a lookup table.
+  // not-copy-block: these are product names in a lookup table.
   switch (provider) {
     case 'github':
       return 'GitHub'

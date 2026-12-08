@@ -19,8 +19,8 @@ export function renderSkillInvocationTemplate(
  * agent can follow it, so it is the fallback wherever a native template is
  * absent — one wording, shared by the resolver and the renderer.
  */
-// not-copy: the line is a prompt that tells an agent to use a skill
 export function plainSkillInvocation(skillId: string): string {
+  // not-copy: the line is a prompt that tells an agent to use a skill
   return `Use the ${skillId} skill.`
 }
 

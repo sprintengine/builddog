@@ -195,7 +195,7 @@ const GIT_STASH_PUSH: GitOptions = {
 // not-copy: these are git option names that the approval check compares arguments against.
 const GIT_STASH_APPLY: GitOptions = { short: 'q', long: 'index quiet' }
 
-// not-copy: these are git subcommands and option names that the approval check compares arguments against.
+// not-copy-block: these are git subcommands and option names that the approval check compares arguments against.
 const GIT_OPTIONS: Record<string, GitOptions> = {
   status: {
     short: 'sbvz',

@@ -43,7 +43,13 @@
 //
 // The marker covers the statement, property, argument or element that starts
 // right after it, and nothing else. A marker without a reason covers nothing.
-// What the markers cover is listed in the report, not counted by the gate.
+// One that would reach a function, a class or more than MAX_MARKED_LINES lines
+// is refused, and `--check` fails, so that a sentence added inside it later
+// cannot hide there. A block that is not copy as a whole (a table of names, a
+// script, a prompt built in one place) takes the explicit form
+// `// not-copy-block: <reason>`, which covers the whole node and is listed
+// separately with its line count. What the markers cover is listed in the
+// report, not counted by the gate.
 //
 // The gate is a strict ratchet. `scripts/report-copy-baseline.json` holds how
 // many inline strings each file has, exactly: `--check` fails when a file has
@@ -366,16 +372,51 @@ function visit(node, fn, parent = null) {
   }
 }
 
-const NOT_COPY = /^\s*not-copy:\s*(\S.*?)\s*$/s
+const NOT_COPY = /^\s*not-copy(-block)?:\s*(\S.*?)\s*$/s
+// How far a plain `not-copy:` marker may reach. Past this, or on a function or
+// a class, a sentence added later would hide under it, so the gate refuses it.
+const MAX_MARKED_LINES = 12
+const FUNCTION_LIKE = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'ClassDeclaration',
+  'ClassExpression',
+  'MethodDefinition',
+])
 
-// The source ranges that `not-copy:` comments cover, each with its reason: the
-// outermost node that starts first after the comment.
-function notCopyRanges(program, comments) {
+// Whether a node is, or declares, a function or a class.
+function declaresCode(node) {
+  if (FUNCTION_LIKE.has(node.type)) return true
+  if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration')
+    return node.declaration ? declaresCode(node.declaration) : false
+  if (node.type === 'VariableDeclaration')
+    return node.declarations.some((d) => d.init && FUNCTION_LIKE.has(unwrap(d.init).type))
+  return false
+}
+
+function unwrap(node) {
+  let inner = node
+  while (['TSAsExpression', 'TSSatisfiesExpression', 'ParenthesizedExpression'].includes(inner.type))
+    inner = inner.expression
+  return inner
+}
+
+// What each marker covers: the outermost node that starts first after it.
+// A plain marker that reaches a function, a class or more than
+// MAX_MARKED_LINES lines covers nothing and is refused; `not-copy-block:` is
+// the explicit form for a block that is not copy as a whole.
+function notCopyRanges(program, comments, source) {
   const markers = comments
-    .map((comment) => ({ end: comment.end, reason: NOT_COPY.exec(comment.value)?.[1] }))
-    .filter((marker) => marker.reason)
-  if (markers.length === 0) return []
-  const ranges = markers.map((marker) => ({ ...marker, start: Infinity, stop: -1 }))
+    .map((comment) => {
+      const match = NOT_COPY.exec(comment.value)
+      return match
+        ? { end: comment.end, line: lineOf(source, comment.start), block: Boolean(match[1]), reason: match[2] }
+        : null
+    })
+    .filter(Boolean)
+  if (markers.length === 0) return { ranges: [], refused: [] }
+  const ranges = markers.map((marker) => ({ ...marker, start: Infinity, stop: -1, node: null }))
   visit(program, (node) => {
     if (typeof node.start !== 'number' || node.type === 'Program') return
     // The blank text between JSX elements is not what a marker is about.
@@ -386,10 +427,28 @@ function notCopyRanges(program, comments) {
       if (node.start < range.start || (node.start === range.start && node.end > range.stop)) {
         range.start = node.start
         range.stop = node.end
+        range.node = node
       }
     }
   })
-  return ranges.filter((range) => range.stop >= 0)
+  const kept = []
+  const refused = []
+  for (const range of ranges) {
+    if (range.stop < 0) continue
+    const lines = lineOf(source, range.stop) - lineOf(source, range.start) + 1
+    const wide = declaresCode(range.node) ? 'a function or a class' : lines > MAX_MARKED_LINES ? `${lines} lines` : null
+    if (!range.block && wide) refused.push({ line: range.line, reason: range.reason, wide })
+    else
+      kept.push({
+        start: range.start,
+        stop: range.stop,
+        line: range.line,
+        lines,
+        block: range.block,
+        reason: range.reason,
+      })
+  }
+  return { ranges: kept, refused }
 }
 
 // The inline words in one file's source, and those that a `not-copy:` marker covers.
@@ -430,7 +489,7 @@ export function scanSourceMarked(path, source) {
   const file = toPosix(path)
   const { program, comments } = parseSync(file, source)
   const toolDefinitions = TOOL_DEFINITION_FILE.test(file)
-  const covered = notCopyRanges(program, comments ?? [])
+  const { ranges: covered, refused } = notCopyRanges(program, comments ?? [], source)
   const found = []
   const marked = []
   const seen = new Set()
@@ -441,7 +500,7 @@ export function scanSourceMarked(path, source) {
     seen.add(hit.start)
     const entry = { file, line: lineOf(source, hit.start), kind, text }
     const range = covered.find((r) => hit.start >= r.start && hit.start < r.stop)
-    if (range) marked.push({ ...entry, reason: range.reason })
+    if (range) marked.push({ ...entry, reason: range.reason, ...(range.block ? { block: range.line } : {}) })
     else found.push(entry)
   }
   const lit = (node) => literals(node, source)
@@ -479,7 +538,10 @@ export function scanSourceMarked(path, source) {
       }
     }
   })
-  return { found, marked }
+  const blocks = covered
+    .filter((range) => range.block)
+    .map((range) => ({ file, line: range.line, lines: range.lines, reason: range.reason }))
+  return { found, marked, blocks, refused: refused.map((r) => ({ file, ...r })) }
 }
 
 /** The inline words in one file's source. */
@@ -589,7 +651,17 @@ function main() {
   const catalog = catalogCopy().sort((a, b) => b.text.length - a.text.length)
   const scanned = ROOTS.flatMap(walkFiles).map(scanFile)
   const inline = scanned.flatMap((s) => s.found).sort((a, b) => b.text.length - a.text.length)
-  const marked = scanned.flatMap((s) => s.marked).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
+  const byPlace = (a, b) => a.file.localeCompare(b.file) || a.line - b.line
+  const allMarked = scanned.flatMap((s) => s.marked).sort(byPlace)
+  const marked = allMarked.filter((entry) => entry.block === undefined)
+  const blocks = scanned
+    .flatMap((s) => s.blocks)
+    .sort(byPlace)
+    .map((block) => ({
+      ...block,
+      strings: allMarked.filter((entry) => entry.file === block.file && entry.block === block.line).length,
+    }))
+  const refused = scanned.flatMap((s) => s.refused).sort(byPlace)
   const keep = (entry) => entry.text.length >= min
 
   const counts = {}
@@ -616,7 +688,18 @@ function main() {
       return
     }
     const problems = compareBaseline(counts, baseline, base.baseline)
+    for (const marker of refused)
+      console.error(
+        `${marker.file}:${marker.line}  a not-copy marker reaches ${marker.wide}, so it covers nothing. ` +
+          'Put it above the one statement, property, argument or element that holds the text, ' +
+          'or use `not-copy-block:` for a block that is not copy as a whole.',
+      )
+    if (refused.length > 0) process.exitCode = 1
     if (problems.length === 0) {
+      if (refused.length > 0) {
+        console.error('\nreport-copy: see AGENTS.md, "Words live in one file".')
+        return
+      }
       console.log(`report-copy: no new inline words (${inline.length} left to move into ${CATALOG}).`)
       return
     }
@@ -649,7 +732,13 @@ function main() {
 
   if (process.argv.includes('--json')) {
     const json = JSON.stringify(
-      { catalog: catalog.filter(keep), inline: inline.filter(keep), notCopy: marked.filter(keep) },
+      {
+        catalog: catalog.filter(keep),
+        inline: inline.filter(keep),
+        notCopy: marked.filter(keep),
+        notCopyBlocks: blocks,
+        refusedMarkers: refused,
+      },
       null,
       2,
     )
@@ -662,7 +751,8 @@ function main() {
     '# The app’s words',
     '',
     `${catalog.length} in the catalog (${CATALOG}), ${inline.length} still inline, ` +
-      `${marked.length} marked as not copy. ⚠ marks anything over ${LONG} characters.`,
+      `${marked.length} marked as not copy, ${blocks.length} blocks marked as not copy. ` +
+      `⚠ marks anything over ${LONG} characters.`,
     '',
     '## Catalog',
     '',
@@ -683,6 +773,12 @@ function main() {
     '| Where | Text | Why |',
     '| --- | --- | --- |',
     ...marked.filter(keep).map((e) => `| ${e.file}:${e.line} | ${cell(e.text)} | ${cell(e.reason)} |`),
+    '',
+    '## Blocks marked as not copy',
+    '',
+    '| Where | Lines | Strings | Why |',
+    '| --- | ---: | ---: | --- |',
+    ...blocks.map((b) => `| ${b.file}:${b.line} | ${b.lines} | ${b.strings} | ${cell(b.reason)} |`),
     '',
   ]
   emit(lines.join('\n'))

@@ -74,7 +74,7 @@ export function extensionBriefMarkdown(id: string, request: string): string {
     .split(/\r?\n/)
     .map((line) => (line.trim() ? `> ${line}` : '>'))
     .join('\n')
-  // not-copy: this is the brief that the agent reads first as its input.
+  // not-copy-block: this is the brief that the agent reads first as its input.
   return [
     `# ${extensionDisplayName(id)}`,
     '',

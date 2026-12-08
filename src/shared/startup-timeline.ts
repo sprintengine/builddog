@@ -41,7 +41,7 @@ type StartupMarkSpec = {
 // Declaration order is the order these are EXPECTED to happen and the order the
 // read-out falls back to for equal offsets; the report itself sorts by measured
 // offset, so a phase that lands out of order shows up as exactly that.
-// not-copy: these labels only reach the startup timeline that main writes to its log, which no window shows.
+// not-copy-block: these labels only reach the startup timeline that main writes to its log, which no window shows.
 const STARTUP_MARKS: readonly StartupMarkSpec[] = [
   { id: 'main.process-start', label: 'main process start', source: 'main' },
   { id: 'main.module-evaluated', label: 'main entry evaluated (modules registered)', source: 'main' },
@@ -72,7 +72,7 @@ function isStartupMarkId(value: unknown): value is StartupMarkId {
 
 // Derived spans worth naming: the numbers the bundle-ceiling argument turns on.
 // Each is only reported when both of its marks arrived.
-// not-copy: these labels only reach the startup timeline that main writes to its log, which no window shows.
+// not-copy-block: these labels only reach the startup timeline that main writes to its log, which no window shows.
 const STARTUP_SPANS: readonly {
   id: string
   label: string

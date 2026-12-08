@@ -66,7 +66,7 @@ export type ConnectorEntry = {
 // because those words are common to any plugin directory rather than special to
 // that file. Payments is tested first so a "payments data" style label reads as
 // Payments rather than Data.
-// not-copy: a facet name is a key that code compares, and the section heading reads its title from the catalogue.
+// not-copy-block: a facet name is a key that code compares, and the section heading reads its title from the catalogue.
 const FACET_RULES: ReadonlyArray<{ facet: NamedFacet; test: RegExp }> = [
   { facet: 'Payments', test: /pay|billing|invoic|commerce|checkout|stripe/i },
   {

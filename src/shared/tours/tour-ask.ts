@@ -31,10 +31,11 @@ export function tourAskText(input: {
 }
 
 /** For an agent that did not write the tour: enough to find it again with `tour_status`. */
-// not-copy: the seed is the prompt that a new chat's agent is given
 export function tourAskSeed(input: { tour: Pick<Tour, 'id' | 'title'>; step: StepPlace; question: string }): string {
   return [
+    // not-copy: the seed is the prompt that a new chat's agent is given
     `About the diff tour "${input.tour.title}" (tourId ${input.tour.id}), step "${input.step.id}" — ${input.step.title}, at ${tourStepLocation(input.step)}.`,
+    // not-copy: the seed is the prompt that a new chat's agent is given
     'Read the tour with the tour_status tool and the code at that location, then answer:',
     '',
     input.question.trim(),

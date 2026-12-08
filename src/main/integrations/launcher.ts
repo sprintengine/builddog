@@ -313,7 +313,7 @@ exec "$node" "$payload/$script" "$@"
  * it, because cmd.exe cannot read JSON.
  */
 export function renderWindowsLauncher(): string {
-  // not-copy: This is a batch file that the agent CLIs run, and its rem lines are comments in it.
+  // not-copy-block: This is a batch file that the agent CLIs run, and its rem lines are comments in it.
   const lines = [
     '@echo off',
     'rem BuildDog launcher. Written by the app; rewritten on every start.',
@@ -367,7 +367,7 @@ export function renderWindowsLauncher(): string {
 
 /** The Windows launcher's no-tools MCP server, for when the app is gone. */
 export function renderWindowsEmptyMcp(): string {
-  // not-copy: This is a PowerShell script that answers an agent CLI over MCP when the app is gone, so its words are protocol and instructions that only an agent reads.
+  // not-copy-block: This is a PowerShell script that answers an agent CLI over MCP when the app is gone, so its words are protocol and instructions that only an agent reads.
   return [
     '# BuildDog: an MCP server with no tools, run when the app is not installed.',
     '# Written by the app beside studio-run.cmd; see that file.',
