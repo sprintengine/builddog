@@ -149,7 +149,7 @@ export function buildVisualDocument(purify: Purify, source: string, theme: Visua
   const title =
     textOf(head?.querySelector('title')) ||
     textOf(body.querySelector('h1, h2, h3, h4, h5, h6, figcaption, caption, svg > title')) ||
-    'Visual'
+    copy.lib.visual.visualDocument.visual
   const html = inertHtml(
     `<!doctype html><html><head><style>${baseStylesheet(theme)}</style>${styles}</head><body>${body.innerHTML}</body></html>`,
   )

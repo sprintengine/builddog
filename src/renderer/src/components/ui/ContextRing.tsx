@@ -2,6 +2,7 @@ import React, { type JSX } from 'react'
 
 import { Tooltip } from './Tooltip'
 import { FOCUS_RING_CLASS } from './tokens'
+import { copy } from '../../../../shared/copy'
 
 // ContextRing — how much of a model's context window a conversation has spent,
 // as a 14px circle filled clockwise from twelve
@@ -27,7 +28,7 @@ export const CONTEXT_RING_WARN_PERCENTAGE = 80
 
 /** The ring's token counts in words, as its tooltip says them: "76,000 / 200,000 tokens". */
 export function contextRingTokensLabel(used: number, total: number): string {
-  return `${Math.round(used).toLocaleString()} / ${Math.round(total).toLocaleString()} tokens`
+  return copy.ui.contextRing.tokens(Math.round(used).toLocaleString(), Math.round(total).toLocaleString())
 }
 
 /**
@@ -37,9 +38,7 @@ export function contextRingTokensLabel(used: number, total: number): string {
  */
 export function contextRingLabel(usedPercentage: number, tokens?: { used: number; total: number }): string {
   const percentage = Math.max(0, Math.min(100, Math.round(usedPercentage)))
-  return tokens
-    ? `Context ${percentage}% used, ${contextRingTokensLabel(tokens.used, tokens.total)}`
-    : `Context ${percentage}% used`
+  return copy.ui.contextRing.contextUsed(percentage, tokens ? contextRingTokensLabel(tokens.used, tokens.total) : null)
 }
 
 /** Geometry of the drawn ring, in the SVG's own 16-unit box. */

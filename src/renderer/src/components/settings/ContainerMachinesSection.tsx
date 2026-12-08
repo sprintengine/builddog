@@ -45,18 +45,25 @@ const FIELD = 'w-60 max-w-full'
 /** "this Mac", "this PC" or "this computer", as the window's platform says. */
 export function thisComputerWords(): string {
   const platform = typeof navigator === 'undefined' ? '' : navigator.platform
-  return platform.startsWith('Mac') ? 'this Mac' : platform.startsWith('Win') ? 'this PC' : 'this computer'
+  const words = copy.settings.containerMachinesSection
+  return platform.startsWith('Mac') ? words.thisMac : platform.startsWith('Win') ? words.thisPC : words.thisComputer
 }
 
 /** Where a container runs, in words: "this Mac", or its SSH machine's name. */
 export function containerHostWords(host: ContainerHost, machines: readonly SshEnvironmentSummary[]): string {
   if (host.kind === 'local') return thisComputerWords()
-  return machines.find((machine) => machine.id === host.machine)?.label ?? 'an SSH machine no longer saved'
+  return (
+    machines.find((machine) => machine.id === host.machine)?.label ??
+    copy.settings.containerMachinesSection.anSSHMachineNoLongerSaved
+  )
 }
 
 /** The machines a container can be made on: this computer (not Windows itself, which Studio does not drive Docker on yet), and every SSH machine. */
 function containerHosts(machines: readonly SshEnvironmentSummary[]): Array<{ value: string; label: string }> {
-  const local = thisComputerWords() === 'this PC' ? [] : [{ value: 'local', label: thisComputerWords() }]
+  const local =
+    thisComputerWords() === copy.settings.containerMachinesSection.thisPC
+      ? []
+      : [{ value: 'local', label: thisComputerWords() }]
   return [
     ...local.map((each) => ({ ...each, label: each.label.replace(/^this/u, 'This') })),
     ...machines

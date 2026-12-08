@@ -95,4 +95,4 @@ export function manageUpdateBannerCopy(updates: ManageUpdate[]): ManageUpdateBan
   }
 }
 
-export const COULDNT_CHECK_COPY = 'Couldn’t check for updates'
+export const COULDNT_CHECK_COPY = copy.panels.connectorsPanel.extensionUpdates.couldntCheckForUpdates

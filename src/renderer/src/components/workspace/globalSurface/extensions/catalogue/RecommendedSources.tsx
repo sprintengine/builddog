@@ -40,8 +40,8 @@ import { copy as appCopy } from '../../../../../../../shared/copy'
 
 /** What a recommendation's `kind` is called on the row. */
 const KIND_LABEL: Record<HostedSource['kind'], string> = {
-  'claude-marketplace': 'Marketplace',
-  skills: 'Skills',
+  'claude-marketplace': appCopy.workspace.globalSurface.extensions.catalogue.recommendedSources.marketplace,
+  skills: appCopy.workspace.globalSurface.extensions.catalogue.recommendedSources.skills,
 }
 
 /**

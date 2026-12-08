@@ -10,7 +10,7 @@ const BacklogPanel = React.lazy(() => import('../components/panels/BacklogPanel'
 export const backlogRendererModule: RendererModule = {
   manifest: {
     id: 'backlog',
-    displayName: 'Backlog',
+    displayName: copy.modules.backlogModule.backlog,
     version: 1,
     publisher: 'sprintengine',
     category: 'orchestration',

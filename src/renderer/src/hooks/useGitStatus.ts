@@ -6,6 +6,7 @@ import type { FileWatchEvent } from '../../../shared/ipc/filesystem'
 import { hostPlatform } from '../clientCapabilities'
 import { filesApi } from '../studio/files'
 import { gitApi } from '../studio/git'
+import { copy } from '../../../shared/copy'
 
 type UseGitStatusResult = {
   repoRoot: string | null
@@ -532,7 +533,7 @@ export function useGitStatus(rootPath: string | null): UseGitStatusResult {
 
     if (!rootPath) return
     if (typeof gitApi.getGitRepoRoot !== 'function' || typeof gitApi.getGitStatus !== 'function') {
-      setErrorMessage('Git integration is unavailable.')
+      setErrorMessage(copy.hooks.useGitStatus.gitIntegrationIsUnavailable)
       setRepoState('error')
       return
     }

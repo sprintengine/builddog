@@ -36,7 +36,7 @@ export function PairRequestToastAccept({ request }: { request: TailnetPairReques
   // An MCP client signing in is allowed Read only from here; more is chosen on
   // the card, where the scopes are shown.
   const requested = request.oauth ? signInDefaultScopes(asked) : asked
-  const codeSource = request.oauth ? 'the sign-in page' : asker
+  const codeSource = request.oauth ? copy.remote.pairRequestToastAccept.theSignInPage : asker
 
   return (
     <div className="mt-1.5">

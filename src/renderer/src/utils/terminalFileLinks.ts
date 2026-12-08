@@ -3,6 +3,7 @@ import { distroOfHostId } from '../../../shared/execution-host'
 import { distroOfUncPath, isWindowsPath, isWslDriveMountPath, wslToWindowsPath } from '../../../shared/host-paths'
 import { namesNetworkLocation } from '../../../shared/network-paths'
 import { basename, isAbsoluteFilePath, joinFilePath, pathSeparatorFor } from './paths'
+import { copy } from '../../../shared/copy'
 
 export type TerminalFileReference = {
   text: string
@@ -821,7 +822,10 @@ export function createTerminalFileLinkProvider({
             anchor,
           )
         } catch (error) {
-          onOpenError?.(error instanceof Error ? error.message : 'Could not open terminal file link.', anchor)
+          onOpenError?.(
+            error instanceof Error ? error.message : copy.utils.terminalFileLinks.couldNotOpenTerminalFile,
+            anchor,
+          )
         }
       })()
     },

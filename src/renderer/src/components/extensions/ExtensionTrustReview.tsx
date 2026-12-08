@@ -30,9 +30,9 @@ export type ExtensionTrustReviewProps = ExtensionTrustReviewData & {
 }
 
 const CLASSIFICATION_LABEL: Record<ExtensionTrustReviewData['classification'], string> = {
-  verified: 'Verified',
-  community: 'Community',
-  unsigned: 'Unsigned',
+  verified: appCopy.extensions.extensionTrustReview.verified,
+  community: appCopy.extensions.extensionTrustReview.community,
+  unsigned: appCopy.extensions.extensionTrustReview.unsigned,
 }
 
 function reviewCopy(review: ExtensionTrustReviewData): { heading: string; body: string } {

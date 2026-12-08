@@ -17,8 +17,8 @@ import { copy } from '../../../../../shared/copy'
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
-const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WEEKDAY_SHORT = copy.workspace.sidebar.scheduledAgentRow.weekdaysShort
+const MONTH_SHORT = copy.workspace.sidebar.scheduledAgentRow.monthsShort
 
 /**
  * When a scheduled agent runs next, in the seat where a chat's card says when
@@ -139,12 +139,14 @@ export function ScheduledAgentRow({
   const paused = ownPause || pausedAll
   const next = paused ? null : nextRunLabel(agent.nextRunAt, now)
   const nextFull = agent.nextRunAt === null ? null : new Date(agent.nextRunAt).toLocaleString()
-  const pauseLabel = ownPause ? 'Resume schedule' : 'Pause schedule'
+  const pauseLabel = ownPause
+    ? copy.workspace.sidebar.scheduledAgentRow.resumeSchedule
+    : copy.workspace.sidebar.scheduledAgentRow.pauseSchedule
   const pauseTip = ownPause
     ? pausedAll
-      ? 'Resume — it runs again once scheduled agents are no longer all paused'
-      : 'Resume — it runs next at its next time; times missed while paused are not made up'
-    : 'Pause — no runs at its times until resumed; a run already going carries on'
+      ? copy.workspace.sidebar.scheduledAgentRow.resumeItRunsAgainOnce
+      : copy.workspace.sidebar.scheduledAgentRow.resumeItRunsNextAt
+    : copy.workspace.sidebar.scheduledAgentRow.pauseNoRunsAtIts
   const select = (action: ScheduledAgentRowAction) => {
     setMenu(null)
     if (action === 'open') onOpen?.()

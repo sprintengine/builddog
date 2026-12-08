@@ -63,17 +63,16 @@ const SERVER_TRANSPORT_ITEMS: Array<{ value: 'auto' | 'stdio'; label: string }> 
 
 /** How a distribution's Studio server, which holds its chats, stands, in words (phase 7). */
 export function serverWords(server: WslServerSummary): string {
-  const how = server.transport === 'stdio' ? 'through the stdio bridge' : 'over loopback'
   switch (server.state) {
     case 'ready':
-      return `Running, reached ${how}.${server.transport === 'stdio' && server.reason ? ` (${server.reason})` : ''}`
+      return copy.settings.machinesSettingsTab.runningReached(server.transport === 'stdio', server.reason)
     case 'starting':
-      return server.reason ?? 'Starting…'
+      return server.reason ?? copy.settings.machinesSettingsTab.starting
     case 'unavailable':
     case 'shut-down':
-      return server.reason ?? 'Not running.'
+      return server.reason ?? copy.settings.machinesSettingsTab.notRunning
     default:
-      return 'Starts with the first chat here, and stops after ten minutes with nothing to do.'
+      return copy.settings.machinesSettingsTab.startsWithTheFirstChat
   }
 }
 

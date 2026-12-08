@@ -71,8 +71,8 @@ type ExtensionSurfaceMountProps = {
   title?: string
 }
 
-const DRAW_FAILED = 'The extension could not draw this.'
-const LEFT_ITS_DOCUMENT = 'It tried to load another page in its place, so BuildDog closed it.'
+const DRAW_FAILED = copy.extensions.extensionSurfaceMount.theExtensionCouldNotDraw
+const LEFT_ITS_DOCUMENT = copy.extensions.extensionSurfaceMount.itTriedToLoadAnother
 
 const now = () => performance.timeOrigin + performance.now()
 // How long a closed components panel's bridge still hears its document's last writes.

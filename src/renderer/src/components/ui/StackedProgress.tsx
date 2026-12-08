@@ -34,7 +34,9 @@ const TONE: Record<Stage, string> = {
 
 function inked(stage: Stage, ink: string): string {
   if (stage === 'done') return ink
+  // not-copy: a CSS colour value, which the browser reads and no person does.
   if (stage === 'review') return `color-mix(in srgb, ${ink} 70%, transparent)`
+  // not-copy: a CSS colour value, which the browser reads and no person does.
   if (stage === 'progress') return `color-mix(in srgb, ${ink} 45%, transparent)`
   return TONE.remaining
 }

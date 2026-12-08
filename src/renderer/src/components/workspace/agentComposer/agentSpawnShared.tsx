@@ -71,10 +71,10 @@ export const AGENT_SPAWN_PERMISSION_OPTIONS: PermissionModeOption[] = [
 // over the union so a preset added later fails the build here rather than
 // rendering a blank chip.
 export const PRESET_CHIP_LABEL: Record<CliPermissionPreset, string> = {
-  none: 'No flag',
-  manual: 'Manual',
-  auto: 'Auto',
-  bypass: 'Bypass',
+  none: copy.workspace.agentComposer.agentSpawnShared.noFlag,
+  manual: copy.workspace.agentComposer.agentSpawnShared.manual,
+  auto: copy.workspace.agentComposer.agentSpawnShared.auto,
+  bypass: copy.workspace.agentComposer.agentSpawnShared.bypass,
 }
 
 const GENERIC_OPTION = Object.fromEntries(

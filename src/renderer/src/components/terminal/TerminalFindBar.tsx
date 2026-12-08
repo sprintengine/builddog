@@ -19,8 +19,8 @@ export function TerminalFindBar({ find }: { find: TerminalFind }) {
 
   const status = find.query
     ? find.results.count === 0
-      ? 'No results'
-      : `${find.results.index + 1} of ${find.results.count}`
+      ? appCopy.terminal.terminalFindBar.noResults
+      : appCopy.terminal.terminalFindBar.resultOf(find.results.index + 1, find.results.count)
     : ''
 
   return (

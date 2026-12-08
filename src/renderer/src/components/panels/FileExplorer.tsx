@@ -682,6 +682,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       activeRows.filter((row) => selectedPaths.has(treeRowKey(row.entry, sharedFolderPaths))).map((row) => row.entry),
     [activeRows, selectedPaths, sharedFolderPaths],
   )
+  // not-copy: this tooltip exists only in development builds, for a developer timing the search.
   const searchDiagnosticsTitle =
     import.meta.env.DEV && searchDiagnostics
       ? `Search used ${searchDiagnostics.engine} in ${searchDiagnostics.elapsedMs} ms (${searchDiagnostics.resultCount}${searchDiagnostics.truncated ? '+' : ''} results)`
@@ -1103,7 +1104,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     if (!deletableEntries.length) return
 
     if (typeof filesApi.deletePath !== 'function') {
-      showError('Delete support is not loaded yet. Restart the app so Electron reloads the preload script.')
+      showError(appCopy.panels.fileExplorer.deleteSupportIsNotLoaded)
       return
     }
 
@@ -1113,15 +1114,12 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           (candidate) => candidate.path !== entry.path && isPathOrChild(entry.path, candidate.path),
         ),
     )
-    const targetLabel =
-      topLevelEntries.length === 1
-        ? topLevelEntries[0].isDir
-          ? `folder "${topLevelEntries[0].name}" and its contents`
-          : `file "${topLevelEntries[0].name}"`
-        : `${topLevelEntries.length} selected items`
     const confirmed = await dialog.confirm({
       title: appCopy.panels.fileExplorer.moveToTrash,
-      body: appCopy.panels.fileExplorer.movesToTheTrashYou(targetLabel),
+      body: appCopy.panels.fileExplorer.movesToTheTrashYou(
+        topLevelEntries.length,
+        topLevelEntries.length === 1 ? topLevelEntries[0] : null,
+      ),
       confirmLabel: appCopy.panels.fileExplorer.moveToTrash2,
       tone: 'danger',
     })
@@ -1229,7 +1227,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       (entry) => entry.path === targetDir || isPathOrChild(targetDir, entry.path),
     )
     if (invalidTarget) {
-      showError(`Cannot move "${invalidTarget.name}" into itself.`)
+      showError(appCopy.panels.fileExplorer.cannotMoveIntoItself(invalidTarget.name))
       return
     }
 
@@ -1275,7 +1273,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       focusTree()
       void refreshGitStatus()
     } catch (error) {
-      showError(error, 'Could not move the selected file.')
+      showError(error, appCopy.panels.fileExplorer.couldNotMoveTheSelected)
       if (movedEntries.length) {
         await Promise.all(Array.from(parentDirectories).map(refreshParentDirectory))
         if (isSearching) {
@@ -1292,7 +1290,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   const copyExternalFilesIntoDirectory = async (sourcePaths: string[], targetDir: string) => {
     if (!sourcePaths.length) return
     if (typeof filesApi.copyPathInto !== 'function') {
-      showError('Copying files into the explorer is not supported in this build.')
+      showError(appCopy.panels.fileExplorer.copyingFilesIntoTheExplorer)
       return
     }
 
@@ -1471,11 +1469,11 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     const deleteLabel =
       contextSelection.length > 1
         ? canDeletePath
-          ? `Delete ${contextSelection.length} items`
-          : 'Delete items (restart app)'
+          ? appCopy.panels.fileExplorer.deleteItems(contextSelection.length)
+          : appCopy.panels.fileExplorer.deleteItemsRestartApp
         : canDeletePath
-          ? 'Delete'
-          : 'Delete (restart app)'
+          ? appCopy.panels.fileExplorer.delete
+          : appCopy.panels.fileExplorer.deleteRestartApp
 
     setContextMenu({
       x: event.clientX,

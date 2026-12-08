@@ -1726,7 +1726,7 @@ export function createRendererHost(): RendererKernel {
               appCopy.modules.rendererHost.globalSurfaceDeclaresAnUnknown(id, String(definition.railPlacement)),
             )
           }
-          const views = normalizeSurfaceViews('Global surface', id, definition.views)
+          const views = normalizeSurfaceViews(appCopy.modules.rendererHost.globalSurface, id, definition.views)
           const existing = globalSurfaces.get(id)
           if (existing) {
             throw new Error(appCopy.modules.rendererHost.globalSurfaceIsAlreadyRegistered(id, existing.moduleId))
@@ -1929,7 +1929,7 @@ export function createRendererHost(): RendererKernel {
           return workingRootResolver ? workingRootResolver(workspaceId) : null
         },
         async watchWorkspaceFile(workspaceId, relativePath, cb) {
-          const watcher = requireAgentRuntime(workspaceFileWatcher, 'Workspace file watch')
+          const watcher = requireAgentRuntime(workspaceFileWatcher, appCopy.modules.rendererHost.workspaceFileWatch)
           return watcher(workspaceId, relativePath, (event) => {
             // Live gate on every delivery, not just at subscribe (the Backlog
             // watcher pattern): an active watch stops streaming the moment the
@@ -1939,7 +1939,7 @@ export function createRendererHost(): RendererKernel {
           })
         },
         focusTab(input) {
-          return requireAgentRuntime(tabFocuser, 'Tab focus')(input)
+          return requireAgentRuntime(tabFocuser, appCopy.modules.rendererHost.tabFocus)(input)
         },
         async openChat(input) {
           // A draft the person reads and sends needs only `chat:draft`; a

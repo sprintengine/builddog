@@ -195,7 +195,10 @@ function BuiltInRow({
 }): JSX.Element {
   const comingSoon = COMING_SOON_IDS.has(manifest.id)
   // On, but not running where the Studio is: say so rather than show a switch that lies.
-  const notRunning = studio && studio.enabled && !studio.running ? (studio.blocked ?? 'Not running yet.') : null
+  const notRunning =
+    studio && studio.enabled && !studio.running
+      ? (studio.blocked ?? appCopy.settings.modulesSettingsTab.notRunningYet)
+      : null
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5">
       <ExtensionIcon name={manifest.displayName} size={28} />

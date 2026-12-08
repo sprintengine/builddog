@@ -22,6 +22,7 @@ export type ScheduledAgentsPaletteActions = {
   setPaused: (agent: ScheduledAgentView, paused: boolean) => void
 }
 
+// not-copy: these are search words that the palette matches a typed query against, and nothing shows them.
 const KEYWORDS = 'scheduled agents schedules cron recurring stop hold suspend'
 
 export function scheduledAgentPaletteCommands(
@@ -58,11 +59,11 @@ export function scheduledAgentPaletteCommands(
     const paused = agent.pausedAt !== undefined
     return {
       id: `scheduled-agents.${paused ? 'resume' : 'pause'}.${agent.id}`,
-      label: copy.palette.scheduledAgentsCommands.schedule(
-        paused ? copy.palette.scheduledAgentsCommands.resume : copy.palette.scheduledAgentsCommands.pause,
-        title,
-      ),
+      label: paused
+        ? copy.palette.scheduledAgentsCommands.resumeSchedule(title)
+        : copy.palette.scheduledAgentsCommands.pauseSchedule(title),
       searchLabel: title,
+      // not-copy: these are search words that the palette matches a typed query against, and nothing shows them.
       keywords: `${KEYWORDS} ${paused ? 'resume unpause' : 'pause'}`,
       run: () => actions.setPaused(agent, !paused),
     }

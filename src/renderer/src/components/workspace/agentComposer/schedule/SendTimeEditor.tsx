@@ -155,8 +155,10 @@ export function SendTimeTag({
 }) {
   const [open, setOpen] = React.useState(false)
   const now = useRelativeNow(30_000)
-  const words = limitReset?.on ? 'When the limit resets' : sendTimeWords(at, now)
-  const spoken = limitReset?.on ? 'when the limit resets' : words
+  const words = limitReset?.on
+    ? copy.workspace.agentComposer.schedule.sendTimeEditor.whenTheLimitResets
+    : sendTimeWords(at, now)
+  const spoken = limitReset?.on ? copy.workspace.agentComposer.schedule.sendTimeEditor.whenTheLimitResets2 : words
   const passed = at <= now
   return (
     <AttachmentChip

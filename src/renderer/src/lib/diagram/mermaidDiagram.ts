@@ -168,7 +168,7 @@ export function parsedDiagramLoads(diagram: { db: unknown }): boolean {
   }
 }
 
-export const LOADS_FROM_ELSEWHERE = 'Diagrams in a reply do not load images or styles from elsewhere'
+export const LOADS_FROM_ELSEWHERE = copy.lib.diagram.mermaidDiagram.diagramsInAReplyDo
 
 // ---- No image leaves the page while a diagram is drawn -------------------------
 
@@ -218,6 +218,7 @@ export async function withoutRemoteImages<T>(scratchId: string, draw: () => Prom
   // The images made while the drawing runs, so an image off the page is
   // judged only when the drawing could have made it.
   const madeDuringDraw = new WeakSet<Element>()
+  // not-copy: the name of the window's Image constructor, which the code replaces and puts back.
   const ownImage = Object.getOwnPropertyDescriptor(window, 'Image')
   const PageImage = window.Image
   const TrackedImage = function Image(width?: number, height?: number) {
@@ -291,6 +292,7 @@ export async function withoutRemoteImages<T>(scratchId: string, draw: () => Prom
     element.setAttributeNS = setAttributeNS
     // Put back as they were: the document's own methods come from its
     // prototype, so an own property added here is taken away again.
+    // not-copy: the name of the window's Image constructor, which the code replaces and puts back.
     restoreOwn(window, 'Image', ownImage, PageImage)
     restoreOwn(document, 'createElement', ownCreateElement, createElement)
     restoreOwn(document, 'createElementNS', ownCreateElementNS, createElementNS)

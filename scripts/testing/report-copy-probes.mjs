@@ -11,6 +11,7 @@ import {
   isExcludedFile,
   scanSource,
   scanSourceMarked,
+  sentenceLike,
   toPosix,
 } from '../report-copy.mjs'
 
@@ -133,6 +134,68 @@ probe('a not-copy marker with a reason covers the next statement, property or el
       ['Lorem ipsum dolor', 'a sample that the test pane draws'],
     ],
   )
+})
+
+probe('a refusal helper counts its argument whatever its shape', () => {
+  const file = 'src/renderer/src/Probe.ts'
+  assert.deepEqual(words(file, "refuse('Pick a folder first')"), ['Pick a folder first'])
+  assert.deepEqual(words(file, 'return notFound(`No board ${id} here.`)'), ['No board ${id} here.'])
+  assert.deepEqual(words(file, "throw new BoardRefusal('it is locked')"), ['it is locked'])
+})
+
+probe('a returned value, a constant and an assignment count when they read as words', () => {
+  const file = 'src/renderer/src/Probe.ts'
+  assert.deepEqual(words(file, "function f() { return 'The chat has ended.' }"), ['The chat has ended.'])
+  assert.deepEqual(words(file, "const f = () => 'Waiting on you'"), ['Waiting on you'])
+  assert.deepEqual(words(file, "const label = 'Open panel'"), ['Open panel'])
+  assert.deepEqual(words(file, "state.label = 'Not checked yet'"), ['Not checked yet'])
+  assert.deepEqual(words(file, "function f() { return 'px-2 text-sm hover:bg-x' }"), [], 'a class list')
+  assert.deepEqual(words(file, "function f() { return 'SELECT id FROM chats' }"), [], 'a query')
+  assert.deepEqual(words(file, "const prompt = 'Write a summary of the change.'"), [], 'a prompt an agent reads')
+  assert.deepEqual(words(file, "const fontFamily = 'Inter, sans-serif'"), [], 'a font stack')
+})
+
+probe('a list item and a map value count when they read as words', () => {
+  const file = 'src/renderer/src/Probe.ts'
+  assert.deepEqual(words(file, "const days = ['Monday', 'Tuesday']"), ['Monday', 'Tuesday'])
+  assert.deepEqual(words(file, "const tones = { waiting: 'Waiting on you' }"), ['Waiting on you'])
+  assert.deepEqual(words(file, "const flags = ['--force', '-v']"), [], 'flags')
+  assert.deepEqual(
+    words(file, "const links = { url: 'Open this', id: 'Big Thing' }"),
+    [],
+    'names that never hold words',
+  )
+})
+
+probe("a function's argument counts when it reads as words, unless the call compares text", () => {
+  const file = 'src/renderer/src/Probe.ts'
+  assert.deepEqual(words(file, "notify('Saved the file.')"), ['Saved the file.'])
+  assert.deepEqual(words(file, "text.startsWith('There is no artifact')"), [])
+  assert.deepEqual(words(file, "storage.setItem('Last Board', id)"), [])
+  assert.deepEqual(words(file, "logger.info('Saved the file.')"), [], 'a log line')
+})
+
+probe('a sentence joined with + is one piece of text', () => {
+  const file = 'src/renderer/src/Probe.ts'
+  assert.deepEqual(words(file, "notify('The file ' + name + ' was saved.')"), ["'The file ' + name + ' was saved.'"])
+  assert.deepEqual(words(file, 'const total = count + 1'), [])
+})
+
+probe('code, commands, accelerators, headers and identifiers do not read as words', () => {
+  for (const text of [
+    'CmdOrCtrl+Shift+G',
+    'Content-Type',
+    'git diff --stat',
+    'MyComponent',
+    'window.studio.open',
+    'px-2 hover:bg-x w-[3px]',
+    '(prefers-color-scheme: dark)',
+    'for tool in tar gzip; do',
+    'x => x + 1',
+  ])
+    assert.equal(sentenceLike(text), false, text)
+  for (const text of ['Friday', 'Read-only', 'Merged it into main.', 'tool calls', 'Ctrl'])
+    assert.equal(sentenceLike(text), true, text)
 })
 
 probe('the baseline ratchets strictly', () => {

@@ -129,12 +129,10 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
       }
       const notes = [
         ...(result.strippedLinks.length > 0
-          ? [`Symbolic links were left out: ${result.strippedLinks.join(', ')}.`]
+          ? [copy.settings.useThirdPartyExtensions.symbolicLinksWereLeftOut2(result.strippedLinks.join(', '))]
           : []),
         ...(result.leftOut && result.leftOut.length > 0
-          ? [
-              `BuildDog installed the Claude Code plugin’s skills and MCP servers. Left out: ${result.leftOut.join('; ')}.`,
-            ]
+          ? [copy.settings.useThirdPartyExtensions.buildDogInstalledTheClaudeCode(result.leftOut.join('; '))]
           : []),
       ]
       if (notes.length > 0) setMessage({ tone: 'warn', text: notes.join(' ') })
@@ -278,10 +276,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         // project is deleted, so a module installed under the same id later
         // starts empty; work it saved inside a project is the person's and is
         // never touched — saying so is what makes the button pressable.
-        body:
-          'Its files are removed, with its settings, the data it stored ' +
-          'outside your projects and the keys you gave it. Work it saved in your projects stays. Its worker, ' +
-          'if it is running, stops now.',
+        body: copy.settings.useThirdPartyExtensions.itsFilesAreRemoved,
         confirmLabel: copy.settings.useThirdPartyExtensions.uninstall2,
         tone: 'danger',
       })

@@ -15,8 +15,6 @@ export type ContributionKind = 'door' | 'panel' | 'command' | 'settings' | 'top-
 
 export type ExtensionContribution = { kind: ContributionKind; label: string }
 
-const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
-
 /** What the extension's manifest adds, or null when it adds nothing. */
 export function deriveContributions(
   extension: Pick<ExtensionManifestView, 'contributes'>,
@@ -32,15 +30,15 @@ export function deriveContributions(
     adds.push({ kind: 'settings', label: copy.settings.extensionContributions.settings(section.title) })
   }
   const topBar = contributes.topBarItems.length
-  if (topBar > 0) adds.push({ kind: 'top-bar', label: count(topBar, 'top-bar control', 'top-bar controls') })
+  if (topBar > 0) adds.push({ kind: 'top-bar', label: copy.settings.extensionContributions.topBarControls(topBar) })
   const commands = contributes.commands.length
-  if (commands > 0) adds.push({ kind: 'command', label: count(commands, 'command', 'commands') })
+  if (commands > 0) adds.push({ kind: 'command', label: copy.settings.extensionContributions.commands(commands) })
   const backlog = contributes.menus.filter((menu) => menu.where === 'backlog.item').length
-  if (backlog > 0) adds.push({ kind: 'action', label: count(backlog, 'Backlog action', 'Backlog actions') })
+  if (backlog > 0) adds.push({ kind: 'action', label: copy.settings.extensionContributions.backlogActions(backlog) })
   const files = contributes.menus.filter((menu) => menu.where === 'file').length
-  if (files > 0) adds.push({ kind: 'action', label: count(files, 'file action', 'file actions') })
+  if (files > 0) adds.push({ kind: 'action', label: copy.settings.extensionContributions.fileActions(files) })
   const tools = contributes.mcpTools.length
-  if (tools > 0) adds.push({ kind: 'tools', label: count(tools, 'agent tool', 'agent tools') })
+  if (tools > 0) adds.push({ kind: 'tools', label: copy.settings.extensionContributions.agentTools(tools) })
   return adds.length > 0 ? adds : null
 }
 

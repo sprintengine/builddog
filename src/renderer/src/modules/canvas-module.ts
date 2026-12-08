@@ -22,7 +22,7 @@ import { copy } from '../../../shared/copy'
 export const canvasRendererModule: RendererModule = {
   manifest: {
     id: 'canvas',
-    displayName: 'Canvas',
+    displayName: copy.modules.canvasModule.canvas,
     version: 1,
     publisher: 'sprintengine',
     category: 'insight',

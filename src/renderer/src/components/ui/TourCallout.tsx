@@ -53,8 +53,8 @@ export type TourCalloutProps = {
 
 const KIND_LABEL: Record<TourCalloutProps['kind'], string | null> = {
   explain: null,
-  context: 'Context',
-  caveat: 'Caveat',
+  context: copy.ui.tourCallout.context,
+  caveat: copy.ui.tourCallout.caveat,
 }
 
 export function TourCallout({

@@ -116,7 +116,7 @@ export function EnginePickerChip({
             <ChipCaretGlyph />
           </ChipButton>
         )
-        const tip = shortcutLabel ? `Model and permissions (${shortcutLabel})` : null
+        const tip = shortcutLabel ? copy.workspace.agentComposer.enginePicker.modelAndPermissions(shortcutLabel) : null
         const content = warn ? (tip ? `${warn} · ${tip}` : warn) : tip
         return content ? (
           <Tooltip content={content} placement="top">

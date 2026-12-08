@@ -10,6 +10,7 @@ import { copy } from '../../../../shared/copy'
 // shows, and what the screen says about what it found and what it did. Pure,
 // so the card and the dialog that both show the picker agree on every line.
 
+// not-copy: these are the names of the agent tools that a session came from, which are names and not words.
 export const IMPORT_SOURCE_LABEL: Record<ConversationImportSource, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
@@ -74,8 +75,10 @@ export function describeFound(folders: readonly ConversationImportFolder[]): str
       bySource.set(session.source, (bySource.get(session.source) ?? 0) + 1)
   const parts = [...bySource.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([source, count]) => `${count} from ${IMPORT_SOURCE_LABEL[source]}`)
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : (parts[0] ?? '')
+    .map(([source, count]) => copy.onboarding.conversationImport.fromSource(count, IMPORT_SOURCE_LABEL[source]))
+  return parts.length > 1
+    ? copy.onboarding.conversationImport.andLast(parts.slice(0, -1).join(', '), parts.at(-1)!)
+    : (parts[0] ?? '')
 }
 
 /** How many sessions the scan offers in all. */
@@ -95,12 +98,14 @@ export function describeImportResult(result: ConversationImportResult): {
   if (made === 0 && failed === 0)
     return { tone: 'neutral', title: copy.onboarding.conversationImport.thoseConversationsAreAlreadyChats }
   const title =
-    made > 0 ? `Imported ${countNoun(made, 'conversation')}.` : `Couldn't import ${countNoun(failed, 'conversation')}.`
+    made > 0
+      ? copy.onboarding.conversationImport.importedConversations(made)
+      : copy.onboarding.conversationImport.couldNotImportConversations(failed)
   if (failed === 0) return { tone: 'neutral', title }
   const first = result.failed[0]!
   return {
     tone: made > 0 ? 'neutral' : 'error',
     title,
-    description: `${made > 0 ? copy.onboarding.conversationImport.failed(countNoun(failed, 'conversation')) : ''}${first.title}: ${first.message}`,
+    description: `${made > 0 ? copy.onboarding.conversationImport.failed(failed) : ''}${first.title}: ${first.message}`,
   }
 }

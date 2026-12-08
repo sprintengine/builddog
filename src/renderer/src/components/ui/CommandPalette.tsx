@@ -681,6 +681,7 @@ export default function CommandPalette({
       {
         id: 'usage.show',
         label: appCopy.ui.commandPalette.showUsage,
+        // not-copy: search keywords that the palette matches against what a person types; they are never shown.
         keywords: 'cost tokens spend dashboard metrics statistics claude codex opencode gemini grok cursor',
         shortcut: shortcutFor('usage.show'),
         run: () => {
@@ -693,6 +694,7 @@ export default function CommandPalette({
             {
               id: 'usage.limits.show',
               label: appCopy.ui.commandPalette.showUsageLimits,
+              // not-copy: search keywords that the palette matches against what a person types; they are never shown.
               keywords: 'subscription plan limit five-hour weekly claude codex',
               shortcut: shortcutFor('usage.limits.show'),
               run: () => {
@@ -760,6 +762,7 @@ export default function CommandPalette({
         // "switch" still finds them, through the keywords.
         label: row.title,
         keywords: [
+          // not-copy: search keywords that the palette matches against what a person types; they are never shown.
           'switch to',
           here ? workspaceSearchKeywords(modeOfRow(row)) : row.machineName,
           facts.folderPath,
@@ -1213,7 +1216,7 @@ export default function CommandPalette({
         // No logo of its own, so the glyph its name picks: the mark the
         // Skills tab and the composer's pickers draw for it too.
         icon: { skill: true },
-        badge: 'Built in',
+        badge: appCopy.ui.commandPalette.builtIn,
         installed: false,
         run: () => void useInstalledSkillRef.current(skill.id, skill.name),
       })),
@@ -1225,7 +1228,7 @@ export default function CommandPalette({
         // Its plugin's artwork, which the skill's machine put on it, as
         // every other place that lists it draws it.
         icon: { ...extensionIconProps(skillArtwork(skill.pluginArtwork)), skill: true },
-        badge: 'Installed',
+        badge: appCopy.ui.commandPalette.installed,
         installed: true,
         run: () => void useInstalledSkillRef.current(skill.id, skill.name),
       })),

@@ -98,6 +98,7 @@ const isNode = (child: ComponentChild, type: string): child is ComponentNode =>
   typeof child === 'object' && child.type === type
 
 const lanesOf = (board: ComponentNode): ComponentNode[] =>
+  // not-copy: 'Lane' is a component type name that code compares, not a word.
   board.children.filter((child): child is ComponentNode => isNode(child, 'Lane'))
 
 const cardsOf = (lane: ComponentNode): ComponentNode[] =>
@@ -415,6 +416,7 @@ function LaneView({ node, path }: Props): JSX.Element {
 /** The footer's children with the first text run taking the room that is left. */
 function footerOf(node: ComponentNode, path: string, render: (children: ComponentChild[], path: string) => ReactNode) {
   const children = node.children
+  // not-copy: 'Text' is a component type name that code compares, not a word.
   const first = children.findIndex((child) => typeof child === 'string' || isNode(child, 'Text'))
   if (first < 0) return render(children, path)
   let end = first + 1

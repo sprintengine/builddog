@@ -7,6 +7,7 @@ import type { CanvasServiceInternal, CanvasStoreCatalogue } from '../../../../ma
 import { createCanvasWorkerHost, type CanvasWorkerTransport } from '../../../../main/canvas/canvas-worker-host'
 import { createProtocolCanvasFs } from '../../../../main/canvas/protocol-canvas-fs'
 import type { McpConnectionContext, McpConnectionMetadata } from '../../../../shared/modules/mcp-tools'
+import { copy } from '../../../../shared/copy'
 
 // The `canvas` toolset a web tab offers (phase 9 spec, 3.8; decision R79):
 // the same tools the desktop's shell offers (main/automation/canvas-tools.ts),
@@ -42,8 +43,7 @@ export function webConnectionContextOf(call: Pick<ToolCall, 'context'>): McpConn
 export type WebCanvasClient = Pick<StudioClient, 'request' | 'subscribe' | 'welcome'>
 
 /** A board on a server is reached through a workspace's root, so a store is only a name for that workspace here. */
-const SERVER_STORE_NOTE =
-  'A browser tab lists the boards of the projects this server still has. Boards left by a removed project are listed in the desktop app.'
+const SERVER_STORE_NOTE = copy.web.canvas.webCanvasTools.aBrowserTabListsThe
 
 export type WebCanvasTools = {
   definitions: ToolDefinition[]

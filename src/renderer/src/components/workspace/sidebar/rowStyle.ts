@@ -3,6 +3,7 @@
 import { type Workspace } from '../../../../../shared/workspace'
 import { getHighlightSwatch, hasHighlightOverride } from '../../../utils/highlight'
 import { type Tone } from '../../ui'
+import { copy } from '../../../../../shared/copy'
 
 export type Activity = 'working' | 'failed' | 'needs-input' | 'idle'
 
@@ -127,10 +128,10 @@ export function activityTone(activity: Activity): { tone: Tone; pulse: boolean }
 }
 
 export function activityLabel(activity: Activity): string {
-  if (activity === 'needs-input') return 'Workspace needs input'
-  if (activity === 'working') return 'Workspace agents working'
-  if (activity === 'failed') return 'Workspace agent failed'
-  return 'Workspace idle'
+  if (activity === 'needs-input') return copy.workspace.sidebar.rowStyle.workspaceNeedsInput
+  if (activity === 'working') return copy.workspace.sidebar.rowStyle.workspaceAgentsWorking
+  if (activity === 'failed') return copy.workspace.sidebar.rowStyle.workspaceAgentFailed
+  return copy.workspace.sidebar.rowStyle.workspaceIdle
 }
 
 // Needs-input is the loudest thing a row can say, so it takes the row's whole

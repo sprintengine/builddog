@@ -73,7 +73,7 @@ export function PairRequestCard({
   const answerable = pairRequestAnswerable(request, now)
   const disabled = busy !== null || !answerable.canAnswer
   const asker = request.peerNode ?? request.peerAddress
-  const codeSource = signIn ? 'the sign-in page' : asker
+  const codeSource = signIn ? copy.remote.pairRequestCard.theSignInPage : asker
 
   const frame =
     variant === 'card'

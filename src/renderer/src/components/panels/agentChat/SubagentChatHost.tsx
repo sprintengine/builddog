@@ -53,9 +53,11 @@ export function subagentCrumbs(
 ): SubagentChatCrumb[] {
   return [
     { key: 'root', name: rootName, depth: 0 },
-    ...views
-      .slice(0, depth)
-      .map((view, index) => ({ key: `${index}`, name: nameOf(view) ?? view.label ?? 'Subagent', depth: index + 1 })),
+    ...views.slice(0, depth).map((view, index) => ({
+      key: `${index}`,
+      name: nameOf(view) ?? view.label ?? copy.panels.agentChat.subagentChatHost.subagent,
+      depth: index + 1,
+    })),
   ]
 }
 

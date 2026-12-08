@@ -160,7 +160,10 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
         <Section level={4} title={copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.about}>
           <DefinitionList
             items={[
-              { term: 'Source', description: describeOrigin(plugin, props.source, props.shape) },
+              {
+                term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.source,
+                description: describeOrigin(plugin, props.source, props.shape),
+              },
               ...(commitLine(plugin, props.source).sha
                 ? [
                     {
@@ -559,7 +562,8 @@ function describeOrigin(plugin: ScannedPlugin, source: SkillSource, shape: Sourc
       </span>
     )
   }
-  if (origin.kind === 'registry') return 'BuildDog marketplace'
+  if (origin.kind === 'registry')
+    return copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.buildDogMarketplace
   return (
     <span>
       {source.repo ? <span className="font-mono">{skillRepoLabel(source.repo)}</span> : source.name}
@@ -578,7 +582,18 @@ function describeOrigin(plugin: ScannedPlugin, source: SkillSource, shape: Sourc
  * fixed it there (linked-plugins review, 2026-09-06).
  */
 function commitLine(plugin: ScannedPlugin, source: SkillSource): { term: string; sha: string } {
-  if (plugin.origin.kind !== 'linked') return { term: 'Pinned to', sha: shortCommit(source.commitSha) }
-  if (plugin.origin.sha) return { term: 'Pinned to', sha: shortCommit(plugin.origin.sha) }
-  return { term: 'Read at', sha: shortCommit(plugin.readCommit ?? '') }
+  if (plugin.origin.kind !== 'linked')
+    return {
+      term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.pinnedTo,
+      sha: shortCommit(source.commitSha),
+    }
+  if (plugin.origin.sha)
+    return {
+      term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.pinnedTo,
+      sha: shortCommit(plugin.origin.sha),
+    }
+  return {
+    term: copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.readAt,
+    sha: shortCommit(plugin.readCommit ?? ''),
+  }
 }

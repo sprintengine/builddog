@@ -109,6 +109,20 @@ const LOG_FUNCTIONS =
   /^(log|logLine|logEvent|writeDiagnosticLog|publishDiagnostic|publishDiagnosticSync|recordDiagnostic)$/
 const LOG_RECEIVERS = /^(console|logger|log|diagnostics)$/
 
+// Helpers that refuse or fail with a sentence: their arguments are words
+// whatever their shape.
+const REFUSES =
+  /^(refuse|refused|refusal|notFound|fail|failure|failed|toolError|canvasFail|invalid|invalidGrant|conflict|unreadable|hold|holdIdle|step|say|badRequest|reject)$/
+// Calls that compare or take text apart, not show it.
+const READS_TEXT =
+  /^(includes|startsWith|endsWith|indexOf|lastIndexOf|match|matchAll|test|replace|replaceAll|split|search|localeCompare|querySelector|querySelectorAll|getElementById|addEventListener|removeEventListener|setAttribute|getAttribute|removeAttribute|getItem|setItem|removeItem|createElement|require|get|has|delete|getPropertyValue|setProperty)$/
+// Names of values that hold code, a query, a pattern or a prompt rather than words.
+const NOT_SENTENCE_NAMES =
+  /(prompt|command|cmd|sql|query|script|pattern|selector|url|href|path|cwd|args|style|css|className|font|mime|contentType|accept|regex|html|markdown|instructions)$/i
+// The sources that the sentence shapes apply to, an area at a time while the
+// words they find move into the catalog.
+const SENTENCE_ROOTS = ['src/renderer/src']
+
 // An agent tool's definition: its description is read by an agent.
 const TOOL_DEFINITION_FILE = /(-tools|mcp-dispatch)\.tsx?$/
 const TOOL_SCHEMA_KEYS = new Set(['inputSchema', 'input_schema', 'outputSchema'])
@@ -245,28 +259,75 @@ function templateText(node, source) {
 }
 
 // The literal strings a value can evaluate to: both arms of a conditional,
-// either side of `??` / `||`, and the value itself.
-function literals(node, source) {
+// either side of `??` / `||`, and the value itself. With `joined`, a string
+// built with `+` is one piece of text, as it reads.
+function literals(node, source, joined = false) {
   if (!node) return []
+  const inner = (child) => literals(child, source, joined)
   switch (node.type) {
     case 'Literal':
       return typeof node.value === 'string' ? [{ text: node.value, start: node.start }] : []
     case 'TemplateLiteral':
       // Formatting alone (`${a} · ${b}`) is not words; its branches may be.
       if (!/[A-Za-z]{2}/.test(node.quasis.map((q) => q.value.cooked ?? q.value.raw).join(' ')))
-        return node.expressions.flatMap((expr) => literals(expr, source))
+        return node.expressions.flatMap(inner)
       return [{ text: templateText(node, source), start: node.start }]
     case 'JSXExpressionContainer':
     case 'ParenthesizedExpression':
     case 'TSAsExpression':
-      return literals(node.expression, source)
+    case 'TSSatisfiesExpression':
+      return inner(node.expression)
     case 'ConditionalExpression':
-      return [...literals(node.consequent, source), ...literals(node.alternate, source)]
+      return [...inner(node.consequent), ...inner(node.alternate)]
     case 'LogicalExpression':
-      return [...literals(node.left, source), ...literals(node.right, source)]
+      return [...inner(node.left), ...inner(node.right)]
+    case 'BinaryExpression':
+      if (joined && node.operator === '+' && (hasString(node.left) || hasString(node.right)))
+        return [{ text: source.slice(node.start, node.end), start: node.start }]
+      return []
     default:
       return []
   }
+}
+
+function hasString(node) {
+  if (node?.type === 'Literal') return typeof node.value === 'string'
+  if (node?.type === 'TemplateLiteral') return true
+  if (node?.type === 'BinaryExpression' && node.operator === '+') return hasString(node.left) || hasString(node.right)
+  return false
+}
+
+// A sentence or a capitalised word, as opposed to code, a command, a query, a
+// list of classes or flags, or an identifier. Used where a string is not
+// shown by its position alone: a returned value, a constant, a map's value, a
+// list's item or a function's argument.
+export function sentenceLike(text) {
+  const t = text.trim()
+  if (/^(SELECT|INSERT|UPDATE|DELETE|CREATE|PRAGMA|WITH|ALTER|DROP|BEGIN|COMMIT|ROLLBACK)\b/.test(t)) return false
+  // Code, markup, a flag, or a shell line.
+  if (/=>|[{};]\s*$|\$\(|^--?[a-z]|^</.test(t)) return false
+  if (/(\|\||&&|2>&1|>\/dev\/null|\$\{?[A-Z_]{2,}\}?|\becho\b|^#!|^(unset|export|if|then|fi|set|cd) )/.test(t))
+    return false
+  // A media query, a font stack, an identifier in CamelCase or a dotted name.
+  if (/^\(.*:.*\)$/.test(t) || /\b(monospace|sans-serif)\b/.test(t)) return false
+  if (/^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+$/.test(t) || /^[\w$]+(\.[\w$]+)+$/.test(t)) return false
+  // A keyboard accelerator such as `CmdOrCtrl+Shift+G`, or a header such as `Content-Type`.
+  if (/^(CmdOrCtrl|CommandOrControl|Cmd|Ctrl|Primary|Alt|Option|Shift|Meta|Super|Mod)\+\S/.test(t)) return false
+  if (/^[A-Z][a-z]*(-[A-Z][A-Za-z]*)+$/.test(t)) return false
+  if (
+    /^(git|gh|npm|npx|pnpm|node|docker|podman|ssh|scp|sh|bash|zsh|wsl|tar|curl|wget|brew|winget|osascript|open|xdg-open|claude|codex)\s/.test(
+      t,
+    )
+  )
+    return false
+  if (/(^|\s)(for|while|case|done|esac)\s.*(;\s*do|\bin)\b|;\s*(do|then)$/.test(t)) return false
+  // Mostly tokens such as `px-2`, `hover:bg-x`, `--flag` or `w-[3px]`: classes or flags.
+  const tokens = t.split(/\s+/)
+  if (tokens.length > 1 && !/[A-Z]/.test(t)) {
+    const coded = tokens.filter((w) => /[-:[\]/0-9]/.test(w) && !/[.,;!?]$/.test(w)).length
+    if (coded * 2 >= tokens.length) return false
+  }
+  return /[A-Za-z]{2,}[,.;:!?’']?\s+[A-Za-z]/.test(t) || /^[A-Z][a-z]/.test(t)
 }
 
 function isClassList(t) {
@@ -330,6 +391,39 @@ function notCopyRanges(program, comments) {
 }
 
 // The inline words in one file's source, and those that a `not-copy:` marker covers.
+// The shapes that hold words without saying so by where they sit: a refusal's
+// argument, a returned value, a constant, a list's item, a map's value and a
+// function's argument. Except for refusals, only text that reads as a
+// sentence or a capitalised word counts.
+function sentenceShapes(node, lit, add) {
+  const name = node.type === 'CallExpression' || node.type === 'NewExpression' ? (calleeName(node.callee) ?? '') : ''
+  if (node.type === 'CallExpression' && REFUSES.test(name)) {
+    for (const argument of node.arguments) for (const hit of lit(argument)) add('refusal', hit)
+  } else if (node.type === 'NewExpression' && name.endsWith('Refusal')) {
+    for (const argument of node.arguments) for (const hit of lit(argument)) add('refusal', hit)
+  }
+  if (node.type === 'ReturnStatement' && node.argument) {
+    for (const hit of lit(node.argument)) add('returned', hit, false, true)
+  } else if (node.type === 'ArrowFunctionExpression' && node.expression) {
+    for (const hit of lit(node.body)) add('returned', hit, false, true)
+  } else if (node.type === 'VariableDeclarator' && node.init) {
+    if (!NOT_SENTENCE_NAMES.test(node.id?.name ?? ''))
+      for (const hit of lit(node.init)) add('assigned', hit, false, true)
+  } else if (node.type === 'AssignmentExpression') {
+    const target = node.left?.type === 'Identifier' ? node.left.name : (calleeName(node.left) ?? '')
+    if (!NOT_SENTENCE_NAMES.test(target)) for (const hit of lit(node.right)) add('assigned', hit, false, true)
+  } else if (node.type === 'ArrayExpression') {
+    for (const element of node.elements) for (const hit of lit(element)) add('listed', hit, false, true)
+  } else if (node.type === 'Property' && !node.computed) {
+    const key = propertyName(node.key)
+    if (typeof key === 'string' && !isCopyKey(key) && !NOT_WORDS.has(key) && !NOT_SENTENCE_NAMES.test(key))
+      for (const hit of lit(node.value)) add('value', hit, false, true)
+  }
+  if ((node.type === 'CallExpression' || node.type === 'NewExpression') && !READS_TEXT.test(name)) {
+    for (const argument of node.arguments) for (const hit of lit(argument)) add('argument', hit, false, true)
+  }
+}
+
 export function scanSourceMarked(path, source) {
   const file = toPosix(path)
   const { program, comments } = parseSync(file, source)
@@ -337,19 +431,24 @@ export function scanSourceMarked(path, source) {
   const covered = notCopyRanges(program, comments ?? [])
   const found = []
   const marked = []
-  const add = (kind, hit, plain = false) => {
+  const sentences = SENTENCE_ROOTS.some((root) => file.startsWith(root))
+  const seen = new Set()
+  const add = (kind, hit, plain = false, sentence = false) => {
     const text = hit.text.replace(/\s+/g, ' ').trim()
-    if (!looksLikeCopy(text, plain)) return
+    if (seen.has(hit.start) || !looksLikeCopy(text, plain)) return
+    if (sentence && !sentenceLike(text)) return
+    seen.add(hit.start)
     const entry = { file, line: lineOf(source, hit.start), kind, text }
     const range = covered.find((r) => hit.start >= r.start && hit.start < r.stop)
     if (range) marked.push({ ...entry, reason: range.reason })
     else found.push(entry)
   }
+  const lit = (node) => literals(node, source, sentences)
   visit(program, (node, parent) => {
     if (isLogCall(node)) return false
     if (node.type === 'Property' && !node.computed && TOOL_SCHEMA_KEYS.has(propertyName(node.key))) return false
     if (node.type === 'JSXExpressionContainer' && (parent?.type === 'JSXElement' || parent?.type === 'JSXFragment')) {
-      for (const hit of literals(node.expression, source)) add('jsx', hit, true)
+      for (const hit of lit(node.expression)) add('jsx', hit, true)
     } else if (isShowCall(node)) {
       for (const argument of node.arguments) {
         if (argument.type === 'ObjectExpression') {
@@ -357,24 +456,25 @@ export function scanSourceMarked(path, source) {
           for (const prop of argument.properties) {
             const key = prop.type === 'Property' && !prop.computed ? propertyName(prop.key) : null
             if (prop.type === 'Property' && !(key !== null && (isCopyKey(key) || NOT_WORDS.has(key))))
-              for (const hit of literals(prop.value, source)) add('shown', hit)
+              for (const hit of lit(prop.value)) add('shown', hit)
           }
         } else {
-          for (const hit of literals(argument, source)) add('shown', hit)
+          for (const hit of lit(argument)) add('shown', hit)
         }
       }
     } else if (node.type === 'NewExpression' && (calleeName(node.callee) ?? '').endsWith('Error')) {
-      for (const argument of node.arguments) for (const hit of literals(argument, source)) add('error', hit)
+      for (const argument of node.arguments) for (const hit of lit(argument)) add('error', hit)
     }
+    if (sentences) sentenceShapes(node, lit, add)
     if (node.type === 'JSXAttribute' && node.name?.type === 'JSXIdentifier' && isCopyKey(node.name.name)) {
-      for (const hit of literals(node.value, source)) add(node.name.name, hit, PLAIN_WORDS.has(node.name.name))
+      for (const hit of lit(node.value)) add(node.name.name, hit, PLAIN_WORDS.has(node.name.name))
     } else if (node.type === 'JSXText') {
       // An entity's name is not a word: `&rdquo;.` is two marks.
       add('text', { text: node.value.replace(/&[a-zA-Z]+;/g, '…'), start: node.start }, true)
     } else if (node.type === 'Property' && !node.computed) {
       const key = propertyName(node.key)
       if (typeof key === 'string' && isCopyKey(key) && !(toolDefinitions && key === 'description')) {
-        for (const hit of literals(node.value, source)) add(key, hit, key === 'text')
+        for (const hit of lit(node.value)) add(key, hit, key === 'text')
       }
     }
   })

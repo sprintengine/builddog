@@ -250,6 +250,7 @@ export function ExtensionMark({
 }
 
 // What a click on the row should leave to the control it landed on.
+// not-copy: A CSS selector that code matches elements against, which no person reads.
 const OWN_CONTROL = 'button, a, input, label, [role="switch"], [role="menuitem"]'
 
 export function ExtensionRow({

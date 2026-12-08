@@ -656,6 +656,7 @@ type CopyEventLike = {
  */
 export function copySelectionAsMarkdown(event: CopyEventLike, container: Element): boolean {
   const target = event.target as Element | null
+  // not-copy: this is a CSS selector that the browser matches.
   if (target && isElement(target as Node) && target.closest('input, textarea, [contenteditable="true"]')) return false
   if (!event.clipboardData) return false
   const payload = selectionClipboard(container.ownerDocument.getSelection(), container)

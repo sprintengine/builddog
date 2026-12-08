@@ -57,13 +57,13 @@ function appUpdateDownloadPercent(state: AppUpdateState | null): number | null {
 function formatUpdateChannel(channel: AppUpdateState['channel'] | undefined): string {
   switch (channel) {
     case 'stable':
-      return 'Stable'
+      return copy.settings.appVersionRow.stable
     case 'nightly':
-      return 'Nightly'
+      return copy.settings.appVersionRow.nightly
     case 'dev':
-      return 'Development'
+      return copy.settings.appVersionRow.development
     default:
-      return 'Unknown'
+      return copy.settings.appVersionRow.unknown
   }
 }
 
@@ -71,29 +71,30 @@ function formatUpdateChannel(channel: AppUpdateState['channel'] | undefined): st
 // Where an update exists the clause names its version, so the row says which
 // release Download fetches and Restart installs.
 export function formatUpdateStatus(state: AppUpdateState | null, now: number = Date.now()): string {
-  if (!state) return 'loading'
-  if (!state.packaged) return 'unpackaged build'
+  const words = copy.settings.appVersionRow
+  if (!state) return words.statusLoading
+  if (!state.packaged) return words.unpackagedBuild
   const next = state.updateVersion
-  if (state.status === 'installing') return next ? `installing ${next}…` : 'installing…'
+  if (state.status === 'installing') return words.installingUpdate(next)
   // A refused restart comes back as `downloaded` with the reason.
-  if (state.downloaded) return state.errorMessage ?? (next ? `${next} ready to install` : 'ready to install')
+  if (state.downloaded) return state.errorMessage ?? words.readyToInstall(next)
   switch (state.status) {
     case 'checking':
-      return 'checking…'
+      return words.statusChecking
     case 'available':
-      return next ? `${next} available` : 'update available'
+      return words.updateAvailable(next)
     case 'downloading': {
       const percent = appUpdateDownloadPercent(state) ?? 0
-      return next ? `downloading ${next} · ${percent}%` : `downloading · ${percent}%`
+      return words.downloadingUpdate(next, percent)
     }
     case 'not_available':
-      return 'up to date'
+      return words.statusUpToDate
     case 'error':
-      return state.errorMessage ?? 'check failed'
+      return state.errorMessage ?? words.checkFailed
     default:
       return state.lastCheckedAt
-        ? `checked ${formatRelativeMsAgo(Date.parse(state.lastCheckedAt), now) || 'just now'}`
-        : 'not checked yet'
+        ? words.checkedAgo(formatRelativeMsAgo(Date.parse(state.lastCheckedAt), now))
+        : words.notCheckedYet
   }
 }
 

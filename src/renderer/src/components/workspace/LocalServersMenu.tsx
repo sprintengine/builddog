@@ -67,15 +67,17 @@ import { copy as appCopy } from '../../../../shared/copy'
 
 /** The state, in the word the strip, the mark and the menu all say. */
 export function localServerStateWord(state: StudioLocalServerState): string {
-  if (state === 'running') return 'Running'
-  if (state === 'starting') return 'Starting'
-  return 'Stopped'
+  if (state === 'running') return appCopy.workspace.localServersMenu.running
+  if (state === 'starting') return appCopy.workspace.localServersMenu.starting
+  return appCopy.workspace.localServersMenu.stopped
 }
 
 /** How the Studio's last run of a stopped server ended; null when there is nothing to say. */
 export function localServerExitLine(server: StudioLocalServer): string | null {
   if (server.state !== 'stopped' || !server.lastExit) return null
-  return server.lastExit.code === null ? 'Ended by a signal' : `Exited with code ${server.lastExit.code}`
+  return server.lastExit.code === null
+    ? appCopy.workspace.localServersMenu.endedByASignal
+    : appCopy.workspace.localServersMenu.exitedWithCode(server.lastExit.code)
 }
 
 export type LocalServerActionId =
@@ -99,7 +101,7 @@ export type LocalServerAction = {
 }
 
 /** Why "Run again" is off for a server whose agent gave no command. */
-export const NO_COMMAND_REASON = "The agent didn't say how to start it, so BuildDog can't run it again."
+export const NO_COMMAND_REASON = appCopy.workspace.localServersMenu.theAgentDidntSayHow
 
 /**
  * Whether a server's address names the machine it runs on and nothing else:
@@ -145,7 +147,7 @@ export type LocalServersElsewhere = {
 
 /** Why a paired machine's server on its own loopback does not open here. */
 export function onlyThereReason(machineName: string): string {
-  return `It listens on ${machineName} only, so it opens there, not here.`
+  return appCopy.workspace.localServersMenu.itListensOnOnlySo(machineName)
 }
 
 /**
@@ -385,11 +387,11 @@ async function runAction(
       return
     }
     case 'copy-link':
-      await copy(server.url, 'Link copied')
+      await copy(server.url, appCopy.workspace.localServersMenu.linkCopied)
       return
     case 'copy-tailnet-link': {
       const url = tailnet?.shares.find((share) => share.localPort === server.port)?.url
-      if (url) await copy(url, 'Tailnet link copied')
+      if (url) await copy(url, appCopy.workspace.localServersMenu.tailnetLinkCopied)
       return
     }
     case 'unshare-tailnet': {
@@ -438,13 +440,16 @@ async function runAction(
     }
     case 'run':
       if (!(await confirmRun(server, workspaceId, ask))) return
-      sayFailure(`${server.title} did not start`, await runLocalServer(owner, server.id))
+      sayFailure(appCopy.workspace.localServersMenu.didNotStart(server.title), await runLocalServer(owner, server.id))
       return
     case 'stop':
-      sayFailure(`${server.title} did not stop`, await stopLocalServer(owner, server.id))
+      sayFailure(appCopy.workspace.localServersMenu.didNotStop(server.title), await stopLocalServer(owner, server.id))
       return
     case 'remove':
-      sayFailure(`${server.title} was not removed`, await removeLocalServer(owner, server.id))
+      sayFailure(
+        appCopy.workspace.localServersMenu.wasNotRemoved(server.title),
+        await removeLocalServer(owner, server.id),
+      )
       return
   }
 }

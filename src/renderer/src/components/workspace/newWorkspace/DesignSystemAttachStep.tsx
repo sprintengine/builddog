@@ -27,13 +27,14 @@ type LibraryState =
 // prose is agent-visible instruction data, so attaching an arbitrary folder
 // hands it authorship of agent context. Library releases were authored on this
 // machine and do not carry the warning. Exported for the render-contract test.
-export const FOLDER_ATTACH_TRUST_COPY = 'Agents here will use its files. Only attach sources you trust.'
+export const FOLDER_ATTACH_TRUST_COPY = appCopy.workspace.newWorkspace.designSystemAttachStep.agentsHereWillUseIts
 
 // Bonus path after a successful attach when the wizard also committed a
 // knowledge root: a pointer note next to the graph, composed from the shared
 // launch-line contract so the two can never drift. The bundle stays the
 // source of truth; callers treat a write failure as non-fatal.
 export function buildDesignSystemKnowledgeNote(name: string, version: string): string {
+  // not-copy: a note in the knowledge root that agents read as context next to the attached prompt line.
   return [
     '# Design system',
     '',

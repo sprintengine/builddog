@@ -72,7 +72,7 @@ import {
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy as appCopy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = 'Skills need an app restart before they are available.'
+const MISSING_API_MESSAGE = appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.skillsNeedAnAppRestart
 
 /** The row's icon slot, in one place: the artwork ladder asks for its size. */
 const ROW_ICON_SIZE = 36
@@ -403,7 +403,9 @@ export function SkillsCatalogue({
           }
           // Not "Skill": every row in the Skills door is one. What a chip is for
           // is a fact the name does not carry.
-          chips={item.hasExecutables ? ['Runs scripts'] : []}
+          chips={
+            item.hasExecutables ? [appCopy.workspace.globalSurface.extensions.skills.skillsCatalogue.runsScripts] : []
+          }
           // A name the Agent Skills specification would reject is stated on the
           // row: the skill still lists, and still installs. Truncated like the
           // summary above it, because a row is one line per fact — the detail

@@ -62,11 +62,10 @@ export function formatAttachmentBytes(bytes: number): string {
 // downscaling, so it is checked there instead of here.
 export function attachmentRejection(file: { name?: string; type: string }, currentCount: number): string | null {
   if (!isAttachableImageType(file.type) || isDngFile({ name: file.name ?? '', type: file.type })) {
-    const named = file.name ? `${file.name} is not` : 'That file is not'
-    return `${named} an image Claude can read. Attach a PNG, JPEG, WebP, or GIF.`
+    return copy.panels.agentChat.imageAttachments.isNotAnImageClaudeCanRead(file.name)
   }
   if (currentCount >= MAX_ATTACHMENTS_PER_TURN) {
-    return `A message can carry at most ${MAX_ATTACHMENTS_PER_TURN} images.`
+    return copy.panels.agentChat.imageAttachments.aMessageCanCarryAtMost(MAX_ATTACHMENTS_PER_TURN)
   }
   return null
 }

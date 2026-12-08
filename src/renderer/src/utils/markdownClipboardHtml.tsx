@@ -27,6 +27,7 @@ import ReactMarkdown, { type Components, type ExtraProps, type UrlTransform } fr
 import { isMathLanguage } from './markdownMath'
 import { MATH_PLUGINS, repairReplyMarkdown, USER_TEXT_PLUGINS } from './markdownPlugins'
 import { pasteCellStyle, PASTE_STYLES, pasteTaskBox } from './pasteStyles'
+import { copy } from '../../../shared/copy'
 
 // React wants a style as an object; the shared styles are written as the
 // attribute they become, which is what the selection's DOM path sets.
@@ -46,13 +47,7 @@ const SAFE_URL = /^(?:https?:|mailto:)/iu
 // in-page heading link, anything else is its words.
 const clipboardUrl: UrlTransform = (url) => (SAFE_URL.test(url) ? url : '')
 
-const ALERT_TITLES: Record<string, string> = {
-  note: 'Note',
-  tip: 'Tip',
-  important: 'Important',
-  warning: 'Warning',
-  caution: 'Caution',
-}
+const ALERT_TITLES: Record<string, string> = copy.utils.markdownClipboardHtml.alertTitles
 
 type Props = { children?: React.ReactNode } & ExtraProps
 

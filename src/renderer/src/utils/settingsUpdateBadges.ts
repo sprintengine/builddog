@@ -135,10 +135,6 @@ export function outstandingAppUpdate(input: {
   return { version: input.state.updateVersion, stage }
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
-}
-
 export type SettingsUpdateBadges = {
   rail: SettingsUpdateBadge | null
   general: SettingsUpdateBadge | null
@@ -154,7 +150,7 @@ export function settingsUpdateBadges(input: {
   appUpdate: { version: string | null; stage?: AppUpdateStage } | null
 }): SettingsUpdateBadges {
   const cliCount = input.cliUpdates.length
-  const cliDetailFor = (count: number): string => plural(count, 'CLI update available', 'CLI updates available')
+  const cliDetailFor = (count: number): string => copy.utils.settingsUpdateBadges.cliUpdatesAvailable(count)
   const cliDetail = cliDetailFor(cliCount)
   const agents: SettingsUpdateBadge | null =
     cliCount > 0
@@ -183,7 +179,10 @@ export function settingsUpdateBadges(input: {
   }
   // Once it is on disk the news is that it is ready, which is what General's
   // version row is then asking about (Restart to update).
-  const appDetail = input.appUpdate?.stage === 'ready' ? 'Update ready to install' : 'Update available'
+  const appDetail =
+    input.appUpdate?.stage === 'ready'
+      ? copy.utils.settingsUpdateBadges.updateReadyToInstall
+      : copy.utils.settingsUpdateBadges.updateAvailable
   const general: SettingsUpdateBadge | null = input.appUpdate
     ? {
         count: 1,
@@ -194,7 +193,7 @@ export function settingsUpdateBadges(input: {
     : null
   // The gear counts the CLIs only: the app's own update lights the rail's
   // update glyph right beside it, and one release is not two pieces of news.
-  const railDetail = plural(cliCount, 'update available', 'updates available')
+  const railDetail = copy.utils.settingsUpdateBadges.updatesAvailable(cliCount)
   return {
     rail: cliCount > 0 ? { count: cliCount, tone: UPDATE_TONE, label: railDetail, detail: railDetail } : null,
     general,

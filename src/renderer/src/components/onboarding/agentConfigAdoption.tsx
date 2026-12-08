@@ -12,8 +12,7 @@ import { copy } from '../../../../shared/copy'
 // creation and nowhere earlier, because `agent-config-import.ts` needs a real
 // `workspaceRoot` that passes `isDirectory()` and no folder exists before then.
 
-export const ADOPTION_MISSING_ROOT_MESSAGE =
-  'Couldn’t bring over your setup — this workspace has no project folder. Add it later from Settings.'
+export const ADOPTION_MISSING_ROOT_MESSAGE = copy.onboarding.agentConfigAdoption.couldntBringOverYourSetup
 
 export type AgentConfigAdoptionPlan =
   | { kind: 'skip' }

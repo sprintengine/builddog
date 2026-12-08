@@ -83,11 +83,11 @@ export function SshMachinesPreviewSwitch() {
 }
 
 const PHASE_WORDS: Record<StudioServerStatus['phase'], string> = {
-  starting: 'Starting',
-  running: 'Running',
-  reconnecting: 'Reconnecting',
-  stopped: 'Stopped',
-  stopping: 'Stopping',
+  starting: copy.settings.studioServerSettings.starting,
+  running: copy.settings.studioServerSettings.running,
+  reconnecting: copy.settings.studioServerSettings.reconnecting,
+  stopped: copy.settings.studioServerSettings.stopped,
+  stopping: copy.settings.studioServerSettings.stopping,
 }
 
 export function StudioServerSettings() {

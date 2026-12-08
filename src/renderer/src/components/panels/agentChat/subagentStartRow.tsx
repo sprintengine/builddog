@@ -42,7 +42,14 @@ export function subagentStartWords(tool: TranscriptToolEntry): string {
   const input = inputOf(tool)
   const cli = typeof input.cli === 'string' ? harnessName(input.cli) : null
   const model = typeof input.cliModel === 'string' ? input.cliModel.replace(/\[.*$/u, '') : null
-  return ['Started a subagent', cli, model, input.readOnly === true ? 'Read-only' : null].filter(Boolean).join(' · ')
+  return [
+    copy.panels.agentChat.subagentStartRow.startedASubagent,
+    cli,
+    model,
+    input.readOnly === true ? copy.panels.agentChat.subagentStartRow.readOnly : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function SubagentStartRow({ tool }: { tool: TranscriptToolEntry }): JSX.Element {

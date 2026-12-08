@@ -55,11 +55,9 @@ export type ClientSource = () => Promise<StudioClient>
 // fresh one when it is next asked.
 const lostConnection = (error: unknown): boolean =>
   error instanceof StudioError && (error.code === 'unauthorized' || presentStudioFailure(error).kind === 'connection')
-const FORK_NEEDS_NEWER_STUDIO =
-  'This copy of BuildDog is older than this window and cannot fork a chat. Update it, then try again.'
-const FILE_VIEWS_NEED_NEWER_STUDIO =
-  'The copy of BuildDog this chat runs on is older than this window and cannot open files shown in a chat. Update it to edit them here.'
-const CONNECTION_LOST = 'This window lost its connection to BuildDog. It reconnects by itself; try again in a moment.'
+const FORK_NEEDS_NEWER_STUDIO = copy.panels.agentChat.studioChat.thisCopyOfBuildDogIs
+const FILE_VIEWS_NEED_NEWER_STUDIO = copy.panels.agentChat.studioChat.theCopyOfBuildDogThis
+const CONNECTION_LOST = copy.panels.agentChat.studioChat.thisWindowLostItsConnection
 
 // Anything else in the words the runtime gives it: a version refusal names
 // the side to update, not the socket's "this end" or "the other end".

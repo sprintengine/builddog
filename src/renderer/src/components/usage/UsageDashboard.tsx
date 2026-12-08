@@ -266,11 +266,11 @@ function UsageOverview({
   const chartTitle =
     window.unit === 'hour'
       ? metric === 'cost'
-        ? 'Hourly cost'
-        : 'Hourly processed tokens'
+        ? copy.usage.usageDashboard.hourlyCost
+        : copy.usage.usageDashboard.hourlyProcessedTokens
       : metric === 'cost'
-        ? 'Daily cost'
-        : 'Daily processed tokens'
+        ? copy.usage.usageDashboard.dailyCost
+        : copy.usage.usageDashboard.dailyProcessedTokens
   return (
     <section
       aria-label={copy.usage.usageDashboard.overview}
@@ -485,7 +485,7 @@ function UsageBreakdown({
 }): JSX.Element {
   const headingId = useId()
   const [by, setBy] = useState<BreakdownBy>('model')
-  const periodLabel = window.unit === 'hour' ? 'Hour' : 'Day'
+  const periodLabel = window.unit === 'hour' ? copy.usage.usageDashboard.hour : copy.usage.usageDashboard.day
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">

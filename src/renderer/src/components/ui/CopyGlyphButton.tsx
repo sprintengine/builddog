@@ -14,7 +14,7 @@ import { copy } from '../../../../shared/copy'
 export const COPY_CONFIRM_MS = 1200
 
 /** How a rich copy is asked for as markdown alone, said after its label. */
-const MARKDOWN_ONLY_HINT = 'Shift-click for Markdown'
+const MARKDOWN_ONLY_HINT = copy.ui.copyGlyphButton.shiftClickForMarkdown
 
 export type CopyGlyphButtonProps = {
   /** What lands on the clipboard. A function is called only on click, so an

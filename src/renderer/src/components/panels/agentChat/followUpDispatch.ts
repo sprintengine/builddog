@@ -42,15 +42,15 @@ export function resolveComposerDispatch(input: {
 }
 
 const LABELS: Record<FollowUpAction, string> = {
-  queue: 'Queue message',
-  steer: 'Steer message',
-  'stop-and-send': 'Stop and send',
+  queue: copy.panels.agentChat.followUpDispatch.queueMessage,
+  steer: copy.panels.agentChat.followUpDispatch.steerMessage,
+  'stop-and-send': copy.panels.agentChat.followUpDispatch.stopAndSend,
 }
 
 const VERBS: Record<FollowUpAction, string> = {
-  queue: 'queue',
-  steer: 'steer',
-  'stop-and-send': 'stop and send',
+  queue: copy.panels.agentChat.followUpDispatch.queueVerb,
+  steer: copy.panels.agentChat.followUpDispatch.steerVerb,
+  'stop-and-send': copy.panels.agentChat.followUpDispatch.stopAndSendVerb,
 }
 
 export type FollowUpSendPresentation = {
@@ -91,7 +91,9 @@ export function followUpSendPresentation(input: {
   const action = resolve(false)
   const alternate = resolve(true)
   if (action === alternate) {
-    const tooltip = ['Queue: it goes when this turn ends.', input.unavailableReason].filter(Boolean).join(' ')
+    const tooltip = [copy.panels.agentChat.followUpDispatch.queueItGoesWhenThis, input.unavailableReason]
+      .filter(Boolean)
+      .join(' ')
     return { action, alternate, labels: LABELS, tooltip, heldTooltip: tooltip }
   }
   return {
@@ -118,5 +120,6 @@ export function followUpSendPresentation(input: {
  * draw it (`renderKeybinding`), so "⌘-click or ⌘↩" names the key one way.
  */
 export function primaryClickModifier(platform: string | undefined): string {
+  // not-copy: A key cap's legend, drawn as the keyboard prints it and as the app's shortcut labels draw it, beside the ⌘ glyph.
   return platform === 'darwin' ? '⌘' : 'Ctrl'
 }

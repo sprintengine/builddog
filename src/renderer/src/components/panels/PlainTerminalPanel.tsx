@@ -392,7 +392,7 @@ function PlainTerminalPanelOnThisComputer({
     })
 
     const disposeExit = onTerminalExit(sessionId, (code) => {
-      term.write(`\r\n\x1b[31m[Terminal exited with code ${code}]\x1b[0m\r\n`)
+      term.write(`\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.terminalExitedBanner(code)}\x1b[0m\r\n`)
       if (code !== 0 && !reportedTerminalFailure) {
         reportedTerminalFailure = true
         publishDiagnosticSync({
@@ -481,7 +481,7 @@ function PlainTerminalPanelOnThisComputer({
         launchExecutionRoot = terminalCwd ?? null
         if (resolved.missing) {
           term.write(
-            `\r\n\x1b[31m[worktree missing — opened in main checkout: ${terminalCwd ?? savedFolderPath ?? 'the workspace folder'}]\x1b[0m\r\n`,
+            `\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.worktreeMissingBanner(terminalCwd ?? savedFolderPath)}\x1b[0m\r\n`,
           )
         }
         void terminalStatus(sessionId)
@@ -648,7 +648,7 @@ function PlainTerminalPanelOnThisComputer({
     // stops a skill that did reach here falling through to the file path and
     // reporting "no file was dropped", which explains nothing.
     if (isSkillDrop) {
-      showDropError('This is a plain terminal. Drop a skill onto an agent instead.')
+      showDropError(appCopy.panels.plainTerminalPanel.thisIsAPlainTerminal)
       return
     }
 

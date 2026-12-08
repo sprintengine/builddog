@@ -182,16 +182,24 @@ export function designCanvasTabs(view: DesignSystemBundleView): TabItem<DesignCa
   const push = (id: DesignCanvasTabId, label: string, count: number): void => {
     if (count > 0) items.push({ id, label, count })
   }
-  push('colour', 'Colour', view.specimen.ramp.length)
+  push('colour', copy.workspace.globalSurface.design.designCanvas.colour, view.specimen.ramp.length)
   push(
     'type',
-    'Type',
+    copy.workspace.globalSurface.design.designCanvas.type,
     tokens.fontSize.length + tokens.fontWeight.length + tokens.fontLine.length + tokens.fontTracking.length,
   )
-  push('spacing', 'Spacing', tokens.space.length + tokens.size.length + tokens.radius.length + tokens.shadow.length)
-  push('components', 'Components', groupOf(view, 'components')?.count ?? 0)
-  push('patterns', 'Patterns', groupOf(view, 'patterns')?.count ?? 0)
-  push('glyphs', 'Glyphs', groupOf(view, 'glyphs')?.count ?? 0)
+  push(
+    'spacing',
+    copy.workspace.globalSurface.design.designCanvas.spacing,
+    tokens.space.length + tokens.size.length + tokens.radius.length + tokens.shadow.length,
+  )
+  push(
+    'components',
+    copy.workspace.globalSurface.design.designCanvas.components,
+    groupOf(view, 'components')?.count ?? 0,
+  )
+  push('patterns', copy.workspace.globalSurface.design.designCanvas.patterns, groupOf(view, 'patterns')?.count ?? 0)
+  push('glyphs', copy.workspace.globalSurface.design.designCanvas.glyphs2, groupOf(view, 'glyphs')?.count ?? 0)
   return items
 }
 

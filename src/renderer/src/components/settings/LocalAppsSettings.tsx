@@ -85,9 +85,9 @@ const REACH_ITEMS: Array<{ value: StudioLocalAppToolReach; label: string }> = [
 ]
 
 const TOOLSET_STATE: Record<StudioLocalAppToolset['state'], string> = {
-  offered: 'offered',
-  reconnecting: 'reconnecting',
-  not_offered: 'not offered now',
+  offered: copy.settings.localAppsSettings.offered,
+  reconnecting: copy.settings.localAppsSettings.reconnecting,
+  not_offered: copy.settings.localAppsSettings.notOfferedNow,
 }
 
 /** One line per toolset an app gives agents: its name, how many tools, and whether it is there now. */
@@ -95,7 +95,7 @@ function toolsetsLine(toolsets: StudioLocalAppToolset[]): string {
   return toolsets
     .map(
       (toolset) =>
-        `${toolset.title} (${toolset.name}) · ${toolset.tools === 1 ? '1 tool' : `${toolset.tools} tools`} · ${TOOLSET_STATE[toolset.state]}`,
+        `${toolset.title} (${toolset.name}) · ${copy.settings.localAppsSettings.toolCount(toolset.tools)} · ${TOOLSET_STATE[toolset.state]}`,
     )
     .join('\n')
 }
@@ -196,10 +196,10 @@ export function LocalAppsSettings() {
       <SettingCard>
         {status.apps.map((app) => {
           const seen = app.connected
-            ? 'Connected'
+            ? copy.settings.localAppsSettings.connected
             : app.lastSeenAt
-              ? `Last seen ${formatRelativeMsAgo(Date.parse(app.lastSeenAt), now)}`
-              : 'Not connected yet'
+              ? copy.settings.localAppsSettings.lastSeen(formatRelativeMsAgo(Date.parse(app.lastSeenAt), now))
+              : copy.settings.localAppsSettings.notConnectedYet
           return (
             <SettingsRow
               key={app.id}

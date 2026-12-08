@@ -54,11 +54,11 @@ export function isModifierKeyToken(key: string): boolean {
   return (MODIFIER_KEYS as readonly string[]).includes(key)
 }
 const DISPLAY_MODIFIER: Record<KeybindingModifier, string> = {
-  primary: 'Ctrl',
-  ctrl: 'Ctrl',
+  primary: copy.commands.keybindings.ctrl,
+  ctrl: copy.commands.keybindings.ctrl,
   alt: copy.commands.keybindings.alt,
-  shift: 'Shift',
-  meta: 'Cmd',
+  shift: copy.commands.keybindings.shift,
+  meta: copy.commands.keybindings.cmd,
 }
 
 const KEY_ALIASES: Record<string, string> = {
@@ -90,18 +90,18 @@ const KEY_ALIASES: Record<string, string> = {
 }
 
 const DISPLAY_KEY: Record<string, string> = {
-  arrowleft: 'Left',
-  arrowright: 'Right',
-  arrowup: 'Up',
-  arrowdown: 'Down',
-  backspace: 'Backspace',
-  delete: 'Delete',
-  enter: 'Enter',
-  escape: 'Esc',
+  arrowleft: copy.commands.keybindings.left,
+  arrowright: copy.commands.keybindings.right,
+  arrowup: copy.commands.keybindings.up,
+  arrowdown: copy.commands.keybindings.down,
+  backspace: copy.commands.keybindings.backspace,
+  delete: copy.commands.keybindings.delete,
+  enter: copy.commands.keybindings.enter,
+  escape: copy.commands.keybindings.esc,
   pageup: 'PageUp',
   pagedown: 'PageDown',
-  space: 'Space',
-  tab: 'Tab',
+  space: copy.commands.keybindings.space,
+  tab: copy.commands.keybindings.tab,
   '+': '+',
   '`': '`',
   "'": "'",
@@ -241,7 +241,7 @@ const DARWIN_MODIFIER: Record<KeybindingModifier, string> = {
 
 function renderModifier(modifier: KeybindingModifier, platform: KeybindingPlatform): string {
   if (platform === 'darwin') return DARWIN_MODIFIER[modifier]
-  if (modifier === 'primary') return 'Ctrl'
+  if (modifier === 'primary') return copy.commands.keybindings.ctrl
   return DISPLAY_MODIFIER[modifier]
 }
 
@@ -293,6 +293,7 @@ export function renderKeybinding(input: string | KeybindingChord, platform: Keyb
     .join(isModifierTapChord(chord.chord) ? ' ' : ' then ')
 }
 
+// not-copy: these are search words that a typed query is matched against, and nothing shows them.
 const GLYPH_WORDS: Record<string, string> = {
   '⌘': 'cmd command',
   '⌃': 'ctrl control',

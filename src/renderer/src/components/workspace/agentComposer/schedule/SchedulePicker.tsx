@@ -38,13 +38,13 @@ const TABS: { value: ScheduleTab | 'once'; label: string }[] = [
 
 // Monday first, the way a working week is read; the values are cron's.
 const WEEKDAYS: { value: number; short: string; name: string }[] = [
-  { value: 1, short: 'M', name: 'Monday' },
-  { value: 2, short: 'T', name: 'Tuesday' },
-  { value: 3, short: 'W', name: 'Wednesday' },
-  { value: 4, short: 'T', name: 'Thursday' },
-  { value: 5, short: 'F', name: 'Friday' },
-  { value: 6, short: 'S', name: 'Saturday' },
-  { value: 0, short: 'S', name: 'Sunday' },
+  { value: 1, short: 'M', name: copy.workspace.agentComposer.schedule.schedulePicker.monday },
+  { value: 2, short: 'T', name: copy.workspace.agentComposer.schedule.schedulePicker.tuesday },
+  { value: 3, short: 'W', name: copy.workspace.agentComposer.schedule.schedulePicker.wednesday },
+  { value: 4, short: 'T', name: copy.workspace.agentComposer.schedule.schedulePicker.thursday },
+  { value: 5, short: 'F', name: copy.workspace.agentComposer.schedule.schedulePicker.friday },
+  { value: 6, short: 'S', name: copy.workspace.agentComposer.schedule.schedulePicker.saturday },
+  { value: 0, short: 'S', name: copy.workspace.agentComposer.schedule.schedulePicker.sunday },
 ]
 
 const FIELD_LABEL: Record<(typeof CRON_FIELD_NAMES)[number], string> = {
@@ -105,7 +105,7 @@ export function ScheduleTag({
 }) {
   const [open, setOpen] = React.useState(false)
   const read = readPickedSchedule(schedule, timezone, Date.now())
-  const words = read.ok ? read.words : 'Schedule'
+  const words = read.ok ? read.words : copy.workspace.agentComposer.schedule.schedulePicker.schedule
   const editor = (
     <Popover
       open={open}
@@ -191,9 +191,11 @@ export function SchedulePausedRow({
 }) {
   const sentence =
     pausedAt !== undefined
-      ? `${pausedSinceWords(pausedAt, now)}: it starts no run at its times until you resume it. Run now still runs it.`
+      ? copy.workspace.agentComposer.schedule.schedulePicker.itStartsNoRunAt(pausedSinceWords(pausedAt, now))
       : pausedAll
-        ? `${scheduledAgentsPauseWords(pausedAll, now)}. Run now still runs this one.`
+        ? copy.workspace.agentComposer.schedule.schedulePicker.runNowStillRunsThis(
+            scheduledAgentsPauseWords(pausedAll, now),
+          )
         : null
   if (!sentence) return null
   return (

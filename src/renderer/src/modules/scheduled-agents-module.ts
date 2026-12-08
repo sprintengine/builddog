@@ -11,7 +11,7 @@ import { copy } from '../../../shared/copy'
 export const scheduledAgentsRendererModule: RendererModule = {
   manifest: {
     id: 'scheduled-agents',
-    displayName: 'Scheduled agents',
+    displayName: copy.modules.scheduledAgentsModule.scheduledAgents,
     version: 1,
     publisher: 'sprintengine',
     category: 'orchestration',

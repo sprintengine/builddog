@@ -441,11 +441,12 @@ export { attachmentCountLabel, attachmentPreviewUrl, ComposerAttachmentStrip, op
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
-const WORKTREE_NOT_BACK = 'Couldn’t restore this chat’s worktree.'
+const WORKTREE_NOT_BACK = appCopy.panels.agentChatView.couldntRestoreThisChatsWorktree
 
 // What Retry sends when the failed turn answered news Studio brought the chat:
 // the person asking the agent to carry on, in their own words, rather than the
 // news repeated as though they were reporting it.
+// not-copy: this is the message that Retry sends to the agent as its input, so it is a prompt.
 const RETRY_AFTER_STUDIO_NOTICE = 'Continue.'
 
 // Stable empty-catalog reference: returned for any provider whose live catalog
@@ -1180,7 +1181,7 @@ function ConversationChatBodyAt({
   const requestedTurnRowRef = useRef<RequestedTurnRowCache>(null)
   // The machine the chat runs on is away: a message sent now waits for it.
   const environmentAway = useEnvironmentAway(environment.route, environment.label)
-  const waitingOn = environmentAway ? (environment.label ?? 'the machine') : null
+  const waitingOn = environmentAway ? (environment.label ?? appCopy.panels.agentChatView.theMachine) : null
   const timelineRows = useMemo(() => {
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
     previousRowsRef.current = rows
@@ -1757,7 +1758,7 @@ function ConversationChatBodyAt({
         }
       } catch (err) {
         updateBinding(previous)
-        setActionError(err instanceof Error ? err.message : 'Could not change tool permissions.')
+        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotChangeToolPermissions)
       } finally {
         setPermissionChanging(false)
       }
@@ -2004,14 +2005,10 @@ function ConversationChatBodyAt({
     const given = settlePendingSend(landed)
     if (!given) return
     if (given.attachments.length > 0) setAttachments((current) => (current.length > 0 ? current : given.attachments))
-    const lostPictures =
-      given.picturesNotKept > 0
-        ? ` ${given.picturesNotKept === 1 ? 'Its picture was' : `${given.picturesNotKept} of its pictures were`} too big to keep; attach ${given.picturesNotKept === 1 ? 'it' : 'them'} again.`
-        : ''
     showToast({
       tone: 'warn',
       title: appCopy.panels.agentChatView.yourLastMessageMayNot,
-      description: appCopy.panels.agentChatView.itSBackInThe(lostPictures),
+      description: appCopy.panels.agentChatView.itSBackInThe(given.picturesNotKept),
     })
   }, [pendingSend, hydrated, events, settlePendingSend])
 
@@ -2396,7 +2393,7 @@ function ConversationChatBodyAt({
             turnAttachments.push(await readImageAttachment(file, `att-${attachmentSeqRef.current}-${Date.now()}`))
           }
       } catch (err) {
-        failure = err instanceof Error ? err.message : 'That image could not be attached.'
+        failure = err instanceof Error ? err.message : appCopy.panels.agentChatView.thatImageCouldNotBe
       } finally {
         setAttachingCount((count) => Math.max(0, count - paths.length))
       }
@@ -2466,7 +2463,7 @@ function ConversationChatBodyAt({
           try {
             accepted.push(await readImageAttachment(file, `att-${attachmentSeqRef.current}-${Date.now()}`))
           } catch (err) {
-            firstError ??= err instanceof Error ? err.message : 'That image could not be attached.'
+            firstError ??= err instanceof Error ? err.message : appCopy.panels.agentChatView.thatImageCouldNotBe
           }
         }
       } finally {
@@ -2541,7 +2538,7 @@ function ConversationChatBodyAt({
           updateBinding({ conversationMode: 'default' })
         }
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : 'Could not record the approval.')
+        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRecordTheApproval)
       } finally {
         setRespondingRequestId(null)
       }
@@ -2566,7 +2563,7 @@ function ConversationChatBodyAt({
         if (result.ok) allowed = true
         else setActionError(forgetLostSession(result) ? LOST_REQUEST : result.message)
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : 'Could not record the approval.')
+        setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRecordTheApproval)
       } finally {
         setRespondingRequestId(null)
       }
@@ -2583,7 +2580,7 @@ function ConversationChatBodyAt({
       // A session that is gone has nothing running to stop.
       if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not interrupt the turn.')
+      setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotInterruptTheTurn)
     } finally {
       setPending(null)
     }
@@ -2603,7 +2600,7 @@ function ConversationChatBodyAt({
               if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
               return result.ok
             } catch (err) {
-              setActionError(err instanceof Error ? err.message : 'Could not stop the agent.')
+              setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotStopTheAgent)
               return false
             }
           }
@@ -2739,7 +2736,7 @@ function ConversationChatBodyAt({
         requeue(result.message)
       }
     } catch (err) {
-      requeue(err instanceof Error ? err.message : 'Could not send the message.')
+      requeue(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotSendTheMessage)
     } finally {
       landedSteerIdsRef.current.delete(localTurnId)
       setSteeringTurnId((current) => (current === localTurnId ? null : current))
@@ -2811,7 +2808,7 @@ function ConversationChatBodyAt({
         metadata: { skillIds: [...(message.skills ?? [])], mentions: [...(message.mentions ?? [])], files: [] },
       })
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'The message could not be sent now.')
+      setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.theMessageCouldNotBe)
     } finally {
       takingBackRef.current.delete(message.id)
     }
@@ -3030,7 +3027,7 @@ function ConversationChatBodyAt({
     } catch (err) {
       setActionError(
         appCopy.panels.agentChatView.signInDidNotOpen(
-          err instanceof Error ? err.message : 'The terminal could not start.',
+          err instanceof Error ? err.message : appCopy.panels.agentChatView.theTerminalCouldNotStart,
         ),
       )
     }
@@ -3194,12 +3191,14 @@ function ConversationChatBodyAt({
           setPermissionNotice(result.notice ?? null)
         })
         .catch((error: unknown) =>
-          setActionError(error instanceof Error ? error.message : 'Could not change the reasoning effort.'),
+          setActionError(
+            error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheReasoning,
+          ),
         )
       return
     }
     updateBinding({ conversationReasoningEffort: effort })
-    if (sessionId) setPermissionNotice('Reasoning effort applies from the next turn.')
+    if (sessionId) setPermissionNotice(appCopy.panels.agentChatView.reasoningEffortAppliesFromThe)
   }
   const cycleEffortRef = useRef(() => {})
   cycleEffortRef.current = () =>
@@ -3219,7 +3218,7 @@ function ConversationChatBodyAt({
   const resumeInTerminalRef = useRef(() => {})
   resumeInTerminalRef.current = () => {
     if (!resumesInTerminal) {
-      setActionError('A terminal cannot resume this kind of chat yet.')
+      setActionError(appCopy.panels.agentChatView.aTerminalCannotResumeThis)
       return
     }
     void (async () => {
@@ -3232,7 +3231,7 @@ function ConversationChatBodyAt({
       const result = await resumeChatInTerminal({ workspaceId, agentId })
       setActionError(result.ok ? null : result.message)
     })().catch((error: unknown) =>
-      setActionError(error instanceof Error ? error.message : 'The chat could not be continued in a terminal.'),
+      setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.theChatCouldNotBe2),
     )
   }
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
@@ -3625,7 +3624,9 @@ function ConversationChatBodyAt({
         if (result.session) setSession(result.session)
         setPermissionNotice(result.notice ?? null)
       })
-      .catch((error: unknown) => setActionError(error instanceof Error ? error.message : 'Could not change the model.'))
+      .catch((error: unknown) =>
+        setActionError(error instanceof Error ? error.message : appCopy.panels.agentChatView.couldNotChangeTheModel),
+      )
       .finally(() => setModelChanging(false))
   }
   runAppCommandRef.current = (text, attachmentCount) => {
@@ -3644,7 +3645,7 @@ function ConversationChatBodyAt({
     }
     if (action.kind === 'sideQuestion') {
       if (!openSideQuestionRef.current(action.question)) {
-        setPermissionNotice('A side question asks about the chat so far. Send the chat a message first.')
+        setPermissionNotice(appCopy.panels.agentChatView.aSideQuestionAsksAbout)
         return true
       }
       clearDraft()
@@ -3695,7 +3696,7 @@ function ConversationChatBodyAt({
             // nothing here can ask it. A paired machine's chat asks it over
             // there, where that machine reads the window.
             ...(breakdownDeclared && !readContextBreakdown
-              ? { unavailable: 'This window cannot ask the agent what fills the window, only how full it is.' }
+              ? { unavailable: appCopy.panels.agentChatView.thisWindowCannotAskThe }
               : {}),
             cacheKey: sessionId,
             refreshKey: contextRefreshKey,
@@ -3965,7 +3966,7 @@ function ConversationChatBodyAt({
         if (command.name === 'effort') cycleEffortRef.current()
         if (command.name === 'terminal') resumeInTerminalRef.current()
         if (command.name === 'btw' && !openSideQuestionRef.current())
-          setPermissionNotice('A side question asks about the chat so far. Send the chat a message first.')
+          setPermissionNotice(appCopy.panels.agentChatView.aSideQuestionAsksAbout)
         return
       }
       // Everything else is text the CLI expands when the message goes out —
@@ -4044,8 +4045,8 @@ function ConversationChatBodyAt({
   // menu had no other mention on the box. Something in the way speaks instead.
   const composerPlaceholder = pendingApprovalEntry
     ? pendingApprovalEntry.requestKind === 'plan'
-      ? 'Respond to the plan above to continue'
-      : 'Respond to the request above to continue'
+      ? appCopy.panels.agentChatView.respondToThePlanAbove
+      : appCopy.panels.agentChatView.respondToTheRequestAbove
     : !ready && !startupHolding
       ? readinessLabel(readiness)
       : CHAT_COMPOSER_PLACEHOLDER
@@ -4142,7 +4143,7 @@ function ConversationChatBodyAt({
   const continueSideQuestion =
     onFork && latestTurnId
       ? {
-          disabled: projection.activeTurn ? 'Available once the chat’s turn ends' : null,
+          disabled: projection.activeTurn ? appCopy.panels.agentChatView.availableOnceTheChatsTurn : null,
           onContinue: (question: string) =>
             forkFromHere({ side: 'assistant', turnId: latestTurnId, draft: { text: question } }),
         }
@@ -4152,9 +4153,9 @@ function ConversationChatBodyAt({
   const signInNote = !onSignIn
     ? undefined
     : wslSignInHostId
-      ? `This signs in ${assistantName} inside WSL (${wslSignInHostId.replace(/^wsl:/u, '')}).`
+      ? appCopy.panels.agentChatView.thisSignsInInsideWSL(assistantName, wslSignInHostId.replace(/^wsl:/u, ''))
       : !machineId && hostPlatform() === 'win32'
-        ? `This signs in ${assistantName} for Windows, not WSL.`
+        ? appCopy.panels.agentChatView.thisSignsInForWindows(assistantName)
         : undefined
   // A failure that needs a CLI installed or updated opens this machine's
   // Settings ▸ Agents on the machine the chat runs on; another machine's
@@ -4475,7 +4476,7 @@ function ConversationChatBodyAt({
   // with it is the moment's, and is not kept for later.
   const scheduleBlocked =
     attachments.length > 0 || draftMetadata.files.length > 0
-      ? 'A scheduled message carries text only — remove the pictures and files first'
+      ? appCopy.panels.agentChatView.aScheduledMessageCarriesText
       : null
   // What the chat's server knows of its agents' usage limits
   // (`hostUsageLimits`): the strip's plans, the tray's notice, and the time
@@ -4562,7 +4563,11 @@ function ConversationChatBodyAt({
       }
       if (!result.ok)
         setActionError(
-          `${serverName} could not ${ask === 'send' ? 'send' : 'delete'} the scheduled message: ${result.message.replace(/\.$/u, '')}.`,
+          appCopy.panels.agentChatView.couldNotSendOrDeleteTheScheduledMessage(
+            serverName,
+            ask,
+            result.message.replace(/\.$/u, ''),
+          ),
         )
       return result.ok
     },
@@ -4592,13 +4597,13 @@ function ConversationChatBodyAt({
   scheduleDraftRef.current = async () => {
     if (sendAt === null) return
     if (scheduleBlocked) {
-      setActionError(`${scheduleBlocked}, or send it now.`)
+      setActionError(appCopy.panels.agentChatView.aScheduledMessageCarriesTextOrSendNow)
       return
     }
     const text = draft.trim()
     if (!text) return
     if (sendAt <= Date.now()) {
-      setActionError('That time has passed — pick one ahead, or send it now.')
+      setActionError(appCopy.panels.agentChatView.thatTimeHasPassedPick)
       return
     }
     // Kept and sent by the chat's server; its tray rows come back from what
@@ -4616,7 +4621,9 @@ function ConversationChatBodyAt({
       kept = { ok: false, message: err instanceof Error ? err.message : appCopy.panels.agentChatView.itDidNotAnswer2 }
     }
     if (!kept.ok) {
-      setActionError(`${serverName} could not schedule the message: ${kept.message.replace(/\.$/u, '')}.`)
+      setActionError(
+        appCopy.panels.agentChatView.couldNotScheduleTheMessage(serverName, kept.message.replace(/\.$/u, '')),
+      )
       return
     }
     setActionError(null)
@@ -4688,9 +4695,10 @@ function ConversationChatBodyAt({
       if (!resume) return
       void resume({ key: chatKey, action, ...(always ? { always: true } : {}) }).then(
         (result) => {
-          if (!result.ok) setActionError(`${serverName} could not do that: ${result.message.replace(/\.$/u, '')}.`)
+          if (!result.ok)
+            setActionError(appCopy.panels.agentChatView.couldNotDoThat(serverName, result.message.replace(/\.$/u, '')))
         },
-        () => setActionError(`${serverName} did not answer.`),
+        () => setActionError(appCopy.panels.agentChatView.didNotAnswer(serverName)),
       )
     },
     [transport, chatKey, serverName],
@@ -5976,7 +5984,7 @@ function ConversationChatBodyAt({
                       }
                       onSelectReasoning={(_cli, next) => changeReasoningEffort(next ?? undefined)}
                       {...(modelLocked && modelSwitch
-                        ? { groupNote: { cli: chatCli, note: '· model is set once the chat starts' } }
+                        ? { groupNote: { cli: chatCli, note: appCopy.panels.agentChatView.modelIsSetOnceThe } }
                         : {})}
                       // Permissions on the picker's trailing row beside effort, as
                       // a launch picks them: one place for how the agent runs.
@@ -6061,13 +6069,13 @@ function ConversationChatBodyAt({
                       const selected = draft.slice(composerMenu.selectionStart, composerMenu.selectionEnd)
                       void writeClipboardText(selected).then((written) => {
                         if (written) replaceComposerSelection(composerMenu, '')
-                        else setActionError('Could not cut to the clipboard.')
+                        else setActionError(appCopy.panels.agentChatView.couldNotCutToThe)
                       })
                     }}
                     onCopy={() => {
                       const selected = draft.slice(composerMenu.selectionStart, composerMenu.selectionEnd)
                       void writeClipboardText(selected).then((written) => {
-                        if (!written) setActionError('Could not copy to the clipboard.')
+                        if (!written) setActionError(appCopy.panels.agentChatView.couldNotCopyToThe)
                       })
                     }}
                     onPaste={() => replaceComposerSelection(composerMenu, composerMenu.clipboardText)}

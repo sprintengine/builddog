@@ -417,7 +417,7 @@ function GeneratedImage({ path, prompt, toolUseId }: { path: string; prompt?: st
   if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
   const src = current.src
   const [, mediaType = 'image/png', dataBase64 = ''] = /^data:([^;]+);base64,(.*)$/s.exec(src) ?? []
-  const label = prompt || 'Generated image'
+  const label = prompt || appCopy.panels.agentChat.toolRows.toolRow.generatedImage
   return (
     <figure data-generated-image="" className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1">
       <MediaButton
@@ -634,6 +634,7 @@ export function displayToolPath(path: string, context: { cwd?: string; workspace
 // row without it being inside, is nobody's here.
 export function forwardRowGroundClick(event: React.MouseEvent<HTMLElement>, button: HTMLButtonElement | null) {
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+  // not-copy: A CSS selector that code matches elements against, which no person reads.
   if (event.target instanceof Element && event.target.closest('button, a')) return
   button?.click()
 }

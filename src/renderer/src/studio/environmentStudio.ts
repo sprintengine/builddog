@@ -237,7 +237,7 @@ function open(api: EnvironmentApi, route: string): Held {
     : route === WINDOW_STUDIO_ROUTE
       ? ownStudio()
       : connect({
-          client: { name: 'BuildDog window' },
+          client: { name: copy.studio.environmentStudio.buildDogWindow },
           transport: webSocketTransport({
             // Asked afresh for every connection and handed straight to it.
             ticket: async () => {
@@ -415,7 +415,7 @@ export function environmentStudios(given?: EnvironmentApi): EnvironmentStudios {
 
 /** Words for a machine whose Studio is from before the protocol. */
 export function environmentStudioOutdated(name: string): string {
-  return `Update BuildDog on ${name} to use this here.`
+  return copy.studio.environmentStudio.updateBuildDogOnToUse(name)
 }
 
 /**
@@ -441,7 +441,7 @@ export function environmentRefusal(target: { name: string }, error: unknown): En
   const message =
     isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message)
       ? failure.message
-      : `${target.name} could not answer.`
+      : copy.studio.environmentStudio.couldNotAnswer(target.name)
   switch (failure.kind) {
     case 'server-outdated':
       // A version refusal says so in the Studio's words; an older Studio

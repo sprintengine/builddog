@@ -1,4 +1,5 @@
 import type { ChatView } from '../../../../../shared/chat-views'
+import { copy } from '../../../../../shared/copy'
 
 // Move to New Window for a chat opened by its address (another machine's):
 // the registry opens the chat in a window being made now, and the native
@@ -65,7 +66,9 @@ async function moveToNewWindow(chat: Chat, deps: ChatInNewWindowDeps): Promise<s
         chat,
         sourceKnown ? { activate: false } : { activate: true, newWindow: true },
       )) ?? (await deps.openChatInWindow(deps.primaryWindowId, chat, { activate: true }))
-    deps.reportFailure(returned === null ? `${made.message} The chat could not be put back.` : made.message)
+    deps.reportFailure(
+      returned === null ? copy.workspace.manager.chatInNewWindow.theChatCouldNotBe(made.message) : made.message,
+    )
   } else deps.reportFailure(made.message)
   deps.restoreSourceActive()
   return null

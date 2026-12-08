@@ -172,7 +172,7 @@ async function restoreTurnFiles(
   files: ConversationCheckpointFile[],
 ): Promise<string | null> {
   if (!transport.capabilities.checkpointRevert || !transport.revert)
-    return 'this conversation’s files cannot be restored from here.'
+    return copy.panels.agentChat.editFromHere.thisConversationsFilesCannotBe
   try {
     const reverted = await transport.revert({
       key,
@@ -181,7 +181,7 @@ async function restoreTurnFiles(
       files: files.map((file) => file.path),
     })
     if (reverted.ok) return null
-    return reverted.changed ? 'they changed while the dialog was open.' : reverted.message
+    return reverted.changed ? copy.panels.agentChat.editFromHere.theyChangedWhileTheDialog : reverted.message
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }

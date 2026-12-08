@@ -13,7 +13,7 @@ const GitPanel = React.lazy(() => import('../components/panels/GitPanel'))
 export const gitRendererModule: RendererModule = {
   manifest: {
     id: 'git',
-    displayName: 'Git panel',
+    displayName: copy.modules.gitModule.gitPanel,
     version: 1,
     publisher: 'sprintengine',
     category: 'vcs',

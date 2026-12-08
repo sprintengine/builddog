@@ -178,8 +178,17 @@ function SkillFacts({
   const [descriptionOpen, setDescriptionOpen] = useState(false)
   const longDescription = skill.description.length > 200
   const declared: DefinitionItem[] = [
-    ...(skill.license ? [{ term: 'License', description: skill.license }] : []),
-    ...(skill.compatibility ? [{ term: 'Compatibility', description: skill.compatibility }] : []),
+    ...(skill.license
+      ? [{ term: appCopy.workspace.globalSurface.extensions.skills.skillPage.license, description: skill.license }]
+      : []),
+    ...(skill.compatibility
+      ? [
+          {
+            term: appCopy.workspace.globalSurface.extensions.skills.skillPage.compatibility,
+            description: skill.compatibility,
+          },
+        ]
+      : []),
     ...Object.entries(skill.metadata ?? {}).map(([key, value]) => ({
       term: key,
       description: value,

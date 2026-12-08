@@ -347,10 +347,10 @@ function groupRows(group: ContextGroup, breakdown: ConversationContextBreakdown,
 }
 
 const GROUP_TITLES: Record<ContextGroup, string> = {
-  mcp: 'MCP servers',
-  skills: 'Skills',
-  memory: 'Memory files',
-  agents: 'Custom agents',
+  mcp: copy.panels.agentChat.contextBreakdown.mCPServers,
+  skills: copy.panels.agentChat.contextBreakdown.skills,
+  memory: copy.panels.agentChat.contextBreakdown.memoryFiles,
+  agents: copy.panels.agentChat.contextBreakdown.customAgents,
 }
 
 /**

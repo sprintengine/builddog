@@ -26,7 +26,7 @@ async function exchange(embedId: string, token: string): Promise<EmbedSession> {
   })
   const body = (await response.json().catch(() => ({}))) as Partial<EmbedSession> & { message?: string }
   if (!response.ok || typeof body.ticket !== 'string' || !body.conversation)
-    throw new EmbedUnavailable(body.message ?? 'This conversation is no longer shared.')
+    throw new EmbedUnavailable(body.message ?? copy.web.embed.embedClient.thisConversationIsNoLonger)
   return { ticket: body.ticket, conversation: body.conversation }
 }
 
@@ -70,7 +70,7 @@ export async function connectEmbed(
   const first = await exchange(embedId, token)
   let pending: string | null = first.ticket
   const client = await connect({
-    client: { name: 'Embedded conversation' },
+    client: { name: copy.web.embed.embedClient.embeddedConversation },
     transport: async () => {
       const ticket = pending ?? (await exchange(embedId, token)).ticket
       pending = null

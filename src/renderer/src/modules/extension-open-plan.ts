@@ -5,6 +5,7 @@
 // in, only the window knows.
 
 import type { ExtensionOpenOutcome, ExtensionOpenRequest } from '../../../shared/extension-open'
+import { copy } from '../../../shared/copy'
 
 /** A panel this window has registered, as the plan needs it. */
 export type PlannedPanel = { id: string; title: string }
@@ -26,7 +27,7 @@ export type ExtensionOpenPlan =
 export function planExtensionOpen(request: ExtensionOpenRequest, context: ExtensionOpenContext): ExtensionOpenPlan {
   const workspaceId = context.activeWorkspaceId
   if (!workspaceId) {
-    return refuse('no_workspace', 'This BuildDog window is not showing a workspace.')
+    return refuse('no_workspace', copy.modules.extensionOpenPlan.thisBuildDogWindowIsNot)
   }
   const { moduleId } = request
 
@@ -42,8 +43,8 @@ export function planExtensionOpen(request: ExtensionOpenRequest, context: Extens
       return refuse(
         'not_found',
         request.editor
-          ? `The custom editor "${request.editor}" of ${moduleId} is not loaded in this BuildDog window, or does not open this file.`
-          : `No custom editor of ${moduleId} is loaded in this BuildDog window for this file.`,
+          ? copy.modules.extensionOpenPlan.theCustomEditorOfIs(request.editor, moduleId)
+          : copy.modules.extensionOpenPlan.noCustomEditorOfIs(moduleId),
       )
     }
     return { kind: 'file', workspaceId, file: request.file, name: baseName(request.file), viewId }
@@ -56,8 +57,8 @@ export function planExtensionOpen(request: ExtensionOpenRequest, context: Extens
     return refuse(
       'not_found',
       request.panel
-        ? `The panel "${request.panel}" of ${moduleId} is not loaded in this BuildDog window.`
-        : `${moduleId} has no panel loaded in this BuildDog window.`,
+        ? copy.modules.extensionOpenPlan.thePanelOfIsNot(request.panel, moduleId)
+        : copy.modules.extensionOpenPlan.hasNoPanelLoadedIn(moduleId),
     )
   }
   return { kind: 'panel', workspaceId, moduleId, panel: panel.id, title: request.title ?? panel.title }

@@ -89,8 +89,8 @@ const PROVIDER_SPECS: Record<VersionControlProviderId, VersionControlProviderSpe
 }
 
 const SECTION_TITLES: Record<VersionControlSectionId, string> = {
-  vcs: 'Version control',
-  forge: 'Source control providers',
+  vcs: copy.settings.versionControlProviders.versionControl,
+  forge: copy.settings.versionControlProviders.sourceControlProviders,
 }
 
 export type VersionControlSection = {
@@ -196,18 +196,18 @@ export function resolveVersionControlRow(
 export function versionControlStateWords(view: VersionControlRowView): string {
   switch (view.kind) {
     case 'checking':
-      return 'Checking…'
+      return copy.settings.versionControlProviders.checking
     case 'available':
-      return 'Available'
+      return copy.settings.versionControlProviders.available
     case 'authenticated':
-      return `Authenticated as ${view.login}`
+      return copy.settings.versionControlProviders.authenticatedAs(view.login)
     case 'unauthenticated':
-      return `Not authenticated — ${view.command}`
+      return copy.settings.versionControlProviders.notAuthenticated(view.command)
     case 'not-installed':
       return view.command
-        ? `Not installed — ${view.command}${view.thenAuthenticate ? ', then authenticate' : ''}`
-        : `Not installed — no ${view.binary} on PATH`
+        ? copy.settings.versionControlProviders.notInstalledRun(view.command, Boolean(view.thenAuthenticate))
+        : copy.settings.versionControlProviders.notInstalledNoOnPATH(view.binary)
     case 'probe-failed':
-      return 'Availability unknown — the check did not complete'
+      return copy.settings.versionControlProviders.availabilityUnknownTheCheckDid
   }
 }

@@ -34,7 +34,7 @@ import {
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = 'Skills need an app restart before they are available.'
+const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.skillReader.skillsNeedAnAppRestart
 
 type SkillFileRead = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; content: string }
 

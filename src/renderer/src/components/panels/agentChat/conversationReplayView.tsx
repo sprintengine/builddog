@@ -520,6 +520,7 @@ function ReplayEnd() {
         {copy.panels.agentChat.conversationReplayView.endOfTheConversation}
       </span>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        {/* not-copy: A key cap's legend, drawn as the keyboard prints it and as the app's other key caps draw it. */}
         <KbdChord keys={['Home']} />
         {copy.panels.agentChat.conversationReplayView.fromTheStart}
       </span>

@@ -62,13 +62,14 @@ export function laneDurationMs(tool: TranscriptToolEntry): number | undefined {
 export function laneOutcomeWords(tool: TranscriptToolEntry): string | undefined {
   const state = laneAgentState(tool)
   if (state === 'working') return undefined
-  if (state === 'unknown') return 'Ran in the background'
+  const words = copy.panels.agentChat.subagentStatus
+  if (state === 'unknown') return words.ranInTheBackground
   const duration = laneDurationMs(tool)
   const took = duration !== undefined ? formatStepDuration(duration) : undefined
-  if (tool.outputStatus === 'declined') return 'Declined'
-  if (state === 'failed') return took ? `Failed after ${took}` : 'Failed'
-  if (state === 'stopped') return took ? `Stopped after ${took}` : 'Stopped'
-  return took ? `Done in ${took}` : 'Done'
+  if (tool.outputStatus === 'declined') return words.declined
+  if (state === 'failed') return words.failed(took)
+  if (state === 'stopped') return words.stopped(took)
+  return words.done(took)
 }
 
 /**
@@ -110,9 +111,9 @@ export function useStopSubagent(): ((laneId: string) => Promise<boolean>) | null
 // Said for the agents every Claude session has, when the session has not (yet)
 // described them itself.
 const BUILT_IN_AGENT_TYPES: Record<string, string> = {
-  Explore: 'A read-only helper that searches the code and reports back.',
-  Plan: 'A read-only helper that works out an approach before anything changes.',
-  'general-purpose': 'A helper that takes on part of the task in parallel, with the same tools as the main agent.',
+  Explore: copy.panels.agentChat.subagentStatus.aReadOnlyHelperThat,
+  Plan: copy.panels.agentChat.subagentStatus.aReadOnlyHelperThat2,
+  'general-purpose': copy.panels.agentChat.subagentStatus.aHelperThatTakesOn,
 }
 
 /** What an agent of this type is for, in a sentence, when anything says. */

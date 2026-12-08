@@ -160,7 +160,7 @@ export async function pathsForPathlessFiles(files: File[]): Promise<{ paths: str
 /** The refusal for files a drop could neither attach nor name by path. */
 export function pathlessDropMessage(files: File[]): string {
   const name = files[0]?.name
-  return `${name ? name : 'That file'} has no path on disk, so it cannot be added to the message.`
+  return appCopy.utils.imageFileTransfer.hasNoPathOnDisk(name)
 }
 
 // A path as prompt text, quoted only when it needs it. Shared with the main
@@ -299,11 +299,13 @@ function pastedImagePathList(text: string): string[] | null {
 // Why a pasted path could not be read, in words: the IPC wrapper's own
 // prefix is dropped, and a file that is gone says so — the usual case, a
 // screenshot's temporary copy the system has already cleared.
-function pastedPathFailure(error: unknown): string {
+function pastedPathFailure(name: string, error: unknown): string {
   const message = error instanceof Error ? error.message : ''
-  if (/ENOENT/.test(message)) return 'the file no longer exists.'
+  if (/ENOENT/.test(message)) return appCopy.utils.imageFileTransfer.couldnTAttachNoLongerExists(name)
   const reason = message.replace(/^Error invoking remote method '[^']+': /, '').replace(/^Error: /, '')
-  return reason || 'it could not be read.'
+  return reason
+    ? appCopy.utils.imageFileTransfer.couldnTAttach(name, reason)
+    : appCopy.utils.imageFileTransfer.couldnTAttachCouldNotBeRead(name)
 }
 
 function fileFromDataUrl(dataUrl: string, name: string): File | null {
@@ -333,7 +335,7 @@ export async function readPastedImagePaths(
       if (!file) return { ok: false, message: appCopy.utils.imageFileTransfer.couldnTRead(name) }
       files.push(file)
     } catch (error) {
-      return { ok: false, message: appCopy.utils.imageFileTransfer.couldnTAttach(name, pastedPathFailure(error)) }
+      return { ok: false, message: pastedPathFailure(name, error) }
     }
   }
   return { ok: true, files }

@@ -23,22 +23,22 @@ const FRAME = 'rounded-md border border-[color:var(--border-default)] bg-[color:
 
 function titleFor(request: SshPromptRequest): string {
   // Words a remote could have written itself never get a title of Studio's own.
-  if (request.unverified) return `ssh or ${request.label} asks`
+  if (request.unverified) return appCopy.environments.sshPromptDialog.sshOrAsksTitle(request.label)
   switch (request.kind) {
     case 'host-key':
-      return `New machine: ${request.label}`
+      return appCopy.environments.sshPromptDialog.newMachine(request.label)
     case 'passphrase':
-      return 'The passphrase for your SSH key'
+      return appCopy.environments.sshPromptDialog.thePassphraseForYourSSHKey
     case 'password':
-      return `Your password on ${request.label}`
+      return appCopy.environments.sshPromptDialog.yourPasswordOn(request.label)
     case 'confirm':
-      return 'Use your SSH key?'
+      return appCopy.environments.sshPromptDialog.useYourSSHKey
     case 'touch':
-      return 'Touch your security key'
+      return appCopy.environments.sshPromptDialog.touchYourSecurityKey
     case 'remote':
-      return `${request.label} asks`
+      return appCopy.environments.sshPromptDialog.asksTitle(request.label)
     case 'sign-in':
-      return `Sign in on ${request.label}`
+      return appCopy.environments.sshPromptDialog.signInOn(request.label)
   }
 }
 

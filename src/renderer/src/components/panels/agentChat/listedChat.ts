@@ -561,7 +561,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       folder,
     }
   }, [facts, folder])
-  const displayTitle = thread?.title || title || 'Conversation'
+  const displayTitle = thread?.title || title || appCopy.panels.agentChat.listedChat.conversation
   useEffect(() => {
     titleRef.current = displayTitle
   }, [displayTitle])

@@ -84,8 +84,10 @@ export function BrowsersSettings() {
               key={request.requestId}
               label={copy.settings.browsersSettings.asksToPair(request.name)}
               help={[
-                request.route === 'tailnet' ? 'Over the tailnet' : 'On this machine',
-                'type the six digits it shows',
+                request.route === 'tailnet'
+                  ? copy.settings.browsersSettings.overTheTailnet
+                  : copy.settings.browsersSettings.onThisMachine,
+                copy.settings.browsersSettings.typeTheSixDigitsItShows,
               ].join(' · ')}
             >
               <form
@@ -128,9 +130,13 @@ export function BrowsersSettings() {
             key={device.id}
             label={device.current ? copy.settings.browsersSettings.thisBrowser(device.name) : device.name}
             help={[
-              device.route === 'tailnet' ? 'Over the tailnet' : 'On this machine',
-              device.lastSeenAt ? `last seen ${relativeFromNow(Date.parse(device.lastSeenAt), now)}` : null,
-              `pairing ends ${relativeFromNow(Date.parse(device.expiresAt), now)}`,
+              device.route === 'tailnet'
+                ? copy.settings.browsersSettings.overTheTailnet
+                : copy.settings.browsersSettings.onThisMachine,
+              device.lastSeenAt
+                ? copy.settings.browsersSettings.lastSeen(relativeFromNow(Date.parse(device.lastSeenAt), now))
+                : null,
+              copy.settings.browsersSettings.pairingEnds(relativeFromNow(Date.parse(device.expiresAt), now)),
             ]
               .filter(Boolean)
               .join(' · ')}

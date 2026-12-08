@@ -45,9 +45,9 @@ import { copy } from '../../../../shared/copy'
 // NEVER auto-sends — callers prefill their input and keep the caret.
 
 const SOURCE_LABEL: Record<WorkspaceSkillSource, string> = {
-  builtin: 'Built-in',
-  custom: 'Custom',
-  plugin: 'Plugin',
+  builtin: copy.ui.skillPickerPopover.builtIn,
+  custom: copy.ui.skillPickerPopover.custom,
+  plugin: copy.ui.skillPickerPopover.plugin,
 }
 
 export type SkillInventoryState = {
@@ -409,8 +409,8 @@ function SkillList({
     // above and the footer below draw no rules, and the list's edges fade
     // while skills are scrolled past them.
     <ScrollArea ref={listRef} className="flex-1 py-1">
-      {renderGroup('Installed', groups.installed, 0)}
-      {renderGroup('Available to install', groups.available, groups.installed.length)}
+      {renderGroup(copy.ui.skillPickerPopover.installed, groups.installed, 0)}
+      {renderGroup(copy.ui.skillPickerPopover.availableToInstall, groups.available, groups.installed.length)}
     </ScrollArea>
   )
 }

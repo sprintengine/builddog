@@ -143,7 +143,7 @@ function runDeletes(draft: SceneDraft, ids: string[], stamp: Stamp, warnings: st
       throw new CanvasWorkerError('unknown_element', appCopy.canvasWorker.applyEdit.cannotBeDeleted(id))
     }
     if (element.isDeleted === true) {
-      warnings.push(`${id} was already deleted; the tombstone was left as it was.`)
+      warnings.push(appCopy.canvasWorker.applyEdit.wasAlreadyDeletedTheTombstone(id))
       continue
     }
     draft.patch(id, { isDeleted: true }, stamp)
@@ -200,7 +200,7 @@ function runStyleUpdates(
       throw new CanvasWorkerError('unknown_element', appCopy.canvasWorker.applyEdit.cannotBeUpdated(entry.id))
     }
     if (element.isDeleted === true) {
-      warnings.push(`${entry.id} is deleted; the update to it was skipped.`)
+      warnings.push(appCopy.canvasWorker.applyEdit.isDeletedTheUpdateTo(entry.id))
       continue
     }
     const patch = entry.set ?? {}
@@ -242,9 +242,7 @@ function collectRebuilds(
     const patch = entry.set ?? {}
     if (!patchNeedsRebuild(patch as Record<string, unknown>)) continue
     if (!isAuthorable(element.type)) {
-      warnings.push(
-        `${entry.id} is a ${element.type}, which this format cannot re-describe; its geometry was left alone.`,
-      )
+      warnings.push(appCopy.canvasWorker.applyEdit.isAWhichThisFormat(entry.id, element.type))
       continue
     }
     addRebuild(draft, element, patch, batch)
@@ -293,7 +291,7 @@ function collectCreates(
     const id = mintedIds[at]
     if (!id) return
     if (draft.has(id)) {
-      warnings.push(`A created element was given an id already on the board (${id}); it was skipped.`)
+      warnings.push(appCopy.canvasWorker.applyEdit.aCreatedElementWasGiven(id))
       return
     }
     batch.set(id, {
@@ -353,7 +351,7 @@ function resolveReferences(
       if (!queued && (!existing || existing.isDeleted === true)) {
         // Named but not there. Said out loud, because a frame that quietly
         // holds one fewer element than the agent asked for moves without it.
-        warnings.push(`${entry.id} names ${id} as a child, which is not on this board; it was left out of the frame.`)
+        warnings.push(appCopy.canvasWorker.applyEdit.namesAsAChildWhich(entry.id, id))
         continue
       }
       adopted.push(id)
@@ -396,14 +394,14 @@ function resolveRef(
   const queued = batch.get(id)
   const existing = draft.get(id)
   if (!queued && (!existing || existing.isDeleted === true)) {
-    warnings.push(`The ${which} of ${owner} named ${ref}, which is not on this board; that end was left unfastened.`)
+    warnings.push(appCopy.canvasWorker.applyEdit.theOfNamedWhichIs(which, owner, ref))
     return null
   }
   // The batch's word is the one that counts: it is what the converter will be
   // handed, and for a create there is nothing on the board to ask.
   const type = String(queued?.type ?? existing?.type ?? '')
   if (type === 'text' || type === 'frame' || LINEAR_TYPES.has(type)) {
-    warnings.push(`The ${which} of ${owner} named ${ref}, which is a ${type}; only a shape can hold an arrow.`)
+    warnings.push(appCopy.canvasWorker.applyEdit.theOfNamedWhichIs2(which, owner, ref, type))
     return null
   }
   return id
@@ -497,7 +495,7 @@ function runConversion(
   for (const entry of batch.values()) {
     const output = byId.get(entry.id)
     if (!output) {
-      warnings.push(`The editor did not produce an element for ${entry.id}; it was left unchanged.`)
+      warnings.push(appCopy.canvasWorker.applyEdit.theEditorDidNotProduce(entry.id))
       continue
     }
 
@@ -715,8 +713,13 @@ function reportGrowth(entry: BatchEntry, produced: CanvasElement, warnings: stri
   const grewHeight = asked.height !== undefined && height > asked.height + 1
   if (!grewWidth && !grewHeight) return
   warnings.push(
-    `The label on ${entry.id} did not fit, so the shape grew to ${Math.round(width)}x${Math.round(height)} ` +
-      `from ${Math.round(asked.width ?? width)}x${Math.round(asked.height ?? height)}. Shorten the text or ask for a bigger shape.`,
+    appCopy.canvasWorker.applyEdit.theLabelOnDidNotFit(
+      entry.id,
+      Math.round(width),
+      Math.round(height),
+      Math.round(asked.width ?? width),
+      Math.round(asked.height ?? height),
+    ),
   )
 }
 
@@ -802,7 +805,7 @@ function repairTouched(draft: SceneDraft, stamp: Stamp, warnings: string[]): voi
       const target = draft.get(targetId)
       if (!target || target.isDeleted === true) {
         updates[which] = null
-        warnings.push(`${id} was bound to ${targetId}, which is not on the board; that end was unfastened.`)
+        warnings.push(appCopy.canvasWorker.applyEdit.wasBoundToWhichIs(id, targetId))
         continue
       }
       // The other half of the pair: the shape has to list the arrow, or it will

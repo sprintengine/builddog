@@ -42,13 +42,13 @@ export function commitMessageDraftUnavailableReason(input: {
   engine: TextGenerationEngine | null
   hasStaged: boolean
 }): string | null {
-  if (!input.canDraft) return 'available in the desktop app'
-  if (!input.repoRoot) return 'no repository here'
-  if (isMachinePath(input.repoRoot)) return 'not available for a checkout on another machine'
+  if (!input.canDraft) return copy.panels.git.commitMessageDraft.availableInTheDesktopApp
+  if (!input.repoRoot) return copy.panels.git.commitMessageDraft.noRepositoryHere
+  if (isMachinePath(input.repoRoot)) return copy.panels.git.commitMessageDraft.notAvailableForACheckout
   // The setting before the files: checking files would not help with it.
-  if (!input.textGenerationEnabled) return 'text generation is off in Settings → Agents'
-  if (!input.engine) return 'needs Claude Code or Codex installed'
-  if (!input.hasStaged) return 'check the files to commit first'
+  if (!input.textGenerationEnabled) return copy.panels.git.commitMessageDraft.textGenerationIsOffIn
+  if (!input.engine) return copy.panels.git.commitMessageDraft.needsClaudeCodeOrCodex
+  if (!input.hasStaged) return copy.panels.git.commitMessageDraft.checkTheFilesToCommit
   return null
 }
 

@@ -103,14 +103,20 @@ export function ProviderSettingsTab() {
           } catch (err) {
             return [
               entry.id,
-              { kind: 'error', message: errText(err, 'Key status unavailable.') } as ProviderSecretView,
+              {
+                kind: 'error',
+                message: errText(err, appCopy.settings.providerSettingsTab.keyStatusUnavailable),
+              } as ProviderSecretView,
             ] as const
           }
         }),
       )
       setSecretViews(Object.fromEntries(entries))
     } catch (err) {
-      setListResult({ ok: false, message: errText(err, 'Conversation providers are unavailable.') })
+      setListResult({
+        ok: false,
+        message: errText(err, appCopy.settings.providerSettingsTab.conversationProvidersAreUnavailable),
+      })
     } finally {
       setRefreshing(false)
     }
@@ -143,7 +149,10 @@ export function ProviderSettingsTab() {
           setMessage(provider.id, { tone: 'error', text: result.message })
         }
       } catch (err) {
-        setMessage(provider.id, { tone: 'error', text: errText(err, 'Could not save the API key.') })
+        setMessage(provider.id, {
+          tone: 'error',
+          text: errText(err, appCopy.settings.providerSettingsTab.couldNotSaveTheAPI),
+        })
       } finally {
         setPending((current) => ({ ...current, [provider.id]: undefined }))
       }
@@ -170,7 +179,10 @@ export function ProviderSettingsTab() {
           setMessage(provider.id, { tone: 'error', text: result.message })
         }
       } catch (err) {
-        setMessage(provider.id, { tone: 'error', text: errText(err, 'Could not remove the API key.') })
+        setMessage(provider.id, {
+          tone: 'error',
+          text: errText(err, appCopy.settings.providerSettingsTab.couldNotRemoveTheAPI),
+        })
       } finally {
         setPending((current) => ({ ...current, [provider.id]: undefined }))
       }
@@ -278,9 +290,9 @@ function ProviderRow({
     secretView === undefined
       ? // A remembered row whose key main has not answered for yet: an input
         // here would ask for a key the provider may already have.
-        'Checking the key…'
+        appCopy.settings.providerSettingsTab.checkingTheKey
       : secretView.kind === 'none-required'
-        ? 'No API key needed'
+        ? appCopy.settings.providerSettingsTab.noAPIKeyNeeded
         : null
   return (
     <li aria-labelledby={headingId} className="px-3 py-2.5">

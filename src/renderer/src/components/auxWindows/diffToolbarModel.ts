@@ -218,9 +218,9 @@ export function differenceCounterLabel(input: IncludedHunkCountInput): string {
   const { fileInclude } = input
   const included = includedHunkCount(input)
   const total = differenceTotal(input)
-  if (total <= 0) return 'No differences'
-  const noun = total === 1 ? '1 difference' : `${total} differences`
-  if (included !== null) return `${noun}, ${included} included`
+  if (total <= 0) return copy.auxWindows.diffToolbarModel.noDifferences
+  const noun = copy.auxWindows.diffToolbarModel.differenceCount(total)
+  if (included !== null) return copy.auxWindows.diffToolbarModel.someIncluded(noun, included)
   // A branch step has no index behind it, so the working tree's stage flags say
   // nothing about it: a historical diff of a file that happens to be staged
   // right now must not claim its own differences are "included".
@@ -228,7 +228,7 @@ export function differenceCounterLabel(input: IncludedHunkCountInput): string {
   // No hunk count for this file — binary, untracked, or the read has not landed
   // yet. The only "included" fact in the building is then the whole file's, so
   // that is the only claim the counter makes.
-  if (fileInclude.checked && !fileInclude.indeterminate) return `${noun}, all included`
+  if (fileInclude.checked && !fileInclude.indeterminate) return copy.auxWindows.diffToolbarModel.allIncluded(noun)
   return noun
 }
 

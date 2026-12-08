@@ -45,7 +45,7 @@ const ExtensionsGlobalSurface = React.lazy(
 export const agentRuntimeRendererModule: RendererModule = {
   manifest: {
     id: 'agent-runtime',
-    displayName: 'Agent Runtime',
+    displayName: appCopy.modules.agentRuntimeModule.agentRuntime,
     version: 1,
     publisher: 'sprintengine',
     category: 'core',

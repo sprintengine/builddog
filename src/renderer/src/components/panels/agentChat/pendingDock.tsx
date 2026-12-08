@@ -241,21 +241,21 @@ export function DockShell({
 export function permissionActionLabel(action?: string): string {
   switch (action) {
     case 'Bash':
-      return 'Run command'
+      return copy.panels.agentChat.pendingDock.runCommand
     case 'Edit':
     case 'MultiEdit':
     case 'NotebookEdit':
-      return 'Edit file'
+      return copy.panels.agentChat.pendingDock.editFile
     case 'Write':
-      return 'Write file'
+      return copy.panels.agentChat.pendingDock.writeFile
     case 'Read':
-      return 'Read file'
+      return copy.panels.agentChat.pendingDock.readFile
     case 'WebFetch':
-      return 'Fetch URL'
+      return copy.panels.agentChat.pendingDock.fetchURL
     case 'WebSearch':
-      return 'Web search'
+      return copy.panels.agentChat.pendingDock.webSearch
     default:
-      return action ?? 'Tool request'
+      return action ?? copy.panels.agentChat.pendingDock.toolRequest
   }
 }
 
@@ -387,7 +387,7 @@ export function ConversationPermissionCard({
     active,
     containerRef,
     () => (entry.defaultToNo ? denyRef.current : containerRef.current),
-    `Permission request: ${permissionActionLabel(entry.action)}. Shift+Tab from the message box to review it.`,
+    copy.panels.agentChat.pendingDock.permissionRequestShiftTabFrom(permissionActionLabel(entry.action)),
   )
   // The folder a remembered rule is scoped to, for its words: the chat's
   // workspace, else the folder the request runs in, which is the one its
@@ -440,10 +440,13 @@ export function ConversationPermissionCard({
   // Headings only when both kinds are there: one run of rows needs no title.
   const grouped = rememberItems.length > 0 && switchItems.length > 0
   const allowItems = [
-    ...rememberItems.map((item) => (grouped ? { ...item, group: 'Remember' } : item)),
-    ...switchItems.map((item) => (grouped ? { ...item, group: 'Change permissions' } : item)),
+    ...rememberItems.map((item) => (grouped ? { ...item, group: copy.panels.agentChat.pendingDock.remember } : item)),
+    ...switchItems.map((item) =>
+      grouped ? { ...item, group: copy.panels.agentChat.pendingDock.changePermissions } : item,
+    ),
   ]
   const literalCommand = asRecord(entry.input)?.command
+  // not-copy: The harness's own tool name, which the tool line matches on and which is not a word to translate.
   const command =
     typeof literalCommand === 'string'
       ? literalCommand
@@ -566,7 +569,7 @@ export function ConversationPlanCard({
     active,
     containerRef,
     () => containerRef.current,
-    'A plan is ready for review. Shift+Tab from the message box to review it.',
+    copy.panels.agentChat.pendingDock.aPlanIsReadyFor,
   )
   const plan = entry.plan?.trim() ?? ''
   const openPlan = usePlanOpener()
@@ -678,7 +681,7 @@ export function ConversationQuestionCard({
     active,
     containerRef,
     () => containerRef.current,
-    'The agent asked a question. Shift+Tab from the message box to answer it.',
+    copy.panels.agentChat.pendingDock.theAgentAskedAQuestion,
     stepIndex,
     coversComposer ? { onTookTyping: () => (quietUntil.current = performance.now() + TYPING_GRACE_MS) } : undefined,
   )

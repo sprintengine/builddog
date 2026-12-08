@@ -82,8 +82,7 @@ export function distributionOfDrivePath(path: string): string | null {
 }
 
 /** Two machines, or a machine and this computer, named in one ask; or a machine path that names none. */
-export const MIXED_MACHINES =
-  'That names files on two machines, or a machine path BuildDog cannot read: BuildDog asks one machine at a time.'
+export const MIXED_MACHINES = copy.studio.paneStudio.thatNamesFilesOnTwo
 
 /** `machine` is the route of the machine an ask's folders are on. */
 type Where = { machine: string } | { machine: null } | { mixed: true }
@@ -168,7 +167,7 @@ async function askStudioWhere<M extends StudioMethod>(
   const route = where.machine
   const ssh = route.startsWith('ssh:')
   return withEnvironmentStudio(
-    { route, name: ssh ? 'The SSH machine' : `WSL: ${route.slice('wsl:'.length)}` },
+    { route, name: ssh ? copy.studio.paneStudio.theSSHMachine : `WSL: ${route.slice('wsl:'.length)}` },
     async (client: StudioClient) => {
       if (!client.supports(capability))
         throw new Error(

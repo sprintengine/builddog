@@ -961,7 +961,8 @@ function WorkspaceSidebar({
   // The name a row's toasts call it by.
   const rowName = useCallback(
     (id: WorkspaceId) =>
-      openAgentSourcesRef.current.workspaces.find((candidate) => candidate.id === id)?.name ?? 'This chat',
+      openAgentSourcesRef.current.workspaces.find((candidate) => candidate.id === id)?.name ??
+      appCopy.workspace.workspaceSidebar.thisChat,
     [],
   )
   const quietSettledWorkspace = useCallback(
@@ -1502,8 +1503,18 @@ function WorkspaceSidebar({
         action,
       )
         .then((result) => {
-          const titles = { run: 'Started', pause: 'Paused', resume: 'Resumed', delete: 'Scheduled agent closed' }
-          const failed = { run: 'Did not run', pause: 'Not paused', resume: 'Not resumed', delete: 'Not closed' }
+          const titles = {
+            run: appCopy.workspace.workspaceSidebar.started,
+            pause: appCopy.workspace.workspaceSidebar.paused,
+            resume: appCopy.workspace.workspaceSidebar.resumed,
+            delete: appCopy.workspace.workspaceSidebar.scheduledAgentClosed,
+          }
+          const failed = {
+            run: appCopy.workspace.workspaceSidebar.didNotRun,
+            pause: appCopy.workspace.workspaceSidebar.notPaused,
+            resume: appCopy.workspace.workspaceSidebar.notResumed,
+            delete: appCopy.workspace.workspaceSidebar.notClosed,
+          }
           showToast(
             result.ok
               ? {
@@ -2131,7 +2142,7 @@ function WorkspaceSidebar({
       const group = groupByKey.get(groupKey)
       const folderPath = group?.fullPath ?? workspace.folderPath ?? null
       return {
-        name: group?.displayName ?? 'No folder',
+        name: group?.displayName ?? appCopy.workspace.workspaceSidebar.noFolder,
         folderPath,
         color: projectColorOf(groupKey),
         // No folder is not a project: the dashed grey outline, so
@@ -2666,7 +2677,7 @@ function WorkspaceSidebar({
 
       const syntheticTemplate: LayoutTemplate = {
         id: `extracted-tab-${Date.now()}`,
-        name: payload.name || 'Workspace',
+        name: payload.name || appCopy.workspace.workspaceSidebar.workspace,
         description: '',
         previewSlots: [],
         layout: buildSingleTabLayoutModel(spec),
@@ -4920,7 +4931,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   const runGlyphRecencyAgo =
     runGlyph && typeof recency?.lastInputAt === 'number' ? formatRelativeMsAgo(recency.lastInputAt, now) : null
   const runGlyphLabel = runGlyph
-    ? `${runGlyph.label}${runGlyphRecencyAgo ? ` · last typed ${runGlyphRecencyAgo}` : ''}`
+    ? appCopy.workspace.workspaceSidebar.lastTyped(runGlyph.label, runGlyphRecencyAgo)
     : null
   const idleRecencyText = typeof recency?.idleSince === 'number' ? formatRelativeMs(recency.idleSince, now) : ''
   // The countdown a sleeping row wears in the shelf, and the mark a woken one
@@ -5869,26 +5880,28 @@ export default React.memo(WorkspaceSidebar)
 function remoteChangeRefusedTitle(change: MeshConversationChange, title: string): string {
   switch (change.kind) {
     case 'snooze':
-      return change.until === null ? `${title} was not woken` : `${title} was not snoozed`
+      return change.until === null
+        ? appCopy.workspace.workspaceSidebar.wasNotWoken(title)
+        : appCopy.workspace.workspaceSidebar.wasNotSnoozed(title)
     case 'highlight':
       return change.starred === undefined
-        ? `${title}'s highlight was not changed`
+        ? appCopy.workspace.workspaceSidebar.highlightWasNotChanged(title)
         : change.starred
-          ? `${title} was not starred`
-          : `${title} was not unstarred`
+          ? appCopy.workspace.workspaceSidebar.wasNotStarred(title)
+          : appCopy.workspace.workspaceSidebar.wasNotUnstarred(title)
     case 'auto-settle':
-      return `Auto-settle was not changed for ${title}`
+      return appCopy.workspace.workspaceSidebar.autoSettleWasNotChangedFor(title)
     case 'mark-unread':
-      return 'Not marked unread'
+      return appCopy.workspace.workspaceSidebar.notMarkedUnread
     case 'rename':
-      return `${title} was not renamed`
+      return appCopy.workspace.workspaceSidebar.wasNotRenamed(title)
     case 'auto-compact':
-      return `Auto compact was not changed for ${title}`
+      return appCopy.workspace.workspaceSidebar.autoCompactWasNotChangedFor(title)
     case 'unwatch-pull-request':
-      return `${title}'s pull request is still watched`
+      return appCopy.workspace.workspaceSidebar.pullRequestIsStillWatched(title)
     case 'delete':
-      return `${title} was not deleted`
+      return appCopy.workspace.workspaceSidebar.wasNotDeleted(title)
     case 'move':
-      return `${title} was not moved`
+      return appCopy.workspace.workspaceSidebar.wasNotMoved(title)
   }
 }

@@ -52,6 +52,7 @@ export function createFrameWorkerTransport(options: FrameWorkerTransportOptions 
 
   function create(): Promise<void> {
     const element = document.createElement('iframe')
+    // not-copy: the frame is hidden from assistive technology with aria-hidden and is parked off screen, so no person reads its title.
     element.title = 'Canvas worker'
     element.setAttribute('aria-hidden', 'true')
     element.tabIndex = -1
@@ -93,10 +94,12 @@ export function createFrameWorkerTransport(options: FrameWorkerTransportOptions 
       let loads = 0
       element.addEventListener('load', () => {
         loads += 1
+        // not-copy: the crash reason only reaches a log line, and the host drops it.
         if (loads > 1 && frame === element && report) crashed('the worker document loaded again')
       })
       element.addEventListener('error', () => {
         clearTimeout(timer)
+        // not-copy: the crash reason only reaches a log line, and the host drops it.
         if (report && frame === element) crashed('the worker document failed')
         else reject(new Error(copy.web.canvas.frameWorkerTransport.theCanvasWorkerDocumentDid))
       })

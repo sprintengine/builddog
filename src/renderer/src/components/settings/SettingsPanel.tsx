@@ -953,7 +953,7 @@ export default function SettingsPanel({
   // Profile actions — thin wrappers over the same auth IPC the sidebar account
   // menu uses, kept local so the Settings panel needs no auth props threaded in.
   const onProfileSignIn = useCallback(async () => {
-    setProfileMessage('Opening sign-in.')
+    setProfileMessage(appCopy.settings.settingsPanel.openingSignIn)
     setProfilePending(true)
     try {
       await window.api.authLogin(authState.selectedOrganization?.id ?? null)
@@ -966,7 +966,7 @@ export default function SettingsPanel({
   }, [authState.selectedOrganization?.id])
 
   const onProfileRefresh = useCallback(async () => {
-    setProfileMessage('Checking account.')
+    setProfileMessage(appCopy.settings.settingsPanel.checkingAccount)
     setProfilePending(true)
     try {
       setAuthState(await window.api.authRefreshAccount())
@@ -1038,7 +1038,7 @@ export default function SettingsPanel({
   const saveGitHubToken = useCallback(async () => {
     const token = githubTokenDraft.trim()
     if (!token) {
-      setGithubTokenMessage('Paste a token before saving.')
+      setGithubTokenMessage(appCopy.settings.settingsPanel.pasteATokenBeforeSaving)
       return
     }
 
@@ -1049,9 +1049,11 @@ export default function SettingsPanel({
       setGithubTokenStatus(status)
       setGithubTokenDraft('')
       setGithubTokenEditing(false)
-      setGithubTokenMessage('Saved. BuildDog can now read private GitHub repositories.')
+      setGithubTokenMessage(appCopy.settings.settingsPanel.savedBuildDogCanNowRead)
     } catch (error) {
-      setGithubTokenMessage(error instanceof Error ? error.message : 'Could not save the GitHub token.')
+      setGithubTokenMessage(
+        error instanceof Error ? error.message : appCopy.settings.settingsPanel.couldNotSaveTheGitHub,
+      )
     } finally {
       setGithubTokenPending(false)
     }
@@ -1067,11 +1069,13 @@ export default function SettingsPanel({
       setGithubTokenEditing(false)
       setGithubTokenMessage(
         status.configured && status.source === 'environment'
-          ? 'Saved token cleared. GitHub imports are still using a token from the environment.'
-          : 'GitHub token cleared.',
+          ? appCopy.settings.settingsPanel.savedTokenClearedGitHubImports
+          : appCopy.settings.settingsPanel.gitHubTokenCleared,
       )
     } catch (error) {
-      setGithubTokenMessage(error instanceof Error ? error.message : 'Could not clear the GitHub token.')
+      setGithubTokenMessage(
+        error instanceof Error ? error.message : appCopy.settings.settingsPanel.couldNotClearTheGitHub,
+      )
     } finally {
       setGithubTokenPending(false)
     }
@@ -1748,7 +1752,7 @@ function ProfileSection({
     )
   }
 
-  const name = authState.user?.displayName ?? authState.user?.email ?? 'Your account'
+  const name = authState.user?.displayName ?? authState.user?.email ?? appCopy.settings.settingsPanel.yourAccount
   const email = authState.user?.displayName ? authState.user?.email : null
   const orgName = authState.selectedOrganization?.name ?? null
 
@@ -1848,8 +1852,8 @@ const SettingsTabButton = React.forwardRef<
 })
 
 function formatGitHubTokenStatus(status: GitHubTokenUiStatus | null): string {
-  if (!status) return 'Checking'
-  if (status.source === 'settings') return 'Saved'
-  if (status.source === 'environment') return 'Environment'
-  return 'Not set'
+  if (!status) return appCopy.settings.settingsPanel.checking2
+  if (status.source === 'settings') return appCopy.settings.settingsPanel.saved
+  if (status.source === 'environment') return appCopy.settings.settingsPanel.environment
+  return appCopy.settings.settingsPanel.notSet
 }

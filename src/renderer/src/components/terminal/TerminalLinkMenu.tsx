@@ -146,7 +146,7 @@ export function TerminalLinkMenu({
             }
           }
         } catch (error) {
-          onError(error instanceof Error ? error.message : 'Could not open this link.')
+          onError(error instanceof Error ? error.message : appCopy.terminal.terminalLinkMenu.couldNotOpenThisLink)
         }
       })()
     },

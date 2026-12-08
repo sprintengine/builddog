@@ -201,7 +201,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
           useWorkspaceStore.getState().appSettings.lastFolderOpenTarget,
         )
         if (!editor) {
-          report('No external editor is available')
+          report(copy.panels.agentChat.conversationLinks.noExternalEditorIsAvailable)
           return
         }
         const result = await window.api.openFolderInTarget({ target: editor, path: resolved })

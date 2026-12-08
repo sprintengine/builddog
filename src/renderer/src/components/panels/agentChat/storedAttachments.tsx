@@ -126,7 +126,7 @@ export function StoredAttachmentThumbnail({
   if (state !== 'missing') return <AttachmentThumbnail attachment={state} className={className} />
   // Deleted from the store, or kept on another machine: the bubble still says
   // an image was sent, in the square the thumbnail would have filled.
-  const label = attachment.name ?? 'Attached image'
+  const label = attachment.name ?? appCopy.panels.agentChat.storedAttachments.attachedImage
   return (
     <Tooltip
       content={

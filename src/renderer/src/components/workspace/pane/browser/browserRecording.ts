@@ -107,6 +107,7 @@ export function readRecordingTheme(): RecordingTheme {
   const style = getComputedStyle(document.documentElement)
   // Fallbacks are CSS system colours, never literals of our own.
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
+  // not-copy: the fallbacks are CSS system colour keywords, which no person reads.
   return {
     fill: read('--accent-primary', 'Highlight'),
     stroke: read('--text-on-accent', 'HighlightText'),
@@ -336,9 +337,7 @@ export async function startGuestRecording(
       } catch (failure) {
         chunkLost = true
         const reason = failure instanceof Error ? failure.message : String(failure)
-        error ??= reason
-          ? `A piece of the video could not be read: ${reason}`
-          : 'A piece of the video could not be read.'
+        error ??= copy.workspace.pane.browser.browserRecording.aPieceOfTheVideoCouldNotBeRead(reason)
         stop()
       }
     })
@@ -349,12 +348,12 @@ export async function startGuestRecording(
   })
   recorder.onerror = (event: Event) => {
     const reason = (event as Event & { error?: { message?: string } }).error?.message
-    error = reason ? `The encoder failed: ${reason}` : 'The encoder failed.'
+    error = copy.workspace.pane.browser.browserRecording.theEncoderFailed(reason)
     stop()
   }
   // The guest went away (the tab closed, or its page crashed).
   track.addEventListener('ended', () => {
-    error ??= 'The tab stopped being captured.'
+    error ??= copy.workspace.pane.browser.browserRecording.theTabStoppedBeingCaptured
     stop()
   })
   try {

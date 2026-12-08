@@ -1,4 +1,5 @@
 import { CONVERSATION_SESSION_NOT_FOUND } from '../../../../../shared/conversation-runtime'
+import { copy } from '../../../../../shared/copy'
 
 // A chat view keeps its session's id for as long as it is mounted, but the
 // session can go while the view holds it: the server that held it restarted
@@ -13,14 +14,14 @@ type ActionResult = { ok: true } | { ok: false; message: string; code?: string }
 // What a runtime from before the refusal carried a code (an SSH machine's
 // server of an older build) says about a session it does not hold, and only
 // about one: every other refusal has words of its own.
+// not-copy: The exact refusal an older server sends, which code compares against the message it receives.
 const LOST_SESSION_WORDS = 'Conversation session is invalid.'
 
 /**
  * What an approval or an answer to a lost session is told: nothing waits for
  * it any more, and the next message starts the chat again.
  */
-export const LOST_REQUEST =
-  'This request ended with the session it belonged to (the server running the chat restarted). Send a message to carry on.'
+export const LOST_REQUEST = copy.panels.agentChat.sessionRecovery.thisRequestEndedWithThe
 
 /** Whether a refusal says the session the view holds is gone. */
 export function sessionWasLost(result: { ok: boolean; code?: unknown; message?: unknown }): boolean {

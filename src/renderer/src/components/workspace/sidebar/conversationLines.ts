@@ -6,6 +6,7 @@ import { labelForCliRuntime } from '../newWorkspace/cliRuntimeOptions'
 import type { Activity } from './rowStyle'
 import type { TerminalSessionSnapshot } from '../../../../../shared/ipc/terminal'
 import { isSessionWorking } from '../../../hooks/useTerminalSessions'
+import { copy } from '../../../../../shared/copy'
 
 /**
  * What a chat's mark says: the CLI it rides, so a chat line wears the same
@@ -21,7 +22,9 @@ export function conversationLineMark(
   tooltip: string
 } {
   const cli = cliForConversationProvider(summary.providerId)
-  const runtimeLabel = cli ? `${labelForCliRuntime(cli)} chat` : 'Chat'
+  const runtimeLabel = cli
+    ? copy.workspace.sidebar.conversationLines.runtimeChat(labelForCliRuntime(cli))
+    : copy.workspace.sidebar.conversationLines.chat
   const parts = [summary.displayName?.trim(), runtimeLabel, summary.modelId].filter(Boolean)
   return { cli, runtimeLabel, tooltip: parts.join(' · ') }
 }
@@ -60,11 +63,16 @@ export function chatLineText(
   phase: ConversationPhase,
   said: { currentToolTitle?: string | null; lastAssistantText?: string | null },
 ): string {
-  if (phase === 'waiting_for_approval') return 'Needs approval'
-  if (phase === 'waiting_for_input') return 'Asked a question'
-  if (phase === 'failed') return 'Failed'
-  if (phase === 'running') return said.currentToolTitle?.trim() || 'Thinking'
-  return cachedReplyPreviewText(said.lastAssistantText ?? '') || (phase === 'starting' ? 'Starting' : 'Ready')
+  if (phase === 'waiting_for_approval') return copy.workspace.sidebar.conversationLines.needsApproval
+  if (phase === 'waiting_for_input') return copy.workspace.sidebar.conversationLines.askedAQuestion
+  if (phase === 'failed') return copy.workspace.sidebar.conversationLines.failed
+  if (phase === 'running') return said.currentToolTitle?.trim() || copy.workspace.sidebar.conversationLines.thinking
+  return (
+    cachedReplyPreviewText(said.lastAssistantText ?? '') ||
+    (phase === 'starting'
+      ? copy.workspace.sidebar.conversationLines.starting
+      : copy.workspace.sidebar.conversationLines.ready)
+  )
 }
 
 // The last few replies' previews. A row redraws its line far more often than

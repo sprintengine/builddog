@@ -213,13 +213,13 @@ const GROUP_ITEMS: SelectItem<BacklogGroup>[] = [
 const VIEW_SCOPE_LABEL: Partial<Record<BacklogView, string>> = {
   // "Epics" is the name of the lens, not a common noun, so it keeps the capital
   // it carries in the filter menu that switched it on.
-  epics: 'Epics',
-  quick_wins: 'quick wins',
-  strategic_bets: 'strategic bets',
-  defer: 'defer candidates',
-  unestimated: 'unestimated',
-  completed: 'completed',
-  archived: 'archived',
+  epics: appCopy.panels.backlogPanel.epics,
+  quick_wins: appCopy.panels.backlogPanel.quickWins2,
+  strategic_bets: appCopy.panels.backlogPanel.strategicBets2,
+  defer: appCopy.panels.backlogPanel.deferCandidates2,
+  unestimated: appCopy.panels.backlogPanel.scopeUnestimated,
+  completed: appCopy.panels.backlogPanel.scopeCompleted,
+  archived: appCopy.panels.backlogPanel.scopeArchived,
 }
 
 // The lens that surfaces a given item when revealing or navigating to it: its
@@ -1483,7 +1483,11 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
   // the triage presets) labels its scope so a bare number never reads as the
   // whole backlog (T16 AC3).
   const headerScopeLabel =
-    view !== 'all' && view !== 'active' ? VIEW_SCOPE_LABEL[view] : search.trim() !== '' ? 'filtered' : undefined
+    view !== 'all' && view !== 'active'
+      ? VIEW_SCOPE_LABEL[view]
+      : search.trim() !== ''
+        ? appCopy.panels.backlogPanel.scopeFiltered
+        : undefined
 
   const backlogActionContext = useCallback(
     (item: BacklogItem): BacklogItemActionContext | null => {
@@ -2514,7 +2518,7 @@ export function BacklogDetail({
   const modifiedAbsolute =
     typeof selected.modifiedAt === 'number' && Number.isFinite(selected.modifiedAt)
       ? new Date(selected.modifiedAt).toLocaleString()
-      : 'Unknown time'
+      : appCopy.panels.backlogPanel.unknownTime
 
   return (
     // min-w-0: this pane is a flex item on every surface that mounts it, and
@@ -3107,7 +3111,9 @@ function BacklogEpicSearchEditor({
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const current = epicChoices.find((epic) => epic.slug === item.epic)
-  const currentLabel = current?.title ?? (item.epic ? `${item.epic} (missing)` : 'No epic')
+  const currentLabel =
+    current?.title ??
+    (item.epic ? appCopy.panels.backlogPanel.epicMissing(item.epic) : appCopy.panels.backlogPanel.noEpic)
 
   return (
     <Popover
@@ -3300,15 +3306,15 @@ function listEmptyHint(
   // First load renders the row skeleton (BacklogList), not a text hint.
   if (loading && !scan) return null
   if (!scan) return null
-  if (scan.state === 'missing-folder') return 'No backlog/ folder in this workspace yet.'
+  if (scan.state === 'missing-folder') return appCopy.panels.backlogPanel.noBacklogFolderInThis
   if (scan.state === 'error') {
     const error = scan.errors[0]
     return error
-      ? `Couldn’t read the backlog folder: ${error.relativePath}: ${error.message}`
-      : 'Couldn’t read the backlog folder.'
+      ? appCopy.panels.backlogPanel.couldNotReadTheBacklogFolderAt(error.relativePath, error.message)
+      : appCopy.panels.backlogPanel.couldntReadTheBacklogFolder
   }
-  if (totalItems === 0) return 'Backlog is empty.'
-  if (filteredCount === 0) return 'No items match the current view and search.'
+  if (totalItems === 0) return appCopy.panels.backlogPanel.backlogIsEmpty2
+  if (filteredCount === 0) return appCopy.panels.backlogPanel.noItemsMatchTheCurrent
   return null
 }
 

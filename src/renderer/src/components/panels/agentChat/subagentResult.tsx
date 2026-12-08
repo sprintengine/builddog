@@ -47,11 +47,11 @@ export function subagentModel(tool: TranscriptToolEntry): string | undefined {
 // (resources/plugins/claude-code/plugin.json), so a lane says "Extra high"
 // where the composer does rather than the flag's `xhigh`.
 const EFFORT_LABELS: Record<string, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'Extra high',
-  max: 'Max',
+  low: copy.panels.agentChat.subagentResult.low,
+  medium: copy.panels.agentChat.subagentResult.medium,
+  high: copy.panels.agentChat.subagentResult.high,
+  xhigh: copy.panels.agentChat.subagentResult.extraHigh,
+  max: copy.panels.agentChat.subagentResult.max,
 }
 
 // The reasoning effort the call asked the agent to run at, when it set one, in

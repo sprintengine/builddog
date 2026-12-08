@@ -407,7 +407,9 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
           options.onLeaving?.()
         } else if (message.event === EXTENSION_FRAME_EVENTS.failed) {
           const words = (message.payload as { message?: unknown } | null)?.message
-          options.onFailed(typeof words === 'string' ? words.slice(0, 500) : 'The extension could not draw this.')
+          options.onFailed(
+            typeof words === 'string' ? words.slice(0, 500) : copy.modules.extensionFrameHost.theExtensionCouldNotDraw,
+          )
         }
       }
     },

@@ -149,6 +149,7 @@ export type TimelineChrome = {
 
 // Each CLI's own sign-in, as its maker documents it: what someone types in a
 // terminal to renew the login a chat turn failed on.
+// not-copy: Shell commands that are typed into a terminal, which the shell reads rather than a person.
 const CLI_SIGN_IN_COMMAND: Readonly<Record<string, string>> = {
   'claude-code': 'claude auth login',
   codex: 'codex login',
@@ -254,7 +255,7 @@ export function UserTimelineRow({
   const copy = useMessageCopyMenu(
     text.trim()
       ? {
-          name: 'Message',
+          name: appCopy.panels.agentChat.timelineRows.message,
           label: appCopy.panels.agentChat.timelineRows.copyMessage,
           markdown: () => quotesToReadableMarkdown(text),
           html: () => messageHtml(text),
@@ -502,7 +503,7 @@ export function AssistantTurnBlock({
   const copy = useMessageCopyMenu(
     settledReply
       ? {
-          name: 'Reply',
+          name: appCopy.panels.agentChat.timelineRows.reply,
           label: appCopy.panels.agentChat.timelineRows.copyReply,
           markdown: () => replyText(entry),
           html: () => replyHtml(entry),
@@ -1419,14 +1420,19 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
           {entry.status === 'approved' ? (
             answerLine(
               entry.autoApproved
-                ? `Auto-approved: ${entry.ruleLabel ?? 'matching permission rule'}`
+                ? appCopy.panels.agentChat.timelineRows.autoApproved(entry.ruleLabel)
                 : entry.requestKind === 'plan'
-                  ? 'Plan approved'
-                  : 'Approved',
+                  ? appCopy.panels.agentChat.timelineRows.planApproved
+                  : appCopy.panels.agentChat.timelineRows.approved,
               true,
             )
           ) : entry.status === 'denied' ? (
-            answerLine(entry.requestKind === 'plan' ? 'Sent back for more planning' : 'Denied', false)
+            answerLine(
+              entry.requestKind === 'plan'
+                ? appCopy.panels.agentChat.timelineRows.sentBackForMorePlanning
+                : appCopy.panels.agentChat.timelineRows.denied,
+              false,
+            )
           ) : (
             <div className="mt-0.5 text-meta italic text-[color:var(--text-subtle)]">
               {appCopy.panels.agentChat.timelineRows.cancelledWithTheTurn}

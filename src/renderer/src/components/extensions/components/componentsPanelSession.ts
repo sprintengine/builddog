@@ -22,6 +22,7 @@
 import { COMPONENT_MESSAGES as M } from '../../../../../../packages/extension-sdk/src/components/messages'
 import { parseComponentTree } from '../../../../../../packages/extension-sdk/src/components/tree'
 import type { ComponentsTree } from './componentsViewTypes'
+import { copy } from '../../../../../shared/copy'
 
 /** What a panel keeps across the runs a development folder's saves start. */
 export type RetainedPanel = {
@@ -144,8 +145,8 @@ export function createComponentsPanelSession(options: {
       change({
         refused:
           refused === 'too_large'
-            ? 'The panel drew more than BuildDog draws at once (about 512 KiB); its last good view stays.'
-            : 'The panel drew too often; its last good view stays.',
+            ? copy.extensions.components.componentsPanelSession.thePanelDrewMoreThan
+            : copy.extensions.components.componentsPanelSession.thePanelDrewTooOften,
       })
       return
     }

@@ -16,6 +16,7 @@ import {
   type ChatActivityRow,
   type PublishedChatActivity,
 } from './chatActivityStore'
+import { copy } from '../../../../../shared/copy'
 
 // What the agent touched in a chat — the files it changed and where they sit,
 // the page it drove, the board it drew on, the agents it sent off and the
@@ -24,8 +25,6 @@ import {
 // never docked over the transcript at any width (owner ruling 2026-11-02): a
 // card there took its width out of the chat's text column and pushed the
 // conversation left.
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 function hostOf(url: string | null): string | null {
   if (!url) return null
@@ -65,7 +64,9 @@ export function chatActivityRows(
       case 'changes': {
         const files = activity.edits.paths.length
         return row(
-          files ? `Changes · ${plural(files, 'file')}` : 'Changes',
+          files
+            ? copy.panels.agentChat.chatActivityCard.changesFiles(files)
+            : copy.panels.agentChat.chatActivityCard.changes,
           null,
           activity.edits.live,
           `${files}:${facts.diff?.added ?? ''}:${facts.diff?.removed ?? ''}`,
@@ -74,32 +75,49 @@ export function chatActivityRows(
       }
       case 'files': {
         const folder = sharedEditFolder(activity.edits.paths, facts.workspaceRoot)
-        return row('Files', folder, activity.edits.live, activity.edits.paths.join('\n'))
+        return row(
+          copy.panels.agentChat.chatActivityCard.files,
+          folder,
+          activity.edits.live,
+          activity.edits.paths.join('\n'),
+        )
       }
       case 'browser': {
         const live = activity.browser?.live ?? false
         return row(
-          'Browser',
-          live ? 'Agent here' : hostOf(activity.browser?.url ?? null),
+          copy.panels.agentChat.chatActivityCard.browser,
+          live ? copy.panels.agentChat.chatActivityCard.agentHere : hostOf(activity.browser?.url ?? null),
           live,
           activity.browser?.url ?? '',
         )
       }
       case 'canvas': {
         const live = activity.canvas?.live ?? false
-        return row('Canvas', live ? 'Drawing' : (activity.canvas?.board ?? null), live, activity.canvas?.board ?? '')
+        return row(
+          copy.panels.agentChat.chatActivityCard.canvas,
+          live ? copy.panels.agentChat.chatActivityCard.drawing : (activity.canvas?.board ?? null),
+          live,
+          activity.canvas?.board ?? '',
+        )
       }
       case 'agents': {
         const agents = activity.agents ?? { total: 0, working: 0 }
         return row(
-          `Subagents · ${agents.total}`,
-          agents.working ? `${agents.working} working` : 'All done',
+          copy.panels.agentChat.chatActivityCard.subagentsCount(agents.total),
+          agents.working
+            ? copy.panels.agentChat.chatActivityCard.working(agents.working)
+            : copy.panels.agentChat.chatActivityCard.allDone,
           agents.working > 0,
           `${agents.total}:${agents.working}`,
         )
       }
       case 'library':
-        return row('Library', plural(activity.images.length, 'image'), false, String(activity.images.length))
+        return row(
+          copy.panels.agentChat.chatActivityCard.library,
+          copy.panels.agentChat.chatActivityCard.images(activity.images.length),
+          false,
+          String(activity.images.length),
+        )
     }
   })
 }

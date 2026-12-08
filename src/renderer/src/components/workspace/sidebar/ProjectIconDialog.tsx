@@ -36,8 +36,7 @@ const MODE_ITEMS: Array<{ value: Mode; label: string }> = [
   { value: 'monogram', label: copy.workspace.sidebar.projectIconDialog.monogram },
 ]
 
-const REFUSED_FILE =
-  'That file cannot be a project icon: it is over 1 MB, not an image, or an SVG with scripts or outside references.'
+const REFUSED_FILE = copy.workspace.sidebar.projectIconDialog.thatFileCannotBeA
 
 // The named hue nearest a project's own, so a monogram starts in the colour
 // the project already wears.

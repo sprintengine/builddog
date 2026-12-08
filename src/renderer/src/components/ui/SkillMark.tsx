@@ -148,6 +148,7 @@ export function SkillMark({
         color: shape
           ? 'color-mix(in srgb, var(--sem-color-pill-skills) 75%, var(--text-muted))'
           : 'var(--sem-color-pill-skills)',
+        // not-copy: a CSS colour value, which the browser reads and no person does.
         background: `color-mix(in srgb, var(--sem-color-pill-skills) ${shape ? 7 : 14}%, transparent)`,
       }}
       className="grid shrink-0 place-items-center rounded-lg"

@@ -254,10 +254,10 @@ export function slowFolderHint(hostId: ExecutionHostId, folder: string | null | 
   const distro = distroOfHostId(hostId)
   const drive = /^([A-Za-z]):[\\/]/u.exec(folder)
   if (distro && drive) {
-    return `On ${drive[1].toUpperCase()}: — slow from ${distro}. Run on This PC for full speed.`
+    return appCopy.workspace.agentComposer.newAgentPanel.onSlowFromRunOn(drive[1].toUpperCase(), distro)
   }
   const folderDistro = hostId === LOCAL_HOST_ID ? distroOfUncPath(folder) : null
-  if (folderDistro) return `In ${folderDistro} — slow from Windows. Run on WSL: ${folderDistro} for full speed.`
+  if (folderDistro) return appCopy.workspace.agentComposer.newAgentPanel.inSlowFromWindowsRun(folderDistro)
   return null
 }
 
@@ -1418,7 +1418,11 @@ export default function NewAgentPanel({
         )
       } catch (error) {
         // Shown verbatim under the box.
-        setAttachNote(error instanceof Error ? error.message : 'Could not attach that image.')
+        setAttachNote(
+          error instanceof Error
+            ? error.message
+            : appCopy.workspace.agentComposer.newAgentPanel.couldNotAttachThatImage,
+        )
       } finally {
         setAttachingCount((count) => count - 1)
       }
@@ -1735,7 +1739,7 @@ export default function NewAgentPanel({
   const [allIdeas, setAllIdeas] = React.useState(false)
   const extensionNameProblem =
     extensionFolder && extensionName === ''
-      ? 'Name the folder with letters or digits: the extension takes its name from it.'
+      ? appCopy.workspace.agentComposer.newAgentPanel.nameTheFolderWithLetters
       : extensionName === ''
         ? null
         : extensionIdProblem(extensionName)
@@ -1779,14 +1783,15 @@ export default function NewAgentPanel({
     ? extensionNameProblem
     : extensionTargetState === 'taken'
       ? extensionFolder
-        ? `${basename(extensionFolder)} already has files in it. Choose an empty folder, or make a new one in the dialog.`
-        : `The extensions folder already has a ${extensionName} folder. Choose another name.`
+        ? appCopy.workspace.agentComposer.newAgentPanel.alreadyHasFilesInIt(basename(extensionFolder))
+        : appCopy.workspace.agentComposer.newAgentPanel.theExtensionsFolderAlreadyHas(extensionName)
       : extensionTargetState === 'installed'
-        ? `An extension named ${extensionName} is already installed on this computer. ${
-            extensionFolder ? 'Choose a folder with another name.' : 'Choose another name.'
-          }`
+        ? appCopy.workspace.agentComposer.newAgentPanel.anExtensionNamedIsAlreadyInstalled(
+            extensionName,
+            Boolean(extensionFolder),
+          )
         : extensionTargetState === 'no_parent'
-          ? 'That folder is not there any more. Choose another.'
+          ? appCopy.workspace.agentComposer.newAgentPanel.thatFolderIsNotThere
           : null
   // Everything the extension needs before ⏎: a name that is free (or an
   // extension to carry on), and something to build.
@@ -2487,7 +2492,11 @@ export default function NewAgentPanel({
           })),
         )
       } catch (error) {
-        setAttachNote(error instanceof Error ? error.message : 'Could not bring that prompt back.')
+        setAttachNote(
+          error instanceof Error
+            ? error.message
+            : appCopy.workspace.agentComposer.newAgentPanel.couldNotBringThatPrompt,
+        )
         return false
       }
       // New chat has no mention cards: a mentioned file comes back as its path.
@@ -2578,14 +2587,14 @@ export default function NewAgentPanel({
   // The skills picker is where skills are offered; the inline `$`/`/`
   // type-ahead still works, it just no longer needs advertising.
   const placeholder = scheduled
-    ? 'What each run should do…'
+    ? appCopy.workspace.agentComposer.newAgentPanel.whatEachRunShouldDo
     : extensionMode
-      ? 'Describe the extension…'
+      ? appCopy.workspace.agentComposer.newAgentPanel.describeTheExtension
       : selection.kind === 'general'
-        ? 'Describe the task. It runs in a terminal you can take over.'
+        ? appCopy.workspace.agentComposer.newAgentPanel.describeTheTaskItRuns
         : selection.kind === 'conversation'
           ? CHAT_COMPOSER_PLACEHOLDER
-          : 'Describe the task…'
+          : appCopy.workspace.agentComposer.newAgentPanel.describeTheTask
   // No agent CLI at all, or (for a chat agent) none with a chat runtime: the
   // same install route either way, because installing a CLI is the answer to
   // both.
@@ -2968,22 +2977,24 @@ export default function NewAgentPanel({
       ? renderKeybinding(launchInBackgroundKeys[0], keyPlatform)
       : null
   const launchInBackgroundHint = launchInBackgroundLabel
-    ? `${launchInBackgroundLabel} starts it and keeps New chat open for the next one`
+    ? appCopy.workspace.agentComposer.newAgentPanel.startsItAndKeepsNew(launchInBackgroundLabel)
     : null
   const sendTip =
     selection.kind === 'terminal'
-      ? 'Opens a shell in this folder'
+      ? appCopy.workspace.agentComposer.newAgentPanel.opensAShellInThis
       : extensionMode
-        ? `Makes ${extensionName || 'the extension'} in ${
-            extensionFolder ? basename(extensionFolder) : 'a new folder in Extensions'
-          } and starts ${engineNames.cliLabel} there`
+        ? appCopy.workspace.agentComposer.newAgentPanel.makesTheExtensionAndStarts(
+            extensionName,
+            extensionFolder ? basename(extensionFolder) : null,
+            engineNames.cliLabel,
+          )
         : isChatLaunch
-          ? `Starts ${engineNames.cliLabel} as a chat`
+          ? appCopy.workspace.agentComposer.newAgentPanel.startsAsAChat(engineNames.cliLabel)
           : commandLine.status === 'ready'
             ? commandLine.preview.display
             : commandLine.status === 'error'
               ? commandLine.message
-              : 'Reading this agent’s launch command…'
+              : appCopy.workspace.agentComposer.newAgentPanel.readingThisAgentsLaunchCommand
 
   return (
     <div

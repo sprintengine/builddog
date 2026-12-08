@@ -84,14 +84,14 @@ export function ReadinessState({
   }
   const title =
     readiness.kind === 'provider-unavailable'
-      ? 'This conversation provider isn’t installed'
+      ? copy.panels.agentChat.chatStates.thisConversationProviderIsnt
       : readiness.kind === 'model-unavailable'
-        ? 'This model isn’t available'
+        ? copy.panels.agentChat.chatStates.thisModelIsntAvailable
         : readiness.kind === 'missing-key'
-          ? 'Add an API key to start'
+          ? copy.panels.agentChat.chatStates.addAnAPIKeyTo
           : readiness.kind === 'no-workspace-folder'
-            ? 'Open a workspace folder first'
-            : 'Conversation is unavailable'
+            ? copy.panels.agentChat.chatStates.openAWorkspaceFolderFirst
+            : copy.panels.agentChat.chatStates.conversationIsUnavailable
   const offerSwitch =
     canSwitchModel &&
     (readiness.kind === 'provider-unavailable' ||

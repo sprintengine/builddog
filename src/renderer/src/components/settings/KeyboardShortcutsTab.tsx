@@ -53,13 +53,13 @@ export type ShortcutRow = {
 }
 
 const CATEGORY_LABELS: Record<CommandCategory, string> = {
-  settings: 'Settings',
-  command_palette: 'Command palette',
-  workspace: 'Workspace',
-  panel: 'Panels',
-  git: 'Git',
-  terminal: 'Terminal',
-  diagnostics: 'Diagnostics',
+  settings: copy.settings.keyboardShortcutsTab.settings,
+  command_palette: copy.settings.keyboardShortcutsTab.commandPalette,
+  workspace: copy.settings.keyboardShortcutsTab.workspace,
+  panel: copy.settings.keyboardShortcutsTab.panels,
+  git: copy.settings.keyboardShortcutsTab.git,
+  terminal: copy.settings.keyboardShortcutsTab.terminal,
+  diagnostics: copy.settings.keyboardShortcutsTab.diagnostics,
 }
 
 // Module command categories are already display labels, so they pass through.
@@ -165,9 +165,11 @@ export function conflictMessage(conflicts: readonly KeybindingConflict[]): strin
   const blocking = conflicts.find((conflict) => conflict.severity === 'blocking')
   const primary = blocking ?? conflicts[0]
   const extra = conflicts.length - 1
-  const suffix = extra > 0 ? ` and ${extra} more` : ''
-  const lead = primary.severity === 'blocking' ? 'Conflicts with' : 'Also set in'
-  return `${lead} ${primary.conflictingCommandTitle}${suffix}`
+  return copy.settings.keyboardShortcutsTab.conflictsWith(
+    primary.severity === 'blocking',
+    primary.conflictingCommandTitle,
+    extra,
+  )
 }
 
 export function conflictTone(conflicts: readonly KeybindingConflict[]): 'error' | 'warn' | null {
@@ -203,6 +205,7 @@ export function groupRows(rows: readonly ShortcutRow[]): ShortcutGroup[] {
   return groups
 }
 
+// not-copy: KeyboardEvent key values that code compares, which no person reads.
 const RECORDER_IGNORED_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'OS', 'Dead', 'Unidentified'])
 
 export type RecorderKeyEvent = {
@@ -228,6 +231,7 @@ export type RecorderKeyEvent = {
 export function eventToChordString(event: RecorderKeyEvent, platform: KeybindingPlatform): string | null {
   if (RECORDER_IGNORED_KEYS.has(event.key)) return null
   const modifiers: string[] = []
+  // not-copy: Keybinding tokens that the keybinding parser reads back, not labels.
   if (platform === 'darwin') {
     if (event.metaKey) modifiers.push('Primary')
     if (event.ctrlKey) modifiers.push('Ctrl')
@@ -235,7 +239,9 @@ export function eventToChordString(event: RecorderKeyEvent, platform: Keybinding
     if (event.ctrlKey) modifiers.push('Primary')
     if (event.metaKey) modifiers.push('Meta')
   }
+  // not-copy: A keybinding token that the keybinding parser reads back, not a label.
   if (event.altKey) modifiers.push('Alt')
+  // not-copy: A keybinding token that the keybinding parser reads back, not a label.
   if (event.shiftKey) modifiers.push('Shift')
   const keyToken = keyFromEvent(event)
   if (!keyToken) return null

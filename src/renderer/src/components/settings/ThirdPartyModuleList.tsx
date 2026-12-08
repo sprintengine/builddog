@@ -100,17 +100,21 @@ export type ExtensionActions = {
 }
 
 function signatureFact(module: ThirdPartyModuleView): string {
-  if (module.signature === 'invalid') return 'Invalid'
-  if (!isSigned(module)) return 'Unsigned'
-  const verified = module.signature === 'verified' ? 'Verified, s' : 'S'
+  if (module.signature === 'invalid') return appCopy.settings.thirdPartyModuleList.invalid
+  if (!isSigned(module)) return appCopy.settings.thirdPartyModuleList.unsigned
+  const verified = module.signature === 'verified'
   const signer = publisherName(module.manifest)
-  if (signer) return `${verified}igned by ${signer}`
-  return module.signer ? `${verified}igned, key ${module.signer.slice(0, 12)}` : `${verified}igned`
+  if (signer) return appCopy.settings.thirdPartyModuleList.signedBy(verified, signer)
+  return module.signer
+    ? appCopy.settings.thirdPartyModuleList.signedWithKey(verified, module.signer.slice(0, 12))
+    : appCopy.settings.thirdPartyModuleList.signed(verified)
 }
 
 function approvalFact(module: ThirdPartyModuleView): string {
-  if (module.approval.state === 'not-needed') return 'Not needed: it only carries content'
-  return module.approval.state === 'approved' ? 'By you' : 'Not yet'
+  if (module.approval.state === 'not-needed') return appCopy.settings.thirdPartyModuleList.notNeededItOnlyCarries
+  return module.approval.state === 'approved'
+    ? appCopy.settings.thirdPartyModuleList.byYou
+    : appCopy.settings.thirdPartyModuleList.notYet
 }
 
 export function ExtensionListRow({
@@ -217,11 +221,11 @@ export function ExtensionListRow({
   const source = sourceLabel(module)
   const origin = module.origin?.source
   const facts = [
-    ...(source ? [{ term: 'Source', description: source }] : []),
+    ...(source ? [{ term: appCopy.settings.thirdPartyModuleList.source, description: source }] : []),
     ...(origin
       ? [
           {
-            term: 'From',
+            term: appCopy.settings.thirdPartyModuleList.from,
             description: appCopy.settings.thirdPartyModuleList.originAt(
               origin.url,
               origin.path ? ` (${origin.path})` : '',
@@ -230,9 +234,11 @@ export function ExtensionListRow({
           },
         ]
       : []),
-    ...(module.development ? [{ term: 'Folder', description: module.development.folder }] : []),
-    { term: 'Signature', description: signatureFact(module) },
-    { term: 'Approved', description: approvalFact(module) },
+    ...(module.development
+      ? [{ term: appCopy.settings.thirdPartyModuleList.folder, description: module.development.folder }]
+      : []),
+    { term: appCopy.settings.thirdPartyModuleList.signature, description: signatureFact(module) },
+    { term: appCopy.settings.thirdPartyModuleList.approved, description: approvalFact(module) },
   ]
 
   return (

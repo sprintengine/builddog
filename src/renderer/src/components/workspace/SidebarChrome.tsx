@@ -73,7 +73,7 @@ function CollapseButton({ onToggle, revealed }: { onToggle: () => void; revealed
   // Shown at the edge, the sidebar is collapsed and only visiting: the same
   // glyph docks it, at the muted ink of the band's open button, because the
   // panel is not open in the sense the strong ink claims.
-  const label = revealed ? 'Keep sidebar open' : 'Collapse sidebar'
+  const label = revealed ? copy.workspace.sidebarChrome.keepSidebarOpen : copy.workspace.sidebarChrome.collapseSidebar
   return (
     <Tooltip content={label} placement="bottom">
       {/* `aria-pressed` stays an explicit attribute rather than the `pressed`
@@ -118,7 +118,7 @@ function SearchButton({ onOpen }: { onOpen: () => void }) {
 }
 
 function NavHistoryButton({ direction, onClick }: { direction: 'back' | 'forward'; onClick: () => void }) {
-  const label = direction === 'back' ? 'Back' : 'Forward'
+  const label = direction === 'back' ? copy.workspace.sidebarChrome.back : copy.workspace.sidebarChrome.forward
   return (
     <Tooltip content={label} placement="bottom">
       <IconButton tone="subtle" onClick={onClick} aria-label={label} className="app-no-drag">

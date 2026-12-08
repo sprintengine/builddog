@@ -254,8 +254,8 @@ export function SettledChatsSettingsTab({
 /** What a row's Delete says it does, on hover and keyboard focus. */
 export function settledChatDeleteTooltip(machineName: string | null): string {
   return machineName
-    ? `Deletes this chat and its history on ${machineName}, for every device that follows it. Its worktree there is removed or goes back to the pool unless it has uncommitted changes, and its branch is kept. You confirm first.`
-    : 'Deletes this chat and its history for good. Its worktree is removed or goes back to the pool unless it has uncommitted changes, and its branch is kept. You confirm first.'
+    ? copy.settings.settledChatsSettingsTab.deletesThisChatAndIts(machineName)
+    : copy.settings.settledChatsSettingsTab.deletesThisChatAndIts2
 }
 
 const SettledChatRow = React.memo(function SettledChatRow({

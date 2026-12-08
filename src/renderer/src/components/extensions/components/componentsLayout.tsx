@@ -145,6 +145,7 @@ export function GridView({ node, path }: Props): JSX.Element {
     <div
       className={['grid min-w-0', GAP[String(node.props.gap ?? 'sm')]].join(' ')}
       style={{
+        // not-copy: this is a CSS grid value, not words.
         gridTemplateColumns: min
           ? `repeat(auto-fill, minmax(min(${min}, 100%), 1fr))`
           : `repeat(${columns}, minmax(0, 1fr))`,

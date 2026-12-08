@@ -25,13 +25,19 @@ import {
 import { copy } from '../../../../../../../shared/copy'
 
 const HARNESS_LABEL: Record<SkillHarness, string> = {
+  // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
   claude: 'Claude Code',
+  // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
   codex: 'Codex',
+  // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
   cursor: 'Cursor',
+  // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
   gemini: 'Gemini CLI',
+  // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
   opencode: 'OpenCode',
+  // not-copy: the name of the agent CLI that reads these skills, a product name rather than words.
   grok: 'Grok',
-  agents: 'Shared agents directory',
+  agents: copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.sharedAgentsDirectory,
 }
 
 // ── Rows ─────────────────────────────────────────────────────────────────────
@@ -241,7 +247,7 @@ export function describeInstallPlan(input: {
     return input.harnesses.map((harness) => ({
       harness,
       label: HARNESS_LABEL[harness],
-      line: 'Known once the plugin has been read.',
+      line: copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.knownOnceThePluginHasBeenRead,
     }))
   }
   const skills = plugin.components.skills.length
@@ -250,22 +256,28 @@ export function describeInstallPlan(input: {
     const claude = harness === 'claude'
     const parts: string[] = []
     if (skills > 0) {
-      parts.push(`Skills you install are copied into ${harnessDir(harness)}/skills`)
+      parts.push(
+        copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.skillsYouInstallAreCopiedInto(
+          harnessDir(harness),
+        ),
+      )
     }
     if (plugin.components.mcpServers.length > 0) {
-      parts.push('MCP servers you add are written to MCP settings')
+      parts.push(copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.mcpServersYouAddAreWritten)
     }
     const unsupported = claudeOnly
       ? claude
-        ? ` Its ${claudeOnly} are not installed — Claude Code loads those only from a plugin \`claude plugin install\` put in its own cache.`
-        : ` Its ${claudeOnly} have no equivalent here.`
+        ? ` ${copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.itsComponentsAreNotInstalled(claudeOnly)}`
+        : ` ${copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.itsComponentsHaveNoEquivalentHere(claudeOnly)}`
       : ''
     if (parts.length === 0) {
       const nothing = claude
-        ? `Nothing is copied.${unsupported}`
+        ? `${copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.nothingIsCopied}${unsupported}`
         : claudeOnly
-          ? `Nothing to install. Its ${claudeOnly} are Claude Code-format and have no equivalent here.`
-          : 'Nothing to install.'
+          ? copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.nothingToInstallItsComponentsAreClaudeCodeFormat(
+              claudeOnly,
+            )
+          : copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.nothingToInstall
       return { harness, label: HARNESS_LABEL[harness], line: nothing }
     }
     return { harness, label: HARNESS_LABEL[harness], line: `${parts.join('; ')}.${unsupported}` }
@@ -284,21 +296,27 @@ export function describePluginFilesPlan(plugin: ScannedPlugin): string | null {
   if (!plugin.componentsKnown || !pluginNeedsOwnFiles(plugin)) return null
   const servers = plugin.components.mcpServers.filter(referencesPluginRoot).map((server) => server.id)
   const named = servers.length === 1 ? servers[0] : servers.join(', ')
-  return `The plugin's own files are copied into this project's folder under ~/.builddog/workspaces (claude-plugins/${plugin.id}), not into the project, because ${named} ${
-    servers.length === 1 ? 'runs' : 'run'
-  } from the plugin's directory. \${CLAUDE_PLUGIN_ROOT} is resolved to where they land; Remove deletes them again.`
+  return copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.pluginsOwnFilesAreCopied(
+    plugin.id,
+    named,
+    servers.length,
+  )
 }
 
 function claudeOnlyComponents(plugin: ScannedPlugin): string {
   const parts: string[] = []
-  if (plugin.components.commands.length > 0) parts.push('commands')
-  if (plugin.components.agents.length > 0) parts.push('agents')
-  if (plugin.components.hooks.length > 0) parts.push('hooks')
+  if (plugin.components.commands.length > 0)
+    parts.push(copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.commands)
+  if (plugin.components.agents.length > 0)
+    parts.push(copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.agents)
+  if (plugin.components.hooks.length > 0)
+    parts.push(copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.hooks)
   // A language server is started by Claude Code's own editor integration and
   // has no equivalent in the other harnesses. Left out, the twelve `*-lsp`
   // plugins read "Nothing to install." under Codex with no reason given, which
   // is the blank this sentence exists to avoid.
-  if (plugin.components.lspServers.length > 0) parts.push('LSP servers')
+  if (plugin.components.lspServers.length > 0)
+    parts.push(copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.lspServers)
   return parts.join(', ')
 }
 
@@ -347,12 +365,20 @@ export function summarizePluginInstall(outcome: {
   if (skills.length > 0) {
     const count = Math.max(...skills.map((h) => h.skillDirNames.length))
     parts.push(
-      `${count} ${count === 1 ? 'skill' : 'skills'} copied for ${skills.map((h) => HARNESS_LABEL[h.harness]).join(', ')}`,
+      copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.skillsCopiedFor(
+        count,
+        skills.map((h) => HARNESS_LABEL[h.harness]).join(', '),
+      ),
     )
   }
   if (outcome.mcpServers.length > 0) {
-    parts.push(`${outcome.mcpServers.length} MCP ${outcome.mcpServers.length === 1 ? 'server' : 'servers'} added`)
+    parts.push(
+      copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.mcpServersAdded(outcome.mcpServers.length),
+    )
   }
-  const line = parts.length > 0 ? `Installed: ${parts.join('; ')}.` : 'Installed.'
+  const line =
+    parts.length > 0
+      ? copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.installedParts(parts.join('; '))
+      : copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.installed
   return outcome.warnings.length > 0 ? `${line} ${outcome.warnings[0]}` : line
 }

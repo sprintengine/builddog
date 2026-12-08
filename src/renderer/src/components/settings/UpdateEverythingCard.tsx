@@ -16,11 +16,11 @@ import { copy } from '../../../../shared/copy'
 // their own: each one's Settings has the same button.
 
 const STATE_WORDS: Record<CliUpdateAllItem['state'], string> = {
-  queued: 'Waiting',
-  updating: 'Updating…',
-  updated: 'Updated',
-  unchanged: 'Still the same version',
-  failed: 'Did not update',
+  queued: copy.settings.updateEverythingCard.waiting,
+  updating: copy.settings.updateEverythingCard.updating,
+  updated: copy.settings.updateEverythingCard.updated,
+  unchanged: copy.settings.updateEverythingCard.stillTheSameVersion,
+  failed: copy.settings.updateEverythingCard.didNotUpdate,
 }
 
 function itemLine(item: CliUpdateAllItem): string {
@@ -92,10 +92,8 @@ export function UpdateEverythingCard() {
 
   const summary =
     outdated.count === 0
-      ? 'Every CLI is up to date.'
-      : `${outdated.count} ${outdated.count === 1 ? 'update' : 'updates'}${
-          outdated.machines > 1 ? ` on ${outdated.machines} machines` : ''
-        }. Paired machines update from their own Settings.`
+      ? copy.settings.updateEverythingCard.everyCLIIsUpTo
+      : copy.settings.updateEverythingCard.updatesSummary(outdated.count, outdated.machines)
   // Rows, not a card: Settings ▸ Agents sets them in the card that also holds
   // "Check for CLI updates", the switch they follow from.
   return (

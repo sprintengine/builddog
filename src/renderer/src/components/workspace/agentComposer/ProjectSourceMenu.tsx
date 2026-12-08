@@ -210,7 +210,9 @@ export function ProjectSourceMenu({
   }
 
   const renderGitPage = (): React.JSX.Element => {
-    const parentLabel = parentDir ? `${basename(parentDir) || parentDir}/` : 'Choose a folder'
+    const parentLabel = parentDir
+      ? `${basename(parentDir) || parentDir}/`
+      : copy.workspace.agentComposer.projectSourceMenu.chooseAFolder
     const urlNote = resolution.error ? (
       <span className="text-[color:var(--tone-error)]">{resolution.error}</span>
     ) : source ? (

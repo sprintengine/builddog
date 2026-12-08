@@ -45,6 +45,7 @@ export function renderSkillInvocation(input: {
 // opener that leaves the caret ready for arguments. Conversation transports
 // have no CLI slash contract, so the sentence form is the invocation there.
 export function renderChatSkillPrefill(skill: Pick<WorkspaceSkill, 'id'>): string {
+  // not-copy: this opens a prompt that the person finishes and sends to an agent as its input.
   return `Use the ${skill.id} skill to `
 }
 

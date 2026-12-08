@@ -45,15 +45,15 @@ export function CustomMcpServerForm({ activeWorkspaceRoot }: { activeWorkspaceRo
       .replace(/[^a-z0-9_-]/g, '-')
     const name = customMcpName.trim() || id
     if (!id || !name) {
-      setMcpMessage('Custom MCP needs an id and name.')
+      setMcpMessage(appCopy.panels.connectorsPanel.customMcpServerForm.customMCPNeedsAnId)
       return
     }
     if (customMcpTransport === 'stdio' && !customMcpCommand.trim()) {
-      setMcpMessage('Stdio MCP needs a command.')
+      setMcpMessage(appCopy.panels.connectorsPanel.customMcpServerForm.stdioMCPNeedsACommand)
       return
     }
     if (customMcpTransport === 'http' && !customMcpUrl.trim()) {
-      setMcpMessage('HTTP MCP needs a URL.')
+      setMcpMessage(appCopy.panels.connectorsPanel.customMcpServerForm.hTTPMCPNeedsAURL)
       return
     }
     upsertMcpServer({

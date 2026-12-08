@@ -296,6 +296,7 @@ const ComposerTrayMinimised = React.memo(function ComposerTrayMinimised({
 // A faint wash of the tone, not a slab of it: the glyph carries the tone, and
 // a row stays readable stacked beside rows of another.
 const TINT: Record<ComposerTrayTone, string | undefined> = {
+  // not-copy: A CSS value, which the browser reads and no person does.
   warn: 'color-mix(in srgb, var(--tone-warn) 7%, transparent)',
   // not-copy: A CSS colour value, which the browser reads and no person does.
   error: 'color-mix(in srgb, var(--tone-error) 7%, transparent)',
@@ -435,6 +436,7 @@ const ComposerTrayNoticeSlot = React.memo(function ComposerTrayNoticeSlot({ stor
         toggleRef.current?.focus()
         return
       }
+      // not-copy: KeyboardEvent key values that code compares, which no person reads.
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || ordered.length === 0) return
       event.preventDefault()
       const focusedIndex = ordered.findIndex((entry) => optionRefs.current.get(entry.id) === document.activeElement)

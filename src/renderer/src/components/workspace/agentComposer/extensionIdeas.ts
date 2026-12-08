@@ -23,7 +23,7 @@ export type ExtensionIdea = {
 export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   {
     id: 'top-bar-item',
-    surface: 'Top bar',
+    surface: copy.workspace.agentComposer.extensionIdeas.topBar,
     title: copy.workspace.agentComposer.extensionIdeas.pRReviewBadge,
     description: copy.workspace.agentComposer.extensionIdeas.aCountOfThePRs,
     prompt:
@@ -31,14 +31,14 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'mcp-tools',
-    surface: 'MCP tools',
+    surface: copy.workspace.agentComposer.extensionIdeas.mCPTools,
     title: copy.workspace.agentComposer.extensionIdeas.toolsForMyIssueTracker,
     description: copy.workspace.agentComposer.extensionIdeas.letAnyAgentSearchAnd,
     prompt: "MCP tools any agent can call to search my team's issue tracker and add a comment to an issue.",
   },
   {
     id: 'door',
-    surface: 'Page in Extensions',
+    surface: copy.workspace.agentComposer.extensionIdeas.pageInExtensions,
     title: copy.workspace.agentComposer.extensionIdeas.releaseDashboard,
     description: copy.workspace.agentComposer.extensionIdeas.openPRsAndCIStatus,
     prompt:
@@ -46,7 +46,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'backlog-action',
-    surface: 'Backlog action',
+    surface: copy.workspace.agentComposer.extensionIdeas.backlogAction,
     title: copy.workspace.agentComposer.extensionIdeas.breakItDown,
     description: copy.workspace.agentComposer.extensionIdeas.splitABacklogItemInto,
     prompt:
@@ -54,7 +54,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'panel',
-    surface: 'Panel',
+    surface: copy.workspace.agentComposer.extensionIdeas.panel,
     title: copy.workspace.agentComposer.extensionIdeas.projectScratchpad,
     description: copy.workspace.agentComposer.extensionIdeas.perProjectNotesThatPersist,
     prompt:
@@ -62,7 +62,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'components',
-    surface: 'Panel',
+    surface: copy.workspace.agentComposer.extensionIdeas.panel,
     title: copy.workspace.agentComposer.extensionIdeas.featureFlagSwitches,
     description: copy.workspace.agentComposer.extensionIdeas.turnThisProjectsFlagsOnAndOff,
     prompt:
@@ -70,7 +70,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'hook-guard',
-    surface: 'Agent hooks',
+    surface: copy.workspace.agentComposer.extensionIdeas.agentHooks,
     title: copy.workspace.agentComposer.extensionIdeas.guardForAgentCommands,
     description: copy.workspace.agentComposer.extensionIdeas.refuseRiskyCommandsBefore,
     prompt:
@@ -78,7 +78,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'editor',
-    surface: 'Editor',
+    surface: copy.workspace.agentComposer.extensionIdeas.editor,
     title: copy.workspace.agentComposer.extensionIdeas.envFileForm,
     description: copy.workspace.agentComposer.extensionIdeas.editEnvFilesAsAForm,
     prompt:
@@ -86,7 +86,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'file-action',
-    surface: 'Files action',
+    surface: copy.workspace.agentComposer.extensionIdeas.filesAction,
     title: copy.workspace.agentComposer.extensionIdeas.explainThisFile,
     description: copy.workspace.agentComposer.extensionIdeas.aChatThatWalksThrough,
     prompt:
@@ -94,14 +94,14 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'chat-companion',
-    surface: 'Chats',
+    surface: copy.workspace.agentComposer.extensionIdeas.chats,
     title: copy.workspace.agentComposer.extensionIdeas.secondOpinionReviewer,
     description: copy.workspace.agentComposer.extensionIdeas.reviewsWhatAnotherChatChanged,
     prompt: 'When a chat finishes, start a second chat that reviews the changes it made and reports anything risky.',
   },
   {
     id: 'settings-section',
-    surface: 'Settings',
+    surface: copy.workspace.agentComposer.extensionIdeas.settings,
     title: copy.workspace.agentComposer.extensionIdeas.commitConventions,
     description: copy.workspace.agentComposer.extensionIdeas.aSettingsSectionForYour,
     prompt:
@@ -109,14 +109,14 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'blank',
-    surface: 'Command',
+    surface: copy.workspace.agentComposer.extensionIdeas.command,
     title: copy.workspace.agentComposer.extensionIdeas.copyBranchLink,
     description: copy.workspace.agentComposer.extensionIdeas.aPaletteCommandThatCopies,
     prompt: 'A command in the palette that copies a link to the current branch on GitHub.',
   },
   {
     id: 'agent-kit',
-    surface: 'Skills and MCP',
+    surface: copy.workspace.agentComposer.extensionIdeas.skillsAndMCP,
     title: copy.workspace.agentComposer.extensionIdeas.releaseNotesKit,
     description: copy.workspace.agentComposer.extensionIdeas.aSkillAndAServerForReleaseNotes,
     prompt:

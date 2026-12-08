@@ -223,7 +223,8 @@ function LabelWithAge({ label, aged }: { label: string; aged: { label: string; s
 export function contextUsageText(usage: SessionContextUsage): string {
   const percentage = Math.max(0, Math.min(100, Math.round(usage.usedPercentage)))
   const size = usage.contextWindowSize
-  if (!size || !Number.isFinite(size) || size <= 0) return `${percentage}% of context used`
+  if (!size || !Number.isFinite(size) || size <= 0)
+    return appCopy.workspace.conversationPeekCard.ofContextUsed(percentage)
   const used = (size * percentage) / 100
   return `${formatTokenCount(used)} / ${formatTokenCount(size)} tokens · ${percentage}%`
 }
@@ -510,7 +511,9 @@ export function ConversationPeekCard({
   const runtime = agent.cli ? labelForCliRuntime(agent.cli) : null
   // "claude-opus-5 · Claude Code", the model first because it is what differs
   // between two chats on the same runtime.
-  const modelLine = [agent.model ?? (runtime ? 'Default model' : null), runtime].filter(Boolean).join(' · ')
+  const modelLine = [agent.model ?? (runtime ? appCopy.workspace.conversationPeekCard.defaultModel : null), runtime]
+    .filter(Boolean)
+    .join(' · ')
   const MachineGlyph = place?.machine ? MACHINE_GLYPH[place.machine.kind] : null
   return (
     <>

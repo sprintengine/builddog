@@ -156,10 +156,10 @@ function ChatLibrary({
 }
 
 const SOURCE_LABEL: Record<ChatImage['from'], string> = {
-  you: 'You',
-  browser: 'Browser screenshot',
-  canvas: 'Canvas',
-  agent: 'The agent',
+  you: copy.workspace.pane.library.libraryTab.you,
+  browser: copy.workspace.pane.library.libraryTab.browserScreenshot,
+  canvas: copy.workspace.pane.library.libraryTab.canvas,
+  agent: copy.workspace.pane.library.libraryTab.theAgent,
 }
 
 function LibraryTile({ image, workspaceId, agentId }: { image: ChatImage; workspaceId: string; agentId: string }) {

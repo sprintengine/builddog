@@ -107,7 +107,7 @@ import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
 import { copy as appCopy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = 'Plugins need an app restart before they are available.'
+const MISSING_API_MESSAGE = appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.pluginsNeedAnAppRestart
 
 /** The row's icon slot, in one place: the artwork ladder asks for its size. */
 const ROW_ICON_SIZE = 36
@@ -494,7 +494,10 @@ export function PluginsCatalogue({
           sourceId: source.id,
           outcome: {
             text: [
-              `Removed ${record.pluginName}${result.disabledClaudePluginKey ? ` and disabled ${result.disabledClaudePluginKey}` : ''}.`,
+              appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.removedPlugin(
+                record.pluginName,
+                result.disabledClaudePluginKey,
+              ),
               // The copies are gone either way; a settings file that refused its
               // edit is said here rather than swallowed.
               ...result.warnings,
@@ -853,8 +856,12 @@ export function PluginsCatalogue({
               // lists, so an unread one is otherwise indistinguishable from a
               // read one (linked-plugins ruling, 2026-09-06).
               ...(row.unread ? [row.unread] : []),
-              ...(row.install.kind === 'installed' ? ['Installed'] : []),
-              ...(row.install.kind === 'update-available' ? ['Update available'] : []),
+              ...(row.install.kind === 'installed'
+                ? [appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.installed]
+                : []),
+              ...(row.install.kind === 'update-available'
+                ? [appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.updateAvailable2]
+                : []),
             ]}
             selected={selected}
             onOpen={() => openPluginRow(item.sourceId, row.pluginId)}
@@ -895,7 +902,10 @@ export function PluginsCatalogue({
             icon={<ExtensionIcon name={server.name} size={ROW_ICON_SIZE} />}
             name={server.name}
             summary={server.description || server.command || server.url || server.id}
-            chips={['MCP server', 'Installed']}
+            chips={[
+              appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer,
+              appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.installed,
+            ]}
             actions={
               <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">
                 {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.added}
@@ -937,7 +947,14 @@ export function PluginsCatalogue({
                 )
               : server.description || server.declaredIn
           }
-          chips={needsPlugin ? ['MCP server', 'Part of a plugin'] : ['MCP server']}
+          chips={
+            needsPlugin
+              ? [
+                  appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer,
+                  appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.partOfAPlugin,
+                ]
+              : [appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer]
+          }
           actions={
             installed ? (
               <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">
@@ -995,7 +1012,11 @@ export function PluginsCatalogue({
   ) : tabId === INSTALLED_TAB_ID ? (
     <CatalogueHead
       name="Installed"
-      stateLine={workspaceRoot ? undefined : 'To install an MCP server, open a workspace first.'}
+      stateLine={
+        workspaceRoot
+          ? undefined
+          : appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.toInstallAnMCPServerOpenAWorkspace
+      }
     />
   ) : activeSource ? (
     <CatalogueHead
@@ -1115,7 +1136,7 @@ export function PluginsCatalogue({
             registryPlugins={registry}
             kinds={['mcp']}
             sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
-            paging={{ noun: 'MCP server', query }}
+            paging={{ noun: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer, query }}
             onLaunchConnector={onLaunchConnector}
             onRemoveMcpServer={removeMcpServer}
           />

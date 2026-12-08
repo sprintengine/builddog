@@ -53,9 +53,9 @@ import type { GitChangesGrouping } from './gitChangesModel'
 import { copy } from '../../../../../shared/copy'
 
 const GROUPING_LABELS: Record<GitChangesGrouping, string> = {
-  changelist: 'Changelist',
-  directory: 'Directory',
-  none: 'None',
+  changelist: copy.panels.git.gitChangesToolbar.changelist,
+  directory: copy.panels.git.gitChangesToolbar.directory,
+  none: copy.panels.git.gitChangesToolbar.none,
 }
 
 export type GitChangesToolbarProps = {

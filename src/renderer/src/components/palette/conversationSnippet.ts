@@ -1,4 +1,5 @@
 import type { ConversationSearchHit } from '../../../../shared/conversation-index'
+import { copy } from '../../../../shared/copy'
 
 // The line under a conversation the palette found by what was said in it: the
 // sentence that matched, cut so the match is on screen, and the parts of it
@@ -94,8 +95,8 @@ export function bestConversationHit<T extends Pick<ConversationSearchHit, 'seq' 
 
 /** Who said it, as the line opens: the person is "You", as in their own transcript. */
 export function snippetSpeaker(from: ConversationSearchHit['from']): string | null {
-  if (from === 'person') return 'You'
-  if (from === 'agent') return 'Agent'
+  if (from === 'person') return copy.palette.conversationSnippet.you
+  if (from === 'agent') return copy.palette.conversationSnippet.agent
   if (from === 'studio') return 'BuildDog'
   return null
 }

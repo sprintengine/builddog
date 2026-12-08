@@ -51,7 +51,7 @@ import {
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = 'Skills need an app restart before they are available.'
+const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.skillsDiscover.skillsNeedAnAppRestart
 
 type DiscoverTab = 'starred' | 'search'
 

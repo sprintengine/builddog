@@ -4,6 +4,7 @@
 // shell block are the command — are tested without mounting anything.
 
 import { fileTypeKind, type FileTypeKind } from './FileTypeGlyph'
+import { copy } from '../../../../shared/copy'
 
 type LanguageEntry = {
   /** The name a person calls it, not the tag a fence uses. */
@@ -17,14 +18,15 @@ type LanguageEntry = {
 const TYPESCRIPT: LanguageEntry = { name: 'TypeScript', kind: 'typescript' }
 const JAVASCRIPT: LanguageEntry = { name: 'JavaScript', kind: 'javascript' }
 const JSON_LANGUAGE: LanguageEntry = { name: 'JSON', kind: 'json', highlight: 'json' }
-const SHELL: LanguageEntry = { name: 'Shell', kind: 'shell' }
-const PLAIN_TEXT: LanguageEntry = { name: 'Plain text' }
+const SHELL: LanguageEntry = { name: copy.ui.codeBlockModel.shell, kind: 'shell' }
+const PLAIN_TEXT: LanguageEntry = { name: copy.ui.codeBlockModel.plainText }
 
 // Keyed by the lowercased fence tag. The highlighter's own aliases (ts, sh, yml,
 // …) are listed too, because the label has to name them the same way the
 // highlighter colours them; `highlight` is set only for the tags the highlighter
 // would otherwise not recognise, so a `.mjs` read or a ```jsonc block still gets
 // colour.
+// not-copy: the names of languages and file formats, which stay the same in every language; the few plain words among them come from the catalogue.
 const LANGUAGES: Record<string, LanguageEntry> = {
   typescript: TYPESCRIPT,
   ts: TYPESCRIPT,
@@ -47,8 +49,8 @@ const LANGUAGES: Record<string, LanguageEntry> = {
   fish: { name: 'Fish', kind: 'shell' },
   // A transcript of a session: prompts, commands and their output interleaved.
   // Left uncoloured, because a shell grammar reads the output as commands.
-  console: { name: 'Terminal', kind: 'shell' },
-  'shell-session': { name: 'Terminal', kind: 'shell' },
+  console: { name: copy.ui.codeBlockModel.terminal, kind: 'shell' },
+  'shell-session': { name: copy.ui.codeBlockModel.terminal, kind: 'shell' },
   powershell: { name: 'PowerShell', kind: 'shell' },
   ps1: { name: 'PowerShell', kind: 'shell' },
   python: { name: 'Python', kind: 'python' },
@@ -81,8 +83,8 @@ const LANGUAGES: Record<string, LanguageEntry> = {
   markdown: { name: 'Markdown', kind: 'markdown' },
   md: { name: 'Markdown', kind: 'markdown' },
   mdx: { name: 'MDX', kind: 'markdown' },
-  diff: { name: 'Diff' },
-  patch: { name: 'Diff', highlight: 'diff' },
+  diff: { name: copy.ui.codeBlockModel.diff },
+  patch: { name: copy.ui.codeBlockModel.diff, highlight: 'diff' },
   sql: { name: 'SQL' },
   graphql: { name: 'GraphQL' },
   gql: { name: 'GraphQL' },
@@ -93,9 +95,9 @@ const LANGUAGES: Record<string, LanguageEntry> = {
   mermaid: { name: 'Mermaid' },
   mmd: { name: 'Mermaid' },
   // A chart or table a reply draws, written as HTML: its source reads as HTML.
-  visual: { name: 'Visual', kind: 'html', highlight: 'html' },
-  'studio-visual': { name: 'Visual', kind: 'html', highlight: 'html' },
-  math: { name: 'Math' },
+  visual: { name: copy.ui.codeBlockModel.visual, kind: 'html', highlight: 'html' },
+  'studio-visual': { name: copy.ui.codeBlockModel.visual, kind: 'html', highlight: 'html' },
+  math: { name: copy.ui.codeBlockModel.math },
   latex: { name: 'LaTeX' },
   tex: { name: 'TeX' },
   text: PLAIN_TEXT,

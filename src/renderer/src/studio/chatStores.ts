@@ -16,6 +16,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to what its Studio keeps beside its chats: the Studio
 // protocol's `usageLimits.*`, `usageLimitResumes.*`, `usage.report` and `conversationImport.*`, over the window's own
@@ -41,7 +42,7 @@ export type ChatStoresApi = {
   importConversations(input: ConversationImportInput): Promise<ConversationImportResult>
 }
 
-const UNSERVED = 'This copy of BuildDog does not keep usage limits, usage reports or imports.'
+const UNSERVED = copy.studio.chatStores.thisCopyOfBuildDogDoes
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

@@ -93,9 +93,9 @@ type PickerTab = 'skills' | 'mcp' | 'browse'
 export type SkillsAndMcpsPickerTab = PickerTab
 
 const GROUP_LABEL: Record<PickerRow['group'], string> = {
-  installed: 'Skills in this workspace',
-  available: 'Available to install',
-  mcp: 'MCP servers',
+  installed: copy.workspace.agentComposer.skillsAndMcpsPicker.skillsInThisWorkspace,
+  available: copy.workspace.agentComposer.skillsAndMcpsPicker.availableToInstall,
+  mcp: copy.workspace.agentComposer.skillsAndMcpsPicker.mCPServers,
 }
 
 /**
@@ -169,11 +169,11 @@ export function buildMcpRows(
 
 // The Extensions page says each server's state in these same words.
 export const STATUS_WORD: Record<AgentMcpServerStatus, string> = {
-  connected: 'Connected',
-  pending: 'Connecting',
-  'needs-auth': 'Needs sign-in',
-  failed: 'Failed to connect',
-  disabled: 'Disabled',
+  connected: copy.workspace.agentComposer.skillsAndMcpsPicker.connected,
+  pending: copy.workspace.agentComposer.skillsAndMcpsPicker.connecting,
+  'needs-auth': copy.workspace.agentComposer.skillsAndMcpsPicker.needsSignIn,
+  failed: copy.workspace.agentComposer.skillsAndMcpsPicker.failedToConnect,
+  disabled: copy.workspace.agentComposer.skillsAndMcpsPicker.disabled,
 }
 
 // MCP connection state is the one place the app draws a dot (owner ruling
@@ -330,7 +330,10 @@ export function SkillsAndMcpsPicker({
       }
       if (result.authUrl) {
         void window.api.openExternal(result.authUrl)
-        setServerNotes((current) => ({ ...current, [row.key]: 'Finish signing in in your browser.' }))
+        setServerNotes((current) => ({
+          ...current,
+          [row.key]: copy.workspace.agentComposer.skillsAndMcpsPicker.finishSigningInInYourBrowser,
+        }))
       }
       setServersRead((count) => count + 1)
     } catch (error) {
@@ -731,10 +734,10 @@ export function SkillsAndMcpsPicker({
 }
 
 export const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
-  'sign-in': 'Sign in',
-  reconnect: 'Reconnect',
-  enable: 'Enable',
-  disable: 'Disable',
+  'sign-in': copy.workspace.agentComposer.skillsAndMcpsPicker.signIn,
+  reconnect: copy.workspace.agentComposer.skillsAndMcpsPicker.reconnect,
+  enable: copy.workspace.agentComposer.skillsAndMcpsPicker.enable,
+  disable: copy.workspace.agentComposer.skillsAndMcpsPicker.disable,
 }
 
 /** The one thing a server that is not connected needs, where the chat's CLI can do it. */
@@ -809,7 +812,7 @@ function PickerRowView({
   ) : checked ? (
     <CheckIcon className="icon-xs text-[color:var(--accent-primary)]" />
   ) : row.kind === 'skill' && row.group === 'available' ? (
-    'Install'
+    copy.workspace.agentComposer.skillsAndMcpsPicker.install
   ) : null
   return (
     <div
@@ -930,7 +933,7 @@ export function useRemoteExtensions(
   const route = remote?.route ?? null
   const workspaceId = remote?.workspaceId ?? null
   const agentId = remote?.agentId ?? null
-  const machineName = remote?.machineName ?? 'That machine'
+  const machineName = remote?.machineName ?? copy.workspace.agentComposer.skillsAndMcpsPicker.thatMachine
   useEffect(() => {
     if (!active || !route || !workspaceId) return
     let cancelled = false

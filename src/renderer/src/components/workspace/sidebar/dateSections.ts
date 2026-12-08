@@ -10,14 +10,16 @@
 // seven and thirty days before today, not calendar weeks and months, so a
 // chat from last Sunday reads the same on a Monday as on a Saturday.
 
+import { copy } from '../../../../../shared/copy'
+
 export type ChatDateSection = 'today' | 'yesterday' | 'week' | 'month' | 'older'
 
 export const CHAT_DATE_SECTION_LABEL: Record<ChatDateSection, string> = {
-  today: 'Today',
-  yesterday: 'Yesterday',
-  week: 'Previous 7 days',
-  month: 'Previous 30 days',
-  older: 'Older',
+  today: copy.workspace.sidebar.dateSections.today,
+  yesterday: copy.workspace.sidebar.dateSections.yesterday,
+  week: copy.workspace.sidebar.dateSections.previous7Days,
+  month: copy.workspace.sidebar.dateSections.previous30Days,
+  older: copy.workspace.sidebar.dateSections.older,
 }
 
 /** The start of the local day `daysBack` days before the one `now` falls in. */

@@ -62,6 +62,7 @@ export function BrowserViewMenu({
   onClearCache,
 }: BrowserViewMenuProps) {
   const hasPage = Boolean(state?.url && state.url !== 'about:blank')
+  // not-copy: a key-cap legend, drawn as the keyboard prints it.
   const primary = window.api.platform === 'darwin' ? '⌘' : 'Ctrl+'
   const zoomPercent = Math.round((state?.zoomFactor ?? 1) * 100)
   const scheme = state?.colorScheme ?? 'system'

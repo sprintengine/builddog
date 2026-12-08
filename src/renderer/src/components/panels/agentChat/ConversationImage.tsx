@@ -87,16 +87,22 @@ export function ConversationImage({
   // made before anyone has read the line. Local files and inline data make no
   // request, so they show at once.
   const [revealed, setRevealed] = useState<string>()
-  const name = alt || (source?.kind === 'path' ? (source.path.split(/[\\/]/u).at(-1) ?? source.path) : 'Image')
+  const name =
+    alt ||
+    (source?.kind === 'path'
+      ? (source.path.split(/[\\/]/u).at(-1) ?? source.path)
+      : copy.panels.agentChat.conversationImage.image3)
   const unavailable = (reason: string) => (
     <span className="text-[color:var(--text-muted)]" title={source?.kind === 'path' ? source.path : undefined}>
       {alt ? copy.panels.agentChat.conversationImage.image(alt) : copy.panels.agentChat.conversationImage.image2}
       <span className="sr-only">{` — ${reason}`}</span>
     </span>
   )
-  if (!source) return unavailable('not an image this app can show')
-  if (source.kind === 'path' && !local.resolved) return unavailable('the image is not on this machine')
-  if (source.kind === 'path' && local.failed) return unavailable('the image is no longer available')
+  if (!source) return unavailable(copy.panels.agentChat.conversationImage.notAnImageThisApp)
+  if (source.kind === 'path' && !local.resolved)
+    return unavailable(copy.panels.agentChat.conversationImage.theImageIsNotOn)
+  if (source.kind === 'path' && local.failed)
+    return unavailable(copy.panels.agentChat.conversationImage.theImageIsNoLonger)
   if (source.kind === 'web' && revealed !== source.url) {
     let host = source.url
     try {
@@ -120,7 +126,7 @@ export function ConversationImage({
         {alt || copy.panels.agentChat.conversationImage.loadingImage}
       </span>
     )
-  if (broken === url) return unavailable('the image could not be loaded')
+  if (broken === url) return unavailable(copy.panels.agentChat.conversationImage.theImageCouldNotBe2)
   const image = (
     <img
       src={url}

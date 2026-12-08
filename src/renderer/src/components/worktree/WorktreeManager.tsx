@@ -111,13 +111,13 @@ function worktreeMeta(
   poolSlot: WorktreePoolSlotView | null,
 ): string {
   const parts: string[] = []
-  if (row.isMain) parts.push('default checkout')
+  if (row.isMain) parts.push(appCopy.worktree.worktreeManager.defaultCheckout)
   const poolNote = poolSlotMeta(poolSlot)
   if (poolNote) parts.push(poolNote)
-  else if (row.missing) parts.push('missing')
-  else if (row.prunable) parts.push('prunable')
-  else if (row.locked) parts.push('locked')
-  if (row.dirtyCount && row.dirtyCount > 0) parts.push(`${row.dirtyCount} uncommitted`)
+  else if (row.missing) parts.push(appCopy.worktree.worktreeManager.missing)
+  else if (row.prunable) parts.push(appCopy.worktree.worktreeManager.prunable2)
+  else if (row.locked) parts.push(appCopy.worktree.worktreeManager.locked2)
+  if (row.dirtyCount && row.dirtyCount > 0) parts.push(appCopy.worktree.worktreeManager.uncommitted(row.dirtyCount))
   const cleanupNote = cleanupMeta(cleanup)
   if (cleanupNote) parts.push(cleanupNote)
   if (ownerName !== '-') parts.push(ownerName)
@@ -133,18 +133,18 @@ function poolSlotMeta(slot: WorktreePoolSlotView | null): string | null {
   if (!slot) return null
   switch (slot.state) {
     case 'idle':
-      return 'in the worktree pool, ready to reuse'
+      return appCopy.worktree.worktreeManager.inTheWorktreePool
     case 'held': {
       const why =
         slot.held?.reason === 'dirty'
-          ? `${slot.held.changedPaths ?? 'some'} uncommitted change${slot.held.changedPaths === 1 ? '' : 's'}`
-          : (slot.held?.detail ?? slot.held?.reason ?? 'needs a look')
-      return `held in the worktree pool: ${why}`
+          ? appCopy.worktree.worktreeManager.uncommittedChanges(slot.held.changedPaths)
+          : (slot.held?.detail ?? slot.held?.reason ?? appCopy.worktree.worktreeManager.needsALook)
+      return appCopy.worktree.worktreeManager.heldInTheWorktreePool(why)
     }
     case 'leased':
       return null
     default:
-      return `worktree pool: ${slot.state}`
+      return appCopy.worktree.worktreeManager.worktreePoolState(slot.state)
   }
 }
 
@@ -157,23 +157,23 @@ function cleanupMeta(cleanup: CleanupFacts | null): string | null {
   const { entry, defaultRef } = cleanup
   switch (entry.verdict) {
     case 'unmerged':
-      return `kept: ${entry.uniqueCommits ?? 'some'} commit${entry.uniqueCommits === 1 ? '' : 's'} not on ${defaultRef ?? 'the default branch'}`
+      return appCopy.worktree.worktreeManager.keptCommitsNotOn(entry.uniqueCommits, defaultRef)
     case 'removed':
-      return 'merged, will be cleaned up'
+      return appCopy.worktree.worktreeManager.mergedWillBeCleanedUp
     case 'returned':
-      return 'unused, will go back to the worktree pool'
+      return appCopy.worktree.worktreeManager.unusedWillGoBack
     case 'held':
-      return `kept in the worktree pool: ${entry.detail ?? 'it holds work'}`
+      return appCopy.worktree.worktreeManager.keptInTheWorktreePool(entry.detail)
     case 'no-default-branch':
-      return 'kept: no default branch to compare with'
+      return appCopy.worktree.worktreeManager.keptNoDefaultBranch
     case 'ignored-files':
-      return `kept: ignored files that may be work (${entry.detail ?? 'unlisted'})`
+      return appCopy.worktree.worktreeManager.keptIgnoredFiles(entry.detail)
     case 'hidden-edits':
-      return `kept: edits hidden from git status (${entry.detail ?? 'unlisted'})`
+      return appCopy.worktree.worktreeManager.keptEditsHidden(entry.detail)
     case 'recent':
-      return 'kept: used within the last hour'
+      return appCopy.worktree.worktreeManager.keptUsedWithinTheLastHour
     case 'error':
-      return 'kept: could not be checked'
+      return appCopy.worktree.worktreeManager.keptCouldNotBeChecked
     default:
       return null
   }
@@ -281,7 +281,7 @@ export default function WorktreeManager({
             locked: lockedAgainstPerson(worktree),
             lockedReason:
               worktree.agentLock === 'other-profile'
-                ? 'In use by an agent in another BuildDog profile'
+                ? appCopy.worktree.worktreeManager.inUseByAnAgent
                 : worktree.agentLock === 'this-profile'
                   ? null
                   : worktree.lockedReason,
@@ -317,7 +317,7 @@ export default function WorktreeManager({
                 locked: false,
                 lockedReason: null,
                 prunable: false,
-                prunableReason: 'Stored worktree is not listed by Git.',
+                prunableReason: appCopy.worktree.worktreeManager.storedWorktreeIsNotListed,
                 dirtyCount: null,
                 ownerAgentId: entry.ownerAgentId,
                 storedEntry: entry,
@@ -387,7 +387,7 @@ export default function WorktreeManager({
       return
     }
 
-    await runWorktreeAction('Creating worktree', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.creatingWorktree, async () => {
       const destinationPath = pathJoin(containerPath, slug)
       setWorkspaceWorktreeState(workspaceId, { containerPath })
       const result = await worktreesApi.createGitWorktree({
@@ -398,7 +398,7 @@ export default function WorktreeManager({
         baseRef: baseRef.trim() || 'HEAD',
         copyIncludedFiles,
       })
-      setMessage(messageFromResult(result, 'Created worktree.'))
+      setMessage(messageFromResult(result, appCopy.worktree.worktreeManager.createdWorktree))
       if (!result.ok) return
 
       const now = Date.now()
@@ -420,9 +420,9 @@ export default function WorktreeManager({
   }
 
   const handlePrune = async () => {
-    await runWorktreeAction('Pruning stale worktrees', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.pruningStaleWorktrees, async () => {
       const result = await gitApi.pruneGitWorktrees(repoRoot)
-      setMessage(messageFromResult(result, 'Pruned stale worktree metadata.'))
+      setMessage(messageFromResult(result, appCopy.worktree.worktreeManager.prunedStaleWorktreeMetadata))
       if (result.ok) {
         await refreshWorktrees()
         await onChanged()
@@ -431,14 +431,14 @@ export default function WorktreeManager({
   }
 
   const handleReveal = async (row: WorktreeRow) => {
-    await runWorktreeAction('Revealing worktree', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.revealingWorktree, async () => {
       await window.api.showItemInFolder(row.path)
       setMessage({ tone: 'success', text: appCopy.worktree.worktreeManager.revealedWorktreePath })
     })
   }
 
   const handleOpenWorkspace = (row: WorktreeRow) => {
-    const workspaceName = `Worktree: ${branchLabel(row)}`
+    const workspaceName = appCopy.worktree.worktreeManager.worktreeWorkspaceName(branchLabel(row))
     const nextWorkspaceId = addWorkspace(template, {
       name: workspaceName,
       folderPath: row.path,
@@ -453,7 +453,7 @@ export default function WorktreeManager({
   }
 
   const handleOpenTerminal = async (row: WorktreeRow) => {
-    await runWorktreeAction('Opening terminal', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.openingTerminal, async () => {
       const terminalId = `worktree-${row.id}`
       const result = await openTerminal(
         `terminal-${terminalId}`,
@@ -502,7 +502,8 @@ export default function WorktreeManager({
         required: true,
         confirmLabel: appCopy.worktree.worktreeManager.forceRemove,
         tone: 'danger',
-        validate: (value) => (value.trim() === FORCE_REMOVE_WORD ? null : 'Type "remove" exactly to confirm'),
+        validate: (value) =>
+          value.trim() === FORCE_REMOVE_WORD ? null : appCopy.worktree.worktreeManager.typeRemoveExactlyToConfirm,
       })
       if (confirmation === null || confirmation.trim() !== FORCE_REMOVE_WORD) {
         setMessage({ tone: 'neutral', text: appCopy.worktree.worktreeManager.removeCancelled })
@@ -510,9 +511,9 @@ export default function WorktreeManager({
       }
     }
 
-    await runWorktreeAction('Removing worktree', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.removingWorktree, async () => {
       const result = await worktreesApi.removeGitWorktree({ repoRoot, path: row.path, force })
-      setMessage(messageFromResult(result, 'Removed worktree.'))
+      setMessage(messageFromResult(result, appCopy.worktree.worktreeManager.removedWorktree))
       if (!result.ok) return
       if (row.storedEntry) removeWorktreeEntry(workspaceId, row.storedEntry.id)
       await refreshWorktrees()
@@ -542,10 +543,10 @@ export default function WorktreeManager({
       if (!confirmed) return
     }
     const labels: Record<WorktreePoolHeldAction, string> = {
-      commit: 'Committing the changes',
-      stash: 'Stashing the changes',
-      discard: 'Discarding the changes',
-      keep: 'Keeping the worktree',
+      commit: appCopy.worktree.worktreeManager.committingTheChanges,
+      stash: appCopy.worktree.worktreeManager.stashingTheChanges,
+      discard: appCopy.worktree.worktreeManager.discardingTheChanges,
+      keep: appCopy.worktree.worktreeManager.keepingTheWorktree,
     }
     await runWorktreeAction(labels[action], async () => {
       const result = await worktreesApi.worktreePoolAction({ kind: 'held', repoRoot, slotId: slot.id, action })
@@ -567,7 +568,7 @@ export default function WorktreeManager({
       tone: 'danger',
     })
     if (!confirmed) return
-    await runWorktreeAction('Removing the pooled worktree', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.removingThePooledWorktree, async () => {
       const result = await worktreesApi.worktreePoolAction({ kind: 'evict', repoRoot, slotId: slot.id })
       setMessage(
         result.ok
@@ -597,9 +598,9 @@ export default function WorktreeManager({
       tone: 'danger',
     })
     if (!confirmed) return
-    await runWorktreeAction('Releasing agent lock', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.releasingAgentLock, async () => {
       const result = await gitApi.unlockAgentGitWorktree(repoRoot, row.path)
-      setMessage(messageFromResult(result, 'Released the agent lock.'))
+      setMessage(messageFromResult(result, appCopy.worktree.worktreeManager.releasedTheAgentLock))
       if (!result.ok) return
       await refreshWorktrees()
     })
@@ -607,7 +608,7 @@ export default function WorktreeManager({
 
   // The same sweep the app runs unattended (useAgentWorktreeCleanup), run now.
   const handleCleanup = async () => {
-    await runWorktreeAction('Cleaning up merged agent worktrees', async () => {
+    await runWorktreeAction(appCopy.worktree.worktreeManager.cleaningUpMergedAgentWorktrees, async () => {
       const store = useWorkspaceStore.getState()
       const plan = agentWorktreeCleanupPlan(store.workspaces, openWorkspaceIds(store))
       const report = await worktreesApi.cleanupAgentWorktrees({
@@ -637,11 +638,7 @@ export default function WorktreeManager({
       ).length
       setMessage({
         tone: 'neutral',
-        text:
-          `${removed === 0 ? 'No agent worktree was ready to remove' : `Removed ${removed} merged agent worktree${removed === 1 ? '' : 's'}`}` +
-          (returned > 0 ? `; returned ${returned} to the worktree pool` : '') +
-          (branches > 0 ? `; deleted ${branches} merged agent branch${branches === 1 ? '' : 'es'}` : '') +
-          (kept > 0 ? `; kept ${kept} holding work that is not on the default branch.` : '.'),
+        text: appCopy.worktree.worktreeManager.cleanupSummary(removed, returned, branches, kept),
       })
       await refreshWorktrees()
       await onChanged()
@@ -825,10 +822,10 @@ export default function WorktreeManager({
                         ...(['commit', 'stash', 'discard', 'keep'] as const).map((action) => ({
                           id: `pool-${action}`,
                           label: {
-                            commit: 'Commit changes and return to the pool',
-                            stash: 'Stash changes and return to the pool',
-                            discard: 'Discard changes and return to the pool…',
-                            keep: 'Keep as an ordinary worktree',
+                            commit: appCopy.worktree.worktreeManager.commitChangesAndReturnTo,
+                            stash: appCopy.worktree.worktreeManager.stashChangesAndReturnTo,
+                            discard: appCopy.worktree.worktreeManager.discardChangesAndReturnTo,
+                            keep: appCopy.worktree.worktreeManager.keepAsAnOrdinaryWorktree,
                           }[action],
                           destructive: action === 'discard',
                           onSelect: () => void handlePoolHeldAction(row, poolSlot, action),

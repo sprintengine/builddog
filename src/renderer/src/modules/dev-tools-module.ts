@@ -23,7 +23,7 @@ const EditorPanel = React.lazy(() => import('../components/panels/EditorPanel'))
 export const devToolsRendererModule: RendererModule = {
   manifest: {
     id: 'dev-tools',
-    displayName: 'Dev Tools',
+    displayName: copy.modules.devToolsModule.devTools,
     version: 1,
     publisher: 'sprintengine',
     category: 'dev-tools',

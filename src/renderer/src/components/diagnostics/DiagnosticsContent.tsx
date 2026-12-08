@@ -63,21 +63,21 @@ type Props = {
 }
 
 const PROCESS_KIND_LABEL: Record<ProcessMetricKind, string> = {
-  main: 'Main',
-  renderer: 'Renderer',
+  main: appCopy.diagnostics.diagnosticsContent.main,
+  renderer: appCopy.diagnostics.diagnosticsContent.renderer2,
   gpu: 'GPU',
-  utility: 'Utility',
-  agent: 'Agent',
-  terminal: 'Terminal',
-  helper: 'Helper',
-  other: 'Other',
+  utility: appCopy.diagnostics.diagnosticsContent.utility,
+  agent: appCopy.diagnostics.diagnosticsContent.agent,
+  terminal: appCopy.diagnostics.diagnosticsContent.terminal,
+  helper: appCopy.diagnostics.diagnosticsContent.helper,
+  other: appCopy.diagnostics.diagnosticsContent.other,
 }
 
 const WARNING_LABEL: Record<TerminalDiagnosticsWarning, string> = {
-  'hidden-but-visible': 'Hidden workspace, runtime-visible',
-  'large-replay': `Replay > ${formatBytes(LARGE_REPLAY_WARNING_BYTES)}`,
-  'long-idle': 'Live > 6h and idle',
-  stale: 'Not seen > 24h',
+  'hidden-but-visible': appCopy.diagnostics.diagnosticsContent.hiddenWorkspaceRuntimeVisible,
+  'large-replay': appCopy.diagnostics.diagnosticsContent.replayOver(formatBytes(LARGE_REPLAY_WARNING_BYTES)),
+  'long-idle': appCopy.diagnostics.diagnosticsContent.live6hAndIdle,
+  stale: appCopy.diagnostics.diagnosticsContent.notSeen24h,
 }
 
 const WARNING_SHORT: Record<TerminalDiagnosticsWarning, string> = {
@@ -96,9 +96,9 @@ const SORT_OPTIONS: { key: TerminalDiagnosticsSortKey; label: string }[] = [
 ]
 
 const REAP_REASON_LABEL: Record<TerminalReapEvent['reason'], string> = {
-  'idle-suspend': 'idle suspend',
-  'idle-dispose': 'idle dispose',
-  'stale-dispose': 'stale dispose',
+  'idle-suspend': appCopy.diagnostics.diagnosticsContent.idleSuspend,
+  'idle-dispose': appCopy.diagnostics.diagnosticsContent.idleDispose,
+  'stale-dispose': appCopy.diagnostics.diagnosticsContent.staleDispose,
 }
 
 // Coarse human duration for the idle/unseen window that triggered a reap.

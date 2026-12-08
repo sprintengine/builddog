@@ -49,6 +49,7 @@ const itemsOf = (menu: ComponentNode): ComponentNode[] =>
 
 /** A BoardCard's or ListItem's context menu: a Menu it holds directly with no button to open it. */
 export function contextMenuOf(node: ComponentNode): ComponentNode | null {
+  // not-copy: 'Menu' is a component type name that code compares, not a word.
   return node.children.find((child): child is ComponentNode => isNode(child, 'Menu') && !triggerOf(child)) ?? null
 }
 

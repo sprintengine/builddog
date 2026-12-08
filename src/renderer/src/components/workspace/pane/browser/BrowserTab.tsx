@@ -128,7 +128,9 @@ function replayHostKey(key: BrowserHostKey): void {
 function keyToCode(key: string): string {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`
   if (/^[0-9]$/.test(key)) return `Digit${key}`
+  // not-copy: a KeyboardEvent code that the page's key handlers compare, which no person reads.
   if (key === '=' || key === '+') return 'Equal'
+  // not-copy: a KeyboardEvent code that the page's key handlers compare, which no person reads.
   if (key === '-') return 'Minus'
   return key
 }
@@ -725,6 +727,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         width: miniaturePageWidth,
         height: Math.round((canvasSize.height > 0 ? canvasSize.height : FLOAT_DEFAULT_HEIGHT) / miniatureScale),
         transform: `scale(${miniatureScale})`,
+        // not-copy: a CSS transform origin, which no person reads.
         transformOrigin: 'top left',
         display: 'flex',
         pointerEvents: 'none',
@@ -737,6 +740,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
           width: deviceSize.width,
           height: deviceSize.height,
           transform: `scale(${scale})`,
+          // not-copy: a CSS transform origin, which no person reads.
           transformOrigin: 'top left',
           display: 'flex',
         }

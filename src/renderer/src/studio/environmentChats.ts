@@ -722,7 +722,7 @@ function restsUntilRunning(entry: Pick<EnvironmentEntry, 'routes' | 'connection'
 /** The window's own Studio, as it is followed before the environment list has named it. */
 export const WINDOW_STUDIO_TARGET: FollowedEnvironment = Object.freeze({
   route: WINDOW_STUDIO_ROUTE,
-  name: 'This computer',
+  name: copy.studio.environmentChats.thisComputer,
 })
 
 /**

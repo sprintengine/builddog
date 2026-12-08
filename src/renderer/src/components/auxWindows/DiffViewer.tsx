@@ -220,11 +220,11 @@ function sameDiffContent(a: DiffContent, b: DiffContent): boolean {
 }
 
 const STATUS_LABEL: Record<DiffFileItem['status'], string> = {
-  new: 'Added',
-  modified: 'Modified',
-  deleted: 'Deleted',
-  renamed: 'Renamed',
-  conflicted: 'Conflicted',
+  new: appCopy.auxWindows.diffViewer.added,
+  modified: appCopy.auxWindows.diffViewer.modified,
+  deleted: appCopy.auxWindows.diffViewer.deleted,
+  renamed: appCopy.auxWindows.diffViewer.renamed,
+  conflicted: appCopy.auxWindows.diffViewer.conflicted,
 }
 
 // Reads one stage side of the diff from Git. A missing object resolves to empty
@@ -1275,8 +1275,8 @@ export function DiffViewer({
 
   const positionLabel =
     items.length > 0 && currentIndex >= 0
-      ? `File ${currentIndex + 1} of ${items.length}${currentViewed ? ', viewed' : ''}`
-      : 'No changes'
+      ? appCopy.auxWindows.diffViewer.fileOf(currentIndex + 1, items.length, currentViewed)
+      : appCopy.auxWindows.diffViewer.noChanges
 
   // Ticking a file off moves on to the next one not yet read, the way a
   // reviewed file folds away; the last one stays where it is.
@@ -1311,7 +1311,7 @@ export function DiffViewer({
       setBandError(null)
       const quote = diffSelectionQuote(selection, note)
       if (quote.kind === 'too-long') {
-        setBandError('Those lines are too long to add to the chat. Select fewer.')
+        setBandError(appCopy.auxWindows.diffViewer.thoseLinesAreTooLong)
         return false
       }
       // A chat's own changes are quoted into that chat, wherever it runs.
@@ -1319,7 +1319,7 @@ export function DiffViewer({
         variant === 'pane'
           ? deliverQuoteToWorkspaceChat(workspaceId, quote.text, source?.chatAgentId) !== null
           : (await window.api.sendDiffToChat({ workspaceId, text: quote.text }).catch(() => null))?.accepted === true
-      if (!accepted) setBandError('No open chat to add these lines to')
+      if (!accepted) setBandError(appCopy.auxWindows.diffViewer.noOpenChatToAdd)
       return accepted
     },
     [variant, workspaceId, source],
@@ -1345,7 +1345,7 @@ export function DiffViewer({
       // all), and closing on the strength of that left the person with neither
       // the window nor the tab. On a refusal the window stays up and says why.
       if (!result?.accepted) {
-        setBandError('No open workspace to show this in')
+        setBandError(appCopy.auxWindows.diffViewer.noOpenWorkspaceToShow)
         return
       }
       await window.api.windowClose()
@@ -1503,13 +1503,13 @@ export function DiffViewer({
         if (!result.ok) {
           // Let the real state win rather than leaving a box that lies.
           setIncludeOverride(null)
-          setBandError(result.message ?? result.stderr ?? 'Could not change what is included.')
+          setBandError(result.message ?? result.stderr ?? appCopy.auxWindows.diffViewer.couldNotChangeWhatIs)
         } else {
           setBandError(null)
         }
         await refreshGitStatus()
       } catch (error) {
-        setBandError(error instanceof Error ? error.message : 'Could not change what is included.')
+        setBandError(error instanceof Error ? error.message : appCopy.auxWindows.diffViewer.couldNotChangeWhatIs)
       } finally {
         // The refresh above awaits a completed `git status`, so by here the
         // truth is on screen: drop the optimistic value unconditionally rather
@@ -1714,7 +1714,7 @@ export function DiffViewer({
   // window.
   const relativePath = currentItem?.relativePath ?? null
   const fileName = relativePath ? (relativePath.split('/').filter(Boolean).pop() ?? relativePath) : null
-  const windowTitle = fileName ? `Commit: ${fileName}` : 'Diff'
+  const windowTitle = fileName ? appCopy.auxWindows.diffViewer.commitFile(fileName) : appCopy.auxWindows.diffViewer.diff
   useEffect(() => {
     if (variant !== 'window') return
     document.title = windowTitle
@@ -1947,8 +1947,7 @@ export function DiffViewer({
             ) : null}
             {tour.renamedFrom ? (
               <span className="shrink-0 truncate text-micro text-[color:var(--text-subtle)]" title={tour.renamedFrom}>
-                {appCopy.auxWindows.diffViewer.renamedFrom}
-                {tour.renamedFrom}
+                {appCopy.auxWindows.diffViewer.renamedFrom(tour.renamedFrom)}
               </span>
             ) : null}
             {currentItem ? (

@@ -17,6 +17,7 @@ import { changedFileMarks, changedFilesPhrase } from '../../workspace/terminalLi
 import type { ConversationTransport } from './conversationTransport'
 import { useShellReach } from './shellReach'
 import type { ChatPanelBranch, ChatPanelChanges, ChatPanelMachine } from './chatPanelStore'
+import { copy } from '../../../../../shared/copy'
 
 // Where a conversation's agent works, read off the chat's binding and
 // transport: the machine (when it is not this computer), the branch of the
@@ -34,7 +35,7 @@ export function stripMachineName(ref: MachineRef, environment: EnvironmentTarget
   if (ref.kind === 'paired') return ref.name
   if (ref.kind === 'ssh') return environment?.name || ref.host // chat-locality-allow: a machine mark's kind, not a route
   if (ref.kind === 'wsl') return distroOfHostId(ref.hostId) ?? 'WSL' // chat-locality-allow: a machine mark's kind, not a route
-  return 'This computer'
+  return copy.panels.agentChat.conversationStripFacts.thisComputer
 }
 
 export function useConversationStripFacts({

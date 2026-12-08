@@ -29,6 +29,7 @@ export function shortMachineName(name: string): string {
  * reading "linux-ish" or echoing a raw `win32` says less than a row that leaves
  * the slot out and lets the name and the glyph carry it.
  */
+// not-copy: Operating system names, which are product names rather than words.
 export function platformLabel(os: string | null | undefined): string | null {
   const value = (os ?? '').trim().toLowerCase()
   if (!value) return null

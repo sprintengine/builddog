@@ -37,13 +37,13 @@ const DEFAULT_DEBOUNCE_MS = 300
 
 // Reject separators that escape the workspace and Windows-style absolutes.
 function validateRelativePath(relativePath: string): string | null {
-  if (relativePath.trim().length === 0) return 'relativePath must be a non-empty workspace-relative path.'
+  if (relativePath.trim().length === 0) return copy.modules.workspaceFileWatch.relativePathMustBeNonEmpty
   if (relativePath.startsWith('/') || /^[A-Za-z]:[\\/]/.test(relativePath) || relativePath.startsWith('\\')) {
-    return `relativePath must be workspace-relative, got an absolute path: ${relativePath}`
+    return copy.modules.workspaceFileWatch.relativePathMustBeWorkspaceRelative(relativePath)
   }
   const segments = relativePath.split(/[\\/]+/)
   if (segments.some((segment) => segment === '..')) {
-    return `relativePath must stay inside the workspace root: ${relativePath}`
+    return copy.modules.workspaceFileWatch.relativePathMustStayInside(relativePath)
   }
   return null
 }

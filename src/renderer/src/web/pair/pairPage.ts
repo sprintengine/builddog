@@ -1,4 +1,5 @@
 import './pairPage.css'
+import { copy } from '../../../../shared/copy'
 
 // The pairing page (phase 9 spec, 6.2). With a link: spend the code it
 // carries for this browser's session, then open the app. The code is in the
@@ -45,7 +46,7 @@ function wait(waiting: Waiting): void {
   } catch {
     // A reload then asks again.
   }
-  say('Waiting for BuildDog to let this browser in…', false)
+  say(copy.web.pair.pairPage.waitingForBuildDogToLet, false)
   if (codeSection) codeSection.hidden = false
   if (digits) digits.textContent = `${waiting.code.slice(0, 3)} ${waiting.code.slice(3)}`
   const poll = async () => {
@@ -65,16 +66,16 @@ function wait(waiting: Waiting): void {
     }
     if (codeSection) codeSection.hidden = true
     if (state === 'approved') {
-      say('Paired. Opening BuildDog…', false)
+      say(copy.web.pair.pairPage.pairedOpeningBuildDog, false)
       window.location.replace('./')
       return
     }
     say(
       state === 'declined'
-        ? 'BuildDog declined this browser.'
+        ? copy.web.pair.pairPage.buildDogDeclinedThisBrowser
         : typeof answer.body.message === 'string'
           ? answer.body.message
-          : 'The request expired. Ask again.',
+          : copy.web.pair.pairPage.theRequestExpiredAskAgain,
       true,
     )
   }
@@ -95,9 +96,12 @@ askForm?.addEventListener('submit', (event) => {
         wait({ requestId: answer.body.requestId, collect: answer.body.collect, code: answer.body.code })
         return
       }
-      say(typeof answer.body.message === 'string' ? answer.body.message : 'BuildDog did not take the request.', true)
+      say(
+        typeof answer.body.message === 'string' ? answer.body.message : copy.web.pair.pairPage.buildDogDidNotTakeThe,
+        true,
+      )
     })
-    .catch(() => say('BuildDog could not be reached from this browser.', true))
+    .catch(() => say(copy.web.pair.pairPage.buildDogCouldNotBeReached, true))
     .finally(() => {
       if (askButton) askButton.disabled = false
     })
@@ -131,10 +135,10 @@ async function pair(): Promise<void> {
   if (!code) {
     const waiting = waitingRequest()
     if (waiting) wait(waiting)
-    else say('This browser is not paired with BuildDog yet.', true)
+    else say(copy.web.pair.pairPage.thisBrowserIsNotPaired, true)
     return
   }
-  say('Pairing this browser…', false)
+  say(copy.web.pair.pairPage.pairingThisBrowser, false)
   try {
     const response = await fetch('./pair/exchange', {
       method: 'POST',
@@ -145,13 +149,13 @@ async function pair(): Promise<void> {
     })
     const body = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string }
     if (response.ok && body.ok) {
-      say('Paired. Opening BuildDog…', false)
+      say(copy.web.pair.pairPage.pairedOpeningBuildDog, false)
       window.location.replace('./')
       return
     }
-    say(body.message ?? 'This pairing link was used or has expired.', true)
+    say(body.message ?? copy.web.pair.pairPage.thisPairingLinkWasUsed, true)
   } catch {
-    say('BuildDog could not be reached from this browser. Check that it is still running.', true)
+    say(copy.web.pair.pairPage.buildDogCouldNotBeReached2, true)
   }
 }
 

@@ -30,7 +30,7 @@ export const CHAT_EXPORT_MENU: readonly { action: ChatExportAction; label: strin
 ]
 
 /** Why the export rows are off for a chat with nothing in it. */
-export const CHAT_EXPORT_EMPTY_REASON = 'No messages yet'
+export const CHAT_EXPORT_EMPTY_REASON = appCopy.panels.agentChat.chatExport.noMessagesYet
 
 /**
  * Whether a shell can export at all: the save dialog is the OS's, and the

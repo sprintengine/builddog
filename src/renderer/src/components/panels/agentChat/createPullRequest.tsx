@@ -128,13 +128,15 @@ export function useCreatePullRequestState(
 type Progress = { step: 'pushing' | 'creating' | 'recording' } | { step: 'failed' | 'noted'; message: string } | null
 
 function stepWords(step: 'pushing' | 'creating' | 'recording', noun: string): string {
-  return step === 'pushing' ? 'Pushing the branch…' : `Opening the ${noun}…`
+  const words = appCopy.panels.agentChat.createPullRequest
+  return step === 'pushing' ? words.pushingTheBranch : words.openingThe(noun)
 }
 
 /** What the row says when the forge's page opened: why, and where the description went if the page could not take it. */
 function pageNote(place: string, reason: string | undefined, descriptionCopied: boolean): string | null {
-  const note = reason ? `${place}’s page opened instead. ${reason}` : null
-  const copied = descriptionCopied ? 'The description is on the clipboard to paste into the page.' : null
+  const words = appCopy.panels.agentChat.createPullRequest
+  const note = reason ? words.pageOpenedInstead(place, reason) : null
+  const copied = descriptionCopied ? words.theDescriptionIsOnTheClipboard : null
   if (note && copied) return `${note} ${copied}`
   return note ?? copied
 }
@@ -142,25 +144,23 @@ function pageNote(place: string, reason: string | undefined, descriptionCopied: 
 /**
  * What the row says when the forge's page would not open: that it did not,
  * where the title and description went instead, and why the page was the
- * way at all. `copied` names what reached the clipboard, null when nothing
- * did (the copy says its own failure).
+ * way at all. `copiedDescription` says whether the description reached the
+ * clipboard with the title, and is null when nothing did (the copy says its
+ * own failure).
  */
-function unopenedPageNote(
-  place: string,
-  reason: string | undefined,
-  copied: 'title' | 'title and description' | null,
-): string {
-  const lead = copied
-    ? `${place}’s page could not be opened, so the ${copied} ${copied === 'title' ? 'is' : 'are'} on the clipboard.`
-    : `${place}’s page could not be opened.`
+function unopenedPageNote(place: string, reason: string | undefined, copiedDescription: boolean | null): string {
+  const words = appCopy.panels.agentChat.createPullRequest
+  const lead =
+    copiedDescription === null
+      ? words.pageCouldNotBeOpened(place)
+      : words.pageCouldNotBeOpenedSoOnTheClipboard(place, copiedDescription)
   return reason ? `${lead} ${reason}` : lead
 }
 
 /** What the row says when the request's address is not known and the forge's list of them was to open. */
 function listNote(place: string, reason: string, noun: string, opened: boolean): string {
-  return opened
-    ? `${reason} ${place}’s ${noun} list opened, to look for it there.`
-    : `${reason} Look for it in ${place}’s ${noun} list.`
+  const words = appCopy.panels.agentChat.createPullRequest
+  return opened ? words.listOpenedToLookForIt(reason, place, noun) : words.lookForItInList(reason, place, noun)
 }
 
 /**
@@ -241,7 +241,7 @@ export function useCreatePullRequestFlow(
           const opened = await openedExternally(created.url)
           let note: string | null = null
           if (created.kind === 'existing') {
-            if (!opened) note = `This branch already has a ${noun}, and it could not be opened.`
+            if (!opened) note = appCopy.panels.agentChat.createPullRequest.branchAlreadyHasACouldNotBeOpened(noun)
           } else if (created.kind === 'list') {
             note = listNote(created.place, created.reason, noun, opened)
           } else if (opened) {
@@ -257,11 +257,7 @@ export function useCreatePullRequestFlow(
             const copied = await copyToClipboardWithToast(described ? `${text.title}\n\n${text.body}` : text.title, {
               success: 'silent',
             })
-            note = unopenedPageNote(
-              created.place,
-              created.reason,
-              copied ? (described ? 'title and description' : 'title') : null,
-            )
+            note = unopenedPageNote(created.place, created.reason, copied ? described : null)
           }
           setProgress(note ? { step: 'noted', message: note } : null)
           onSettled()
@@ -393,9 +389,7 @@ export function CreatePullRequestControl({ slot }: { slot: CreatePullRequestSlot
  * unsaved edits are in the pull request.
  */
 export function uncommittedNote(count: number): string {
-  return count === 1
-    ? '1 uncommitted change won’t be included: only the branch’s commits are pushed.'
-    : `${count} uncommitted changes won’t be included: only the branch’s commits are pushed.`
+  return appCopy.panels.agentChat.createPullRequest.uncommittedChangesWontBeIncluded(count)
 }
 
 function failed(error: unknown): { ok: false; message: string } {

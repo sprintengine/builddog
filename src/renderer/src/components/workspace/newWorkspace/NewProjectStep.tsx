@@ -134,7 +134,9 @@ export function NewProjectStep({
     }
   }
 
-  const parentLabel = parentDir ? `${basename(parentDir) || parentDir}/` : 'Choose a folder'
+  const parentLabel = parentDir
+    ? `${basename(parentDir) || parentDir}/`
+    : copy.workspace.newWorkspace.newProjectStep.chooseAFolder
   const repositoryName = `${owner || 'you'}/${trimmed}`
 
   if (confirming) {

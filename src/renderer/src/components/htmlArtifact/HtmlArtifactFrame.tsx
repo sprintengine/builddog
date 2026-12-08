@@ -89,12 +89,12 @@ const HTML_ARTIFACT_VIEW_MODES: ReadonlyArray<{ id: HtmlArtifactViewMode; label:
 
 function browserOpenFailureMessage(relativePath: string, failure: 'missing' | 'handler', error?: unknown): string {
   if (failure === 'missing') {
-    return `${relativePath} is missing on disk. Reload the preview or regenerate the mockup before opening it.`
+    return appCopy.htmlArtifact.htmlArtifactFrame.isMissingOnDiskReload(relativePath)
   }
   const detail = error instanceof Error ? error.message.trim() : ''
   return detail
-    ? `Could not open ${relativePath} in your browser: ${detail}`
-    : `Could not open ${relativePath} in your browser. Check your default browser and try again.`
+    ? appCopy.htmlArtifact.htmlArtifactFrame.couldNotOpenInYourBrowserDetail(relativePath, detail)
+    : appCopy.htmlArtifact.htmlArtifactFrame.couldNotOpenInYour(relativePath)
 }
 
 /**
@@ -454,6 +454,7 @@ export function HtmlArtifactFrame({
                   width: viewport === 'fit' ? `${100 / zoom}%` : viewport,
                   height: `${100 / zoom}%`,
                   transform: zoom === 1 ? undefined : `scale(${zoom})`,
+                  // not-copy: this is a CSS transform origin, not words.
                   transformOrigin: 'top left',
                 }}
               />

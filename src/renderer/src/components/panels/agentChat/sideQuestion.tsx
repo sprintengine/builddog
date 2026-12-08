@@ -254,7 +254,9 @@ export function SideQuestionDrawer({
                 .onContinue(lastKept.question)
                 .then(() => state.close())
                 .catch((error: unknown) =>
-                  setContinueError(error instanceof Error ? error.message : 'The chat could not be forked.'),
+                  setContinueError(
+                    error instanceof Error ? error.message : copy.panels.agentChat.sideQuestion.theChatCouldNotBe,
+                  ),
                 )
                 .finally(() => setContinuing(false))
             }}

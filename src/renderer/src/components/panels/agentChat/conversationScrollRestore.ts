@@ -10,6 +10,7 @@ export const MAX_RESTORE_PAGES = 30
 
 // Keys that move a scroller. Pressed while a restore is still paging, they
 // are the reader taking over, and the restore must not yank them back.
+// not-copy: KeyboardEvent key values that code compares, which no person reads.
 const NAVIGATION_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
 
 function isEditable(target: EventTarget | null): boolean {

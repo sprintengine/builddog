@@ -351,6 +351,7 @@ export function readPickTheme(): BrowserPickTheme {
   // Fallbacks are CSS system colours, never literals of our own: a token that
   // failed to resolve is the theme's problem, not a second palette.
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
+  // not-copy: the fallbacks are CSS system colour keywords, which no person reads.
   return {
     accent: read('--accent-primary', 'Highlight'),
     accentSoft: read('--accent-primary-soft', 'transparent'),

@@ -1208,6 +1208,7 @@ function WorktreeTableRow({
       <Table.Row
         className={isOpen ? 'bg-[color:var(--bg-selected)]' : 'hover:bg-[color:var(--bg-hover)]'}
         onClick={(event: React.MouseEvent<HTMLTableRowElement>) => {
+          // not-copy: a CSS selector for the controls inside a row, which code matches and no person reads.
           if ((event.target as HTMLElement).closest('button, input, a, [role="menu"]')) return
           onToggleExpanded(row.key)
         }}
@@ -1422,13 +1423,19 @@ function BranchPrefixSetting() {
 function usedBySub(row: WorktreeRow, now: number): string {
   const slot = row.slot
   if (row.state === 'in-use' && slot?.lease) {
-    const how = slot.lease.agentId ? 'leased with worktree.lease' : row.chat?.settled ? 'settled chat' : 'chat'
+    const how = slot.lease.agentId
+      ? appCopy.settings.worktreesSettingsTab.leasedWithWorktreeLease
+      : row.chat?.settled
+        ? appCopy.settings.worktreesSettingsTab.settledChat
+        : appCopy.settings.worktreesSettingsTab.chat
     return `${how} · ${formatRelativeMsAgo(slot.lease.leasedAt, now)}`
   }
-  if (row.state === 'held' && slot?.held) return `since ${formatRelativeMsAgo(slot.held.since, now)}`
-  if (row.state === 'ready' && slot?.parked) return `kept for its chat on ${slot.parked.branch}`
-  if (row.state === 'ready' && slot?.kept) return `kept: ${slot.kept}`
-  if (row.state === 'ready' && slot?.lastBranch) return `last on ${slot.lastBranch}`
+  if (row.state === 'held' && slot?.held)
+    return appCopy.settings.worktreesSettingsTab.since(formatRelativeMsAgo(slot.held.since, now))
+  if (row.state === 'ready' && slot?.parked)
+    return appCopy.settings.worktreesSettingsTab.keptForItsChatOn(slot.parked.branch)
+  if (row.state === 'ready' && slot?.kept) return appCopy.settings.worktreesSettingsTab.keptBecause(slot.kept)
+  if (row.state === 'ready' && slot?.lastBranch) return appCopy.settings.worktreesSettingsTab.lastOn(slot.lastBranch)
   if (row.keptBecause && row.state === 'other') return row.keptBecause
   return ''
 }
@@ -1438,11 +1445,22 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
   const entry = row.entry
   const items = (
     [
-      { term: 'Path', description: <span className="break-all font-mono">{row.path}</span> },
-      row.branch ? { term: 'Branch', description: <span className="font-mono">{row.branch}</span> } : null,
+      {
+        term: appCopy.settings.worktreesSettingsTab.path,
+        description: <span className="break-all font-mono">{row.path}</span>,
+      },
+      row.branch
+        ? {
+            term: appCopy.settings.worktreesSettingsTab.branch,
+            description: <span className="font-mono">{row.branch}</span>,
+          }
+        : null,
       slot?.baseRef
         ? {
-            term: row.state === 'ready' ? 'At' : 'Forked from',
+            term:
+              row.state === 'ready'
+                ? appCopy.settings.worktreesSettingsTab.at
+                : appCopy.settings.worktreesSettingsTab.forkedFrom,
             description: (
               <span className="font-mono">
                 {slot.baseRef}
@@ -1453,26 +1471,30 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
         : null,
       row.chat
         ? {
-            term: 'Chat',
+            term: appCopy.settings.worktreesSettingsTab.chat2,
             description: appCopy.settings.worktreesSettingsTab.chatTitle(row.chat.title, Boolean(row.chat.settled)),
           }
         : null,
       slot?.lease
         ? {
-            term: 'Leased',
+            term: appCopy.settings.worktreesSettingsTab.leased,
             description: appCopy.settings.worktreesSettingsTab.returnsToThePoolWhen(
               formatRelativeMsAgo(slot.lease.leasedAt, now),
               Boolean(slot.lease.agentId),
             ),
           }
         : null,
-      slot ? { term: 'Leases served', description: String(slot.uses) } : null,
-      slot?.lastBranch && row.state === 'ready' ? { term: 'Last branch', description: slot.lastBranch } : null,
-      slot?.error ? { term: 'Last error', description: slot.error } : null,
-      row.keptBecause && !slot ? { term: 'Kept', description: row.keptBecause } : null,
+      slot ? { term: appCopy.settings.worktreesSettingsTab.leasesServed, description: String(slot.uses) } : null,
+      slot?.lastBranch && row.state === 'ready'
+        ? { term: appCopy.settings.worktreesSettingsTab.lastBranch, description: slot.lastBranch }
+        : null,
+      slot?.error ? { term: appCopy.settings.worktreesSettingsTab.lastError, description: slot.error } : null,
+      row.keptBecause && !slot
+        ? { term: appCopy.settings.worktreesSettingsTab.kept, description: row.keptBecause }
+        : null,
       slot?.kept && row.state === 'ready'
         ? {
-            term: 'Kept',
+            term: appCopy.settings.worktreesSettingsTab.kept,
             description: appCopy.settings.worktreesSettingsTab.staysOnDiskUntilIts(
               slot.kept.charAt(0).toUpperCase(),
               slot.kept.slice(1),

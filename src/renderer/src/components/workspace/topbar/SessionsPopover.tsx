@@ -118,17 +118,21 @@ function sessionStatusMeta(item: SessionItem, now: number): string {
   switch (item.status) {
     case 'needs-input': {
       const rel = formatRelativeMs(item.activitySince, now)
-      return rel ? `Needs input · waiting ${rel}` : 'Needs input'
+      return rel
+        ? copy.workspace.topbar.sessionsPopover.needsInputWaiting(rel)
+        : copy.workspace.topbar.sessionsPopover.needsInput
     }
     case 'working': {
       const rel = formatRelativeMs(item.activitySince, now)
-      return rel ? `Working · ${rel}` : 'Working'
+      return rel
+        ? `${copy.workspace.topbar.sessionsPopover.working} · ${rel}`
+        : copy.workspace.topbar.sessionsPopover.working
     }
     case 'failed':
-      return `Exit ${item.exitCode ?? 1} · ${formatRelativeMsAgo(item.activitySince, now)}`
+      return `${copy.workspace.topbar.sessionsPopover.exitCode(item.exitCode ?? 1)} · ${formatRelativeMsAgo(item.activitySince, now)}`
     case 'idle': {
       const rel = formatRelativeMs(item.lastActivityAt ?? item.activitySince, now)
-      return rel ? `idle · ${rel}` : 'idle'
+      return rel ? `${copy.workspace.topbar.sessionsPopover.idle} · ${rel}` : copy.workspace.topbar.sessionsPopover.idle
     }
   }
 }
