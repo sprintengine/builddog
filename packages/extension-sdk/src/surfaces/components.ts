@@ -1,4 +1,4 @@
-// The components of the catalogue builddog/catalog/7, as builder functions for a
+// The components of the catalogue builddog/catalog/8, as builder functions for a
 // layout that a worker writes (layout.ts), and the arguments of each of its
 // functions. Generated from the catalogue's A2UI document by
 // test/surface-builders.codegen.ts: never edit it by hand. Run
@@ -623,6 +623,54 @@ export type DateTimeInputProps = SurfaceCommonProps &
   }
 /** Since catalogue 6. */
 export const DateTimeInput: SurfaceBuilder<DateTimeInputProps> = component('DateTimeInput')
+
+export type ChartProps = SurfaceCommonProps & {
+  label: Dynamic<string>
+  kind?: Dynamic<'line' | 'area' | 'bar'>
+  stacked?: Dynamic<boolean>
+  data: Dynamic<ReadonlyArray<Readonly<Record<string, string | number | null>>>>
+  x: Dynamic<string>
+  series: Dynamic<ReadonlyArray<{ key: string; label: string }>>
+  unit?: Dynamic<string>
+  height?: Dynamic<'sm' | 'md' | 'lg'>
+}
+/** Since catalogue 8. */
+export const Chart: SurfaceBuilder<ChartProps> = component('Chart')
+
+export type StatProps = SurfaceCommonProps & {
+  label: Dynamic<string>
+  value: Dynamic<string | number>
+  unit?: Dynamic<string>
+  change?: Dynamic<number | string>
+  tone?: Dynamic<'neutral' | 'accent' | 'success' | 'warning' | 'danger'>
+  caption?: Dynamic<string>
+}
+/** Since catalogue 8. */
+export const Stat: SurfaceBuilder<StatProps> = component('Stat')
+
+export type SparklineProps = SurfaceCommonProps & {
+  label: Dynamic<string>
+  values: Dynamic<ReadonlyArray<number | null>>
+  area?: Dynamic<boolean>
+  tone?: Dynamic<'neutral' | 'accent' | 'success' | 'warning' | 'danger'>
+}
+/** Since catalogue 8. */
+export const Sparkline: SurfaceBuilder<SparklineProps> = component('Sparkline')
+
+export type StepsProps = SurfaceCommonProps & {
+  label: Dynamic<string>
+  steps: Dynamic<
+    ReadonlyArray<{
+      key: string
+      label: string
+      state: 'pending' | 'current' | 'done' | 'failed' | 'blocked' | 'skipped'
+      description?: string
+    }>
+  >
+  orientation?: Dynamic<'vertical' | 'horizontal'>
+}
+/** Since catalogue 8. */
+export const Steps: SurfaceBuilder<StepsProps> = component('Steps')
 
 /** The arguments of each function of the catalogue, for `call(name, args)`. */
 export type SurfaceFunctionArgs = {

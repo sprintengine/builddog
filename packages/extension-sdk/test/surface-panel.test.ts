@@ -115,7 +115,7 @@ test('a viewer that subscribes gets the shared model with its own view, then the
         version: '1.0',
         createSurface: {
           surfaceId: 'tasks@ws-1',
-          catalogId: 'builddog/catalog/7',
+          catalogId: 'builddog/catalog/8',
           dataModel: { title: 'Tasks of ws-1', tasks: [], view: { open: 't-7' } },
         },
       },

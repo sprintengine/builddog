@@ -39,7 +39,7 @@ function own(name: string) {
 }
 
 test('the document names the catalogue by an id that carries its version, in protocol 1.0', () => {
-  assert.equal(document.catalogId, 'builddog/catalog/7')
+  assert.equal(document.catalogId, 'builddog/catalog/8')
   assert.equal(COMPONENT_CATALOG_ID, document.catalogId)
   assert.equal(document.protocolVersion, '1.0')
   assert.equal(SURFACE_PROTOCOL_VERSION, '1.0')

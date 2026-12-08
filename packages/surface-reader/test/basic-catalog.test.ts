@@ -153,7 +153,7 @@ test('messages for our own catalogue pass the translator unchanged', () => {
   const translate = createBasicCatalogTranslator(copy)
   const ours = {
     version: '1.0',
-    createSurface: { surfaceId: 's', catalogId: 'builddog/catalog/7', components: [{ id: 'root', component: 'Text' }] },
+    createSurface: { surfaceId: 's', catalogId: 'builddog/catalog/8', components: [{ id: 'root', component: 'Text' }] },
   }
   assert.equal(translate(ours), ours)
   const update = { version: '1.0', updateComponents: { surfaceId: 's', components: [] } }

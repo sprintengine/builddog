@@ -42,7 +42,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 7
+export const COMPONENT_CATALOG_VERSION = 8
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -411,12 +411,93 @@ const count = opt(num({ int: true, min: 0, max: 1_000_000 }))
 /** A moment, in milliseconds since 1970 UTC: one meaning in every time zone. Any moment a Date can hold. */
 const instant = num({ int: true, min: -8.64e15, max: 8.64e15 })
 
-type Entry = { props: Record<string, PropSpec>; children: ComponentChildPolicy; since: number }
-const entry = (props: Record<string, PropSpec>, children: ComponentChildPolicy, since = 1): Entry => ({
+/**
+ * What is wrong with a component's props as a whole, in a sentence that an
+ * author can act on, or null. It reads only the props that it is given, so a
+ * layout can ask it about the props that are written as themselves.
+ */
+export type ComponentCheck = (props: Readonly<Record<string, unknown>>) => string | null
+type Entry = { props: Record<string, PropSpec>; children: ComponentChildPolicy; since: number; check?: ComponentCheck }
+const entry = (
+  props: Record<string, PropSpec>,
+  children: ComponentChildPolicy,
+  since = 1,
+  check?: ComponentCheck,
+): Entry => ({
   props,
   children,
   since,
+  ...(check ? { check } : {}),
 })
+
+// ── Catalogue 8: charts ─────────────────────────────────────────────────────
+
+/** How a Chart draws its series. `stacked` piles an area's or a bar's series on each other. */
+export const CHART_KINDS = ['line', 'area', 'bar'] as const
+export type ChartKind = (typeof CHART_KINDS)[number]
+/**
+ * The most series in one Chart: the design system's eight chart colours,
+ * which are never cycled. A ninth series is folded into another or drawn in a
+ * second chart.
+ */
+export const CHART_MAX_SERIES = 8
+/** The states of a step in Steps. */
+export const STEP_STATES = ['pending', 'current', 'done', 'failed', 'blocked', 'skipped'] as const
+export type StepState = (typeof STEP_STATES)[number]
+const MAX_STEPS = 100
+
+/** A field of a chart's record: a short name, as a Table's column key is. */
+const fieldKey = str({ min: 1, max: 64 })
+/** A unit after a number, such as `ms`, `%` or `PRs`. */
+const unit = str({ min: 1, max: 16 })
+
+const chartSeries = obj({ key: req(fieldKey), label: req(requiredLabel) })
+
+/**
+ * A Chart's records: one for each place along its axis. A chart draws at most
+ * as many records as a Table has rows, and its check says so in a sentence
+ * (chartProblem) rather than as an invalid prop.
+ */
+const chartData = arr(record(fieldKey, anyOf(label, num(), nul), L.maxTableColumns), {
+  max: Number.MAX_SAFE_INTEGER,
+})
+
+function quoted(value: unknown): string {
+  return JSON.stringify(value)?.slice(0, 64) ?? String(value)
+}
+
+/** A Sparkline's values against the cap that a chart's records have. */
+function sparklineProblem(props: Readonly<Record<string, unknown>>): string | null {
+  if (!Array.isArray(props.values) || props.values.length <= L.maxTableRows) return null
+  return `it has ${props.values.length} values, and a sparkline draws at most ${L.maxTableRows}: sum them into wider steps, or draw the latest ${L.maxTableRows}`
+}
+
+/** A Chart's data against its `x` and its series, in a sentence for the author. */
+function chartProblem(props: Readonly<Record<string, unknown>>): string | null {
+  const series = Array.isArray(props.series) ? (props.series as Array<{ key: string }>) : null
+  const x = typeof props.x === 'string' ? props.x : null
+  if (series && series.length > CHART_MAX_SERIES)
+    return `it has ${series.length} series, and a chart draws at most ${CHART_MAX_SERIES}: fold the smallest into one, or draw a second chart`
+  if (series && x !== null && series.some((each) => each.key === x))
+    return `the field "${x}" is both its x and a series; x names the field that places each record along the axis`
+  if (!Array.isArray(props.data)) return null
+  const data = props.data as Array<Record<string, unknown>>
+  if (data.length > L.maxTableRows)
+    return `it has ${data.length} records, and a chart draws at most ${L.maxTableRows}: sum them into wider steps, such as weeks for days, or draw the latest ${L.maxTableRows}`
+  for (let index = 0; index < data.length; index++) {
+    const record = data[index]!
+    if (x !== null) {
+      const at = record[x]
+      if (at === undefined || at === null) return `data[${index}] has no "${x}", the field that x names`
+    }
+    for (const each of series ?? []) {
+      const value = record[each.key]
+      if (value !== undefined && value !== null && typeof value !== 'number')
+        return `data[${index}].${each.key} is ${quoted(value)}, and a series value is a number, or null for none`
+    }
+  }
+  return null
+}
 
 export const COMPONENT_CATALOG = {
   Stack: entry({ gap, align }, 'any'),
@@ -894,6 +975,69 @@ export const COMPONENT_CATALOG = {
     'none',
     6,
   ),
+  // ── Catalogue 8 ──
+  // A chart of one to eight series over the records of `data`, drawn by
+  // BuildDog with its axis, legend and readout in the chart colours.
+  Chart: entry(
+    {
+      label: req(requiredLabel),
+      kind: opt(oneOf(CHART_KINDS)),
+      stacked: flag,
+      data: req(chartData),
+      x: req(fieldKey),
+      series: req(arr(chartSeries, { min: 1, max: Number.MAX_SAFE_INTEGER, uniqueBy: 'key' })),
+      unit: opt(unit),
+      height: opt(oneOf(['sm', 'md', 'lg'])),
+    },
+    'none',
+    8,
+    chartProblem,
+  ),
+  // One figure: what it measures, its value, and how it changed.
+  Stat: entry(
+    {
+      label: req(requiredLabel),
+      value: req(anyOf(label, num())),
+      unit: opt(unit),
+      change: opt(anyOf(num(), str({ min: 1, max: 32 }))),
+      tone,
+      caption: opt(label),
+    },
+    'none',
+    8,
+  ),
+  // A small trend with no axis.
+  Sparkline: entry(
+    {
+      label: req(requiredLabel),
+      values: req(arr(anyOf(num(), nul), { max: Number.MAX_SAFE_INTEGER })),
+      area: flag,
+      tone,
+    },
+    'none',
+    8,
+    sparklineProblem,
+  ),
+  // A sequence of steps, each in its state: a run's stages.
+  Steps: entry(
+    {
+      label: req(requiredLabel),
+      steps: req(
+        arr(
+          obj({
+            key: req(itemKey),
+            label: req(requiredLabel),
+            state: req(oneOf(STEP_STATES)),
+            description: opt(label),
+          }),
+          { max: MAX_STEPS, uniqueBy: 'key' },
+        ),
+      ),
+      orientation: opt(oneOf(['vertical', 'horizontal'])),
+    },
+    'none',
+    8,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
@@ -1034,6 +1178,12 @@ export const COMPONENT_GESTURE_CONTROLS: ReadonlySet<string> = new Set<Component
   'ListItem',
   'Link',
 ])
+
+/** What is wrong with a component's props as a whole, or null: see `ComponentCheck`. */
+export function componentProblem(type: ComponentName, props: Readonly<Record<string, unknown>>): string | null {
+  const entry: Entry = COMPONENT_CATALOG[type]
+  return entry.check ? entry.check(props) : null
+}
 
 /** Parse one prop by its component's spec, or a common prop's; `required` is the spec's own word. */
 export function componentPropSpec(type: ComponentName, prop: string): PropSpec | undefined {

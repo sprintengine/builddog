@@ -12,7 +12,7 @@ import type { ComponentChild, ComponentNode } from '../../extension-sdk/src/comp
 import { createSurfaceReader, type SurfaceFileTarget, type SurfaceReader } from '../src/index.js'
 import { createFakeWorker } from './fakeWorker.js'
 
-const CATALOG = 'builddog/catalog/7'
+const CATALOG = 'builddog/catalog/8'
 
 function open(
   dataModel: Record<string, unknown>,

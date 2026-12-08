@@ -458,18 +458,25 @@ variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/com
 DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
 `src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), the AgentPicker in
 `componentsAgentPicker.tsx` (the app's `src/renderer/src/components/ui/CliModelPicker.tsx`, listing the chat runtimes
-that `useLaunchableCliOptions` gives the composer), and a board's drag and keyboard moves in `componentsBoard.tsx`,
+that `useLaunchableCliOptions` gives the composer), the Chart, Stat, Sparkline and Steps in `componentsCharts.tsx`
+(drawn in SVG in the chart colours, with the usage chart's scale from
+`src/renderer/src/components/usage/usageDashboardModel.ts`), and a board's drag and keyboard moves in `componentsBoard.tsx`,
 drawn with the shared `src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`,
 which the workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too). The
 catalogue and its limits in `packages/extension-sdk/src/components/catalog.ts`, and the tree check in `tree.ts`.
-Guide `packages/extension-sdk/guide/components.md`. Tests:
+Guide `packages/extension-sdk/guide/components.md`. The design system's Catalogue tab draws each component's example
+(`packages/extension-sdk/src/components/examples.ts`) with these controls, through
+`src/renderer/src/components/extensions/components/catalogueExamples.test.tsx`, into
+`design-system/surfaces/catalogue.json`, which `design-system/scripts/build-catalog.mjs` builds into the catalog. Tests:
 `packages/extension-sdk/test/components-tree.test.ts`,
 `src/renderer/src/components/extensions/components/componentGestures.test.ts`,
 `src/renderer/src/components/extensions/components/componentsBoard.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsMenu.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsOverlays.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsDateTime.test.tsx`,
-`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`.
+`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsCharts.test.tsx`,
+`packages/extension-sdk/test/surface-charts.test.ts`.
 
 **Extension surfaces** (a panel as data: an A2UI 1.0 surface that the extension's worker owns, which every client
 draws with its own controls; being built): the design contract

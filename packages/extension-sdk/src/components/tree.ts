@@ -18,6 +18,7 @@ import {
   COMPONENT_MENU_TRIGGERS,
   COMPONENT_SLOT_CHILDREN,
   COMPONENT_SLOT_PARENT,
+  componentProblem,
   isComponentIcon,
   isComponentName,
   type ComponentChildPolicy,
@@ -118,6 +119,12 @@ function readProps(
       warn(`${type}: missing required ${name}; showing a placeholder`)
       return null
     }
+  }
+  // What the props say together: a chart's records against its series, in words the author can act on.
+  const problem = componentProblem(type, props)
+  if (problem) {
+    warn(`${type}: ${problem}; showing a placeholder`)
+    return null
   }
   if (typeof props.icon === 'string' && !isComponentIcon(props.icon))
     warn(`${type}: unknown icon "${props.icon}"; showing a fallback glyph`)
