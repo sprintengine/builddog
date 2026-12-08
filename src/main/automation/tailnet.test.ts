@@ -43,16 +43,21 @@ import {
 } from './tailnet/websocket-frames'
 import { SUPPORTED_MCP_PROTOCOL_VERSIONS } from '../../shared/mcp/protocol'
 import { STUDIO_MCP_SERVER_NAME } from '../../shared/product-identity'
-import { TAILNET_SCOPES, type TailnetRemoteStatus, type TailnetScope } from '../../shared/tailnet'
+import {
+  TAILNET_FAMILY_SCOPES,
+  TAILNET_SCOPES,
+  type TailnetRemoteStatus,
+  type TailnetScope,
+} from '../../shared/tailnet'
+import { toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
+import { test } from 'vitest'
 
 /**
  * Every family scope, without `machine:operate`: a device that is a guest of
  * this machine, which is what most of these tests hold to its limits. The
  * owner's own device is tailnet-device-mcp-reach.test.ts's.
  */
-const FAMILY_SCOPES = TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate')
-import { toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
-import { test } from 'vitest'
+const FAMILY_SCOPES = TAILNET_FAMILY_SCOPES
 
 test('tailnet', async () => {
   // The tailnet listener. Every test here drives the REAL server over a
