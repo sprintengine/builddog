@@ -524,8 +524,8 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
       description:
         'Send an extension’s open frames a push (`studio.on("push")`), as its worker’s `studio.emit` would: to ' +
         'test how a desktop-only frame (a panel with "ui": "html", a door, a settings section) reacts without ' +
-        'making the worker send it. A surface panel has no frame and hears nothing here; drive it with the ' +
-        'testing kit’s `openSurface`.',
+        'making the worker send it. A surface panel has no frame and hears nothing here; drive it with ' +
+        '`extension.dev.panel`, or in a test with the testing kit’s `openSurface`.',
       inputSchema: {
         type: 'object',
         properties: { ...target, topic: { type: 'string' }, payload: {} },

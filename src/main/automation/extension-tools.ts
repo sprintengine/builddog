@@ -233,7 +233,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             `Work in ${made.folder}: read IDEA.md, then follow the guide below.`,
             'npm install, then node scripts/check-toolchain.mjs, then npm run check (a fresh project passes).',
             'npm run dev in a background terminal: it loads extension/ into BuildDog as a development folder and reloads it on every save. If it prints waiting, BuildDog’s window is asking the person to approve it: tell them, and let it run; it goes on once they approve.',
-            'Change the project toward the brief. Each save prints reloaded and a check, which opens each surface panel in the headless viewer once for each scenario in its .check.ts; fix every log line at file:line. Run npm test and npm run check before you finish.',
+            'Change the project toward the brief. Each save prints reloaded and a check, which opens each surface panel in the headless viewer once for each scenario in its .check.ts; fix every log line at file:line. To see and use a surface panel as it runs, call extension.dev.panel. Run npm test and npm run check before you finish.',
           ],
           topics: topicIndex(),
         },

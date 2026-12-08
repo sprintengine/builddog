@@ -438,7 +438,7 @@
     },
     {
       "name": "extension.dev.emit",
-      "sha256": "2eeb7125f2c0cac0fabb7bfc808d75de686bbc4b89adedae9d2278928c66d94f"
+      "sha256": "af3e81aa99c5569c2f8bd5d0a295b8a740de850638707f0e2bd05b2325c2773f"
     },
     {
       "name": "extension.dev.studioEvent",
@@ -940,7 +940,7 @@
     },
     {
       "name": "extension.dev.emit",
-      "sha256": "2eeb7125f2c0cac0fabb7bfc808d75de686bbc4b89adedae9d2278928c66d94f"
+      "sha256": "af3e81aa99c5569c2f8bd5d0a295b8a740de850638707f0e2bd05b2325c2773f"
     },
     {
       "name": "extension.dev.studioEvent",

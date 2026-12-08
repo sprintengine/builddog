@@ -122,8 +122,10 @@ JSON object per line. The `dev-loop` topic is the full reference.
    prints arrive as `[worker]`, at the file and line: `[worker]
    src/main.ts:28:17 Cannot read properties of undefined`. Fix it at that
    place and save again. `--shot` writes a PNG of a frame of the desktop-only
-   kind to `extension/.sprintengine/shots/`; a surface panel has no frame,
-   and its check and your tests are how you see it. A frame's
+   kind to `extension/.sprintengine/shots/`. A surface panel has no frame:
+   BuildDog's tool `extension.dev.panel` opens it in a headless viewer on the
+   server that runs its worker, acts on it as the person would, and answers
+   an outline of what it drew (the `panels` topic). A frame's
    `console.error`, `console.warn` and uncaught errors arrive as `[frame]`
    lines.
 4. **When it asks for more.** A save that adds a permission, a hook, an MCP
@@ -146,7 +148,8 @@ until `dev unload`.
 
 An agent with BuildDog's MCP tools has the same loop as tools:
 `extension.dev.load`, `extension.dev.events`, `extension.dev.list`,
-`extension.dev.unload` and `visual.extension_shot`, and `extension.install`,
+`extension.dev.unload`, `extension.dev.panel` (a surface panel, seen and used
+on any server) and `visual.extension_shot` (a desktop-only frame), and `extension.install`,
 `extension.update` and `extension.open` for a published extension. The last
 section of the `dev-loop` topic lists them all. When a command or a tool
 fails, branch on its `error.code`, never on its words. The `dev-loop` topic

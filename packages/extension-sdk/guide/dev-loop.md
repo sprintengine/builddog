@@ -331,8 +331,12 @@ fails `shot_failed`.
 An agent with BuildDog's MCP tools can skip the CLI: `extension.dev.load`
 (`path`, the folder's absolute path), `extension.dev.unload`,
 `extension.dev.list`, `extension.dev.events` (`after`, `moduleId`, `limit`),
-`extension.dev.request`, `extension.dev.hook`, `extension.dev.emit`, `extension.dev.studioEvent` and
-`visual.extension_shot` (`moduleId`, `point`, `id`, `out`). They answer the
+`extension.dev.request`, `extension.dev.hook`, `extension.dev.emit`, `extension.dev.studioEvent`,
+`extension.dev.panel` (`path` or `moduleId`, `panel`, `workspaceId`, `args`
+and `steps`: a surface panel opened in a headless viewer on the server that
+runs its worker, acted on as the person would, answered as an outline of
+what it drew) and `visual.extension_shot` (`moduleId`, `point`, `id`, `out`;
+a desktop-only frame). They answer the
 same results; a failure is the tool's error with the same codes. A paired
 device cannot use them: a development folder is a path on this machine.
 `extension.install` (`source`), `extension.update` (`moduleId`, or `all:

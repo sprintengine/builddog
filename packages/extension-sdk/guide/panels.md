@@ -670,9 +670,18 @@ To see the panel, open it from the + menu of a workspace's pane, or run
 `npx --no-install builddog-extension open local.reading --panel reading` (a
 development folder's key is `local.<id>`). With
 `--check`, `npm run dev` runs `check` after each save and prints what each
-scenario drew. A shot (`--shot`, `shot`) pictures only a frame of the
-desktop-only kind, so for a surface panel read what `check` prints and what
-your tests say, and ask the person to look at the panel in their window.
+scenario drew.
+
+To see the panel yourself, as it runs on BuildDog with its real worker and
+data, call BuildDog's tool `extension.dev.panel` (`path` or `moduleId`, and
+`panel`). It opens the panel in a headless viewer on the machine that runs
+the worker, so it works on any server, with no window. It can act on the
+panel as the person would, in `steps` (`press`, `type`, `toggle`, `select`,
+`choose`, `move`, `submit`, `dismiss` and `confirm`, each on a `target` found
+by `type`, `role`, `text`, `label` or `testId`), and it answers an outline of
+what is drawn, the sentences of the actions that the panel refused, and what
+the reader warned of. A shot (`--shot`, `shot`) pictures only a frame of the
+desktop-only kind.
 
 ## The desktop-only kind: `"ui": "html"`
 
