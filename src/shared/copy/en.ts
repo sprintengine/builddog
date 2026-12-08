@@ -5285,6 +5285,11 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/main/usage-limits/resume.ts: why a chat's notice waits for the person instead of resuming it.
+    stoppedWork: {
+      stoppedAgainEachTime: (times: number) =>
+        `the usage limit stopped it again each of the ${times} times that it was resumed, so it waits for you`,
+    },
     // src/server/local-servers/local-server-share.ts: why a chat's server was not published on the tailnet.
     localServerShare: {
       notLinked: 'That chat has no server with that id.',

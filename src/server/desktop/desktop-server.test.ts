@@ -261,7 +261,10 @@ test('the desktop server composes, serves a window over its listener and the she
   hub.dispatch({ t: 'shutdown', drain: true, budgetMs: 8_000 }, [])
   assert.equal(await exit, 0)
   const legs = fromServer.filter((frame) => frame.t === 'shutdown-progress').map((frame) => frame.leg)
-  assert.equal(legs[0], 'modules (begin)')
+  // What the quit cuts short is written down first, while every chat still works.
+  assert.equal(legs[0], 'stopped work')
+  assert.ok(legs.indexOf('stopped work') < legs.indexOf('chats'), legs.join(', '))
+  assert.equal(legs[1], 'modules (begin)')
   // The ptys end after the chats' transcripts are flushed and before the directory goes.
   assert.ok(legs.indexOf('terminals') > legs.indexOf('chat transcripts'), legs.join(', '))
   assert.ok(legs.indexOf('terminals') < legs.indexOf('data directory'))

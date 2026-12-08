@@ -168,7 +168,10 @@ Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversa
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
 `src/main/module-host/module-usage-limits.ts`. A resume covers the chat, a sub-agent that the app runs, and the
-sub-agents of an agent CLI that the limit stopped, which its parent's resume names. Tests:
+sub-agents of an agent CLI that the limit stopped, which its parent's resume names. The same ledger sends on the
+chats and sub-agents that a restart, an update or a crash cut short: written down as the server stops
+(`recordRestart`, a leg of `src/server/desktop/desktop-server.ts` and of `studio-core.ts`'s own shutdown), and after
+a crash read from the runtime's open turns (`recoverInterruptedTurns` in `src/main/conversation-runtime.ts`). Tests:
 `src/main/usage-limits/resume.test.ts`.
 
 **Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat

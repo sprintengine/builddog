@@ -621,6 +621,8 @@ export class ConversationRuntime {
   private readonly uploadRoots: string[]
   private readonly planStore: ConversationPlanStore
   private readonly outbox: ConversationOutbox
+  /** While a start closes the turns that the last run left open: the logs it closed one in. */
+  private closedAtRecovery: Set<string> | null = null
   private readonly sessions = new Map<string, RuntimeSession>()
   private readonly deletingTranscripts = new Set<string>()
   private readonly startingTranscripts = new Set<string>()
@@ -4559,18 +4561,34 @@ export class ConversationRuntime {
    * (`initializeSequence`), so a client waiting on a send, a schedule's run
    * and the chat list hear the end without anyone opening the chat. A chat
    * stays listed while its log cannot be written, for the next start.
+   *
+   * Answers the chats whose log had a turn left open, which this closed: the
+   * turns that the last run stopped part way without anyone asking, which
+   * Studio sends on again (usage-limits/resume.ts).
    */
-  recoverInterruptedTurns(): Promise<void> {
+  recoverInterruptedTurns(): Promise<ConversationKey[]> {
     // Waited for by a quit, so nothing is appended after the logs close.
     const recovering = this.recoverInterruptedTurnsNow()
     this.runInBackground(recovering)
     return recovering
   }
 
-  private async recoverInterruptedTurnsNow(): Promise<void> {
+  private async recoverInterruptedTurnsNow(): Promise<ConversationKey[]> {
+    const ended: ConversationKey[] = []
+    this.closedAtRecovery = new Set()
+    try {
+      await this.closeTurnsLeftOpen(ended)
+    } finally {
+      this.closedAtRecovery = null
+    }
+    return ended
+  }
+
+  private async closeTurnsLeftOpen(ended: ConversationKey[]): Promise<void> {
     for (const chat of await this.outbox.pending()) {
       if (this.shutDown) return
-      if (this.liveSessionFor(this.transcriptPath(chat.workspaceRoot, chat.workspaceId, chat.agentId))) continue
+      const path = this.transcriptPath(chat.workspaceRoot, chat.workspaceId, chat.agentId)
+      if (this.liveSessionFor(path)) continue
       const closed = await this.initializeSequence(chat).catch((error: unknown) => {
         console.warn(
           '[conversation-runtime] a turn left open could not be closed:',
@@ -4579,6 +4597,7 @@ export class ConversationRuntime {
         return false
       })
       if (closed) await this.outbox.settle(chat)
+      if (this.closedAtRecovery?.has(path)) ended.push(chat)
     }
   }
 
@@ -4634,6 +4653,7 @@ export class ConversationRuntime {
           event,
           await this.eventLog.append(path, event, input.workspaceRoot).catch(() => 'failed' as const),
         ) && closed
+    if (closures.length > 0 && closed) this.closedAtRecovery?.add(path)
     if (closed && !live) this.unclosedLogs.delete(path)
     // A session here still running the log (one being stopped included) is
     // what ends its turn; this took up nothing it could close.

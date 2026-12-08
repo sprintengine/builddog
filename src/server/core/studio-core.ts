@@ -615,6 +615,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         )
       })
       .then(() => conversationRuntime.recoverInterruptedTurns())
+      // The turns that the last run left open stopped without anyone asking:
+      // the app crashed or was killed. They are sent on (usage-limits/resume.ts).
+      .then((chats) => usageLimitResumes.noteInterruptedTurns(chats))
       .catch((error: unknown) => {
         console.warn('[studio-core] open turns could not be closed:', error instanceof Error ? error.message : error)
       })
@@ -1862,6 +1865,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
    */
   async function shutdown(): Promise<void> {
     const legs: Array<() => unknown> = [
+      // First, while every chat still works: what the stop cuts short is
+      // written down, to be sent on once the server is back.
+      () => usageLimitResumes.recordRestart(),
       () => stopStudioEvents(),
       () => workspaceSyncService.flush(),
       () => pullRequests.flush(),

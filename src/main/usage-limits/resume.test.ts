@@ -19,6 +19,11 @@ import {
   createUsageLimitResumer,
   USAGE_LIMIT_RESUME_MESSAGE,
   usageLimitResumeMessage,
+  restartResumeMessage,
+  MAX_RESUME_ATTEMPTS,
+  RESTART_RESUME_MESSAGE,
+  RESUME_BATCH,
+  RESUME_GAP_MS,
   type UsageLimitResumeChatRecord,
   type UsageLimitResumeSendResult,
   type UsageLimitResumeStorage,
@@ -418,7 +423,7 @@ test('a hit with no reset, or one already past, is a notice only: there is nothi
   assert.deepEqual(h.armed(), [])
 })
 
-test('several chats due together go one after another, a few seconds apart', async () => {
+test('several chats due together go out together, a few at a time', async () => {
   const h = await started()
   h.resumer.update({ kind: 'auto', enabled: true })
   h.addChat(CHAT)
@@ -430,10 +435,6 @@ test('several chats due together go one after another, a few seconds apart', asy
   const fireAt = h.resumer.state().notices[0].resumeAt!
   assert.equal(h.resumer.state().notices[1].resumeAt, fireAt)
   await h.advance(fireAt - h.now())
-  assert.equal(h.sent.length, 1)
-  await h.advance(4_000)
-  assert.equal(h.sent.length, 1)
-  await h.advance(1_000)
   assert.deepEqual(
     h.sent.map((entry) => entry.chat.agentId),
     ['agent-1', 'agent-2'],
@@ -792,4 +793,232 @@ test('a sub-agent of a CLI that failed while nothing was limited is not taken fo
   assert.equal(h.resumer.state().notices.length, 0)
   await h.advance(3 * HOUR)
   assert.equal(h.sent.length, 0)
+})
+
+// ── A restart, a crash, pacing and the tries ─────────────────────────────
+
+function turnEnd(chat: typeof CHAT, at: number, payload: Record<string, unknown> = {}): ConversationEvent {
+  return {
+    id: `end-${chat.agentId}-${at}`,
+    sessionId: `s-${chat.agentId}`,
+    ...chat,
+    providerId: 'claude-agent',
+    modelId: 'default',
+    type: payload.reason || payload.failure ? 'turn_failed' : 'turn_completed',
+    createdAt: at,
+    payload: { turnId: 't', ...payload },
+  }
+}
+
+const chatN = (n: number) => ({ workspaceId: 'ws-1', agentId: `agent-${n}` })
+
+/** The app is back: its chats are on record before the ledger starts, as they are at a real start. */
+async function restarted(storage: UsageLimitResumeStorage, now: number, setup: (h: Harness) => void): Promise<Harness> {
+  const h = harness({ storage, now })
+  setup(h)
+  await h.resumer.start()
+  return h
+}
+
+test('a restart writes down only the chats that were working, and sends each one on once the app is back', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  const working = chatN(1)
+  const finished = chatN(2)
+  const failed = chatN(3)
+  const stoppedByPerson = chatN(4)
+  before.addChat(working, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.addChat(finished, { phase: 'completed' })
+  before.addChat(failed, { phase: 'failed' })
+  // The person pressed Stop: the turn ended, and the chat reads as done.
+  before.addChat(stoppedByPerson, { phase: 'completed' })
+  await before.resumer.recordRestart()
+  // What the stop itself does is not heard: the turn it interrupts is not the person's stop.
+  before.emit(turnEnd(working, T0, { reason: 'interrupted' }))
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    for (const chat of [working, finished, failed, stoppedByPerson]) h.addChat(chat, { phase: 'idle' })
+  })
+  await after.advance(MINUTE)
+  assert.deepEqual(
+    after.sent.map((sent) => sent.chat),
+    [working],
+  )
+  assert.equal(after.sent[0]!.message, RESTART_RESUME_MESSAGE)
+  assert.match(RESTART_RESUME_MESSAGE, /check what is already done/)
+  // A restart's resume is no notice the person has to act on.
+  assert.deepEqual(after.resumer.state().notices, [])
+})
+
+test('a chat that the person stops while its resume runs is not sent on again', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+  })
+  await after.advance(MINUTE)
+  assert.equal(after.sent.length, 1)
+  // The person presses Stop on the resumed turn.
+  after.emit(turnEnd(CHAT, after.now(), { reason: 'interrupted' }))
+  await after.resumer.recordRestart()
+  await after.resumer.dispose()
+
+  const again = await restarted(storage, T0 + 10 * MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+  })
+  await again.advance(10 * MINUTE)
+  assert.equal(again.sent.length, 0)
+})
+
+test('after a restart, sub-agents are sent on before the chats that wait on them', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  const parent = chatN(1)
+  const children = [chatN(2), chatN(3)]
+  before.addChat(parent, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  for (const child of children) {
+    before.addChat(child, { phase: 'running', turnStartedAt: T0 - MINUTE })
+    before.records.set(`${child.workspaceId}/${child.agentId}`, { settled: false, subagentOf: parent.agentId })
+  }
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(parent, { phase: 'idle' })
+    for (const child of children) {
+      h.addChat(child, { phase: 'idle' })
+      h.records.set(`${child.workspaceId}/${child.agentId}`, { settled: false, subagentOf: parent.agentId })
+    }
+  })
+  await after.advance(MINUTE)
+  assert.deepEqual(
+    after.sent.map((sent) => sent.chat.agentId),
+    [...children.map((child) => child.agentId), parent.agentId],
+  )
+  // Each sub-agent goes on as a new round, so that its parent hears how it ends.
+  assert.deepEqual(
+    after.rounds.map((round) => round.chat.agentId),
+    children.map((child) => child.agentId),
+  )
+})
+
+test('a chat whose CLI still ran sub-agents of its own at the restart is told which of them stopped', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(PARENT, { phase: 'idle' })
+  before.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-a', 'running', 'Watch the build'))
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    h.addChat(PARENT, { phase: 'idle' })
+  })
+  await after.advance(MINUTE)
+  assert.equal(after.sent.length, 1)
+  assert.equal(after.sent[0]!.message, restartResumeMessage({ stopped: false, subagents: ['Watch the build'] }))
+})
+
+test('resumes go out a few at a time, with a short gap between', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  const chats = [1, 2, 3, 4, 5].map(chatN)
+  for (const chat of chats) before.addChat(chat, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + MINUTE, (h) => {
+    for (const chat of chats) h.addChat(chat, { phase: 'idle' })
+  })
+  // The start's grace of twenty seconds, then the first few.
+  await after.advance(20_000)
+  assert.equal(after.sent.length, RESUME_BATCH)
+  await after.advance(RESUME_GAP_MS - 1)
+  assert.equal(after.sent.length, RESUME_BATCH)
+  await after.advance(1)
+  assert.equal(after.sent.length, chats.length)
+})
+
+test('after a crash a chat is sent on once, and not again when the app goes down during that resume', async () => {
+  const storage = memoryStorage()
+  const first = await started({ storage })
+  first.addChat(CHAT, { phase: 'idle' })
+  // The start closed the turn that the crash left open in this chat.
+  first.resumer.noteInterruptedTurns([CHAT])
+  await first.advance(MINUTE)
+  assert.equal(first.sent.length, 1)
+  assert.equal(first.sent[0]!.message, RESTART_RESUME_MESSAGE)
+  await first.resumer.flush()
+  // It crashes again while that resume runs: nothing is written on the way down.
+
+  const second = await restarted(storage, T0 + 5 * MINUTE, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+    h.resumer.noteInterruptedTurns([CHAT])
+  })
+  await second.advance(10 * MINUTE)
+  assert.equal(second.sent.length, 0)
+  assert.match(second.logs.join('\n'), /not sent again/)
+})
+
+test('a resume that the limit stops again waits for the new reset', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat()
+  h.hit(CHAT, { resetsAt: T0 + 2 * HOUR })
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  // The resumed turn runs into a weekly limit that resets much later.
+  h.hit(CHAT, { resetsAt: T0 + 30 * HOUR, windowId: 'seven_day' })
+  h.emit(turnEnd(CHAT, h.now(), { reason: 'provider', failure: { kind: 'usage_limit', retryable: true } }))
+  assert.equal(notice(h)!.resetsAt, T0 + 30 * HOUR)
+  assert.ok(notice(h)!.resumeAt! > T0 + 30 * HOUR)
+  await h.advance(20 * HOUR)
+  assert.equal(h.sent.length, 1)
+  await h.advance(10 * HOUR)
+  assert.equal(h.sent.length, 2)
+})
+
+test('one stop is resumed at most three times, and then its notice waits for the person', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat()
+  h.hit()
+  for (let n = 1; n <= MAX_RESUME_ATTEMPTS; n += 1) {
+    await h.advance(2 * HOUR + 2 * MINUTE)
+    assert.equal(h.sent.length, n)
+    // The same limit stops the resumed turn again.
+    h.hit()
+    h.emit(turnEnd(CHAT, h.now(), { reason: 'provider', failure: { kind: 'usage_limit', retryable: true } }))
+  }
+  await h.advance(10 * HOUR)
+  assert.equal(h.sent.length, MAX_RESUME_ATTEMPTS)
+  const waiting = notice(h)!
+  assert.equal(waiting.resumeAt, null)
+  assert.match(waiting.failure ?? '', /each of the 3 times/)
+  // The person's Retry sends it, and starts the count again.
+  h.resumer.update({ kind: 'retry', ...CHAT })
+  await h.advance(MINUTE)
+  assert.equal(h.sent.length, MAX_RESUME_ATTEMPTS + 1)
+})
+
+test('a resume whose turn finished is forgotten, so that a later restart does not send it again', async () => {
+  const storage = memoryStorage()
+  const h = await started({ storage })
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat()
+  h.hit()
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  h.emit(turnEnd(CHAT, h.now()))
+  await h.resumer.recordRestart()
+  await h.resumer.dispose()
+  const after = await restarted(storage, h.now() + MINUTE, (h) => {
+    h.addChat()
+  })
+  await after.advance(10 * MINUTE)
+  assert.equal(after.sent.length, 0)
 })

@@ -479,7 +479,9 @@ test('a start closes every turn the last run left open, without anyone opening t
     // The first process is gone without shutting down; the next one starts.
     const closed: ConversationEvent[] = []
     restarted.onEvent((value) => closed.push(value))
-    await restarted.recoverInterruptedTurns()
+    const interrupted = await restarted.recoverInterruptedTurns()
+    // The chats whose turn it closed, which Studio sends on (usage-limits/resume.ts).
+    assert.deepEqual(interrupted, [key])
     assert.deepEqual(
       closed.map((value) => [value.type, value.payload?.reason]),
       [['turn_failed', 'interrupted']],
