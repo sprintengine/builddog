@@ -11290,6 +11290,10 @@ export const en = {
       whatYouCanDoThere: 'What you can do there',
       scopes: (count: number) => (count === 1 ? '1 scope' : `${count} scopes`),
     },
+    // src/renderer/src/components/remote/MachineNameField.tsx
+    machineNameField: {
+      nameFor: (name: unknown) => `Name for ${name}`,
+    },
     // src/renderer/src/components/remote/OutboundPairRequestCard.tsx
     outboundPairRequestCard: {
       couldNotStopWaiting: 'Could not stop waiting',

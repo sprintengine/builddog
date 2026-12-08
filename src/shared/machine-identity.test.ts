@@ -3,10 +3,14 @@ import { test } from 'vitest'
 
 import {
   MACHINE_COLOURS,
+  MACHINE_NAME_MAX_LENGTH,
   defaultMachineColour,
   defaultMachineKind,
   machineIdOf,
+  machineNameOf,
+  normalizeMachineMarkSetting,
   normalizeMachineMarkSettings,
+  normalizeMachineName,
   resolveMachineIdentity,
 } from './machine-identity'
 import {
@@ -123,4 +127,59 @@ test('the default kind reads whole words of the host name, so a near miss does n
   assert.equal(defaultMachineKind({ kind: 'paired', name: 'mac-mini' }), 'mini')
   assert.equal(defaultMachineKind({ kind: 'paired', name: 'dev-macbook-air' }), 'laptop')
   assert.equal(defaultMachineKind({ kind: 'paired', name: '100.64.0.7' }), 'desktop')
+})
+
+test('a chosen name is kept trimmed, on one line and no longer than the maximum, and an empty one is none', () => {
+  assert.equal(normalizeMachineName('  Office  Mac \n'), 'Office Mac')
+  assert.equal(normalizeMachineName('   '), null)
+  assert.equal(normalizeMachineName(7), null)
+  assert.equal(normalizeMachineName('x'.repeat(60))?.length, MACHINE_NAME_MAX_LENGTH)
+  assert.deepEqual(
+    normalizeMachineMarkSetting({ name: ' Office Mac ' }),
+    { name: 'Office Mac' },
+    'a name alone is an override',
+  )
+  assert.deepEqual(
+    normalizeMachineMarkSetting({ kind: 'mini', name: '' }),
+    { kind: 'mini' },
+    'an empty name is dropped',
+  )
+  assert.equal(normalizeMachineMarkSetting({ name: '  ' }), null)
+  // A settings file from before machines had names reads as it did.
+  assert.deepEqual(normalizeMachineMarkSetting({ kind: 'tower', colour: 'red' }), { kind: 'tower', colour: 'red' })
+})
+
+test('one place decides what a machine is called: the chosen name, else its own', () => {
+  const machine = { kind: 'paired', name: 'mac-mini.tail1234.ts.net' } as const
+  const marks = { 'tailnet:mac-mini': { name: 'Office Mac' } }
+  const named = resolveMachineIdentity(machine, marks)!
+  assert.equal(named.name, 'Office Mac')
+  assert.equal(named.overridden, false, 'a name is not a kind or a colour')
+  assert.equal(machineNameOf(named, 'mac-mini'), 'Office Mac')
+  assert.equal(resolveMachineIdentity(machine, {})!.name, null)
+  assert.equal(machineNameOf(resolveMachineIdentity(machine, {}), 'mac-mini'), 'mac-mini')
+  // The short host name is the key, so the same machine by its bare name has the same name.
+  assert.equal(resolveMachineIdentity({ kind: 'paired', name: 'mac-mini' }, marks)!.name, 'Office Mac')
+  // This machine has no identity, so nothing renames it.
+  assert.equal(
+    machineNameOf(resolveMachineIdentity({ kind: 'local' }, { local: { name: 'Mine' } }), 'build-box'),
+    'build-box',
+  )
+  // An SSH machine, a WSL distribution and a container are named the same way.
+  assert.equal(
+    resolveMachineIdentity({ kind: 'ssh', host: 'build-box' }, { 'ssh:build-box': { name: 'CI' } })!.name,
+    'CI',
+  )
+  assert.equal(
+    resolveMachineIdentity({ kind: 'wsl', hostId: 'wsl:Ubuntu' }, { 'wsl:Ubuntu': { name: 'Linux' } })!.name,
+    'Linux',
+  )
+})
+
+test('a chosen name persists in the launch settings beside the kind and the colour', () => {
+  const patch = normalizeAgentLaunchSettingsPatch({ machineMarks: { 'tailnet:mac-mini': { name: ' Office Mac ' } } })
+  const written = applyAgentLaunchSettingsPatch(emptyAgentLaunchSettings(), patch)
+  assert.deepEqual(written.machineMarks, { 'tailnet:mac-mini': { name: 'Office Mac' } })
+  const reread = normalizeAgentLaunchSettings(JSON.parse(JSON.stringify(written)))
+  assert.deepEqual(reread.machineMarks, written.machineMarks)
 })

@@ -1213,6 +1213,14 @@ the launch settings as `projectNewChatWorktree`. A build before it drops that
 field when it reads the settings, so its own new chats open the switch on, as
 they always did; a client that sees no `new-chat-memory` on a machine opens
 the switch on there and remembers nothing, with nothing to say about it.
+A machine's mark in the launch settings (`machineMarks`) carries an optional
+`name` (2026-12-08): what this client calls the machine in place of its host
+name. It is this client's own. It is not synced, and a machine is never told
+what another calls it. A build before it drops the member when it reads the
+settings, so a mark that holds only a name reads there as no mark and the
+machine goes by its own name, as it always did. The label that a listed chat's
+`host` carries is the chosen name where there is one, so a phone or a paired
+desktop of any build draws it with nothing new to read.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only

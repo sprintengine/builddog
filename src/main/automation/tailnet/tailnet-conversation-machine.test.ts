@@ -486,3 +486,16 @@ test('a desktop that cannot say what it is leaves `machine` out rather than send
     false,
   )
 })
+
+test("a chat's host label carries the name the person gave the machine on this desktop", () => {
+  const marks = { 'wsl:Ubuntu': { name: 'Linux box' }, local: { name: 'Renamed' } }
+  const inWsl = conversationHostOf({ hostId: 'wsl:Ubuntu' }, { ...windows, marks })
+  assert.equal(inWsl.id, 'wsl:Ubuntu')
+  assert.equal(inWsl.label, 'Linux box', 'the phone draws the label it is sent')
+  // Without a chosen name the label is the one sent before machines had names.
+  const plain = conversationHostOf({ hostId: 'wsl:Ubuntu' }, windows)
+  assert.notEqual(plain.label, 'Linux box')
+  assert.ok(plain.label.includes('Ubuntu'))
+  // This machine does not rename itself for the devices paired with it.
+  assert.equal(conversationHostOf(null, { ...windows, marks }).label, 'build-box')
+})
