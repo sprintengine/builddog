@@ -55,6 +55,7 @@ import { ScheduledAgentsScreen } from "../features/scheduled/ScheduledAgentsScre
 import { CanvasesScreen } from "../features/canvas/CanvasesScreen";
 import { CanvasBoardRoute } from "../features/canvas/CanvasBoardRoute";
 import { canvasTargetParams, chatCanvasBoard } from "../features/canvas/canvasLogic";
+import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
 import { readWebTargets } from "../features/web/webTargetsLogic";
 import { stackScreenOptions } from "./navigationTheme";
 import { ChatGroupingRoute, PairingRoute, SettingsRoute } from "./routes";
@@ -200,6 +201,15 @@ export function AppNavigator() {
                   ...(projectName ? { projectName } : {}),
                 })
               }
+              onOpenPanel={(panel) =>
+                navigation.push("SurfacePanel", {
+                  deviceId: chat.deviceId,
+                  workspaceId: chat.workspaceId,
+                  extensionId: panel.extensionId,
+                  panelId: panel.panelId,
+                  title: panel.title,
+                })
+              }
             />
           );
         }}
@@ -316,6 +326,15 @@ export function AppNavigator() {
             onOpenChat={({ workspaceId, agentId }) =>
               navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
             }
+            onOpenPanel={(panel) =>
+              navigation.push("SurfacePanel", {
+                deviceId: route.params.deviceId,
+                workspaceId: route.params.workspaceId,
+                extensionId: panel.extensionId,
+                panelId: panel.panelId,
+                title: panel.title,
+              })
+            }
           />
         )}
       </HomeStack.Screen>
@@ -400,6 +419,17 @@ export function AppNavigator() {
             onOpenWeb={() => navigation.navigate("Web")}
             onOpenScheduled={() => navigation.navigate("Scheduled")}
             onOpenCanvases={() => navigation.navigate("Canvases")}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="SurfacePanel" options={{ headerShown: false }}>
+        {({ navigation, route }) => (
+          <SurfacePanelScreen
+            {...route.params}
+            onBack={() => navigation.goBack()}
+            onOpenChat={({ workspaceId, agentId }) =>
+              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
+            }
           />
         )}
       </HomeStack.Screen>

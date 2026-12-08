@@ -81,7 +81,10 @@ export function ChatPage({
   actions,
   sent,
   images,
+  panels = [],
 }: {
+  /** The surface panels of the desktop's extensions, each opening as a screen of its own. */
+  panels?: { key: string; title: string; onPress: () => void }[];
   /** How many subagents the chat has, and how many work: the CLI's and Studio's alike. */
   subagents?: { total: number; working: number };
   /** The chat's facts that are controls, under what its agent touched. */
@@ -250,6 +253,14 @@ export function ChatPage({
                             : undefined
                       }
                     />
+                  ))}
+                </Group>
+              ) : null}
+
+              {panels.length ? (
+                <Group>
+                  {panels.map((panel, index) => (
+                    <GroupRow key={panel.key} first={index === 0} label={panel.title} onPress={leaveFor(panel.onPress)} />
                   ))}
                 </Group>
               ) : null}
