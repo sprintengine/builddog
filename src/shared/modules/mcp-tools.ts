@@ -26,11 +26,10 @@ export type McpToolRegistration = {
    * decisions: a remote (tailnet) caller must hold `<family>:operate` rather
    * than the read-only `<family>:read` to invoke it, and every call — including
    * one refused for want of that scope — is written to the gateway audit with
-   * the calling device. Omitted or false means a read: advertised to every
-   * paired device on the read scope and not audited. Declare it on anything
-   * that writes to disk, spawns a process, or reconfigures the machine. A
-   * third-party module's tool that omits it is registered as mutating; only an
-   * explicit `false` makes it a read.
+   * the calling device. Only an explicit `false` makes a module's tool a read:
+   * advertised to every paired device on the read scope and not audited. A
+   * module's tool that omits it is treated as mutating. Core tools are
+   * classified by the gateway's own table.
    */
   mutates?: boolean
   handler: (args: Record<string, unknown>, context?: McpConnectionContext) => Promise<McpToolResult>

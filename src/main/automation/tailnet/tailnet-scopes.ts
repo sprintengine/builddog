@@ -222,6 +222,9 @@ export function localOnlyGatewayToolReason(toolName: string): string | null {
  * person's screen, so they are mutations and need `workspace:operate`.
  * Unknown does not mean unrestricted: an unmapped mutation still requires
  * `workspace:operate`, so a device without it is refused rather than served.
+ * A tool that an extension registers is a mutation unless it declares that it
+ * only reads (`mutates: false`, or `access: "read"` in its extension.json), so
+ * a read-only device reaches only the extension tools that say they read.
  *
  * A local-only tool never reaches this function: it is refused first.
  */
