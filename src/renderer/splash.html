@@ -1,5 +1,5 @@
-<!DOCTYPE html>
-<html lang="en" data-mode="dark">
+<!doctype html>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <title>BuildDog</title>
@@ -14,14 +14,14 @@
       It does NOT itemise what boot discovery found — variant B's ledger was
       rejected — so the status line is the only read-out.
 
-      Always dark, whatever theme the profile resolves to: both plates are
-      dark. index.html's theme pre-paint is deliberately NOT ported here.
-
-      Both plates show the mark on a bezelled tile above the wordmark. A stable
-      build opens at dawn: a sunrise behind mountains, blurred until it is only
-      colour (owner ruling 2026-11-29). A nightly build opens on a night sky
-      that comes in from the left and right edges toward the centre, and a
-      "Nightly" word under the wordmark. Main says which
+      The plate wears the website's brand (owner ruling 2026-12-08), and it is
+      the same in the light and the dark system theme, so index.html's theme
+      pre-paint is deliberately NOT ported here. A stable build opens on the
+      orange gradient of the homepage's hero, with the brand kit's black hound
+      in the middle. A nightly build opens on the website's cream with its
+      faint diagonal lines, with the nightly's lavender hound and a "Nightly"
+      word under the wordmark. Both grounds are CSS gradients, so they paint
+      with the first frame and stay crisp at any pixel density. Main says which
       build this is in the URL (`?channel=nightly`, splash-window.ts
       splashQuery), and the script below reads it before <body> is parsed, so
       the first paint is already the right plate. Stable loads with no query
@@ -42,13 +42,19 @@
       })()
     </script>
     <style>
-      /* Mirrors design-system/foundations/tokens.css, dark mode. Copied rather
-         than imported — see above. */
       :root {
-        --bg-app: #040404;
-        --text-strong: #f4f4f4;
-        --text-muted: #949494;
-        --accent-primary: #4daf7d;
+        /* The website's colours, copied from website/public rather than
+           imported (see above). The hero's ground is `.top` in index.html.
+           The cream with its lines is `.arch` in arch.css and `.mb-track` in
+           mb-scene.css. The inks are index.html's --ink and the softer ink of
+           the hero's paragraph. splash-window.ts paints the window's first
+           frame in the hero's middle stop or in the cream, so that nothing
+           shows between the frame that the OS paints and this document's. */
+        --hero: radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219);
+        --paper: repeating-linear-gradient(45deg, rgba(25, 13, 8, 0.04) 0 1px, transparent 1px 12px) #f5eddc;
+        --ink: #190d08;
+        --ink-soft: rgba(25, 13, 8, 0.82);
+        --ink-line: rgba(25, 13, 8, 0.18);
         /* Inter is a Google Fonts import in index.css, which this document
            deliberately does not load — so in practice the splash sets in the
            next entry ('SF Pro Text' on macOS, 'Segoe UI' on Windows). That is
@@ -57,22 +63,9 @@
            own first frame uses the same fallback until the font arrives. */
         --ui: Inter, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
         --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-        /* The nightly plate's spend, mirrored the same way. The tile is a
-           raised surface of the shell's own vocabulary rather than a new
-           drawing: the window shell's card radius, the strong hairline, and
-           the modal shadow, whose inset top highlight is what reads as a
-           bezel on a dark ground. */
-        --bg-surface-raised: #0c0c0c; /* --sem-color-bg-surface-raised, dark */
-        --border-strong: rgba(252, 252, 252, 0.18); /* --sem-color-border-strong, dark */
-        --radius-shell-lg: 12px; /* --sem-radius-shell-lg */
-        --shadow-modal: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 48px -16px rgba(0, 0, 0, 0.72); /* --sem-shadow-modal, dark */
         --space-sm: 8px; /* --sem-space-sm */
-        --space-lg: 12px; /* --sem-space-lg */
         --space-xl: 16px; /* --sem-space-xl */
         --font-size-body: 13px; /* --sem-font-size-body */
-        --motion-normal: 180ms; /* --sem-motion-duration-normal */
-        --motion-deliberate: 260ms; /* --sem-motion-duration-deliberate */
       }
 
       * {
@@ -87,10 +80,10 @@
       }
 
       body {
-        /* Matches the window's backgroundColor so there is no seam between the
-           frame the OS paints and the frame this document paints. */
-        background: var(--bg-app);
-        color: var(--text-muted);
+        /* The ground fills the whole window, so the rounded corners of a
+           frameless window clip the gradient itself and show no seam. */
+        background: var(--hero);
+        color: var(--ink-soft);
         font-family: var(--ui);
         font-size: 13px;
         line-height: 1.5;
@@ -102,65 +95,8 @@
         cursor: default;
       }
 
-      /* The plates. Each is a CSS background that only its own channel's rule
-         selects, so a launch fetches and decodes the one plate it shows. Both
-         are generated (scripts/brand/), and each carries its own quiet centre
-         that settles to --bg-app where the figure sits, so neither needs a
-         scrim over it. */
-      .plate {
-        position: absolute;
-        inset: 0;
-      }
-
-      /* A stable build opens at dawn: a sunrise behind mountain ridges,
-         blurred until it is only colour (scripts/brand/dawn-mountains.js). */
-      .plate--dawn {
-        background: var(--bg-app) url('./src/assets/backdrops/splash-dawn-mountains.png') center / cover no-repeat;
-      }
-
-      :root[data-channel='nightly'] .plate--dawn {
-        display: none;
-      }
-
-      /* ── Nightly ────────────────────────────────────────────────────────
-         Everything below matches only under :root[data-channel='nightly']. */
-      .plate--night {
-        display: none;
-        background: var(--bg-app) url('./src/assets/backdrops/splash-night-sky.png') center / cover no-repeat;
-      }
-
-      :root[data-channel='nightly'] .plate--night {
-        display: block;
-        /* Two masks, one from each side, each opaque up to --reveal and
-           feathering out over the next 30%. Animating --reveal from -30% to
-           50% walks both edges in until they meet in the middle, so the sky
-           arrives from the left and right edges toward the centre, where the
-           mark is. Its resting value (50%) is fully revealed, which is what
-           reduced motion gets. */
-        -webkit-mask-image:
-          linear-gradient(to right, black var(--reveal), transparent calc(var(--reveal) + 30%)),
-          linear-gradient(to left, black var(--reveal), transparent calc(var(--reveal) + 30%));
-        mask-image:
-          linear-gradient(to right, black var(--reveal), transparent calc(var(--reveal) + 30%)),
-          linear-gradient(to left, black var(--reveal), transparent calc(var(--reveal) + 30%));
-        animation: night-reveal var(--motion-deliberate) var(--ease) both;
-      }
-
-      /* Registered so it interpolates as a length rather than flipping at the
-         end, which is what an unregistered custom property does. */
-      @property --reveal {
-        syntax: '<percentage>';
-        inherits: false;
-        initial-value: 50%;
-      }
-
-      @keyframes night-reveal {
-        from {
-          --reveal: -30%;
-        }
-        to {
-          --reveal: 50%;
-        }
+      :root[data-channel='nightly'] body {
+        background: var(--paper);
       }
 
       .body {
@@ -171,6 +107,23 @@
         align-items: center;
         justify-content: center;
         text-align: center;
+      }
+
+      /* The hound, drawn from the brand's own vectors, so it stays crisp at
+         any pixel density. Each is a CSS background that only its own
+         channel's rule selects, so a launch fetches only the hound that it
+         shows. The stable build shows the kit's black hound on the orange,
+         as the website's closing section does. The nightly shows its lavender
+         hound, the one that its app icon wears, on the cream. */
+      .mark {
+        width: 88px;
+        aspect-ratio: 1700 / 1098;
+        margin-bottom: var(--space-xl);
+        background: url('../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
+      }
+
+      :root[data-channel='nightly'] .mark {
+        background-image: url('../../resources/brand/hound-nightly.svg');
       }
 
       /* The wordmark's face, and nothing else's (design-system/foundations/
@@ -192,11 +145,11 @@
         font-size: 22px;
         font-weight: 400;
         line-height: 1;
-        color: var(--text-strong);
+        color: var(--ink);
       }
 
       /* The wordmark and, on a nightly, the channel word under it, both
-         centred under the tile. */
+         centred under the hound. */
       .lockup {
         display: flex;
         flex-direction: column;
@@ -204,38 +157,12 @@
         row-gap: var(--space-sm);
       }
 
-      /* The mark on its tile: the application icon's hound, cut out of its
-         tile (the figure scripts/generate-icons.js writes for the in-app
-         marks), on both plates. */
       .channel {
         display: none;
       }
 
-      .mark {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        aspect-ratio: 1;
-        padding: var(--space-lg);
-        margin-bottom: var(--space-xl);
-        background: var(--bg-surface-raised);
-        border: 1px solid var(--border-strong);
-        border-radius: var(--radius-shell-lg);
-        box-shadow: var(--shadow-modal);
-      }
-
-      :root[data-channel='nightly'] .mark {
-        animation: settle var(--motion-normal) var(--ease) var(--motion-deliberate) both;
-      }
-
-      .mark img {
-        display: block;
-        width: 40px;
-        height: 40px;
-      }
-
       /* "Nightly" in the interface face, not the wordmark's (that face is the
-         name's alone): semibold, a step down in size and in the muted ink, so
+         name's alone): semibold, a step down in size and in the softer ink, so
          it qualifies the name rather than competing with it. */
       :root[data-channel='nightly'] .channel {
         display: block;
@@ -243,70 +170,39 @@
         font-weight: 600;
         letter-spacing: -0.011em;
         line-height: 1;
-        color: var(--text-muted);
-        animation: settle var(--motion-normal) var(--ease) var(--motion-deliberate) both;
-      }
-
-      /* The tile and the word arrive once the sky has, so the eye lands on
-         the figure after the ground is in place. Opacity only: nothing moves,
-         so the wordmark never shifts under the reader. */
-      @keyframes settle {
-        from {
-          opacity: 0;
-        }
-        to {
-          opacity: 1;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        :root[data-channel='nightly'] .plate--night,
-        :root[data-channel='nightly'] .mark,
-        :root[data-channel='nightly'] .channel {
-          animation: none;
-        }
       }
 
       .status {
         margin-top: 20px;
         font-size: 12px;
         min-height: 18px;
-        color: var(--text-muted);
         transition: opacity 120ms var(--ease);
-      }
-
-      /* The dawn's mid-tones sit lighter than the night's, where the muted ink
-         falls to about 3:1; this lighter ink keeps the status line above 4.5:1
-         there. */
-      :root:not([data-channel='nightly']) .status {
-        color: rgba(244, 244, 244, 0.8);
       }
 
       /* One hairline, pinned to the very bottom edge of the window. It advances
          on leg COMPLETION, so it is a count of finished work rather than an
-         invented estimate. */
+         invented estimate. It is drawn in the ink, because the app's green
+         accent all but disappears on the orange. */
       .rail {
         position: absolute;
         left: 0;
         right: 0;
         bottom: 0;
         height: 2px;
-        background: rgba(252, 252, 252, 0.07);
+        background: var(--ink-line);
       }
 
       .rail-fill {
         height: 100%;
         width: 0%;
-        background: var(--accent-primary);
+        background: var(--ink);
         transition: width 420ms var(--ease);
       }
     </style>
   </head>
   <body>
-    <div class="plate plate--dawn"></div>
-    <div class="plate plate--night"></div>
     <div class="body">
-      <div class="mark" aria-hidden="true"><img src="./src/assets/brand/build-dog-figure.png" alt="" /></div>
+      <div class="mark" aria-hidden="true"></div>
       <div class="lockup">
         <div class="wordmark">BuildDog</div>
         <div class="channel">Nightly</div>
