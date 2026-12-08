@@ -10,7 +10,10 @@ import {
   Text,
   type SurfacePanel,
 } from '../../../../packages/extension-sdk/src/surfaces'
+import { studioGrantPrincipal } from '../../../../packages/studio-protocol/src/public'
+import { runAsInvoker, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
 import type { ModuleLifecycle } from '../../../main/modules/module-lifecycle'
+import { tailnetDeviceStudioScopes } from '../../../shared/tailnet'
 import type { McpConnectionContext, McpToolResult } from '../../../shared/modules/mcp-tools'
 import { createSurfacePanelHub, type SurfaceWorkerPort } from './surface-hub'
 import { createExtensionDevPanelTool } from './surface-check-tools'
@@ -119,3 +122,45 @@ test('a long text typed into a box that tells the worker of every change reaches
     outline.join('\n'),
   )
 }, 60_000)
+
+/** A paired device that may drive the chats, as the gateway reads it from its grant for one call. */
+const phone: ExtensionInvoker = {
+  principal: studioGrantPrincipal({ owner: false, scopes: tailnetDeviceStudioScopes(['conversation:operate']) }),
+  permissionCeiling: 'bypass',
+  label: 'the device "phone"',
+}
+const fromPhone: McpConnectionContext = {
+  metadata: { kind: 'remote-tailnet', deviceId: 'dev-1', deviceName: 'phone', verified: true },
+}
+
+/** The panel's view of who typed: the line that the worker wrote under the box. */
+const typedBy = (answer: Answer): string | undefined =>
+  (answer.data.outline as string[]).find((line) => line.includes('"owner"') || line.includes('"tailnet:'))
+
+test('a paired device views a development panel by its key, as itself, and is refused a folder’s path', async () => {
+  const { call } = harness()
+  const steps = [{ action: 'type', target: { label: 'Note' }, text: 'hi' }]
+  const asPhone = await runAsInvoker(phone, () => call({ moduleId: MODULE_ID, steps }, fromPhone))
+  assert.equal(asPhone.isError, false, JSON.stringify(asPhone.data))
+  assert.deepEqual(asPhone.data.refusals, [], 'its grant lets it change the panel')
+  // The panel hears the device by its own client id, the one its Studio connection has, and never a shared one.
+  assert.match(typedBy(asPhone) ?? '', /"tailnet:dev-1"/u, (asPhone.data.outline as string[]).join('\n'))
+
+  // The person's own agent is the owner, as the person's own windows are.
+  const asOwner = await call({ moduleId: MODULE_ID, steps })
+  assert.match(typedBy(asOwner) ?? '', /"owner"/u, (asOwner.data.outline as string[]).join('\n'))
+
+  // A folder's path is this machine's: a device names the extension by its key instead.
+  const byPath = await runAsInvoker(phone, () => call({ path: '/dev/notes' }, fromPhone))
+  assert.equal(byPath.isError, true)
+  assert.equal(byPath.data.error.code, 'not_permitted')
+}, 60_000)
+
+test('a caller whose client BuildDog cannot name is refused, rather than given an id that others share', async () => {
+  const { call } = harness()
+  const nameless = await runAsInvoker({ ...phone, label: 'someone' }, () =>
+    call({ moduleId: MODULE_ID }, { metadata: { kind: 'external-local' } }),
+  )
+  assert.equal(nameless.isError, true)
+  assert.equal(nameless.data.error.code, 'not_permitted')
+})

@@ -21,6 +21,7 @@ import {
 import { currentInvoker, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
 import { openableExtension } from '../../../main/modules/extension-panel-open'
 import { devModuleIdOf, type ExtensionDevBackend } from '../../../main/automation/extension-dev-tools'
+import { tailnetStudioClientId } from '../../../main/automation/tailnet/tailnet-studio-endpoint'
 import type { WorkerSurfaceInvoker } from '../workers/worker-protocol'
 import type { SurfaceInvokers } from './surface-hub'
 
@@ -69,21 +70,41 @@ let readerModule: Promise<ReaderModule> | null = null
 const loadReader = (): Promise<ReaderModule> =>
   (readerModule ??= import('../../../../packages/surface-reader/src/index'))
 
-function refusedRemote(context: McpConnectionContext | undefined): McpToolResult | null {
-  return context?.metadata.kind === 'remote-tailnet'
+/**
+ * A paired device names a development folder by its extension's key, never
+ * by its path: the paths are this machine's, as the sibling dev tools hold
+ * them. What it may do in the panel comes from its grant alone, as when it
+ * views the same panel over `surfaces.panel`. Kept to this one helper, so that
+ * a rule for the owner's own devices changes it in one place.
+ */
+export function refusedFolderPath(
+  args: Record<string, unknown>,
+  context: McpConnectionContext | undefined,
+): McpToolResult | null {
+  return context?.metadata.kind === 'remote-tailnet' && args.path !== undefined
     ? toolError(
         'not_permitted',
-        'Development folders are paths on the machine BuildDog runs on; a paired device cannot use them.',
+        'Development folders are paths on the machine BuildDog runs on; a paired device names one by its "moduleId".',
       )
     : null
 }
 
-/** The panel's view of the caller: the person when the caller acts as the person, else a client of its own. */
-function surfaceInvokerOf(invoker: ExtensionInvoker): WorkerSurfaceInvoker {
+/**
+ * The panel's view of the caller, as `surfaceInvokerOfGrant` builds it for a
+ * Studio connection: `owner` for the person's own agents, and a paired device
+ * by its own client id and name, with what its grant holds now (the caller's
+ * principal is read from that grant). Null for a caller whose client BuildDog
+ * cannot name, which is refused rather than given an id that others share.
+ */
+export function surfaceInvokerOfCaller(
+  invoker: ExtensionInvoker,
+  context: McpConnectionContext | undefined,
+): WorkerSurfaceInvoker | null {
   const grants = [...invoker.principal.permissions]
-  return invoker.principal.owner
-    ? { clientId: 'owner', grants }
-    : { clientId: 'agent', deviceName: invoker.label, grants }
+  if (invoker.principal.owner) return { clientId: 'owner', grants }
+  const deviceId = context?.metadata.kind === 'remote-tailnet' ? context.metadata.deviceId : undefined
+  if (!deviceId) return null
+  return { clientId: tailnetStudioClientId(deviceId), deviceName: context?.metadata.deviceName ?? deviceId, grants }
 }
 
 /** A target the way the headless window finds one: by type, role, text, label or key. */
@@ -263,8 +284,8 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
     },
     mutates: true,
     handler: async (args, context) => {
-      const remote = refusedRemote(context)
-      if (remote) return remote
+      const byPath = refusedFolderPath(args, context)
+      if (byPath) return byPath
       const backend = deps.backend()
       const lifecycle = backend?.lifecycle()
       const hub = backend?.surfaces?.()
@@ -299,6 +320,13 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
             : `${moduleId} has no surface panel ("ui": "surface" in its extension.json).`,
         )
 
+      // Who acts: the caller, as `bindDevToolsToCaller` set it for this call, read once for the viewer's life.
+      const extensionInvoker = currentInvoker()
+      const surfaceInvoker = surfaceInvokerOfCaller(extensionInvoker, context)
+      if (!surfaceInvoker)
+        return toolError('not_permitted', 'BuildDog cannot tell which client this connection is, so it opens no panel.')
+      const invokers: SurfaceInvokers = { surface: surfaceInvoker, extension: extensionInvoker }
+
       let reader: ReturnType<ReaderModule['createSurfaceReader']>
       try {
         reader = (await loadReader()).createSurfaceReader({
@@ -319,9 +347,6 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         )
       }
 
-      // Who acts: the caller, as `bindDevToolsToCaller` set it for this call, read once for the viewer's life.
-      const extensionInvoker = currentInvoker()
-      const invokers: SurfaceInvokers = { surface: surfaceInvokerOf(extensionInvoker), extension: extensionInvoker }
       const connectionId = `extension-dev-panel:${randomUUID()}`
       const refusals: string[] = []
       const errors: string[] = []
