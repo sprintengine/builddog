@@ -423,7 +423,7 @@ export function ChartView({ node }: Props): JSX.Element {
                     </div>
                   ))}
                   {stacked && series.length > 1 ? (
-                    <div className="mt-0.5 flex items-center gap-2 border-t border-[color:var(--border-subtle)] pt-1.5 text-meta">
+                    <div className="mt-1.5 flex items-center gap-2 text-meta">
                       <span className="tabular-nums font-medium text-[color:var(--text-strong)]">
                         {formatValue(series.reduce((sum, each) => sum + (valueOf(readout, each.key) ?? 0), 0))}
                       </span>
@@ -555,7 +555,7 @@ export function StatView({ node }: Props): JSX.Element {
 
 function ChangeArrow({ up }: { up: boolean }): JSX.Element {
   return (
-    <svg viewBox="0 0 12 12" className="size-3" aria-hidden="true">
+    <svg viewBox="0 0 12 12" className="icon-xs" aria-hidden="true">
       <path
         d={up ? 'M6 9.5V2.5M3 5.5l3-3 3 3' : 'M6 2.5v7M3 6.5l3 3 3-3'}
         fill="none"
