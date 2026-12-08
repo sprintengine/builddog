@@ -9,6 +9,7 @@ import { IconButton } from "../../../components/IconButton";
 import { PrimaryButton } from "../../../components/PrimaryButton";
 import { CloseIcon } from "../../../components/glyphs";
 import { useReducedMotion } from "../../../components/motion";
+import { useSheetHandoff } from "../../../components/useSheetHandoff";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { iconSize, radius, space, typography } from "../../../theme/tokens";
 import { copy } from "../../../../../src/shared/copy";
@@ -88,7 +89,14 @@ function MenuRow({
   );
 }
 
-function MenuItemView({ node, onChosen }: { node: ComponentNode; onChosen: () => void }) {
+/**
+ * How a menu's sheet closes for a chosen item: `close` shuts it, and `after`
+ * runs the item's action once it has gone, because iOS shows no Dialog or
+ * Drawer that the action opens while the sheet is still sliding away.
+ */
+type MenuClose = { close: () => void; after: (action: () => void) => void };
+
+function MenuItemView({ node, onChosen }: { node: ComponentNode; onChosen: MenuClose }) {
   const view = usePanelView();
   const gestures = useContext(PhoneGesturesContext);
   const callback = callbackOf(node.props.onSelect);
@@ -107,16 +115,18 @@ function MenuItemView({ node, onChosen }: { node: ComponentNode; onChosen: () =>
           // and granted just before the item's own press: closing a menu that
           // the panel holds sends its change first, which must not spend the grant.
           const stood = gestures ? isControlSettled(gestures, id) : false;
-          onChosen();
-          view.grantGesture(stood);
-          view.send(callback, []);
+          onChosen.close();
+          onChosen.after(() => {
+            view.grantGesture(stood);
+            view.send(callback, []);
+          });
         }}
       />
     </View>
   );
 }
 
-function MenuItems({ menu, onChosen }: { menu: ComponentNode; onChosen: () => void }) {
+function MenuItems({ menu, onChosen }: { menu: ComponentNode; onChosen: MenuClose }) {
   return (
     <>
       {itemsOf(menu).map((item, index) => (
@@ -157,6 +167,7 @@ function useMenuOpen(node: ComponentNode): { open: boolean; setOpen: (next: bool
 /** A Menu with its button: the button opens a sheet of the menu's items. */
 export function MenuView({ node, path }: Props) {
   const view = usePanelView();
+  const handoff = useSheetHandoff();
   const { open, setOpen, held } = useMenuOpen(node);
   const trigger = triggerOf(node);
   const empty = itemsOf(node).length === 0;
@@ -180,8 +191,13 @@ export function MenuView({ node, path }: Props) {
       >
         {view.renderChildren([trigger], path)}
       </MenuTriggerContext.Provider>
-      <BottomSheet visible={open && !view.inert && !empty} onClose={() => setOpen(false)} title={label}>
-        <MenuItems menu={node} onChosen={() => setOpen(false)} />
+      <BottomSheet
+        visible={open && !view.inert && !empty}
+        onClose={() => setOpen(false)}
+        onDismiss={handoff.onDismiss}
+        title={label}
+      >
+        <MenuItems menu={node} onChosen={{ close: () => setOpen(false), after: handoff.after }} />
       </BottomSheet>
     </>
   );
@@ -212,6 +228,7 @@ export function useContextMenu(
 ): ContextMenuHandlers {
   const view = usePanelView();
   const { colors } = useTheme();
+  const handoff = useSheetHandoff();
   const menu = contextMenuOf(node);
   const [open, setOpen] = useState(false);
   const own = menu !== null && itemsOf(menu).length > 0;
@@ -229,8 +246,8 @@ export function useContextMenu(
       if (!view.inert) setOpen(true);
     },
     sheet: (
-      <BottomSheet visible={open && !view.inert} onClose={close} title={label}>
-        {own && menu ? <MenuItems menu={menu} onChosen={close} /> : null}
+      <BottomSheet visible={open && !view.inert} onClose={close} onDismiss={handoff.onDismiss} title={label}>
+        {own && menu ? <MenuItems menu={menu} onChosen={{ close, after: handoff.after }} /> : null}
         {own && extra.length > 0 ? <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} /> : null}
         {extra.map((item) => (
           <MenuRow
@@ -279,7 +296,7 @@ export function DialogView({ node, path }: Props) {
   const cancelLabel = text(node.props.cancelLabel);
   const title = String(node.props.title ?? "");
   return (
-    <Modal animationType={reducedMotion ? "none" : "fade"} onRequestClose={close} transparent visible={open}>
+    <Modal animationType={reducedMotion ? "none" : "fade"} onRequestClose={close} transparent visible={open && !view.inert}>
       <Pressable
         accessibilityLabel={copy.phone.components.bottomSheet.close(title)}
         accessibilityRole="button"
@@ -327,7 +344,7 @@ export function DrawerView({ node, path }: Props) {
   const view = usePanelView();
   const { open, close } = useOverlayOpen(node);
   return (
-    <BottomSheet visible={open} onClose={close} title={String(node.props.title ?? "")}>
+    <BottomSheet visible={open && !view.inert} onClose={close} title={String(node.props.title ?? "")}>
       <ColumnContext.Provider value={true}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
     </BottomSheet>
   );

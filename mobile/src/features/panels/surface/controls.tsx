@@ -194,8 +194,10 @@ export function ListItemView({ node, path }: Props) {
 /** A field's label above it, or kept as its name alone (`labelHidden`). */
 function Labelled({ label, hidden, aside, children }: { label: string; hidden: boolean; aside?: ReactNode; children: ReactNode }) {
   const { colors } = useTheme();
+  // In a row, a field takes the room that is left and gives it back, so the buttons after it stay on screen.
+  const inColumn = useContext(ColumnContext);
   return (
-    <View style={styles.labelled}>
+    <View style={[styles.labelled, inColumn ? null : styles.flexible]}>
       {hidden ? null : (
         <View style={styles.labelRow}>
           <Text style={[typography.meta, styles.grow, { color: colors.textDefault, fontWeight: fontWeight.medium }]}>{label}</Text>
@@ -492,8 +494,11 @@ export function SliderView({ node }: Props) {
   };
   const responder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => !latest.current.disabled,
-      onMoveShouldSetPanResponder: () => !latest.current.disabled,
+      // A finger that lands on the slider while it scrolls the page is the page's.
+      // The slider takes the touch only once it moves more sideways than up or down.
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        !latest.current.disabled && Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event) => {
         latest.current.hold(true);
@@ -571,6 +576,7 @@ const styles = StyleSheet.create({
   },
   listItemChildren: { minWidth: 0 },
   labelled: { gap: space["2xs"], minWidth: 0 },
+  flexible: { flexGrow: 1, flexShrink: 1 },
   labelRow: { flexDirection: "row", alignItems: "baseline", gap: space.sm },
   input: {
     minHeight: controlSize.md,

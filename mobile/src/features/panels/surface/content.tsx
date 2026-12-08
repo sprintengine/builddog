@@ -84,7 +84,8 @@ export function TextView({ node, path }: Props) {
     TEXT_SIZE[String(size)] ?? {},
     WEIGHT[String(weight)] ? { fontWeight: WEIGHT[String(weight)] } : {},
     ink ? { color: ink } : {},
-    footer && !inline ? { flexShrink: 1 } : {},
+    // A line of text in a row shrinks and wraps, as it does on the web, rather than pushing what follows it off the edge.
+    inline ? {} : { flexShrink: 1 },
   ];
   return (
     <Text ref={ref as never} style={style} {...(truncate || footer ? { numberOfLines: 1 } : {})}>
@@ -105,7 +106,7 @@ export function HeadingView({ node, path }: Props) {
   const level = Number(node.props.level ?? 1);
   const ref = useGestureRef(linkIdsOf(node.children));
   return (
-    <Text ref={ref as never} accessibilityRole="header" style={[HEADING[level] ?? HEADING[1], { color: colors.textPrimary }]}>
+    <Text ref={ref as never} accessibilityRole="header" style={[HEADING[level] ?? HEADING[1], { color: colors.textPrimary, flexShrink: 1 }]}>
       <InlineContext.Provider value={true}>{view.renderChildren(node.children, path)}</InlineContext.Provider>
     </Text>
   );

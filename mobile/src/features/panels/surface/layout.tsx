@@ -38,7 +38,7 @@ export function StackView({ node, path }: Props) {
   const view = usePanelView();
   const align = typeof node.props.align === "string" ? node.props.align : undefined;
   return (
-    <View style={{ gap: gapOf(node.props.gap, "sm"), alignItems: align ? ALIGN[align] : "stretch", minWidth: 0 }}>
+    <View style={{ gap: gapOf(node.props.gap, "sm"), alignItems: align ? ALIGN[align] : "stretch", minWidth: 0, flexShrink: 1 }}>
       <ColumnContext.Provider value={align === undefined}>{view.renderChildren(node.children, path)}</ColumnContext.Provider>
     </View>
   );
@@ -110,8 +110,8 @@ export function BoxView({ node, path }: Props) {
   const margin = pad(p.margin);
   if (margin !== undefined) style.margin = margin;
   if (p.grow === true) style.flexGrow = 1;
-  if (p.shrink === false) style.flexShrink = 0;
-  else if (p.shrink === true) style.flexShrink = 1;
+  // A view in a row shrinks on the web unless told not to, and React Native's does not, so the phone says so.
+  style.flexShrink = p.shrink === false ? 0 : 1;
   if (p.border === true || typeof p.border === "string") {
     style.borderWidth = StyleSheet.hairlineWidth;
     const tone = toneOf(p.border);
@@ -366,7 +366,7 @@ export function FieldView({ node, path }: Props) {
 const styles = StyleSheet.create({
   column: { gap: space.sm, minWidth: 0 },
   grow: { flex: 1, minWidth: 0 },
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, minWidth: 0 },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, minWidth: 0, flexShrink: 1 },
   cardHead: { gap: space["3xs"] },
   tabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 1 },
   tab: {

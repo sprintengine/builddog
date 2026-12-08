@@ -109,6 +109,9 @@ export function BoardView({ node, path }: Props) {
   const lanes = useMemo(() => lanesOf(node), [node]);
   const onMove = callbackOf(node.props.onMove);
   const [drag, setDrag] = useState<Drag | null>(null);
+  // A card that is held, from the moment it lifts: the board's own sideways
+  // scroll is off until it is let go, so that the scroll cannot take the drag.
+  const [lifted, setLifted] = useState(false);
   const scroller = useRef<ScrollView | null>(null);
   const frame = useRef<View | null>(null);
   const laneViews = useRef(new Map<string, Measurable>()).current;
@@ -196,6 +199,7 @@ export function BoardView({ node, path }: Props) {
     finger.current = null;
     setDrag(null);
     setFloatCard(null);
+    setLifted(false);
     view.holdScroll(false);
   }, [view]);
 
@@ -215,6 +219,7 @@ export function BoardView({ node, path }: Props) {
       lift: () => {
         if (view.inert || !onMove) return;
         view.holdScroll(true);
+        setLifted(true);
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
         const box = frame.current as unknown as Measurable | null;
         if (!box) return;
@@ -277,7 +282,7 @@ export function BoardView({ node, path }: Props) {
         <ScrollView
           ref={scroller}
           horizontal
-          scrollEnabled={drag === null}
+          scrollEnabled={drag === null && !lifted}
           showsHorizontalScrollIndicator={false}
           onScroll={(event) => {
             scroll.current.x = event.nativeEvent.contentOffset.x;

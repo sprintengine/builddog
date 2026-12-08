@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
 import type { RelativeTimeFormat, TreeItemData } from "../../../../../packages/extension-sdk/src/components/catalog";
 import type { ComponentNode } from "../../../../../packages/extension-sdk/src/components/tree";
@@ -42,6 +42,18 @@ function columnStyle(column: Column): ViewStyle {
   return width === undefined
     ? { flex: 1, flexBasis: 0, minWidth: MIN_WIDTH[column.minWidth ?? "auto"] }
     : { width, minWidth: MIN_WIDTH[column.minWidth ?? "auto"] };
+}
+
+/**
+ * The width that a table's columns need: a fixed column's own, and at least
+ * the narrowest step for one that shares the rest. A table that needs more
+ * than the phone's width scrolls sideways rather than losing its columns.
+ */
+function neededWidth(columns: readonly Column[]): number {
+  return columns.reduce((sum, column) => {
+    const min = MIN_WIDTH[column.minWidth ?? "auto"];
+    return sum + (WIDTH[column.width ?? "auto"] ?? Math.max(min, WIDTH.xs ?? 0));
+  }, 0);
 }
 
 function CellContent({ cell, locale, color }: { cell: Cell | undefined; locale: string; color: string }) {
@@ -89,6 +101,7 @@ export function TableView({ node }: { node: ComponentNode; path: string }) {
   const selected = new Set(selection.value);
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
   const shown = visibleColumns(columns, width);
+  const inner = Number.isFinite(width) ? Math.max(width, neededWidth(shown)) : undefined;
 
   // Paging: ask once per list (its length and its first and last rows), when
   // the end comes into reach and no page is loading. A page that finished
@@ -221,37 +234,46 @@ export function TableView({ node }: { node: ComponentNode; path: string }) {
       onLayout={(event) => setWidth(event.nativeEvent.layout.width || Number.POSITIVE_INFINITY)}
       style={[styles.table, { borderColor: colors.borderSubtle }]}
     >
-      {header}
-      {max === undefined ? (
-        <>
-          {rows.map(drawRow)}
-          {foot}
-          {empty}
-        </>
-      ) : (
-        <FlatList
-          data={rows}
-          keyExtractor={(row) => row.key}
-          renderItem={({ item }) => drawRow(item)}
-          nestedScrollEnabled
-          style={{ maxHeight: max }}
-          onEndReachedThreshold={0.5}
-          onEndReached={() => setEndInReach(true)}
-          onScroll={(event) => {
-            const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-            const reach = contentOffset.y + layoutMeasurement.height >= contentSize.height - TABLE_ROW_HEIGHT * 10;
-            if (reach !== endInReach) setEndInReach(reach);
-            if (!failed.current) return;
-            failed.current = false;
-            askedFor.current = null;
-            setRetry((count) => count + 1);
-          }}
-          scrollEventThrottle={100}
-          ListFooterComponent={foot}
-          ListEmptyComponent={empty}
-          extraData={`${selection.value.join("\u0000")}\u0000${shown.length}`}
-        />
-      )}
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEnabled={inner !== undefined && inner > width}
+      >
+        <View style={inner === undefined ? styles.grow : { width: inner }}>
+          {header}
+          {max === undefined ? (
+            <>
+              {rows.map(drawRow)}
+              {foot}
+              {empty}
+            </>
+          ) : (
+            <FlatList
+              data={rows}
+              keyExtractor={(row) => row.key}
+              renderItem={({ item }) => drawRow(item)}
+              nestedScrollEnabled
+              style={{ maxHeight: max }}
+              onEndReachedThreshold={0.5}
+              onEndReached={() => setEndInReach(true)}
+              onScroll={(event) => {
+                const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+                const reach = contentOffset.y + layoutMeasurement.height >= contentSize.height - TABLE_ROW_HEIGHT * 10;
+                if (reach !== endInReach) setEndInReach(reach);
+                if (!failed.current) return;
+                failed.current = false;
+                askedFor.current = null;
+                setRetry((count) => count + 1);
+              }}
+              scrollEventThrottle={100}
+              ListFooterComponent={foot}
+              ListEmptyComponent={empty}
+              extraData={`${selection.value.join("\u0000")}\u0000${shown.length}`}
+            />
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -367,6 +389,7 @@ export function TreeView({ node }: { node: ComponentNode; path: string }) {
 const styles = StyleSheet.create({
   off: { opacity: 0.45 },
   shrink: { flexShrink: 1, minWidth: 0 },
+  grow: { flexGrow: 1 },
   table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.control, overflow: "hidden" },
   tableHead: { minHeight: controlSize.sm },
   tableRow: {
