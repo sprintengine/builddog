@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { OutlineButton } from '../../ui/Buttons'
 import { InlineNotice } from '../../ui/InlineNotice'
 import { Spinner } from '../../ui/Spinner'
 import { useLaunchableCliOptions } from '../../workspace/agentComposer/useAgentComposer'
@@ -10,7 +11,8 @@ import type { SurfacePanelSession } from './surfacePanelSession'
 // A surface panel as a window draws it: the reader's tree in BuildDog's own
 // controls (ComponentsView), the sentence of an action that the panel
 // refused above it, and, while the panel cannot be drawn, the one sentence
-// that says why. Desktop windows and browser tabs draw it the same way.
+// that says why, with one action that subscribes afresh. Desktop windows and
+// browser tabs draw it the same way.
 
 // A panel quicker than this shows no spinner at all.
 const LOADING_GRACE_MS = 300
@@ -38,11 +40,22 @@ export function SurfacePanelView({
   }, [])
 
   const tree = state.view?.ok ? state.view.tree : null
+  const retry = (
+    <OutlineButton size="sm" onClick={() => session.retry()}>
+      {copy.extensions.surfacePanel.tryAgain}
+    </OutlineButton>
+  )
   if (!tree) {
     return (
-      <div className="flex h-full items-center justify-center p-[var(--sem-space-lg)]" aria-busy={!state.unavailable}>
+      <div
+        className="flex h-full flex-col items-center justify-center gap-[var(--sem-space-md)] p-[var(--sem-space-lg)]"
+        aria-busy={!state.unavailable}
+      >
         {state.unavailable ? (
-          <p className="max-w-[40ch] text-center text-muted">{state.unavailable}</p>
+          <>
+            <p className="max-w-[40ch] text-center text-muted">{state.unavailable}</p>
+            {retry}
+          </>
         ) : waited ? (
           <Spinner label={copy.extensions.surfacePanel.loading} />
         ) : null}
@@ -50,13 +63,15 @@ export function SurfacePanelView({
     )
   }
   const notice = state.unavailable ?? state.refused
+  // A refusal answers one action, and the panel goes on: only a panel that stopped is tried again.
+  const action = state.unavailable ? retry : undefined
   return (
     <div
       className="relative isolate flex h-full min-h-0 flex-col overflow-hidden"
       data-surface-panel=""
       data-overlay-scope=""
     >
-      {notice ? <InlineNotice tone="warn" title={notice} className="m-[var(--sem-space-sm)]" /> : null}
+      {notice ? <InlineNotice tone="warn" title={notice} action={action} className="m-[var(--sem-space-sm)]" /> : null}
       <div
         className="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"
         data-components-scroll=""

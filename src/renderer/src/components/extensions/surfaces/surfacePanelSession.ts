@@ -26,8 +26,10 @@ import { copy } from '../../../../../shared/copy'
 // Studio may end a viewer and make another under a new id (the panel started
 // again, the client fell behind, the worker restarted, the connection came
 // back); the first envelope under the new id is a snapshot, which the reader
-// takes as a fresh start. An action names the viewer of the newest envelope
-// that was applied, so the Studio drops one from before a fresh start.
+// takes as a fresh start, and an envelope under a new id that is not one is
+// refused. An action names the viewer of the newest envelope that was
+// applied, so the Studio drops one from before a fresh start. A panel that
+// stopped is tried again by subscribing afresh (`retry`).
 
 /** What a surface panel session needs of a Studio client. */
 export type SurfacePanelClient = Pick<StudioClient, 'subscribe' | 'request'>
@@ -53,6 +55,8 @@ export type SurfacePanelSession = {
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
   /** The panel was opened again with new `args`: sent now, or once the panel can be drawn. */
   reopen(args: unknown): void
+  /** Subscribe afresh, with the newest args: the person's way back to a panel that stopped. */
+  retry(): void
   close(): void
 }
 
@@ -76,6 +80,9 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
   let closed = false
   // An opening that came while no viewer was there, sent to the next one.
   let opening: { args: unknown } | null = null
+  // The newest args: what a fresh subscription opens with, and what a viewer that the Studio made again is sent.
+  let args: { value: unknown } | null = options.panel.args === undefined ? null : { value: options.panel.args }
+  let reopened = false
 
   function change(next: Partial<SurfacePanelState>): void {
     state = { ...state, ...next, revision: state.revision + 1 }
@@ -90,8 +97,10 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
         change({ refused: copy.extensions.surfacePanel.actionTooLarge })
         return
       }
-      // Answered in an envelope; a refusal of the request itself has nothing to tell the person.
-      void options.client.request('surfaces.act', { viewer: to, up }).catch((error: unknown) => {
+      // Answered in an envelope; a refusal of the request itself has nothing to tell the person. Its command id
+      // is its own, so an action sent again after a lost connection reaches the panel once.
+      const commandId = globalThis.crypto.randomUUID()
+      void options.client.request('surfaces.act', { viewer: to, up, commandId }).catch((error: unknown) => {
         options.warn?.(`an action was not sent: ${error instanceof Error ? error.message : String(error)}`)
       })
     },
@@ -126,16 +135,27 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
     }
     // A new viewer starts with its snapshot; until the reader has taken it, nothing is sent under it.
     const fresh = payload.viewer !== viewer
+    if (fresh && !down.messages?.some((message) => 'createSurface' in message)) {
+      viewer = null
+      options.warn?.('an envelope under a new viewer was not a snapshot, so it was refused')
+      change({ unavailable: copy.extensions.surfacePanel.unreadable })
+      return
+    }
     const received = reader.receive(down)
     if (!received.ok) {
       options.warn?.(`an envelope was refused: ${received.error}`)
-      if (fresh) return
+      if (fresh) {
+        viewer = null
+        change({ unavailable: copy.extensions.surfacePanel.unreadable })
+        return
+      }
     }
     viewer = payload.viewer
-    if (fresh && opening) {
-      const { args } = opening
+    if (fresh && (opening || (reopened && args))) {
+      // A viewer that the Studio made again opened with the args that its subscription began with.
+      const next = opening ? opening.args : args!.value
       opening = null
-      sendReopen(args)
+      sendReopen(next)
     }
     change({
       view: reader.view(),
@@ -146,25 +166,35 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
     })
   }
 
-  function sendReopen(args: unknown): void {
+  function sendReopen(next: unknown): void {
+    args = { value: next }
+    reopened = true
     const to = viewer
     if (closed || to === null) {
-      opening = { args }
+      opening = { args: next }
       return
     }
     void options.client
-      .request('surfaces.reopen', { viewer: to, ...(args === undefined ? {} : { args }) })
+      .request('surfaces.reopen', { viewer: to, ...(next === undefined ? {} : { args: next }) })
       .catch(() => undefined)
   }
 
-  const unsubscribe = options.client.subscribe('surfaces.panel', options.panel, {
-    onPayload: heard,
-    onEnd: (error) => {
-      if (closed) return
-      viewer = null
-      change({ unavailable: error?.message ?? copy.extensions.surfacePanel.ended })
-    },
-  })
+  function subscribe(): () => void {
+    const { args: _first, ...panel } = options.panel
+    return options.client.subscribe(
+      'surfaces.panel',
+      { ...panel, ...(args === null ? {} : { args: args.value }) },
+      {
+        onPayload: heard,
+        onEnd: (error) => {
+          if (closed) return
+          viewer = null
+          change({ unavailable: error?.message ?? copy.extensions.surfacePanel.ended })
+        },
+      },
+    )
+  }
+  let unsubscribe = subscribe()
 
   return {
     state: () => state,
@@ -181,6 +211,16 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
       reader.dispatch(callback, args, extra)
     },
     reopen: sendReopen,
+    retry() {
+      if (closed) return
+      unsubscribe()
+      viewer = null
+      opening = null
+      // The new subscription opens with the newest args itself.
+      reopened = false
+      change({ unavailable: null, refused: null })
+      unsubscribe = subscribe()
+    },
     close() {
       if (closed) return
       closed = true

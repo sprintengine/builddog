@@ -74,6 +74,7 @@ function tasksPanel() {
 function studioOver(panel: ReturnType<typeof tasksPanel>) {
   const owner: SurfaceInvoker = { clientId: 'owner', grants: ['extension:read', 'extension:operate'] }
   let listener: ((payload: StudioSurfacePush) => void) | null = null
+  const subscriptions: unknown[] = []
   let made = 0
   let current = ''
   const subscribeViewer = (workspaceId: string | null) => {
@@ -89,6 +90,7 @@ function studioOver(panel: ReturnType<typeof tasksPanel>) {
   }
   const client = {
     subscribe(_topic: string, params: { workspaceId: string | null }, heard: { onPayload(payload: never): void }) {
+      subscriptions.push(structuredClone(params))
       listener = heard.onPayload as (payload: StudioSurfacePush) => void
       subscribeViewer(params.workspaceId)
       return () => panel.server.unsubscribe(current)
@@ -108,6 +110,9 @@ function studioOver(panel: ReturnType<typeof tasksPanel>) {
     },
     /** The worker runs again: a new viewer, which is sent a fresh snapshot. */
     again: () => subscribeViewer(null),
+    /** An envelope as a hostile Studio might send it, under any viewer id. */
+    send: (payload: StudioSurfacePush) => listener?.(payload),
+    subscriptions,
   }
 }
 
@@ -158,4 +163,48 @@ test('a surface panel is drawn, refused and started again through the code that 
   await settle(panel)
   expect(host.textContent).toContain('Alpha')
   expect(host.textContent).not.toContain('switched off')
+})
+
+test('a panel that stopped is tried again by subscribing afresh with the newest args, and a new viewer must start with a snapshot', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const panel = tasksPanel()
+  const studio = studioOver(panel)
+  const session = createSurfacePanelSession({
+    client: studio.client,
+    panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null, args: 'first' },
+    openUrl: () => undefined,
+    openChat: () => undefined,
+    openFile: () => undefined,
+  })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root: Root = createRoot(host)
+  act(() => root.render(<SurfacePanelView session={session} openLink={() => undefined} locale="en" />))
+  cleanup = () => {
+    act(() => root.unmount())
+    session.close()
+    host.remove()
+  }
+  await settle(panel)
+  expect(host.textContent).toContain('Alpha')
+
+  // An envelope under a viewer id that the reader does not hold, which does not create the surface, is refused.
+  act(() =>
+    studio.send({
+      type: 'down',
+      viewer: 'made-up',
+      down: { surface: 'tasks', revision: 9, appliedEdit: 0, messages: [] },
+    }),
+  )
+  expect(host.textContent).toContain('could not read')
+
+  // The person tries again: a fresh subscription, with the args that the panel was opened with last.
+  act(() => session.reopen('second'))
+  const again = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Try again')!
+  expect(again).toBeTruthy()
+  act(() => click(again))
+  await settle(panel)
+  expect(studio.subscriptions.at(-1)).toMatchObject({ args: 'second' })
+  expect(host.textContent).not.toContain('could not read')
+  expect(host.textContent).toContain('Alpha')
 })

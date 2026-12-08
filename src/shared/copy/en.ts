@@ -787,6 +787,8 @@ export const en = {
       ended: 'This panel is no longer served here.',
       loading: 'Opening the panel',
       noStudio: 'This window does not reach the machine that this panel belongs to.',
+      unreadable: 'The panel sent something that this window could not read.',
+      tryAgain: 'Try again',
     },
     // src/renderer/src/components/extensions/extensionOpener.ts
     extensionOpener: {
