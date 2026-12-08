@@ -298,6 +298,9 @@ extension built against 3.x must be rewritten to this one.
 
 ### Code
 
+- **MCP.** `McpConnectionMetadata.ownersDevice`: true when the calling paired
+  device is the owner's own, paired with `machine:operate`. The transport sets
+  it from the pairing at each call. A missing value means false.
 - A panel, door or settings section names an `entry`: a module exporting
   `mount(root, studio)`, loaded as written (see "No build step"), which draws into `root`, calls
   `studio.ready()` once drawn, and may return a cleanup. Studio loads it into
