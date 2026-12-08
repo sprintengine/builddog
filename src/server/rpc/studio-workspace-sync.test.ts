@@ -29,9 +29,9 @@ import { testChatViewAddressing } from '../../shared/chat-views.test-helper'
 // makes a change and hears it on the stream (its own included, which it takes
 // once by its sequence), a retried change is recorded once, a window's backup
 // goes and comes back, what only a desktop window can say is not taken from a
-// browser, a browser tab starts a chat with no project, a connection held to
-// the folders Studio knows makes a workspace only in one of them, and a paired
-// device reaches none of it, whatever it holds.
+// browser, every owner's client starts a chat with no project and names any
+// folder, and a paired device that is not the owner's reaches none of it,
+// whatever it holds.
 
 const cleanups: Array<() => unknown> = []
 afterEach(async () => {
@@ -208,25 +208,18 @@ test('a paired device reaches none of it, whatever it holds', async () => {
   assert.notEqual(ended.t, 'push')
 })
 
-test('a browser’s window-only state is not taken, a browser tab starts a chat with no project, and a connection held to known folders makes a workspace only in one', async () => {
+test('a browser’s window-only state is not taken, and every owner’s client starts a chat with no project and names any folder', async () => {
   const { sync, told } = registry()
-  // Studio knows its own stores only to read from: no workspace is made in one.
-  const chat = () =>
-    ({
-      isKnownFolder: async (path: string, purpose: string) =>
-        purpose !== 'write' && path.startsWith('/Users/dev/data/'),
-    }) as never
   const router = createStudioRpcRouter({
     backend: createFakeBackend(),
     info: () => ({}) as never,
     workspaceSync: sync,
-    chat,
   })
   cleanups.push(() => router.close())
   const grant: StudioGrant = studioWindowGrant()
   const window = { connectionId: 'w', slot: 1, ownWindow: true }
   const tab = { connectionId: 't', slot: 2, ownWindow: false, browser: true }
-  const tailnet = { connectionId: 'n', slot: 3, ownWindow: false, browser: true, knownFoldersOnly: true }
+  const paired = { connectionId: 'n', slot: 3, ownWindow: false, audited: true }
   const ask = (method: string, params: unknown, context: object) =>
     router.handle(grant, method as never, params as never, context as never) as Promise<{
       ok: boolean
@@ -241,40 +234,25 @@ test('a browser’s window-only state is not taken, a browser tab starts a chat 
   await ask('workspaceSync.setSettledChatsSettings', { commandId: 's-1', settings: { autoSettle: true } }, tab)
   assert.deepEqual(told.settled, [])
 
-  const created = {
-    commandId: 'c-1',
-    windowId: 'primary',
-    command: {
-      type: 'workspace.created',
-      payload: { insert: { kind: 'folder_head', folderPath: '/Users/dev/elsewhere' } },
-    },
-  }
-  // "No project" is any owner's client's, a browser tab included. A connection
-  // held to the folders Studio knows makes no folder in Studio's own store.
-  assert.equal((await ask('projectlessChats.root', {}, tailnet)).error?.code, 'unavailable')
-  assert.equal(
-    (await ask('projectlessChats.createFolder', { commandId: 'p-1', prompt: 'hi' }, tailnet)).error?.code,
-    'unavailable',
-  )
-  for (const context of [tab, window]) assert.equal((await ask('projectlessChats.root', {}, context)).ok, true)
+  // "No project" is any owner's client's, a browser tab and a paired machine's included.
+  for (const context of [tab, window, paired]) assert.equal((await ask('projectlessChats.root', {}, context)).ok, true)
   assert.equal((await ask('projectlessChats.createFolder', { commandId: 'p-2', prompt: 'hi' }, tab)).ok, true)
 
-  const refused = await ask('workspaceSync.dispatch', created, tailnet)
-  assert.equal(refused.error?.code, 'invalid_params')
-  const inStore = {
-    ...created,
-    commandId: 'c-3',
-    command: {
-      type: 'workspace.created',
-      payload: { insert: { kind: 'folder_head', folderPath: '/Users/dev/data/conversation-attachments' } },
-    },
+  // An owner's grant names any folder for a workspace, from whichever connection; the registry decides the rest.
+  for (const [context, commandId] of [
+    [window, 'c-1'],
+    [paired, 'c-2'],
+  ] as const) {
+    const created = {
+      commandId,
+      windowId: 'primary',
+      command: {
+        type: 'workspace.created',
+        payload: { insert: { kind: 'folder_head', folderPath: `/Users/dev/elsewhere-${commandId}` } },
+      },
+    }
+    assert.notEqual((await ask('workspaceSync.dispatch', created, context)).error?.code, 'invalid_params')
   }
-  assert.equal((await ask('workspaceSync.dispatch', inStore, tailnet)).error?.code, 'invalid_params')
-  // Studio's own window names any folder; the registry decides the rest.
-  assert.notEqual(
-    (await ask('workspaceSync.dispatch', { ...created, commandId: 'c-2' }, window)).error?.code,
-    'invalid_params',
-  )
 })
 
 test('a new chat is answered only once it is committed, so a kill right after the answer still lists it', async () => {

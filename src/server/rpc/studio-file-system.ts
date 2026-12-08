@@ -21,10 +21,9 @@ import type { StudioRequestContext } from './studio-rpc-types'
 // reads `chat.ts` declares, which the same core serves with or without a
 // chat surface.
 //
-// Who may name what. An owner's own connection names any path as written.
-// Every other connection, and an owner's held to known folders (a tailnet
-// one), names a path only where it really is inside the folders Studio
-// knows: the path is resolved first, every link followed and every `..`
+// Who may name what. An owner's grant names any path as written, however its
+// connection reached Studio. Every other grant names a path only where it
+// really is inside the folders Studio knows: the path is resolved first, every link followed and every `..`
 // taken (`confineToRoots`), and the work is done on that real path, so a link
 // swapped after the check cannot lead elsewhere. A path outside is answered
 // as not there. Writes are held to the workspaces' own folders, and the
@@ -94,9 +93,9 @@ export function unplaced(at: { ok: false; elsewhere?: true }): Refused<'not_foun
   return at.elsewhere ? refuse('unavailable', ON_ANOTHER_MACHINE) : refuse('not_found', UNKNOWN_PATH)
 }
 
-/** Whether the asker names any path as written: an owner's connection not held to known folders. */
-export function namesAnyPath(asking: Pick<StudioFileSystemAsking, 'grant' | 'context'>): boolean {
-  return asking.grant.owner && !asking.context.knownFoldersOnly
+/** Whether the asker names any path as written: an owner's grant does, wherever it connects from. */
+export function namesAnyPath(asking: Pick<StudioFileSystemAsking, 'grant'>): boolean {
+  return asking.grant.owner
 }
 
 /**

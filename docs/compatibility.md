@@ -707,9 +707,8 @@ The desktop's own Backlog panel reaches a project's backlog by its folder on the
 same capability (2026-11-13): `backlog.location`, and under a `commandId`
 `backlog.setRoot`, `.ensureRecords`, `.ensureIds`, `.edit` (one item's change,
 named by its `edit.kind`) and `.createEpic`. Each is an owner's, with its reason
-in the table: it names a folder on that machine and writes its files. A browser
-on the tailnet is held to the folders BuildDog knows, and a folder on an SSH
-machine is refused in words. Same build on both ends: the window's 17 `backlog:*`
+in the table: it names a folder on that machine and writes its files. A folder
+on an SSH machine is refused in words. Same build on both ends: the window's 17 `backlog:*`
 IPC channels are gone.
 
 ### The conversation contract package
@@ -1121,7 +1120,7 @@ cards a BuildDog's agents are given: `skillSources.*` with
 `skillSources.updated`, `skills.*`, `skillPlugins.*`, `workspaceSkills.list`,
 `installedSkills.*`, `agentCapabilities.resolve`, `agentSkills.attach`,
 `designSystem.*` and `cards.run`. Every folder a client that is not an owner
-(or an owner's connection held to known folders) names, by its path or by an
+names, by its path or by an
 id that stands for it (a workspace, a local source, a bundle, a library
 entry's registered folder, a card's workspace), is held to the folders the
 BuildDog knows, on the path it resolves to (where a skill, plugin or bundle is
@@ -1366,12 +1365,10 @@ Wake on the reading the window made it on), `.setSettledChatsSettings` and
 `.setModuleRunStates` (what only a desktop window knows; a browser's is
 answered and not applied), the window's backup of its own settings (`workspaceBackup.*`) and the folders of
 chats without a project (`projectlessChats.*`). `workspaceRegistry.needsHydration` and `workspaceRegistry.hydrate`, a window's one-time offer of the registry its own storage kept, were removed on 2026-12-02: an older window that asks is answered `unknown_method` and offers nothing. `launchSettings.migrate`, a window's one-time offer of the launch settings its own storage kept, was removed the same day, for the same reason: an older window that offers is answered `unknown_method`. Each is an owner's, with the
-reason in the table; a connection held to the folders BuildDog knows makes a
-workspace only inside the folders it may change (a chat's folder or its project,
-never BuildDog's own stores), and is refused `projectlessChats.*`, whose
-folders are in BuildDog's own store. An owner's browser tab is answered
-`projectlessChats.*` as the desktop's window is (since 2026-12-07; before that
-a browser was refused them). The registry's records cross as the desktop defines
+reason in the table, and every client holding an owner's grant is answered them
+as the desktop's window is, whichever way it connects (since 2026-12-07; before
+that a browser was refused `projectlessChats.*`, and an owner's connection over
+the tailnet was held to the folders BuildDog knows). The registry's records cross as the desktop defines
 them (`src/shared/workspace-sync.ts`), checked by main's registry. Mark unread
 from a window is the chat's `conversation.markUnread`. The window's 14
 `workspace-sync:*`, `workspace-registry:*`, `workspace-backup:*` and

@@ -201,7 +201,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('skillPlugins.scanLinked', { read: [sourceFolder(input.sourceId)] }, asking, (d) =>
         d.skills.scanLinkedPlugin(input),
       ),
-    // Owner-only (the table says why), and held to known folders where the owner's connection is.
+    // Owner-only (the table says why).
     'skillPlugins.install': ({ commandId: _commandId, ...input }, asking) =>
       at('skillPlugins.install', { read: [sourceFolder(input.sourceId)], write: [input.workspaceRoot] }, asking, (d) =>
         d.skills.installPlugin(input),
@@ -266,7 +266,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('designSystem.seed', { read: [input.sourceFolder], write: [input.targetFolder] }, asking, (d) =>
         d.designSystem.seed(input),
       ),
-    // Owner-only (the table says why), and held to known folders where the owner's connection is.
+    // Owner-only (the table says why).
     'designSystem.lint': ({ bundleFolder }, asking) =>
       at('designSystem.lint', { read: [bundleFolder] }, asking, (d) => d.designSystem.lint(bundleFolder)),
     'designSystem.attach': async ({ source, workspaceFolder }, asking) => {
@@ -286,11 +286,9 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     },
     'designSystem.detach': ({ workspaceFolder }, asking) =>
       at('designSystem.detach', { write: [workspaceFolder] }, asking, (d) => d.designSystem.detach(workspaceFolder)),
-    // Owner-only (the table says why), and held to known folders where the owner's
-    // connection is: the workspace a card installs into. Its clone parent is the
-    // open workspace's parent, never itself a folder Studio knows, and a clone
-    // only makes a new folder there (run-card.ts refuses to adopt one that is not
-    // that repository's).
+    // Owner-only (the table says why): the workspace a card installs into. A
+    // clone only makes a new folder beside it (run-card.ts refuses to adopt one
+    // that is not that repository's).
     'cards.run': ({ commandId: _commandId, ...input }, asking) =>
       at('cards.run', { write: [input.workspaceRoot] }, asking, (d) => d.runCard(input)),
   }

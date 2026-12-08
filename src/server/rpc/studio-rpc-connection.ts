@@ -164,8 +164,6 @@ export type StudioRpcConnectionOptions = {
   shell?: boolean
   /** Audit its mutations even when it is Studio's own view (an owner's web tab). */
   audited?: boolean
-  /** Hold the folders it names to the ones Studio knows: a browser on the tailnet. */
-  knownFoldersOnly?: boolean
   /** A browser's connection, an owner's tab included: never one of Studio's own windows. */
   browser?: boolean
   /** Shared with the client's other connections: a paired device's, across its sockets and tool streams. */
@@ -276,7 +274,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     slot: nextSlot++,
     ownWindow,
     ...(options.audited === undefined ? {} : { audited: options.audited }),
-    ...(options.knownFoldersOnly ? { knownFoldersOnly: true } : {}),
     ...(options.browser ? { browser: true } : {}),
     ...(options.windowKey === undefined ? {} : { windowKey: options.windowKey }),
     ...(options.shell === true ? { shell: true } : {}),

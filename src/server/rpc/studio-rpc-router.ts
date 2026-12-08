@@ -2249,7 +2249,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioWorkspaceSyncHandlers({
       ...(options.workspaceSync ? { sync: options.workspaceSync } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
     }),
 
     // ── What the Studio is extended with ───────────────────────────────────
@@ -2779,9 +2778,9 @@ function oneFolderPath(folder: string): string {
   return normal.length > 1 && /[\\/]$/u.test(normal) && !/^[A-Za-z]:[\\/]$/u.test(normal) ? normal.slice(0, -1) : normal
 }
 
-/** Whether a connection names any path on this disk: an owner's, unless it is held to the folders Studio knows. */
+/** Whether a connection names any path on this disk: an owner's grant does, wherever it connects from. */
 function namesAnyPath(asking: PathAsker): boolean {
-  return asking.grant.owner && !asking.context.knownFoldersOnly
+  return asking.grant.owner
 }
 
 /**

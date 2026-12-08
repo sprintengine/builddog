@@ -251,8 +251,6 @@ export async function startWebFrontDoor(input: {
           rpc.connectWeb(stream, {
             authenticator: sessionAuthenticator(sessions, who.ticket.sessionId),
             ownWindow: false,
-            // A browser on the tailnet searches only the folders Studio knows.
-            knownFoldersOnly: sessions.get(who.ticket.sessionId)?.route !== 'loopback',
           })
           return
         }
