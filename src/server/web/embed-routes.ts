@@ -48,7 +48,7 @@ export function createEmbedRoutes(options: {
       const embed = options.embeds.get(page[1])
       const html = options.staticRoot()?.embedHtml() ?? null
       if (!embed || !html) {
-        sendText(response, 404, 'This embed does not exist, was revoked, or has expired.')
+        sendText(response, 404, copy.server.web.embedRoutes.thisEmbedDoesNotExist)
         return true
       }
       // The page is two levels below the bundle; its relative asset addresses

@@ -122,11 +122,9 @@ export async function environmentPage(
   }
 }
 
-const UNREACHABLE = 'That machine cannot be reached from this computer.'
-const PAIRED_DESKTOP =
-  "That chat is on a paired desktop, which an agent here cannot reach: open it on that desktop, or from this computer's window."
-const DEVICE_RELAY =
-  'That chat is on another machine this computer connects to, and a paired device cannot reach it through this computer. Ask that machine, or use one of this computer’s own projects.'
+const UNREACHABLE = copy.server.core.environmentChatCalls.thatMachineCannotBeReached
+const PAIRED_DESKTOP = copy.server.core.environmentChatCalls.thatChatIsOnA
+const DEVICE_RELAY = copy.server.core.environmentChatCalls.thatChatIsOnAnother
 
 /**
  * The other environments this computer reaches, as the agents' conversation

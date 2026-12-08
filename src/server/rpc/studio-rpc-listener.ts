@@ -256,7 +256,8 @@ export function createStudioRpcListener(options: StudioRpcListenerOptions): Stud
       if (!current || !socketPath) return
       server = null
       path = null
-      for (const connection of [...open]) connection.bye('shutting_down', 'BuildDog is closing.', retryAfterMs)
+      for (const connection of [...open])
+        connection.bye('shutting_down', copy.server.rpc.studioRpcListener.buildDogIsClosing, retryAfterMs)
       open.clear()
       await new Promise<void>((resolve) => current.close(() => resolve()))
       if (platform !== 'win32') {

@@ -19,6 +19,7 @@ import { join } from 'node:path'
 
 import { isDataKeySealed } from '../platform/secret-cipher'
 import { processIsRunning } from '../platform/process-alive'
+import { copy } from '../../shared/copy'
 
 // One core per data directory, and a record of whose cipher seals its secrets.
 //
@@ -328,8 +329,8 @@ export function waitForDisplacedServer(
 /** A displaced server that is still there, in words: what to do about it. */
 export function displacedServerStillRunning(dataDir: string, server: DataDirHolder): string {
   return server.pid > 0
-    ? `A BuildDog server (pid ${server.pid}) still has the data directory ${dataDir} open after it was asked to stop. Stop it, then retry.`
-    : `${join(dataDir, DISPLACED_SERVER_FILE)} names a BuildDog server this app took the directory from, and does not read. Make sure no BuildDog server runs on ${dataDir}, delete that file, then retry.`
+    ? copy.server.core.dataDir.aBuildDogServerPidStill(server.pid, dataDir)
+    : copy.server.core.dataDir.namesABuildDogServerThis(join(dataDir, DISPLACED_SERVER_FILE), dataDir)
 }
 
 function readLock(path: string): LockBody | 'unreadable' | null {
@@ -430,16 +431,10 @@ function runningElectronProfile(
 }
 
 function refused(holder: DataDirHolder, path: string): DataDirLockResult {
-  const who =
-    holder.pid > 0
-      ? `${holder.role === 'desktop' ? STUDIO_PRODUCT_NAME : 'A BuildDog server'} (pid ${holder.pid}${holder.hostname ? ` on ${holder.hostname}` : ''})`
-      : 'Another BuildDog process'
   return {
     ok: false,
     holder,
-    message:
-      `${who} has this data directory open. One BuildDog runs against a data directory at a time. ` +
-      `If none is running, remove ${path} and start again.`,
+    message: copy.server.core.dataDir.hasThisDataDirectoryOpen(holder, STUDIO_PRODUCT_NAME, path),
   }
 }
 
@@ -463,6 +458,7 @@ const SEALED_DIRECTORIES = ['provider-secrets', 'module-secrets']
 export function readDataDirSecrets(dataDir: string): DataDirSecrets | null {
   const recorded = readRecord(join(dataDir, DATA_DIR_RECORD_FILE))
   if (recorded) return recorded
+  // not-copy: The name of a file that Chromium writes, which code looks for on disk.
   if (existsSync(join(dataDir, 'Local State'))) return 'desktop-keychain'
   const sealed = [
     ...SEALED_FILES.map((name) => join(dataDir, name)),

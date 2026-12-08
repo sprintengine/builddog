@@ -78,13 +78,7 @@ export type StudioFilesOptions = {
 
 const WATCH_DEBOUNCE_MS = 150
 
-const ROOT_NAMES: Record<StudioFileRoot['kind'], string> = {
-  workspace: 'folder',
-  boards: 'board store',
-  store: 'store',
-}
-
-const notFound = (message = 'There is no such file here.'): StudioFileFailure => ({
+const notFound = (message: string = copy.server.rpc.studioFiles.thereIsNoSuchFile): StudioFileFailure => ({
   ok: false,
   code: 'not_found',
   message,
@@ -144,7 +138,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
     if (!isStudioRelativePath(path))
       return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioFiles.thatPathIsNotRelative }
     const base = rootHere(root)
-    if (!base) return notFound(`Workspace ${root.workspaceId} has no ${ROOT_NAMES[root.kind]} here.`)
+    if (!base) return notFound(copy.server.rpc.studioFiles.workspaceHasNoHere(root.workspaceId, root.kind))
     const target = path === '' ? base : join(base, ...path.split('/'))
     let realBase: string
     try {
@@ -160,7 +154,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
     for (;;) {
       try {
         const real = await realpath(probe)
-        if (!inside(realBase, real)) return notFound('That path leaves its root.')
+        if (!inside(realBase, real)) return notFound(copy.server.rpc.studioFiles.thatPathLeavesItsRoot)
         break
       } catch (error) {
         if (!missing(error)) throw error
@@ -250,7 +244,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
           ),
         }
       } catch (error) {
-        if (missing(error)) return notFound('There is no such folder here.')
+        if (missing(error)) return notFound(copy.server.rpc.studioFiles.thereIsNoSuchFolder)
         throw error
       }
     },
@@ -366,7 +360,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
           }
         })
       } catch (error) {
-        if (missing(error)) return notFound('There is no such folder here.')
+        if (missing(error)) return notFound(copy.server.rpc.studioFiles.thereIsNoSuchFolder)
         throw error
       }
       // A folder removed under it ends the watch rather than taking the process down.

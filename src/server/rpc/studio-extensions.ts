@@ -52,8 +52,7 @@ export type StudioExtensionsHandlerOptions = {
   ): Promise<boolean>
 }
 
-const ON_ANOTHER_MACHINE =
-  'An extension is made on the machine its BuildDog runs on; a folder on an SSH machine is not one of its folders.'
+const ON_ANOTHER_MACHINE = copy.server.rpc.studioExtensions.anExtensionIsMadeOn
 
 function onAnotherMachine(input: { folder?: string; parentDir?: string }): boolean {
   return [input.folder, input.parentDir].some((path) => path !== undefined && isMachinePath(path))

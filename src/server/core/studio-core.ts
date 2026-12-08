@@ -1428,7 +1428,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
               return { ok: false, message: copy.server.core.studioCore.thisChatCannotBeForked }
             if (record.agents[newAgentId]) return { ok: false, message: copy.server.core.studioCore.thatChatIdIsTaken }
             const taken = Object.values(record.agents).map((agent) => agent.name)
-            return { ok: true, name: forkName(parent.name || 'Chat', taken) }
+            return { ok: true, name: forkName(parent.name || copy.server.core.studioCore.chat, taken) }
           },
           add: (chat, newAgentId, name) => {
             const parent = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]

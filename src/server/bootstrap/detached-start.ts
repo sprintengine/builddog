@@ -279,10 +279,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       // network). Its pid means nothing here, so it is never signalled.
       const record = readRecord(runDir)
       if (record && record.hostId !== readHostId() && holder.hostname !== hostname())
-        return fail(
-          'other-host',
-          `A BuildDog server is already running for this home on ${holder.hostname}. One server serves one home; give this machine its own data directory to run another.`,
-        )
+        return fail('other-host', copy.server.bootstrap.detachedStart.aBuildDogServerIsAlready(holder.hostname))
       if (isRunning(holder.pid)) {
         if (!options.replace) {
           options.print(`${READY_MARKER} ${JSON.stringify({ attached: true, record: readRecord(runDir) })}`)
@@ -341,8 +338,13 @@ async function fallBack(
   return fail(
     'update-failed',
     again.ok
-      ? `BuildDog server ${update.to} did not start, so ${update.from} runs again. ${update.reason}`
-      : `BuildDog server ${update.to} did not start, and ${update.from} did not start again either. ${update.reason} ${again.message}`,
+      ? copy.server.bootstrap.detachedStart.buildDogServerDidNotStart(update.to, update.from, update.reason)
+      : copy.server.bootstrap.detachedStart.buildDogServerDidNotStart2(
+          update.to,
+          update.from,
+          update.reason,
+          again.message,
+        ),
   )
 }
 
@@ -364,6 +366,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
   renameSync(stagedToken, tokenPath)
   const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex')
 
+  // not-copy: The log file's name on disk, which no person reads as words.
   const logPath = join(options.logsDir, `server-${new Date().toISOString().slice(0, 10)}.log`)
   const logFd = openSync(logPath, 'a', 0o600)
   const child = spawn(options.execPath, [tree.entry, '--bootstrap', 'stdio'], {

@@ -92,20 +92,14 @@ function distributionTerminals(
  */
 export function headlessUpdates(envelope: Pick<ServerBootstrapEnvelope, 'wsl' | 'detached'>): StudioUpdates {
   if (envelope.wsl)
-    return externalStudioUpdates(
-      'bootstrap',
-      'This BuildDog server runs inside WSL, and BuildDog on the Windows PC that started it updates it. Update the app on that PC, and it starts the new server.',
-    )
+    return externalStudioUpdates('bootstrap', copy.server.bootstrap.headless.thisBuildDogServerRunsInside)
   if (!envelope.detached) return externalStudioUpdates('manual', MANUAL_UPDATE_WORDS)
   if (envelope.detached.origin !== 'bootstrap')
     return externalStudioUpdates(
       'manual',
-      `This BuildDog server was started by ${envelope.detached.origin}. Update BuildDog on its machine and restart that service, or stop it and let a desktop start its own.`,
+      copy.server.bootstrap.headless.thisBuildDogServerWasStarted(envelope.detached.origin),
     )
-  return externalStudioUpdates(
-    'bootstrap',
-    'This BuildDog server was installed over SSH by BuildDog on a desktop. Update the app on that desktop, and it updates this server when it next connects.',
-  )
+  return externalStudioUpdates('bootstrap', copy.server.bootstrap.headless.thisBuildDogServerWasInstalled)
 }
 
 // Loaded on first use, not at start: the desktop's bundle loads its
@@ -181,6 +175,7 @@ export function createIdleRule(input: { idleMs: number; working: () => boolean; 
         arm()
         return
       }
+      // not-copy: A stop reason, which goes only to the server's log.
       input.stop(`No client for ${Math.round(input.idleMs / 60_000)} minutes and no work to do; stopping.`)
     }, input.idleMs)
     timer.unref?.()
@@ -217,6 +212,7 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
     ...serverOptions,
     // The desktop opened this directory and took its lock: it is the one
     // writer now, and this server leaves saying so.
+    // not-copy: A stop reason, which goes only to the server's log.
     onDataDirLost: () => requestExit(SERVER_EXIT.dataDirBusy, 'BuildDog opened this data directory; stopping.'),
   })
 
@@ -316,6 +312,7 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
       signInTable?.stopAll()
       if (detached) rmSync(join(envelope.runDir, 'server.json'), { force: true })
       // The front door first, so nothing new arrives while the core closes.
+      // not-copy: A shutdown leg's name, which only the log reads and which code matches by name.
       if (doors) await runShutdownLegs([['front door', () => doors?.close()]], onLeg)
       agentStateRelay?.close()
       await agentStateListener?.stop()

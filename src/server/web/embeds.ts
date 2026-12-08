@@ -213,7 +213,7 @@ export function createEmbedStore(options: {
       if (!found || !live(found)) return null
       return {
         clientId: `embed:${found.embedId}`,
-        name: 'Embedded conversation',
+        name: copy.server.web.embeds.embeddedConversation,
         owner: false,
         scopes: ['conversation:read'],
         ceiling: 'manual',

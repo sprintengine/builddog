@@ -274,13 +274,13 @@ export function widerThanDeclared(
   registered: Record<string, unknown>,
   declared: Record<string, unknown>,
 ): string | null {
-  if (registered.type !== 'object') return 'its schema does not describe an object.'
+  if (registered.type !== 'object') return words.itsSchemaDoesNotDescribeAnObject
   const declaredProperties = isRecord(declared.properties) ? declared.properties : {}
   const registeredProperties = isRecord(registered.properties) ? registered.properties : {}
   if (declared.additionalProperties === false) {
-    if (registered.additionalProperties !== false) return 'it does not refuse parameters extension.json leaves out.'
+    if (registered.additionalProperties !== false) return words.itDoesNotRefuseParameters
     const extra = Object.keys(registeredProperties).filter((key) => !Object.hasOwn(declaredProperties, key))
-    if (extra.length > 0) return `it takes ${extra.map((key) => `"${key}"`).join(', ')}, which extension.json does not.`
+    if (extra.length > 0) return words.itTakesWhichExtensionJsonDoesNot(extra)
   }
   for (const [key, schema] of Object.entries(registeredProperties)) {
     const mine = isRecord(schema) ? schema.type : undefined
@@ -289,14 +289,13 @@ export function widerThanDeclared(
         ? declaredProperties[key].type
         : undefined
     if (theirs !== undefined && JSON.stringify(mine) !== JSON.stringify(theirs))
-      return `"${key}" is ${JSON.stringify(mine ?? 'any type')} there and ${JSON.stringify(theirs)} in extension.json.`
+      return words.keyIsThereAndInExtensionJson(key, mine, theirs)
   }
   const required = new Set(Array.isArray(registered.required) ? registered.required : [])
   const dropped = (Array.isArray(declared.required) ? (declared.required as unknown[]) : []).filter(
     (key) => !required.has(key),
   )
-  if (dropped.length > 0)
-    return `it does not require ${dropped.map((key) => `"${String(key)}"`).join(', ')}, which extension.json does.`
+  if (dropped.length > 0) return words.itDoesNotRequireWhichExtensionJsonDoes(dropped)
   return null
 }
 
@@ -718,6 +717,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
         ok: false,
         error: {
           message: messageOf(error),
+          // not-copy: An error's class name, which code carries across the channel and no person reads.
           name: (error as Error).name ?? 'Error',
           ...((error as { code?: string }).code ? { code: (error as { code: string }).code } : {}),
         },
@@ -877,13 +877,13 @@ export class ExtensionWorkers implements KernelWorkerPort {
    * event needs, hears nothing.
    */
   private eventSkipReason(entry: Entry, event: ExtensionEventName): string | null {
-    if (entry.state === 'stopped' || entry.state === 'errored') return 'its worker is stopped'
-    if (!entry.spec.declaredEvents?.includes(event)) return 'it does not list the event'
-    if (this.approvalProblem(entry)) return 'it is not approved as it is now'
+    if (entry.state === 'stopped' || entry.state === 'errored') return words.itsWorkerIsStopped
+    if (!entry.spec.declaredEvents?.includes(event)) return words.itDoesNotListTheEvent
+    if (this.approvalProblem(entry)) return words.itIsNotApprovedAsItIsNow
     const grant = this.options.grant(entry.spec.extensionId)
-    if (grant === null) return 'it is not approved as it is now'
+    if (grant === null) return words.itIsNotApprovedAsItIsNow
     const needed = EXTENSION_EVENT_SPECS[event].permission
-    if (needed !== null && !grant.includes(needed)) return `its approval does not hold "${needed}"`
+    if (needed !== null && !grant.includes(needed)) return words.itsApprovalDoesNotHold(needed)
     return null
   }
 
@@ -912,7 +912,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     invoker?: ExtensionInvoker,
   ): string | null {
     const entry = this.entries.get(moduleId)
-    if (!entry || this.closed) return 'its worker is not loaded here'
+    if (!entry || this.closed) return words.itsWorkerIsNotLoadedHere
     const why = this.eventSkipReason(entry, event)
     if (why) return why
     this.queueEvent(entry, event, payload, invoker)
@@ -941,7 +941,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
         if (this.eventSkipReason(entry, event) || entry.session !== session) return
         await session.run(
           { kind: 'event', event, payload },
-          ownerInvoker(null, 'its own work, hearing an event'),
+          ownerInvoker(null, words.itsOwnWorkHearingAnEvent),
           this.eventTimeoutMs(),
         )
       }
@@ -972,7 +972,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry: Entry,
     event: ExtensionEventName | null,
     payload?: unknown,
-    invoker: ExtensionInvoker = ownerInvoker(null, 'its own work, hearing an event'),
+    invoker: ExtensionInvoker = ownerInvoker(null, words.itsOwnWorkHearingAnEvent),
   ): void {
     if (event !== null && this.eventSkipReason(entry, event)) return
     if (entry.eventsQueued >= EVENTS_QUEUED_MAX) {

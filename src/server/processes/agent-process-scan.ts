@@ -4,6 +4,7 @@ import type {
   StudioProcessState,
 } from '../../../packages/studio-protocol/src/public'
 import { STUDIO_PROCESS_MAX_COMMAND, studioProcessId } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // What this machine's processes say about the programs agents started: the
 // pure half of the `processes` domain (agent-process-domain.ts), fed by the
@@ -134,6 +135,7 @@ export function identityFromEnvironment(env: string): AgentIdentity | null {
   return { workspaceId, ...(agentId ? { agentId } : {}), ...(sessionId ? { sessionId } : {}) }
 }
 
+// not-copy: The month names that ps prints under the C locale, which the parser matches; no person reads them here.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const LSTART = /^\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})$/u
 
@@ -259,6 +261,7 @@ export function parseProcStat(
 const BROWSER =
   /(?:^|\/)(Google Chrome(?: for Testing| Canary| Beta| Dev)?|Chromium|chrome-headless-shell|headless_shell|chrome|chromium(?:-browser)?|msedge|Microsoft Edge|firefox|Brave Browser|brave)( Helper[^/]*?)?(?=\s|$)/iu
 
+// not-copy: The browsers' product names, which are names and not words.
 function browserBrand(name: string): string {
   const lower = name.toLowerCase()
   if (lower.includes('chromium')) return 'Chromium'
@@ -287,16 +290,26 @@ export type ProcessDescription = {
 const SERVER_SCRIPTS: Array<{ test: RegExp; name: (rest: string[]) => string }> = [
   {
     test: /(?:^|\/)vite(?:\.js|\.mjs)?$/u,
-    name: (rest) => (rest[0] === 'preview' ? 'Vite preview' : 'Vite dev server'),
+    name: (rest) =>
+      rest[0] === 'preview'
+        ? copy.server.processes.agentProcessScan.vitePreview
+        : copy.server.processes.agentProcessScan.viteDevServer,
   },
   {
     test: /(?:^|\/)next(?:\.js)?$/u,
-    name: (rest) => (rest[0] === 'dev' ? 'Next.js dev server' : 'Next.js server'),
+    name: (rest) =>
+      rest[0] === 'dev'
+        ? copy.server.processes.agentProcessScan.nextJsDevServer
+        : copy.server.processes.agentProcessScan.nextJsServer,
   },
-  { test: /(?:^|\/)wrangler(?:\.js)?$/u, name: () => 'Wrangler dev server' },
-  { test: /(?:^|\/)webpack(?:-dev-server)?(?:\.js)?$/u, name: () => 'webpack dev server' },
-  { test: /(?:^|\/)astro(?:\.js|\.mjs)?$/u, name: () => 'Astro dev server' },
-  { test: /(?:^|\/)nuxi?(?:\.js|\.mjs)?$/u, name: () => 'Nuxt dev server' },
+  { test: /(?:^|\/)wrangler(?:\.js)?$/u, name: () => copy.server.processes.agentProcessScan.wranglerDevServer },
+  {
+    test: /(?:^|\/)webpack(?:-dev-server)?(?:\.js)?$/u,
+    name: () => copy.server.processes.agentProcessScan.webpackDevServer,
+  },
+  { test: /(?:^|\/)astro(?:\.js|\.mjs)?$/u, name: () => copy.server.processes.agentProcessScan.astroDevServer },
+  { test: /(?:^|\/)nuxi?(?:\.js|\.mjs)?$/u, name: () => copy.server.processes.agentProcessScan.nuxtDevServer },
+  // not-copy: A product name, which is a name and not a word.
   { test: /(?:^|\/)storybook(?:\.js)?$/u, name: () => 'Storybook' },
   { test: /(?:^|\/)http-server(?:\.js)?$/u, name: () => 'http-server' },
   { test: /(?:^|\/)serve(?:\.js)?$/u, name: () => 'serve' },
@@ -312,9 +325,12 @@ export function describeProcess(command: string): ProcessDescription {
   const before = browser ? command.slice(0, browser.index) : ''
   if (browser && (!/\s/u.test(before) || /^\/[^\n]*?\.app\/Contents\/[^\s]*(?:\s[^\s-][^\s]*)*$/u.test(before))) {
     const brand = browserBrand(browser[1]!)
-    if (browser[2]) return { name: `${brand} helper`, kind: 'browser', generic: false }
+    if (browser[2])
+      return { name: copy.server.processes.agentProcessScan.browserHelper(brand), kind: 'browser', generic: false }
     return {
-      name: /\s--headless(?:[=\s]|$)/u.test(command) ? `Headless ${brand}` : brand,
+      name: /\s--headless(?:[=\s]|$)/u.test(command)
+        ? copy.server.processes.agentProcessScan.headlessBrowser(brand)
+        : brand,
       kind: 'browser',
       generic: false,
     }
@@ -322,7 +338,7 @@ export function describeProcess(command: string): ProcessDescription {
   const argv = words(command)
   const program = basename(argv[0] ?? '').replace(/^-/u, '')
   if (program === 'next-server' || program.startsWith('next-server')) {
-    return { name: 'Next.js server', kind: 'server', generic: false }
+    return { name: copy.server.processes.agentProcessScan.nextJsServer, kind: 'server', generic: false }
   }
   if (program === 'workerd') return { name: 'workerd', kind: 'server', generic: false }
   const scriptAt = (from: number): ProcessDescription | null => {

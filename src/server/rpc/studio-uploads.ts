@@ -61,7 +61,7 @@ type Upload = {
 
 export type StudioUploadPurpose = 'picture' | 'attachment' | 'file'
 
-const PICTURE_TOO_LARGE = 'A picture in this send is too large to open: over 16384 pixels a side, or 100 megapixels.'
+const PICTURE_TOO_LARGE = copy.server.rpc.studioUploads.aPictureInThisSend3
 
 /** An upload's bytes as one buffer, joined once. */
 function bytesOf(upload: Upload): Buffer {

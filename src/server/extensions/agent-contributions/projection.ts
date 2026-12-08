@@ -214,6 +214,7 @@ async function projectExtension(
   const named = extension.contributes.skills.filter((skill) => {
     const name = extensionSkillName(key, skill.id)
     if (!skillNames.has(name)) return true
+    // not-copy: A projection warning goes only to the server's log, so no person reads this.
     warn?.(
       `Extension "${key}": its skill "${skill.id}" would be named ${name}, which another extension's has, so it is left out.`,
     )
@@ -236,6 +237,7 @@ async function projectExtension(
   // of is left out alone, and the rest of the extension is still handed out.
   const usableProviders = extension.contributes.providers.filter((provider) => {
     if (!protectedProviderIds?.has(provider.id)) return true
+    // not-copy: A projection warning goes only to the server's log, so no person reads this.
     warn?.(
       `Extension "${key}": its provider "${provider.id}" takes the id of one of BuildDog’s own, so it is left out.`,
     )

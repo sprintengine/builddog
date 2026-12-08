@@ -2,6 +2,7 @@ import {
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
   STUDIO_TERMINALS_CAPABILITY,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // A browser never reaches this machine's terminals, an owner's own tab
 // included: a terminal is a shell on the machine, served to Studio's own
@@ -11,7 +12,7 @@ import {
 // in terminal (`session.terminalHandoff`), which starts one on this machine;
 // its welcome offers neither capability.
 
-export const BROWSER_NO_TERMINALS = 'A browser never reaches this machine’s terminals.'
+export const BROWSER_NO_TERMINALS = copy.server.rpc.studioBrowserReach.aBrowserNeverReachesThis
 
 const TERMINAL_CAPABILITIES: ReadonlySet<string> = new Set([
   STUDIO_TERMINALS_CAPABILITY,
@@ -38,7 +39,7 @@ export function browserCapabilities(capabilities: readonly string[]): string[] {
 // else is refused, an owner's web tab (a browser, whatever its session), a
 // script or app holding the owner's credential, and the shell included.
 
-export const WINDOW_ONLY = 'This is served only to BuildDog’s own desktop windows.'
+export const WINDOW_ONLY = copy.server.rpc.studioBrowserReach.thisIsServedOnlyTo
 
 /** Whether a method or stream the table holds to Studio's own windows is refused to this connection. */
 export function refusedOutsideWindow(

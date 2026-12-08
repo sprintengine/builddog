@@ -69,8 +69,8 @@ function read<T>(
   }
 }
 
-const SSH_FOLDER = 'A backlog on an SSH machine is not served from here yet.'
-const UNKNOWN_FOLDER = 'That folder is not one of the projects BuildDog holds.'
+const SSH_FOLDER = copy.server.rpc.studioPhoneReads.aBacklogOnAnSSH
+const UNKNOWN_FOLDER = copy.server.rpc.studioPhoneReads.thatFolderIsNotOne
 
 export function createStudioPhoneReadsHandlers<A extends Asking>(
   options: StudioPhoneReadsHandlerOptions<A>,

@@ -206,10 +206,7 @@ const HUNG_EXIT_WAIT_MS = 15_000
 
 /** The refusal a WSL 1 distribution gets (decision R70). */
 export function wsl1Refusal(distro: string): string {
-  return (
-    `WSL: ${distro} runs on WSL 1, and chats there need WSL 2. ` +
-    `Convert it with "wsl --set-version ${distro} 2" in a Windows terminal, then try again.`
-  )
+  return copy.server.wsl.wslEnvironmentManager.runsOnWsl1AndChats(distro)
 }
 
 type Handle = {
@@ -435,11 +432,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     state.missed++
     if (state.missed < MISSED_PROBES_TO_KILL) return
     log(`The BuildDog server in ${handle.distro} missed ${state.missed} pings in a row; stopping it.`)
-    stopAsHung(
-      handle,
-      server,
-      `The BuildDog server in ${handle.distro} stopped answering, so it was stopped. It starts again with the next message.`,
-    )
+    stopAsHung(handle, server, copy.server.wsl.wslEnvironmentManager.theBuildDogServerInStopped4(handle.distro))
   }
 
   async function checkDistro(distro: string): Promise<void> {
@@ -526,7 +519,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     if (!door) throw new Error(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInOpened(handle.distro))
     let reason = copy.server.wsl.wslEnvironmentManager.theBridgeIsChosenInSettings
     if (deps.transportFor(handle.distro) !== 'stdio') {
-      if (door.port === null) reason = 'the loopback door did not open in the distribution'
+      if (door.port === null) reason = copy.server.wsl.wslEnvironmentManager.theLoopbackDoorDidNot
       else {
         try {
           const socket = await connectLoopback(door.port)
@@ -652,11 +645,15 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
           stopAsHung(
             handle,
             server,
-            `The connection to the BuildDog server in ${handle.distro} was lost: ${error instanceof Error ? error.message : String(error)}`,
+            copy.server.wsl.wslEnvironmentManager.theConnectionToTheBuildDogServerWasLost(
+              handle.distro,
+              error instanceof Error ? error.message : String(error),
+            ),
           )
         },
       )
     }
+    // not-copy: Why the connection was lost, which only goes into a line in the server's log.
     void owner.closed.then(
       () => lost('its BuildDog connection ended'),
       (error: unknown) =>

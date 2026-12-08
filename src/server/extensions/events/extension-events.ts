@@ -139,13 +139,13 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
     emitTo(moduleId, event, payload, invoker) {
       const worker = sink?.deliverEventTo
         ? sink.deliverEventTo(moduleId, event, payload, invoker)
-        : 'this BuildDog has no workers to tell'
+        : copy.server.extensions.events.extensionEvents.thisBuildDogHasNoWorkers
       const withheld = invoker ? narrowerThanThePerson(invoker) : null
       if (withheld)
         return {
           worker,
           surfaces: 0,
-          surfacesWithheld: `its surfaces answer as the person, and ${withheld}`,
+          surfacesWithheld: copy.server.extensions.events.extensionEvents.itsSurfacesAnswerAsThePerson(withheld),
         }
       let surfaces = 0
       for (const listener of [...listeners.get(event)!])

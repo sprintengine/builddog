@@ -148,6 +148,7 @@ export function plainProjectLogoIo(): ProjectLogoIo {
 function defaultParent(): string | null {
   const home = homedir()
   if (!home) return null
+  // not-copy: The name of a folder in the home directory, which code looks for on disk.
   const documents = join(home, 'Documents')
   return existsSync(documents) ? documents : home
 }

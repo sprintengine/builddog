@@ -4,6 +4,8 @@ import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { userInfo } from 'node:os'
 import { dirname } from 'node:path'
 
+import { copy } from '../../shared/copy'
+
 // What every secret the server keeps at rest is sealed with: provider API keys,
 // the GitHub token, module secrets, the tokens this machine holds for its
 // tailnet peers.
@@ -200,11 +202,7 @@ function readExistingKey(keyPath: string): Buffer | null {
   if (key.length !== DATA_KEY_BYTES) {
     // Never replaced here: a key is the only way to open what was sealed with
     // it, and deciding that those secrets are lost is the owner's call.
-    throw new Error(
-      `The secret key file ${keyPath} is damaged (${key.length} bytes, not ${DATA_KEY_BYTES}), so no secret can ` +
-        `be stored or read. Move it aside and restart: a new key is made, and the API keys and tokens stored ` +
-        `before have to be entered again.`,
-    )
+    throw new Error(copy.server.platform.secretCipher.theSecretKeyFileIsDamaged(keyPath, key.length, DATA_KEY_BYTES))
   }
   return key
 }

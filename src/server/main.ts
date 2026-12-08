@@ -359,9 +359,7 @@ function parseWebOptions(values: {
 async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<number> {
   const run = readWebRunFile(command.dataDir)
   if (!run) {
-    say(
-      `No BuildDog server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
-    )
+    say(copy.server.main.noBuildDogServerWithIts(command.dataDir))
     return EXIT_FAILED
   }
   try {
@@ -382,14 +380,14 @@ async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<
       embed?: { expiresAt?: string }
     }
     if (!response.ok || !body.ok || typeof body.url !== 'string') {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     process.stdout.write(`${body.url}\n`)
-    say(`Anyone with the link can read this conversation until ${body.embed?.expiresAt ?? 'it expires'}.`)
+    say(copy.server.main.anyoneWithTheLinkCanRead(body.embed?.expiresAt))
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
@@ -400,9 +398,7 @@ async function manageEmbeds(
 ): Promise<number> {
   const run = readWebRunFile(command.dataDir)
   if (!run) {
-    say(
-      `No BuildDog server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
-    )
+    say(copy.server.main.noBuildDogServerWithIts(command.dataDir))
     return EXIT_FAILED
   }
   const listing = command.kind === 'embed-list'
@@ -423,23 +419,22 @@ async function manageEmbeds(
       }>
     }
     if (!response.ok || !body.ok) {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     if (!listing) {
-      say(`Embed ${command.embedId} was revoked; pages showing it lost it at once.`)
+      say(copy.server.main.embedWasRevokedPagesShowing(command.embedId))
       return 0
     }
     for (const embed of body.embeds ?? []) {
       process.stdout.write(
-        `${embed.embedId}  ${embed.conversation.workspaceId}/${embed.conversation.agentId}  until ${embed.expiresAt}  ` +
-          `framed by ${embed.origins.length > 0 ? embed.origins.join(' ') : 'no page'}\n`,
+        `${copy.server.main.embedLine(embed.embedId, embed.conversation.workspaceId, embed.conversation.agentId, embed.expiresAt, embed.origins)}\n`,
       )
     }
-    if ((body.embeds ?? []).length === 0) say('No embeds.')
+    if ((body.embeds ?? []).length === 0) say(copy.server.main.noEmbeds)
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
@@ -465,14 +460,14 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
     })
     const body = (await response.json()) as { ok?: boolean; url?: string; token?: string; message?: string }
     if (!response.ok || !body.ok || typeof body.url !== 'string' || typeof body.token !== 'string') {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     process.stdout.write(`${mcpHttpClientConfig(STUDIO_MCP_SERVER_ID, body.url, body.token)}\n`)
-    say(`The token for ${name} is shown this once. It works only on this machine, at ${body.url}.`)
+    say(copy.server.main.theTokenForIsShown(name, body.url))
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
@@ -484,14 +479,9 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
  * directory, are each named, so the person is not told to start a second one.
  */
 export function noWebListener(command: 'pair' | 'mcp-token', dataDir: string, holder: DataDirHolder | null): string {
-  const needs = `studio-server ${command} asks the server's web listener`
-  if (holder?.role === 'server')
-    return `The BuildDog server running on ${dataDir} (pid ${holder.pid}) was started without --web, and ${needs}. Stop it and start it again with: studio-server serve --web`
-  if (holder?.role === 'desktop') {
-    const instead = command === 'mcp-token' ? ' Make the token in the app, in Settings > MCPs.' : ''
-    return `BuildDog's desktop app has ${dataDir} open without a web listener, and ${needs}.${instead}`
-  }
-  return `No BuildDog server is running on ${dataDir}, and ${needs}. Start one with: studio-server serve --web`
+  if (holder?.role === 'server') return copy.server.main.startedWithoutWeb(dataDir, holder.pid, command)
+  if (holder?.role === 'desktop') return copy.server.main.desktopHasItOpenWithoutWeb(dataDir, command)
+  return copy.server.main.noServerIsRunningOn(dataDir, command)
 }
 
 /** `studio-server pair`: a one-time pairing link from the server running on a data directory. */
@@ -503,7 +493,7 @@ async function pairBrowser(dataDir: string, origin: string | null): Promise<numb
   }
   const target = origin ? normalizeOrigin(origin) : null
   if (origin && (!target || !run.origins.includes(target))) {
-    say(`${origin} is not one of the server's origins: ${run.origins.join(', ')}`)
+    say(copy.server.main.isNotOneOfThe(origin, run.origins.join(', ')))
     return EXIT_USAGE
   }
   try {
@@ -513,15 +503,15 @@ async function pairBrowser(dataDir: string, origin: string | null): Promise<numb
     })
     const body = (await response.json()) as { ok?: boolean; url?: string; expiresAt?: string; message?: string }
     if (!response.ok || !body.ok || typeof body.url !== 'string') {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     const link = target ? body.url.replace(run.url, target) : body.url
     process.stdout.write(`${link}\n`)
-    say(`Open the link in the browser to pair. It works once, until ${body.expiresAt ?? 'five minutes from now'}.`)
+    say(copy.server.main.openTheLinkInTheBrowser(body.expiresAt))
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
@@ -632,10 +622,12 @@ async function main(argv: string[]): Promise<number> {
     }
     if (stopping) return
     stopping = true
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`stopping (${reason})`)
     const budget = setTimeout(() => {
       // The lock stays: the chats' transcripts may still be closing, and the
       // next process to start finds the lock abandoned once this one is gone.
+      // not-copy: This line goes only to the server's log, so no person reads it as copy.
       say(`stop took longer than ${SHUTDOWN_BUDGET_MS / 1000}s; leaving anyway`)
       settle(code)
     }, SHUTDOWN_BUDGET_MS)
@@ -647,6 +639,7 @@ async function main(argv: string[]): Promise<number> {
       },
       (error: unknown) => {
         clearTimeout(budget)
+        // not-copy: This line goes only to the server's log, so no person reads it as copy.
         say(`stop failed: ${error instanceof Error ? error.message : String(error)}`)
         settle(EXIT_FAILED)
       },
@@ -662,13 +655,16 @@ async function main(argv: string[]): Promise<number> {
     })
   }
   process.on('uncaughtException', (error) => {
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`uncaught: ${error.stack ?? error.message}`)
     void writeDiagnosticLog({ level: 'error', source: 'workspace', title: 'BuildDog server', message: error.message })
+    // not-copy: A stop reason, which goes only to the server's log.
     stop('uncaught exception', EXIT_FAILED)
   })
   process.on('unhandledRejection', (reason) => {
     // Logged, not fatal: the desktop runs the same code, where an unhandled
     // rejection has never ended the process.
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`unhandled rejection: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`)
   })
   if (command.stdio) {
@@ -678,11 +674,14 @@ async function main(argv: string[]): Promise<number> {
       try {
         message = JSON.parse(line) as { t?: unknown }
       } catch {
+        // not-copy: This line goes only to the server's log, so no person reads it as copy.
         say('ignored a stdin line that is not JSON')
         return
       }
+      // not-copy: A stop reason, which goes only to the server's log.
       if (message.t === 'shutdown') stop('asked to')
     })
+    // not-copy: A stop reason, which goes only to the server's log.
     lines.on('close', () => stop('stdin closed'))
   }
 
@@ -691,6 +690,7 @@ async function main(argv: string[]): Promise<number> {
       ...command.options,
       // The desktop app opened this data directory and took its lock: it is the
       // one writer there now, and waits for this process to go.
+      // not-copy: A stop reason, which goes only to the server's log.
       onDataDirLost: () => stop('BuildDog opened this data directory', EXIT_DATA_DIR_BUSY),
       log: say,
     })
@@ -703,6 +703,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const { ready } = server
   emit({ ready })
+  // not-copy: This line goes only to the server's log, so no person reads it as copy.
   say(
     `ready: ${ready.dataDir}, gateway ${ready.gatewaySocket ?? 'not running'}` +
       (ready.secrets ? '' : ', saved keys off (desktop data directory)'),
@@ -710,6 +711,7 @@ async function main(argv: string[]): Promise<number> {
   if (server.web) {
     // No pairing code is printed here: stderr may be a service's log, which
     // keeps it. `studio-server pair` prints one link to whoever asks.
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`web client on ${server.web.url}; pair a browser with: studio-server pair --data-dir ${ready.dataDir}`)
   }
   const asked = pending as { reason: string; code: number } | null

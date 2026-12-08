@@ -1188,7 +1188,7 @@ export function createConversationGatewayHost(
       restarting = (async (): Promise<ConversationGatewayCommandResult> => {
         // A chat at rest is not resumed for it: there is nothing running to end.
         const session = sessionFor(key)
-        if (!session) return { ok: true, notice: 'This chat has no agent running. Your next message starts one.' }
+        if (!session) return { ok: true, notice: copy.server.core.conversationHost.thisChatHasNoAgent2 }
         if (conversationTurnInProgress(session))
           return { ok: false, message: copy.server.core.conversationHost.theAgentIsStillWorking }
         const suspended = await runtime.suspendSession({ sessionId: session.sessionId })
@@ -1555,7 +1555,7 @@ export function createConversationGatewayHost(
       return { ok: false, message: copy.server.core.conversationHost.thisChatsAgentDoesNot(effort) }
     registry.writeAgentChoice(key, { conversationReasoningEffort: effort })
     // As the chat view says it: the turn running, if any, keeps its own.
-    return { ok: true, ...(session ? { notice: 'Reasoning effort applies from the next turn.' } : {}) }
+    return { ok: true, ...(session ? { notice: copy.server.core.conversationHost.reasoningEffortAppliesFromThe } : {}) }
   }
   // The machine once per workspace, and the pull requests in one read of the
   // record for the whole list. A failed read leaves the rows without them, as
@@ -2169,7 +2169,7 @@ export function createConversationGatewayHost(
         if (stale) return stale
         const holding = await holdMessage(command, held)
         return holding.ok
-          ? { ok: true, notice: `${reason.replace(/\.$/u, '')}, so it is queued and goes when this turn ends.` }
+          ? { ok: true, notice: copy.server.core.conversationHost.soItIsQueuedAnd(reason.replace(/\.$/u, '')) }
           : holding
       }
       // Whether there is a turn for a steer to join. Without one it is an
@@ -2179,7 +2179,7 @@ export function createConversationGatewayHost(
       // Not asked of a provider that cannot take one: the runtime would only
       // refuse it, after resolving its skills and mentions.
       if (joinsTurn && live?.capabilities?.steer !== true)
-        return holdInstead('This agent cannot take a message while it is working.')
+        return holdInstead(copy.server.core.conversationHost.thisAgentCannotTakeA)
       const stamp = fingerprint ? { commandFingerprint: fingerprint } : {}
       const execute = async (): Promise<ConversationGatewayCommandResult> => relay(await run())
       const run = async (): Promise<ConversationGatewayCommandResult | ConversationSessionActionResult> => {
@@ -2376,7 +2376,10 @@ export function createConversationGatewayHost(
               // taken, and what became of the turn is in the transcript. Said
               // as a refusal, a client would send the same words again.
               if (landed)
-                return { ok: true, notice: `It reached the agent, and then: ${sent.message.replace(/\.$/u, '')}.` }
+                return {
+                  ok: true,
+                  notice: copy.server.core.conversationHost.itReachedTheAgentAnd(sent.message.replace(/\.$/u, '')),
+                }
               // Refused for its caller's limit: never held, since a held
               // message goes later without the limit.
               if (sent.code === 'ceiling_exceeded') return sent

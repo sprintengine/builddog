@@ -18,6 +18,7 @@ import {
 } from '../../main/scheduled-agents/schedule-requests'
 import type { ScheduledAgentsService } from '../../main/scheduled-agents/service'
 import { refuseScheduledAgentRun } from '../../main/automation/launch-permission-cap'
+import { copy } from '../../shared/copy'
 
 // A Studio's scheduled agents as the protocol serves them (`schedules.*`):
 // the core's own scheduled agents service, which every server runs
@@ -96,7 +97,7 @@ function requestRefusal(refusal: ScheduleRequestRefusal): StudioSchedulesRefusal
   }
 }
 
-const missing = (id: string) => refused('not_found', `No scheduled agent "${id}".`)
+const missing = (id: string) => refused('not_found', copy.server.schedules.schedulesDomain.noScheduledAgent(id))
 
 export function createStudioSchedulesDomain(
   deps: ScheduleRequestDeps & {

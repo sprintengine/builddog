@@ -182,11 +182,7 @@ export function missingRuntimePackages(resolve: (name: string) => unknown = requ
 export async function startStudioServer(options: StudioServerOptions): Promise<StudioServer> {
   const missing = missingRuntimePackages()
   if (missing.length > 0) {
-    throw new StudioServerStartError(
-      `${missing.join(' and ')} cannot be found from ${__dirname}. The server loads its dependencies from the ` +
-        'node_modules beside the checkout or app it was built in; run it from there (or point NODE_PATH at one).',
-      EXIT_FAILED,
-    )
+    throw new StudioServerStartError(copy.server.studioServer.cannotBeFoundFrom(missing, __dirname), EXIT_FAILED)
   }
   try {
     mkdirSync(options.dataDir, { recursive: true, mode: 0o700 })
@@ -210,8 +206,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   const desktopSealed = readDataDirSecrets(options.dataDir) === 'desktop-keychain'
   if (desktopSealed && !options.shareDesktopDataDir) {
     throw new StudioServerStartError(
-      `${options.dataDir} is the desktop app's data directory, whose secrets its keychain sealed and a server cannot open. ` +
-        'Give the server a directory of its own, or pass --share-desktop-data-dir to run here with saved keys switched off.',
+      copy.server.studioServer.isTheDesktopAppsDataDirectory(options.dataDir),
       EXIT_DATA_DIR_UNUSABLE,
     )
   }
@@ -225,9 +220,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     appRoot: options.appRoot ?? null,
     ...(desktopSealed
       ? {
-          secrets: createUnavailableSecretCipher(
-            "This data directory's secrets are sealed by the desktop app's keychain, which a server cannot open.",
-          ),
+          secrets: createUnavailableSecretCipher(copy.server.studioServer.thisDataDirectorysSecretsAre),
         }
       : {}),
   })

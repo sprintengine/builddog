@@ -32,7 +32,7 @@ export type StudioAgentSettingsHandlerOptions = {
   mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
+const UNKNOWN_FOLDER = copy.server.rpc.studioAgentSettings.thatFolderIsNotOne
 
 const unserved = (method: StudioAgentSettingsMethod) =>
   ({

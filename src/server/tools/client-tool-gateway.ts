@@ -176,6 +176,7 @@ export function createClientToolGateway(options: {
   }
 
   function registration(definition: ClientToolDefinition): McpToolRegistration {
+    // not-copy: A tool's description, which an agent reads and no person does, as with every tool definition.
     const description = definition.builtIn
       ? definition.tool.description
       : [

@@ -519,15 +519,20 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     cached(id)?.catalogue.extensions.find((entry) => entry.id === key) ?? null
   const catalogueName = (id: CatalogueId): string =>
     cached(id)?.catalogue.name ??
-    (id === OFFICIAL_CATALOGUE ? 'Official' : id === COMMUNITY_CATALOGUE ? 'Community' : (addedCatalogueUrl(id) ?? id))
+    (id === OFFICIAL_CATALOGUE
+      ? appCopy.server.extensions.catalogue.extensionCatalogue.official
+      : id === COMMUNITY_CATALOGUE
+        ? appCopy.server.extensions.catalogue.extensionCatalogue.community
+        : (addedCatalogueUrl(id) ?? id))
   const catalogueKind = (id: CatalogueId): StudioCatalogueView['kind'] =>
     id === OFFICIAL_CATALOGUE ? 'official' : id === COMMUNITY_CATALOGUE ? 'community' : 'added'
 
   /** The trust label, from the catalogue's address and never from the extension's own words. */
   function trustLabel(id: CatalogueId, key: string): string {
-    if (id === OFFICIAL_CATALOGUE) return 'Official'
+    if (id === OFFICIAL_CATALOGUE) return appCopy.server.extensions.catalogue.extensionCatalogue.official
     const publisher = parseExtensionInstallKey(key)?.publisher ?? key
-    if (id === COMMUNITY_CATALOGUE) return `Community · ${publisher}`
+    if (id === COMMUNITY_CATALOGUE)
+      return `${appCopy.server.extensions.catalogue.extensionCatalogue.community} · ${publisher}`
     const url = addedCatalogueUrl(id) ?? id
     return `${catalogueName(id)} · ${ownerLabel(url)}`
   }
@@ -589,10 +594,18 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     // catalogue install is held to what this Studio saw before.
     const local = origin === 'catalogue' ? readReleaseLockSync(deps.dataDir)[key]?.[version] : undefined
     if (local && moved(local))
-      return `${key} ${version} was first seen here at commit ${local.commit.slice(0, 12)}, and a listed version never moves, so these bytes were refused. Its author must publish a new version; or remove ${key} and install it again to start afresh.`
+      return appCopy.server.extensions.catalogue.extensionCatalogue.wasFirstSeenHereAt(
+        key,
+        version,
+        local.commit.slice(0, 12),
+      )
     const remote = remoteLock?.releases.find((entry) => entry.id === key && entry.version === version)
     if (remote && moved(remote))
-      return `${key} ${version} is locked to commit ${remote.commit.slice(0, 12)} in BuildDog’s release lock, so these bytes were refused. Its author must publish a new version.`
+      return appCopy.server.extensions.catalogue.extensionCatalogue.isLockedToCommitIn(
+        key,
+        version,
+        remote.commit.slice(0, 12),
+      )
     return null
   }
 
@@ -608,13 +621,13 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (record.ownerId === undefined) return null
     const current = currentOwnerId(entry)
     if (current === undefined)
-      return `BuildDog cannot read who owns ${entry.id} now, so it does not update it until it can.`
+      return appCopy.server.extensions.catalogue.extensionCatalogue.buildDogCannotReadWhoOwns(entry.id)
     if (current !== record.ownerId)
-      return `The account that owns ${entry.id} is not the one it was installed from (it changed hands, or the name was taken again). Updates are paused; install it again to trust the new owner.`
+      return appCopy.server.extensions.catalogue.extensionCatalogue.theAccountThatOwnsIs(entry.id)
     const renamed = owners?.owners.find((owner) => owner.id === record.ownerId)
     const publisher = parseExtensionInstallKey(entry.id)?.publisher
     if (renamed && renamed.login.toLowerCase() !== publisher)
-      return `The account that owned ${entry.id} is now named ${renamed.login}. Updates are paused; install it again from its new name.`
+      return appCopy.server.extensions.catalogue.extensionCatalogue.theAccountThatOwnedIs(entry.id, renamed.login)
     return null
   }
 
@@ -661,18 +674,18 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     release: CatalogueRelease,
     checked: CheckedRelease,
   ): string | null {
-    const again = `${catalogueName(id)} changed ${key} since it was checked`
-    if (release.version !== checked.version)
-      return `${catalogueName(id)} now lists ${key} ${release.version}, not ${checked.version}. Look at it again before you install it.`
+    const words = appCopy.server.extensions.catalogue.extensionCatalogue
+    const catalogue = catalogueName(id)
+    if (release.version !== checked.version) return words.nowListsNot(catalogue, key, release.version, checked.version)
     if (
       (checked.commit !== undefined && checked.commit !== release.commit) ||
       (checked.contentHash !== undefined && checked.contentHash !== release.contentHash)
     )
-      return `${again}: version ${release.version} now points at other bytes. Look at it again before you install it.`
+      return words.changedVersionNowPointsAtOtherBytes(catalogue, key, release.version)
     if (checked.source && !isSameCatalogueSource(checked.source, entry.source))
-      return `${again}: it moved to another repository or folder. Look at it again before you install it.`
+      return words.changedItMovedToAnotherRepository(catalogue, key)
     if (checked.ownerId !== undefined && (currentOwnerId(entry) ?? null) !== checked.ownerId)
-      return `${again}: its owner changed. Look at it again before you install it.`
+      return words.changedItsOwnerChanged(catalogue, key)
     return null
   }
 
@@ -760,7 +773,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const { checkedOut } = checked
     const mismatch =
       checkedOut.manifest.id !== parseExtensionInstallKey(key)?.id
-        ? `Its extension.json says id "${checkedOut.manifest.id}", and the catalogue lists ${key}.`
+        ? appCopy.server.extensions.catalogue.extensionCatalogue.itsExtensionJsonSaysId(checkedOut.manifest.id, key)
         : catalogueReleaseMismatch({
             release,
             manifest: checkedOut.manifest,
@@ -876,14 +889,16 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const there = originWords(next)
     if (!record) {
       const here = (await deps.installed()).some((module) => module.key === key && !module.development)
-      return here ? `${key} is already installed; remove it first to install it from ${there}.` : null
+      return here ? appCopy.server.extensions.catalogue.extensionCatalogue.isAlreadyInstalledRemoveIt(key, there) : null
     }
     const from = record.origin
     const same =
       from.kind === 'catalogue' && next.kind === 'catalogue'
         ? from.catalogue === next.catalogue
         : from.kind === 'git' && next.kind === 'git' && isSameCatalogueSource(from.source, next.source)
-    return same ? null : `${key} is installed from ${originWords(from)}; remove it first to install it from ${there}.`
+    return same
+      ? null
+      : appCopy.server.extensions.catalogue.extensionCatalogue.isInstalledFromRemoveIt(key, originWords(from), there)
   }
 
   /**
@@ -911,7 +926,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   // check is made again in the lifecycle's queue as the copy lands.
   const installingUnattended = new Set<string>()
   const inProgress = (key: string) =>
-    `${key} is being installed from outside BuildDog’s window now. Wait for that install, then update it if need be.`
+    appCopy.server.extensions.catalogue.extensionCatalogue.isBeingInstalledFromOutside(key)
   /** Take `key` for an unattended install; null when another holds it. Returns the release. */
   function reserveUnattended(key: string): (() => void) | null {
     if (installingUnattended.has(key)) return null
@@ -1077,11 +1092,18 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       return { ok: false as const, message, code }
     }
     if (isReservedInstallKey(key))
-      return refuse(`${key} uses a name only BuildDog’s official catalogue installs.`, 'reserved_name')
+      return refuse(appCopy.server.extensions.catalogue.extensionCatalogue.usesANameOnlyBuildDogs(key), 'reserved_name')
     const install = async () => {
       const killed = findKilled(list.list, key, checkedOut.manifest.version)
       if (killed)
-        return refuse(`BuildDog’s kill list removed ${key} ${checkedOut.manifest.version}: ${killed.reason}`, 'killed')
+        return refuse(
+          appCopy.server.extensions.catalogue.extensionCatalogue.buildDogsKillListRemoved2(
+            key,
+            checkedOut.manifest.version,
+            killed.reason,
+          ),
+          'killed',
+        )
       const origin = { kind: 'git' as const, source: { url, ref, ...(path ? { path } : {}) } }
       const change = await originChange(key, origin)
       if (change) return refuse(change, 'origin_conflict')
@@ -1211,10 +1233,10 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (before?.version === update.version && before.reason === update.reason && before.commit === update.commit) return
     const why =
       update.reason === 'access'
-        ? `It asks for more: ${(update.growth ?? []).join(', ')}.`
+        ? appCopy.server.extensions.catalogue.extensionCatalogue.itAsksForMore((update.growth ?? []).join(', '))
         : update.reason === 'repository'
-          ? 'It moved to another repository or folder.'
-          : 'Its owner was renamed or changed hands, so updates are paused.'
+          ? appCopy.server.extensions.catalogue.extensionCatalogue.itMovedToAnotherRepository2
+          : appCopy.server.extensions.catalogue.extensionCatalogue.itsOwnerWasRenamedOr
     deps.notify?.({
       key,
       name,
@@ -1300,7 +1322,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const to = release.version
     const exact = { version: release.version, commit: release.commit, contentHash: release.contentHash }
     if (record.ownerId !== undefined && currentOwnerId(entry) === undefined) {
-      const reason = 'BuildDog cannot read who owns it now.'
+      const reason = appCopy.server.extensions.catalogue.extensionCatalogue.buildDogCannotReadWhoOwns2
       deps.warn?.(`Update of ${module.key} skipped: ${reason}`)
       return row({ to, status: 'refused', code: 'owner_unknown', reason })
     }
@@ -1354,11 +1376,11 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       module.approval === 'not-needed'
         ? // The rule its standing is judged by: an install nobody watched asks for anything but content.
           installedNeedsApproval(next, { askPerson: record.askPerson === true })
-          ? ['your approval, which it did not need before']
+          ? [appCopy.server.extensions.catalogue.extensionCatalogue.yourApprovalWhichItDid]
           : []
         : approval
           ? accessGrowth(approval.access, extensionAccess(next, checkedOut.files))
-          : ['your approval']
+          : [appCopy.server.extensions.catalogue.extensionCatalogue.yourApproval]
     // An official release that asks for more goes through too, approved as
     // it installs (module-lifecycle.ts), and its notice says what it now has.
     if (growth.length > 0 && catalogue !== OFFICIAL_CATALOGUE) {
@@ -1378,7 +1400,8 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       deps.warn?.(`Update of ${module.key} failed: ${answer.message}`)
       return row({ to, status: 'refused', reason: answer.message, ...(answer.code ? { code: answer.code } : {}) })
     }
-    const grew = growth.length > 0 ? `It now also has: ${growth.join(', ')}.` : ''
+    const grew =
+      growth.length > 0 ? appCopy.server.extensions.catalogue.extensionCatalogue.itNowAlsoHas(growth.join(', ')) : ''
     const body = [grew, release.changelog ?? ''].filter(Boolean).join('\n\n')
     deps.notify?.({
       key: module.key,

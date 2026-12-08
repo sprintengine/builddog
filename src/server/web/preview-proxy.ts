@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import {
   createServer,
   request as httpRequest,
+  STATUS_CODES,
   type IncomingHttpHeaders,
   type IncomingMessage,
   type OutgoingHttpHeaders,
@@ -12,6 +13,7 @@ import { connect, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 
 import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-hash'
+import { copy } from '../../shared/copy'
 import { parseCookies } from './web-http'
 
 // One preview: an agent's dev server on the server's loopback, passed through
@@ -57,6 +59,8 @@ const HOP_BY_HOP = new Set([
   'upgrade',
 ])
 const NOT_ALLOWED_PAGE = '<!doctype html><title>Preview</title><p>Open this preview from BuildDog.</p>\n'
+// not-copy: A Content-Type header value, which the browser reads and no person does.
+const PLAIN_TEXT = 'text/plain; charset=utf-8'
 
 export type PreviewProxyOptions = {
   /** Letters, digits, `-` and `_`: it names the preview's cookie. */
@@ -305,13 +309,13 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
         upstream.on('error', (error) => {
           options.log?.(`preview ${options.previewId}: ${error.message}`)
           if (!response.headersSent)
-            refuse(response, 502, 'The dev server did not answer.\n', 'text/plain; charset=utf-8')
+            refuse(response, 502, `${copy.server.web.previewProxy.theDevServerDidNotAnswer}\n`, PLAIN_TEXT)
           else response.destroy()
         })
         response.on('close', () => upstream.destroy())
         request.pipe(upstream)
       },
-      () => refuse(response, 502, 'Nothing is listening on the preview’s port.\n', 'text/plain; charset=utf-8'),
+      () => refuse(response, 502, `${copy.server.web.previewProxy.nothingIsListeningOnThePreviewsPort}\n`, PLAIN_TEXT),
     )
   }
 
@@ -330,7 +334,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
 
   function handle(request: IncomingMessage, response: ServerResponse): void {
     if (!ownHost(request)) {
-      refuse(response, 421, 'Misdirected request.\n', 'text/plain; charset=utf-8')
+      refuse(response, 421, `${copy.server.web.previewProxy.misdirectedRequest}\n`, PLAIN_TEXT)
       return
     }
     const url = new URL(request.url ?? '/', 'http://preview.invalid')
@@ -338,7 +342,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
       // Studio's own paths on this origin are never the app's, and never forwarded.
       if (url.pathname === `${PREVIEW_PATH_PREFIX}enter` && (request.method === 'GET' || request.method === 'HEAD'))
         enter(response, url)
-      else refuse(response, 404, 'Not found.\n', 'text/plain; charset=utf-8')
+      else refuse(response, 404, `${copy.server.web.previewProxy.notFound}\n`, PLAIN_TEXT)
       return
     }
     if (!hasPreviewCookie(request)) {
@@ -346,7 +350,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
       return
     }
     if (foreignWrite(request)) {
-      refuse(response, 403, 'Another page may not send this preview a change.\n', 'text/plain; charset=utf-8')
+      refuse(response, 403, `${copy.server.web.previewProxy.anotherPageMayNotSend}\n`, PLAIN_TEXT)
       return
     }
     // Only a request the preview serves keeps it open; a refused one does not.
@@ -354,19 +358,21 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
     forward(request, response)
   }
 
-  function refuseUpgrade(socket: Duplex, status: number, reason: string): void {
-    socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+  /** Refuse an upgrade with the status line's standard reason phrase, which HTTP carries and no person reads. */
+  function refuseUpgrade(socket: Duplex, status: number): void {
+    // not-copy: An HTTP status line and its headers, which the browser reads and no person does.
+    socket.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
   }
 
   function handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
     socket.on('error', () => undefined)
-    if (!ownHost(request)) return refuseUpgrade(socket, 421, 'Misdirected Request')
+    if (!ownHost(request)) return refuseUpgrade(socket, 421)
     const url = new URL(request.url ?? '/', 'http://preview.invalid')
-    if (url.pathname.startsWith(PREVIEW_PATH_PREFIX)) return refuseUpgrade(socket, 404, 'Not Found')
-    if (!hasPreviewCookie(request)) return refuseUpgrade(socket, 401, 'Unauthorized')
+    if (url.pathname.startsWith(PREVIEW_PATH_PREFIX)) return refuseUpgrade(socket, 404)
+    if (!hasPreviewCookie(request)) return refuseUpgrade(socket, 401)
     // Only the preview's own page may open the dev server's socket.
     const sentOrigin = typeof request.headers.origin === 'string' ? request.headers.origin : ''
-    if (!ownOrigins().includes(sentOrigin)) return refuseUpgrade(socket, 403, 'Forbidden')
+    if (!ownOrigins().includes(sentOrigin)) return refuseUpgrade(socket, 403)
     lastUsed = now()
     void dial().then(
       (upstream) => {
@@ -398,7 +404,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
         upstream.on('close', done)
         socket.on('close', done)
       },
-      () => refuseUpgrade(socket, 502, 'Bad Gateway'),
+      () => refuseUpgrade(socket, 502),
     )
   }
 

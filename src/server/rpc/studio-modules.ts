@@ -160,6 +160,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
       each(notificationListeners, notification, 'notification')
     },
     deliverChanged: () => each(changedListeners, null, 'change'),
+    // not-copy: This names the event in a line that only reaches the server's log.
     deliverSettingsChanged: (moduleId) => each(settingsListeners, moduleId, 'settings change'),
     onSettingsChanged(listener) {
       settingsListeners.add(listener)

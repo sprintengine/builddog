@@ -97,6 +97,7 @@ function fromWorkerError(error: WorkerError): Error {
 /** What went wrong in something the extension could not be told about directly, for its log. */
 function report(what: string, error: unknown): void {
   const place = placeOf(error)
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
   process.stderr.write(
     `[studio] ${what}: ${place ? `${place} ` : ''}${error instanceof Error ? error.message : String(error)}\n`,
   )
@@ -197,6 +198,7 @@ function materialize(ref: WorkerHandleRef, shape: readonly string[]): unknown {
  */
 function unsubscriber(target: WorkerHostTarget, args: unknown[]): () => void {
   const pending = hostCall(target, args)
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
   pending.catch((error: unknown) => report(`${describe(target)} was refused`, error))
   let stopped = false
   return () => {
@@ -256,6 +258,7 @@ function assetPath(root: string, verified: Record<string, string>, relativePath:
 }
 
 function fireAndForget(name: string, args: unknown[]): void {
+  // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
   void hostCall({ host: name }, args).catch((error: unknown) => report(`studio.${name} was refused`, error))
 }
 
@@ -310,6 +313,7 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         for (const [name, registration] of entries) methods.set(name, registration)
       })
       registrations.push(accepted)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       accepted.catch((error: unknown) => report('studio.registerMethods was refused', error))
     },
     registerMcpTools: (list: unknown) => {
@@ -329,6 +333,7 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         for (const tool of list as ToolRegistration[]) tools.set(tool.name, tool.handler)
       })
       registrations.push(accepted)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       accepted.catch((error: unknown) => report('studio.registerMcpTools was refused', error))
     },
     // Several handlers may serve one point; they run in the order they were
@@ -347,6 +352,7 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         for (const [point, handler] of entries) hooks.set(point, [...(hooks.get(point) ?? []), handler])
       })
       registrations.push(accepted)
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       accepted.catch((error: unknown) => report('studio.registerHooks was refused', error))
       return () => {
         disposed = true
@@ -437,6 +443,7 @@ async function runHooks(hooks: readonly Hook[], label: string): Promise<void> {
     try {
       await hook()
     } catch (error) {
+      // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
       report(`a ${label} hook failed`, error)
     }
   }
@@ -509,6 +516,7 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
         try {
           await handler(call.payload)
         } catch (error) {
+          // not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
           report(`a handler of event ${call.event} failed`, error)
         }
       }
@@ -582,6 +590,7 @@ process.on('message', (raw: unknown) => {
 process.on('disconnect', () => process.exit(0))
 // A call into Studio nobody awaited (a handle's `dispose()`, say) that Studio
 // refused is the extension's to hear in its log, not a crash.
+// not-copy: This worker entry is bundled on its own and imports nothing from the app at run time (worker-entry.test.ts holds it to that), so it cannot read the catalogue. The text only reaches the extension's log.
 process.on('unhandledRejection', (error) => report('a call nobody awaited failed', error))
 
 /**

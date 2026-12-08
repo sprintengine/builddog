@@ -99,6 +99,7 @@ export type CookieOptions = {
 
 /** A session-style cookie: `HttpOnly`, `SameSite=Strict`, no `Domain`. */
 export function serializeCookie(name: string, value: string, options: CookieOptions): string {
+  // not-copy: The attributes of a Set-Cookie header, which the browser reads and no person does.
   return [
     `${name}=${value}`,
     `Path=${options.path ?? '/'}`,

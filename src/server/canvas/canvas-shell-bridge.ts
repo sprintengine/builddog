@@ -27,14 +27,14 @@ const SHELL_CANVAS_TOOLS = ['canvas.list', 'canvas.screenshot'] as const
 function unavailable<T>(error: unknown): CanvasResult<T> {
   return canvasFail(
     'worker_unavailable',
-    `The canvas is the desktop app's, which did not answer: ${error instanceof Error ? error.message : String(error)}`,
+    copy.server.canvas.canvasShellBridge.theCanvasIsTheDesktop2(error instanceof Error ? error.message : String(error)),
   )
 }
 
 function answered<T>(value: unknown): CanvasResult<T> {
   if (value && typeof value === 'object' && typeof (value as { ok?: unknown }).ok === 'boolean')
     return value as CanvasResult<T>
-  return canvasFail('worker_unavailable', 'The canvas answered with something that is not a result.')
+  return canvasFail('worker_unavailable', copy.server.canvas.canvasShellBridge.theCanvasAnsweredWithSomething)
 }
 
 /** The server's half: the shell's canvas service, asked over the control channel. */
@@ -159,6 +159,7 @@ export function serveCanvasShell(
     if (!ref.ok) return ref
     const { create, subscriberId } = (params ?? {}) as { create?: unknown; subscriberId?: unknown }
     const id = subscriberIdOf(subscriberId)
+    // not-copy: The server always names a subscriber, so only a programming mistake on the control channel raises this.
     if (id === null) return canvasFail('invalid_scene', 'A board is opened for a subscriber.')
     return host.openBoard(ref.value, { create: create === true, subscriberId: subscriberFor(id) })
   })
@@ -167,6 +168,7 @@ export function serveCanvasShell(
     const ref = canvasRefOf(input)
     const id = subscriberIdOf(subscriberId)
     if (!ref.ok) return ref
+    // not-copy: The server always names a subscriber, so only a programming mistake on the control channel raises this.
     if (id === null) return canvasFail('invalid_scene', 'A change is committed by a subscriber.')
     // The domain checked the change's shape before it asked (canvasCommitOf).
     return host.commitScene(input as Parameters<StudioCanvasHost['commitScene']>[0], subscriberFor(id))

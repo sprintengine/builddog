@@ -121,7 +121,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     const held = (connections.get(windowKey) ?? []).filter((entry) => !entry.isClosed())
     held.push(connection)
     while (held.length > MAX_CONNECTIONS_PER_WINDOW) {
-      held.shift()?.bye('revoked', 'This window opened a newer connection to BuildDog.')
+      held.shift()?.bye('revoked', copy.server.rpc.studioWindowListener.thisWindowOpenedANewer)
     }
     connections.set(windowKey, held)
   }
@@ -222,7 +222,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
       // Main names each document afresh, so a key once revoked is never asked for again.
       for (const [hash, entry] of outstanding) if (entry.windowKey === windowKey) outstanding.delete(hash)
       for (const connection of connections.get(windowKey) ?? [])
-        connection.bye('revoked', 'This window has closed its connection to BuildDog.')
+        connection.bye('revoked', copy.server.rpc.studioWindowListener.thisWindowHasClosedIts)
       connections.delete(windowKey)
     },
     address: () => (port === null ? null : `ws://127.0.0.1:${port}`),

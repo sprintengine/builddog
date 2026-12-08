@@ -127,7 +127,9 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
 
 /** GET one public JSON file, capped (`readBounded`). */
 export async function fetchCatalogueJson(url: string, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
-  const text = (await readBounded(url, maxBytes, `${url} is larger than BuildDog reads.`)).toString('utf8')
+  const text = (
+    await readBounded(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.isLargerThanBuildDogReads2(url))
+  ).toString('utf8')
   try {
     return JSON.parse(text) as unknown
   } catch (error) {
@@ -142,7 +144,7 @@ export async function fetchCatalogueJson(url: string, maxBytes = MAX_JSON_BYTES)
 
 /** The bytes of one file at a URL (a catalogue image), capped (`readBounded`). */
 export function fetchCatalogueBytes(url: string, maxBytes: number): Promise<Buffer> {
-  return readBounded(url, maxBytes, 'The image is larger than BuildDog shows.')
+  return readBounded(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.theImageIsLargerThan)
 }
 
 /** One file of a fetched repository at its commit, capped. */

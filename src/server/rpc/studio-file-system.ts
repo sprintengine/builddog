@@ -81,8 +81,8 @@ export type StudioFileSystemHandlerOptions = {
 }
 
 export const UNKNOWN_PATH = 'That path is not in a folder BuildDog knows.'
-export const ON_ANOTHER_MACHINE = 'That path is on an SSH machine: its own BuildDog answers for it.'
-const ROOT_ITSELF = 'A workspace’s own folder is not renamed, moved or removed from here.'
+export const ON_ANOTHER_MACHINE = copy.server.rpc.studioFileSystem.thatPathIsOnAn
+const ROOT_ITSELF = copy.server.rpc.studioFileSystem.aWorkspacesOwnFolderIs
 
 const refuse = <C extends string>(code: C, message: string): Refused<C> => ({ ok: false, error: { code, message } })
 const ok = <T>(result: T): { ok: true; result: T } => ({ ok: true, result })
@@ -129,7 +129,8 @@ async function isRoot(fileSystem: StudioFileSystem, path: string): Promise<boole
 
 export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerOptions) {
   const { fileSystem } = options
-  const unserved = (method: string) => refuse('unavailable', `This BuildDog does not serve ${method}.`)
+  const unserved = (method: string) =>
+    refuse('unavailable', copy.server.rpc.studioFileSystem.thisBuildDogDoesNotServe2(method))
 
   /** Read about one path: refused when the asker may not name it, or when it is on another machine. */
   async function reading<T>(

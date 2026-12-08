@@ -91,14 +91,14 @@ export function createStudioGitHandlers(options: StudioGitHandlerOptions) {
   const { git } = options
 
   async function answer(method: StudioGitMethod, raw: Record<string, unknown>, asking: Asking) {
-    if (!git) return refuse('unavailable', `This BuildDog does not serve ${method}.`)
+    if (!git) return refuse('unavailable', copy.server.rpc.studioGit.thisBuildDogDoesNotServe2(method))
     if (method.startsWith('github.') && method !== 'github.clone' && method !== 'github.listOwners' && !git.hasGitHub)
-      return refuse('unavailable', 'This BuildDog holds no GitHub account.')
+      return refuse('unavailable', copy.server.rpc.studioGit.thisBuildDogHoldsNoGitHub)
     const { commandId: _commandId, ...asked } = raw
     let params: Record<string, unknown> = asked
     const purpose = STUDIO_METHODS[method].mutation ? 'write' : 'read'
     for (const field of foldersOf(method)) {
-      if (!options.fileSystem) return refuse('unavailable', `This BuildDog does not serve ${method}.`)
+      if (!options.fileSystem) return refuse('unavailable', copy.server.rpc.studioGit.thisBuildDogDoesNotServe2(method))
       const at = await placePath(options.fileSystem, read(params, field), asking, purpose)
       if (!at.ok) return unplaced(at)
       params = write(params, field, at.path)

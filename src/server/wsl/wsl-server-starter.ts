@@ -466,8 +466,8 @@ export function describeServerExit(exit: Pick<WslServerExit, 'code' | 'signal' |
     exit.signal ??
     (code !== null && code > 128 ? endingSignal(code - 128) : null) ??
     (code !== null && code < 32 ? endingSignal(code) : null)
-  if (signal) return signal === 'SIGKILL' ? 'killed' : `killed by ${signal}`
+  if (signal) return copy.server.wsl.wslServerStarter.killedBy(signal)
   const said = lastErrorLine(exit.stderrTail)
-  const spoken = code === null ? 'no exit code' : `exit code ${code}`
+  const spoken = copy.server.wsl.wslServerStarter.exitCode(code)
   return said ? `${spoken}: ${said}` : spoken
 }

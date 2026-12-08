@@ -103,7 +103,13 @@ function sameSecret(presented: string, expected: string): boolean {
 
 /** The grant a Studio window holds: the owner's, under a name the audit and diagnostics can tell apart. */
 export function studioWindowGrant(): StudioGrant {
-  return { clientId: 'owner', name: 'BuildDog window', owner: true, scopes: [...STUDIO_SCOPES], ceiling: 'bypass' }
+  return {
+    clientId: 'owner',
+    name: copy.server.rpc.studioFramePort.buildDogWindow,
+    owner: true,
+    scopes: [...STUDIO_SCOPES],
+    ceiling: 'bypass',
+  }
 }
 
 /**

@@ -137,7 +137,8 @@ export function createWebListener(options: WebListenerOptions): WebListener {
   // Every socket a session holds, so a revocation closes them at once.
   const socketsBySession = new Map<string, Set<WebSocketPeer>>()
   const stopRevocations = options.sessions.onRevoked((sessionId) => {
-    for (const peer of socketsBySession.get(sessionId) ?? []) peer.close(WEB_CLOSE_REVOKED, 'This browser was removed.')
+    for (const peer of socketsBySession.get(sessionId) ?? [])
+      peer.close(WEB_CLOSE_REVOKED, copy.server.web.webListener.thisBrowserWasRemoved)
     socketsBySession.delete(sessionId)
   })
 
@@ -355,13 +356,14 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     }
 
     if (method !== 'GET' && method !== 'HEAD') {
+      // not-copy: An error code and the methods of an Allow header, which a program reads and no person does.
       sendText(response, 405, 'method_not_allowed', { Allow: 'GET, HEAD' })
       return
     }
 
     const root = options.staticRoot
     if (!root) {
-      sendText(response, 503, 'This server was built without the web client (npm run build:web).')
+      sendText(response, 503, copy.server.web.webListener.thisServerWasBuiltWithout)
       return
     }
 
@@ -375,7 +377,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (url.pathname === '/pair') {
       const file = resolveStaticFile(root.directory, '/pair.html')
       if (!file) {
-        sendText(response, 503, 'This server was built without the pairing page (npm run build:web).')
+        sendText(response, 503, copy.server.web.webListener.thisServerWasBuiltWithout2)
         return
       }
       serveStaticFile(request, response, file, '/pair.html', headersForPage(origin))
@@ -420,7 +422,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     options.sessions.recordSeen(session.id)
     const html = root.indexHtml()
     if (!html) {
-      sendText(response, 503, 'This server was built without the web client (npm run build:web).')
+      sendText(response, 503, copy.server.web.webListener.thisServerWasBuiltWithout)
       return
     }
     sendPage(response, withHostPlatform(html), origin)
@@ -507,7 +509,8 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       stopRevocations()
       const current = server
       server = null
-      for (const set of socketsBySession.values()) for (const peer of set) peer.close(1001, 'BuildDog is closing.')
+      for (const set of socketsBySession.values())
+        for (const peer of set) peer.close(1001, copy.server.web.webListener.buildDogIsClosing)
       socketsBySession.clear()
       if (!current) return
       await new Promise<void>((resolve) => {
@@ -518,7 +521,8 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     port: () => boundPort,
     closeEmbedSockets(embedId) {
       const key = `embed:${embedId}`
-      for (const peer of socketsBySession.get(key) ?? []) peer.close(WEB_CLOSE_REVOKED, 'This embed was revoked.')
+      for (const peer of socketsBySession.get(key) ?? [])
+        peer.close(WEB_CLOSE_REVOKED, copy.server.web.webListener.thisEmbedWasRevoked)
       socketsBySession.delete(key)
     },
     pageHeaders: (origin, frameAncestors) => pageHeaders({ origin, frameAncestors }),

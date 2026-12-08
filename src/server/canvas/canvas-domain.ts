@@ -158,7 +158,8 @@ function toolAnswer(result: McpToolResult): StudioCanvasAnswer<Record<string, un
   const error = record(structured?.error) ? structured.error : null
   if (result.isError || error || !structured) {
     const code = typeof error?.code === 'string' ? error.code : 'unavailable'
-    const message = typeof error?.message === 'string' ? error.message : 'The canvas could not answer.'
+    const message =
+      typeof error?.message === 'string' ? error.message : copy.server.canvas.canvasDomain.theCanvasCouldNotAnswer
     return {
       ok: false,
       code: code in CODES ? CODES[code as CanvasErrorCode] : code === 'foreign_board' ? 'not_found' : 'unavailable',

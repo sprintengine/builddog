@@ -724,6 +724,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     },
     async stop({ drain, onLeg }) {
       clearTimeout(discoveryTimer)
+      // not-copy: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         ['modules (begin)', () => modules.shutdownBegin()],
         // A child's notices are kept for the next run.
@@ -775,6 +776,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         ['data directory', () => core.dataDirLock?.release()],
       ]
       // A lost parent: nothing can be shown, so only what cannot be lost runs.
+      // not-copy: The names of shutdown legs, which code matches against the legs above.
       const urgent = new Set([
         'dependency installs',
         'chat transcripts',
@@ -793,6 +795,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const lockWatch = setInterval(() => {
     if (core.dataDirLock?.isHeld() !== false) return
     clearInterval(lockWatch)
+    // not-copy: A stop reason, which goes only to the server's log.
     requestExit(SERVER_EXIT.dataDirBusy, 'Another BuildDog took this data directory; stopping.')
   }, 1_000)
   lockWatch.unref()
@@ -807,7 +810,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
 
 const BOOT_MODEL_DISCOVERY_DELAY_MS = 10_000
 
-const TERMINALS_UNAVAILABLE = 'Terminals cannot start on this machine: its terminal module did not load.'
+const TERMINALS_UNAVAILABLE = copy.server.desktop.desktopServer.terminalsCannotStartOnThis
 
 /**
  * What the shell asks of the terminals, which are this process's: a terminal
@@ -1033,7 +1036,10 @@ function serveShellRequests(deps: {
       version: deps.envelope.app.version,
       gatewaySocket: status.running ? status.socketPath : null,
       tailnetBound: null,
-      cipher: deps.cipherKind === 'shell' ? 'desktop keychain (through the shell)' : 'key file',
+      cipher:
+        deps.cipherKind === 'shell'
+          ? copy.server.desktop.desktopServer.desktopKeychainThroughTheShell
+          : copy.server.desktop.desktopServer.keyFile,
       rssMb: Math.round(process.memoryUsage.rss() / (1024 * 1024)),
     }
   })

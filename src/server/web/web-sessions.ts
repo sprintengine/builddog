@@ -120,8 +120,7 @@ export type WebSessionStore = {
   redeemTicket(ticket: string): WebTicketSubject | null
 }
 
-export const WEB_PAIRING_FAILED =
-  'This pairing link was used or has expired. Make a new one in BuildDog (studio-server pair).'
+export const WEB_PAIRING_FAILED = copy.server.web.webSessions.thisPairingLinkWasUsed
 
 /** The cookie name for an environment: `se_s_` and the first twelve hex digits of its id. */
 export function webSessionCookieName(environmentId: string): string {
@@ -135,6 +134,7 @@ export function browserNameFromUserAgent(userAgent: string | null | undefined): 
   // Phone builds name themselves apart from the desktop token (`EdgA/`,
   // `EdgiOS/`, `FxiOS/`, `CriOS/`, `OPiOS/`) and still carry Chrome's or
   // Safari's, so each is checked before the engine it reports alongside.
+  // not-copy: A lookup table of browser product names; the word for any other browser comes from the catalogue.
   const browser = /Edg(?:e|A|iOS)?\//u.test(agent)
     ? 'Edge'
     : /OPR\/|OPiOS\//u.test(agent)
@@ -145,7 +145,8 @@ export function browserNameFromUserAgent(userAgent: string | null | undefined): 
           ? 'Chrome'
           : /Safari\//u.test(agent)
             ? 'Safari'
-            : 'Browser'
+            : copy.server.web.webSessions.browser
+  // not-copy: A lookup table of operating system product names.
   const os = /iPhone|iPad/u.test(agent)
     ? 'iOS'
     : /Android/u.test(agent)
@@ -157,7 +158,7 @@ export function browserNameFromUserAgent(userAgent: string | null | undefined): 
           : /Linux/u.test(agent)
             ? 'Linux'
             : null
-  return os ? `${browser} on ${os}` : browser
+  return os ? copy.server.web.webSessions.browserOn(browser, os) : browser
 }
 
 function secret(prefix: string): string {
@@ -186,7 +187,10 @@ function readWebSessions(entries: readonly unknown[]): StoredSession[] {
     return [
       {
         id: value.id,
-        name: typeof value.name === 'string' ? sanitizeName(value.name) || 'Browser' : 'Browser',
+        name:
+          typeof value.name === 'string'
+            ? sanitizeName(value.name) || copy.server.web.webSessions.browser
+            : copy.server.web.webSessions.browser,
         kind: 'web',
         route: value.route === 'tailnet' ? 'tailnet' : 'loopback',
         owner: value.owner === true,

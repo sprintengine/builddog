@@ -227,70 +227,78 @@ export function parseServerBootstrapEnvelope(value: unknown): EnvelopeParseResul
     ok: false,
     message: copy.server.bootstrap.envelope.bootstrapEnvelope(message),
   })
-  if (!isRecord(value)) return fail('not an object.')
+  if (!isRecord(value)) return fail(copy.server.bootstrap.envelope.notAnObject)
   if (value.v !== SERVER_BOOTSTRAP_VERSION)
-    return fail(`version ${String(value.v)} is not ${SERVER_BOOTSTRAP_VERSION}.`)
-  if (typeof value.role !== 'string' || !ROLES.has(value.role)) return fail('role is missing or unknown.')
+    return fail(copy.server.bootstrap.envelope.versionIsNot(String(value.v), SERVER_BOOTSTRAP_VERSION))
+  if (typeof value.role !== 'string' || !ROLES.has(value.role))
+    return fail(copy.server.bootstrap.envelope.roleIsMissingOrUnknown)
   for (const key of ['dataDir', 'logsDir', 'runDir', 'tempDir'] as const) {
-    if (!absolutePath(value[key])) return fail(`${key} must be an absolute path.`)
+    if (!absolutePath(value[key])) return fail(copy.server.bootstrap.envelope.mustBeAnAbsolutePath(key))
   }
   const paths = value.paths
-  if (!isRecord(paths)) return fail('paths is missing.')
-  if (typeof paths.isPackaged !== 'boolean') return fail('paths.isPackaged must be true or false.')
-  if (!absolutePath(paths.appExecPath)) return fail('paths.appExecPath must be an absolute path.')
+  if (!isRecord(paths)) return fail(copy.server.bootstrap.envelope.pathsIsMissing)
+  if (typeof paths.isPackaged !== 'boolean') return fail(copy.server.bootstrap.envelope.pathsIsPackagedMustBeTrue)
+  if (!absolutePath(paths.appExecPath)) return fail(copy.server.bootstrap.envelope.pathsAppExecPathMustBeAn)
   for (const key of ['resourcesDir', 'appPath'] as const) {
-    if (paths[key] !== null && !absolutePath(paths[key])) return fail(`paths.${key} must be an absolute path or null.`)
+    if (paths[key] !== null && !absolutePath(paths[key]))
+      return fail(copy.server.bootstrap.envelope.pathsMustBeAnAbsolute(key))
   }
-  if (paths.isPackaged && paths.resourcesDir === null) return fail('an installed build names its resources directory.')
+  if (paths.isPackaged && paths.resourcesDir === null)
+    return fail(copy.server.bootstrap.envelope.anInstalledBuildNamesIts)
   if (paths.helperExecPath !== undefined && !absolutePath(paths.helperExecPath)) {
-    return fail('paths.helperExecPath must be an absolute path.')
+    return fail(copy.server.bootstrap.envelope.pathsHelperExecPathMustBeAn)
   }
   const app = value.app
-  if (!isRecord(app) || typeof app.version !== 'string' || !app.version) return fail('app.version is missing.')
-  if (typeof app.buildStamp !== 'string') return fail('app.buildStamp is missing.')
-  if (typeof app.channel !== 'string' || !CHANNELS.has(app.channel)) return fail('app.channel is unknown.')
+  if (!isRecord(app) || typeof app.version !== 'string' || !app.version)
+    return fail(copy.server.bootstrap.envelope.appVersionIsMissing)
+  if (typeof app.buildStamp !== 'string') return fail(copy.server.bootstrap.envelope.appBuildStampIsMissing)
+  if (typeof app.channel !== 'string' || !CHANNELS.has(app.channel))
+    return fail(copy.server.bootstrap.envelope.appChannelIsUnknown)
   const owner = value.owner
   if (!isRecord(owner) || (owner.tokenHash !== undefined && typeof owner.tokenHash !== 'string')) {
-    return fail('owner is malformed.')
+    return fail(copy.server.bootstrap.envelope.ownerIsMalformed)
   }
   const listeners = value.listeners
-  if (!isRecord(listeners) || typeof listeners.gateway !== 'boolean') return fail('listeners.gateway is missing.')
-  if (listeners.tailnet !== 'from-settings' && listeners.tailnet !== 'off') return fail('listeners.tailnet is unknown.')
+  if (!isRecord(listeners) || typeof listeners.gateway !== 'boolean')
+    return fail(copy.server.bootstrap.envelope.listenersGatewayIsMissing)
+  if (listeners.tailnet !== 'from-settings' && listeners.tailnet !== 'off')
+    return fail(copy.server.bootstrap.envelope.listenersTailnetIsUnknown)
   if (listeners.frontDoor !== undefined) {
     const door = listeners.frontDoor
-    if (!isRecord(door) || typeof door.loopback !== 'boolean') return fail('listeners.frontDoor is malformed.')
-    if (value.role !== 'headless') return fail('only a headless server opens a front door.')
-    if (listeners.tailnet !== 'off') return fail('a server with a front door never listens on the tailnet.')
+    if (!isRecord(door) || typeof door.loopback !== 'boolean')
+      return fail(copy.server.bootstrap.envelope.listenersFrontDoorIsMalformed)
+    if (value.role !== 'headless') return fail(copy.server.bootstrap.envelope.onlyAHeadlessServerOpens)
+    if (listeners.tailnet !== 'off') return fail(copy.server.bootstrap.envelope.aServerWithAFront)
     if (typeof owner.tokenHash !== 'string' || !/^[0-9a-f]{64}$/u.test(owner.tokenHash))
-      return fail('a front door needs the owner token hash its proofs are keyed by.')
+      return fail(copy.server.bootstrap.envelope.aFrontDoorNeedsThe)
   }
   if (value.detached !== undefined) {
     const detached = value.detached
-    if (!isRecord(detached)) return fail('detached is malformed.')
-    if (value.role !== 'headless') return fail('only a headless server runs detached.')
+    if (!isRecord(detached)) return fail(copy.server.bootstrap.envelope.detachedIsMalformed)
+    if (value.role !== 'headless') return fail(copy.server.bootstrap.envelope.onlyAHeadlessServerRuns)
     if (detached.idleMs !== null && !(typeof detached.idleMs === 'number' && detached.idleMs > 0))
-      return fail('detached.idleMs must be a positive number or null.')
+      return fail(copy.server.bootstrap.envelope.detachedIdleMsMustBeA)
     if (!['bootstrap', 'cli', 'systemd', 'launchd'].includes(String(detached.origin)))
-      return fail('detached.origin is unknown.')
+      return fail(copy.server.bootstrap.envelope.detachedOriginIsUnknown)
     if (typeof detached.startedBy !== 'string' || detached.startedBy.length > 200)
-      return fail('detached.startedBy must be a short label.')
+      return fail(copy.server.bootstrap.envelope.detachedStartedByMustBeA)
   }
   if (value.wsl !== undefined) {
     if (!isRecord(value.wsl) || typeof value.wsl.distro !== 'string' || !/^[A-Za-z0-9._-]+$/u.test(value.wsl.distro))
-      return fail('wsl.distro is not a distribution name.')
+      return fail(copy.server.bootstrap.envelope.wslDistroIsNotA)
     if (typeof value.wsl.profile !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/u.test(value.wsl.profile))
-      return fail('wsl.profile is not a profile id.')
+      return fail(copy.server.bootstrap.envelope.wslProfileIsNotA)
   }
   const secrets = value.secrets
-  if (!isRecord(secrets)) return fail('secrets is missing.')
+  if (!isRecord(secrets)) return fail(copy.server.bootstrap.envelope.secretsIsMissing)
   if (secrets.kind === 'shell') {
-    if (typeof secrets.available !== 'boolean') return fail('secrets.available must be true or false.')
+    if (typeof secrets.available !== 'boolean') return fail(copy.server.bootstrap.envelope.secretsAvailableMustBeTrue)
     // Only the desktop has a shell to seal with; a headless server keeps its key file.
-    if (value.role !== 'desktop-local') return fail('only the desktop-local server seals through the shell.')
-  } else if (secrets.kind !== 'key-file') return fail('secrets.kind is unknown.')
+    if (value.role !== 'desktop-local') return fail(copy.server.bootstrap.envelope.onlyTheDesktopLocalServer)
+  } else if (secrets.kind !== 'key-file') return fail(copy.server.bootstrap.envelope.secretsKindIsUnknown)
   const flags = value.flags
   if (!isRecord(flags) || Object.values(flags).some((flag) => typeof flag !== 'boolean')) {
-    return fail('flags must map names to true or false.')
+    return fail(copy.server.bootstrap.envelope.flagsMustMapNamesTo)
   }
   return { ok: true, envelope: value as unknown as ServerBootstrapEnvelope }
 }

@@ -121,11 +121,11 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
   // point): said before anything moves, never found part way.
   const deviceOf = options.deviceOf ?? ((path: string) => statSync(path).dev)
   if (deviceOf(dataDir) !== deviceOf(dirname(dataDir)))
-    throw byHand(`it is on a file system of its own, and ${dirname(target)} is not.`)
+    throw byHand(copy.server.environment.dataFormat.itIsOnAFile(dirname(target)))
   try {
     mkdirSync(target, { recursive: true, mode: 0o700 })
   } catch (error) {
-    throw byHand(`${target} could not be made (${messageOf(error)}).`)
+    throw byHand(copy.server.environment.dataFormat.couldNotBeMade(target, messageOf(error)))
   }
   // The note first, durably: from here a crash is finished by the next start.
   const noted = { to: target, format: STUDIO_DATA_FORMAT, writtenBy: options.version }
@@ -138,7 +138,7 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
       renameSync(join(dataDir, name), freeName(target, name))
     } catch (error) {
       // What moved stays moved: the note finishes the move at the next start.
-      throw byHand(`${join(dataDir, name)} could not be moved to ${target} (${messageOf(error)}).`)
+      throw byHand(copy.server.environment.dataFormat.couldNotBeMovedTo(join(dataDir, name), target, messageOf(error)))
     }
   }
   flushFolderSync(target)

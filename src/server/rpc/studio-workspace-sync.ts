@@ -43,8 +43,8 @@ export type StudioWorkspaceSyncHandlerOptions<A extends Asking = Asking> = {
   mayName(folder: string, asking: A, purpose: StudioPathPurpose): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'A browser on the tailnet starts a chat only in a folder BuildDog already has.'
-const NO_PROJECT_DESKTOP_ONLY = 'A chat without a project is started from the desktop app.'
+const UNKNOWN_FOLDER = copy.server.rpc.studioWorkspaceSync.aBrowserOnTheTailnet
+const NO_PROJECT_DESKTOP_ONLY = copy.server.rpc.studioWorkspaceSync.aChatWithoutAProject
 
 const unserved = (method: StudioWorkspaceSyncMethod) =>
   ({

@@ -54,7 +54,7 @@ export function createControlRpc(
   options: { defaultTimeoutMs?: number; log?: (message: string) => void } = {},
 ): ControlRpc {
   let post = send
-  let closedReason = send ? null : 'The other end of the control channel is not connected.'
+  let closedReason = send ? null : copy.server.bootstrap.controlRpc.theOtherEndOfThe
   let nextId = 1
   const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void; timer: unknown }>()
   const handlers = new Map<string, (params: unknown) => unknown>()

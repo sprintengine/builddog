@@ -354,6 +354,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         tool: entry.tool,
         durationMs: 0,
         args: { toolset: entry.toolset, tools: entry.tools },
+        // not-copy: The result recorded in the gateway audit file, which is a log that no window shows.
         result: entry.ok
           ? toolSuccess({ ok: true })
           : toolError(entry.code ?? 'refused', 'The BuildDog RPC request was not carried out.'),
@@ -564,7 +565,7 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
   // A chat this core holds.
   const here = (workspaceId: string) => {
     const record = core.workspaceRegistry.getRecord(workspaceId)
-    if (!record) return unknownChat(workspaceId, 'this machine')
+    if (!record) return unknownChat(workspaceId, copy.server.core.studioGateway.thisMachine)
     const chat: FoundChat = {
       route: null,
       workspaceId,
@@ -637,7 +638,7 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
   }
 }
 
-const UNREACHABLE = 'That machine cannot be reached from this computer.'
+const UNREACHABLE = copy.server.core.studioGateway.thatMachineCannotBeReached
 
 /** Who a sub-agent's later tasks come from, as the command's client: Studio itself. */
 const SUBAGENT_TASK_CLIENT_ID = 'studio-subagent-tasks'

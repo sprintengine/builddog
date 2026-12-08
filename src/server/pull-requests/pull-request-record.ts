@@ -558,7 +558,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         const hold = Math.min(Math.max(resetAt - now(), RATE_LIMIT_MIN_HOLD_MS), RATE_LIMIT_MAX_HOLD_MS)
         quota.hold(host, now() + hold)
       })
-      .catch((error) => warn('could not read when the rate limit resets', error))
+      .catch((error) =>
+        // not-copy: A warning that goes only to the server's log, so no person reads it.
+        warn('could not read when the rate limit resets', error),
+      )
       .finally(() => rateLimitLookups.delete(host))
     rateLimitLookups.set(host, lookup)
   }
@@ -842,6 +845,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     if (!entry) {
       if (paid) refundRead(holder, paidAt!)
       letGo(holder, token)
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request hold found no room that was kept for it', new Error(target.url))
       return
     }
@@ -975,6 +979,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     try {
       listener(reading)
     } catch (error) {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request hold listener failed', error)
     }
   }
@@ -1018,6 +1023,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     try {
       options.onRecordChanged(change)
     } catch (error) {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request record listener failed', error)
     }
   }
@@ -1034,6 +1040,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         })
       } catch (error) {
         unreadable = true
+        // not-copy: A warning that goes only to the server's log, so no person reads it.
         warn('could not read the pull request record; keeping what is recorded this run in memory only', error)
       }
       if (disposed) return
@@ -1050,7 +1057,10 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       trim()
       for (const entry of entries.values()) if (isWatchable(entry)) watch.arm(entry.url)
       loaded = true
-    })().catch((error) => warn('could not load the pull request record', error))
+    })().catch((error) =>
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
+      warn('could not load the pull request record', error),
+    )
     return load
   }
 
@@ -1276,6 +1286,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         applyWatchRead(url, full)
       }
     })().catch((error) => {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('could not refresh a pull request state', error)
     })
     refreshesInFlight.set(url, read)
@@ -1294,6 +1305,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
    * settles it.
    */
   function sweep(urls: readonly string[]): Promise<void> {
+    // not-copy: A warning that goes only to the server's log, so no person reads it.
     const run = runSweep(urls).catch((error) => warn('could not sweep the watched pull requests', error))
     sweepsInFlight.add(run)
     void run.finally(() => sweepsInFlight.delete(run))
@@ -1473,6 +1485,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     try {
       options.onWatchNews({ conversation, wake })
     } catch (error) {
+      // not-copy: A warning that goes only to the server's log, so no person reads it.
       warn('a pull request watch listener failed', error)
     }
   }

@@ -87,17 +87,15 @@ export function openBridge(
       reject(new Error(message))
     }
     const timer = setTimeout(
-      () => fail('The stdio bridge did not start in time.'),
+      () => fail(copy.server.wsl.frontDoorClient.theStdioBridgeDidNot),
       options.readyTimeoutMs ?? BRIDGE_READY_TIMEOUT_MS,
     )
     timer.unref?.()
     child.stderr.on('data', (chunk: Buffer) => {
       if (stderr.length < 4_096) stderr += chunk.toString('utf8')
     })
-    child.once('error', (error) => fail(`The stdio bridge could not be started: ${error.message}`))
-    child.once('close', (code) =>
-      fail(`The stdio bridge ended before it was ready (${stderr.trim() || `exit ${code ?? 'unknown'}`}).`),
-    )
+    child.once('error', (error) => fail(copy.server.wsl.frontDoorClient.theStdioBridgeCouldNot(error.message)))
+    child.once('close', (code) => fail(copy.server.wsl.frontDoorClient.theStdioBridgeEndedBefore(stderr.trim(), code)))
     const onData = (chunk: Buffer) => {
       head = Buffer.concat([head, chunk])
       const marker = head.indexOf(`${BRIDGE_READY}\n`)
