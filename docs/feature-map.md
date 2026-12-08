@@ -110,12 +110,20 @@ again when one of them sets it. The phone draws it in `mobile/src/features/conve
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
 machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
-`new-chat-folder`, `new-chat-mode`).
+`new-chat-folder`, `new-chat-mode`) and `files.listFolders` (`new-chat-folder-browse`).
 Its project and machine chips are sliding menus: the project chip in
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+Its field walks that machine's folders as a path is typed in it
+(`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.ts`), by the machine's own
+`files.listFolders` (`src/server/rpc/studio-file-system.ts`, `listFoldersIn` in
+`src/server/files/studio-file-system.ts`); a machine that lacks the capability takes a typed path and lists nothing.
+The phone's New chat picks among a desktop's projects and has no folder field, so it has no walk.
+Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,
+`src/renderer/src/studio/environmentFolders.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.test.tsx`.
 Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings

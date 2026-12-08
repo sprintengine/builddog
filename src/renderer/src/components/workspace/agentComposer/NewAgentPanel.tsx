@@ -3,6 +3,7 @@ import {
   browseEnvironment,
   environmentAgentAvailability,
   environmentFolderIsRepository,
+  listEnvironmentFolders,
   environmentProviderSource,
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
@@ -149,6 +150,7 @@ import {
   machineAvailabilityOf,
   machineBrowseStale,
   machineCopyOf,
+  machineFolderBrowseOf,
   rememberedEnvironment,
   remoteListingOf,
   typedFolderProblem,
@@ -2879,6 +2881,11 @@ export default function NewAgentPanel({
           ? null
           : (remoteTarget.checkout?.branch ?? null)
         : branch
+  // How the folder field walks a machine's disk: by that machine's own
+  // Studio, whatever kind of machine it is, and not at all on one that lists
+  // no folders.
+  const folderBrowseOn = (target: EnvironmentTarget) =>
+    machineFolderBrowseOf(browseOf(machineBrowses.get(target.route)), (path) => listEnvironmentFolders(target, path))
   const projectControl = extensionMode ? (
     <ExtensionFolderChip
       folder={extensionFolderShown}
@@ -2904,6 +2911,7 @@ export default function NewAgentPanel({
       target={remoteTarget}
       color={scopeProjectColor}
       typedFolder={typedFolder}
+      browse={folderBrowseOn(remoteTarget.target)}
       // A scheduled agent's runs start in a project over there, by its scheduler.
       noProjectOffered={!scheduled && remoteTarget.reached}
       onPick={(project, folder) => chooseMachineFolder(remoteTarget.target, project, folder)}
@@ -3488,6 +3496,7 @@ export default function NewAgentPanel({
                       pickedKey={aimed?.picked?.key ?? null}
                       typedFolder={aimed ? typedFolder : (lastTypedFolders.get(target.route) ?? '')}
                       noProjectOffered={!scheduled}
+                      browse={folderBrowseOn(target)}
                       inHandFolder={
                         answered && answered !== 'loading'
                           ? (machineCopyOf(answered, activeIdentity)?.folderPath ?? null)
