@@ -66,6 +66,7 @@ async function mountTranscript() {
     'ResizeObserver',
     'requestAnimationFrame',
     'cancelAnimationFrame',
+    'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
   ]
   const previous = Object.fromEntries(keys.map((key) => [key, globals[key]]))
@@ -127,6 +128,9 @@ async function mountTranscript() {
     ResizeObserver: FakeResizeObserver,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    // The list reads a container's computed size when its box and its
+    // offset size disagree, which they always do in a jsdom.
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
     IS_REACT_ACT_ENVIRONMENT: true,
   })
   const { LegendList } = await import('@legendapp/list/react')
