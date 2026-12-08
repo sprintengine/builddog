@@ -276,9 +276,13 @@ export function TimelineMinimap({ navigation }: { navigation: TurnNavigation }):
         data-pass-through={passThrough || undefined}
         // The padding is the hit area past the first and last tick, so the
         // pointer can land on an end turn without having to stop on a line two
-        // pixels tall; open, the strip is also wider than at rest, so a
-        // pointer drifting sideways while it scrubs stays on it.
-        className={`${pointerEvents} relative box-border cursor-pointer py-3 transition-[height,width] duration-150 ease-out ${open ? 'w-10' : 'w-4'}`}
+        // pixels tall. Open, the strip is far wider than at rest, so a pointer
+        // drifting sideways while it scrubs stays on it: it reaches the pane's
+        // edge on the right (the margin takes back the strip's inset, and the
+        // padding keeps the ticks where they were) and four times the resting
+        // width on the left. At rest it covers only its ticks, so whatever is
+        // beside them can still be reached.
+        className={`${pointerEvents} relative box-border cursor-pointer py-3 transition-[height,width] duration-150 ease-out ${open ? '-mr-3 w-[4.75rem] pr-3' : 'w-4'}`}
         style={{ height: `calc(min(${(count - 1) * spacing}px, calc(100% - 6rem)) + 1.5rem)` }}
         onMouseDown={() => {
           pressedOnStripRef.current = true
