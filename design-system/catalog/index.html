@@ -13158,7 +13158,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .tabular-nums {
     --tw-numeric-spacing: tabular-nums;
-    font-variant-numeric: var(--tw-ordinal,) var(--tw-slashed-zero,) var(--tw-numeric-figure,) var(--tw-numeric-spacing,) var(--tw-numeric-fraction,);
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   }
 .ds-surface-stage .no-underline {
     text-decoration-line: none;
@@ -13225,7 +13225,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     -webkit-user-select: none;
     user-select: none;
   }
-.ds-surface-stage .peer-focus-visible\:focus-ring:is(:where(.peer):focus-visible ~ *) {
+.ds-surface-stage :is(:where(.peer):focus-visible ~ .peer-focus-visible\:focus-ring) {
     outline: var(--focus-ring);
     outline-offset: var(--focus-ring-offset);
   }
@@ -16923,7 +16923,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   inherits: false;
 }
 @layer properties {
-@supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
+@supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
 .ds-surface-stage, .ds-surface-stage :host {
       --tour-dim: 1;
     }
