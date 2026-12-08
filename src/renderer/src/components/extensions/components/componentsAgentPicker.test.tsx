@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A components panel's AgentPicker: the app's own picker, listing the window's
+// A surface panel's AgentPicker: the app's own picker, listing the window's
 // runtimes, sending the person's choice numbered, and keeping that choice on
 // screen until a render of the panel's has handled it.
 

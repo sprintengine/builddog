@@ -1,4 +1,4 @@
-// Layout and structure components of a components panel. Every prop is a
+// Layout and structure components of a surface panel. Every prop is a
 // step of the app's own scales (gaps, padding, radii, the theme's surfaces and
 // tones); Box's lengths, already held to pixels or whole percents, are the one
 // value that reaches a style as given.

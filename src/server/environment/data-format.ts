@@ -316,7 +316,6 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'module-data',
   'module-secrets',
   'module-storage',
-  'panel-atoms',
   'provider-secrets',
   'pull-requests',
   'repositories',

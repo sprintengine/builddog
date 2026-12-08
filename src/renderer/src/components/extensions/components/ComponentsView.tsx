@@ -1,15 +1,14 @@
-// The window's drawing of a components panel: the tree the panel's hidden
-// module rendered, checked against the catalogue (packages/extension-sdk/src/
+// The window's drawing of a surface panel: the tree that the surface reader
+// made, checked against the catalogue (packages/extension-sdk/src/
 // components/tree.ts), drawn with Studio's own controls. React's keyed
 // reconciliation is the diff: each node keeps its key (the panel's, else its
 // slot), so a reordered keyed list keeps each control, and what the person
 // typed in it, where it is.
 //
-// A press or an edit goes back to the panel as a handler call; the host
-// (ComponentsPanelHost) names the revision it was made on. A press on a
+// A press or an edit goes back to the reader as a callback; the host
+// (SurfacePanelView) names the revision it was made on. A press on a
 // control that stood still grants the panel one gesture (componentGestures.ts).
-// While `inert` (the last good tree kept after a save that failed to load)
-// nothing answers.
+// While `inert` (the panel cannot be reached now) nothing answers.
 
 import { useLayoutEffect, useMemo, useRef, type JSX, type ReactNode } from 'react'
 

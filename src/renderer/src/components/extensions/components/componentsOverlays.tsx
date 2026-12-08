@@ -1,4 +1,4 @@
-// A components panel's overlays: a Dialog, drawn with the app's modal
+// A surface panel's overlays: a Dialog, drawn with the app's modal
 // (design-system/components/modal), and a Drawer, drawn with the app's drawer
 // (design-system/components/drawer), each in its contained variant, bounded by
 // the panel rather than the window.

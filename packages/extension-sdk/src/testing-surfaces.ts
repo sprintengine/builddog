@@ -1,7 +1,7 @@
 // A surface panel under test, in Node with no Studio window: a headless
 // viewer that subscribes to the panel as a client of BuildDog does, runs the
 // real surface reader on what the worker sends, and draws the reader's tree
-// in the same test window as a components panel (testing-window.ts). A test
+// in the test window (testing-window.ts). A test
 // presses, types, chooses and moves as the person does, and the viewer's
 // actions go back up to the worker's handlers.
 //
@@ -33,8 +33,7 @@ import {
   type FakeMainHost,
   type FakeMainHostOptions,
 } from './testing.js'
-import { summarizePanel, type PanelScenarioResult } from './testing-components.js'
-import { createPanelWindow, type PanelControls } from './testing-window.js'
+import { createPanelWindow, type PanelControls, type PanelTreeNode } from './testing-window.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
 
 // ── The reader, as the viewer uses it ───────────────────────────────────────
@@ -421,6 +420,16 @@ export async function openSurface(
 
 // ── check's scenarios ───────────────────────────────────────────────────────
 
+/** What `check` reports of one scenario: what went wrong, and what the panel drew. */
+export type PanelScenarioResult = {
+  errors: Array<{ message: string; stack?: string }>
+  warnings: string[]
+  refusals: Array<{ method: string; code: string; message: string }>
+  /** What the panel drew, in a few lines. */
+  summary: string[]
+  tree: PanelTreeNode | null
+}
+
 /** One state `check` opens a surface panel in: the worker's fake host, and the viewer. `{}` is an empty Studio. */
 export type SurfaceCheckScenario = Pick<FakeMainHostOptions, 'workspaces' | 'storage' | 'appState' | 'chatRuntimes'> &
   Pick<OpenSurfaceOptions, 'workspaceId' | 'args' | 'invoker' | 'locale' | 'timeZone'>
@@ -471,4 +480,95 @@ export async function runSurfaceScenario(
   }
   await view.close()
   return result
+}
+
+function textOf(node: PanelTreeNode | string): string {
+  if (typeof node === 'string') return node
+  return node.children.map(textOf).join('').replace(/\s+/gu, ' ').trim()
+}
+
+const WARNING_TONES = new Set(['danger', 'warning'])
+
+/** A few lines on what a tree draws: headings, notices, empty states, tables and trees, tabs, loading, warnings. */
+export function summarizePanel(tree: PanelTreeNode | null): string[] {
+  if (!tree) return ['nothing drawn']
+  const lines: string[] = []
+  const visit = (node: PanelTreeNode | string) => {
+    if (typeof node === 'string') return
+    const p = node.props
+    switch (node.type) {
+      case 'Heading':
+        lines.push(`heading: ${textOf(node)}`)
+        break
+      case 'Callout':
+        lines.push(`${String(p.tone ?? 'neutral')} callout: ${[p.title, textOf(node)].filter(Boolean).join(' — ')}`)
+        break
+      case 'EmptyState':
+        lines.push(`empty state: ${String(p.title ?? '')}`)
+        break
+      case 'Table': {
+        const rows = Array.isArray(p.rows) ? p.rows.length : 0
+        lines.push(
+          `table "${String(p.label ?? '')}": ${rows} row${rows === 1 ? '' : 's'}${p.loading === true ? ', loading' : ''}${p.hasMore === true ? ', more to load' : ''}`,
+        )
+        break
+      }
+      case 'Tree': {
+        let count = 0
+        const pending = [...((p.items ?? []) as Array<{ children?: unknown[] }>)]
+        for (let item = pending.shift(); item; item = pending.shift()) {
+          count += 1
+          pending.push(...((item.children ?? []) as Array<{ children?: unknown[] }>))
+        }
+        lines.push(`tree "${String(p.label ?? '')}": ${count} item${count === 1 ? '' : 's'}`)
+        break
+      }
+      case 'Tabs': {
+        const tabs = node.children.filter(
+          (child): child is PanelTreeNode => typeof child === 'object' && child.type === 'Tab',
+        )
+        const value = p.value ?? p.defaultValue ?? tabs[0]?.props.value
+        const tab = tabs.find((each) => each.props.value === value)
+        lines.push(`tabs "${String(p.label ?? '')}": ${String(tab?.props.label ?? value ?? '')} selected`)
+        break
+      }
+      case 'Skeleton':
+      case 'Spinner':
+        lines.push(`loading${typeof p.label === 'string' ? `: ${p.label}` : ''}`)
+        break
+      case 'Text':
+        if (WARNING_TONES.has(String(p.tone))) lines.push(`${String(p.tone)} text: ${textOf(node)}`)
+        break
+      case 'Box':
+        if (WARNING_TONES.has(String(p.border)) || WARNING_TONES.has(String(p.background)))
+          lines.push(`${String(WARNING_TONES.has(String(p.border)) ? p.border : p.background)} box: ${textOf(node)}`)
+        break
+      case 'Lane': {
+        const cards = node.children.filter((child) => typeof child === 'object' && child.type === 'BoardCard').length
+        const shown = typeof p.count === 'number' ? p.count : cards
+        lines.push(
+          `lane "${String(p.title ?? '')}": ${shown} card${shown === 1 ? '' : 's'}${cards === 0 && typeof p.emptyText === 'string' ? ` (${p.emptyText})` : ''}${p.acceptsDrop === false ? ', takes no drops' : ''}`,
+        )
+        break
+      }
+      case 'StackedProgress': {
+        const parts = [
+          [p.done, 'done'],
+          [p.inReview, 'in review'],
+          [p.inProgress, 'in progress'],
+          [p.remaining, 'remaining'],
+        ].filter(([amount]) => typeof amount === 'number' && amount > 0)
+        lines.push(
+          `progress "${String(p.label ?? '')}": ${parts.map(([amount, word]) => `${amount} ${word}`).join(', ') || 'nothing yet'}`,
+        )
+        break
+      }
+      case 'Unsupported':
+        lines.push(`placeholder: ${String(p.name ?? '')}`)
+        break
+    }
+    node.children.forEach(visit)
+  }
+  visit(tree)
+  return lines.length > 0 ? lines.slice(0, 40) : [`${tree.type}: ${textOf(tree).slice(0, 120)}`]
 }

@@ -143,22 +143,7 @@ export type {
   FakeWorkspaces,
 } from './testing-services.js'
 export { FAKE_EFFORT_LEVELS, FAKE_PULL_REQUEST_LIMITS, MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
-// A components panel under test: mounted on the real runtime, drawn as Studio draws it.
-export { defineCheck, mountPanel, stored } from './testing-components.js'
-export type {
-  CheckScenario,
-  MountPanelOptions,
-  MountedPanel,
-  PanelElement,
-  PanelError,
-  PanelQuery,
-  PanelRefusal,
-  PanelTarget,
-  PanelTreeNode,
-  PersistedSeed,
-  StoredAtomValue,
-} from './testing-components.js'
-export type { PanelControls } from './testing-window.js'
+export type { PanelControls, PanelElement, PanelQuery, PanelTarget, PanelTreeNode } from './testing-window.js'
 // A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
 export { defineSurfaceCheck, openSurface } from './testing-surfaces.js'
 export type {
@@ -166,6 +151,7 @@ export type {
   HeadlessSurfaceReaderModule,
   OpenSurfaceOptions,
   OpenedSurface,
+  PanelScenarioResult,
   SurfaceCheckScenario,
   SurfacePanelUnderTest,
   SurfaceRefusal,
@@ -1294,26 +1280,11 @@ export type FakeFrameHost = {
   logs: Array<{ level: 'info' | 'warn' | 'error'; message: string }>
   /** Every surface that called `ready()`, in order. */
   readied: ExtensionSurface[]
-  /** URLs opened with `shell.openExternal`, in order. */
-  openedUrls: string[]
   /**
-   * Grant one gesture: the next `shell.openExternal` or `tabs.focus` within a
-   * second is admitted, as a press on a still Studio control grants one in a
-   * components panel, and as a click inside a frame that draws itself does.
-   * Without one, each is `not_permitted`.
+   * Grant one gesture: the next `tabs.focus` within a second is admitted, as a
+   * click inside the frame is. Without one, it is `not_permitted`.
    */
   grantGesture(): void
-  /** A components panel's persisted atoms as stored: the extension's, and each workspace's. */
-  atoms(): {
-    plugin: Record<string, { version: number; value: unknown }>
-    workspace: Record<string, Record<string, { version: number; value: unknown }>>
-  }
-  /** Seed persisted atoms, as an earlier run (or an older version, to test `migrate`) stored them. */
-  seedAtoms(
-    scope: 'plugin' | 'workspace',
-    values: Record<string, { version: number; value: unknown }>,
-    workspaceId?: string,
-  ): void
   /** The names of the secrets set (their values never reach a surface). */
   secretNames(): string[]
   /** The world the surface reads and writes: the main fake's when given one. */
@@ -1566,40 +1537,12 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   const storageRoot = (workspaceId: unknown) =>
     workspaceId === undefined ? {} : { workspaceRoot: workspace(workspaceId).folderPath! }
 
-  type Stored = Record<string, { version: number; value: unknown }>
-  const pluginAtoms: Stored = {}
-  const workspaceAtoms = new Map<string, Stored>()
-  const atomScope = (scope: unknown, workspaceId: unknown): Stored => {
-    if (scope === 'plugin') return pluginAtoms
-    if (scope !== 'workspace' || typeof workspaceId !== 'string')
-      throw frameError('invalid_params', 'A workspace atom is stored for the workspace its panel was opened in.')
-    let stored = workspaceAtoms.get(workspaceId)
-    if (!stored) workspaceAtoms.set(workspaceId, (stored = {}))
-    return stored
-  }
   const secrets = new Map<string, string>(Object.entries(options.secrets ?? {}))
   let gestureUntil = 0
   const clock = options.now ?? Date.now
 
   type Params = Record<string, unknown>
   const serve: Record<ExtensionFrameMethod, (params: Params) => unknown> = {
-    'atoms.read': (p) => ({
-      plugin: structuredClone(pluginAtoms),
-      workspace: typeof p.workspaceId === 'string' ? structuredClone(workspaceAtoms.get(p.workspaceId) ?? {}) : {},
-    }),
-    'atoms.write': (p) => {
-      if (!Array.isArray(p.entries)) throw frameError('invalid_params', '"entries" lists the atoms that changed.')
-      for (const entry of p.entries as Array<Record<string, unknown>>) {
-        if (typeof entry.key !== 'string' || typeof entry.version !== 'number')
-          throw frameError('invalid_params', 'Each atom has a key and a version.')
-        atomScope(entry.scope, p.workspaceId)[entry.key] = {
-          version: entry.version,
-          value: structuredClone(entry.value),
-        }
-      }
-      return { ok: true as const }
-    },
-    'assets.image': () => null,
     'secrets.has': (p) => ({ has: typeof p.key === 'string' && secrets.has(p.key) }),
     'secrets.set': (p) => {
       if (typeof p.key !== 'string' || typeof p.value !== 'string' || !p.value)
@@ -1612,16 +1555,6 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     'secrets.delete': (p) => {
       if (typeof p.key === 'string') secrets.delete(p.key)
       return { ok: true as const }
-    },
-    'shell.openExternal': (p) => {
-      const url = String(p.url ?? '')
-      if (!/^(https?:\/\/|mailto:)/iu.test(url))
-        throw frameError('invalid_params', 'Only an https:, http: or mailto: URL opens.')
-      if (clock() > gestureUntil)
-        throw frameError('not_permitted', 'Opening a URL needs a press on one of BuildDog’s controls first.')
-      gestureUntil = 0
-      fake.openedUrls.push(url)
-      return { opened: true }
     },
     'workspace.list': () => world.workspaces.all(),
     'workspace.get': (p) => world.workspaces.all().find((candidate) => candidate.id === p.workspaceId) ?? null,
@@ -1743,10 +1676,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     'tabs.focus': (p) => {
       // The press is spent first, as BuildDog's window spends it before it reads the params.
       if (clock() > gestureUntil)
-        throw frameError(
-          'not_permitted',
-          'Bringing a chat or a file to the front needs a press: on one of BuildDog’s controls in a components panel, or inside the frame.',
-        )
+        throw frameError('not_permitted', 'Bringing a chat or a file to the front needs a press inside the frame.')
       gestureUntil = 0
       if (p.kind !== 'chat' && p.kind !== 'file') throw frameError('invalid_params', '"kind" is chat or file.')
       const position = (value: unknown) =>
@@ -1837,19 +1767,8 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     notifications: [],
     logs: [],
     readied: [],
-    openedUrls: [],
     grantGesture() {
       gestureUntil = clock() + 1000
-    },
-    atoms: () => ({
-      plugin: structuredClone(pluginAtoms),
-      workspace: Object.fromEntries([...workspaceAtoms].map(([id, stored]) => [id, structuredClone(stored)])),
-    }),
-    seedAtoms(scope, values, workspaceId) {
-      Object.assign(
-        atomScope(scope, workspaceId ?? (scope === 'workspace' ? 'ws-app' : undefined)),
-        structuredClone(values),
-      )
     },
     secretNames: () => [...secrets.keys()].sort(),
     services: { workspaces: world.workspaces, ...world.handles },

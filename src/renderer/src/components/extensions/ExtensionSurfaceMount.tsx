@@ -17,7 +17,6 @@ import type { ExtensionEditorPort } from '../../modules/extension-editor-control
 import {
   extensionSurfacesVersion,
   getExtensionSurface,
-  onExtensionRetired,
   recordReadiness,
   subscribeExtensionSurfaces,
 } from '../../modules/extension-surfaces'
@@ -26,16 +25,7 @@ import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-pane
 import { followEditorTypography } from '../../modules/extension-editor-typography'
 import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
 import { EmptyState } from '../ui/EmptyState'
-import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
-import { ComponentsPanelHost } from './components/ComponentsPanelHost'
 import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
-import { createExtensionOpener, forgetAllowedHosts } from './extensionOpener'
-import {
-  createComponentsPanelSession,
-  forgetRetainedPanel,
-  retainedPanel,
-  type ComponentsPanelSession,
-} from './components/componentsPanelSession'
 
 // One extension surface (a pane tab, a door, a settings section, a custom editor), drawn in a
 // sandboxed frame of its own: `allow-scripts` and nothing else, so its code
@@ -85,48 +75,6 @@ const DRAW_FAILED = 'The extension could not draw this.'
 const LEFT_ITS_DOCUMENT = 'It tried to load another page in its place, so BuildDog closed it.'
 
 const now = () => performance.timeOrigin + performance.now()
-// How long a closed components panel's bridge still hears its document's last writes.
-const COMPONENTS_CLOSE_GRACE_MS = 300
-
-/**
- * Where a components panel's frame lives: not drawn, so not in the panel's
- * layout, and kept out of React's tree so it outlives the panel by the close
- * grace: asked to leave, it hands over its last persisted writes first.
- */
-function componentFramesHolder(): HTMLElement {
-  let holder = document.getElementById('se-component-frames')
-  if (!holder) {
-    holder = document.createElement('div')
-    holder.id = 'se-component-frames'
-    holder.hidden = true
-    document.body.append(holder)
-  }
-  return holder
-}
-
-onExtensionRetired(forgetAllowedHosts)
-const MAX_IMAGE_SIDE = 4096
-
-/** One of the extension's own images as a `data:` URL, or null when it is not one Studio shows. */
-async function readOwnImage(extensionKey: string, frame: string, src: string): Promise<string | null> {
-  const answer = await extensionsApi.extensionCall({
-    moduleId: extensionKey,
-    frame,
-    method: 'assets.image',
-    params: { path: src },
-  })
-  const image = answer.ok ? (answer.result as { mime?: unknown; data?: unknown } | null) : null
-  if (!image || typeof image.mime !== 'string' || typeof image.data !== 'string') return null
-  const url = `data:${image.mime};base64,${image.data}`
-  // At most 4096 pixels a side, as Studio decodes it.
-  return new Promise((resolve) => {
-    const probe = new Image()
-    probe.onload = () =>
-      resolve(probe.naturalWidth <= MAX_IMAGE_SIDE && probe.naturalHeight <= MAX_IMAGE_SIDE ? url : null)
-    probe.onerror = () => resolve(null)
-    probe.src = url
-  })
-}
 
 /**
  * A surface panel (`ui: "surface"`) is drawn from what its worker sends,
@@ -184,56 +132,22 @@ function FrameSurfaceMount({
   // or lost its approval is gone, and its frame with it.
   useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
   const loaded = getExtensionSurface(extensionKey, point, id)
-  // A components panel: its frame runs hidden, and the window draws its tree.
-  const components = point === 'panels' && loaded?.contribution.ui === 'components'
-  const [session, setSession] = useState<ComponentsPanelSession | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const dialogs = useOptionalConfirmDialog()
-  const dialogsRef = useRef(dialogs)
-  dialogsRef.current = dialogs
-  const frameHashRef = useRef('')
-  const openLinkRef = useRef<(href: string) => void>(() => undefined)
-  const retainKey = `${extensionKey}/${point}/${id}/${workspaceId ?? ''}`
-  const retainKeyRef = useRef(retainKey)
-  retainKeyRef.current = retainKey
-  // The tab closed: what a development folder's saves carry over goes with it.
-  useEffect(() => () => forgetRetainedPanel(retainKeyRef.current), [])
   // A frame takes keyboard focus only on the person's gesture toward it.
   useEffect(() => holdExtensionFrameFocusGuard(), [])
 
   useEffect(() => {
-    // Its extension went (killed, no longer approved, uninstalled): nothing of
-    // its run carries over, so an approval later starts the panel from nothing.
-    if (!loaded) {
-      forgetRetainedPanel(retainKeyRef.current)
-      return
-    }
+    // Its extension went (killed, no longer approved, uninstalled).
+    if (!loaded) return
     const openedAt = now()
     let closed = false
     let readyAt: number | null = null
     let paintAt: number | null = null
     setSrc(null)
     setFailure(null)
-    const extensionName = loaded.extension?.name ?? extensionKey
-    // The run ends (closed, killed, switched off, no longer approved,
-    // uninstalled): a question it left open is withdrawn, unanswered.
-    const runEnded = new AbortController()
-    let componentsSession: ComponentsPanelSession | null = null
-    if (components) {
-      componentsSession = createComponentsPanelSession({
-        send: (event, payload) => bridge.sendComponents(event, payload),
-        retained: retainedPanel(retainKeyRef.current),
-        development: loaded.development === true,
-        visible: true,
-        warn: (message) => console.warn(`[extensions] ${extensionKey} panel ${id}: ${message}`),
-      })
-      setSession(componentsSession)
-    } else setSession(null)
     const fail = (error: unknown) => {
       if (closed) return
       const message = sanitizeEntryMessage(error instanceof Error ? error.message : String(error), DRAW_FAILED)
-      // A components panel keeps its last tree, inert, with the error over it.
-      if (componentsSession) return componentsSession.failed(message)
       setFailure(message)
       // A custom editor stops waiting on a frame that failed: leaving it, or
       // saving, never hangs on a flush nobody will answer.
@@ -264,10 +178,8 @@ function FrameSurfaceMount({
       documentLoaded()
       inner.addEventListener('load', documentLoaded)
     }
-    // A components panel's frame, made in the holder once its document is staged.
-    let componentFrame: HTMLIFrameElement | null = null
     const surfaceWindow = (): Window | null => {
-      const outer = (componentFrame ?? frameRef.current)?.contentWindow ?? null
+      const outer = frameRef.current?.contentWindow ?? null
       return wrapped ? ((outer?.frames[0] as Window | undefined) ?? null) : outer
     }
     let frameHash = ''
@@ -281,16 +193,6 @@ function FrameSurfaceMount({
       }
       return { ok: false, code: 'unavailable', message: answer.message }
     }
-    const opener = createExtensionOpener({
-      extensionKey,
-      extensionName,
-      call,
-      dialog: () => dialogsRef.current,
-      openWeb: async (url) => (await host.openExternal(url)).ok,
-      openMail: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
-      signal: runEnded.signal,
-    })
-    openLinkRef.current = (href) => void opener.openLink(href)
     const link = editorRef.current
     const bridge = createExtensionFrameHost({
       source: surfaceWindow,
@@ -298,13 +200,11 @@ function FrameSurfaceMount({
       ...(workspaceId ? { workspaceId } : {}),
       ...(point === 'panels' && paneTabId ? { args: () => takePanelOpenArgs(paneTabId) } : {}),
       ...(link ? { document: link.document, onFrameReady: () => link.frameReady() } : {}),
-      ...(componentsSession ? { components: componentsSession } : {}),
       clientKind: window.api?.stageExtensionFrame ? 'desktop' : 'web',
-      // The surface as the person sees it: its own box, which a components
-      // panel draws into while its frame runs hidden.
+      // The surface as the person sees it: its own box.
       shown: () => frameShownToPerson(containerRef.current),
-      // A frame that draws itself: the person's activation, while the
-      // keyboard is in its frame (the outer one, when it is wrapped).
+      // The person's activation, while the keyboard is in its frame (the
+      // outer one, when it is wrapped).
       activated: () =>
         navigator.userActivation?.isActive === true &&
         frameRef.current !== null &&
@@ -337,7 +237,6 @@ function FrameSurfaceMount({
                   if (moduleId === null || moduleId === extensionKey) deliver({})
                 })
               : extensionsApi.onStudioEvents(extensionKey, event, deliver),
-        openExternal: (url) => opener.openExternal(url),
       },
       theme: () => readWindowFrameTheme(THEME_TOKENS),
       onReady: (at) => {
@@ -373,7 +272,6 @@ function FrameSurfaceMount({
       .extensionFrame({ moduleId: extensionKey, point, id, ...(theme ? { theme } : {}) })
       .then(async (document) => {
         frameHash = document.hash
-        frameHashRef.current = document.hash
         if (!closed)
           link?.open({
             call,
@@ -393,56 +291,18 @@ function FrameSurfaceMount({
         }
       })
       .then((next) => {
-        if (closed) return
-        if (!componentsSession) return setSrc(next)
-        // A components panel's frame: made here, in the holder, not drawn.
-        const frame = document.createElement('iframe')
-        if (!next.wrapped) frame.setAttribute('sandbox', 'allow-scripts')
-        frame.title = title ?? loaded.contribution.title
-        frame.dataset.extension = extensionKey
-        frame.dataset.extensionSurface = `${point}/${id}`
-        frame.setAttribute('aria-hidden', 'true')
-        frame.tabIndex = -1
-        frame.className = 'hidden'
-        frame.addEventListener('load', () => onFrameLoad.current())
-        frame.src = next.url
-        componentFrame = frame
-        frameRef.current = frame
-        componentFramesHolder().append(frame)
+        if (!closed) setSrc(next)
       }, fail)
-    // Whether the person can see the panel, for its `ctx.visible`.
-    const seen =
-      componentsSession && containerRef.current && typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver((entries) => {
-            const entry = entries[entries.length - 1]
-            if (entry) componentsSession?.setVisible(entry.isIntersecting)
-          })
-        : null
-    if (seen && containerRef.current) seen.observe(containerRef.current)
     return () => {
       closed = true
-      runEnded.abort()
-      seen?.disconnect()
       link?.close()
       themes.disconnect()
-      // A components panel's unloading document sends its last persisted
-      // writes before it says it is leaving: hear them a moment more.
-      if (componentsSession) {
-        const frame = componentFrame
-        if (frameRef.current === frame) frameRef.current = null
-        // Asked to leave, the frame sends its last persisted writes, heard for the grace; then it goes.
-        void bridge.close(COMPONENTS_CLOSE_GRACE_MS).then(() => {
-          window.removeEventListener('message', receive)
-          frame?.remove()
-        })
-      } else {
-        bridge.dispose()
-        window.removeEventListener('message', receive)
-      }
+      bridge.dispose()
+      window.removeEventListener('message', receive)
       stopEvents()
       stopOpens?.()
     }
-  }, [loaded, extensionKey, point, id, workspaceId, paneTabId, generation, components])
+  }, [loaded, extensionKey, point, id, workspaceId, paneTabId, generation])
 
   if (!loaded) {
     return (
@@ -455,16 +315,7 @@ function FrameSurfaceMount({
   return (
     <div ref={containerRef} className={['relative h-full min-h-0 w-full', className ?? ''].join(' ')}>
       {failure ? <EmptyState title={DRAW_FAILED} body={failure} /> : null}
-      {components && session && !failure ? (
-        <ComponentsPanelHost
-          session={session}
-          extensionName={loaded.extension?.name ?? extensionKey}
-          openLink={(href) => openLinkRef.current(href)}
-          readImage={(source) => readOwnImage(extensionKey, frameHashRef.current, source)}
-          locale={navigator.language}
-        />
-      ) : null}
-      {src && !failure && !components ? (
+      {src && !failure ? (
         <iframe
           key={src.url}
           ref={frameRef}

@@ -15,7 +15,8 @@
         "id": "hello",
         "title": "{{displayName}}",
         "icon": "extension",
-        "entry": "src/hello.ts"
+        "entry": "src/hello.ts",
+        "ui": "html"
       }
     ]
   }

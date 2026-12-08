@@ -86,12 +86,12 @@ export type ExtensionTopBarItemContributionView = {
 }
 export type ExtensionSurfaceContributionView = { id: string; title: string; icon?: string; entry: string }
 /**
- * A panel: drawn by its own page in a frame (`html`, the default), by Studio
- * from the tree it renders (`components`), or by Studio from the layout and
- * data that the extension's worker sends (`surface`), which has no entry.
+ * A panel: drawn by Studio from the layout and data that the extension's
+ * worker sends (`surface`), which has no entry, or by its own page in a frame
+ * in the desktop's own window only (`html`, the default).
  */
 export type ExtensionPanelContributionView =
-  | (ExtensionSurfaceContributionView & { ui?: 'html' | 'components' })
+  | (ExtensionSurfaceContributionView & { ui?: 'html' })
   | (Omit<ExtensionSurfaceContributionView, 'entry'> & { ui: 'surface'; entry?: undefined })
 export type ExtensionMcpToolContributionView = { name: string; description: string; access: 'read' | 'operate' }
 export type ExtensionSyntaxContributionView = {
@@ -463,11 +463,6 @@ export type ExtensionContributions = {
    * declare. A development folder's is after every installed one's.
    */
   installedAt?: number
-  /**
-   * Loaded from a development folder: a components panel's keyed memory atoms
-   * carry over each save, and a save that fails to load keeps the last tree.
-   */
-  development?: true
 }
 
 /**

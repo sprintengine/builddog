@@ -68,7 +68,7 @@ describe('extension.create', () => {
     assert.equal(result.isError, undefined, result.content[0]?.type === 'text' ? result.content[0].text : '')
     const answer = structured(result)
     assert.equal(answer.folder, folder)
-    assert.equal(answer.template, 'blank')
+    assert.equal(answer.template, 'surface-panel')
     assert.deepEqual(
       (answer.topics as Array<{ id: string }>).map((topic) => topic.id),
       EXTENSION_GUIDE_TOPICS.map((topic) => topic.id),

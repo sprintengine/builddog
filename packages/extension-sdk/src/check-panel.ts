@@ -1,36 +1,28 @@
-// `builddog-extension check`'s child for the panels that BuildDog draws with
-// its own controls. A components panel: loads the panel's module as Studio
-// loads it (TypeScript and JSX as written, the JSX compiled for the
-// components module), mounts the worker first when there is one, and renders
-// the panel against the SDK's fake Studio once per scenario
-// (`<entry>.check.ts`, else once against an empty Studio). A surface panel:
-// activates the worker afresh for each scenario (`<panel id>.check.ts` beside
-// the worker, else once against an empty Studio) and opens the panel in the
+// `builddog-extension check`'s child for the surface panels: for each
+// scenario (`<panel id>.check.ts` beside the worker, else once against an
+// empty Studio) it activates the worker afresh and opens the panel in the
 // testing kit's headless viewer, on BuildDog's own reader. Prints one JSON
 // line: what each scenario drew and what went wrong. It runs the extension's
 // code on this machine, outside Studio: only on code you trust.
 //
 //   node check-panel.js <extension-dir> <extension.json path> <panels JSON>
 //
-// `panels` is `[{ id, entry, files, ui? }]`, paths relative to the folder; a
-// surface panel's entry is the worker.
+// `panels` is `[{ id, entry }]`, the entry being the worker, relative to the folder.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import type { PanelModule } from './components/runtime/renderer.js'
 import { installJsxHooks } from './source-jsx-hooks.js'
 import { installTypeScriptHooks, placeInFolder } from './source-hooks.js'
 import { ownSdkPackages } from './own-sdk.js'
-import { runPanelScenario, type CheckScenario, type PanelScenarioResult } from './testing-components.js'
-import { createFakeMainHost, type FakeExtensionManifest, type FakeMainHost } from './testing.js'
-import { runSurfaceScenario, type SurfaceCheckScenario } from './testing-surfaces.js'
+import type { FakeExtensionManifest } from './testing.js'
+import { runSurfaceScenario, type PanelScenarioResult, type SurfaceCheckScenario } from './testing-surfaces.js'
 
 const [root = '', manifestPath = '', panelsJson = '[]'] = process.argv.slice(2)
 
-type PanelInput = { id: string; entry: string; files: string[]; ui?: 'surface' }
+type PanelInput = { id: string; entry: string }
 
 export type PanelCheckScenario = { name: string } & PanelScenarioResult
 
@@ -44,7 +36,7 @@ export type PanelCheck = {
   results: PanelCheckScenario[]
 }
 
-export type PanelCheckAnswer = { worker?: string; panels: PanelCheck[]; logs: string[] }
+export type PanelCheckAnswer = { panels: PanelCheck[]; logs: string[] }
 
 const SCENARIO_EXTENSIONS = ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs']
 
@@ -55,12 +47,6 @@ function finish(answer: PanelCheckAnswer): void {
 }
 
 /** `file:line:column message`, at the first frame in the extension's own files. */
-function located(error: { message: string; stack?: string }): string {
-  if (!error.stack) return error.message
-  const place = placeInFolder(Object.assign(new Error(error.message), { stack: error.stack }), root)
-  return place && !error.message.startsWith(place) ? `${place} ${error.message}` : error.message
-}
-
 function described(error: unknown): string {
   const place = placeInFolder(error, root)
   const message = error instanceof Error ? error.message : String(error)
@@ -83,13 +69,6 @@ function loadActivate(manifest: FakeExtensionManifest & { main?: string }, fresh
         : (entry.default as { activate?: unknown } | undefined)?.activate
   if (typeof activate !== 'function') throw new Error(`${manifest.main} must export activate(studio).`)
   return activate as (host: unknown) => unknown
-}
-
-async function activateWorker(manifest: FakeExtensionManifest & { main?: string }): Promise<FakeMainHost> {
-  const fake = createFakeMainHost({ manifest, moduleRoot: root })
-  await loadActivate(manifest)(fake.host)
-  await new Promise((settle) => setTimeout(settle, 50))
-  return fake
 }
 
 /** A scenarios file's default export, checked: an object of at least one scenario. */
@@ -162,70 +141,14 @@ async function run(): Promise<void> {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as FakeExtensionManifest & { main?: string }
   const panels = JSON.parse(panelsJson) as PanelInput[]
   installTypeScriptHooks(root, { fallbackPackages: ownSdkPackages() })
-  installJsxHooks(root, {
-    components: new Set(panels.flatMap((panel) => panel.files.map((file) => resolve(root, file)))),
-  })
+  installJsxHooks(root)
 
   const answer: PanelCheckAnswer = { panels: [], logs }
-  // The worker first, so a panel's `worker.read` reaches its methods as in Studio.
-  let main: FakeMainHost | undefined
-  if (manifest.main) {
-    try {
-      main = await activateWorker(manifest)
-    } catch (error) {
-      answer.worker = `${manifest.main}: ${described(error)}`
-    }
-  }
-
   for (const panel of panels) {
     const check: PanelCheck = { id: panel.id, entry: panel.entry, results: [] }
     answer.panels.push(check)
-    if (panel.ui === 'surface') {
-      if (manifest.main) await checkSurfacePanel(manifest, check)
-      else check.problem = 'a surface panel needs the worker (main) that defines it.'
-      continue
-    }
-    let module: PanelModule
-    try {
-      module = (await import(pathToFileURL(resolve(root, panel.entry)).href)) as PanelModule
-    } catch (error) {
-      check.problem = described(error)
-      continue
-    }
-    let scenarios: Record<string, CheckScenario> = { default: {} }
-    const file = scenariosFile(panel.entry.replace(/\.[^./]+$/u, ''))
-    if (file) {
-      check.scenarios = file
-      try {
-        scenarios = await loadScenarios<CheckScenario>(file, 'defineCheck')
-      } catch (error) {
-        check.problem = described(error)
-        continue
-      }
-    }
-    for (const [name, scenario] of Object.entries(scenarios)) {
-      try {
-        const result = await runPanelScenario(module, scenario ?? {}, {
-          manifest,
-          ...(main ? { main } : {}),
-          panelId: panel.id,
-        })
-        check.results.push({
-          name,
-          ...result,
-          errors: result.errors.map((error) => ({ message: located(error) })),
-        })
-      } catch (error) {
-        check.results.push({
-          name,
-          errors: [{ message: described(error) }],
-          warnings: [],
-          refusals: [],
-          summary: [],
-          tree: null,
-        })
-      }
-    }
+    if (manifest.main) await checkSurfacePanel(manifest, check)
+    else check.problem = 'a surface panel needs the worker (main) that defines it.'
   }
   finish(answer)
 }

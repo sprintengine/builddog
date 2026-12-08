@@ -1,4 +1,4 @@
-// Text, content and feedback components of a components panel: what a panel
+// Text, content and feedback components of a surface panel: what a panel
 // shows rather than what a person operates (Link and Markdown links aside,
 // which open only once they have stood still).
 

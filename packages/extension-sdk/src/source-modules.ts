@@ -11,9 +11,8 @@
 //   frame is the line in the file. Transpiling never type-checks: run `tsc`.
 // - JSX is the classic form: `<b>x</b>` calls `h('b', null, 'x')`, and `<>`
 //   is `Fragment`. Import both from a file of your own; there is no runtime.
-//   A components panel (`ui: "components"`) is the exception: its JSX
-//   compiles for `@builddog/extension-sdk/components`, which Studio
-//   provides, and that module is the one bare name it may import.
+//   A test that imports `@builddog/extension-sdk/surfaces` is the exception
+//   (`builddog-extension test`): its JSX compiles for that module's builders.
 // - A surface imports relative files only (`./list` finds `list.tsx`,
 //   `list.ts`, … then `list/index.*`; `./list.js` finds `list.ts` too). A bare
 //   name such as `react` is refused: nothing bundles it. Copy its ESM files
@@ -27,7 +26,7 @@ import { posix } from 'node:path'
 import { parse } from 'es-module-lexer/js'
 import { transform } from 'sucrase'
 
-import { EXTENSION_SDK_PACKAGE, canonicalSdkSpecifier } from './sdk-package.js'
+import { EXTENSION_SDK_PACKAGE } from './sdk-package.js'
 
 /** Tried in order for an import with no extension, then as `<dir>/index.<ext>`. */
 export const EXTENSION_MODULE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mts', '.mjs'] as const
@@ -35,22 +34,14 @@ export const EXTENSION_MODULE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mts'
 /** What Studio transpiles before it runs it. */
 export const TRANSPILED_SOURCE_EXTENSIONS = ['.ts', '.mts', '.tsx', '.jsx'] as const
 
-/** The module Studio provides a components panel, and the JSX runtime its `.tsx` compiles against. */
-export const COMPONENTS_MODULE = `${EXTENSION_SDK_PACKAGE}/components`
-const COMPONENTS_SPECIFIERS: ReadonlySet<string> = new Set([
-  COMPONENTS_MODULE,
-  `${COMPONENTS_MODULE}/jsx-runtime`,
-  `${COMPONENTS_MODULE}/jsx-dev-runtime`,
-])
+/** The module a worker writes its surface panels with, and the JSX runtime that a test's `.tsx` may compile against. */
+export const SURFACES_MODULE = `${EXTENSION_SDK_PACKAGE}/surfaces`
 
-/** Whether `specifier` names the components module or its JSX runtimes, under any of the SDK's names. */
-function isComponentsSpecifier(specifier: string): boolean {
-  const canonical = canonicalSdkSpecifier(specifier)
-  return canonical !== null && COMPONENTS_SPECIFIERS.has(canonical)
-}
-
-/** How a surface's sources compile: `html` for a frame that draws itself, `components` for a components panel. */
-export type SurfaceJsx = 'html' | 'components'
+/**
+ * How sources compile: `html` (the classic `h()`) for a frame that draws
+ * itself, `surfaces` for a file that writes a surface panel's layout in JSX.
+ */
+export type SurfaceJsx = 'html' | 'surfaces'
 
 /** The largest source file Studio transpiles. */
 export const MAX_TRANSPILED_SOURCE_BYTES = 1024 * 1024
@@ -99,8 +90,8 @@ export function transpileExtensionSource(path: string, source: string, jsx: Surf
   try {
     return transform(source, {
       transforms,
-      ...(jsx === 'components'
-        ? { jsxRuntime: 'automatic' as const, jsxImportSource: COMPONENTS_MODULE }
+      ...(jsx === 'surfaces'
+        ? { jsxRuntime: 'automatic' as const, jsxImportSource: SURFACES_MODULE }
         : { jsxRuntime: 'classic' as const, jsxPragma: 'h', jsxFragmentPragma: 'Fragment' }),
       production: true,
       // Chromium and Node run modern syntax as written; only types and JSX go.
@@ -165,19 +156,8 @@ export type SurfaceModuleGraph =
 
 type Resolved = { ok: true; path: string } | { ok: false; reason: string }
 
-function resolveImport(
-  fromPath: string,
-  specifier: string,
-  read: ExtensionFileReader,
-  jsx: SurfaceJsx = 'html',
-): Resolved {
-  if (jsx === 'components' && isComponentsSpecifier(specifier)) return { ok: true, path: COMPONENTS_MODULE }
+function resolveImport(fromPath: string, specifier: string, read: ExtensionFileReader): Resolved {
   if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
-    if (jsx === 'html' && isComponentsSpecifier(specifier))
-      return {
-        ok: false,
-        reason: `cannot import "${specifier}": only a components panel (a panel with "ui": "components") loads it.`,
-      }
     return {
       ok: false,
       reason: `cannot import "${specifier}": an extension loads without a bundler, so only its own files can be imported by a relative path (./ or ../). Copy the package's ESM files in, or bundle it and import the bundle.`,
@@ -215,16 +195,7 @@ function lineAndColumn(source: string, offset: number): { line: number; column: 
  * extension, an import cycle or a syntax error is a problem at its file and
  * line, and nothing loads.
  */
-export function buildSurfaceModules(
-  entry: string,
-  read: ExtensionFileReader,
-  options: {
-    jsx?: SurfaceJsx
-    /** A components panel's module, as Studio loads it: placed first, under COMPONENTS_MODULE. */
-    componentsModule?: string
-  } = {},
-): SurfaceModuleGraph {
-  const jsx = options.jsx ?? 'html'
+export function buildSurfaceModules(entry: string, read: ExtensionFileReader): SurfaceModuleGraph {
   type Node = { path: string; code: string; imports: Array<{ start: number; end: number; path: string }> }
   const nodes = new Map<string, Node>()
   const order: string[] = []
@@ -232,11 +203,6 @@ export function buildSurfaceModules(
 
   const visit = (path: string, from?: SourceLocation): SourceProblem | null => {
     if (order.includes(path)) return null
-    if (path === COMPONENTS_MODULE) {
-      nodes.set(path, { path, code: options.componentsModule ?? '', imports: [] })
-      order.push(path)
-      return null
-    }
     if (visiting.has(path))
       return { ...(from ?? { file: path }), message: `imports ${path}, which imports it back: cycles cannot load.` }
     if (nodes.size >= MAX_SURFACE_MODULES)
@@ -250,7 +216,7 @@ export function buildSurfaceModules(
       }
     let code: string
     try {
-      code = transpileExtensionSource(path, source, jsx)
+      code = transpileExtensionSource(path, source)
     } catch (problem) {
       return problem as SourceProblem
     }
@@ -281,7 +247,7 @@ export function buildSurfaceModules(
         continue
       }
       if ('typeOnly' in each && each.typeOnly) continue
-      const resolved = resolveImport(path, each.specifier, read, jsx)
+      const resolved = resolveImport(path, each.specifier, read)
       const at = { file: path, ...lineAndColumn(code, each.start) }
       if (!resolved.ok) {
         visiting.delete(path)
@@ -306,8 +272,6 @@ export function buildSurfaceModules(
     return null
   }
 
-  // A components panel always loads the module Studio provides, whether or not its entry imports it.
-  if (jsx === 'components') visit(COMPONENTS_MODULE)
   const problem = visit(entry)
   if (problem) return { ok: false, problem }
   // A token no source can hold by accident: derived from every module's text,

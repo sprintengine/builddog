@@ -1,4 +1,4 @@
-// The glyphs a components panel names (`icon` props), drawn with the app's own
+// The glyphs a surface panel names (`icon` props), drawn with the app's own
 // glyphs. Every name in the catalogue's list has its own; a name outside the
 // list draws the neutral extension mark. The lifecycle glyphs and the pull
 // request marks ink themselves in their state's tone, as they do everywhere in

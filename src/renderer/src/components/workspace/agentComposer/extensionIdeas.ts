@@ -22,6 +22,14 @@ export type ExtensionIdea = {
 
 export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   {
+    id: 'surface-panel',
+    surface: 'Panel',
+    title: copy.workspace.agentComposer.extensionIdeas.sharedReleaseChecklist,
+    description: copy.workspace.agentComposer.extensionIdeas.aChecklistEveryWindowSees,
+    prompt:
+      'A release checklist panel that my extension’s worker owns, so every window and browser tab sees the same ticks, with a drawer for the notes of each step.',
+  },
+  {
     id: 'top-bar-item',
     surface: 'Top bar',
     title: copy.workspace.agentComposer.extensionIdeas.pRReviewBadge,
@@ -54,27 +62,11 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
   {
     id: 'panel',
-    surface: 'Panel',
-    title: copy.workspace.agentComposer.extensionIdeas.projectScratchpad,
-    description: copy.workspace.agentComposer.extensionIdeas.perProjectNotesThatPersist,
+    surface: 'Desktop panel',
+    title: copy.workspace.agentComposer.extensionIdeas.sketchPad,
+    description: copy.workspace.agentComposer.extensionIdeas.drawDiagramsOnThisDesktop,
     prompt:
-      'A scratchpad panel for each project that keeps my notes between sessions and lets me paste a note into a chat.',
-  },
-  {
-    id: 'components',
-    surface: 'Panel',
-    title: copy.workspace.agentComposer.extensionIdeas.featureFlagSwitches,
-    description: copy.workspace.agentComposer.extensionIdeas.turnThisProjectsFlagsOnAndOff,
-    prompt:
-      'A panel drawn with BuildDog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
-  },
-  {
-    id: 'surface-panel',
-    surface: 'Panel',
-    title: copy.workspace.agentComposer.extensionIdeas.sharedReleaseChecklist,
-    description: copy.workspace.agentComposer.extensionIdeas.aChecklistEveryWindowSees,
-    prompt:
-      'A release checklist panel that my extension’s worker owns, so every window and browser tab sees the same ticks, with a drawer for the notes of each step.',
+      'A desktop-only panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
   },
   {
     id: 'hook-guard',
@@ -132,5 +124,5 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
 ]
 
-/** How many show before "Show all": four, each a different surface. */
+/** How many show before "Show all": four, each a different surface, a panel first. */
 export const EXTENSION_IDEAS_FIRST = 4

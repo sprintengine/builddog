@@ -1,7 +1,7 @@
 {
   "id": "editor",
   "title": "Custom editor",
-  "summary": "An editor for .kv files: a form of keys and values that BuildDog opens, saves and keeps in step with disk.",
+  "summary": "A desktop-only editor for .kv files: a form of keys and values that BuildDog opens, saves and keeps in step with disk.",
   "permissions": [
     "workspace-files:read",
     "workspace-files:write"

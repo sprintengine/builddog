@@ -28,8 +28,6 @@
     "packages/extension-sdk/src/check-worker.ts",
     "packages/extension-sdk/src/test-register.ts",
     "packages/extension-sdk/src/check-panel.ts",
-    // The components module's JSX runtime, published as its own export for a bundler's jsxImportSource.
-    "packages/extension-sdk/src/components/jsx-runtime.ts",
     // The surfaces' JSX runtime and its development name, published as their own exports for jsxImportSource.
     "packages/extension-sdk/src/surfaces/jsx-runtime.ts",
     "packages/extension-sdk/src/surfaces/jsx-dev-runtime.ts",

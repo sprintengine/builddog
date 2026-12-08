@@ -1,7 +1,7 @@
 {
   "id": "blank",
   "title": "Blank",
-  "summary": "A panel that says hello: the smallest extension that draws something.",
+  "summary": "A desktop-only panel that says hello: the smallest extension that draws its own page.",
   "permissions": [],
   "capabilities": [
     "panel"

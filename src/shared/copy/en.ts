@@ -750,20 +750,6 @@ export const en = {
         time: (label: unknown) => `${label}, time`,
         clear: (label: unknown) => `Clear ${label}`,
       },
-      // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
-      componentsPanelHost: {
-        hitAnError: (name: unknown) => `${name} hit an error`,
-        couldNotLoad: 'This panel could not load',
-        loadingThePanel: 'Loading the panel',
-        dismiss: 'Dismiss',
-        saveDidNotLoad: 'This save did not load; the last version that did is shown',
-        panelStopped: 'This panel stopped; the last view it drew is shown',
-        reloaded: 'Reloaded',
-      },
-      // src/renderer/src/components/extensions/components/ComponentsShotApp.tsx
-      componentsShotApp: {
-        couldNotLoad: 'This panel could not load',
-      },
     },
     // src/renderer/src/components/extensions/ExtensionSettingsForm.tsx
     extensionSettingsForm: {
@@ -789,13 +775,6 @@ export const en = {
       noStudio: 'This window does not reach the machine that this panel belongs to.',
       unreadable: 'The panel sent something that this window could not read.',
       tryAgain: 'Try again',
-    },
-    // src/renderer/src/components/extensions/extensionOpener.ts
-    extensionOpener: {
-      wantsToOpen: (name: unknown, host: unknown) => `${name} wants to open ${host}`,
-      open: 'Open',
-      alwaysAllow: (host: unknown) => `Always allow ${host}`,
-      cancel: 'Cancel',
     },
   },
   find: {
@@ -906,17 +885,14 @@ export const en = {
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
-      openingNeedsAPress: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',
       documentTooLarge: 'A document is at most 1 MiB of text or 768 KiB of bytes.',
-      persistedWriteTooLarge: (kib: unknown) => `A persisted write is at most ${kib} KiB.`,
       messageTooLarge: 'A message from a frame is at most 64 KiB.',
       tooManyMessages: 'This frame sent too many messages; try again shortly.',
       onlyCustomEditor: 'Only a custom editor has a document.',
       focusPositionNotWhole: '"tabs.focus" takes a line and a column as whole numbers from 1.',
       focusPositionForChat: '"tabs.focus" takes a line and a column only for a file.',
       focusColumnWithoutLine: '"tabs.focus" takes a column only beside a line.',
-      focusNeedsAPress:
-        'Bringing a chat or a file to the front needs a press: on one of BuildDog’s controls in a components panel, or inside the frame.',
+      focusNeedsAPress: 'Bringing a chat or a file to the front needs a press inside the frame.',
     },
     // src/renderer/src/modules/extension-editor-session.ts
     extensionEditorSession: {
@@ -6213,10 +6189,8 @@ export const en = {
         openPRsAndCIStatus: 'Open PRs and CI status across projects.',
         breakItDown: 'Break it down',
         splitABacklogItemInto: 'Split a Backlog item into smaller ones.',
-        projectScratchpad: 'Project scratchpad',
-        perProjectNotesThatPersist: 'Per-project notes that persist.',
-        featureFlagSwitches: 'Feature flag switches',
-        turnThisProjectsFlagsOnAndOff: 'Turn this project’s flags on and off.',
+        sketchPad: 'Sketch pad',
+        drawDiagramsOnThisDesktop: 'Draw quick diagrams in this desktop’s window.',
         sharedReleaseChecklist: 'Shared release checklist',
         aChecklistEveryWindowSees: 'A checklist that every window and browser tab sees.',
         explainThisFile: 'Explain this file',

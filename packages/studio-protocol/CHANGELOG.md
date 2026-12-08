@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed (a panel is a surface or a desktop-only frame)
+
+- `ExtensionPanelContributionView`'s `ui` is `html` or `surface`: the
+  components panel kind is gone. A panel with `ui: 'html'` is drawn in a frame
+  in the desktop's own window only.
+- `ExtensionContributions` no longer has `development`, which only a
+  components panel read.
+
 ### Added (an extension's surface panels on every client)
 
 - Capability `surface-panels`, the push `surfaces.panel` and the methods

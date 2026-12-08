@@ -290,11 +290,6 @@ export type ShotOptions = {
   /** The folder shots go to when `out` is not given. */
   outDir?: string
   dataDir?: string
-  /**
-   * A components panel's `.check.ts` scenario: rendered here as `check`
-   * renders it, and its tree drawn by Studio. The live panel never runs.
-   */
-  scenario?: string
 }
 
 /** The folder's extension.json, alone: a surface whose code does not load is still pictured, showing its error. */
@@ -310,132 +305,61 @@ function manifestOf(dir: string) {
   return parsed.manifest
 }
 
-/** The surface a shot draws: the one named, else the first panel, door or settings section. */
+/**
+ * The surfaces a shot can draw: the ones that draw their own page in a frame.
+ * A surface panel has no frame, so it is not among them.
+ */
+function framedSurfaces(dir: string) {
+  const { contributes } = manifestOf(dir)
+  return {
+    panels: contributes.panels.filter((panel) => panel.ui !== 'surface'),
+    doors: contributes.doors,
+    settingsSections: contributes.settingsSections,
+  }
+}
+
+/** The surface a shot draws: the one named, else the first framed panel, door or settings section. */
 function surfaceOf(dir: string | null, options: ShotOptions): { point: string; id: string } {
+  const unframed =
+    'A surface panel has no frame to picture: check it with `check`, and test it with the testing kit’s `openSurface`.'
+  if (options.point === 'panels' && options.id && dir) {
+    const named = manifestOf(dir).contributes.panels.find((panel) => panel.id === options.id)
+    if (named?.ui === 'surface')
+      throw new CliError('invalid_argument', `Panel "${options.id}" is a surface panel. ${unframed}`)
+  }
   if (options.point && options.id) return { point: options.point, id: options.id }
   if (!dir) throw new CliError('invalid_argument', 'Name the surface: --panel <id>, --door <id> or --settings <id>.')
-  const manifest = manifestOf(dir)
+  const surfaces = framedSurfaces(dir)
   for (const point of ['panels', 'doors', 'settingsSections'] as const) {
-    const list = manifest.contributes[point]
-    const chosen = options.point === point && options.id ? list.find((each) => each.id === options.id) : list[0]
+    const chosen = surfaces[point][0]
     if ((!options.point || options.point === point) && chosen) return { point, id: chosen.id }
   }
-  throw new CliError('invalid_argument', 'It has no panel, door or settings section to picture.')
-}
-
-/** The components panel a scenario shot draws: the one named, else the first. */
-function scenarioPanelOf(dir: string, options: ShotOptions): { point: 'panels'; id: string } {
-  if (options.point && options.point !== 'panels')
-    throw new CliError('invalid_argument', '--scenario draws a components panel: name it with --panel <id>.')
-  const panels = manifestOf(dir).contributes.panels
-  const panel = options.id
-    ? panels.find((each) => each.id === options.id)
-    : panels.find((each) => each.ui === 'components')
-  if (!panel)
-    throw new CliError(
-      'invalid_argument',
-      options.id
-        ? `It has no panel ${options.id}; its panels: ${panels.map((each) => each.id).join(', ') || 'none'}.`
-        : 'It has no components panel; --scenario draws components panels only.',
-    )
-  if (panel.ui !== 'components')
-    throw new CliError('invalid_argument', `Panel ${panel.id} draws itself; --scenario draws components panels only.`)
-  return { point: 'panels', id: panel.id }
-}
-
-/** A scenario's name as part of a file name. */
-export function scenarioFileStem(scenario: string): string {
-  return scenario.replace(/[^A-Za-z0-9._-]+/gu, '-').replace(/^[.-]+/u, '') || 'scenario'
-}
-
-/**
- * `check`'s drawn tree as the panel posted it, for Studio to check again and
- * draw: each handler (`'[handler]'` in check's tree) an inert callback, since
- * nothing in a picture is pressed.
- */
-export function replayableTree(node: unknown): unknown {
-  let next = 0
-  const visit = (each: unknown): unknown => {
-    if (typeof each !== 'object' || each === null || Array.isArray(each)) return each
-    const { props, children, ...rest } = each as { props?: unknown; children?: unknown }
-    return {
-      ...rest,
-      props:
-        typeof props === 'object' && props !== null && !Array.isArray(props)
-          ? Object.fromEntries(
-              Object.entries(props).map(([name, value]) => [
-                name,
-                /^on[A-Z]/u.test(name) && value === '[handler]' ? { $callback: `shot.${(next += 1)}` } : value,
-              ]),
-            )
-          : props,
-      children: Array.isArray(children) ? children.map(visit) : children,
-    }
-  }
-  return visit(node)
-}
-
-/**
- * The tree a components panel draws in one of its `.check.ts` scenarios,
- * rendered on this machine as `check` renders it (against the SDK's fake
- * Studio, the worker mounted beside it), and what went wrong drawing it.
- */
-async function scenarioTree(
-  dir: string,
-  panelId: string,
-  scenario: string,
-): Promise<{ tree: unknown; errors: string[] }> {
-  const validated = validateExtensionFolder(dir)
-  const surface = checkSurfaces(validated.root, validated.manifest).find(
-    (each) => each.point === 'panels' && each.id === panelId,
+  throw new CliError(
+    'invalid_argument',
+    `It has no panel with "ui": "html", door or settings section to picture. ${unframed}`,
   )
-  if (!surface?.ok)
-    throw new CliError('extension_check_failed', `panels ${panelId}: ${surface?.problem ?? 'not found'}`)
-  const checked = await checkPanels(validated, [surface])
-  const panel = checked?.panels[0]
-  if (!checked || !panel) throw new CliError('extension_check_failed', `panels ${panelId}: it did not render.`)
-  if (panel.problem) throw new CliError('extension_check_failed', `panels ${panelId}: ${panel.problem}`)
-  if (!panel.scenarios)
-    throw new CliError(
-      'invalid_argument',
-      `${panel.entry} has no scenarios: add ${panel.entry.replace(/\.[^./]+$/u, '')}.check.ts beside it.`,
-    )
-  const result = panel.results.find((each) => each.name === scenario)
-  if (!result)
-    throw new CliError(
-      'invalid_argument',
-      `Panel ${panelId} has no scenario "${scenario}"; its scenarios (${panel.scenarios}): ${panel.results.map((each) => each.name).join(', ')}.`,
-    )
-  const errors = [
-    ...(checked.worker ? [`worker: ${checked.worker}`] : []),
-    ...result.errors.map((error) => error.message),
-  ]
-  if (!result.tree)
-    throw new CliError(
-      'extension_check_failed',
-      [`Panel ${panelId} drew nothing in scenario "${scenario}".`, ...errors].join('\n'),
-    )
-  return { tree: replayableTree(result.tree), errors }
+}
+
+/** Whether a folder has anything that a shot can picture. */
+function hasFramedSurface(dir: string): boolean {
+  try {
+    return Object.values(framedSurfaces(dir)).some((list) => list.length > 0)
+  } catch {
+    return true
+  }
 }
 
 export async function takeShot(studio: BuildDogTools, target: string, options: ShotOptions) {
   const folder = existsSync(target) ? canonical(target) : null
-  if (options.scenario !== undefined && !folder)
-    throw new CliError(
-      'invalid_argument',
-      "--scenario renders the panel from its source: pass the extension's folder, not its key.",
-    )
-  const surface = options.scenario !== undefined ? scenarioPanelOf(folder!, options) : surfaceOf(folder, options)
+  const surface = surfaceOf(folder, options)
   const moduleId = await moduleIdOf(studio, target)
   const base =
     options.outDir ?? (folder ? join(folder, '.sprintengine', 'shots') : join(process.cwd(), '.sprintengine', 'shots'))
-  const name = `${moduleId}-${surface.id}${options.scenario !== undefined ? `.${scenarioFileStem(options.scenario)}` : ''}`
+  const name = `${moduleId}-${surface.id}`
   const out = options.out ? resolve(options.out) : join(base, `${name}.png`)
   if (!isAbsolute(out) || !out.toLowerCase().endsWith('.png'))
     throw new CliError('invalid_argument', '--out is a .png file.')
-  // The scenario is rendered here: its data never reaches the live panel or the worker in Studio.
-  const drawn = options.scenario !== undefined ? await scenarioTree(folder!, surface.id, options.scenario) : null
-  const answer = await studio.call(
+  return studio.call(
     'visual.extension_shot',
     {
       moduleId,
@@ -445,13 +369,9 @@ export async function takeShot(studio: BuildDogTools, target: string, options: S
       theme: options.theme ?? 'dark',
       ...(options.width ? { width: options.width } : {}),
       ...(options.height ? { height: options.height } : {}),
-      ...(drawn ? { tree: drawn.tree, scenario: options.scenario } : {}),
     },
     60_000,
   )
-  if (!drawn) return answer
-  const errors = Array.isArray(answer.errors) ? (answer.errors as unknown[]) : []
-  return { ...answer, scenario: options.scenario, errors: [...drawn.errors, ...errors] }
 }
 
 export async function shot(output: Output, target: string, options: ShotOptions) {
@@ -469,7 +389,7 @@ export async function shot(output: Output, target: string, options: ShotOptions)
   if (errors.length > 0 && !output.json) for (const error of errors) console.error(`[frame] ${error}`)
   output.done(
     answer,
-    `Wrote ${String(answer.path)} (${String(answer.width)}x${String(answer.height)}${answer.scenario === undefined ? '' : `, scenario "${String(answer.scenario)}"`}${answer.settled ? '' : ', not settled'}).`,
+    `Wrote ${String(answer.path)} (${String(answer.width)}x${String(answer.height)}${answer.settled ? '' : ', not settled'}).`,
   )
 }
 
@@ -565,8 +485,8 @@ export async function devWatch(
         const validated = validateExtensionFolder(path)
         const worker = await checkWorker(validated)
         const surfaces = checkSurfaces(path, validated.manifest)
-        // Components panels render against the fake Studio, scenario by scenario.
-        const panels = await checkPanels(validated, surfaces)
+        // Surface panels open in the headless viewer, scenario by scenario.
+        const panels = await checkPanels(validated)
         const offline = (worker?.ok ?? true) && surfaces.every((surface) => surface.ok) && (panels?.ok ?? true)
         const ok = offline && live.ok
         const panelIssues =
@@ -593,7 +513,8 @@ export async function devWatch(
         )
       }
     }
-    if (options.shotDir) {
+    // A folder whose panels are all surface panels has nothing to picture.
+    if (options.shotDir && (options.shotSurface !== undefined || hasFramedSurface(path))) {
       try {
         const picture = await takeShot(studio, path, {
           outDir: resolve(options.shotDir),

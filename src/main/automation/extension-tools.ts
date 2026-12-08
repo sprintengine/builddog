@@ -6,7 +6,7 @@ import {
   readExtensionGuideTopic,
 } from '../../../packages/extension-sdk/src/guide'
 import {
-  EXTENSION_START_TEMPLATE_ID,
+  EXTENSION_CREATE_TEMPLATE_ID,
   extensionBriefMarkdown,
   extensionIdProblem,
   type ExtensionScaffoldCreateInput,
@@ -39,10 +39,9 @@ export const EXTENSION_MUTATION_TOOL_NAMES: readonly string[] = [EXTENSION_CREAT
  * SDK's folders.
  */
 export const EXTENSION_TEMPLATE_IDS: readonly string[] = [
+  'surface-panel',
   'blank',
   'panel',
-  'components',
-  'surface-panel',
   'door',
   'editor',
   'chat-companion',
@@ -114,8 +113,10 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
     description:
       'Create a new BuildDog extension (one that adds panels, pages, commands, menu items, Settings ' +
       'sections, MCP tools, chats and more to BuildDog) as a project ready to build: extension/extension.json, ' +
-      'TypeScript source that loads with no build step, tests against the SDK fake hosts, and the check and dev-loop ' +
-      'scripts, and IDEA.md holding the brief. Use it whenever you are asked to build an extension, plugin or ' +
+      'TypeScript source that loads with no build step, tests against the SDK fake hosts and its headless panel ' +
+      'viewer, and the check and dev-loop scripts, and IDEA.md holding the brief. An extension belongs to a ' +
+      'server: its worker owns each panel as data, and every client that reaches the server draws it.' +
+      ' Use it whenever you are asked to build an extension, plugin or ' +
       'module for BuildDog, rather than writing those files yourself. It never writes over anything: ' +
       'the folder must be new or empty, and one that already holds an extension is handed back untouched. Before ' +
       'you build, read the guide’s `start` topic: the answer here carries it, and extension.guide with topic ' +
@@ -151,12 +152,15 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           type: 'string',
           enum: [...EXTENSION_TEMPLATE_IDS],
           description:
-            'What the project starts as. "blank" (the default) is the smallest project that runs: start there ' +
-            'unless one of the others is plainly the surface asked for. The others: panel (a panel in a ' +
-            'workspace’s pane that draws its own page), components (a panel drawn with BuildDog’s own controls ' +
-            'from the tree its module renders: lists, forms, tables and trees with no HTML or CSS), door (a page of its own, opened from the Extensions page), chat-companion (an agent ' +
-            'working in chats it starts), top-bar-item, settings-section, backlog-action, ' +
-            'file-action, mcp-tools (tools agents call).',
+            'What the project starts as. "surface-panel" (the default) is a panel that the worker owns as data ' +
+            '(`definePanel`, `"ui": "surface"`) and that every client draws with BuildDog’s own controls: the ' +
+            'desktop’s window, a paired window and a browser tab. Start there for any panel. The others: blank ' +
+            '(the smallest project that runs: a command), panel (a desktop-only panel that draws its own page ' +
+            'in a frame, `"ui": "html"`, shown only in the desktop’s own window: choose it only when the panel ' +
+            'must own its pixels), door (a desktop-only page of its own, opened from the Extensions page), ' +
+            'editor (a desktop-only custom editor for a file type), chat-companion (an agent working in chats ' +
+            'it starts), top-bar-item, settings-section, backlog-action, file-action, mcp-tools (tools agents ' +
+            'call), hook-guard (agent hooks), agent-kit (skills and an MCP server).',
         },
         parts: {
           type: 'array',
@@ -204,7 +208,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           ? { ideaMarkdown: extensionBriefMarkdown(name, brief) }
           : {}),
       }
-      const templateId = typeof template === 'string' ? template : EXTENSION_START_TEMPLATE_ID
+      const templateId = typeof template === 'string' ? template : EXTENSION_CREATE_TEMPLATE_ID
       const made = await deps.scaffold.create(input, {
         templateId,
         ...(Array.isArray(parts) && parts.length > 0 ? { parts: parts as string[] } : {}),
@@ -229,7 +233,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             `Work in ${made.folder}: read IDEA.md, then follow the guide below.`,
             'npm install, then node scripts/check-toolchain.mjs, then npm run check (a fresh project passes).',
             'npm run dev in a background terminal: it loads extension/ into BuildDog as a development folder and reloads it on every save. If it prints waiting, BuildDog’s window is asking the person to approve it: tell them, and let it run; it goes on once they approve.',
-            'Change the project toward the brief. Each save prints reloaded, a check and a PNG of the panel to read; fix every log line at file:line. Run npm run check before you finish.',
+            'Change the project toward the brief. Each save prints reloaded and a check, which opens each surface panel in the headless viewer once for each scenario in its .check.ts; fix every log line at file:line. Run npm test and npm run check before you finish.',
           ],
           topics: topicIndex(),
         },
@@ -242,9 +246,11 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
     name: EXTENSION_GUIDE_TOOL,
     description:
       'Read the guide to building BuildDog extensions with @builddog/extension-sdk, one topic at a ' +
-      'time: how to start and the dev loop with no build step (start, dev-loop), which API adds which surface (surfaces), the ' +
-      'manifest, permissions, the rules that bite, the renderer and main host APIs, chats, brokers, the UI kit, ' +
-      'troubleshooting a module BuildDog will not list, approve or run, and publishing. Before you build or change ' +
+      'time: how to start (start), a surface panel end to end, which every client draws (panels), the ' +
+      'catalogue of components that a panel draws with (components), the dev loop with no build step ' +
+      '(dev-loop), which API adds which surface (surfaces), the manifest, permissions, the rules that bite, ' +
+      'the frame API of the desktop-only kind and the worker’s API (api-renderer, api-main), chats, brokers, ' +
+      'styling a desktop-only frame, troubleshooting a module BuildDog will not list, approve or run, and publishing. Before you build or change ' +
       'any BuildDog extension, read topic `start`, even when extension.create did not make the project: it is the ' +
       'working method, the dev loop and the approval rules. Without a topic the answer lists them all.',
     inputSchema: {

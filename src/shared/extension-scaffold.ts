@@ -11,6 +11,13 @@
  */
 export const EXTENSION_START_TEMPLATE_ID = 'blank'
 
+/**
+ * The template that `extension.create` starts a project from when the agent
+ * names none: a surface panel, which is how an extension draws a panel that
+ * every client shows.
+ */
+export const EXTENSION_CREATE_TEMPLATE_ID = 'surface-panel'
+
 export type {
   ExtensionScaffoldCreateInput,
   ExtensionScaffoldCreateResult,

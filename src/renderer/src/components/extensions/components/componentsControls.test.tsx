@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Buttons, lists and form controls of a components panel, and the edit
+// Buttons, lists and form controls of a surface panel, and the edit
 // protocol: Studio owns typed text, so a render never drops characters.
 
 import { afterEach, expect, test, vi } from 'vitest'
@@ -127,7 +127,7 @@ test('a new run counts its edits afresh: after a reload, a Clear that renders an
   typeInto(field, 'S')
   typeInto(field, 'Sh')
   drawn.draw(input({ value: 'Sh', $edit: 2 }), { run: 'one' })
-  // A development folder's save: the next run hands back the draft from its atoms, having seen no edit.
+  // A fresh snapshot: the next run hands back the draft from the worker's data, having seen no edit.
   drawn.draw(input({ value: 'Sh', $edit: 0 }), { run: 'two' })
   expect(field.value).toBe('Sh')
   // Its Clear button renders the empty value: the panel's word, though its count is below the window's.

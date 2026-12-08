@@ -1,4 +1,4 @@
-// What every drawn component of a components panel reaches: where its presses
+// What every drawn component of a surface panel reaches: where its presses
 // and edits go, the stationary rule, and how to draw its children. One
 // context, so a family's file needs no props beyond its node.
 
@@ -48,7 +48,7 @@ export const ComponentsContext = createContext<ComponentsContextValue | null>(nu
 
 export function useComponents(): ComponentsContextValue {
   const value = useContext(ComponentsContext)
-  if (!value) throw new Error('A component of a components panel is drawn outside its view.')
+  if (!value) throw new Error('A component of a surface panel is drawn outside its view.')
   return value
 }
 

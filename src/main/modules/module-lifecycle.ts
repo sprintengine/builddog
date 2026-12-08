@@ -531,7 +531,6 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       const html = buildExtensionFrameDocument({
         surface: { point, id },
         entryPath: contribution?.entry ?? '',
-        ...(point === 'panels' && contribution?.ui === 'components' ? { components: true } : {}),
         ...(entry.ok
           ? { modules: entry.modules, token: entry.token }
           : { modules: [], token: 'se-module-none-', problem: formatSourceProblem(entry.problem!) }),

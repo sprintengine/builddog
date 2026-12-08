@@ -1,4 +1,4 @@
-// The words for a relative time in a components panel (`RelativeTime`, and a
+// The words for a relative time in a surface panel (`RelativeTime`, and a
 // Table's relative cells), and when they next change, so Studio keeps them
 // current and the panel never polls.
 
