@@ -47,6 +47,8 @@ export type SurfacePanelState = {
   unavailable: string | null
   /** The newest refusal of one of this viewer's actions, in the panel's own words; null when none. */
   refused: string | null
+  /** The edits that the tree draws ahead of the worker, by number, until it deals with them. */
+  pendingEdits: readonly number[]
 }
 
 export type SurfacePanelSession = {
@@ -75,7 +77,14 @@ export type SurfacePanelSessionOptions = {
 
 export function createSurfacePanelSession(options: SurfacePanelSessionOptions): SurfacePanelSession {
   const listeners = new Set<() => void>()
-  let state: SurfacePanelState = { view: null, revision: 0, run: '', unavailable: null, refused: null }
+  let state: SurfacePanelState = {
+    view: null,
+    revision: 0,
+    run: '',
+    unavailable: null,
+    refused: null,
+    pendingEdits: [],
+  }
   // The viewer whose envelopes the reader holds now; null until the first, and while the panel cannot be drawn.
   let viewer: string | null = null
   let closed = false
@@ -113,7 +122,7 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   })
   const stopReading = reader.subscribe(() => {
-    if (!closed) change({ view: reader.view() })
+    if (!closed) change({ view: reader.view(), pendingEdits: reader.pendingEdits })
   })
 
   function heard(payload: StudioSurfacePush): void {

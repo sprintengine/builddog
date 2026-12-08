@@ -169,6 +169,7 @@ export function ComponentsView({
   run = '',
   agentRuntimes = NO_RUNTIMES,
   overlayRoot = null,
+  pendingEdits,
 }: ComponentsViewProps): JSX.Element {
   const container = useRef<HTMLDivElement | null>(null)
   // When the person last pressed or typed in the panel, its overlays included
@@ -215,8 +216,21 @@ export function ComponentsView({
       overlayRoot,
       pressedRecently: () => performance.now() - lastPress.current < PRESS_OPENS_OVERLAY_MS,
       renderChildren,
+      ...(pendingEdits ? { editPending: (edit: number) => pendingEdits.includes(edit) } : {}),
     }),
-    [dispatch, grantGesture, openLink, readImage, inert, locale, run, gestures, agentRuntimes, overlayRoot],
+    [
+      dispatch,
+      grantGesture,
+      openLink,
+      readImage,
+      inert,
+      locale,
+      run,
+      gestures,
+      agentRuntimes,
+      overlayRoot,
+      pendingEdits,
+    ],
   )
 
   return (

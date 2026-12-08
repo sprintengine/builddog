@@ -42,6 +42,8 @@ export type ComponentsContextValue = {
   pressedRecently(): boolean
   /** Draw one node's children. */
   renderChildren(children: ComponentChild[], path: string): ReactNode
+  /** Whether an edit that the view sent is still drawn ahead of the worker; absent where the host does not say. */
+  editPending?: (edit: number) => boolean
 }
 
 export const ComponentsContext = createContext<ComponentsContextValue | null>(null)

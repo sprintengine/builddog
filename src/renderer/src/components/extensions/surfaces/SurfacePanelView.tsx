@@ -81,6 +81,7 @@ export function SurfacePanelView({
           <ComponentsView
             tree={tree}
             revision={state.revision}
+            pendingEdits={state.pendingEdits}
             dispatch={(callback, args, extra) => {
               const gesture = granted.current
               granted.current = false

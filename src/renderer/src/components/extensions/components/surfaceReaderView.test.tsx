@@ -129,7 +129,7 @@ test('a surface is drawn with the window’s controls, and its edits and presses
   expect(host.querySelector('input')!.value).toBe('')
 })
 
-test('a board drawn from data moves a card at once, before the worker answers, and sends one action', () => {
+function drawSprint(refuse: boolean) {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const worker = createFakeWorker({
     surface: 'sprint',
@@ -157,12 +157,14 @@ test('a board drawn from data moves a card at once, before the worker answers, a
       ],
     },
     onAction: (action, model) => {
+      if (refuse) return 'Doing is full.'
       const move = action.context.$event as { cardId: string; toLaneId: string; index: number }
       const lanes = model.read('/lanes') as { id: string; cards: { id: string }[] }[]
       const card = lanes.flatMap((lane) => lane.cards).find((each) => each.id === move.cardId)!
       for (const lane of lanes) lane.cards = lane.cards.filter((each) => each.id !== move.cardId)
       lanes.find((lane) => lane.id === move.toLaneId)!.cards.splice(move.index, 0, card)
       model.write('/lanes', lanes)
+      return undefined
     },
   })
   const viewer = worker.connect()
@@ -180,6 +182,7 @@ test('a board drawn from data moves a card at once, before the worker answers, a
         <ComponentsView
           tree={view.tree}
           revision={revision}
+          pendingEdits={reader.pendingEdits}
           dispatch={(callback, args, extra) => reader.dispatch(callback, args, extra)}
           grantGesture={() => {}}
           openLink={() => {}}
@@ -202,6 +205,12 @@ test('a board drawn from data moves a card at once, before the worker answers, a
     Array.from(host.querySelectorAll(`[data-component-lane="${lane}"] [data-board-card]`), (card) =>
       card.getAttribute('data-board-card'),
     )
+  const said = () => host.querySelector('[role="status"]')?.textContent
+  return { viewer, reader, host, cardsIn, said }
+}
+
+test('a board drawn from data moves a card at once, before the worker answers, and sends one action', () => {
+  const { viewer, reader, host, cardsIn, said } = drawSprint(false)
   expect(cardsIn('todo')).toEqual(['a'])
 
   act(() => host.querySelector<HTMLElement>('[data-board-card="a"]')!.focus())
@@ -214,10 +223,27 @@ test('a board drawn from data moves a card at once, before the worker answers, a
   expect(reader.read('/lanes/1/cards')).toEqual([{ id: 'a', title: 'Alpha' }])
   expect(cardsIn('doing')).toEqual(['a'])
   expect(cardsIn('todo')).toEqual([])
+  expect(said()).toBe('Alpha moved to Doing, 1 of 1')
 
   act(() => viewer.settle())
   expect(reader.pendingEdits).toEqual([])
   expect(cardsIn('doing')).toEqual(['a'])
+  // Where the move said it would be: nothing more is said.
+  expect(said()).toBe('Alpha moved to Doing, 1 of 1')
+})
+
+test('a keyboard move that the worker refuses says where the card is now, and the card keeps the focus', () => {
+  const { viewer, reader, host, cardsIn, said } = drawSprint(true)
+  act(() => host.querySelector<HTMLElement>('[data-board-card="a"]')!.focus())
+  key(host.querySelector('[data-board-card="a"]')!, 'ArrowRight', { altKey: true })
+  expect(cardsIn('doing')).toEqual(['a'])
+  expect(said()).toBe('Alpha moved to Doing, 1 of 1')
+
+  act(() => viewer.settle())
+  expect(reader.pendingEdits).toEqual([])
+  expect(cardsIn('todo')).toEqual(['a'])
+  expect(said()).toBe('Alpha is now in To do, 1 of 1')
+  expect(document.activeElement).toBe(host.querySelector('[data-board-card="a"]'))
 })
 
 test('an item of a menu that the panel holds keeps its gesture, though closing the menu is dispatched first', async () => {

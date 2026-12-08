@@ -14,7 +14,10 @@
 // The board draws the tree that it is given and keeps no moves of its own.
 // Each move goes out counted (the edit protocol's `edit`), and the surface's
 // reader draws it at once, as a pending edit, so its tree already shows the
-// card where the person put it before the worker answers.
+// card where the person put it before the worker answers. A keyboard move is
+// followed until the worker deals with it: when the worker drops it, or puts
+// the card somewhere else, the board says where the card is now and gives it
+// the focus back.
 
 import {
   createContext,
@@ -122,6 +125,8 @@ export function BoardView({ node, path }: Props): JSX.Element {
   const [said, setSaid] = useState('')
   // The card that a keyboard move just moved, focused again once, on the render that moves it.
   const focusCard = useRef<string | null>(null)
+  // The newest keyboard move while the worker has yet to deal with it, and where it put the card.
+  const following = useRef<{ card: string; edit: number; lane: string; index: number } | null>(null)
   const seq = useRef(0)
   const onMove = callbackOf(node.props.onMove)
   const lanes = useMemo(() => lanesOf(node), [node])
@@ -147,6 +152,24 @@ export function BoardView({ node, path }: Props): JSX.Element {
     if (card && document.activeElement !== card) card.focus()
   })
 
+  // Once the worker dealt with a keyboard move, the card is where the worker
+  // put it. When that is not where the move put it, the person hears where it
+  // is now, and the card has the focus again unless the person moved it on.
+  useLayoutEffect(() => {
+    const move = following.current
+    if (!move || !view.editPending || view.editPending(move.edit)) return
+    following.current = null
+    const at = locate(lanes, move.card)
+    if (!at || (laneId(at.lane) === move.lane && at.index === move.index)) return
+    say(lanes, move.card, t.isNowIn)
+    const active = document.activeElement
+    if (active !== null && active !== document.body && active.getAttribute('data-board-card') !== move.card) return
+    const card = Array.from(container.current?.querySelectorAll<HTMLElement>('[data-board-card]') ?? []).find(
+      (element) => element.dataset.boardCard === move.card,
+    )
+    card?.focus()
+  })
+
   /**
    * Send a move that the person made against the lanes as drawn. A move to
    * where the card is drawn is no move. Otherwise it is sent, even when it
@@ -154,18 +177,19 @@ export function BoardView({ node, path }: Props): JSX.Element {
    * moves in order, and has yet to handle the one that this undoes.
    */
   const send = useCallback(
-    (move: BoardMoveArgs) => {
+    (move: BoardMoveArgs): number | null => {
       const from = locate(lanes, move.cardId)
-      if (!from || !onMove) return false
-      if (laneId(from.lane) === move.toLaneId && from.index === move.index) return false
+      if (!from || !onMove) return null
+      if (laneId(from.lane) === move.toLaneId && from.index === move.index) return null
       const args: BoardMoveArgs = {
         cardId: move.cardId,
         fromLaneId: laneId(from.lane),
         toLaneId: move.toLaneId,
         index: move.index,
       }
-      view.send(onMove, [args], ++seq.current)
-      return true
+      const edit = ++seq.current
+      view.send(onMove, [args], edit)
+      return edit
     },
     [lanes, onMove, view],
   )
@@ -223,10 +247,14 @@ export function BoardView({ node, path }: Props): JSX.Element {
             break
           }
         }
-        if (!move || !send(move)) return
+        const edit = move ? send(move) : null
+        if (!move || edit === null) return
         // The moved card's element is moved or drawn afresh, which drops its focus: give it back once.
         focusCard.current = card
-        say(applyBoardMove(lanes, move), card, t.moved)
+        const moved = applyBoardMove(lanes, move)
+        const landed = locate(moved, card)
+        following.current = landed ? { card, edit, lane: laneId(landed.lane), index: landed.index } : null
+        say(moved, card, t.moved)
       },
       moveTargets: (card) => {
         const at = locate(lanes, card)
@@ -241,7 +269,7 @@ export function BoardView({ node, path }: Props): JSX.Element {
         const target = lanes.find((each) => laneId(each) === lane)
         if (!at || !target || !accepts(target)) return
         const move = { cardId: card, fromLaneId: laneId(at.lane), toLaneId: lane, index: cardsOf(target).length }
-        if (!send(move)) return
+        if (send(move) === null) return
         // The menu gives focus back to the card as it closes; the card is drawn afresh in its new lane.
         focusCard.current = card
         say(applyBoardMove(lanes, move), card, t.moved)
