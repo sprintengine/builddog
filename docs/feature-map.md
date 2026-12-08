@@ -173,7 +173,7 @@ chats and sub-agents that a restart, an update or a crash cut short: written dow
 (`recordRestart`, a leg of `src/server/desktop/desktop-server.ts` and of `studio-core.ts`'s own shutdown), and after
 a crash read from the runtime's open turns (`recoverInterruptedTurns` in `src/main/conversation-runtime.ts`). For
 the minute before one goes out, its chat's tray row says that the app restarted, with Cancel
-(`agentChat/usageLimitResume.tsx`). Tests: `src/main/usage-limits/resume.test.ts`.
+(`src/renderer/src/components/panels/agentChat/usageLimitResume.tsx`). Tests: `src/main/usage-limits/resume.test.ts`.
 
 **Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat
 started later): `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx`, the times in
