@@ -1,5 +1,6 @@
 import type { CliAvailability } from '../../../../shared/electron-api'
 import type { StatusTone } from './tokens'
+import { copy } from '../../../../shared/copy'
 
 // The one reading of "what is true about this agent CLI right now", shared by
 // every surface that renders a CLI as a ProviderRow: Settings → Agents, the
@@ -68,16 +69,16 @@ export function cliProviderStateWords(
 ): string {
   switch (state.health) {
     case 'checking':
-      return 'Checking…'
+      return copy.ui.cliProviderState.checking
     case 'ready':
-      return 'Ready'
+      return copy.ui.cliProviderState.ready
     case 'missing':
-      return `Not installed — no ${options.binary} on PATH`
+      return copy.ui.cliProviderState.notInstalledNoOnPATH(options.binary)
     case 'probe-failed':
       return options.probeError
-        ? `Availability unknown — ${options.probeError}`
-        : 'Availability unknown — the check did not complete'
+        ? copy.ui.cliProviderState.availabilityUnknownBecause(options.probeError)
+        : copy.ui.cliProviderState.availabilityUnknownTheCheckDid
     case 'unknown':
-      return `Availability unknown — the ${options.binary} check did not complete`
+      return copy.ui.cliProviderState.availabilityUnknownTheCheckDid2(options.binary)
   }
 }

@@ -5,6 +5,7 @@ import { projectlessChatFolderName, projectlessChatsRootIn } from '../shared/pro
 import { randomId } from '../shared/random-id'
 import { studioHomeDirName } from './studio-home'
 import { studioStoreHome } from './workspace-store'
+import { copy } from '../shared/copy'
 
 // The folders chats started without a project run in
 // (shared/projectless-chats.ts says why each has one). Made here, in main,
@@ -54,5 +55,5 @@ export async function createProjectlessChatFolder(
       lastError = error
     }
   }
-  throw lastError instanceof Error ? lastError : new Error('Could not make a folder for the chat.')
+  throw lastError instanceof Error ? lastError : new Error(copy.main.projectlessChatFolders.couldNotMakeAFolder)
 }

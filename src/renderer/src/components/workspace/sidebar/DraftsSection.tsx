@@ -59,7 +59,12 @@ export function DraftsSection({
                 project={
                   entry.draft.folderPath
                     ? projectOf(entry.draft.folderPath)
-                    : { name: 'No project', folderPath: null, color: null, unfiled: false }
+                    : {
+                        name: copy.workspace.sidebar.draftsSection.noProject,
+                        folderPath: null,
+                        color: null,
+                        unfiled: false,
+                      }
                 }
                 selected={openDraftId === entry.id}
                 onOpen={() => onOpen(entry.id)}

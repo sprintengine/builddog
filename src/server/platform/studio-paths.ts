@@ -87,6 +87,7 @@ export function defaultServerLocations(input: ServerLocationInput = {}): { dataD
   const env = input.env ?? process.env
   const home = input.home ?? homedir()
   if (platform === 'win32') {
+    // not-copy: The name of a Windows folder on disk, which no person reads as words.
     const roaming = nonEmpty(env.APPDATA) ?? win32.join(home, 'AppData', 'Roaming')
     const root = win32.join(roaming, 'sprintengine-studio')
     return { dataDir: win32.join(root, 'data'), logsDir: win32.join(root, 'logs') }

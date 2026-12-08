@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { privateDirectory } from './private-socket-dir'
+import { copy } from '../shared/copy'
 
 /**
  * A project's own slash commands (`.claude/commands/**\/*.md`), for its Claude
@@ -202,7 +203,7 @@ export async function writeProjectCommandsPlugin(dir: string, files: readonly Pr
     join(dir, '.claude-plugin', 'plugin.json'),
     JSON.stringify({
       name: PROJECT_COMMANDS_PLUGIN,
-      description: 'The slash commands in this project’s .claude/commands.',
+      description: copy.main.claudeProjectCommands.theSlashCommandsInThis,
     }),
   )
   const commands = join(dir, 'commands')

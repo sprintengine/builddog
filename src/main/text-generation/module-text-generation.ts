@@ -29,6 +29,7 @@ import {
   type TextGenerationEngine,
   type TextGenerationEngineSettings,
 } from '../../shared/text-generation/contract'
+import { copy } from '../../shared/copy'
 import { extractJson } from '../companion-agent-service'
 import type { HeadlessTextRequest, HeadlessTextResult } from './text-generation-service'
 
@@ -65,6 +66,7 @@ const RATE_WINDOW_MS = 60_000
 const MAX_CALLS_PER_WINDOW = 30
 
 // Said after the module's own system prompt when it asked for JSON.
+// not-copy: this is added to the system prompt that the model receives, and no person reads it in the app.
 const JSON_NOTE = 'Answer with a single JSON value and nothing else: no prose before or after it, and no code fence.'
 
 export type ModuleTextGenerationDeps = {
@@ -84,13 +86,16 @@ function refuse(code: ModuleTextGenerationErrorCode, message: string): ModuleTex
 }
 
 function invalidInput(input: ModuleTextGenerationInput): string | null {
-  if (typeof input !== 'object' || input === null) return 'generate takes an object.'
-  if (typeof input.prompt !== 'string' || !input.prompt.trim()) return '"prompt" is required.'
-  if (input.prompt.length > MAX_PROMPT_CHARS) return `"prompt" is longer than ${MAX_PROMPT_CHARS} characters.`
+  if (typeof input !== 'object' || input === null)
+    return copy.main.textGeneration.moduleTextGeneration.generateTakesAnObject
+  if (typeof input.prompt !== 'string' || !input.prompt.trim())
+    return copy.main.textGeneration.moduleTextGeneration.promptIsRequired
+  if (input.prompt.length > MAX_PROMPT_CHARS)
+    return copy.main.textGeneration.moduleTextGeneration.promptIsLongerThan(MAX_PROMPT_CHARS)
   if (input.system !== undefined && (typeof input.system !== 'string' || input.system.length > MAX_SYSTEM_CHARS))
-    return `"system" must be a string of at most ${MAX_SYSTEM_CHARS} characters.`
+    return copy.main.textGeneration.moduleTextGeneration.systemMustBeAString(MAX_SYSTEM_CHARS)
   if (input.model !== undefined && (typeof input.model !== 'string' || !MODEL_ID.test(input.model.trim())))
-    return '"model" must be a model id, such as "claude-haiku-4-5" or "haiku".'
+    return copy.main.textGeneration.moduleTextGeneration.modelMustBeAModel
   if (
     input.maxOutputTokens !== undefined &&
     !(
@@ -99,9 +104,11 @@ function invalidInput(input: ModuleTextGenerationInput): string | null {
       input.maxOutputTokens <= MAX_OUTPUT_TOKENS
     )
   )
-    return `"maxOutputTokens" must be a whole number from 1 to ${MAX_OUTPUT_TOKENS}.`
-  if (input.json !== undefined && typeof input.json !== 'boolean') return '"json" must be true or false.'
-  if (input.cli !== undefined && typeof input.cli !== 'string') return '"cli" must be a chat runtime id.'
+    return copy.main.textGeneration.moduleTextGeneration.maxOutputTokensMustBe(MAX_OUTPUT_TOKENS)
+  if (input.json !== undefined && typeof input.json !== 'boolean')
+    return copy.main.textGeneration.moduleTextGeneration.jsonMustBeTrueOr
+  if (input.cli !== undefined && typeof input.cli !== 'string')
+    return copy.main.textGeneration.moduleTextGeneration.cliMustBeAChat
   return null
 }
 
@@ -142,7 +149,7 @@ export function createModuleTextGenerationRegistry(deps: ModuleTextGenerationDep
       return `This module asked for more than ${MAX_CALLS_PER_WINDOW} answers in a minute; try again shortly.`
     }
     if (lane.running >= MAX_RUNNING && lane.waiting.length >= MAX_WAITING) {
-      return `This module already has ${MAX_RUNNING + MAX_WAITING} prompts running or waiting; try again when one has answered.`
+      return copy.main.textGeneration.moduleTextGeneration.thisModuleAlreadyHasPrompts(MAX_RUNNING + MAX_WAITING)
     }
     lane.calls.push(at)
     if (lane.running >= MAX_RUNNING) await new Promise<void>((resolve) => lane.waiting.push(resolve))
@@ -162,10 +169,7 @@ export function createModuleTextGenerationRegistry(deps: ModuleTextGenerationDep
       const preferred = moduleTextGenerationEngine(deps.getTextGenerationSettings?.())
       const cli = input.cli?.trim() || preferred.cli
       if (!supportsTextGeneration(cli)) {
-        return refuse(
-          'unsupported',
-          `"${cli}" cannot answer a prompt headlessly here; use "claude-code" or "codex", or leave "cli" out.`,
-        )
+        return refuse('unsupported', copy.main.textGeneration.moduleTextGeneration.cannotAnswerAPromptHeadlessly(cli))
       }
       // The person's own pick when the call runs on their CLI, else that CLI's small model.
       const base = cli === preferred.cli ? preferred : textGenerationEngineWithDefaults({ cli, model: '' })
@@ -188,7 +192,8 @@ export function createModuleTextGenerationRegistry(deps: ModuleTextGenerationDep
         if (!answered.ok) return refuse(failureCode(answered.code), answered.message)
         if (!input.json) return { ok: true, text: answered.text, usage: answered.usage, model: answered.model }
         const value = extractJson(answered.text)
-        if (value === undefined) return refuse('invalid_output', 'The model did not answer with JSON.')
+        if (value === undefined)
+          return refuse('invalid_output', copy.main.textGeneration.moduleTextGeneration.theModelDidNotAnswer)
         return { ok: true, text: JSON.stringify(value), usage: answered.usage, model: answered.model }
       } catch (error) {
         return refuse('failed', error instanceof Error ? error.message : String(error))

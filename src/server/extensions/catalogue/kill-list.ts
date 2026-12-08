@@ -6,6 +6,7 @@ import {
   type KillListEntry,
 } from '../../../../packages/extension-sdk/src/catalogue'
 import { readKillListCacheSync, writeKillListCache } from './catalogue-files'
+import { copy } from '../../../shared/copy'
 
 // The kill list: extensions, or versions of them, that turned out harmful.
 // Studio reads it periodically, keeps the last copy in its data folder, and
@@ -44,12 +45,12 @@ export function createKillListService(deps: {
     const run = chain.then(async () => {
       const previous = readKillListCacheSync(deps.dataDir)
       const read = readKillList(await deps.fetch())
-      if (!read.ok) throw new Error(`The kill list was refused: ${read.message}`)
+      if (!read.ok) throw new Error(copy.server.extensions.catalogue.killList.theKillListWasRefused(read.message))
       const next = read.list
       if (Date.parse(next.generatedAt) > now() + KILL_LIST_FUTURE_SKEW_MS)
-        throw new Error('The kill list is dated too far ahead, so it was refused.')
+        throw new Error(copy.server.extensions.catalogue.killList.theKillListIsDated)
       if (previous && Date.parse(next.generatedAt) < Date.parse(previous.generatedAt))
-        throw new Error('The kill list is older than the one BuildDog has, so it was refused.')
+        throw new Error(copy.server.extensions.catalogue.killList.theKillListIsOlder)
       if (previous && JSON.stringify(previous) === JSON.stringify(next)) return previous
       await writeKillListCache(deps.dataDir, next)
       await deps.changed(previous, next)
@@ -76,6 +77,7 @@ export function createKillListService(deps: {
             },
             (error: unknown) => {
               failures += 1
+              // not-copy: The kill list warning goes only to the server log, so no person reads it.
               deps.warn?.(`The kill list could not be refreshed; the kept copy holds: ${String(error)}`)
               schedule(Math.min(RETRY_MS * 2 ** (failures - 1), RETRY_CAP_MS))
             },

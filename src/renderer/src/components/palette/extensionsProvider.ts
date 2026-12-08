@@ -31,6 +31,7 @@ import { commandMatchesQuery, orderPaletteCommands, type PaletteCommandGroup } f
 import type { PaletteCommand, PaletteResultProvider, PaletteRowIcon } from './paletteProvider'
 import { agentSkillsApi, type AgentSkillsApi } from '../../studio/agentSkills'
 import { extensionsApi, type ExtensionsApi } from '../../studio/extensions'
+import { copy } from '../../../../shared/copy'
 
 /** The slot size the palette draws a row's mark at (an avatar asks for 2×). */
 export const PALETTE_ROW_ICON_SIZE = 20
@@ -261,11 +262,10 @@ export function buildExtensionRows(
 }
 
 /** What the row for a never-read source says under its name. */
-export const SOURCE_NOT_READ_DESCRIPTION =
-  'Not read yet — open it in the Extensions door to list its skills and plugins here.'
+export const SOURCE_NOT_READ_DESCRIPTION = copy.palette.extensionsProvider.notReadYetOpenIt
 
 /** The badge on a never-read source's row. */
-export const SOURCE_NOT_READ_BADGE = 'Not read yet'
+export const SOURCE_NOT_READ_BADGE = copy.palette.extensionsProvider.notReadYet
 
 function unreadSourceRow(source: SkillSource): ExtensionSourceRow {
   return {
@@ -328,7 +328,7 @@ function pluginRow(plugin: ScannedPlugin, source: SkillSource): ExtensionPluginR
 }
 
 /** The first-party registry's own name, as the badge on its rows. */
-export const REGISTRY_SOURCE_NAME = 'Marketplace'
+export const REGISTRY_SOURCE_NAME = copy.palette.extensionsProvider.marketplace
 
 function registryRow(entry: MarketplacePluginEntry, registryUrl: string | null): ExtensionPluginRow {
   const icon = resolveIconUrl(registryUrl, entry.icon)
@@ -363,7 +363,7 @@ function registryRow(entry: MarketplacePluginEntry, registryUrl: string | null):
 
 /** "Installed", where it would come from, or that nothing has read it yet. */
 export function rowBadge(row: ExtensionRow): string {
-  if (row.kind === 'skill') return row.installed ? 'Installed' : row.sourceName
+  if (row.kind === 'skill') return row.installed ? copy.palette.extensionsProvider.installed : row.sourceName
   if (row.kind === 'source') return SOURCE_NOT_READ_BADGE
   return row.sourceName
 }

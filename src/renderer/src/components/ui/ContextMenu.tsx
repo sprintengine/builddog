@@ -586,7 +586,7 @@ const PROJECT_SWATCH_SELECTED_CLASS =
 // colour" that is itself a stored choice. Folding them together would have made
 // the highlight row carry a flag for each of those.
 export function ProjectColorSwatchRow({
-  label = 'Project color',
+  label = appCopy.ui.contextMenu.projectColorRow,
   value,
   automaticColor,
   onPick,

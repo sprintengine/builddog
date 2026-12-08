@@ -21,6 +21,7 @@ import {
   type ChatQuote,
   type ChatQuoteToken,
 } from "../../shared/quotes/chat-quotes";
+import { copy } from "../../../../src/shared/copy";
 
 const fold = (text: string) => text.replace(/\s+/gu, " ").trim();
 
@@ -111,8 +112,8 @@ export function makeQuote(input: {
 /** The words a refusal says. */
 export function quoteRefusalText(refusal: QuoteRefusal): string {
   return refusal === "empty"
-    ? "Select the words to quote first."
-    : "That passage is too long to quote. Select less of it.";
+    ? copy.phone.conversations.quoteLogic.selectTheWordsToQuote
+    : copy.phone.conversations.quoteLogic.thatPassageIsTooLong;
 }
 
 /** A draft as the composer draws it: its quotes as chips, and the words the box holds. */

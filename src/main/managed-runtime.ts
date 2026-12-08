@@ -83,6 +83,7 @@ export function managedNodeEnv(base: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv 
 const PATH_DELIMITER = delimiter
 
 function pathKeyFor(env: Record<string, string>, platform: NodeJS.Platform): string {
+  // not-copy: this is the name of an environment variable, which the operating system reads.
   return Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? (platform === 'win32' ? 'Path' : 'PATH')
 }
 
@@ -216,6 +217,7 @@ export function ensureManagedRuntimeShims(env: RuntimeEnv = currentRuntimeEnv())
         'utf8',
       )
     } else {
+      // not-copy: this is a line of a shell script, which bash runs.
       const exec = runAsNode ? 'exec env ELECTRON_RUN_AS_NODE=1' : 'exec'
       const nodeShim = join(shimDir, 'node')
       writeFileSync(nodeShim, ['#!/usr/bin/env bash', `${exec} ${shellQuote(node)} "$@"`, ''].join('\n'), {

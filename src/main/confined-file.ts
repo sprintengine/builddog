@@ -14,6 +14,7 @@ import {
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { withFileWriteTurn } from './file-write-queue'
+import { copy } from '../shared/copy'
 
 // Reading and writing a file whose path was checked first. Every write (and
 // every read that is cheap to hold the same way) held to a folder, such as a
@@ -38,11 +39,9 @@ import { withFileWriteTurn } from './file-write-queue'
 // checks is not caught; only a descriptor-relative open could, and Node has
 // none.
 
-export const CONFINED_FILE_CHANGED =
-  'That file was replaced by a link while BuildDog opened it, so BuildDog did not touch it. Try again.'
+export const CONFINED_FILE_CHANGED = copy.main.confinedFile.thatFileWasReplacedBy
 
-export const CONFINED_FILE_LINKED =
-  'That file has a second name elsewhere on this disk (a hard link), so BuildDog did not touch it.'
+export const CONFINED_FILE_LINKED = copy.main.confinedFile.thatFileHasASecond
 
 /** The most a confined read takes unless its caller says otherwise: what a project file read gives a client. */
 export const CONFINED_READ_MAX_BYTES = 1024 * 1024
@@ -66,7 +65,7 @@ class ConfinedFileLinked extends Error {
 class ConfinedFileTooLarge extends Error {
   readonly code = 'ECONFINEDTOOLARGE'
   constructor(verb: 'reads' | 'writes', bytes: number, limit: number) {
-    super(`That file is ${describeBytes(bytes)}, over the ${describeBytes(limit)} BuildDog ${verb} here.`)
+    super(copy.main.confinedFile.thatFileIsOverThe(describeBytes(bytes), describeBytes(limit), verb))
   }
 }
 
@@ -116,7 +115,7 @@ async function openConfined(path: string, flags: number, hardLinks: 'refuse' | '
       lstat(path).catch(() => null),
       folderIsReal(folder),
     ])
-    if (!opened.isFile()) throw new Error('Only files can be read or written here.')
+    if (!opened.isFile()) throw new Error(copy.main.confinedFile.onlyFilesCanBeRead)
     if (!named || named.isSymbolicLink() || named.dev !== opened.dev || named.ino !== opened.ino || !stillReal) {
       // A file this open made (O_EXCL), through a folder swapped for a link,
       // is taken away again where the name still leads to it.
@@ -291,7 +290,7 @@ async function copyConfinedFile(source: string, destination: string, options: Co
       // The same file under another name (a hard link the owner may copy
       // over): emptying it would empty the source before a byte is read.
       if (there.dev === from.stat.dev && there.ino === from.stat.ino)
-        throw Object.assign(new Error('Cannot copy a file over itself.'), { code: 'EINVAL' })
+        throw Object.assign(new Error(copy.main.confinedFile.cannotCopyAFileOver), { code: 'EINVAL' })
       if (options.overwrite) await to.truncate(0)
       await to.chmod(from.stat.mode & 0o7777)
       const buffer = Buffer.allocUnsafe(1024 * 1024)
@@ -327,7 +326,7 @@ export async function moveConfined(source: string, destination: string): Promise
       () => false,
     )
   )
-    throw Object.assign(new Error(`${basename(destination)} already exists.`), { code: 'EEXIST' })
+    throw Object.assign(new Error(copy.main.confinedFile.alreadyExists(basename(destination))), { code: 'EEXIST' })
   await rename(source, destination)
   if (!(await real())) {
     await rename(destination, source).catch(() => undefined)

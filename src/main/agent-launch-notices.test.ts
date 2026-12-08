@@ -1016,6 +1016,30 @@ test('a resumed sub-agent is linked once, and its round on a new session is dism
   assert.equal(h.notices.pendingCount(CHAT_PARENT), 1)
 })
 
+test('a sub-agent that Studio resumed takes back the notice still queued about it, and its new round is still news', async () => {
+  const h = harness({
+    chats: [chat({ status: 'active' })],
+    readSubagentResult: async () => ({ text: 'Stopped by the limit.', truncated: false }),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(reviewerTurnEnd())
+  await settle()
+  assert.equal(h.notices.pendingCount(CHAT_PARENT), 1)
+
+  // Resumed and linked again under the session it has now; the send went out.
+  h.notices.link({ parent: CHAT_PARENT, child: { ...REVIEWER, sessionId: 'chat-reviewer-2' } })
+  h.notices.withdraw({ workspaceId: 'ws-1', agentId: 'agent-reviewer' })
+  assert.equal(h.notices.pendingCount(CHAT_PARENT), 0)
+
+  // The round that the resume began reports its own end.
+  const round = (type: ConversationEvent['type']) =>
+    chatEvent(type, { sessionId: 'chat-reviewer-2', workspaceId: 'ws-1', agentId: 'agent-reviewer' })
+  h.notices.onConversationEvent(round('turn_started'))
+  h.notices.onConversationEvent(round('turn_completed'))
+  await settle()
+  assert.equal(h.notices.pendingCount(CHAT_PARENT), 1)
+})
+
 test("a sub-agent's whole result is kept across a restart, marked as a sub-agent's", async () => {
   const storage = memoryStorage()
   const result = 'r'.repeat(19_000)

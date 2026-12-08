@@ -1,4 +1,5 @@
 import type { WorkspaceFolderRole } from '../../../shared/workspace'
+import { copy } from '../../../shared/copy'
 
 // What a folder IS comes from the person's "Mark Directory As" choice: no amount of sniffing tells you
 // that `out/` is build output and `backlog/` is not. A heuristic would guess;
@@ -26,14 +27,7 @@ export const FOLDER_ROLE_ORDER: FolderRole[] = [
   'excluded',
 ]
 
-export const FOLDER_ROLE_LABEL: Record<FolderRole, string> = {
-  sources: 'Sources root',
-  'test-sources': 'Test sources root',
-  resources: 'Resources root',
-  'test-resources': 'Test resources root',
-  generated: 'Generated sources root',
-  excluded: 'Excluded',
-}
+export const FOLDER_ROLE_LABEL: Record<FolderRole, string> = copy.utils.folderRoles.roleLabels
 
 /** A folder path → the role declared ON it. Descendants inherit; they are not stored. */
 export type FolderRoleMap = Record<string, FolderRole>

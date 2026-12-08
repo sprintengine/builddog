@@ -9,6 +9,7 @@
 // app never asks a provider for them itself and never reads a credential to.
 
 import type { UsageLimitProvider, UsageLimitWindow } from '../../packages/studio-protocol/src/public'
+import { copy } from './copy'
 
 export { USAGE_LIMIT_PROVIDERS } from '../../packages/studio-protocol/src/public'
 export type {
@@ -64,11 +65,11 @@ export const USAGE_LIMIT_STALE_AFTER_MS = 15 * 60 * 1000
 // plan's extra usage covers, which the SDK names only by kind: it is labelled
 // by the model of the session that reported it (`claudeUsageWindowLabel`).
 const CLAUDE_WINDOWS: Record<string, { label: string; durationMs: number; scope?: 'model' }> = {
-  five_hour: { label: 'Session (5h)', durationMs: 5 * HOUR_MS },
-  seven_day: { label: 'Weekly', durationMs: 7 * DAY_MS },
-  seven_day_opus: { label: 'Weekly · Opus', durationMs: 7 * DAY_MS, scope: 'model' },
-  seven_day_sonnet: { label: 'Weekly · Sonnet', durationMs: 7 * DAY_MS, scope: 'model' },
-  seven_day_overage_included: { label: 'Weekly · Model', durationMs: 7 * DAY_MS, scope: 'model' },
+  five_hour: { label: copy.shared.usageLimits.session5h, durationMs: 5 * HOUR_MS },
+  seven_day: { label: copy.shared.usageLimits.weekly, durationMs: 7 * DAY_MS },
+  seven_day_opus: { label: copy.shared.usageLimits.weeklyOpus, durationMs: 7 * DAY_MS, scope: 'model' },
+  seven_day_sonnet: { label: copy.shared.usageLimits.weeklySonnet, durationMs: 7 * DAY_MS, scope: 'model' },
+  seven_day_overage_included: { label: copy.shared.usageLimits.weeklyModel, durationMs: 7 * DAY_MS, scope: 'model' },
 }
 
 const CLAUDE_OVERAGE_INCLUDED_WINDOW = 'seven_day_overage_included'
@@ -86,7 +87,7 @@ export function isClaudeUsageWindowId(id: string): boolean {
 export function claudeUsageWindowLabel(id: string, model?: string | null): string {
   if (id === CLAUDE_OVERAGE_INCLUDED_WINDOW) {
     const family = claudeModelFamily(model)
-    if (family) return `Weekly · ${family}`
+    if (family) return copy.shared.usageLimits.weeklyFamily(family)
   }
   return CLAUDE_WINDOWS[id]?.label ?? id
 }
@@ -97,17 +98,21 @@ export function claudeUsageWindowScope(id: string): 'model' | undefined {
 }
 
 /**
- * The model family a Claude window meters, in lower case (`opus`), or null for
- * a window of the account or one whose model nobody named. The model-included
- * weekly is known only by its label, which `claudeUsageWindowLabel` wrote from
- * the model of the session that reported it.
+ * The model family that a Claude window meters, in lower case (`opus`), as a
+ * source reports it beside the label: the model weeklies by their id, and the
+ * model-included weekly by the model of the session that reported it. Null for
+ * a window of the account, or one whose model nobody named.
  */
-export function claudeUsageWindowModelFamily(window: Pick<UsageLimitWindow, 'id' | 'label'>): string | null {
-  if (window.id === 'seven_day_opus') return 'opus'
-  if (window.id === 'seven_day_sonnet') return 'sonnet'
-  if (window.id !== CLAUDE_OVERAGE_INCLUDED_WINDOW) return null
-  const family = /^Weekly · ([A-Z][a-z]{2,19})$/u.exec(window.label)?.[1]
-  return family && family !== 'Model' ? family.toLowerCase() : null
+export function claudeUsageWindowModel(id: string, model?: string | null): string | undefined {
+  if (id === 'seven_day_opus') return 'opus'
+  if (id === 'seven_day_sonnet') return 'sonnet'
+  if (id !== CLAUDE_OVERAGE_INCLUDED_WINDOW) return undefined
+  return claudeModelFamily(model)?.toLowerCase()
+}
+
+/** The model family that a Claude window meters, in lower case (`opus`), or null when it names none. */
+export function claudeUsageWindowModelFamily(window: Pick<UsageLimitWindow, 'id' | 'model'>): string | null {
+  return window.model ?? claudeUsageWindowModel(window.id) ?? null
 }
 
 // "Opus" from `claude-opus-5`, `claude-opus-4-1-20250805` or the alias `opus`;
@@ -134,9 +139,9 @@ export function claudeUsageWindowDurationMs(id: string): number | undefined {
 
 /** A window named by its length, as Codex reports it in minutes. */
 export function usageWindowLabelForMinutes(minutes: number | null | undefined): string {
-  if (!minutes || minutes <= 0) return 'Usage'
-  if (minutes === 5 * 60) return 'Session (5h)'
-  if (minutes === 7 * 24 * 60) return 'Weekly'
+  if (!minutes || minutes <= 0) return copy.shared.usageLimits.usage
+  if (minutes === 5 * 60) return copy.shared.usageLimits.session5h
+  if (minutes === 7 * 24 * 60) return copy.shared.usageLimits.weekly
   if (minutes % (24 * 60) === 0) return `${minutes / (24 * 60)}-day`
   if (minutes % 60 === 0) return `${minutes / 60}h`
   return `${minutes}m`
@@ -201,7 +206,7 @@ export function usageWindowPace(
 /** "2h 13m", "3d 4h", "12m", "under a minute": the time until `at`. */
 export function formatUsageResetIn(at: number, now: number): string {
   const ms = at - now
-  if (ms < 60_000) return 'under a minute'
+  if (ms < 60_000) return copy.shared.usageLimits.underAMinute
   const minutes = Math.floor(ms / 60_000)
   const days = Math.floor(minutes / (24 * 60))
   const hours = Math.floor((minutes % (24 * 60)) / 60)
@@ -213,5 +218,6 @@ export function formatUsageResetIn(at: number, now: number): string {
 
 /** The provider's name as the popover heads its section. */
 export function usageProviderLabel(provider: UsageLimitProvider): string {
+  // not-copy: these are the providers' product names, not words
   return provider === 'claude' ? 'Claude' : 'Codex'
 }

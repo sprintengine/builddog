@@ -13,6 +13,7 @@ import {
   type StudioFileStat,
   type StudioFileWritten,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // The server's files under a workspace's roots, for the `files.*` methods:
 // read, list, write, remove and watch, by a root and a relative path. The
@@ -77,13 +78,7 @@ export type StudioFilesOptions = {
 
 const WATCH_DEBOUNCE_MS = 150
 
-const ROOT_NAMES: Record<StudioFileRoot['kind'], string> = {
-  workspace: 'folder',
-  boards: 'board store',
-  store: 'store',
-}
-
-const notFound = (message = 'There is no such file here.'): StudioFileFailure => ({
+const notFound = (message: string = copy.server.rpc.studioFiles.thereIsNoSuchFile): StudioFileFailure => ({
   ok: false,
   code: 'not_found',
   message,
@@ -141,9 +136,9 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
     path: string,
   ): Promise<{ ok: true; base: string; target: string } | StudioFileFailure> {
     if (!isStudioRelativePath(path))
-      return { ok: false, code: 'invalid_params', message: 'That path is not relative to its root.' }
+      return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioFiles.thatPathIsNotRelative }
     const base = rootHere(root)
-    if (!base) return notFound(`Workspace ${root.workspaceId} has no ${ROOT_NAMES[root.kind]} here.`)
+    if (!base) return notFound(copy.server.rpc.studioFiles.workspaceHasNoHere(root.workspaceId, root.kind))
     const target = path === '' ? base : join(base, ...path.split('/'))
     let realBase: string
     try {
@@ -159,7 +154,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
     for (;;) {
       try {
         const real = await realpath(probe)
-        if (!inside(realBase, real)) return notFound('That path leaves its root.')
+        if (!inside(realBase, real)) return notFound(copy.server.rpc.studioFiles.thatPathLeavesItsRoot)
         break
       } catch (error) {
         if (!missing(error)) throw error
@@ -188,7 +183,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
   const folderRefused: StudioFileFailure = {
     ok: false,
     code: 'invalid_params',
-    message: 'That path is a folder, not a board.',
+    message: copy.server.rpc.studioFiles.thatPathIsAFolder,
   }
 
   async function isFolder(target: string): Promise<boolean> {
@@ -249,7 +244,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
           ),
         }
       } catch (error) {
-        if (missing(error)) return notFound('There is no such folder here.')
+        if (missing(error)) return notFound(copy.server.rpc.studioFiles.thereIsNoSuchFolder)
         throw error
       }
     },
@@ -260,12 +255,13 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
       try {
         // The link's target, not the link: `locate` has checked where it lands.
         const info = await stat(located.target)
-        if (info.isDirectory()) return { ok: false, code: 'invalid_params', message: 'That path is a folder.' }
+        if (info.isDirectory())
+          return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioFiles.thatPathIsAFolder2 }
         if (info.size > STUDIO_MAX_FILE_BYTES)
           return {
             ok: false,
             code: 'too_large',
-            message: `A file read here may be at most ${STUDIO_MAX_FILE_BYTES / (1024 * 1024)} MB.`,
+            message: copy.server.rpc.studioFiles.aFileReadHereMay(STUDIO_MAX_FILE_BYTES / (1024 * 1024)),
           }
         const bytes = await readFile(located.target)
         const after = await stat(located.target)
@@ -284,12 +280,12 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
 
     async write(root, path, bytes, ifMatch) {
       if (!isStudioWritableFile(path))
-        return { ok: false, code: 'invalid_params', message: 'Only a board (*.excalidraw) may be written.' }
+        return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioFiles.onlyABoardExcalidrawMay }
       if (bytes.length > STUDIO_MAX_FILE_BYTES)
         return {
           ok: false,
           code: 'too_large',
-          message: `A file may be at most ${STUDIO_MAX_FILE_BYTES / (1024 * 1024)} MB.`,
+          message: copy.server.rpc.studioFiles.aFileMayBeAt(STUDIO_MAX_FILE_BYTES / (1024 * 1024)),
         }
       const located = await locate(root, path)
       if (!located.ok) return located
@@ -320,7 +316,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
 
     async remove(root, path, ifMatch) {
       if (!isStudioWritableFile(path))
-        return { ok: false, code: 'invalid_params', message: 'Only a board (*.excalidraw) may be removed.' }
+        return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioFiles.onlyABoardExcalidrawMay2 }
       const located = await locate(root, path)
       if (!located.ok) return located
       const target = located.target
@@ -364,7 +360,7 @@ export function createStudioFiles(options: StudioFilesOptions): StudioFiles {
           }
         })
       } catch (error) {
-        if (missing(error)) return notFound('There is no such folder here.')
+        if (missing(error)) return notFound(copy.server.rpc.studioFiles.thereIsNoSuchFolder)
         throw error
       }
       // A folder removed under it ends the watch rather than taking the process down.

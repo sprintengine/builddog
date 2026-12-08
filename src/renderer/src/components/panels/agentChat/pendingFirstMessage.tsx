@@ -18,7 +18,7 @@ import { FLOAT_CLEAR_BOTTOM_CLASS } from './transcriptEnds'
 import { copy } from '../../../../../shared/copy'
 
 /** The label every turn's working line opens on, so the line reads the same before and after the agent starts. */
-export const STARTING_WORKING_LABEL = 'Thinking…'
+export const STARTING_WORKING_LABEL = copy.panels.agentChat.pendingFirstMessage.thinking
 
 export type ChatSetupStep = { id: string; label: string; detail?: string | null; done: boolean }
 

@@ -10,6 +10,7 @@ import type { CanvasElement } from './types'
 import { canvasElementBox, canvasElementLabel, indexScene } from './skeleton'
 import type { CanvasSceneIndex } from './skeleton'
 import { isRecord } from '../records'
+import { copy } from '../copy'
 
 /** Roughly six thousand tokens: a large board still leaves room to think. */
 export const CANVAS_DESCRIBE_MAX_CHARS = 24000
@@ -43,7 +44,7 @@ export function describeScene(elements: CanvasElement[], detail: CanvasDescribeD
 
   if (listed.length > 0) {
     push('')
-    push('Elements')
+    push(copy.shared.canvas.describe.elements)
     for (let i = 0; i < listed.length; i += 1) {
       if (!push(elementLine(listed[i], index, detail))) {
         omittedElements = listed.length - i
@@ -54,11 +55,11 @@ export function describeScene(elements: CanvasElement[], detail: CanvasDescribeD
 
   const rest: string[] = []
   const connections = connectionLines(index)
-  if (connections.length > 0) rest.push('', 'Connections', ...connections)
+  if (connections.length > 0) rest.push('', copy.shared.canvas.describe.connections, ...connections)
   const groups = groupLines(visible)
-  if (groups.length > 0) rest.push('', 'Groups', ...groups)
+  if (groups.length > 0) rest.push('', copy.shared.canvas.describe.groups, ...groups)
   const frames = frameLines(visible, index)
-  if (frames.length > 0) rest.push('', 'Frames', ...frames)
+  if (frames.length > 0) rest.push('', copy.shared.canvas.describe.frames, ...frames)
 
   for (let i = 0; i < rest.length; i += 1) {
     if (!push(rest[i])) {
@@ -68,9 +69,7 @@ export function describeScene(elements: CanvasElement[], detail: CanvasDescribeD
   }
 
   if (omittedElements > 0 || omittedLines > 0) {
-    lines.push(
-      `... truncated at ${CANVAS_DESCRIBE_MAX_CHARS} characters: ${omittedElements} more element(s) and ${omittedLines} more line(s) omitted. Narrow the read with canvas.find.`,
-    )
+    lines.push(copy.shared.canvas.describe.truncatedAt(CANVAS_DESCRIBE_MAX_CHARS, omittedElements, omittedLines))
   }
   return lines.join('\n')
 }
@@ -83,11 +82,15 @@ function summaryLines(visible: CanvasElement[], index: CanvasSceneIndex): string
     .map(([type, count]) => `${count} ${type}`)
     .join(', ')
 
-  const lines = [`Board: ${visible.length} element(s)${breakdown ? ` (${breakdown})` : ''}.`]
+  const lines = [copy.shared.canvas.describe.boardElementS(visible.length, breakdown)]
   const bounds = sceneBounds(visible)
-  lines.push(bounds ? `Bounds: (${bounds.x},${bounds.y}) ${bounds.width}x${bounds.height}.` : 'Bounds: empty board.')
+  lines.push(
+    bounds
+      ? copy.shared.canvas.describe.boundsX(bounds.x, bounds.y, bounds.width, bounds.height)
+      : copy.shared.canvas.describe.boundsEmptyBoard,
+  )
   const labelled = visible.filter((element) => canvasElementLabel(element, index)).length
-  lines.push(`Labelled: ${labelled} of ${visible.length}.`)
+  lines.push(copy.shared.canvas.describe.labelledOf(labelled, visible.length))
   return lines
 }
 

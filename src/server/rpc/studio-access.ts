@@ -11,6 +11,7 @@ import type {
   StudioLocalAppsStatus,
   StudioLocalAppToolReach,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the access family (`gateway.status`, `mcpHttp.*`,
 // `localApps.*`): each method's domain call, once the router has held the
@@ -65,7 +66,7 @@ export type StudioAccessHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` },
+  error: { code: 'unavailable', message: copy.server.rpc.studioAccess.thisBuildDogDoesNotServe(method) },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

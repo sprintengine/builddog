@@ -543,7 +543,7 @@ test('an approval that outlives the chat is taken from a client whose ceiling ma
   )
 })
 
-test('a connection held to known folders names a chat by a folder Studio knows, or not at all', async () => {
+test('an owner’s grant names a chat by any folder, on a paired machine’s connection as on this one', async () => {
   const calls: Calls = []
   const backend = createFakeBackend()
   backend.followed = fakeFollowed(calls)
@@ -554,31 +554,20 @@ test('a connection held to known folders names a chat by a folder Studio knows, 
   })
   cleanups.push(() => router.close())
   const grant = studioWindowGrant()
-  const tailnet = { connectionId: 'w1', slot: 1, ownWindow: false, knownFoldersOnly: true }
-  const search = (workspaceRoot: string) =>
-    router.handle(grant, 'conversation.searchFiles', { key: { ...KEY, workspaceRoot }, query: 'app' }, tailnet)
-  const commands = (workspaceRoot: string) =>
-    router.handle(grant, 'conversation.listCommands', { key: { ...KEY, workspaceRoot }, refresh: true }, tailnet)
-  assert.ok((await search('/Users/dev/app')).ok)
-  const elsewhere = await search('/Users/dev')
-  assert.equal(!elsewhere.ok && elsewhere.error.code, 'not_found')
-  const ran = await commands('/etc')
-  assert.equal(!ran.ok && ran.error.code, 'not_found')
+  const paired = { connectionId: 'w1', slot: 1, ownWindow: false, audited: true }
+  const loopback = { connectionId: 'w2', slot: 2, ownWindow: false }
+  for (const context of [paired, loopback]) {
+    const answer = await router.handle(
+      grant,
+      'conversation.searchFiles',
+      { key: { ...KEY, workspaceRoot: '/Users/dev' }, query: 'a' },
+      context,
+    )
+    assert.ok(answer.ok)
+  }
   assert.deepEqual(
     calls.map(([kind]) => kind),
-    ['searchFiles'],
-  )
-  // An owner on this machine names any folder, as for every keyed read.
-  const loopback = { connectionId: 'w2', slot: 2, ownWindow: false }
-  assert.ok(
-    (
-      await router.handle(
-        grant,
-        'conversation.searchFiles',
-        { key: { ...KEY, workspaceRoot: '/Users/dev' }, query: 'a' },
-        loopback,
-      )
-    ).ok,
+    ['searchFiles', 'searchFiles'],
   )
 })
 

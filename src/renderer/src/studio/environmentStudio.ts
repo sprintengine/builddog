@@ -17,6 +17,7 @@ import {
 import type { ElectronApi } from '../../../shared/electron-api'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { watchWindowStudio, windowHasStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // This window's own client of each other environment's Studio:
 // the protocol every
@@ -236,7 +237,7 @@ function open(api: EnvironmentApi, route: string): Held {
     : route === WINDOW_STUDIO_ROUTE
       ? ownStudio()
       : connect({
-          client: { name: 'BuildDog window' },
+          client: { name: copy.studio.environmentStudio.buildDogWindow },
           transport: webSocketTransport({
             // Asked afresh for every connection and handed straight to it.
             ticket: async () => {
@@ -278,6 +279,13 @@ function open(api: EnvironmentApi, route: string): Held {
 }
 
 /**
+ * An ask that the environment's Studio did not answer in time. What it asked
+ * may still be carried out there, which a caller tells apart from a machine
+ * that was never reached.
+ */
+class UnansweredError extends StudioError {}
+
+/**
  * Ask an environment's Studio something on this window's connection to it,
  * opened now if there is none. Rejects with a `StudioError`: `outdated` for a
  * machine from before the protocol, `unauthorized` for a route it no longer
@@ -306,11 +314,13 @@ export async function withEnvironmentStudio<T>(
   // afterwards, when a connection that took that long opens at last.
   let over = false
   let started = false
-  const away = () => new StudioError('unavailable', `${target.name} is not connected.`)
+  const away = () => new StudioError('unavailable', copy.studio.environmentStudio.isNotConnected(target.name))
+  const unanswered = () =>
+    new UnansweredError('unavailable', copy.studio.environmentStudio.didNotAnswerInTime(target.name))
   try {
     return await Promise.race([
       entry.opening.then((client) => {
-        if (over) throw new StudioError('unavailable', `${target.name} did not answer in time.`)
+        if (over) throw unanswered()
         if (options.onlyWhenConnected && client.state !== 'open') throw away()
         started = true
         return work(client)
@@ -319,11 +329,7 @@ export async function withEnvironmentStudio<T>(
         timer = setTimeout(() => {
           over = true
           // Never connected in that time, a connected-only ask asked nothing.
-          reject(
-            options.onlyWhenConnected && !started
-              ? away()
-              : new StudioError('unavailable', `${target.name} did not answer in time.`),
-          )
+          reject(options.onlyWhenConnected && !started ? away() : unanswered())
         }, options.timeoutMs ?? ASK_TIMEOUT_MS)
       }),
     ])
@@ -414,7 +420,7 @@ export function environmentStudios(given?: EnvironmentApi): EnvironmentStudios {
 
 /** Words for a machine whose Studio is from before the protocol. */
 export function environmentStudioOutdated(name: string): string {
-  return `Update BuildDog on ${name} to use this here.`
+  return copy.studio.environmentStudio.updateBuildDogOnToUse(name)
 }
 
 /**
@@ -440,7 +446,7 @@ export function environmentRefusal(target: { name: string }, error: unknown): En
   const message =
     isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message)
       ? failure.message
-      : `${target.name} could not answer.`
+      : copy.studio.environmentStudio.couldNotAnswer(target.name)
   switch (failure.kind) {
     case 'server-outdated':
       // A version refusal says so in the Studio's words; an older Studio
@@ -466,8 +472,12 @@ export function environmentRefusal(target: { name: string }, error: unknown): En
   }
 }
 
-/** An ask's answer, or its refusal in words: what the window's callers read. */
-export type EnvironmentAnswer<T> = { ok: true; value: T } | { ok: false; code: string; message: string }
+/**
+ * An ask's answer, or its refusal in words: what the window's callers read.
+ * `unanswered` marks an ask that went and was not answered in time.
+ */
+export type EnvironmentAnswer<T> =
+  { ok: true; value: T } | { ok: false; code: string; message: string; unanswered?: true }
 
 /**
  * One ask of an environment's Studio, held to a capability its welcome must
@@ -496,7 +506,12 @@ export async function askEnvironment<T>(
     const refused = environmentRefusal(target, error)
     return refused.kind === 'outdated'
       ? { ok: false, ...unsupported(target.name) }
-      : { ok: false, code: refused.code, message: refused.message }
+      : {
+          ok: false,
+          code: refused.code,
+          message: refused.message,
+          ...(error instanceof UnansweredError ? { unanswered: true as const } : {}),
+        }
   }
 }
 

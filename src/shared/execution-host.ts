@@ -29,6 +29,7 @@ import type {
   HostsListResult,
   WslServerSummary,
 } from '../../packages/studio-protocol/src/public'
+import { copy } from './copy'
 
 /**
  * The per-machine settings, as the Studio protocol carries them. The local
@@ -46,12 +47,12 @@ export type { ExecutionHostKind, ExecutionHostState, ExecutionHostSummary, Hosts
 export function executionHostStateWords(host: Pick<ExecutionHostSummary, 'state' | 'reason' | 'wslVersion'>): string {
   const lead =
     host.state === 'ready'
-      ? 'Running'
+      ? copy.shared.executionHost.running
       : host.state === 'stopped'
-        ? 'Stopped — starts when a workspace on it needs it'
+        ? copy.shared.executionHost.stoppedStartsWhenAWorkspace
         : host.state === 'starting'
-          ? (host.reason ?? 'Starting')
-          : (host.reason ?? 'Unavailable')
+          ? (host.reason ?? copy.shared.executionHost.starting)
+          : (host.reason ?? copy.shared.executionHost.unavailable)
   const version = host.wslVersion ? ` · WSL ${host.wslVersion}` : ''
   return `${lead}${version}`
 }
@@ -223,9 +224,9 @@ export function pathStyleOfHost(id: ExecutionHostId, platform: string): Terminal
 export function executionHostLabel(id: ExecutionHostId, platform: string): string {
   const distro = distroOfHostId(id)
   if (distro) return `WSL: ${distro}`
-  if (platform === 'win32') return 'This PC (Windows)'
-  if (platform === 'darwin') return 'This Mac'
-  return 'This computer'
+  if (platform === 'win32') return copy.shared.executionHost.thisPCWindows
+  if (platform === 'darwin') return copy.shared.executionHost.thisMac
+  return copy.shared.executionHost.thisComputer
 }
 
 export function emptyExecutionHostSettings(): ExecutionHostSettings {

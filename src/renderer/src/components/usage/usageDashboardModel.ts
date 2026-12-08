@@ -232,34 +232,49 @@ export function usageMachineLine(
   asking: boolean,
   formatAt: (at: number) => string,
 ): UsageMachineLine {
-  const from = (at: number | null): string => (at === null ? '' : `, figures from ${formatAt(at)}`)
   switch (machine.status) {
     case 'local':
-      return { text: 'This machine', tone: 'muted', pending: false }
+      return { text: copy.usage.usageDashboardModel.thisMachine, tone: 'muted', pending: false }
     case 'ok':
-      if (machine.scanning) return { text: 'Reading its logs…', tone: 'muted', pending: true }
+      if (machine.scanning) return { text: copy.usage.usageDashboardModel.readingItsLogs, tone: 'muted', pending: true }
       return {
-        text: machine.scannedAt === null ? 'Up to date' : `Logs read ${formatAt(machine.scannedAt)}`,
+        text:
+          machine.scannedAt === null
+            ? copy.usage.usageDashboardModel.upToDate
+            : copy.usage.usageDashboardModel.logsRead(formatAt(machine.scannedAt)),
         tone: 'muted',
         pending: false,
       }
     case 'cached':
       if (asking)
         return {
-          text: machine.fetchedAt === null ? 'Asking…' : `Asking… (figures from ${formatAt(machine.fetchedAt)})`,
+          text:
+            machine.fetchedAt === null
+              ? copy.usage.usageDashboardModel.asking
+              : copy.usage.usageDashboardModel.askingFiguresFrom(formatAt(machine.fetchedAt)),
           tone: 'muted',
           pending: true,
         }
-      return { text: `Offline${from(machine.fetchedAt)}`, tone: 'warn', pending: false }
+      return {
+        text: copy.usage.usageDashboardModel.offlineFiguresFrom(
+          machine.fetchedAt === null ? null : formatAt(machine.fetchedAt),
+        ),
+        tone: 'warn',
+        pending: false,
+      }
     case 'offline':
-      if (asking) return { text: 'Asking…', tone: 'muted', pending: true }
-      return { text: 'Offline, never counted here yet', tone: 'warn', pending: false }
+      if (asking) return { text: copy.usage.usageDashboardModel.asking, tone: 'muted', pending: true }
+      return { text: copy.usage.usageDashboardModel.offlineNeverCountedHereYet, tone: 'warn', pending: false }
     case 'unsupported':
-      return { text: `Update BuildDog on ${machine.label} to include its usage`, tone: 'warn', pending: false }
+      return {
+        text: copy.usage.usageDashboardModel.updateBuildDogOnToInclude(machine.label),
+        tone: 'warn',
+        pending: false,
+      }
     case 'unauthorized':
-      return { text: 'This pairing may not read its usage', tone: 'warn', pending: false }
+      return { text: copy.usage.usageDashboardModel.thisPairingMayNotRead, tone: 'warn', pending: false }
     case 'error':
-      return { text: 'Its usage could not be read', tone: 'warn', pending: false }
+      return { text: copy.usage.usageDashboardModel.itsUsageCouldNotBe, tone: 'warn', pending: false }
   }
 }
 

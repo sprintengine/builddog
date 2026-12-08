@@ -60,6 +60,7 @@ export function FollowUpSendButton({
       <SendButton
         size="sm"
         aria-label={presentation.labels[action]}
+        // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
         aria-keyshortcuts="Enter"
         data-composer-follow-up={action}
         disabled={disabled}

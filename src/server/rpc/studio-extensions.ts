@@ -7,6 +7,7 @@ import type {
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the extensions family (`marketplace.*`,
 // `cliPlugins.*`, `studioPlugin.status`, `extensionScaffold.*`, `cardFeed.get`,
@@ -51,8 +52,7 @@ export type StudioExtensionsHandlerOptions = {
   ): Promise<boolean>
 }
 
-const ON_ANOTHER_MACHINE =
-  'An extension is made on the machine its BuildDog runs on; a folder on an SSH machine is not one of its folders.'
+const ON_ANOTHER_MACHINE = copy.server.rpc.studioExtensions.anExtensionIsMadeOn
 
 function onAnotherMachine(input: { folder?: string; parentDir?: string }): boolean {
   return [input.folder, input.parentDir].some((path) => path !== undefined && isMachinePath(path))
@@ -60,7 +60,7 @@ function onAnotherMachine(input: { folder?: string; parentDir?: string }): boole
 
 const unserved = (method: Method): Refused<'unavailable'> => ({
   ok: false,
-  error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` },
+  error: { code: 'unavailable', message: copy.server.rpc.studioExtensions.thisBuildDogDoesNotServe(method) },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {
@@ -109,7 +109,7 @@ export function createStudioExtensionsHandlers(options: StudioExtensionsHandlerO
     'studioPlugin.status': async ({ workspaceFolder }, asking) => {
       if (!extensions) return unserved('studioPlugin.status')
       if (workspaceFolder !== null && !(await options.mayName(workspaceFolder, asking, 'read')))
-        return { ok: false, error: { code: 'not_found', message: 'That folder is not one BuildDog knows.' } }
+        return { ok: false, error: { code: 'not_found', message: copy.server.rpc.studioExtensions.thatFolderIsNotOne } }
       const status = extensions.studioPluginStatus(workspaceFolder)
       return status ? ok(await status) : unserved('studioPlugin.status')
     },

@@ -327,8 +327,8 @@ export function FileTreeRow({
           >
             <span className="sr-only">
               {isDir
-                ? `, an agent is ${agent.verb} ${agent.count} ${agent.count === 1 ? 'file' : 'files'} in here`
-                : `, an agent is ${agent.verb} this`}
+                ? copy.ui.fileTree.anAgentIsInHere(agent.verb, agent.count)
+                : copy.ui.fileTree.anAgentIsOnThis(agent.verb)}
             </span>
             {isDir ? (
               <span aria-hidden="true">{agent.count}</span>

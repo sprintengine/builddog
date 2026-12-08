@@ -17,9 +17,11 @@ import {
   type McpConnectionContext,
   type McpToolRegistration,
   type McpToolResult,
+  isGuestDevice,
 } from '../../shared/modules/mcp-tools'
 import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import type { ExtensionDevBackend } from './extension-dev-tools'
+import { copy } from '../../shared/copy'
 
 // Installing, updating and opening a published extension from outside the
 // window, as tools on the Studio's gateway: what `builddog-extension
@@ -65,18 +67,15 @@ function refused(code: string, message: string, data?: Record<string, unknown>):
 }
 
 function refusedRemote(context: McpConnectionContext | undefined): McpToolResult | null {
-  return context?.metadata.kind === 'remote-tailnet'
-    ? toolError(
-        'not_permitted',
-        'Installing and opening extensions acts on the machine BuildDog runs on; a paired device cannot.',
-      )
+  return isGuestDevice(context)
+    ? toolError('not_permitted', copy.main.automation.extensionInstallTools.installingAndOpeningExtensionsActs)
     : null
 }
 
 function lifecycleOf(deps: ExtensionInstallToolsDeps): ModuleLifecycle | McpToolResult {
   return (
     deps.backend()?.lifecycle() ??
-    toolError('unavailable', 'This BuildDog’s extensions have not loaded yet; try again in a moment.')
+    toolError('unavailable', copy.main.automation.extensionInstallTools.thisBuildDogsExtensionsHaveNot)
   )
 }
 
@@ -88,8 +87,7 @@ function stringArg(args: Record<string, unknown>, key: string, max = 4096): stri
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max ? value.trim() : null
 }
 
-const NOTHING_APPROVES =
-  "Nothing over this connection approves an extension: the person approves it in BuildDog's window."
+const NOTHING_APPROVES = copy.main.automation.extensionInstallTools.nothingOverThisConnectionApproves
 
 export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): McpToolRegistration[] {
   const panelOpenBudgets = deps.panelOpenBudgets ?? createPanelOpenBudgets()
@@ -142,10 +140,11 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         if (remote) return remote
         if (args.approve !== undefined) return toolError('invalid_arguments', NOTHING_APPROVES)
         const text = stringArg(args, 'source')
-        if (!text) return toolError('invalid_arguments', '"source" names what to install.')
+        if (!text)
+          return toolError('invalid_arguments', copy.main.automation.extensionInstallTools.sourceNamesWhatToInstall)
         for (const name of ['ref', 'catalogue'])
           if (args[name] !== undefined && stringArg(args, name, 1024) === null)
-            return toolError('invalid_arguments', `"${name}" is a string.`)
+            return toolError('invalid_arguments', copy.main.automation.extensionInstallTools.isAString(name))
         const ref = stringArg(args, 'ref', 255)
         const catalogue = stringArg(args, 'catalogue', 1024)
         const read = readExtensionInstallSource(text, {
@@ -216,10 +215,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         if (remote) return remote
         const moduleId = stringArg(args, 'moduleId', 200)
         if ((moduleId === null) === (args.all !== true))
-          return toolError(
-            'invalid_arguments',
-            'Name one extension ("moduleId"), or ask for all of them ("all": true).',
-          )
+          return toolError('invalid_arguments', copy.main.automation.extensionInstallTools.nameOneExtensionModuleIdOr)
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle)) return lifecycle
         return toolSuccess({ updates: await lifecycle.catalogue.updateNow(moduleId ?? undefined) })
@@ -261,12 +257,17 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         const remote = refusedRemote(context)
         if (remote) return remote
         const moduleId = stringArg(args, 'moduleId', 200)
-        if (!moduleId) return toolError('invalid_arguments', '"moduleId" is the extension’s install key.')
+        if (!moduleId)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.extensionInstallTools.moduleIdIsTheExtensionsInstall,
+          )
         const panelId = stringArg(args, 'panel', 200)
         const file = stringArg(args, 'editor')
-        if (panelId && file) return toolError('invalid_arguments', 'Name a panel or a file to edit, not both.')
+        if (panelId && file)
+          return toolError('invalid_arguments', copy.main.automation.extensionInstallTools.nameAPanelOrA)
         if (file && !isAbsolute(file))
-          return toolError('invalid_arguments', '"editor" is the file, as an absolute path on this machine.')
+          return toolError('invalid_arguments', copy.main.automation.extensionInstallTools.editorIsTheFileAs)
         const panelArgs = args.args
         if (panelArgs !== undefined && file)
           return toolError('invalid_arguments', '"args" is handed to a panel; a custom editor takes none.')
@@ -288,7 +289,11 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
             .map((candidate) => ({ candidate, rank: customEditorMatchRank(candidate, name) }))
             .filter((entry) => entry.rank > 0)
             .sort((a, b) => b.rank - a.rank)[0]?.candidate
-          if (!editor) return toolError('not_found', `${moduleId} has no custom editor for ${name}.`)
+          if (!editor)
+            return toolError(
+              'not_found',
+              copy.main.automation.extensionInstallTools.hasNoCustomEditorFor(moduleId, name),
+            )
           request = { moduleId, file, editor: editor.id, title: editor.title }
         } else {
           const found = panelToOpen(moduleId, contributes.panels, panelId ?? undefined)
@@ -333,7 +338,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         if (!deps.openInWindow) {
           return workspaceId
             ? shown(workspaceId, 'nowhere')
-            : toolError('no_window', 'No BuildDog window is open on this machine.')
+            : toolError('no_window', copy.main.automation.extensionInstallTools.noBuildDogWindowIsOpen)
         }
         const outcome = await deps.openInWindow(request)
         if (outcome.ok) return shown(outcome.workspaceId, outcome.revealed ? 'revealed' : 'waiting')

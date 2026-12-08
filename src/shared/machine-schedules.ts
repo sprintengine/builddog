@@ -2,6 +2,7 @@ import type { StudioClient } from '../../packages/client-runtime/src/public'
 import { STUDIO_SCHEDULES_CAPABILITY } from '../../packages/studio-protocol/src/handshake'
 import type { StudioSchedule } from '../../packages/studio-protocol/src/schedules'
 import type { EnvironmentClients } from './environment-clients'
+import { copy } from './copy'
 
 // The schedules of the machines this desktop owns (an SSH machine's, a WSL
 // distribution's), as the agents' `schedule.*` tools reach them: each read
@@ -72,7 +73,7 @@ export function createMachineSchedules(deps: {
             }
           })(),
           deps.readTimeoutMs ?? MACHINE_READ_MS,
-          () => ({ error: `${route} did not answer in time.` }),
+          () => ({ error: copy.shared.machineSchedules.didNotAnswerInTime(route) }),
         ),
       ),
     )

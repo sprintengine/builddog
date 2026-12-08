@@ -21,6 +21,7 @@ import {
   type ThirdPartyManifestIssue,
 } from '../../../packages/extension-sdk/src/manifest-validate'
 import { isRecord } from '../records'
+import { copy } from '../copy'
 
 // What a registry entry may say it provides: the skills a Claude Code plugin
 // carries, or `cli` for the inline-CLI lane — a first-party agent CLI the app
@@ -94,7 +95,7 @@ function validateSkillFiles(
   issues: MarketplaceManifestIssue[],
 ): MarketplacePluginSkillFile[] | undefined {
   if (!Array.isArray(value) || value.length === 0) {
-    issues.push({ path, message: 'skill files, when present, must be a non-empty array.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.skillFilesWhenPresentMust })
     return undefined
   }
   const files: MarketplacePluginSkillFile[] = []
@@ -112,15 +113,14 @@ function validateSkillFiles(
     ) {
       issues.push({
         path: `${path}[${index}]`,
-        message:
-          'each skill file must carry a safe relative path, a lowercase 64-hex sha256, and a non-negative integer size.',
+        message: copy.shared.marketplace.manifest.eachSkillFileMustCarry,
       })
       ok = false
       return
     }
     const filePath = file.path.trim()
     if (seenPaths.has(filePath)) {
-      issues.push({ path: `${path}[${index}].path`, message: 'skill file paths must be unique.' })
+      issues.push({ path: `${path}[${index}].path`, message: copy.shared.marketplace.manifest.skillFilePathsMustBe })
       ok = false
       return
     }
@@ -136,7 +136,7 @@ function validateSkills(
   issues: MarketplaceManifestIssue[],
 ): MarketplacePluginSkill[] | undefined {
   if (!Array.isArray(value)) {
-    issues.push({ path, message: 'skills must be an array.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.skillsMustBeAnArray })
     return undefined
   }
   const skills: MarketplacePluginSkill[] = []
@@ -144,12 +144,15 @@ function validateSkills(
     if (!isRecord(skill) || !isNonEmptyString(skill.name) || typeof skill.description !== 'string') {
       issues.push({
         path: `${path}[${index}]`,
-        message: 'each skill must be an object with a non-empty name and a string description.',
+        message: copy.shared.marketplace.manifest.eachSkillMustBeAn,
       })
       return
     }
     if (skill.path !== undefined && !isNonEmptyString(skill.path)) {
-      issues.push({ path: `${path}[${index}].path`, message: 'skill path, when present, must be a non-empty string.' })
+      issues.push({
+        path: `${path}[${index}].path`,
+        message: copy.shared.marketplace.manifest.skillPathWhenPresentMust,
+      })
       return
     }
     // The path locates the bundled payload folder (its basename), so it must
@@ -158,7 +161,7 @@ function validateSkills(
     if (skill.path !== undefined && !isSafeSkillFilePath(skill.path)) {
       issues.push({
         path: `${path}[${index}].path`,
-        message: 'skill path must be a safe relative path (no traversal, absolute, or backslash segments).',
+        message: copy.shared.marketplace.manifest.skillPathMustBeA,
       })
       return
     }
@@ -170,7 +173,7 @@ function validateSkills(
     if (hasFiles !== hasDigest) {
       issues.push({
         path: `${path}[${index}]`,
-        message: 'skill files and contentDigest must be present together.',
+        message: copy.shared.marketplace.manifest.skillFilesAndContentDigestMust,
       })
       return
     }
@@ -180,14 +183,14 @@ function validateSkills(
       if (!isNonEmptyString(skill.path)) {
         issues.push({
           path: `${path}[${index}].path`,
-          message: 'a skill with bundled content digests requires a path.',
+          message: copy.shared.marketplace.manifest.aSkillWithBundledContent,
         })
         return
       }
       if (typeof skill.contentDigest !== 'string' || !SHA256_HEX_PATTERN.test(skill.contentDigest)) {
         issues.push({
           path: `${path}[${index}].contentDigest`,
-          message: 'contentDigest must be a lowercase 64-hex sha256.',
+          message: copy.shared.marketplace.manifest.contentDigestMustBeALowercase,
         })
         return
       }
@@ -211,14 +214,14 @@ function validatePublisher(
   issues: MarketplaceManifestIssue[],
 ): MarketplacePublisher | undefined {
   if (!isRecord(value)) {
-    issues.push({ path, message: 'publisher must be an object.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.publisherMustBeAnObject })
     return undefined
   }
   if (!isNonEmptyString(value.name)) {
-    issues.push({ path: `${path}.name`, message: 'publisher.name is required and must be a non-empty string.' })
+    issues.push({ path: `${path}.name`, message: copy.shared.marketplace.manifest.publisherNameIsRequiredAnd })
   }
   if (typeof value.verified !== 'boolean') {
-    issues.push({ path: `${path}.verified`, message: 'publisher.verified must be a boolean.' })
+    issues.push({ path: `${path}.verified`, message: copy.shared.marketplace.manifest.publisherVerifiedMustBeA })
   }
   if (!isNonEmptyString(value.name) || typeof value.verified !== 'boolean') return undefined
   return { name: value.name.trim(), verified: value.verified }
@@ -230,11 +233,11 @@ function validateProvides(
   issues: MarketplaceManifestIssue[],
 ): MarketplaceProvidesKind[] | undefined {
   if (!Array.isArray(value)) {
-    issues.push({ path, message: 'provides must be an array.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.providesMustBeAnArray })
     return undefined
   }
   if (value.length === 0) {
-    issues.push({ path, message: 'provides must contain at least one component kind.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.providesMustContainAtLeast })
     return undefined
   }
   const seen = new Set<MarketplaceProvidesKind>()
@@ -242,7 +245,7 @@ function validateProvides(
     if (typeof entry !== 'string' || !PROVIDES_KIND_SET.has(entry)) {
       issues.push({
         path: `${path}[${index}]`,
-        message: `provides entries must be one of: ${MARKETPLACE_PROVIDES_KINDS.join(', ')}.`,
+        message: copy.shared.marketplace.manifest.providesEntriesMustBeOne(MARKETPLACE_PROVIDES_KINDS.join(', ')),
       })
       return
     }
@@ -258,13 +261,13 @@ function validateStringArray(
   issues: MarketplaceManifestIssue[],
 ): string[] | undefined {
   if (!Array.isArray(value)) {
-    issues.push({ path, message: `${field} must be an array of strings.` })
+    issues.push({ path, message: copy.shared.marketplace.manifest.mustBeAnArrayOf(field) })
     return undefined
   }
   const items: string[] = []
   value.forEach((entry, index) => {
     if (!isNonEmptyString(entry)) {
-      issues.push({ path: `${path}[${index}]`, message: `${field} entries must be non-empty strings.` })
+      issues.push({ path: `${path}[${index}]`, message: copy.shared.marketplace.manifest.entriesMustBeNonEmpty(field) })
       return
     }
     items.push(entry.trim())
@@ -283,13 +286,13 @@ function validateInlineCli(
   issues: MarketplaceManifestIssue[],
 ): MarketplaceInlineCli | undefined {
   if (!isRecord(value)) {
-    issues.push({ path, message: 'cli must be an object.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.cliMustBeAnObject })
     return undefined
   }
   if (typeof value.pluginId !== 'string' || !INLINE_CLI_PLUGIN_ID_PATTERN.test(value.pluginId)) {
     issues.push({
       path: `${path}.pluginId`,
-      message: 'cli.pluginId must be a lowercase plugin id (a–z, 0–9, hyphen), 1–63 chars.',
+      message: copy.shared.marketplace.manifest.cliPluginIdMustBeA,
     })
     return undefined
   }
@@ -303,7 +306,7 @@ function validateMarketplaceEntry(
 ): MarketplacePluginEntry | undefined {
   const path = `plugins[${index}]`
   if (!isRecord(value)) {
-    issues.push({ path, message: 'marketplace plugin entry must be an object.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.marketplacePluginEntryMustBe })
     return undefined
   }
   // A row for a retired kind is left off the shelf rather than failing the
@@ -336,7 +339,7 @@ function validateMarketplaceEntry(
   const publisher = validatePublisher(value.publisher, `${path}.publisher`, issues)
   for (const key of ['summary', 'icon'] as const) {
     if (!isNonEmptyString(value[key])) {
-      issues.push({ path: `${path}.${key}`, message: `${key} is required and must be a non-empty string.` })
+      issues.push({ path: `${path}.${key}`, message: copy.shared.marketplace.manifest.isRequiredAndMustBe(key) })
     }
   }
   const provides = validateProvides(value.provides, `${path}.provides`, issues)
@@ -350,35 +353,35 @@ function validateMarketplaceEntry(
   const tags = value.tags !== undefined ? validateStringArray(value.tags, `${path}.tags`, 'tags', issues) : undefined
   let category: string | undefined
   if (value.category !== undefined && !isNonEmptyString(value.category)) {
-    issues.push({ path: `${path}.category`, message: 'category must be a non-empty string.' })
+    issues.push({ path: `${path}.category`, message: copy.shared.marketplace.manifest.categoryMustBeANon })
   } else if (isNonEmptyString(value.category)) {
     category = value.category.trim()
   }
   if (category === undefined && categories && categories.length > 0) category = categories[0]
   if (category === undefined) {
-    issues.push({ path: `${path}.category`, message: 'category or categories[] is required.' })
+    issues.push({ path: `${path}.category`, message: copy.shared.marketplace.manifest.categoryOrCategoriesIsRequired })
   }
 
   // Claude Code plugin (source) XOR inline-CLI (cli): exactly one shape.
   const hasSource = value.source !== undefined
   const hasCli = value.cli !== undefined
   if (hasSource && hasCli) {
-    issues.push({ path, message: 'entry must be exactly one of: Claude Code plugin (source), inline-CLI (cli).' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.entryMustBeExactlyOne })
   } else if (!hasSource && !hasCli) {
-    issues.push({ path, message: 'entry must declare a Claude Code plugin source or an inline cli block.' })
+    issues.push({ path, message: copy.shared.marketplace.manifest.entryMustDeclareAClaude })
   }
 
   let source: string | undefined
   if (hasSource) {
     if (!isNonEmptyString(value.source)) {
-      issues.push({ path: `${path}.source`, message: 'source is required and must be a non-empty string.' })
+      issues.push({ path: `${path}.source`, message: copy.shared.marketplace.manifest.sourceIsRequiredAndMust })
     } else {
       source = value.source.trim()
     }
     if (provides?.includes('cli')) {
       issues.push({
         path: `${path}.provides`,
-        message: 'Claude Code plugin entries cannot provide cli: agent CLIs ship with the app.',
+        message: copy.shared.marketplace.manifest.claudeCodePluginEntriesCannot,
       })
     }
   }
@@ -387,7 +390,7 @@ function validateMarketplaceEntry(
   if (hasCli) {
     cli = validateInlineCli(value.cli, `${path}.cli`, issues)
     if (provides && (provides.length !== 1 || provides[0] !== 'cli')) {
-      issues.push({ path: `${path}.provides`, message: "inline-CLI entries must set provides to ['cli']." })
+      issues.push({ path: `${path}.provides`, message: copy.shared.marketplace.manifest.inlineCLIEntriesMustSet })
     }
   }
 
@@ -422,13 +425,13 @@ function validateMarketplaceEntry(
 export function validateMarketplaceIndex(value: unknown): MarketplaceIndexResult {
   const issues: MarketplaceManifestIssue[] = []
   if (!isRecord(value)) {
-    return { ok: false, issues: [{ path: '', message: 'Marketplace index must be a JSON object.' }] }
+    return { ok: false, issues: [{ path: '', message: copy.shared.marketplace.manifest.marketplaceIndexMustBeA }] }
   }
   if (value.schemaVersion !== 1) {
-    issues.push({ path: 'schemaVersion', message: 'schemaVersion must be 1.' })
+    issues.push({ path: 'schemaVersion', message: copy.shared.marketplace.manifest.schemaVersionMustBe1 })
   }
   if (!Array.isArray(value.plugins)) {
-    issues.push({ path: 'plugins', message: 'plugins must be an array.' })
+    issues.push({ path: 'plugins', message: copy.shared.marketplace.manifest.pluginsMustBeAnArray })
   }
 
   const plugins = Array.isArray(value.plugins)
@@ -448,7 +451,7 @@ export function parseMarketplaceIndex(source: string): MarketplaceIndexResult {
   } catch (error) {
     return {
       ok: false,
-      issues: [{ path: '', message: `Invalid JSON: ${error instanceof Error ? error.message : 'parse error'}.` }],
+      issues: [{ path: '', message: copy.shared.marketplace.manifest.invalidJson(error) }],
     }
   }
   return validateMarketplaceIndex(parsed)

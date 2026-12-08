@@ -25,6 +25,7 @@
 // renderer-only or main-only imports.
 import type { BacklogHighlight, BacklogItemLink } from './scan'
 import { isBacklogHighlightColor } from './scan'
+import { copy } from '../copy'
 
 // Frontmatter keys this module owns. `pr` follows the existing comma-separated
 // scalar convention (`dependsOn`, `mockups`) rather than inventing a nested
@@ -53,7 +54,7 @@ function backlogPullRequestLink(pullRequestUrl: string, repoId?: string): Backlo
     id: pullRequestLinkId(repoId),
     moduleId: BACKLOG_LINK_MODULE_ID,
     type: 'external',
-    label: repoLabel ? `Pull request (${repoLabel})` : 'Pull request',
+    label: copy.shared.backlog.durableLinks.pullRequest(repoLabel),
     target: { kind: BACKLOG_PR_TARGET_KIND, id: pullRequestUrl, url: pullRequestUrl },
   }
 }

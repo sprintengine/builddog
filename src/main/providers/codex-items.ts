@@ -1,6 +1,7 @@
 import type { ConversationToolKind } from '../../shared/conversation-runtime'
 import { toolImagesNotShown, toolResultImages, type ToolResultImage } from './tool-result-images'
 import type { ThreadItem, TurnPlanUpdatedNotification } from './codex-protocol'
+import { copy } from '../../shared/copy'
 
 type RecordValue = Record<string, unknown>
 export type CodexTool = { name: string; kind: ConversationToolKind; input: RecordValue }
@@ -26,6 +27,7 @@ function unhandled(item: never): null {
  * traffic the agent lanes carry.
  */
 export function codexTool(item: ThreadItem): CodexTool | null {
+  // not-copy-block: the names of tools, which the chat's rows compare as they do the CLIs' own tool names.
   switch (item.type) {
     case 'commandExecution':
       return { name: 'Bash', kind: 'command', input: { command: item.command, cwd: item.cwd } }
@@ -139,9 +141,9 @@ export function codexToolResult(item: ThreadItem): CodexToolResult {
 }
 
 function imageGenerationFailure(resetsAt: number | null): string {
-  if (!resetsAt) return 'Codex has reached its image generation limit.'
+  if (!resetsAt) return copy.main.providers.codexItems.codexHasReachedItsImage
   const when = new Date(resetsAt * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-  return `Codex has reached its image generation limit. It resets ${when}.`
+  return copy.main.providers.codexItems.codexHasReachedItsImage2(when)
 }
 
 /** Codex's `update_plan` as the checklist a plan step draws. */

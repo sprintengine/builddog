@@ -36,10 +36,15 @@ test('without a registry answer, an unmoved version may already be the newest', 
 })
 
 test('a failed run and a manual one keep their own outcome', () => {
-  assert.equal(
-    settleUpdate('Codex', { version: '0.145.0' }, '0.161.0', ran('0.145.0', { ok: false, error: 'boom' })).outcome,
-    'failed',
+  const failed = settleUpdate(
+    'Codex',
+    { version: '0.145.0' },
+    '0.161.0',
+    ran('0.145.0', { ok: false, error: 'boom', exitCode: 1 }),
   )
+  assert.equal(failed.outcome, 'failed')
+  // The code the command exited with reaches the window beside the words.
+  assert.equal(failed.exitCode, 1)
   const manual = settleUpdate(
     'Codex',
     { version: '0.145.0' },

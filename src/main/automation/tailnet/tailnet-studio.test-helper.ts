@@ -71,7 +71,6 @@ export async function deviceRig(
           authenticator,
           ownWindow: false,
           audited: true,
-          knownFoldersOnly: true,
           workBudget,
         }),
     }),

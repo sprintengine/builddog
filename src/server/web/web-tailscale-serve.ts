@@ -9,6 +9,7 @@ import {
   unshareServePort,
   type TailscaleServeDeps,
 } from '../../main/automation/tailnet/tailscale-serve'
+import { copy } from '../../shared/copy'
 import { isRecord } from '../../shared/records'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 
@@ -162,20 +163,12 @@ export async function serveWebOnTailnet(input: {
   const { localPort, servePort, runDir } = input
   const use = await readServePortUse(servePort, input.deps)
   if (use === null) throw new Error(describeServeDiagnostic('unavailable'))
-  if (use.funnel)
-    throw new Error(
-      `Tailscale funnel is on for HTTPS port ${servePort} of this machine, which would put BuildDog on the internet. ` +
-        `Pick another port with --tailscale-serve-port, or turn funnel off with: tailscale funnel --https=${servePort} off`,
-    )
+  if (use.funnel) throw new Error(copy.server.web.webTailscaleServe.tailscaleFunnelIsOnFor(servePort))
   const current = use.rootLoopbackPort
   if (use.others || (current !== null && current !== localPort)) {
     const recorded = readRecord(runDir)
     const ours = !use.others && recorded?.servePort === servePort && recorded.localPort === current
-    if (!ours)
-      throw new Error(
-        `Tailscale already serves something else on HTTPS port ${servePort} of this machine. ` +
-          `Pick another with --tailscale-serve-port, or turn that off with: tailscale serve --https=${servePort} off`,
-      )
+    if (!ours) throw new Error(copy.server.web.webTailscaleServe.tailscaleAlreadyServesSomethingElse(servePort))
     input.log?.(`[web] replacing this server's own tailscale serve mapping from an earlier run on port ${servePort}`)
   }
   // The web listener binds 127.0.0.1 (web-listener.ts), so its address is

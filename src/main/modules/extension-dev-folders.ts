@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, sep } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // The development folders the owner registered on this server: extensions
 // Studio loads straight from where they are, with no install copy, and reads
@@ -63,18 +64,18 @@ export function resolveDevFolder(path: string, refused: readonly string[] = []):
     return {
       ok: false,
       code: 'invalid_argument',
-      message: `${path} is not an absolute path. Name the folder as an absolute path on the machine BuildDog runs on.`,
+      message: copy.main.modules.extensionDevFolders.isNotAnAbsolutePath(path),
     }
   let real: string
   try {
     real = realpathSync(path)
     if (!statSync(real).isDirectory())
-      return { ok: false, code: 'invalid_argument', message: `${path} is not a folder.` }
+      return { ok: false, code: 'invalid_argument', message: copy.main.modules.extensionDevFolders.isNotAFolder(path) }
   } catch {
     return {
       ok: false,
       code: 'invalid_argument',
-      message: `${path} is not a folder on the machine BuildDog runs on.`,
+      message: copy.main.modules.extensionDevFolders.isNotAFolderOn(path),
     }
   }
   const inside = insideRefusedRoot(real, refused)
@@ -82,7 +83,7 @@ export function resolveDevFolder(path: string, refused: readonly string[] = []):
     return {
       ok: false,
       code: 'invalid_argument',
-      message: `${path} is inside ${inside}, which BuildDog keeps for itself. Develop the extension in a folder of your own.`,
+      message: copy.main.modules.extensionDevFolders.isInsideWhichBuildDogKeeps(path, inside),
     }
   return { ok: true, path: real }
 }

@@ -42,7 +42,7 @@ export function CommandOutputRow({ entry }: { entry: CommandOutputEntry }) {
       >
         <div className="flex items-center gap-2 py-1 pl-3 pr-1 font-mono text-meta">
           <span className="min-w-0 flex-1 truncate py-0.5 text-[color:var(--text-subtle)]">
-            {entry.command ? `/${entry.command}` : 'Command output'}
+            {entry.command ? `/${entry.command}` : appCopy.panels.agentChat.commandOutputRow.commandOutput}
           </span>
           <CopyGlyphButton
             text={entry.output}

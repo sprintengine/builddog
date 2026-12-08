@@ -1,4 +1,5 @@
 import type { KeyboardInputEvent, WebContents } from 'electron'
+import { copy } from '../../shared/copy'
 
 // The agent's keys and text for a tab, kept inside the tab's page.
 //
@@ -33,9 +34,7 @@ const FOCUS_IN_REACH = `(() => {
   }
 })()`
 
-const CROSS_SITE_FOCUS =
-  'The focused field is inside a cross-site frame, which takes typed input only while the page has focus. ' +
-  'Ask the person to click into the page, then type again.'
+const CROSS_SITE_FOCUS = copy.main.browser.guestInput.theFocusedFieldIsInside
 
 // The protocol's modifier bits, as parseKeyChord builds them.
 const MODIFIER_BITS = [
@@ -48,6 +47,7 @@ const MODIFIER_BITS = [
 // DOM key names whose Electron accelerator name differs. The rest of the keys
 // browser_press accepts (Enter, Tab, Escape, Backspace, Delete, Home, End,
 // PageUp, PageDown, single characters) are spelt the same in both.
+// not-copy: Electron's accelerator names for keys, which it matches and never shows.
 const ACCELERATOR_NAMES: Record<string, string> = {
   ' ': 'Space',
   ArrowUp: 'Up',
@@ -55,12 +55,13 @@ const ACCELERATOR_NAMES: Record<string, string> = {
   ArrowLeft: 'Left',
   ArrowRight: 'Right',
 }
+// not-copy: DOM key names that Electron's accelerators share, which code matches and never shows.
 const SAME_NAMED_KEYS = new Set(['Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'Home', 'End', 'PageUp', 'PageDown'])
 
 function acceleratorFor(key: string): string {
   if (Object.hasOwn(ACCELERATOR_NAMES, key)) return ACCELERATOR_NAMES[key]
   if (SAME_NAMED_KEYS.has(key) || [...key].length === 1) return key
-  throw new Error(`"${key}" has no key code the page's own input takes.`)
+  throw new Error(copy.main.browser.guestInput.hasNoKeyCodeThe(key))
 }
 
 /**
@@ -83,7 +84,7 @@ export function toKeyboardInputEvents(params: Record<string, unknown>): Keyboard
     case 'char':
       return chars
     default:
-      throw new Error(`"${String(params.type)}" is not a key event type.`)
+      throw new Error(copy.main.browser.guestInput.isNotAKeyEvent(String(params.type)))
   }
 }
 

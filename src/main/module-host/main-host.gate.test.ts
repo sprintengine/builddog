@@ -276,15 +276,10 @@ test('the terminals are the person’s: an extension needs its permission, and a
     runAsInvoker(DEVICE, () => terminals('local.reader').close('local.reader', {})),
     /only the person/,
   )
-  // An owner's browser tab holds the owner's grant, and still never reaches a terminal.
-  const browser: ExtensionInvoker = { ...ownerInvoker(), label: 'your browser', noTerminals: true }
-  for (const method of ['send', 'create', 'close'] as const)
-    await assert.rejects(
-      runAsInvoker(browser, () => terminals('local.reader')[method]('local.reader', {})),
-      (error: Error & { code?: string }) =>
-        error.code === 'not_permitted' && /which no browser reaches/.test(error.message),
-    )
-  assert.deepEqual(calls, ['send:local.reader'])
+  // An owner's browser tab holds the owner's grant, and reaches the terminals with it.
+  const browser: ExtensionInvoker = { ...ownerInvoker(), label: 'your browser' }
+  await runAsInvoker(browser, () => terminals('local.reader').send('local.reader', {}))
+  assert.deepEqual(calls, ['send:local.reader', 'send:local.reader'])
 })
 
 test('a frame hears one of Studio’s events only with its permission, held to the extension and the connection', async () => {

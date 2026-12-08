@@ -21,6 +21,7 @@ import { isAbsolute, join } from 'node:path'
 
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { spawnCliHostChild } from './cli-host-child'
+import { copy } from '../../shared/copy'
 
 /** How long the probe may run before the failure goes out without its cause. */
 export const CODEX_CONFIG_PROBE_TIMEOUT_MS = 5_000
@@ -76,7 +77,7 @@ export function parseCodexConfigError(output: string): CodexConfigCause | null {
   const reason = lines.map((line) => line.trim()).find((line) => line !== '' && !/^(?:\d+\s*)?\|/u.test(line))
   return {
     path,
-    reason: reason ?? 'TOML parse error',
+    reason: reason ?? copy.main.providers.codexConfigFailure.tOMLParseError,
     line: Number(toml[1]),
     source: quoted?.[1]?.trim() || null,
   }
@@ -84,11 +85,10 @@ export function parseCodexConfigError(output: string): CodexConfigCause | null {
 
 /** One sentence naming the file and the fault, plus whose block is in it. */
 export function codexConfigCauseMessage(cause: CodexConfigCause, holdsAppBlock: boolean): string {
-  const where = cause.line !== null ? ` at line ${cause.line}` : ''
   const what = cause.source ? `${cause.reason} ${cause.source}` : cause.reason
-  const lead = `Codex couldn't read ${cause.path}: ${what}${where}.`
+  const lead = copy.main.providers.codexConfigFailure.codexCouldNotRead(cause.path, what, cause.line)
   if (!holdsAppBlock) return lead
-  return `${lead} ${STUDIO_PRODUCT_NAME} writes a managed block into this file, so the fault may be the app's: deleting the block between its \`# >>> … managed\` markers is safe, and ${STUDIO_PRODUCT_NAME} writes it again when it next syncs.`
+  return copy.main.providers.codexConfigFailure.writesAManagedBlock(lead, STUDIO_PRODUCT_NAME)
 }
 
 /** What the probe printed, or null when it ran clean, failed to start or ran out of time. */

@@ -3,6 +3,7 @@ import type { ConversationImageAttachment } from '../../../../../shared/conversa
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { AgentComposerConnector, AgentComposerSelection } from './useAgentComposer'
 import { indexedDbImageVault, memoryImageVault, type PromptStashImageVault } from '../../panels/agentChat/promptStash'
+import { copy } from '../../../../../shared/copy'
 
 // The New chat door's drafts (2026-09-04, and the Drafts list after it).
 // The panel is component state,
@@ -456,9 +457,9 @@ export function newChatDraftTitle(draft: NewChatDraft): string {
   if (words) return words.length > 80 ? `${words.slice(0, 79)}…` : words
   const images = draft.images.length
   const files = draft.files.length
-  if (images) return images === 1 ? '1 image' : `${images} images`
-  if (files) return files === 1 ? '1 file' : `${files} files`
-  return 'Draft'
+  if (images) return copy.workspace.agentComposer.newChatDraft.images(images)
+  if (files) return copy.workspace.agentComposer.newChatDraft.files(files)
+  return copy.workspace.agentComposer.newChatDraft.draft
 }
 
 /**

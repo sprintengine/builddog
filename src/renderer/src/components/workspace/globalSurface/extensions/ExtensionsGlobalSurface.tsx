@@ -53,6 +53,7 @@ import {
 import { publishSurfaceView } from '../../surfaceView'
 import { agentSetupApi } from '../../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
+import { copy } from '../../../../../../shared/copy'
 
 export default function ExtensionsGlobalSurface(): JSX.Element {
   const activeWorkspaceRoot = useWorkspaceStore((s) => selectActiveWorkspace(s)?.folderPath ?? null)
@@ -220,7 +221,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
   const addFromFile = useCallback(async (): Promise<void> => {
     setAddError(null)
     if (typeof agentSkillsApi.skillsAddLocalSource !== 'function') {
-      setAddError('Adding a folder needs a newer app build. Update and restart.')
+      setAddError(copy.workspace.globalSurface.extensions.extensionsGlobalSurface.addingAFolderNeedsA)
       return
     }
     const defaultPath =

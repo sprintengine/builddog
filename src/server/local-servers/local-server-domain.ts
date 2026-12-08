@@ -19,6 +19,7 @@ import {
   type LocalServerRecord,
 } from './local-server-record'
 import { createLocalServerRunner, type LocalServerRun, type StartLocalServerRun } from './local-server-runner'
+import { copy } from '../../shared/copy'
 
 // The local servers a conversation's agent started, as a server domain (owner
 // ruling 2026-10-04), shaped like the pull request record beside it: the
@@ -364,7 +365,7 @@ export function createLocalServerDomain(options: LocalServerDomainOptions): Loca
   const notFound = (): LocalServerRefusal => ({
     ok: false,
     code: 'not_found',
-    message: 'That conversation has no local server with that id.',
+    message: copy.server.localServers.localServerDomain.thatConversationHasNoLocal,
   })
 
   // ── Runs ──────────────────────────────────────────────────────────────────
@@ -425,20 +426,31 @@ export function createLocalServerDomain(options: LocalServerDomainOptions): Loca
       return {
         ok: false,
         code: 'invalid_params',
-        message: 'The agent did not say how to start this server, so it cannot be run again.',
+        message: copy.server.localServers.localServerDomain.theAgentDidNotSay,
       }
     // Asked again rather than trusted: the last check may be half a minute old.
     const busy = runs.has(server.id) || (await probe(server.host, server.port).catch(() => false))
-    if (busy) return { ok: false, code: 'conflict', message: 'This server is already running.' }
+    if (busy)
+      return {
+        ok: false,
+        code: 'conflict',
+        message: copy.server.localServers.localServerDomain.thisServerIsAlreadyRunning,
+      }
     const cwd = server.cwd ?? options.conversationFolder(input.conversation)
     if (!cwd || !isAbsolute(cwd) || !(await isDirectory(cwd)))
       return {
         ok: false,
         code: 'invalid_params',
-        message: cwd ? `The folder this server runs in is gone: ${cwd}` : 'There is no folder to run this server in.',
+        message: cwd
+          ? copy.server.localServers.localServerDomain.theFolderThisServerRuns(cwd)
+          : copy.server.localServers.localServerDomain.thereIsNoFolderTo,
       }
     if (disposed || runs.has(server.id))
-      return { ok: false, code: 'conflict', message: 'This server is already running.' }
+      return {
+        ok: false,
+        code: 'conflict',
+        message: copy.server.localServers.localServerDomain.thisServerIsAlreadyRunning,
+      }
     // Removed, or taken over by another conversation, while its port and
     // folder were checked: a run started now would follow no link, with
     // nothing on screen to stop it.
@@ -495,7 +507,8 @@ export function createLocalServerDomain(options: LocalServerDomainOptions): Loca
     input: LocalServerLinkInput,
   ): Promise<LocalServerLinkOutcome> {
     const address = readLocalServerUrl(input.url)
-    if (!address) return { ok: false, code: 'invalid_arguments', message: '"url" is an http or https URL with a host.' }
+    if (!address)
+      return { ok: false, code: 'invalid_arguments', message: copy.server.localServers.localServerDomain.urlIsAnHttpOr }
     await settled()
     const cwd = input.cwd ?? (input.command ? (options.conversationFolder(key) ?? undefined) : undefined)
     const linked = record.link(key, {
@@ -560,7 +573,7 @@ export function createLocalServerDomain(options: LocalServerDomainOptions): Loca
         return {
           ok: false,
           code: 'conflict',
-          message: 'BuildDog did not start this run of the server; the agent that started it can stop it.',
+          message: copy.server.localServers.localServerDomain.buildDogDidNotStartThis,
         }
       return { ok: true, stopped: await stopRun(server.id, timing.stopGraceMs) }
     },

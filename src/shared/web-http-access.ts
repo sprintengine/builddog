@@ -10,6 +10,7 @@ import {
 // declares (packages/studio-protocol/src/permissions.ts). What a tab asks of
 // its Studio otherwise is the protocol's, which says who reaches each.
 
+// not-copy: the reason documents the route's access rule, and code only checks that it is there
 const OWNER = "A browser reaches this route only under the owner's session."
 const owner = (...permissions: StudioPermission[]): StudioAccess => ({ permissions, owner: OWNER })
 

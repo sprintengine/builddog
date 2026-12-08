@@ -12,6 +12,7 @@ import type {
   HunkRange,
   Changelist,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../copy'
 // Changelists — the app's own grouping of a repository's changed files,
 // and since agent changelists,
 // of a file's individual HUNKS.
@@ -71,7 +72,7 @@ import type {
 // pixels.
 
 export const DEFAULT_CHANGELIST_ID = 'default'
-export const DEFAULT_CHANGELIST_NAME = 'Changes'
+export const DEFAULT_CHANGELIST_NAME = copy.shared.git.changelists.changes
 
 /** The same shape under a name that survives being imported next to a dozen
  *  other `Edit`s. */
@@ -366,7 +367,10 @@ export function normalizeChangelists(value: unknown): Changelist[] {
     const retiredNow = owner !== storedOwner
     out.push({
       id,
-      name: normalizeName(entry.name, id === DEFAULT_CHANGELIST_ID ? DEFAULT_CHANGELIST_NAME : 'Changelist'),
+      name: normalizeName(
+        entry.name,
+        id === DEFAULT_CHANGELIST_ID ? DEFAULT_CHANGELIST_NAME : copy.shared.git.changelists.changelist,
+      ),
       ...(normalizeComment(entry.comment) ? { comment: normalizeComment(entry.comment) as string } : {}),
       paths,
       active: entry.active === true && !retiredNow,
@@ -501,7 +505,7 @@ export function createChangelist(
   const owner = normalizeOwner(input.owner)
   const created: Changelist = {
     id,
-    name: normalizeName(input.name, 'Changelist'),
+    name: normalizeName(input.name, copy.shared.git.changelists.changelist),
     ...(comment ? { comment } : {}),
     paths: [],
     active: false,

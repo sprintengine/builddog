@@ -2,6 +2,7 @@ import { shell, type IpcMain } from 'electron'
 
 import { isMachinePath } from '../../shared/machine-paths'
 import { writeViewedImageFile, type AttachmentImageInput } from '../attachment-image-file'
+import { copy } from '../../shared/copy'
 
 // What a window asks of this computer's desktop about a file: show it in the
 // system's file manager, open an HTML file in the system's browser, open a
@@ -16,7 +17,7 @@ type FilesystemShellIpcDependencies = {
   openHtmlFileInBrowser(targetPath: string): Promise<void>
 }
 
-export const NOT_ON_THIS_COMPUTER = 'That file is on an SSH machine, not on this computer.'
+export const NOT_ON_THIS_COMPUTER = copy.main.ipc.filesystemShellIpc.thatFileIsOnAn
 
 export function registerFilesystemShellIpc(ipcMain: IpcMain, deps: FilesystemShellIpcDependencies): void {
   ipcMain.handle('fs:show-item-in-folder', async (_, targetPath: string): Promise<void> => {

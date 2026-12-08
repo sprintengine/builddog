@@ -20,6 +20,7 @@
 
 import type { CanvasResult } from './types'
 import { canvasFail, canvasOk } from './types'
+import { copy } from '../copy'
 
 /**
  * Where a bare name used to land, before boards moved into the app's store.
@@ -108,6 +109,7 @@ export function canvasBoardId(store: string, path: string): string {
  * starts in the board's own project.
  */
 export function canvasContinuePrompt(name: string, board: string): string {
+  // not-copy: this is the prompt that starts the new chat, which the agent reads as its input.
   return `I want to keep working on the Canvas board "${name}". Pass ${board} as \`board\` to every canvas tool, because a bare name could mean another board. Open it with canvas.open, read it with canvas.describe, then ask me what to change.`
 }
 
@@ -127,7 +129,7 @@ export function parseCanvasBoardId(input: string): CanvasResult<{ store: string;
   const head = cut < 0 ? body : body.slice(0, cut)
   if (!hasScheme && !isCanvasStoreKey(head)) return null
   if (!isCanvasStoreKey(head) || cut < 0) {
-    return canvasFail('invalid_path', `A board id is canvas://ws_…/<board>, from canvas.list: ${input}`)
+    return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardIdIsCanvas(input))
   }
   const path = normalizeCanvasPath(body.slice(cut + 1))
   if (!path.ok) return path
@@ -141,18 +143,18 @@ export function parseCanvasBoardId(input: string): CanvasResult<{ store: string;
  * segment, any other extension, and the two folders above.
  */
 export function normalizeCanvasPath(input: string): CanvasResult<string> {
-  if (typeof input !== 'string') return canvasFail('invalid_path', 'A board path must be a string.')
+  if (typeof input !== 'string') return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustBe)
   const raw = input.trim()
-  if (!raw) return canvasFail('invalid_path', 'A board path must not be empty.')
-  if (raw.includes(NUL)) return canvasFail('invalid_path', 'A board path must not contain a NUL byte.')
+  if (!raw) return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustNot)
+  if (raw.includes(NUL)) return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustNot2)
   // A Windows caller (or a path pasted out of one) spells the separator the
   // other way; the stored form is posix whatever we were handed.
   const slashed = raw.replace(/\\/g, '/')
   if (/^[A-Za-z]:/.test(slashed)) {
-    return canvasFail('invalid_path', `A board path must be project-relative, not a drive path: ${input}`)
+    return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustBe2(input))
   }
   if (slashed.startsWith('/')) {
-    return canvasFail('invalid_path', `A board path must be project-relative, not absolute: ${input}`)
+    return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustBe3(input))
   }
 
   const segments: string[] = []
@@ -161,19 +163,20 @@ export function normalizeCanvasPath(input: string): CanvasResult<string> {
     // than fail — `..` cannot, because there is nowhere above the root to go.
     if (segment === '' || segment === '.') continue
     if (segment === '..') {
-      return canvasFail('invalid_path', `A board path must not climb out of the project: ${input}`)
+      return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustNot3(input))
     }
     if (FORBIDDEN_SEGMENTS.has(segment.toLowerCase())) {
-      return canvasFail('invalid_path', `A board path must not lead through ${segment}: ${input}`)
+      return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustNot4(segment, input))
     }
     segments.push(segment)
   }
-  if (segments.length === 0) return canvasFail('invalid_path', 'A board path must name a file.')
+  if (segments.length === 0) return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustName)
 
   const last = segments[segments.length - 1]
   // The extension on its own is not a name; without this it would become
   // `.excalidraw.excalidraw` by the dotfile branch below.
-  if (last.toLowerCase() === CANVAS_FILE_EXTENSION) return canvasFail('invalid_path', 'A board path must name a file.')
+  if (last.toLowerCase() === CANVAS_FILE_EXTENSION)
+    return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardPathMustName)
   const dot = last.lastIndexOf('.')
   let fileName: string
   if (dot <= 0) {
@@ -186,7 +189,7 @@ export function normalizeCanvasPath(input: string): CanvasResult<string> {
     // name here would rename it on the next write.
     fileName = last
   } else {
-    return canvasFail('invalid_path', `A board must be a ${CANVAS_FILE_EXTENSION} file: ${input}`)
+    return canvasFail('invalid_path', copy.shared.canvas.paths.aBoardMustBeA(CANVAS_FILE_EXTENSION, input))
   }
 
   // A bare name is the common case, and it names a board in the app's store; a

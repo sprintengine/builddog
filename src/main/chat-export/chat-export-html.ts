@@ -17,6 +17,7 @@ import {
   messageHeading,
 } from './chat-export-format'
 import { lightTokenValue, solidTokenColor, tokensCss } from './chat-export-tokens'
+import { copy } from '../../shared/copy'
 
 // A chat as the page its PDF is printed from, written from the export's model.
 //
@@ -223,7 +224,13 @@ function block(node: ExportBlock): string {
   }
 }
 
-const ALERT_LABELS = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' }
+const ALERT_LABELS = {
+  note: copy.main.chatExport.chatExportHtml.note,
+  tip: copy.main.chatExport.chatExportHtml.tip,
+  important: copy.main.chatExport.chatExportHtml.important,
+  warning: copy.main.chatExport.chatExportHtml.warning,
+  caution: copy.main.chatExport.chatExportHtml.caution,
+}
 
 function listItem(item: ExportListItem): string {
   if (item.checked === undefined) return `<li>${blocks(item.blocks)}</li>`

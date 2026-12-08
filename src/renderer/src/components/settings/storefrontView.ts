@@ -2,13 +2,14 @@
 // (`BrowseStorefront.tsx`, the Connectors inventory).
 
 import type { MarketplaceProvidesKind } from '../../../../shared/marketplace/manifest'
+import { copy } from '../../../../shared/copy'
 
 // Sentence-case labels for what a registry entry provides. Mirrors the
 // installed-inventory kind labels so the same primitive reads the same way on
 // both surfaces. `cli` is the inline-CLI lane: an agent CLI the app ships.
 const COMPONENT_KIND_LABEL: Record<MarketplaceProvidesKind, string> = {
-  skills: 'Skill pack',
-  cli: 'Agent CLI',
+  skills: copy.settings.storefrontView.skillPack,
+  cli: copy.settings.storefrontView.agentCLI,
 }
 
 export function componentKindLabels(provides: readonly MarketplaceProvidesKind[]): string[] {

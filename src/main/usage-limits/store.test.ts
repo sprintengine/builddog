@@ -297,3 +297,14 @@ test('a status line’s reading lands in this process’s store and goes to what
   expect(claude?.windows.find((window) => window.id === 'five_hour')?.usedPercent).toBe(64)
   resetUsageLimitsStore()
 })
+
+test('a window keeps the model that its label names, and a new label brings its own', () => {
+  const { store } = storeAt()
+  const id = 'seven_day_overage_included'
+  store.noteWindows('claude', [{ id, label: 'Weekly · Fable', model: 'fable', scope: 'model', usedPercent: 10 }])
+  store.noteWindows('claude', [{ id, usedPercent: 20 }])
+  expect(store.state().snapshots[0].windows[0]).toMatchObject({ label: 'Weekly · Fable', model: 'fable' })
+  store.noteWindows('claude', [{ id, label: 'Weekly · Model', usedPercent: 30 }])
+  expect(store.state().snapshots[0].windows[0].label).toBe('Weekly · Model')
+  expect(store.state().snapshots[0].windows[0].model).toBeUndefined()
+})

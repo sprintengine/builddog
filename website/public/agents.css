@@ -1,0 +1,34 @@
+/* The agents section (agents.js): each agent's mark is a solid object that
+   floats on the charcoal, lit softly from above. */
+
+.agents { position: relative; overflow: hidden; padding: clamp(56px, 8vw, 104px) 0 clamp(48px, 7vw, 88px); color: var(--cream); background: radial-gradient(70% 70% at 50% -6%, #343840, rgba(52, 56, 64, 0) 70%), linear-gradient(#1d2024, #16181b); }
+.ag-lede { margin-top: 16px; max-width: 34rem; font-size: clamp(1rem, 0.94rem + 0.3vw, 1.2rem); line-height: 1.45; color: rgba(249, 241, 223, 0.74); }
+.ag-field { position: relative; height: 500px; max-width: 1312px; margin: clamp(12px, 2vw, 28px) auto 0; }
+@media (min-width: 760px) { .ag-field { height: 420px; } }
+
+/* One object. --face is the colour of its front, and --side is the colour
+   of its sides, which darkens toward the back. */
+.tk { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); padding: 0; border: 0; background: none; font: inherit; cursor: grab; perspective: 640px; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; will-change: transform; --face: #f6ecd6; --side: #93805c; }
+.tk.held { cursor: grabbing; z-index: 3; }
+.tk.clay { --face: #e58a66; --side: #9a4a2e; }
+.tk.fire { --face: #ff5a30; --side: #a52a10; }
+.tk.sky { --face: #a9c4ff; --side: #5069ad; }
+.tk.gem { --side: #4a3d96; }
+.tk.gem .tk-l[style='--k:0'] path { fill: url(#ag-gem); }
+.tk.gem .tk-hi { opacity: 0.5; }
+.tk.gem .tk-l svg { width: 100%; height: 100%; }
+.tk.words.fire .tk-l b { font-size: calc(var(--s) * 0.36); }
+.tk-b { position: absolute; inset: 0; display: block; transform-style: preserve-3d; transform-origin: 50% 50% -14px; }
+.tk-l { position: absolute; inset: 0; display: grid; place-items: center; transform: translateZ(calc(var(--k) * -2.1px)); color: color-mix(in srgb, var(--side), #000 calc(var(--k) * 4%)); pointer-events: none; }
+.tk-l[style='--k:0'] { color: var(--face); }
+.tk-l svg { width: 78%; height: 78%; }
+.tk.small .tk-l svg { width: 62%; height: 62%; }
+.tk-l b { font-size: calc(var(--s) * 0.25); font-weight: 800; line-height: 0.98; letter-spacing: -0.045em; text-align: center; }
+/* The light from above lands on the top of the front face. */
+.tk-hi { transform: translateZ(0.5px); color: #fff; opacity: 0.75; -webkit-mask-image: linear-gradient(165deg, #000, transparent 46%); mask-image: linear-gradient(165deg, #000, transparent 46%); }
+.tk-sh { position: absolute; left: 6%; right: 6%; top: 84%; height: 34%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); }
+.tk-n { position: absolute; left: 50%; top: calc(100% + 4px); transform: translate(-50%, -4px); padding: 4px 10px; border-radius: 8px; background: var(--cream); color: var(--ink); font-size: 0.82rem; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 4; }
+.tk:hover .tk-n, .tk:focus-visible .tk-n, .tk.held .tk-n { opacity: 1; transform: translate(-50%, 0); }
+.tk:hover, .tk:focus-visible { z-index: 2; }
+.tk:focus-visible { outline: 3px solid var(--cream); outline-offset: 6px; border-radius: 22%; }
+@media (prefers-reduced-motion: reduce) { .tk-n { transition: none; } }

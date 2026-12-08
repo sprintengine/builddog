@@ -1,3 +1,5 @@
+import { copy } from "../../../../src/shared/copy";
+
 /**
  * Whether a chat's writes to the phone's cache have failed for long enough to
  * tell the person.
@@ -14,7 +16,7 @@
  * dismissed, it stays away until the writes have recovered and failed again.
  */
 export const CACHE_SAVE_NOTICE =
-  "This chat could not be saved on the phone. Opening it again loads it from the desktop.";
+  copy.phone.conversations.cacheSaveHealth.thisChatCouldNotBe;
 
 export interface CacheSaveHealthLimits {
   /** Failed writes in a row before the notice is shown. */

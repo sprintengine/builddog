@@ -7,6 +7,7 @@ import type { MarketplaceTrustPin } from '../../shared/electron-api'
 import type { MarketplacePluginEntry } from '../../shared/marketplace'
 import { findMarketplaceResourcePath, type MarketplaceResourceResolver } from './resources'
 import { verifyBundledSkillFolder } from './skill-content'
+import { copy } from '../../shared/copy'
 
 // Staging a Claude Code plugin's skills for a review or an install. Nothing
 // here touches the network: the skill content ships with the app, beside the
@@ -65,8 +66,7 @@ export type ClaudeCodePluginDownloadResult =
     }
   | { ok: false; sourceUrl: string; message: string; statusCode?: number }
 
-const CLAUDE_PLUGIN_NOT_BUNDLED_MESSAGE =
-  'This plugin isn’t installable offline yet — its skill content isn’t bundled with this version of BuildDog. It may become installable after an app update refreshes the catalogue.'
+const CLAUDE_PLUGIN_NOT_BUNDLED_MESSAGE = copy.main.marketplace.pluginDownload.notInstallableOfflineYet
 
 /**
  * Identity of a bundled content set: a digest over the (sorted) per-skill
@@ -139,7 +139,11 @@ export async function downloadClaudeCodePluginSource(
           .filter((segment) => segment.length > 0)
           .pop() ?? ''
       if (folder === '' || folder === '.' || folder === '..' || folder.includes('\\')) {
-        return { ok: false, sourceUrl, message: `Skill “${skill.name}” has an unusable bundled folder path.` }
+        return {
+          ok: false,
+          sourceUrl,
+          message: copy.main.marketplace.pluginDownload.skillHasAnUnusableBundled(skill.name),
+        }
       }
       const payloadDir = resolve(resourceRoot, folder)
       const stageDir = resolve(stageSkillsRoot, folder)
@@ -147,7 +151,7 @@ export async function downloadClaudeCodePluginSource(
         return {
           ok: false,
           sourceUrl,
-          message: `Skill “${skill.name}” resolves outside its bundled payload directory.`,
+          message: copy.main.marketplace.pluginDownload.skillResolvesOutsideItsBundled(skill.name),
         }
       }
       const verification = await verifyBundledSkillFolder(payloadDir, skill.files ?? [], skill.contentDigest ?? '')
@@ -156,7 +160,7 @@ export async function downloadClaudeCodePluginSource(
         return {
           ok: false,
           sourceUrl,
-          message: `Bundled content for skill “${skill.name}” failed integrity verification: ${verification.message} Reinstalling or updating BuildDog restores the packaged catalogue.`,
+          message: copy.main.marketplace.pluginDownload.bundledContentForSkillFailed(skill.name, verification.message),
         }
       }
       await mkdir(join(stage, 'skills'), { recursive: true })
@@ -169,8 +173,7 @@ export async function downloadClaudeCodePluginSource(
       return {
         ok: false,
         sourceUrl,
-        message:
-          'This Claude Code plugin bundles no skills. BuildDog installs plugin skills only; its commands run inside Claude Code sessions.',
+        message: copy.main.marketplace.pluginDownload.thisClaudeCodePluginBundles,
       }
     }
 
@@ -180,8 +183,7 @@ export async function downloadClaudeCodePluginSource(
       return {
         ok: false,
         sourceUrl,
-        message:
-          'The bundled skill content changed since it was verified (the app or its catalogue updated). Review and trust the plugin again.',
+        message: copy.main.marketplace.pluginDownload.theBundledSkillContentChanged,
       }
     }
 

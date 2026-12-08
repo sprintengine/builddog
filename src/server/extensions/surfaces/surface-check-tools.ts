@@ -11,6 +11,7 @@ import { panelOpenArgsProblem } from '../../../../packages/extension-sdk/src/pan
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import { STUDIO_SURFACE_LIMITS, type StudioSurfacePush } from '../../../../packages/studio-protocol/src/surfaces'
 import {
+  isGuestDevice,
   isRecord,
   toolError,
   toolSuccess,
@@ -90,17 +91,18 @@ type ReaderModule = typeof import('../../../../packages/surface-reader/src/index
 const loadReader = loadOnce((): Promise<ReaderModule> => import('../../../../packages/surface-reader/src/index'))
 
 /**
- * A paired device names a development folder by its extension's key, never
- * by its path: the paths are this machine's, as the sibling dev tools hold
- * them. What it may do in the panel comes from its grant alone, as when it
- * views the same panel over `surfaces.panel`. Kept to this one helper, so that
- * a rule for the owner's own devices changes it in one place.
+ * A guest device names a development folder by its extension's key, never by
+ * its path: the paths are this machine's, as the sibling dev tools hold them.
+ * The owner's own device (`machine:operate`) is held to what the owner is, so
+ * it may name a path, as it may with the other dev tools (`isGuestDevice`).
+ * What any caller may do in the panel comes from its grant alone, as when it
+ * views the same panel over `surfaces.panel`.
  */
 export function refusedFolderPath(
   args: Record<string, unknown>,
   context: McpConnectionContext | undefined,
 ): McpToolResult | null {
-  return context?.metadata.kind === 'remote-tailnet' && args.path !== undefined
+  return isGuestDevice(context) && args.path !== undefined
     ? toolError(
         'not_permitted',
         'Development folders are paths on the machine BuildDog runs on; a paired device names one by its "moduleId".',

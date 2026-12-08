@@ -1,5 +1,6 @@
 import type { CapabilityCategory, CapabilityManifest } from '../../../../shared/modules/manifest'
 import { ACTIVE_RENDERER_MODULE_MANIFESTS, COMING_SOON_MODULE_MANIFESTS } from '../../modules'
+import { copy } from '../../../../shared/copy'
 
 // Capability-module controls: the category grouping/labels shared by the
 // Settings → Extensions manager and the first-run chooser, plus the chooser's
@@ -15,12 +16,12 @@ const CATEGORY_ORDER: CapabilityCategory[] = ['core', 'dev-tools', 'vcs', 'orche
 // everyday wording over internal category ids — e.g. "Planning & automation" rather
 // than the raw "orchestration".
 const CATEGORY_LABEL: Record<string, string> = {
-  core: 'Core',
-  'dev-tools': 'Dev tools',
-  vcs: 'Version control',
-  orchestration: 'Planning & automation',
-  insight: 'Insights',
-  connectivity: 'Connections',
+  core: copy.settings.moduleControls.core,
+  'dev-tools': copy.settings.moduleControls.devTools,
+  vcs: copy.settings.moduleControls.versionControl,
+  orchestration: copy.settings.moduleControls.planningAutomation,
+  insight: copy.settings.moduleControls.insights,
+  connectivity: copy.settings.moduleControls.connections,
 }
 
 function categoryRank(category: CapabilityCategory | undefined): number {
@@ -35,7 +36,7 @@ export function categoryLabel(category: CapabilityCategory): string {
   const mapped = CATEGORY_LABEL[category]
   if (mapped) return mapped
   const words = category.replace(/[-_]+/g, ' ').trim()
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Other'
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : copy.settings.moduleControls.other
 }
 
 // Ids of the feature-flagged modules surfaced as read-only "Coming soon" rows.

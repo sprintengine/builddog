@@ -27,7 +27,11 @@ import { copy } from '../../../../shared/copy'
 const RESET_TICK_MS = 60_000
 
 // Ahead: at this rate it runs out before it resets. Under: room to spare.
-const PACE_WORDS: Record<UsagePace, string> = { ahead: 'Ahead of pace', on: 'On pace', under: 'Under pace' }
+const PACE_WORDS: Record<UsagePace, string> = {
+  ahead: copy.usage.usageLimitsView.aheadOfPace,
+  on: copy.usage.usageLimitsView.onPace,
+  under: copy.usage.usageLimitsView.underPace,
+}
 
 export function UsageLimitsView(): JSX.Element {
   const state = useUsageLimitsState()
@@ -79,20 +83,20 @@ function LimitsWindow({ window, now }: { window: UsageLimitWindow; now: number }
   const pace = reset ? null : usageWindowPace(window, now)
   const used = reset ? null : window.status === 'rejected' && window.usedPercent === null ? 100 : window.usedPercent
   const figure = reset
-    ? 'Reset'
+    ? copy.usage.usageLimitsView.reset
     : window.status === 'rejected'
-      ? 'Limit reached'
+      ? copy.usage.usageLimitsView.limitReached
       : used === null
         ? '—'
         : `${Math.round(used)}%`
   const resets =
     window.resetsAt !== null && !reset
-      ? `Resets in ${formatUsageResetIn(window.resetsAt, now)}`
+      ? copy.usage.usageLimitsView.resetsIn(formatUsageResetIn(window.resetsAt, now))
       : reset
-        ? 'Reset'
+        ? copy.usage.usageLimitsView.reset
         : null
   const words = [
-    figure === '—' ? null : `${figure}${used !== null && !reset ? ' used' : ''}`,
+    figure === '—' ? null : used !== null && !reset ? copy.usage.usageLimitsView.figureUsed(figure) : figure,
     resets,
     pace ? PACE_WORDS[pace.pace] : null,
   ]
@@ -110,7 +114,7 @@ function LimitsWindow({ window, now }: { window: UsageLimitWindow; now: number }
         <span className="flex items-baseline gap-1.5">
           <span className="text-title font-semibold tracking-tight text-[color:var(--text-strong)]">{figure}</span>
           {used !== null && !reset && window.status !== 'rejected' ? (
-            <span className="text-meta text-[color:var(--text-muted)]">used</span>
+            <span className="text-meta text-[color:var(--text-muted)]">{copy.usage.usageLimitsView.used}</span>
           ) : null}
         </span>
       </div>

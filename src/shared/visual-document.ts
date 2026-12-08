@@ -4,6 +4,8 @@
 // cap, the variables a visual colours with, and the stylesheet its document
 // opens with.
 
+import { copy } from './copy'
+
 /**
  * Past this a fence is shown as its source. A chart is a few kilobytes of
  * SVG; one this size is data pasted as markup, and building a frame of it on
@@ -14,8 +16,8 @@ export const MAX_VISUAL_SOURCE = 256 * 1024
 /** Past this a visual's frame stops growing and its document scrolls. */
 export const VISUAL_FRAME_MAX_HEIGHT = 900
 
-export const VISUAL_TOO_LARGE = 'the visual is larger than 256 KB'
-export const VISUAL_EMPTY = 'the visual has nothing to draw'
+export const VISUAL_TOO_LARGE = copy.shared.visualDocument.theVisualIsLargerThan
+export const VISUAL_EMPTY = copy.shared.visualDocument.theVisualHasNothingTo
 
 /**
  * The names a visual colours and sets type with, and the semantic token each

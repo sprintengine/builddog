@@ -214,6 +214,7 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
       const as = own ? setAsideName(name, to) : name
       // Two names taken in the old folder: nothing is renamed over either.
       if (own && exists(join(from, as))) {
+        // not-copy: This reason only reaches the diagnostics log, as the move's error.
         return stop(`${join(from, name)} and ${join(from, as)} both exist`)
       }
       try {
@@ -291,6 +292,7 @@ export function moveDataFolder(options: MoveDataFolderOptions): DataFolderMove {
 
 /** A sentence for the diagnostics log about a move worth noting, or null for one that is not. */
 export function describeDataFolderMove(move: DataFolderMove, what: string): string | null {
+  // not-copy-block: These sentences only go into the diagnostics log (see dataFolderMoveLines).
   switch (move.outcome) {
     case 'moved':
       return move.linked
@@ -326,5 +328,6 @@ function joinedEntries(move: DataFolderMove): string {
 function setAsideSentence(move: DataFolderMove): string {
   if (!move.setAside?.length) return ''
   const list = move.setAside.map((entry) => `${entry.name} as ${entry.as}`).join(', ')
+  // not-copy: This sentence only goes into the diagnostics log (see dataFolderMoveLines).
   return ` The old folder had its own of some of them, so the new folder's copies were kept beside them: ${list}.`
 }

@@ -100,6 +100,7 @@ export function resolveStaticFile(root: string, pathname: string): string | null
 
 /** How long a path may be cached: hashed assets for good, fixed-name fonts for a day, the rest never. */
 export function cacheControlFor(pathname: string): string {
+  // not-copy: A Cache-Control header value, which the browser reads and no person does.
   if (pathname.startsWith('/assets/')) return 'public, max-age=31536000, immutable'
   if (pathname.startsWith('/fonts/')) return 'public, max-age=86400'
   return 'no-store'

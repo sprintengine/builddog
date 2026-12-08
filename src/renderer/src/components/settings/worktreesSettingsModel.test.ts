@@ -166,6 +166,20 @@ test('only ready slots and clean, unused worktrees outside the pool can be remov
   expect(row('locked').removal).toBeNull()
 })
 
+test('a slot in a pool that another copy of the app manages is marked so, and cannot be removed from here', () => {
+  const [mine] = inventory.projects
+  const [elsewhere] = buildWorktreeProjects(
+    { ...inventory, projects: [{ ...mine!, pool: { ...mine!.pool!, heldByOtherInstance: true } }] },
+    workspaces,
+    NOW,
+  )
+  const ready = elsewhere!.poolRows.find((r) => r.name === 'pool-04')!
+  expect(ready.managedElsewhere).toBe(true)
+  expect(ready.removal).toBeNull()
+  expect(row('pool-04').managedElsewhere).toBe(false)
+  expect(row('merged-by-hand').managedElsewhere).toBe(false)
+})
+
 test('totals count every worktree by state and add their sizes', () => {
   const totals = worktreeTotals([project])
   expect(totals.count).toBe(13)

@@ -2,6 +2,7 @@ import type { StudioModuleSummary } from '../../../../packages/studio-protocol/s
 import { extensionsApi } from './extensions'
 import { windowModuleLifecycle } from './moduleLifecycle'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The person's module switches, as the window's Studio holds them. The Studio
 // keeps each switch and starts or stops what runs there (`extension.setEnabled`);
@@ -101,7 +102,7 @@ export function createStudioModuleSwitches(deps: {
   }
 }
 
-const NO_STUDIO = 'This window has no BuildDog connection to switch modules on.'
+const NO_STUDIO = copy.studio.moduleSwitches.thisWindowHasNoBuildDog
 
 let shared: StudioModuleSwitches | null = null
 

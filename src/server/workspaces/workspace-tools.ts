@@ -3,13 +3,19 @@ import { homedir } from 'node:os'
 import type { WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import type { TerminalSessionSnapshot } from '../../shared/electron-api'
 import type { Workspace } from '../../shared/workspace'
-import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import {
+  isGuestDevice,
+  type McpConnectionContext,
+  type McpToolRegistration,
+  type McpToolResult,
+} from '../../shared/modules/mcp-tools'
 import type { WorkspaceCreateRequest, WorkspaceCreateResult } from '../../main/workspace-registry-service'
 import type { WorkspaceMutationActor } from '../../main/workspace-sync-service'
 import { workspaceStoresRoot } from '../../main/workspace-store'
 import { refuseWorkspaceFolder } from '../../main/automation/workspace-folder-guard'
 import { isThisMachinesChat, workspaceRecordView, type StudioWorkspaceList } from './studio-workspace-list'
 import type { StudioWorkspaceReads } from './studio-workspace-reads'
+import { copy } from '../../shared/copy'
 
 // The agents' `workspace.*` tools: the workspaces this Studio holds, read and
 // made in its own registry, and a project's checkout and extensions read where
@@ -51,8 +57,7 @@ export type WorkspaceToolsDeps = {
   workspaceExtensions: StudioWorkspaceReads['extensions']
 }
 
-const DEVICE_FOLDER_REFUSED =
-  'A paired device names only folders inside the projects this machine has open. Open that project on this machine first.'
+const DEVICE_FOLDER_REFUSED = copy.server.workspaces.workspaceTools.aPairedDeviceNamesOnly
 
 export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistration[] {
   // A paired device reaches this machine's own workspaces, never this
@@ -97,7 +102,8 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
       const workspaceId = requireString(args, 'workspaceId')
       if (typeof workspaceId !== 'string') return workspaceId
       const workspace = findWorkspace(workspaceId, context)
-      if (!workspace) return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+      if (!workspace)
+        return failure('unknown_workspace', copy.server.workspaces.workspaceTools.workspaceIsNotKnownTo(workspaceId))
       return success({
         workspace: workspaceProjection(workspace),
         agents: Object.keys(workspace.agents).map((agentId) => agentProjection(workspace, agentId)),
@@ -134,7 +140,7 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
           dataDirs: [workspaceStoresRoot(), ...(deps.studioDataDirs?.() ?? [])],
         })
         if (refused) {
-          return failure('folder_refused', `${refused} Open the project's own folder instead.`)
+          return failure('folder_refused', copy.server.workspaces.workspaceTools.openTheProjectsOwnFolder(refused))
         }
       }
       // Synchronous authority: the id comes back from the same call that
@@ -264,8 +270,9 @@ export function workspaceAgentView(
   }
 }
 
+/** A paired device that is not the owner's own: held to this machine's own workspaces and projects. */
 function isPairedDevice(context: McpConnectionContext | undefined): boolean {
-  return context?.metadata?.kind === 'remote-tailnet'
+  return isGuestDevice(context)
 }
 
 function success(structured: Record<string, unknown>): McpToolResult {
@@ -287,7 +294,7 @@ function failure(code: string, message: string): McpToolResult {
 function requireString(args: Record<string, unknown>, key: string): string | McpToolResult {
   const value = args[key]
   if (typeof value !== 'string' || value.trim().length === 0) {
-    return failure('invalid_arguments', `"${key}" must be a non-empty string.`)
+    return failure('invalid_arguments', copy.server.workspaces.workspaceTools.mustBeANonEmpty(key))
   }
   return value.trim()
 }
@@ -299,7 +306,7 @@ function optionalString(value: unknown): string | undefined {
 function firstInvalidOptionalString(args: Record<string, unknown>, keys: string[]): McpToolResult | null {
   for (const key of keys) {
     if (args[key] !== undefined && typeof args[key] !== 'string') {
-      return failure('invalid_arguments', `"${key}" must be a string when provided.`)
+      return failure('invalid_arguments', copy.server.workspaces.workspaceTools.mustBeAStringWhen(key))
     }
   }
   return null

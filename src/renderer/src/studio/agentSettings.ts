@@ -33,6 +33,7 @@ import type {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to its Studio's agent CLIs and launch settings: the
 // Studio protocol's `cliRuntimes.*`, `cliVersions.*`, `cliModels.*`,
@@ -97,7 +98,7 @@ async function call<M extends StudioMethod>(
 ): Promise<StudioMethodResult<M>> {
   const client = await windowStudioClient()
   if (!client.supports(capability))
-    throw new Error(UNSERVED[capability] ?? `This copy of BuildDog does not serve ${method}.`)
+    throw new Error(UNSERVED[capability] ?? copy.studio.agentSettings.thisCopyOfBuildDogDoes(method))
   return client.request(method, params)
 }
 

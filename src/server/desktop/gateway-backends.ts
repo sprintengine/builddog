@@ -19,6 +19,7 @@ import { getPluginRegistry } from '../../main/plugin-registry-instance'
 import { readRepositoryIdentity } from '../../main/repository-identity'
 import { effectiveAgentLaunchSettings, type AgentLaunchSettings } from '../../shared/launch-settings'
 import { agentWorktreePaths } from '../../shared/worktree-paths'
+import { copy } from '../../shared/copy'
 
 // The gateway's automation backends that are the server's own: backlog reads
 // and writes, the mobile companion's snapshot and command lane, agent
@@ -61,7 +62,7 @@ export const createAgentWorktreeHere: AutomationBackends['createAgentWorktree'] 
   baseRef,
 }) => {
   const paths = agentWorktreePaths(workspaceRoot, name, worktreeBranchPrefix())
-  if (!paths) return { error: `"${name}" does not reduce to a usable worktree name.` }
+  if (!paths) return { error: copy.server.desktop.gatewayBackends.doesNotReduceToA(name) }
   const named = baseRef?.trim()
   const created = await createGitWorktree({
     repoRoot: workspaceRoot,
@@ -82,7 +83,7 @@ export const createAgentWorktreeHere: AutomationBackends['createAgentWorktree'] 
     // call's client would give up long before an install ends.
     dependencyInstall: 'start',
   })
-  if (!created.ok) return { error: created.message ?? 'Git worktree creation failed.' }
+  if (!created.ok) return { error: created.message ?? copy.server.desktop.gatewayBackends.gitWorktreeCreationFailed }
   const installing = startedDependencyInstall(created.data.dependencyInstall)
   return {
     worktreePath: created.data.path,

@@ -5,6 +5,7 @@ import type { WebContents } from 'electron'
 import type { BrowserPointerEvent } from '../../shared/browser'
 import type { BrowserDownload } from './browser-manager'
 import { sendPageInput } from './guest-input'
+import { copy } from '../../shared/copy'
 
 // The agent's hands on a browser tab (browser-pane epic, child 6). One
 // in-process DevTools-protocol session per tab, shared with the appearance
@@ -389,7 +390,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
     if (!entry) return
     entry.status = download.state === 'completed' ? 'succeeded' : 'failed'
     entry.completedAt = new Date().toISOString()
-    if (download.state !== 'completed') entry.error = `The download was ${download.state}.`
+    if (download.state !== 'completed') entry.error = copy.main.browser.browserControl.theDownloadWas(download.state)
   })
 
   function nextActionId(): string {
@@ -403,7 +404,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
 
   async function session(tabId: string): Promise<Session | BrowserControlError> {
     const wc = manager.webContentsOf(tabId)
-    if (!wc || wc.isDestroyed()) return fail('no_tab', `Browser tab "${tabId}" is not open.`)
+    if (!wc || wc.isDestroyed()) return fail('no_tab', copy.main.browser.browserControl.browserTabIsNotOpen(tabId))
     let existing = sessions.get(tabId)
     if (existing && existing.wc !== wc) {
       existing.dispose()
@@ -453,7 +454,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
     const { dbg } = existing
     if (!existing.attached || !dbg.isAttached()) {
       if (wc.isDevToolsOpened()) {
-        return fail('cdp', 'DevTools is open on this tab; close it to let the agent drive the page.')
+        return fail('cdp', copy.main.browser.browserControl.devToolsIsOpenOnThis)
       }
       try {
         if (!dbg.isAttached()) dbg.attach('1.3')
@@ -463,7 +464,10 @@ export function createBrowserControl(manager: BrowserControlManager) {
         await dbg.sendCommand('Page.enable')
         existing.attached = true
       } catch (error) {
-        return fail('cdp', `Could not attach to the page: ${error instanceof Error ? error.message : String(error)}`)
+        return fail(
+          'cdp',
+          copy.main.browser.browserControl.couldNotAttachToThe(error instanceof Error ? error.message : String(error)),
+        )
       }
     }
     return existing
@@ -498,7 +502,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
         { text?: string; exception?: Record<string, unknown>; url?: string; lineNumber?: number } | undefined
       const text = details?.exception
         ? describeRemoteObject(details.exception)
-        : (details?.text ?? 'Uncaught exception')
+        : (details?.text ?? copy.main.browser.browserControl.uncaughtException)
       pushBounded(s.console, CONSOLE_BUFFER_MAX, {
         level: 'error',
         text: `Uncaught ${text}`.slice(0, 2000),
@@ -596,7 +600,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
         timeout: timeoutMs,
       }),
       timeoutMs,
-      `The page did not answer within ${timeoutMs}ms.`,
+      copy.main.browser.browserControl.thePageDidNotAnswer(timeoutMs),
     )) as {
       result: { value?: unknown; type?: string; description?: string }
       exceptionDetails?: { text?: string; exception?: Record<string, unknown> }
@@ -607,7 +611,9 @@ export function createBrowserControl(manager: BrowserControlManager) {
       const ex = result.exceptionDetails
       return {
         value: undefined,
-        exception: ex.exception ? describeRemoteObject(ex.exception) : (ex.text ?? 'Evaluation failed'),
+        exception: ex.exception
+          ? describeRemoteObject(ex.exception)
+          : (ex.text ?? copy.main.browser.browserControl.evaluationFailed),
       }
     }
     return { value: result.result.value, exception: null }
@@ -629,7 +635,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
     const epoch = manager.epochOf(tabId)
     const checkpoint = () =>
       manager.epochOf(tabId) !== epoch
-        ? fail('interrupted', 'The person took over the browser; the action was abandoned.')
+        ? fail('interrupted', copy.main.browser.browserControl.thePersonTookOverThe)
         : null
     const entry: ActionEntry = {
       id: nextActionId(),
@@ -684,11 +690,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
 
   function dialogOpen(dialog: BrowserDialog, justOpened = false): BrowserControlError {
     const what = dialog.type === 'beforeunload' ? 'leave-page' : dialog.type
-    return fail(
-      'dialog_open',
-      `${justOpened ? 'The page opened' : 'The page has'} a ${what} dialog${dialog.message ? `: "${dialog.message}"` : ''}. ` +
-        'It holds the page until it is answered: answer it with browser.dialog (accept or dismiss).',
-    )
+    return fail('dialog_open', copy.main.browser.browserControl.thePageHasADialog(justOpened, what, dialog.message))
   }
 
   /**
@@ -708,7 +710,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
 
   /** Scrolls the target into view and returns its viewport-centre point. */
   async function locate(s: Session, target: Target): Promise<{ x: number; y: number } | BrowserControlError> {
-    if (!target.ref && !target.selector) return fail('invalid', 'Give a snapshot ref (e.g. "e12") or a CSS selector.')
+    if (!target.ref && !target.selector) return fail('invalid', copy.main.browser.browserControl.giveASnapshotRefE)
     const { value, exception } = await evaluateRaw(
       s,
       `(() => {
@@ -728,12 +730,12 @@ export function createBrowserControl(manager: BrowserControlManager) {
       return fail(
         'not_found',
         target.ref
-          ? `Ref "${target.ref}" is not in the last snapshot; take a new one.`
-          : `No element matches "${target.selector}".`,
+          ? copy.main.browser.browserControl.refIsNotInThe(target.ref)
+          : copy.main.browser.browserControl.noElementMatches(target.selector),
       )
     }
     if (found.hidden || typeof found.x !== 'number' || typeof found.y !== 'number')
-      return fail('not_visible', 'The element is not visible.')
+      return fail('not_visible', copy.main.browser.browserControl.theElementIsNotVisible)
     noteViewport(s, found.vw, found.vh)
     return { x: found.x, y: found.y }
   }
@@ -780,10 +782,11 @@ export function createBrowserControl(manager: BrowserControlManager) {
         const image = await withDeadline(
           s.wc.capturePage(),
           CAPTURE_TIMEOUT_MS,
-          'The page did not render a capture in time.',
+          copy.main.browser.browserControl.thePageDidNotRender,
         )
         const size = image.getSize()
-        if (size.width === 0 || size.height === 0) return fail('cdp', 'The page has no visible area to capture.')
+        if (size.width === 0 || size.height === 0)
+          return fail('cdp', copy.main.browser.browserControl.thePageHasNoVisible)
         const scale = Math.min(1, SCREENSHOT_MAX_EDGE / Math.max(size.width, size.height))
         const resized =
           scale < 1
@@ -909,11 +912,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
 
     async press(tabId: string, chord: string): Promise<ActionResult | BrowserControlError> {
       const parsed = parseKeyChord(chord)
-      if (!parsed)
-        return fail(
-          'invalid',
-          `"${chord}" is not a key I can press. Use names like Enter, Tab, Escape, ArrowDown, Shift+Tab, Meta+a.`,
-        )
+      if (!parsed) return fail('invalid', copy.main.browser.browserControl.isNotAKeyI(chord))
       return act(tabId, 'press', chord, async (s, checkpoint) => {
         const interrupted = checkpoint()
         if (interrupted) return interrupted
@@ -1004,7 +1003,8 @@ export function createBrowserControl(manager: BrowserControlManager) {
       tabId: string,
       condition: { text?: string; selector?: string; gone?: boolean; timeoutMs?: number },
     ): Promise<ActionResult | BrowserControlError> {
-      if (!condition.text && !condition.selector) return fail('invalid', 'Give `text` or `selector` to wait for.')
+      if (!condition.text && !condition.selector)
+        return fail('invalid', copy.main.browser.browserControl.giveTextOrSelectorTo)
       const timeoutMs = clampWait(condition.timeoutMs)
       return act(
         tabId,
@@ -1024,9 +1024,9 @@ export function createBrowserControl(manager: BrowserControlManager) {
             if (interrupted) return interrupted
             if (Date.now() >= deadline) {
               const what = condition.selector
-                ? `an element matching "${condition.selector}"`
-                : `the text "${condition.text}"`
-              return fail('timeout', `Waited ${timeoutMs}ms for ${what} to ${condition.gone ? 'disappear' : 'appear'}.`)
+                ? copy.main.browser.browserControl.anElementMatching(condition.selector)
+                : copy.main.browser.browserControl.theText(condition.text)
+              return fail('timeout', copy.main.browser.browserControl.waitedFor(timeoutMs, what, condition.gone))
             }
             await new Promise((resolve) => setTimeout(resolve, WAIT_POLL_MS))
           }
@@ -1042,7 +1042,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
       const s = await session(tabId)
       if ('ok' in s) return s
       const open = s.dialog
-      if (!open) return fail('no_dialog', 'No dialog is open on this tab.')
+      if (!open) return fail('no_dialog', copy.main.browser.browserControl.noDialogIsOpenOn)
       try {
         await withDeadline(
           s.dbg.sendCommand('Page.handleJavaScriptDialog', {
@@ -1050,7 +1050,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
             ...(answer.promptText !== undefined ? { promptText: answer.promptText } : {}),
           }),
           CAPTURE_TIMEOUT_MS,
-          'The page did not take the answer in time.',
+          copy.main.browser.browserControl.thePageDidNotTake,
         )
       } catch (error) {
         return fail(
@@ -1131,7 +1131,7 @@ const acting = new AsyncLocalStorage<ActToken>()
 class AbandonedError extends Error {}
 
 function stopIfAbandoned(): void {
-  if (acting.getStore()?.abandoned) throw new AbandonedError('The action was abandoned when the page opened a dialog.')
+  if (acting.getStore()?.abandoned) throw new AbandonedError(copy.main.browser.browserControl.theActionWasAbandonedWhen)
 }
 
 function withDeadline<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {

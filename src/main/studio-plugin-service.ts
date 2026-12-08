@@ -200,6 +200,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       await rm(temp, { force: true }).catch(() => undefined)
       // The decision still stands for this run; only the record failed. Say so
       // rather than silently re-answering on every open.
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       warn(
         'BuildDog plugin acknowledgement not recorded',
         'The hook acknowledgement for the built-in plugin could not be written, so it will be answered again next run.',
@@ -213,6 +214,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
   async function install(workspaceRoot: string): Promise<void> {
     const version = await bundledVersion()
     if (version === '') {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       warn(
         'BuildDog plugin missing from this build',
         'The built-in BuildDog plugin did not ship with this build, so no workspace receives it.',
@@ -240,6 +242,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
         otherAgentStateSpecs: options.listAgentStateSpecs?.() ?? [],
       })
       if (removed.length > 0) {
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         options.logDiagnostic?.({
           level: 'info',
           title: 'Workspace tidied',
@@ -260,6 +263,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       warnings: [] as string[],
       excludeFile: null,
     }))
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     for (const warning of plugin.warnings) warn('BuildDog skill copy not removed', warning)
     const retired = [
       ...plugin.removed,
@@ -268,6 +272,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       ...(plugin.excludeFile ? [plugin.excludeFile] : []),
     ]
     if (retired.length > 0) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       options.logDiagnostic?.({
         level: 'info',
         title: 'Workspace tidied',
@@ -305,9 +310,11 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       },
     })
     if (!result.ok) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       warn('BuildDog plugin install failed', result.message)
       return
     }
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     for (const warning of result.warnings) warn('BuildDog plugin install warning', warning)
     done.set(key, {
       workspaceRoot,
@@ -340,6 +347,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       root,
       next.catch(() => {}),
     )
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     await next.catch((error) => warn('BuildDog plugin install threw', describe(error)))
   }
 

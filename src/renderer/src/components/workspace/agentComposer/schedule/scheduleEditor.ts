@@ -5,6 +5,7 @@
 // else opens on Cron, as written.
 
 import { parseCronSchedule, type CronLine } from '../../../../../../shared/cron'
+import { copy } from '../../../../../../shared/copy'
 
 export type ScheduleTab = 'daily' | 'weekly' | 'monthly' | 'cron'
 
@@ -125,8 +126,31 @@ function clockText(time: ScheduleTime): string {
   return `${clock} ${meridiem}`
 }
 
-const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+// not-copy: the parser matches these against the short weekday names that Intl.DateTimeFormat writes for en-US, so they must stay exactly as that format writes them.
+const INTL_WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const WEEKDAY_SHORT = [
+  copy.workspace.agentComposer.schedule.scheduleEditor.sun,
+  copy.workspace.agentComposer.schedule.scheduleEditor.mon,
+  copy.workspace.agentComposer.schedule.scheduleEditor.tue,
+  copy.workspace.agentComposer.schedule.scheduleEditor.wed,
+  copy.workspace.agentComposer.schedule.scheduleEditor.thu,
+  copy.workspace.agentComposer.schedule.scheduleEditor.fri,
+  copy.workspace.agentComposer.schedule.scheduleEditor.sat,
+]
+const MONTH_SHORT = [
+  copy.workspace.agentComposer.schedule.scheduleEditor.jan,
+  copy.workspace.agentComposer.schedule.scheduleEditor.feb,
+  copy.workspace.agentComposer.schedule.scheduleEditor.mar,
+  copy.workspace.agentComposer.schedule.scheduleEditor.apr,
+  copy.workspace.agentComposer.schedule.scheduleEditor.may,
+  copy.workspace.agentComposer.schedule.scheduleEditor.jun,
+  copy.workspace.agentComposer.schedule.scheduleEditor.jul,
+  copy.workspace.agentComposer.schedule.scheduleEditor.aug,
+  copy.workspace.agentComposer.schedule.scheduleEditor.sep,
+  copy.workspace.agentComposer.schedule.scheduleEditor.oct,
+  copy.workspace.agentComposer.schedule.scheduleEditor.nov,
+  copy.workspace.agentComposer.schedule.scheduleEditor.dec,
+]
 
 /**
  * A run time as the schedule readout says it, in the schedule's own zone:
@@ -150,7 +174,7 @@ export function formatRunTimes(instants: number[], timeZone: string, now: number
     const get = (type: Intl.DateTimeFormatPartTypes) => read.find((part) => part.type === type)?.value ?? ''
     return {
       date: `${get('year')}-${get('month')}-${get('day')}`,
-      weekday: WEEKDAY_SHORT.indexOf(get('weekday')),
+      weekday: INTL_WEEKDAY_SHORT.indexOf(get('weekday')),
       day: Number(get('day')),
       month: Number(get('month')),
       clock: clockText(Number(get('hour')) * 60 + Number(get('minute'))),
@@ -167,8 +191,8 @@ export function formatRunTimes(instants: number[], timeZone: string, now: number
     // the date, and the same time on another day drops the time.
     if (before?.date === at.date) return at.clock
     const clock = before?.clock === at.clock ? '' : ` ${at.clock}`
-    if (at.date === today) return `Today${clock}`
-    if (at.date === tomorrow) return `Tomorrow${clock}`
+    if (at.date === today) return copy.workspace.agentComposer.schedule.scheduleEditor.today(clock)
+    if (at.date === tomorrow) return copy.workspace.agentComposer.schedule.scheduleEditor.tomorrow(clock)
     return `${WEEKDAY_SHORT[at.weekday] ?? ''} ${at.day} ${MONTH_SHORT[at.month - 1] ?? ''}${clock}`
   })
 }

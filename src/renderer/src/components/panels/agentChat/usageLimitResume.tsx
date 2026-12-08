@@ -2,6 +2,9 @@
 // it resets, and Resume at reset, which has Studio send the chat a short "carry
 // on" once it has. With the resume scheduled the row says when it goes out,
 // and Cancel takes it back. A resume the chat refused says why, with Retry.
+// A chat that was working when the app last stopped or crashed gets the same
+// row for the minute before it is sent on: that the app restarted, when it
+// carries on, and Cancel.
 // The chat's server keeps the resumes and sends them; the row draws what it
 // says of the chat (`usageLimits` frames, `conversation.usageLimits`), and
 // each button asks it.
@@ -10,7 +13,7 @@ import { memo, type JSX } from 'react'
 
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import type { UsageLimitResumeNotice } from '../../../../../shared/usage-limit-resume'
-import { formatUsageResetIn, usageProviderLabel } from '../../../../../shared/usage-limits'
+import { formatUsageResetIn, usageProviderLabel, type UsageLimitProvider } from '../../../../../shared/usage-limits'
 import { GhostButton, LinkButton } from '../../ui'
 import { ComposerTrayRow } from './composerTray'
 import { formatTimeOfDay } from '../../../utils/clockFormat'
@@ -29,7 +32,7 @@ export function formatResumeClock(at: number, now: number): string {
 
 /** The notice in words: "Claude's session limit is used up. It resets at 23:40 (in 2h 13m)." */
 export function usageLimitResumeWords(
-  notice: Pick<UsageLimitResumeNotice, 'provider' | 'limit' | 'resumeAt' | 'resetsAt'>,
+  notice: Pick<UsageLimitResumeNotice, 'limit' | 'resumeAt' | 'resetsAt'> & { provider: UsageLimitProvider },
   now: number,
 ): string {
   const words = copy.panels.agentChat.usageLimitResume
@@ -96,9 +99,30 @@ export function UsageLimitNoticeRow({
       </ComposerTrayRow>
     )
   }
+  if (notice.reason === 'restart') {
+    if (notice.resumeAt === null) return null
+    return (
+      <ComposerTrayRow
+        tone="neutral"
+        actions={
+          act ? (
+            <GhostButton size="xs" onClick={() => act('cancel')}>
+              {copy.panels.agentChat.usageLimitResume.cancel}
+            </GhostButton>
+          ) : null
+        }
+      >
+        {copy.panels.agentChat.usageLimitResume.restartCarriesOnAt(
+          formatResumeClock(notice.resumeAt, now),
+          formatUsageResetIn(notice.resumeAt, now),
+        )}
+      </ComposerTrayRow>
+    )
+  }
+  if (notice.provider === null) return null
   // Nothing scheduled and the limit has reset: the notice is no longer true.
   if (notice.resumeAt === null && notice.resetsAt !== null && notice.resetsAt <= now) return null
-  const words = usageLimitResumeWords(notice, now)
+  const words = usageLimitResumeWords({ ...notice, provider: notice.provider }, now)
 
   if (notice.resumeAt !== null) {
     return (

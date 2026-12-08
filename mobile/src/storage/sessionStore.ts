@@ -3,6 +3,7 @@ import { MobileSession } from "../api/types";
 import { readChatGrouping, type ChatGrouping } from "../features/conversations/chatGrouping";
 import { readFollowUpBehavior, type FollowUpBehavior } from "../features/conversations/followUp";
 import type { ThemePreference } from "../theme/ThemeProvider";
+import { copy } from "../../../src/shared/copy";
 
 export interface SessionStorageAdapter {
   isAvailable(): Promise<boolean>;
@@ -102,7 +103,7 @@ export const createThemePreferenceStore = (adapter: SessionStorageAdapter | null
       cachedPreference = preference;
       const activeAdapter = await getAvailableAdapter(adapter);
       if (!activeAdapter) {
-        throw new Error("Secure storage is unavailable; the theme preference was not persisted.");
+        throw new Error(copy.phone.storage.sessionStore.themeNotPersisted);
       }
 
       await activeAdapter.setItem(themePreferenceKey, preference);
@@ -122,7 +123,7 @@ export const createThemePreferenceStore = (adapter: SessionStorageAdapter | null
       cachedAgentCharacters = enabled;
       const activeAdapter = await getAvailableAdapter(adapter);
       if (!activeAdapter) {
-        throw new Error("Secure storage is unavailable; the agent characters setting was not persisted.");
+        throw new Error(copy.phone.storage.sessionStore.agentCharactersNotPersisted);
       }
 
       await activeAdapter.setItem(agentCharactersKey, enabled ? "on" : "off");

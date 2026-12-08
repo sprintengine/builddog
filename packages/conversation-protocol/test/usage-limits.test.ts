@@ -137,6 +137,24 @@ test('a notice it cannot read is none, and the frame needs its key, its setting 
     assert.equal(parseConversationServerFrame({ type: 'usageLimits', ...broken }), null, JSON.stringify(broken))
 })
 
+test("a restart's notice names no provider, and a limit's without one is none", () => {
+  const frame = (notice: Record<string, unknown>) =>
+    parseConversationServerFrame({ type: 'usageLimits', key, notice, autoResume: true, limits: [] })
+  const restart = frame({ reason: 'restart', provider: null, limit: null, resetsAt: null, hitAt: 10, resumeAt: 70 })
+  assert.ok(restart?.type === 'usageLimits')
+  assert.deepEqual(restart.notice, {
+    reason: 'restart',
+    provider: null,
+    limit: null,
+    resetsAt: null,
+    hitAt: 10,
+    resumeAt: 70,
+  })
+  const unnamed = frame({ provider: null, limit: null, resetsAt: null, hitAt: 10, resumeAt: 70 })
+  assert.ok(unnamed?.type === 'usageLimits')
+  assert.equal(unnamed.notice, null)
+})
+
 test('a usageLimits frame names at most the bound of plans and of windows', () => {
   const frame = parseConversationServerFrame({
     type: 'usageLimits',

@@ -81,7 +81,7 @@ function useResolvedBacklogItemLinks(input: {
       try {
         const opened = await openBacklogLink({ workspaceId, workspaceRoot, item, link, providers })
         if (!opened) {
-          setLinkError(`Couldn’t open ${link.label}. The linked target is unavailable.`)
+          setLinkError(copy.backlog.backlogLinksSection.couldntOpenTheLinkedTarget(link.label))
         }
       } catch (error) {
         setLinkError(error instanceof Error ? error.message : String(error))

@@ -2977,6 +2977,14 @@ test('automation', async () => {
       name: 'widget_read',
       description: 'reads',
       inputSchema: { type: 'object' },
+      mutates: false,
+      handler: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }),
+    }
+    // A module's tool that does not say whether it changes anything is a write.
+    const moduleUndeclared: McpToolRegistration = {
+      name: 'widget_poke',
+      description: 'pokes',
+      inputSchema: { type: 'object' },
       handler: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }),
     }
     const resolveWidgetTools = createStudioGatewayTools({
@@ -2985,11 +2993,13 @@ test('automation', async () => {
       resolveModuleTools: () => [
         { moduleId: 'widgets', moduleDisplayName: 'Widgets', registration: moduleWrites },
         { moduleId: 'widgets', moduleDisplayName: 'Widgets', registration: moduleReads },
+        { moduleId: 'widgets', moduleDisplayName: 'Widgets', registration: moduleUndeclared },
       ],
       isModuleEnabled: () => true,
     })
     assert.equal(isStudioGatewayMutation('widget_write', resolveWidgetTools), true)
     assert.equal(isStudioGatewayMutation('widget_read', resolveWidgetTools), false)
+    assert.equal(isStudioGatewayMutation('widget_poke', resolveWidgetTools), true)
     assert.equal(
       isStudioGatewayMutation('widget_write'),
       false,
@@ -3003,7 +3013,12 @@ test('automation', async () => {
     assert.equal(
       requiredScopeForTool('widget_read', isStudioGatewayMutation('widget_read', resolveWidgetTools)),
       'workspace:read',
-      'and an undeclared one stays on the read scope',
+      'a tool that declares it only reads stays on the read scope',
+    )
+    assert.equal(
+      requiredScopeForTool('widget_poke', isStudioGatewayMutation('widget_poke', resolveWidgetTools)),
+      'workspace:operate',
+      'and one that declares nothing needs the operate scope',
     )
   }
 

@@ -5,6 +5,7 @@
 //
 // Traces ../multicode/src/renderer/src/components/ui/LifecycleGlyph.tsx.
 import type { ThemeColors } from "../../theme/tokens";
+import { copy } from "../../../../src/shared/copy";
 
 // One shape-coded lifecycle vocabulary, carrying Backlog readiness.
 // State reads by shape (ring / dashed / gauge / "!" / check /
@@ -33,21 +34,21 @@ export type LifecycleState =
   | "failed";
 
 export const LIFECYCLE_LABEL: Record<LifecycleState, string> = {
-  todo: "To do",
-  idea: "Idea",
-  ready: "Ready",
-  in_progress: "In progress",
-  paused: "Paused",
-  review: "In review",
-  needs_input: "Needs input",
-  recorded: "Recorded",
-  done: "Done",
-  canceled: "Canceled",
-  approved_auto: "Approved automatically",
-  done_unmerged: "Complete · not merged",
-  done_merged: "Merged",
-  archived: "Archived",
-  failed: "Failed",
+  todo: copy.phone.components.glyphs.lifecycleTone.toDo,
+  idea: copy.phone.components.glyphs.lifecycleTone.idea,
+  ready: copy.phone.components.glyphs.lifecycleTone.ready,
+  in_progress: copy.phone.components.glyphs.lifecycleTone.inProgress,
+  paused: copy.phone.components.glyphs.lifecycleTone.paused,
+  review: copy.phone.components.glyphs.lifecycleTone.inReview,
+  needs_input: copy.phone.components.glyphs.lifecycleTone.needsInput,
+  recorded: copy.phone.components.glyphs.lifecycleTone.recorded,
+  done: copy.phone.components.glyphs.lifecycleTone.done,
+  canceled: copy.phone.components.glyphs.lifecycleTone.canceled,
+  approved_auto: copy.phone.components.glyphs.lifecycleTone.approvedAutomatically,
+  done_unmerged: copy.phone.components.glyphs.lifecycleTone.completeNotMerged,
+  done_merged: copy.phone.components.glyphs.lifecycleTone.merged,
+  archived: copy.phone.components.glyphs.lifecycleTone.archived,
+  failed: copy.phone.components.glyphs.lifecycleTone.failed,
 };
 
 // Token name per state, not a resolved color: the glyph re-inks with the theme

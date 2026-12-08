@@ -101,8 +101,8 @@ export function ConversationAgentsScreen({
         </View>
       ) : (
         <>
-          {section("Working", working)}
-          {section("Finished", finished)}
+          {section(copy.phone.conversations.conversationAgentsScreen.working, working)}
+          {section(copy.phone.conversations.conversationAgentsScreen.finished, finished)}
           {live.page.hasMore ? (
             <Text style={styles.meta}>{copy.phone.conversations.conversationAgentsScreen.olderSubagentsAreInEarlier}</Text>
           ) : null}

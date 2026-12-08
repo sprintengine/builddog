@@ -11,9 +11,9 @@
 // The picker is expo-file-system's own (`File.pickFileAsync`), already in the
 // app, so no new native module and no new build: pickChatFile.ts.
 
-/** The largest file a desktop takes with a message, as its upload route caps it. */
 import { copy as appCopy } from "../../../../src/shared/copy";
 
+/** The largest file a desktop takes with a message, as its upload route caps it. */
 export const CHAT_FILE_MAX_BYTES = 25 * 1024 * 1024;
 
 /** A file the picker handed back, before it is uploaded. */
@@ -148,7 +148,7 @@ export function splitSentUploads(uploadIds: readonly string[]): { photos: string
 /** What a message still on its way says in place of words it has none of. */
 export function attachmentsOnlyText(uploadIds: readonly string[]): string {
   const { photos, files } = splitSentUploads(uploadIds);
-  if (!files.length) return "Images";
-  if (!photos.length) return files.length === 1 ? files[0]!.name : "Files";
-  return "Attachments";
+  if (!files.length) return appCopy.phone.conversations.chatFiles.images;
+  if (!photos.length) return files.length === 1 ? files[0]!.name : appCopy.phone.conversations.chatFiles.files;
+  return appCopy.phone.conversations.chatFiles.attachments;
 }

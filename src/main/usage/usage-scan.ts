@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // The usage scan: find every agent session log on this machine, decide which
 // changed since the last scan (by each file's size and modified time), and
@@ -280,7 +281,7 @@ async function discoverClaude(projects: string, status: UsageSourceStatus): Prom
   try {
     folders = await listDir(projects)
   } catch (error) {
-    if (!isMissing(error)) status.error = `Could not read ${projects}: ${(error as Error).message}`
+    if (!isMissing(error)) status.error = copy.main.usage.usageScan.couldNotRead(projects, (error as Error).message)
     return []
   }
   const groups: Group[] = []
@@ -333,7 +334,7 @@ async function discoverCodex(codexHome: string, status: UsageSourceStatus): Prom
   try {
     await stat(root)
   } catch (error) {
-    if (!isMissing(error)) status.error = `Could not read ${root}: ${(error as Error).message}`
+    if (!isMissing(error)) status.error = copy.main.usage.usageScan.couldNotRead(root, (error as Error).message)
     return []
   }
   const files: string[] = []
@@ -773,7 +774,7 @@ async function discoverOpencode(
   for (const path of await opencodeDatabases(data)) {
     const db = await openSqlite(path)
     if (!db) {
-      status.error = `Could not open ${path}.`
+      status.error = copy.main.usage.usageScan.couldNotOpen(path)
       continue
     }
     databases.set(path, db)
@@ -793,7 +794,7 @@ async function discoverOpencode(
         })
       }
     } catch (error) {
-      status.error = `Could not read ${path}: ${(error as Error).message}`
+      status.error = copy.main.usage.usageScan.couldNotRead(path, (error as Error).message)
     }
   }
   const legacy = join(data, 'storage', 'message')
@@ -917,7 +918,7 @@ async function discoverGemini(home: string | undefined, status: UsageSourceStatu
   try {
     projects = await listDir(root)
   } catch (error) {
-    if (!isMissing(error)) status.error = `Could not read ${root}: ${(error as Error).message}`
+    if (!isMissing(error)) status.error = copy.main.usage.usageScan.couldNotRead(root, (error as Error).message)
     return []
   }
   const groups: Group[] = []
@@ -1010,7 +1011,7 @@ async function discoverGrok(home: string | undefined, status: UsageSourceStatus)
   try {
     folders = await listDir(root)
   } catch (error) {
-    if (!isMissing(error)) status.error = `Could not read ${root}: ${(error as Error).message}`
+    if (!isMissing(error)) status.error = copy.main.usage.usageScan.couldNotRead(root, (error as Error).message)
     return []
   }
   const groups: Group[] = []

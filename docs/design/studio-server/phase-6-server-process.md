@@ -127,10 +127,11 @@ Paths are relative to the repository root.
 - Agent launches wait on `whenAgentLaunchReady`: the gateway is ready **and**
   `agentIntegrationReady` (the launcher and plugin home are written) has
   settled.
-- Quit is one ordered list of 16 legs (`app-lifecycle.ts`, `runShutdown`):
-  modules (begin), timers, automations, agent state, workspace registry, chat
-  transcripts, terminals, pull requests, chats, canvas, command lists, registry
-  (final), integrations, WSL helpers, telemetry, modules.
+- Quit is one ordered list of legs (`app-lifecycle.ts`, `runShutdown`):
+  timers, browser recordings, canvas, desktop tools, the Studio server's
+  drain, agent state, waiting for the Studio server to exit, integrations,
+  and machines. The chats, terminals, registry and modules are the server's,
+  and it drains them itself while the shell's legs run.
   - Each leg is best-effort.
   - No overall budget applies, except "Restart to update", which allows 10 s
     (`UPDATE_SHUTDOWN_BUDGET_MS`).
@@ -264,7 +265,7 @@ Each change is a recommendation. Section 14 lists them as decisions.
 | D6  | 10.1 lifetime                 | The server exits when its parent exits and no other client is attached                                         | The local server exits with the app, always (owner default). A server never "attaches to an existing one" on the desktop: the app's own lock already rules out a second shell per profile.                                                                                                                                                                                                                 |
 | D7  | 7.2 split                     | The full list of server-owned files                                                                            | Phase 6 moves a **subset** (section 5). Git changelists, pull requests (moved since: 5.2), tours, skills and marketplace, memory, design and the file-explorer data stay with the shell until phase 10.                                                                                                                                                                                                    |
 | D8  | 6.2 gateway                   | The audit and socket move unchanged                                                                            | They move unchanged, plus a server run lock before any unlink, plus an MCP bridge that reconnects (section 6.5).                                                                                                                                                                                                                                                                                           |
-| D9  | 4.2 interfaces                | `StudioPaths` and others                                                                                       | Add `appExecPath` and `helperExecPath` to `StudioPaths`. A guard test forbids `process.execPath` under `src/server/`. Add a `ShellBridge` interface for what is not an agent tool: cipher, the terminal runtime behind two internal service tokens, revealing a tab, power and visibility hints, analytics sink, integrations-ready gate. Agent-facing shell tools are toolsets (6.3).                     |
+| D9  | 4.2 interfaces                | `StudioPaths` and others                                                                                       | Add `appExecPath` and `helperExecPath` to `StudioPaths`. A guard test forbids `process.execPath` under `src/server/`. Add a `ShellBridge` interface for what is not an agent tool: cipher, the terminal runtime behind two internal service tokens, revealing a tab, power and visibility hints, integrations-ready gate. Agent-facing shell tools are toolsets (6.3).                                     |
 | D10 | 4.3 third-party modules       | Open question: capability or API bump                                                                          | Use an `electron-main` host capability, an optional manifest field, and a load-time `require('electron')` interceptor. The host API version is not bumped (section 12.4).                                                                                                                                                                                                                                  |
 | D11 | 6.3 client tools (2026-10-02) | `editor.*`, `tour.*`, `terminal.*`, `agent.launch` and `backlog.work` reach windows through in-process brokers | They become the shell's `editor`, `tour` and `terminal` toolsets on phase 5's mechanism, offered over the control channel, rather than `ShellBridge` members (section 6.3). `ShellBridge` keeps only what is not an agent tool. As built: `agent.*` is a toolset of its own (wire names are `<toolset>.<tool>`), and `backlog.work` stays the server's and launches through `ShellBridge.terminals` (6.3). |
 
@@ -352,7 +353,7 @@ at boot by the flag.** The other process reaches it over the protocol.
 | Owner with the flag on           | Files and services                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Server**                       | `automation.sock`, `sprintengine-studio-mcp-info.json`, `automation-server-info.json`, `automation-settings.json`, `sprintengine-studio-mcp-audit.jsonl`; `tailnet-remote-settings.json`, `tailnet-remote-devices.json`, `tailnet-mesh-connections.json`; `provider-secrets/`, `github-token.bin`, `module-secrets/`; `module-storage/`, `module-enablement.json`, `trusted-modules.json`; scheduled agents; `conversation-attachments/`, conversation plans, approval rules, `conversation-commands-cache.json`; `sprintengine-launch-settings.json`, the CLI runtime and host settings; `workspace-registry.json`, `workspace-backup.json`; `model-discovery-cache.json`, `model-feed-cache.json`, `cli-update-notices.json`; canvas board files (written only through `files.write`, phase 5); checkpoints and their sweep; title generation; companion agents; mobile control; backlog service; `pull-requests/` (the pull request record, a server domain since 2026-10-03, 5.2) |
-| **Shell**                        | Chromium's own files, the pane's partitions included; the canvas service, its worker window and its pending writes (it keeps boards through the server's `files.*`); `window-material.json`, background mode, update channel and install note, color scheme; account refresh tokens; `terminal-snapshots/`, `terminal-startup/`, `agent-state.sock`, `agent-prompts/`, `agent-launch-settings.json` (terminal launches); `integration-ledger.json`, `agent-integration/`, `tool-bin/`, the `~/.sprintengine/bin` launcher and pointer, `~/.sprintengine/instances`; `git-changelists/`; skills, plugins and marketplace caches and installs; tours; design system; hosted card and source feeds; telemetry consent and install id; `module-asset-origin-secret` and the `studio-module://` handler                                                                                                                                                                      |
+| **Shell**                        | Chromium's own files, the pane's partitions included; the canvas service, its worker window and its pending writes (it keeps boards through the server's `files.*`); `window-material.json`, background mode, update channel and install note, color scheme; account refresh tokens; `terminal-snapshots/`, `terminal-startup/`, `agent-state.sock`, `agent-prompts/`, `agent-launch-settings.json` (terminal launches); `integration-ledger.json`, `agent-integration/`, `tool-bin/`, the `~/.sprintengine/bin` launcher and pointer, `~/.sprintengine/instances`; `git-changelists/`; skills, plugins and marketplace caches and installs; tours; design system; hosted card and source feeds; `module-asset-origin-secret` and the `studio-module://` handler                                                                                                                                                                                                        |
 | **Read by both, written by one** | `trusted-modules.json` and `module-enablement.json` (written by the server; read per request by the shell's asset handler); the launcher pointer (written by the shell; read by the server to build MCP entries); `host-context/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 Notes:
@@ -697,7 +698,6 @@ interface ShellBridge {
   terminals: { launchAgent(input: AgentLaunchInput): Promise<AgentLaunchResult> } // backlog.work, scheduled runs, resume in terminal, and the two internal service tokens (12.2)
   reveal: { tab(target): Promise<boolean> } // the reveal-tab capability: a notice clicked, a deep link
   notify(n: ServerNotification): void // OS notification, bell, dock badge
-  analytics(event: AnalyticsEvent): void // consent and install id stay in the shell
   integrationsReady(): Promise<void>
 }
 ```
@@ -715,9 +715,6 @@ activate })` names a reveal target, and the shell carries the click out
   itself, so no closure has to cross the channel. The targets are `remote`
   (the Remote popover) and `app`; the tailnet notifier is the one server-side
   caller today, and it already goes through the bridge in process.
-- **Analytics names are checked on the shell's side** against the closed
-  event list (`isTelemetryEventName`), and the record keeps only plain
-  property values, so a server cannot open a new series.
 - **The integrations gate is one request** the shell answers once its
   launcher and plugin home are written. Like `agentIntegrationReady`, it
   never fails: a shell that cannot answer lets launches proceed.
@@ -930,7 +927,7 @@ t0' shell → server: shutdown { drain: true, budgetMs: 8000 }
 t0  shell (concurrently): agent state · terminals · pull requests (flush, dispose)
 t1  both done (or server SIGKILLed at its budget)
     shell: integrations (skipped when leaving for update) · WSL helpers ·
-    telemetry · modules (shell)
+    modules (shell)
 ```
 
 - **Transcripts flush first in the server.** They are what a person would
@@ -947,8 +944,8 @@ t1  both done (or server SIGKILLed at its budget)
   timers, canvas, desktop tools (the shell's client closes, which withdraws
   its toolsets), then the server's drain starts (8 s, 6 s when leaving for
   an update) while the shell's agent state, terminals and pull requests run;
-  `studio server` waits for it before integrations, WSL helpers, telemetry
-  and modules. The server's legs are modules (begin), local app socket,
+  `studio server` waits for it before integrations, WSL helpers and
+  modules. The server's legs are modules (begin), local app socket,
   automations, workspace registry, chat transcripts, chats, command lists,
   the registry again, modules, and the data directory; a lost parent runs
   only the transcripts, the registry and the lock.
@@ -1402,7 +1399,7 @@ Sizes are relative.
 | 1   | `feat(protocol): bootstrap envelope, ready and control frames, server exit codes` (new files in the protocol package)                                                                                                                                                              | S    |
 | 2   | `feat(server): stdio and parent-port bootstrap adapters around startServer()`                                                                                                                                                                                                      | S    |
 | 3   | `feat(server): run lock; the gateway unlinks a stale socket only under it`                                                                                                                                                                                                         | S    |
-| 4   | `feat(server): ShellBridge interface with the in-process implementation (cipher, internal terminal launches, reveal, notify, analytics, integrations gate); the shell offers editor, tour and terminal as toolsets beside phase 5's browser and canvas` (flag off: same behaviour) | M    |
+| 4   | `feat(server): ShellBridge interface with the in-process implementation (cipher, internal terminal launches, reveal, notify, integrations gate); the shell offers editor, tour and terminal as toolsets beside phase 5's browser and canvas` (flag off: same behaviour)            | M    |
 | 5   | `feat(server): ServerIpcRegistry, CallerContext and ClientBus targets`                                                                                                                                                                                                             | S    |
 | 6   | `refactor(main): createShellServices beside createStudioCore; app-main composes by server mode` (in process both are built, as today)                                                                                                                                              | M    |
 | 7   | `feat(main): ServerSupervisor state machine with a fake-child test suite`                                                                                                                                                                                                          | M    |

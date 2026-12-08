@@ -273,7 +273,7 @@ export function CanvasBoardPicker({
     if (collision) {
       // Refused rather than silently opened: the person asked for a NEW board,
       // and handing them someone else's is how work gets drawn on top of.
-      setNameError(`This project already has a board at ${collision}.`)
+      setNameError(copy.workspace.pane.canvas.canvasBoardPicker.thisProjectAlreadyHasA(collision))
       return
     }
     creatingRef.current = true
@@ -293,6 +293,7 @@ export function CanvasBoardPicker({
       if (event.key.length !== 1 || event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key.toUpperCase() !== 'N') return
       const target = event.target as HTMLElement | null
+      // not-copy: a CSS selector that the code matches against the focused element.
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
       event.preventDefault()
       startNaming()
@@ -523,7 +524,9 @@ export function CanvasBoardPicker({
             heading only names it. */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-body font-medium text-[color:var(--text-muted)]">
-            {source.kind === 'paired' ? `Boards on ${source.machineName}` : 'Boards'}
+            {source.kind === 'paired'
+              ? copy.workspace.pane.canvas.canvasBoardPicker.boardsOn(source.machineName)
+              : copy.workspace.pane.canvas.canvasBoardPicker.boards}
           </span>
           {state.kind === 'ready' ? (
             <span className="font-mono text-meta tabular-nums text-[color:var(--text-subtle)]">{boards.length}</span>

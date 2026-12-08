@@ -227,13 +227,13 @@ export type DevUnloadAnswer =
   | { ok: false; code: 'not_found' | 'unavailable'; message: string; loaded?: string[] }
 
 const INELIGIBLE_WORDS: Record<ModuleResolutionErrorCode, string> = {
-  duplicate_id: 'Another module has the same id.',
-  missing_dependency: 'A module it needs is not installed.',
-  disabled_dependency: 'A module it needs is switched off.',
-  conflict: 'It conflicts with a module that is switched on.',
-  dependency_cycle: 'Its dependencies depend on it.',
-  unapproved: 'It waits for your approval.',
-  invalid_signature: 'Its signature or its files do not match, so it will not run.',
+  duplicate_id: copy.main.modules.moduleLifecycle.anotherModuleHasTheSame,
+  missing_dependency: copy.main.modules.moduleLifecycle.aModuleItNeedsIs,
+  disabled_dependency: copy.main.modules.moduleLifecycle.aModuleItNeedsIs2,
+  conflict: copy.main.modules.moduleLifecycle.itConflictsWithAModule,
+  dependency_cycle: copy.main.modules.moduleLifecycle.itsDependenciesDependOnIt,
+  unapproved: copy.main.modules.moduleLifecycle.itWaitsForYourApproval,
+  invalid_signature: copy.main.modules.moduleLifecycle.itsSignatureOrItsFiles,
 }
 
 /** Every module a kernel holds, as `extension.list` answers it. */
@@ -313,6 +313,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         ...(deps.warn ? { warn: deps.warn } : {}),
       })
     } catch (error) {
+      // not-copy: This warning goes only to the server log, so no person reads it.
       deps.warn?.(`What extensions hand agents could not be projected: ${failed(error).message}`)
     }
   }
@@ -485,24 +486,25 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       if (!target || readModuleOverridesSync(deps.dataDir)[request.moduleId] === false)
         return {
           ok: false,
-          message: `Extension "${request.moduleId}" is not available here: it is not installed, or switched off.`,
+          message: copy.main.modules.moduleLifecycle.extensionIsNotAvailableHere(request.moduleId),
         }
       return readExtensionContent(target, request)
     },
 
     async settings(moduleId) {
       const target = await installed(moduleId)
-      if (!target) return { ok: false, message: `Extension "${moduleId}" is not installed.` }
+      if (!target) return { ok: false, message: copy.main.modules.moduleLifecycle.extensionIsNotInstalled(moduleId) }
       return { ok: true, values: declaredSettingValues(target.extension.contributes.settings, deps.dataDir, moduleId) }
     },
 
     setSetting: (moduleId, key, value) =>
       oneAtATime(async () => {
         const target = await installed(moduleId)
-        if (!target) return { ok: false, message: `Extension "${moduleId}" is not installed.` }
+        if (!target) return { ok: false, message: copy.main.modules.moduleLifecycle.extensionIsNotInstalled(moduleId) }
         const declared = target.extension.contributes.settings
         const setting = declared.find((candidate) => candidate.key === key)
-        if (!setting) return { ok: false, message: `Extension "${moduleId}" declares no setting "${key}".` }
+        if (!setting)
+          return { ok: false, message: copy.main.modules.moduleLifecycle.extensionDeclaresNoSetting(moduleId, key) }
         if (value !== null) {
           const problem = settingValueProblem(setting, value)
           if (problem) return { ok: false, message: `${setting.title} ${problem}` }
@@ -516,7 +518,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     async frame({ moduleId, point, id, theme }) {
       const unavailable = {
         ok: false as const,
-        message: `Extension "${moduleId}" is not available here: it is not installed, not approved as it is now, or switched off.`,
+        message: copy.main.modules.moduleLifecycle.extensionIsNotAvailableHere2(moduleId),
       }
       const target = await installed(moduleId)
       if (!target || !isExtensionRunnable(target.standing)) return unavailable
@@ -569,7 +571,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           path,
           error:
             rejection?.issues.map((issue) => `${issue.path ? `${issue.path}: ` : ''}${issue.message}`).join('; ') ??
-            'It holds no extension BuildDog can read.',
+            copy.main.modules.moduleLifecycle.itHoldsNoExtensionBuildDog,
         }
       })
     },
@@ -589,7 +591,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'invalid_argument',
-              message: `BuildDog holds at most ${MAX_DEV_FOLDERS} development folders; remove one first.`,
+              message: copy.main.modules.moduleLifecycle.buildDogHoldsAtMostDevelopment(MAX_DEV_FOLDERS),
             }
           // Read before it is registered, so a folder that holds no extension is not kept.
           const loaded = loadDevelopmentManifest(folder)
@@ -597,7 +599,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'extension_invalid',
-              message: `${folder} holds no extension BuildDog can load.`,
+              message: copy.main.modules.moduleLifecycle.holdsNoExtensionBuildDogCan(folder),
               issues: loaded.rejection.issues,
             }
           const issues = await developmentIssues(folder, loaded.extension)
@@ -619,12 +621,17 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'extension_invalid',
-              message: rejection?.issues[0]?.message ?? `${folder} holds no extension BuildDog can load.`,
+              message:
+                rejection?.issues[0]?.message ?? copy.main.modules.moduleLifecycle.holdsNoExtensionBuildDogCan(folder),
               ...(rejection ? { issues: rejection.issues } : {}),
             }
           }
           if (added)
-            extensionDevEvents.add({ key: module.key, kind: 'loaded', message: `Development folder ${folder} loaded.` })
+            extensionDevEvents.add({
+              key: module.key,
+              kind: 'loaded',
+              message: copy.main.modules.moduleLifecycle.developmentFolderLoaded(folder),
+            })
           await project()
           deps.changed()
           return {
@@ -656,7 +663,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'not_found',
-              message: 'That is not a development folder registered here.',
+              message: copy.main.modules.moduleLifecycle.thatIsNotADevelopment,
               loaded: folders,
             }
           const moduleId = modules.find((module) => module.moduleRoot === folder)?.key ?? null
@@ -689,7 +696,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             extensionDevEvents.add({
               key: moduleId,
               kind: 'unloaded',
-              message: `Development folder ${folder} removed.`,
+              message: copy.main.modules.moduleLifecycle.developmentFolderRemoved(folder),
             })
           await project()
           deps.changed()
@@ -697,13 +704,13 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'unavailable',
-              message: `Removed ${folder}, but could not forget its approval (${revoked.join('; ')}).`,
+              message: copy.main.modules.moduleLifecycle.removedButCouldNotForget(folder, revoked.join('; ')),
             }
           if (unforgotten.length > 0)
             return {
               ok: false,
               code: 'unavailable',
-              message: `Removed ${folder}, but could not forget ${unforgotten.join('; ')}.`,
+              message: copy.main.modules.moduleLifecycle.removedButCouldNotForget2(folder, unforgotten.join('; ')),
             }
           return { ok: true, path: folder, moduleId }
         } catch (error) {
@@ -713,12 +720,14 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
 
     setEnabled: (moduleId, enabled) =>
       oneAtATime(async () => {
-        if (!isModuleIdSegment(moduleId)) return { ok: false, message: 'That is not a module id.' }
+        if (!isModuleIdSegment(moduleId))
+          return { ok: false, message: copy.main.modules.moduleLifecycle.thatIsNotAModule }
         const overrides = { ...readModuleOverridesSync(deps.dataDir) }
         if (enabled === null) delete overrides[moduleId]
         else overrides[moduleId] = enabled
         const written = await writeModuleOverrides(deps.dataDir, overrides)
-        if (!written.ok) return { ok: false, message: written.message ?? 'The choice could not be saved.' }
+        if (!written.ok)
+          return { ok: false, message: written.message ?? copy.main.modules.moduleLifecycle.theChoiceCouldNotBe }
         await project()
         // Kept for the next start even when applying it now fails.
         const applied = await deps.applyEnablement(overrides).catch(failed)
@@ -733,7 +742,8 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     approve: (moduleId, fingerprint) =>
       oneAtATime(async () => {
         try {
-          if (!isModuleIdSegment(moduleId)) return { ok: false, message: 'That is not a module id.' }
+          if (!isModuleIdSegment(moduleId))
+            return { ok: false, message: copy.main.modules.moduleLifecycle.thatIsNotAModule }
           // The approval binds to what is on disk now, and only when that is
           // what the person was shown: the fingerprint they approved. A
           // development folder waiting to stand in for the installed one
@@ -747,7 +757,8 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
               (module) =>
                 module.standing.approval.state === 'pending' && module.standing.approval.fingerprint === fingerprint,
             ) ?? candidates[0]
-          if (!target) return { ok: false, message: `Extension "${moduleId}" is not installed.` }
+          if (!target)
+            return { ok: false, message: copy.main.modules.moduleLifecycle.extensionIsNotInstalled(moduleId) }
           const { standing } = target
           if (standing.killed)
             return {
@@ -758,19 +769,19 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               message: standing.tampered
-                ? `Extension "${moduleId}" does not match the file digests extension.sig signs and cannot be approved.`
-                : `Extension "${moduleId}" has an invalid signature and cannot be approved.`,
+                ? copy.main.modules.moduleLifecycle.extensionDoesNotMatchThe(moduleId)
+                : copy.main.modules.moduleLifecycle.extensionHasAnInvalidSignature(moduleId),
             }
           if (standing.approval.state === 'not-needed' || standing.approval.state === 'approved') return { ok: true }
           if (standing.approval.state === 'unavailable')
             return {
               ok: false,
-              message: `Extension "${moduleId}" holds files an extension cannot ship, so approving it could not cover what runs. Install it again.`,
+              message: copy.main.modules.moduleLifecycle.extensionHoldsFilesAnExtension(moduleId),
             }
           if (standing.approval.fingerprint !== fingerprint)
             return {
               ok: false,
-              message: `Extension "${moduleId}" changed since you reviewed it. Review what it asks for now, and approve that.`,
+              message: copy.main.modules.moduleLifecycle.extensionChangedSinceYouReviewed(moduleId),
             }
           const written = await writeExtensionApproval(deps.dataDir, moduleId, approvalRecordFor(target, fingerprint))
           if (!written.ok) return { ok: false, message: written.message }
@@ -785,14 +796,15 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     uninstall: (moduleId) =>
       oneAtATime(async () => {
         try {
-          if (!isModuleIdSegment(moduleId)) return { ok: false, message: 'That is not a module id.' }
+          if (!isModuleIdSegment(moduleId))
+            return { ok: false, message: copy.main.modules.moduleLifecycle.thatIsNotAModule }
           const target = (await installedOnly()).find((module) => module.key === moduleId)
           if (!target)
             return {
               ok: false,
               message: readDevFoldersSync(deps.dataDir).length
-                ? `Extension "${moduleId}" is not installed. A development folder is taken out with Remove, not uninstalled.`
-                : `Extension "${moduleId}" is not installed.`,
+                ? copy.main.modules.moduleLifecycle.extensionIsNotInstalledA(moduleId)
+                : copy.main.modules.moduleLifecycle.extensionIsNotInstalled(moduleId),
             }
           const contained = await containedModuleFolder(deps.moduleRoot(), target.moduleRoot)
           if (!contained.ok) return { ok: false, message: contained.message }
@@ -809,10 +821,13 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           if (!revoked.ok)
             return {
               ok: false,
-              message: `Removed "${moduleId}" but could not forget its approval: ${revoked.message}`,
+              message: copy.main.modules.moduleLifecycle.removedButCouldNotForget3(moduleId, revoked.message),
             }
           if (unforgotten.length > 0)
-            return { ok: false, message: `Removed "${moduleId}" but could not forget ${unforgotten.join('; ')}.` }
+            return {
+              ok: false,
+              message: copy.main.modules.moduleLifecycle.removedButCouldNotForget4(moduleId, unforgotten.join('; ')),
+            }
           return { ok: true, removedModuleIds: [moduleId] }
         } catch (error) {
           return failed(error)
@@ -840,7 +855,7 @@ async function containedModuleFolder(
 ): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
   const refused = {
     ok: false as const,
-    message: 'That extension’s folder is not inside the extensions folder, so it was left alone.',
+    message: copy.main.modules.moduleLifecycle.thatExtensionsFolderIsNot,
   }
   try {
     const info = await lstat(folder)

@@ -24,6 +24,7 @@ import type {
   StudioModuleNotificationTarget,
 } from '../../../packages/studio-protocol/src/public'
 import { sliceWhole } from '../slice-whole'
+import { copy } from '../copy'
 
 export type ModuleNotificationSeverity = StudioModuleNotificationSeverity
 
@@ -84,31 +85,31 @@ function validateTargetId(value: unknown): string | null {
 // entry.main code) calls notify directly, so the input is untrusted.
 export function validateModuleNotifyInput(input: unknown): ModuleNotifyValidation {
   if (!input || typeof input !== 'object') {
-    return { ok: false, message: 'notify(...) requires a payload object.' }
+    return { ok: false, message: copy.shared.modules.notifications.notifyRequiresAPayloadObject }
   }
   const { severity, title, body, target } = input as Record<string, unknown>
   if (typeof severity !== 'string' || !SEVERITIES.includes(severity as ModuleNotificationSeverity)) {
-    return { ok: false, message: 'notify(...) severity must be "info", "warning", or "error".' }
+    return { ok: false, message: copy.shared.modules.notifications.notifySeverityMustBeInfo }
   }
   if (typeof title !== 'string' || title.trim().length === 0) {
-    return { ok: false, message: 'notify(...) requires a non-empty title.' }
+    return { ok: false, message: copy.shared.modules.notifications.notifyRequiresANonEmpty }
   }
   if (body !== undefined && typeof body !== 'string') {
-    return { ok: false, message: 'notify(...) body must be a string when provided.' }
+    return { ok: false, message: copy.shared.modules.notifications.notifyBodyMustBeA }
   }
   let validatedTarget: ModuleNotificationTarget | undefined
   if (target !== undefined) {
     if (!target || typeof target !== 'object') {
-      return { ok: false, message: 'notify(...) target must be { surfaceId, viewId? } when provided.' }
+      return { ok: false, message: copy.shared.modules.notifications.notifyTargetMustBeSurfaceId }
     }
     const { surfaceId, viewId } = target as Record<string, unknown>
     const validSurfaceId = validateTargetId(surfaceId)
     if (!validSurfaceId) {
-      return { ok: false, message: 'notify(...) target.surfaceId must be a non-empty string.' }
+      return { ok: false, message: copy.shared.modules.notifications.notifyTargetSurfaceIdMustBe }
     }
     const validViewId = viewId === undefined ? undefined : validateTargetId(viewId)
     if (validViewId === null) {
-      return { ok: false, message: 'notify(...) target.viewId must be a non-empty string when provided.' }
+      return { ok: false, message: copy.shared.modules.notifications.notifyTargetViewIdMustBe }
     }
     validatedTarget = { surfaceId: validSurfaceId, ...(validViewId ? { viewId: validViewId } : {}) }
   }

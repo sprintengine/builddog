@@ -39,6 +39,8 @@ export type UsageWindowUpdate = {
   resetsAt?: number | null
   durationMs?: number
   scope?: 'model'
+  /** The model family that the window meters, said with the label it goes with. */
+  model?: string
   status?: UsageLimitStatus
 }
 
@@ -174,6 +176,9 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
           : 'allowed')
     const durationMs = update.durationMs ?? previous?.durationMs
     const scope = update.scope ?? previous?.scope
+    // The model goes with the label that names it: a new label brings its own
+    // model, or none.
+    const model = update.label !== undefined ? update.model : previous?.model
     entry.windows.set(update.id, {
       id: update.id,
       label: update.label ?? previous?.label ?? update.id,
@@ -181,6 +186,7 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
       resetsAt,
       ...(durationMs ? { durationMs } : {}),
       ...(scope ? { scope } : {}),
+      ...(model ? { model } : {}),
       status,
       observedAt: at,
     })

@@ -122,7 +122,9 @@ export function SurfaceCanvasState(props: SurfaceCanvasStateProps): JSX.Element 
         action={
           <>
             {props.extraAction}
-            <GhostButton onClick={props.onRetry}>{props.retryLabel ?? 'Try again'}</GhostButton>
+            <GhostButton onClick={props.onRetry}>
+              {props.retryLabel ?? appCopy.workspace.globalSurface.surfaceSubstrate.tryAgain}
+            </GhostButton>
           </>
         }
       />

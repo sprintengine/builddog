@@ -11,6 +11,8 @@
 // what it is called, and which page numbers are reachable are all decided
 // here, so the boundaries can be tested without a renderer.
 
+import { copy } from '../../../../../../../shared/copy'
+
 /** A group as its owner counts it: every row it holds, before paging. */
 export type CatalogueGroup = { key: string; label: string; count: number }
 
@@ -74,12 +76,18 @@ export function catalogueRangeLabel(input: {
   /** Singular noun for the kind, e.g. 'plugin'. */
   noun?: string
 }): string {
-  const noun = input.noun ?? 'item'
+  const noun = input.noun ?? copy.workspace.globalSurface.extensions.catalogue.cataloguePaging.item
   if (input.total === 0) {
     const trimmed = (input.query ?? '').trim()
-    return trimmed ? `Nothing matches “${trimmed}”` : `No ${noun}s here`
+    return trimmed
+      ? copy.workspace.globalSurface.extensions.catalogue.cataloguePaging.nothingMatches(trimmed)
+      : copy.workspace.globalSurface.extensions.catalogue.cataloguePaging.noneHere(noun)
   }
-  return `Showing ${input.rangeStart}–${input.rangeEnd} of ${input.total}`
+  return copy.workspace.globalSurface.extensions.catalogue.cataloguePaging.showingRange(
+    input.rangeStart,
+    input.rangeEnd,
+    input.total,
+  )
 }
 
 /**

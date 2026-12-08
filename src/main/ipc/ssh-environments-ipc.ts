@@ -4,6 +4,7 @@ import { parseContainerHost } from '../../shared/containers'
 import { SSH_ENV_CHANNELS } from '../../shared/ssh-environments'
 import type { ContainerMachines } from '../environments/container/container-machines'
 import type { SshEnvironments } from '../environments/ssh/ssh-environments'
+import { copy } from '../../shared/copy'
 
 // The renderer's way to the desktop's SSH machines (phase 8) and the
 // containers made as machines beside them (docs/design/container-chats.md).
@@ -15,7 +16,7 @@ function idOf(payload: unknown): string | null {
   return typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(id) ? id : null
 }
 
-const unknown = { ok: false as const, message: 'That SSH machine is not one of yours.' }
+const unknown = { ok: false as const, message: copy.main.ipc.sshEnvironmentsIpc.thatSSHMachineIsNot }
 
 export function registerSshEnvironmentsIpc(
   ipcMain: IpcMain,
@@ -28,11 +29,14 @@ export function registerSshEnvironmentsIpc(
   handle(SSH_ENV_CHANNELS.suggestions, () => machines.suggestions())
   handle(SSH_ENV_CHANNELS.resolve, (payload) => {
     const destination = (payload as { destination?: unknown } | null)?.destination
-    return typeof destination === 'string' ? machines.resolve(destination) : { ok: false, message: 'Type a host.' }
+    return typeof destination === 'string'
+      ? machines.resolve(destination)
+      : { ok: false, message: copy.main.ipc.sshEnvironmentsIpc.typeAHost }
   })
   handle(SSH_ENV_CHANNELS.add, (payload) => {
     const record = (payload ?? {}) as { destination?: unknown; label?: unknown }
-    if (typeof record.destination !== 'string') return { ok: false, message: 'Type a host.' }
+    if (typeof record.destination !== 'string')
+      return { ok: false, message: copy.main.ipc.sshEnvironmentsIpc.typeAHost }
     return machines.add({
       destination: record.destination,
       ...(typeof record.label === 'string' ? { label: record.label } : {}),
@@ -67,7 +71,7 @@ export function registerSshEnvironmentsIpc(
   byId(SSH_ENV_CHANNELS.signIn, (id, payload) =>
     typeof payload.providerId === 'string'
       ? machines.signIn(id, payload.providerId)
-      : { ok: false, message: 'Which chat to sign in was not said.' },
+      : { ok: false, message: copy.main.ipc.sshEnvironmentsIpc.whichChatToSignIn },
   )
   byId(SSH_ENV_CHANNELS.forget, (id, payload) =>
     machines.forget(id, {
@@ -77,7 +81,7 @@ export function registerSshEnvironmentsIpc(
       recordOnly: payload.recordOnly === true,
     }),
   )
-  const noHost = { ok: false as const, message: 'That is not a machine Docker can run on.' }
+  const noHost = { ok: false as const, message: copy.main.ipc.sshEnvironmentsIpc.thatIsNotAMachine }
   handle(SSH_ENV_CHANNELS.dockerStatus, (payload) => {
     const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
     return host
@@ -94,7 +98,8 @@ export function registerSshEnvironmentsIpc(
     const record = (payload ?? {}) as { host?: unknown; label?: unknown; clone?: unknown }
     const host = parseContainerHost(record.host)
     if (!host) return noHost
-    if (typeof record.label !== 'string') return { ok: false, message: 'Give the container a name.' }
+    if (typeof record.label !== 'string')
+      return { ok: false, message: copy.main.ipc.sshEnvironmentsIpc.giveTheContainerAName }
     return containers.create({
       host,
       label: record.label.slice(0, 200),
@@ -104,7 +109,7 @@ export function registerSshEnvironmentsIpc(
   byId(SSH_ENV_CHANNELS.containerClone, (id, payload) =>
     typeof payload.address === 'string'
       ? containers.clone(id, payload.address.slice(0, 2048))
-      : { ok: false, message: 'Type the repository to clone.' },
+      : { ok: false, message: copy.main.ipc.sshEnvironmentsIpc.typeTheRepositoryToClone },
   )
   byId(SSH_ENV_CHANNELS.containerUnpushed, (id) => containers.unpushed(id))
   byId(SSH_ENV_CHANNELS.containerRebuild, (id) => containers.rebuild(id))

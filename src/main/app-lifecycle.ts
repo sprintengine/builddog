@@ -76,12 +76,6 @@ type RegisterAppLifecycleOptions = {
   // before the server drains, so the server's goodbye is not one it answers
   // by reconnecting.
   desktopShell: { stop(): void }
-  // Product telemetry. Given a shutdown leg of its own because everything above
-  // it can emit a final event, and the buffer is in memory, so a quit that does
-  // not drain it loses the whole session's tail.
-  analytics?: {
-    shutdown(): Promise<void>
-  }
   updateService: SprintEngineUpdateService
   handleAuthCallback(argv: string[]): void
   /**
@@ -141,6 +135,11 @@ type RegisterAppLifecycleOptions = {
     detectClis(which: 'local' | 'wsl'): Promise<unknown>
     /** Compare the installed CLI versions against the registry, in the server. */
     refreshCliVersions(): Promise<unknown>
+    /**
+     * Have the server write down the chats and sub-agents that are working,
+     * to be sent on when the app next opens. Settles within a short budget.
+     */
+    recordStoppedWork(): Promise<unknown>
   }
 }
 
@@ -152,7 +151,6 @@ export function registerAppLifecycle({
   canvasService,
   browserRecorder,
   desktopShell,
-  analytics,
   updateService,
   handleAuthCallback,
   chatWindows,
@@ -588,7 +586,7 @@ export function registerAppLifecycle({
   //     gone, so no chat agent is left to use the entries being removed (spec
   //     7.4; a cut-short removal resumes next quit).
   //  4. What costs nothing if lost: the machines' own hold on anything they
-  //     keep, and telemetry's network send.
+  //     keep.
   let shutdownRun: Promise<void> | null = null
   let leavingForUpdate = false
   // Who hears about each leg as it finishes: "Restart to update" passes one in,
@@ -614,7 +612,11 @@ export function registerAppLifecycle({
     releasePollerActivity?.()
     releasePollerActivity = null
     let serverStopped: Promise<unknown> = Promise.resolve()
+    // not-copy-block: the names of the shutdown steps reach only the log and the diagnostics file.
     const legs: Array<[name: string, task: () => unknown]> = [
+      // First, while every chat still works: the server writes down what the
+      // quit cuts short, before anything of the shell's own stops.
+      ['stopped work', () => server.recordStoppedWork()],
       ['timers', () => hostedFeedPoller?.stop()],
       ['browser recordings', () => browserRecorder?.stopAll('app_quit')],
       // The canvas's last board write lands before the server stops serving.
@@ -646,10 +648,6 @@ export function registerAppLifecycle({
       ['integrations', () => (leavingForUpdate ? undefined : removeSessionIntegrations?.())],
       // Each machine lets go of what it keeps for itself.
       ['machines', () => hostRegistry().dispose()],
-      // Last: every leg above has had its chance to record, and a network
-      // round trip must not sit in front of anything that still has state to
-      // persist.
-      ['telemetry', () => analytics?.shutdown()],
     ]
     const shutdown = async () => {
       for (const [index, [name, task]] of legs.entries()) {

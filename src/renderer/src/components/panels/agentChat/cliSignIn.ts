@@ -9,6 +9,7 @@ import { windowChatServices } from './windowChat'
 import { focusOrAddTerminalTab } from '../../../utils/modelRegistry'
 import { openTerminal, writeTerminal } from '../../../studio/terminals'
 import { cliForConversationProvider, conversationSignIn } from '../../../../../shared/conversation-harness'
+import { copy } from '../../../../../shared/copy'
 
 /**
  * Which provider a chat's failed sign-in offers to sign in, or undefined for
@@ -92,6 +93,6 @@ export async function openCliSignInTerminal(input: {
   })
   if (!spawned.ok) return { ok: false, message: spawned.message }
   await writeTerminal(sessionId, `${resolved.commandLine}\r`)
-  focusOrAddTerminalTab(input.workspaceId, terminalId, 'Sign in')
+  focusOrAddTerminalTab(input.workspaceId, terminalId, copy.panels.agentChat.cliSignIn.signIn)
   return { ok: true }
 }

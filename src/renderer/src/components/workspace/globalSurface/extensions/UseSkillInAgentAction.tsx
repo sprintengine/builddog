@@ -33,10 +33,11 @@ import { getExtensionsSurfaceHost } from './extensionsSurfaceHost'
 import { copy } from '../../../../../../shared/copy'
 
 /** `onInstallFirst` said no; its host has already said why on its own surface. */
-export const INSTALL_DID_NOT_FINISH_MESSAGE = 'The install did not finish, so there is nothing to use yet.'
+export const INSTALL_DID_NOT_FINISH_MESSAGE =
+  copy.workspace.globalSurface.extensions.useSkillInAgentAction.theInstallDidNotFinish
 
 /** The shell unmounted between the menu opening and the row being chosen. */
-const NO_SHELL_MESSAGE = 'No workspace is open to start an agent in.'
+const NO_SHELL_MESSAGE = copy.workspace.globalSurface.extensions.useSkillInAgentAction.noWorkspaceIsOpenTo
 
 export type UseSkillInAgentActionProps = {
   /** The workspace-inventory id — the skill's directory name once installed. */

@@ -18,6 +18,7 @@ import {
   type BackgroundStatus,
   type BackgroundTrayItem,
 } from '../shared/background-mode'
+import { copy } from '../shared/copy'
 
 /** The slice of Electron's `Tray` this presence uses. */
 export type BackgroundTrayHandle = {
@@ -85,8 +86,10 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
       renderFailureReported = true
       deps.logDiagnostic?.({
         level: 'warning',
-        title: 'Background tray status unavailable',
-        message: `The tray could not read what is running: ${error instanceof Error ? error.message : String(error)}`,
+        title: copy.main.backgroundPresence.backgroundTrayStatusUnavailable,
+        message: copy.main.backgroundPresence.theTrayCouldNotRead(
+          error instanceof Error ? error.message : String(error),
+        ),
       })
     }
   }
@@ -103,9 +106,8 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
       // The diagnostic is the only honest record that the presence is missing.
       deps.logDiagnostic?.({
         level: 'warning',
-        title: 'Background tray unavailable',
-        message:
-          'BuildDog is running in the background but could not create a tray icon; reopen it from the app or the dock.',
+        title: copy.main.backgroundPresence.backgroundTrayUnavailable,
+        message: copy.main.backgroundPresence.buildDogIsRunningInThe,
       })
       return
     }
@@ -143,8 +145,8 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
       showTray()
       deps.logDiagnostic?.({
         level: 'info',
-        title: 'Running in the background',
-        message: 'The last window closed; agents, the automations engine and the BuildDog gateway keep running.',
+        title: copy.main.backgroundPresence.runningInTheBackground,
+        message: copy.main.backgroundPresence.theLastWindowClosedAgents,
       })
       return 'stay'
     },

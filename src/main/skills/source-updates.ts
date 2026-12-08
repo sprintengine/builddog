@@ -37,6 +37,7 @@ import { sourceHasUpdate, sourceUpdateIntervalMs, sourceUpdateSkipMessage, type 
 import { parseSkillRepoRef, resolveSkillRepoCommit, skillRepoName, type SkillGithubOptions } from './github-tree'
 import type { SkillRepoReader, SkillRepoTransport } from './repo-reader'
 import type { SkillSourceStore } from './source-store'
+import { copy } from '../../shared/copy'
 
 export type SourceUpdateCheckerDeps = {
   store: SkillSourceStore
@@ -78,7 +79,7 @@ export function createSourceUpdateChecker(deps: SourceUpdateCheckerDeps): Source
     deps.resolveHead ??
     (async (source: SkillSource, token: string): Promise<string> => {
       const ref = parseSkillRepoRef(source.repo)
-      if (!ref) throw new Error(`${source.repo} is not a repository that can be checked.`)
+      if (!ref) throw new Error(copy.main.skills.sourceUpdates.isNotARepositoryThat(source.repo))
       // The reader's own head resolution when there is one — one round trip
       // either way, but git's is not counted by the API's hourly limit.
       const reader = deps.repoReader

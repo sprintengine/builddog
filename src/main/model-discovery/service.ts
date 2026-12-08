@@ -33,6 +33,7 @@ import { runCliCommand } from '../cli-runtime-install'
 import { listPluginRegistryEntries } from '../plugin-registry-instance'
 import { CLI_MODEL_PROBES } from './probes'
 import { CliModelProbeError, type ArgvRunOutcome, type CliModelProbe } from './probe-types'
+import { copy } from '../../shared/copy'
 
 export const MODEL_DISCOVERY_TIMEOUT_MS = 20_000
 export const MODEL_CATALOG_FRESH_FOR_MS = 60 * 60 * 1000
@@ -198,7 +199,7 @@ const inFlight = new Map<string, Promise<ProbeOutcome>>()
 function describeError(error: unknown, displayName: string): string {
   if (error instanceof CliModelProbeError) return error.message
   const detail = error instanceof Error ? error.message : String(error)
-  return `${displayName} models could not be listed: ${detail}`
+  return copy.main.modelDiscovery.service.modelsCouldNotBeListed(displayName, detail)
 }
 
 function runProbe(probe: CliModelProbe, context: Parameters<CliModelProbe['run']>[0]): Promise<ProbeOutcome> {
@@ -215,7 +216,10 @@ function runProbe(probe: CliModelProbe, context: Parameters<CliModelProbe['run']
         () =>
           resolve({
             ok: false,
-            error: `${context.displayName} did not list its models within ${Math.round(context.timeoutMs / 1000)} s.`,
+            error: copy.main.modelDiscovery.service.didNotListItsModels(
+              context.displayName,
+              Math.round(context.timeoutMs / 1000),
+            ),
           }),
         context.timeoutMs + SERVICE_GUARD_GRACE_MS,
       )
@@ -283,7 +287,7 @@ export async function discoverCliModels(
         return {
           cli: cli.id,
           catalog: null,
-          error: `Could not tell whether ${cli.displayName} is installed, so its models were not checked.`,
+          error: copy.main.modelDiscovery.service.couldNotTellWhetherIs(cli.displayName),
         }
       }
       if (!detected.installed) return { cli: cli.id, catalog: null, skipped: 'not-installed' }
@@ -317,7 +321,7 @@ export async function discoverCliModels(
       // throw away the last good list, which rule 3 keeps; it would also leave an
       // empty baseline that dates every row of the next answer as new.
       if (outcome.models.length === 0) {
-        return { cli: cli.id, catalog: null, error: `${cli.displayName} listed no models.` }
+        return { cli: cli.id, catalog: null, error: copy.main.modelDiscovery.service.listedNoModels(cli.displayName) }
       }
       const fetchedAt = new Date(now()).toISOString()
       const catalog: DiscoveredCliModelCatalog = {

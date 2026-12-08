@@ -40,7 +40,7 @@ export function ConversationLinkScreen({
     setThread(null);
     setError("");
     if (!enabled || !baseUrl || !deviceToken) {
-      setError("Pair this desktop again to open this link.");
+      setError(copy.phone.conversations.conversationLinkScreen.pairThisDesktopAgainTo);
       return;
     }
     const api = createDesktopConversationsApi({ baseUrl, deviceToken });
@@ -53,14 +53,14 @@ export function ConversationLinkScreen({
             candidate.workspaceId === target.workspaceId && candidate.agentId === target.agentId,
         );
         if (found) setThread(found);
-        else setError("This conversation is no longer available on the paired desktop.");
+        else setError(copy.phone.conversations.conversationLinkScreen.thisConversationIsNoLonger);
       })
       .catch((failure: unknown) => {
         // The desktop's own words where it refused (a pairing that may not
         // read its chats, a Studio to update); otherwise it did not answer.
         const refused = failure instanceof Error && "code" in failure && failure.code !== "unavailable";
         if (!disposed)
-          setError(refused ? failure.message : "Desktop unavailable. Connect to your tailnet and try again.");
+          setError(refused ? failure.message : copy.phone.conversations.conversationLinkScreen.desktopUnavailableConnectToYour);
       });
     return () => {
       disposed = true;
@@ -74,7 +74,7 @@ export function ConversationLinkScreen({
         accessibilityRole={error ? "alert" : undefined}
         style={{ color: theme.colors.textPrimary }}
       >
-        {error || "Opening conversation…"}
+        {error || copy.phone.conversations.conversationLinkScreen.openingConversation}
       </Text>
       {error ? (
         <PrimaryButton label={copy.phone.conversations.conversationLinkScreen.tryAgain} onPress={() => setAttempt((value) => value + 1)} />

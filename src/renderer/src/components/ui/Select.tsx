@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { Popover } from './Popover'
 import { MENU_LIST_CLASS, MENU_ROW_CLASS } from './menuClasses'
 import { FOCUS_RING_CLASS, TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from './tokens'
+import { copy } from '../../../../shared/copy'
 
 export type SelectItem<V extends string = string> = {
   value: V
@@ -87,7 +88,7 @@ export function Select<V extends string = string>({
   onChange,
   size = 'sm',
   disabled = false,
-  placeholder = 'Select…',
+  placeholder = copy.ui.select.select,
   className,
   triggerMinWidthClassName = 'min-w-[140px]',
   id,

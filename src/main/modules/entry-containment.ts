@@ -1,4 +1,5 @@
 import { isAbsolute, relative, resolve } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // Shared safety rules for serving an extension's code. Every entry (its
 // worker's `main`, its surfaces' `entry`) must resolve strictly inside its folder —
@@ -25,7 +26,7 @@ export function resolveContainedPath(moduleRoot: string, candidate: string, fiel
     rootRelative.includes('\0') ||
     resolve(root, rootRelative) !== resolved
   ) {
-    throw new Error(`${field} must resolve inside the module root.`)
+    throw new Error(copy.main.modules.entryContainment.mustResolveInsideTheModule(field))
   }
   return resolved
 }
@@ -39,14 +40,14 @@ export function resolveContainedPath(moduleRoot: string, candidate: string, fiel
 export function resolveModuleSkillDirectory(
   moduleRoot: string | null | undefined,
   sourceDir: string,
-  field = 'skill sourceDir',
+  field = copy.main.modules.entryContainment.skillSourceDir,
 ): string {
   if (!sourceDir || sourceDir.includes('\0')) {
-    throw new Error(`${field} must be a non-empty path.`)
+    throw new Error(copy.main.modules.entryContainment.mustBeANonEmpty(field))
   }
   if (!moduleRoot) {
     if (!isAbsolute(sourceDir)) {
-      throw new Error(`${field} must be an absolute path for a module with no module root.`)
+      throw new Error(copy.main.modules.entryContainment.mustBeAnAbsolutePath(field))
     }
     return resolve(sourceDir)
   }

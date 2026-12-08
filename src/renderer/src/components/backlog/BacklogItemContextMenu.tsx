@@ -349,7 +349,7 @@ export function BacklogItemContextMenu({
           />
         }
       >
-        {starred ? 'Unstar' : 'Star'}
+        {starred ? copy.backlog.backlogItemContextMenu.unstar : copy.backlog.backlogItemContextMenu.star}
       </MenuItem>
       <MenuSwatchRow
         label={copy.backlog.backlogItemContextMenu.highlightColor}

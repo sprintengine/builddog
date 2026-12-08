@@ -74,8 +74,8 @@ export const ScheduleSlashPicker = React.forwardRef<
           {options.length === 0 ? (
             <p className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
               {query.trim()
-                ? 'Say when — “every weekday at 9”, “sundays 9pm”, “every 2 hours”, or cron.'
-                : 'Say when — “every weekday at 9”, “daily at 9am and 1pm”, or cron.'}
+                ? copy.workspace.agentComposer.schedule.scheduleSlashPicker.sayWhenEveryWeekdayAt
+                : copy.workspace.agentComposer.schedule.scheduleSlashPicker.sayWhenEveryWeekdayAt2}
             </p>
           ) : (
             <>

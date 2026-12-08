@@ -163,7 +163,7 @@ export function ModelPickerSheet({
 
       <View style={styles.list}>
         {rows.length === 0 ? (
-          <Text style={styles.empty}>{searching ? "No models match." : "No models here yet."}</Text>
+          <Text style={styles.empty}>{searching ? copy.phone.conversations.modelPickerSheet.noModelsMatch : copy.phone.conversations.modelPickerSheet.noModelsHereYet}</Text>
         ) : (
           rows.map((row) => {
             const selected = pickerRowSelected(row, selection);

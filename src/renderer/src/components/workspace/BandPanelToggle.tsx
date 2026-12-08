@@ -13,6 +13,7 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../shared/workspace'
 import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
+import { copy } from '../../../../shared/copy'
 
 export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: WorkspaceId | null }) {
   // Subscribed, so the control follows any path that opens or closes the column:
@@ -23,7 +24,7 @@ export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: Work
   const togglePaneMenu = useWorkspaceStore((state) => state.togglePaneMenu)
   const keybindingSettings = useWorkspaceStore((state) => state.appSettings.keybindings)
   if (!activeWorkspaceId || (paneOpen && !paneMaximised && !narrow)) return null
-  const label = paneOpen ? 'Close panel' : 'Open panel'
+  const label = paneOpen ? copy.workspace.bandPanelToggle.closePanel : copy.workspace.bandPanelToggle.openPanel
   const shortcut = getEffectiveKeybindingLabel(
     'pane.toggle',
     keybindingSettings,

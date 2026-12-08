@@ -55,7 +55,7 @@ export function resolveAgentBacklogLink(
 ): BacklogResolvedLink {
   const parsed = parseAgentLinkTargetId(input.link.target.id)
   if (!parsed) {
-    return unavailableLink(input.link, 'Agent link target is malformed.')
+    return unavailableLink(input.link, copy.utils.agentBacklogLinks.agentLinkTargetIsMalformed)
   }
   // Resolve to the live agent in the workspace the link was recorded in. Agent
   // ids are not globally unique (nearly every chat has an `agent-1`), so a link
@@ -63,7 +63,7 @@ export function resolveAgentBacklogLink(
   // chat's namesake. Only a minted id, which no other agent shares, is followed
   // to the chat it was dragged to.
   if (!findAgentWorkspaceFollowingMoves(input.workspaces, parsed.agentId, parsed.workspaceId)) {
-    return unavailableLink(input.link, 'This agent is no longer open.')
+    return unavailableLink(input.link, copy.utils.agentBacklogLinks.thisAgentIsNoLonger)
   }
   return { ...input.link, status: 'active', canOpen: true }
 }

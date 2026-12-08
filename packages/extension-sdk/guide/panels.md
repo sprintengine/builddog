@@ -333,7 +333,7 @@ handed:
 | `source` | The id of the component that sent it |
 | `revision` | The revision of the shared model that the viewer had drawn |
 | `workspaceId` | The workspace of the viewer, or null |
-| `viewer` | `{ id, invoker }`: the viewer, its client (`owner` for the person's own windows) and what the client was granted |
+| `viewer` | `{ id, invoker }`: the viewer, its client (`owner` for every client that holds the person's own grant, a browser tab included) and what the client was granted |
 | `model` | The shared model of that workspace |
 | `view` | The viewer's own data |
 | `edit` | The answer: `apply()`, or `refuse(sentence)` |

@@ -7,6 +7,7 @@ import {
   type PreviewProxyOptions,
 } from './preview-proxy'
 import { listAgentListeners, type AgentListener } from './preview-ports'
+import { copy } from '../../shared/copy'
 
 // The previews a web tab has open (phase 9 spec, 3.6; decision R77): which
 // ports may be offered, opening one on a listener of its own, and closing it
@@ -127,15 +128,17 @@ export function createPreviewService(options: PreviewServiceOptions): PreviewSer
     async open(input) {
       const port = input.port
       if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)
-        return { ok: false, message: 'A preview is of a port number.' }
-      if (options.ownPorts().includes(port)) return { ok: false, message: `Port ${port} is BuildDog's own.` }
-      if (port < MIN_TYPED_PORT) return { ok: false, message: `Ports below ${MIN_TYPED_PORT} are not previewed.` }
+        return { ok: false, message: copy.server.web.previewService.aPreviewIsOfA }
+      if (options.ownPorts().includes(port))
+        return { ok: false, message: copy.server.web.previewService.portIsBuildDogsOwn(port) }
+      if (port < MIN_TYPED_PORT)
+        return { ok: false, message: copy.server.web.previewService.portsBelowAreNotPreviewed(MIN_TYPED_PORT) }
       // A port the person typed may be any above the system range; one that
       // was not typed must be one an agent listens on.
       if (input.typed !== true) {
         const listed = await listPorts().catch(() => [])
         if (!listed.some((entry) => entry.port === port))
-          return { ok: false, message: `No agent of this BuildDog listens on port ${port}.` }
+          return { ok: false, message: copy.server.web.previewService.noAgentOfThisBuildDog(port) }
       }
       // The same port twice in one session is one preview, with a fresh way in.
       const existing = [...open.values()].find((entry) => entry.sessionId === input.sessionId && entry.port === port)
@@ -148,7 +151,7 @@ export function createPreviewService(options: PreviewServiceOptions): PreviewSer
       if (previewsOf(input.sessionId).length >= MAX_PREVIEWS_PER_SESSION) {
         return {
           ok: false,
-          message: `This browser has ${MAX_PREVIEWS_PER_SESSION} previews open already. Close one first.`,
+          message: copy.server.web.previewService.thisBrowserHasPreviewsOpen(MAX_PREVIEWS_PER_SESSION),
         }
       }
       const previewId = randomBytes(9).toString('base64url')
@@ -164,7 +167,9 @@ export function createPreviewService(options: PreviewServiceOptions): PreviewSer
       } catch (error) {
         return {
           ok: false,
-          message: `The preview could not start: ${error instanceof Error ? error.message : String(error)}`,
+          message: copy.server.web.previewService.thePreviewCouldNotStart(
+            error instanceof Error ? error.message : String(error),
+          ),
         }
       }
       open.set(previewId, { previewId, sessionId: input.sessionId, port, openedAt: now(), proxy, name })

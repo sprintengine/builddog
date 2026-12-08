@@ -113,11 +113,13 @@ export function useSideQuestion(api: SideQuestionApi | null): SideQuestionState 
       .ask({ requestId: id, question, history })
       .then((result) => {
         if (result.ok) settle({ answer: result.answer })
-        else if (result.cancelled) settle({ error: 'Called off before it was answered.' })
+        else if (result.cancelled) settle({ error: copy.panels.agentChat.sideQuestion.calledOffBeforeItWas })
         else settle({ error: result.message })
       })
       .catch((error: unknown) =>
-        settle({ error: error instanceof Error ? error.message : 'The side question was not answered.' }),
+        settle({
+          error: error instanceof Error ? error.message : copy.panels.agentChat.sideQuestion.theSideQuestionWasNot,
+        }),
       )
   }, [])
 
@@ -252,12 +254,16 @@ export function SideQuestionDrawer({
                 .onContinue(lastKept.question)
                 .then(() => state.close())
                 .catch((error: unknown) =>
-                  setContinueError(error instanceof Error ? error.message : 'The chat could not be forked.'),
+                  setContinueError(
+                    error instanceof Error ? error.message : copy.panels.agentChat.sideQuestion.theChatCouldNotBe,
+                  ),
                 )
                 .finally(() => setContinuing(false))
             }}
           >
-            {continuing ? 'Forking…' : 'Continue in a new chat'}
+            {continuing
+              ? copy.panels.agentChat.sideQuestion.forking
+              : copy.panels.agentChat.sideQuestion.continueInANewChat}
           </GhostButton>
         </span>
       </Tooltip>
@@ -339,6 +345,7 @@ export function SideQuestionDrawer({
             <PrimaryButton
               size="sm"
               disabled={!draft.trim() || pendingId !== null}
+              // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
               aria-keyshortcuts="Enter"
               data-side-question-ask="true"
               onClick={submit}

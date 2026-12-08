@@ -83,7 +83,7 @@ type ModelRow = {
 // hang it on, and the fact — this runs on someone else's binary — is exactly
 // the kind a row cannot infer.
 function providerLine(option: CliRuntimeOption): string {
-  return option.hostedVia === 'claude-code' ? `${option.label} · via Claude Code` : option.label
+  return option.hostedVia === 'claude-code' ? copy.ui.cliModelPicker.viaClaudeCode(option.label) : option.label
 }
 
 // Every selectable runtime, flattened. Order is rail order, and within a
@@ -130,7 +130,7 @@ export function buildModelRows(
         name: effective,
         provider,
         mono: true,
-        note: 'Not listed',
+        note: copy.ui.cliModelPicker.notListed,
         model: effective,
       })
     }
@@ -521,7 +521,7 @@ export function CliModelPopoverSurface({
         <ScrollArea id={listId} role="listbox" aria-label={ariaLabel} className="max-h-[300px] flex-1 p-1">
           {visible.length === 0 ? (
             <p className="px-2 py-3 text-meta text-[color:var(--text-subtle)]">
-              {searching ? 'No models match.' : 'No models here yet.'}
+              {searching ? copy.ui.cliModelPicker.noModelsMatch : copy.ui.cliModelPicker.noModelsHereYet}
             </p>
           ) : (
             visible.map((entry, index) => (
@@ -798,7 +798,7 @@ function ModelRowView({
 // after this module is first evaluated, so a module constant freezes on the
 // wrong platform for the life of the session.
 function quickSelectModifier(): string {
-  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : 'Ctrl+'
+  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : copy.ui.cliModelPicker.ctrl
 }
 
 function SearchGlyph(): JSX.Element {
@@ -888,7 +888,7 @@ export function CliModelPickerButton({
   const runtime = model
     ? `${selected.label} · ${modelLabel}`
     : selected.hostedVia === 'claude-code'
-      ? `${selected.label} · Claude Code`
+      ? copy.ui.cliModelPicker.onClaudeCode(selected.label)
       : selected.label
   const runtimeLabel = [runtime, axisLabel].filter(Boolean).join(' · ')
 

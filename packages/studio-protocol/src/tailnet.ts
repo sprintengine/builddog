@@ -246,7 +246,7 @@ const connection = commanded((value) =>
 // ── The table ───────────────────────────────────────────────────────────────
 
 const owner = (reason: string, mutation: boolean) =>
-  ({ scope: 'settings:write', mutation, capability: STUDIO_TAILNET_CAPABILITY, owner: reason }) as const
+  ({ scope: 'access:manage', mutation, capability: STUDIO_TAILNET_CAPABILITY, owner: reason }) as const
 const ownWindow = (reason: string, mutation: boolean) => ({ ...owner(reason, mutation), window: reason }) as const
 
 export const STUDIO_TAILNET_METHODS: StudioMethodTable<StudioTailnetMethodMap> = {
@@ -276,14 +276,14 @@ export const STUDIO_TAILNET_METHODS: StudioMethodTable<StudioTailnetMethodMap> =
 
 export const STUDIO_TAILNET_TOPICS: StudioTopicTable<StudioTailnetTopicMap> = {
   'tailnet.changed': {
-    scope: 'settings:write',
+    scope: 'access:manage',
     capability: STUDIO_TAILNET_CAPABILITY,
     push: true,
     owner: STUDIO_TAILNET_OWNER,
     params: studioNoParams,
   },
   'mesh.changed': {
-    scope: 'settings:write',
+    scope: 'access:manage',
     capability: STUDIO_TAILNET_CAPABILITY,
     push: true,
     owner: STUDIO_MESH_WINDOW,

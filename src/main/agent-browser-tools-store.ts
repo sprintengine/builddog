@@ -23,6 +23,7 @@ export function createAgentBrowserToolsStore(deps: BooleanFileSettingDeps): Agen
       fileName: AGENT_BROWSER_TOOLS_FILE,
       key: 'enabled',
       fallback: true,
+      // not-copy: this only goes to the diagnostics log file, which no window shows.
       notPersisted: {
         title: 'Agent browser setting not persisted',
         message:

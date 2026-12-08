@@ -256,6 +256,7 @@ test('RemoteTailnetSettingsTab', async () => {
       grant?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
     })
     assert.deepEqual(bridge.scopeCalls.at(-1)?.deviceId, 'tnd_1')
+    // Every family, never the owner's own machine: that is picked at a Standard pairing or by name.
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, [
       'workspace:read',
       'workspace:operate',
@@ -264,6 +265,57 @@ test('RemoteTailnetSettingsTab', async () => {
       'conversation:read',
       'conversation:operate',
     ])
+    unmount()
+  })
+
+  run('machine:operate is given and taken back on its own line, and Grant keeps it', async () => {
+    const openScopes = async (host: HTMLElement, count: RegExp) => {
+      const trigger = buttonNamed(host, count)
+      assert.ok(trigger, 'the count is a button')
+      await act(async () => {
+        trigger?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+      return dom.window.document.body.querySelector('[role="dialog"]')
+    }
+    const click = async (button: Element | null | undefined) => {
+      assert.ok(button)
+      await act(async () => {
+        button?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+    }
+    const held = DEVICE.scopes
+
+    // Not granted: the line carries its own Grant, which adds it alone.
+    let { host, unmount } = await mount()
+    let surface = await openScopes(host, /^4 scopes$/)
+    await click(surface?.querySelector('button[aria-label="Grant machine:operate"]'))
+    assert.deepEqual(bridge.scopeCalls.at(-1), {
+      deviceId: 'tnd_1',
+      scopes: ['workspace:read', 'workspace:operate', 'backlog:read', 'backlog:operate', 'machine:operate'],
+    })
+    unmount()
+
+    // Granted: the line carries Take back, which removes it alone, and the
+    // one-click Grant fills in the families without dropping it.
+    DEVICE.scopes = [...held, 'machine:operate']
+    ;({ host, unmount } = await mount())
+    surface = await openScopes(host, /^5 scopes$/)
+    assert.equal(surface?.querySelector('button[aria-label="Grant machine:operate"]'), null)
+    await click(surface?.querySelector('button[aria-label="Take back machine:operate"]'))
+    assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, held)
+    await click(
+      [...(surface?.querySelectorAll('button') ?? [])].find((button) => (button.textContent ?? '').trim() === 'Grant'),
+    )
+    assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, [
+      'workspace:read',
+      'workspace:operate',
+      'backlog:read',
+      'backlog:operate',
+      'conversation:read',
+      'conversation:operate',
+      'machine:operate',
+    ])
+    DEVICE.scopes = held
     unmount()
   })
 
@@ -296,11 +348,11 @@ test('RemoteTailnetSettingsTab', async () => {
     // Every row, named for what it reveals.
     assert.match(text, /View conversations/)
     assert.match(text, /Operate conversations/)
-    assert.doesNotMatch(text, /terminals/, 'no terminal rows')
-    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]').length, 6)
+    assert.match(text, /Operate this machine/)
+    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]').length, 7)
     // Standard is the default preset, every scope included (owner ruling
     // 2026-09-10) — so every box is ticked when the dialog opens.
-    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]:checked').length, 6)
+    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]:checked').length, 7)
 
     const create = [...dom.window.document.body.querySelectorAll('button')].find(
       (button) => (button.textContent ?? '').trim() === 'Create link',
@@ -315,6 +367,7 @@ test('RemoteTailnetSettingsTab', async () => {
       'backlog:operate',
       'conversation:read',
       'conversation:operate',
+      'machine:operate',
     ])
     unmount()
   })

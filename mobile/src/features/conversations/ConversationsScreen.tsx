@@ -422,16 +422,16 @@ export function ConversationsScreen({
         ListEmptyComponent={
           <Text style={styles.empty}>
             {!streamingDesktops
-              ? "Update BuildDog on the desktop and pair over your tailnet with conversation access to read chats here."
+              ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
               : !loaded
-                ? "Loading chats…"
+                ? appCopy.phone.conversations.conversationsScreen.loadingChats
                 : trimmed
-                  ? `No chats match “${trimmed}”.`
+                  ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : failures.length
                     ? null
                     : canStart
-                      ? "No chats yet. Start one with New."
-                      : "No chats yet. Start one in BuildDog on your desktop and it appears here."}
+                      ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
+                      : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
           </Text>
         }
         ListHeaderComponent={
@@ -454,7 +454,8 @@ export function ConversationsScreen({
             </View>
           ) : failures.length ? (
             <Text accessibilityRole="alert" style={styles.failure}>
-              {failures.length === 1 ? `${failures[0]} is` : `${failures.join(", ")} are`}{appCopy.phone.conversations.conversationsScreen.unavailableCheckTheTailnetThen}</Text>
+              {appCopy.phone.conversations.conversationsScreen.unavailableCheckTheTailnetThen(failures)}
+            </Text>
           ) : null
         }
         refreshControl={refreshControl}
@@ -833,11 +834,11 @@ const ChatRow = memo(function ChatRow({
           chatModelName(thread),
           activity.text,
           project,
-          project && row.worktree ? "in a worktree" : null,
+          project && row.worktree ? appCopy.phone.conversations.conversationsScreen.inAWorktree2 : null,
           desktop,
           machine ? `on ${machine.label}` : null,
           pr ? pr.spokenInRow : null,
-          asleep ? `snoozed, wakes ${time}` : working ? null : time,
+          asleep ? appCopy.phone.conversations.conversationsScreen.snoozedWakes(time) : working ? null : time,
         ]
           .filter(Boolean)
           .join(", ")}
@@ -997,11 +998,11 @@ function ProjectHeader({
 
 // The surface reaches no screen reader; the hint is where it is spoken.
 const ACCESSIBILITY_HINT: Record<ChatRowState, string> = {
-  "needs-input": "Waiting for your answer.",
-  finished: "Finished while you were away.",
-  failed: "This chat's last turn failed.",
-  working: "Working now.",
-  idle: "Opens the chat.",
+  "needs-input": appCopy.phone.conversations.conversationsScreen.waitingForYourAnswer,
+  finished: appCopy.phone.conversations.conversationsScreen.finishedWhileYouWereAway,
+  failed: appCopy.phone.conversations.conversationsScreen.thisChatsLastTurnFailed,
+  working: appCopy.phone.conversations.conversationsScreen.workingNow,
+  idle: appCopy.phone.conversations.conversationsScreen.opensTheChat,
 };
 
 const createStyles = ({ colors }: Theme) =>

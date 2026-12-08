@@ -183,7 +183,7 @@ function PairedDiffTab({
     () =>
       createPairedDiffSource({
         key: { connectionId, workspaceId: remoteWorkspaceId, agentId },
-        machineName: machineName || 'the other machine',
+        machineName: machineName || appCopy.workspace.pane.workspacePaneBody.theOtherMachine,
         ...(route ? { route } : {}),
       }),
     [connectionId, remoteWorkspaceId, agentId, machineName, route],

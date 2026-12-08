@@ -94,7 +94,7 @@ export function queuedBusyRetryDelay(retryAfterMs: number | undefined): number {
 // The composer's note when the per-turn image cap trimmed a queued message.
 export function queuedDropNotice(dropped: number): string | null {
   return dropped > 0
-    ? `Only ${MAX_ATTACHMENTS_PER_TURN} images fit in one message — ${attachmentCountLabel(dropped)} were not queued.`
+    ? copy.panels.agentChat.composerQueue.onlyImagesFitInOne(MAX_ATTACHMENTS_PER_TURN, attachmentCountLabel(dropped))
     : null
 }
 

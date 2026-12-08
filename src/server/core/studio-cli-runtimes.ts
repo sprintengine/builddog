@@ -5,6 +5,7 @@ import type { CliModelManifest } from '../../shared/cli-model-manifest'
 import { cliPickerModels } from '../../shared/cli-model-families'
 import { conversationProviderForCli } from '../../shared/conversation-harness'
 import type { LoadedPlugin } from '../../shared/plugin-manifest'
+import { copy } from '../../shared/copy'
 
 // The agent CLIs this Studio can run, as `cliRuntimes.list` answers them on
 // the protocol and the gateway's `cli.runtime.list` tool answers them on MCP:
@@ -107,7 +108,10 @@ function cliRuntimeCatalog(plugin: LoadedPlugin, sources: CliModelSources, now: 
   return {
     conversational: conversationProviderForCli(manifest.id) !== null,
     hostedVia,
-    providerLabel: hostedVia === 'claude-code' ? `${manifest.displayName} · via Claude Code` : manifest.displayName,
+    providerLabel:
+      hostedVia === 'claude-code'
+        ? copy.server.core.studioCliRuntimes.viaClaudeCode(manifest.displayName)
+        : manifest.displayName,
     allowCustomModelId: merged?.allowCustomId === true,
     models: merged ? cliPickerModels(merged.options) : [],
   }
@@ -121,7 +125,7 @@ export function createStudioCliRuntimes(deps: StudioCliRuntimesDeps): StudioCliR
         return {
           ok: false,
           code: 'unknown_cli',
-          message: `No agent CLI "${wanted}" is registered in this app. Call cli.runtime.list with no arguments for the ids it holds.`,
+          message: copy.server.core.studioCliRuntimes.noAgentCLIIsRegistered(wanted),
         }
       }
       // Read once for every row, and never fatal: a cache that cannot be read

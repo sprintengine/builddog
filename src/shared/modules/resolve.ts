@@ -5,6 +5,7 @@ import type {
   ModuleResolutionError,
   ModuleResolutionErrorCode,
 } from './manifest'
+import { copy } from '../copy'
 
 export type ModuleResolutionOptions = {
   /**
@@ -36,7 +37,7 @@ export function resolveModuleEnablement(
       errors.push({
         id: manifest.id,
         code: 'duplicate_id',
-        message: `Duplicate module id "${manifest.id}"; ignoring the later definition.`,
+        message: copy.shared.modules.resolve.duplicateModuleIdIgnoringThe(manifest.id),
       })
       continue
     }
@@ -59,7 +60,7 @@ export function resolveModuleEnablement(
       errors.push({
         id,
         code: 'conflict',
-        message: `Extension "${id}" conflicts with enabled extension "${conflict}".`,
+        message: copy.shared.modules.resolve.extensionConflictsWithEnabled(id, conflict),
       })
       continue
     }
@@ -89,7 +90,7 @@ export function resolveModuleEnablement(
           errors.push({
             id,
             code: 'missing_dependency',
-            message: `Extension "${id}" requires "${dep}", which is not installed.`,
+            message: copy.shared.modules.resolve.requiresWhichIsNotInstalled(id, dep),
           })
           accepted.delete(id)
           changed = true
@@ -99,7 +100,7 @@ export function resolveModuleEnablement(
           errors.push({
             id,
             code: 'disabled_dependency',
-            message: `Extension "${id}" requires "${dep}", which is not enabled.`,
+            message: copy.shared.modules.resolve.requiresWhichIsNotEnabled(id, dep),
           })
           accepted.delete(id)
           changed = true
@@ -135,7 +136,7 @@ export function resolveModuleEnablement(
     errors.push({
       id: '',
       code: 'dependency_cycle',
-      message: 'Dependency cycle detected among enabled modules.',
+      message: copy.shared.modules.resolve.dependencyCycleDetectedAmongEnabled,
     })
   }
 
@@ -155,8 +156,8 @@ function ineligibleMessage(manifest: CapabilityManifest, reason: ModuleResolutio
   const id = manifest.id
   switch (reason) {
     case 'invalid_signature':
-      return `Extension "${id}" has an invalid signature and will not load.`
+      return copy.shared.modules.resolve.extensionHasAnInvalidSignature(id)
     default:
-      return `Extension "${id}" waits for your approval; approve it in Settings → Extensions to enable.`
+      return copy.shared.modules.resolve.extensionWaitsForYourApproval(id)
   }
 }

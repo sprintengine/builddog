@@ -19,6 +19,7 @@ import type {
   CanvasResult,
 } from '../../shared/canvas/types'
 import type { McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import { copy } from '../../shared/copy'
 
 // A machine's Canvas boards for a client on another device (`canvas.*`,
 // packages/studio-protocol/src/canvas.ts), served from the machine's one
@@ -157,7 +158,8 @@ function toolAnswer(result: McpToolResult): StudioCanvasAnswer<Record<string, un
   const error = record(structured?.error) ? structured.error : null
   if (result.isError || error || !structured) {
     const code = typeof error?.code === 'string' ? error.code : 'unavailable'
-    const message = typeof error?.message === 'string' ? error.message : 'The canvas could not answer.'
+    const message =
+      typeof error?.message === 'string' ? error.message : copy.server.canvas.canvasDomain.theCanvasCouldNotAnswer
     return {
       ok: false,
       code: code in CODES ? CODES[code as CanvasErrorCode] : code === 'foreign_board' ? 'not_found' : 'unavailable',
@@ -290,7 +292,8 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
 
     async list(workspaceId) {
       const list = tool('canvas.list')
-      if (!list) return { ok: false, code: 'unavailable', message: 'This BuildDog does not list its boards.' }
+      if (!list)
+        return { ok: false, code: 'unavailable', message: copy.server.canvas.canvasDomain.thisBuildDogDoesNotList }
       const answer = toolAnswer(await list.handler({ scope: 'machine', ...(workspaceId ? { workspaceId } : {}) }))
       if (!answer.ok) return answer
       const rows = Array.isArray(answer.value.boards) ? answer.value.boards : []
@@ -315,7 +318,8 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
 
     async picture(params) {
       const screenshot = tool('canvas.screenshot')
-      if (!screenshot) return { ok: false, code: 'unavailable', message: 'This BuildDog does not draw its boards.' }
+      if (!screenshot)
+        return { ok: false, code: 'unavailable', message: copy.server.canvas.canvasDomain.thisBuildDogDoesNotDraw }
       const result = await screenshot.handler({
         board: params.board,
         ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
@@ -326,7 +330,7 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
       if (!answer.ok) return answer
       const image = result.content.find((block) => block.type === 'image')
       if (!image || image.type !== 'image' || !/^image\/(png|jpeg)$/u.test(image.mimeType))
-        return { ok: false, code: 'unavailable', message: 'The board was drawn without a picture.' }
+        return { ok: false, code: 'unavailable', message: copy.server.canvas.canvasDomain.theBoardWasDrawnWithout }
       const { width, height } = answer.value
       return {
         ok: true,
@@ -397,6 +401,7 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
         return {
           ok: false,
           code: 'invalid_params',
+          // not-copy: Only a client that ignores the staging protocol reuses a stage for another board, so no person reads this.
           message: 'That stage was begun for another board or another length.',
         }
       const before = stage?.parts.get(params.index)?.length ?? 0
@@ -405,7 +410,7 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
         return {
           ok: false,
           code: 'too_large',
-          message: 'This change is larger than a board may hold. Split the board, or remove an embedded image.',
+          message: copy.server.canvas.canvasDomain.thisChangeIsLargerThan,
         }
       }
       // Counted as well as weighed: a stage of empty parts weighs nothing,
@@ -414,7 +419,7 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
         return {
           ok: false,
           code: 'too_large',
-          message: 'Too many changes are being sent at once. Wait for one to finish, then send this again.',
+          message: copy.server.canvas.canvasDomain.tooManyChangesAreBeing,
         }
       if (!stage) {
         if (!own) stages.set(connectionId, (own = new Map()))
@@ -442,17 +447,19 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
       if (params.stageId !== undefined) {
         const stage = dropStage(connectionId, params.stageId)
         if (!stage || stage.key !== key || stage.parts.size !== stage.total)
-          return { ok: false, code: 'invalid_params', message: 'Not every part of this change arrived. Send it again.' }
+          return { ok: false, code: 'invalid_params', message: copy.server.canvas.canvasDomain.notEveryPartOfThis }
         let parsed: unknown
         try {
           parsed = JSON.parse(Array.from({ length: stage.total }, (_, index) => stage.parts.get(index)).join(''))
         } catch {
-          return { ok: false, code: 'invalid_params', message: 'The staged change was not one this BuildDog reads.' }
+          return { ok: false, code: 'invalid_params', message: copy.server.canvas.canvasDomain.theStagedChangeWasNot }
         }
         body = parseStudioCanvasCommitBody(parsed)
         if (!body)
+          // not-copy: Only a client that ignores the types stages a change of another shape, so no person reads this.
           return { ok: false, code: 'invalid_params', message: 'The staged change is { elements, appState, files }.' }
       }
+      // not-copy: Only a client that ignores the types commits with neither a body nor a stage, so no person reads this.
       if (!body) return { ok: false, code: 'invalid_params', message: 'A commit carries its body.' }
       const checked = canvasCommitOf({ ...ref.value, baseRevision: params.baseRevision, ...body })
       if (!checked.ok) return refused(checked.error)

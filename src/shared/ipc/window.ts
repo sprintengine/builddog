@@ -122,9 +122,21 @@ export const DIFF_TO_CHAT_MAX_CHARS = 12_000
 
 export type OpenExternalResult = { ok: true } | { ok: false; message: string }
 
-/** `installing` runs from "Restart to update" until the app hands over to the installer. */
+/**
+ * `waiting` runs from "Restart to update" while agents are still working: the
+ * install waits for them to finish, for a while (`agentWait`). `installing`
+ * runs from then until the app hands over to the installer.
+ */
 export type AppUpdateStatus =
-  'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'installing' | 'not_available' | 'error'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'waiting'
+  | 'installing'
+  | 'not_available'
+  | 'error'
 
 /** A release train an installed build can follow. */
 export type AppUpdateTrack = 'stable' | 'nightly'
@@ -197,6 +209,11 @@ export type AppUpdateState = {
   installRequiresAdmin: boolean
   /** The last update's result, until the renderer has shown it. */
   installOutcome: AppUpdateInstallOutcome | null
+  /**
+   * While `status` is `waiting`: how many agents are still working, and when
+   * the install stops waiting for them (epoch ms). Null otherwise.
+   */
+  agentWait?: { agents: number; until: number } | null
 }
 
 export type AppUpdateCheckResult =

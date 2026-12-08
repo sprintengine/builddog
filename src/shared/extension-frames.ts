@@ -35,6 +35,7 @@ export const EXTENSION_FRAME_CSP = [
 
 /** The header form: the policy, who may frame it (null: whoever can load it), and the sandbox. */
 export function extensionFrameHeaderCsp(frameAncestors: string | null): string {
+  // not-copy: A Content-Security-Policy header value, which the browser reads and no person does.
   return `${EXTENSION_FRAME_CSP}${frameAncestors ? `; frame-ancestors ${frameAncestors}` : ''}; sandbox allow-scripts`
 }
 

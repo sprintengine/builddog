@@ -1,6 +1,8 @@
 // The tailnet listener's route table, in its own module so both the gateway
 // server and the remote client can name a path without importing each other.
 
+import { copy } from '../../../shared/copy'
+
 const TAILNET_ROUTE_PREFIX = '/tailnet/v1'
 export const TAILNET_HEALTH_PATH = `${TAILNET_ROUTE_PREFIX}/health`
 export const TAILNET_PAIR_PATH = `${TAILNET_ROUTE_PREFIX}/pair`
@@ -85,8 +87,7 @@ export const TAILNET_RETIRED_PATHS: ReadonlySet<string> = new Set(
 )
 
 /** What a build from before version 3 is told when it asks for a route that went. */
-export const TAILNET_CLIENT_UPDATE_MESSAGE =
-  'This BuildDog serves paired apps on the BuildDog protocol now. Update the app on this device to reach it.'
+export const TAILNET_CLIENT_UPDATE_MESSAGE = copy.main.automation.tailnet.tailnetRoutes.thisBuildDogServesPairedApps
 
 /** A handshake refused for speaking a wire this build does not. */
 export type TailnetTransportRefusal = {
@@ -123,11 +124,11 @@ export function checkTailnetTransportVersion(seen: unknown): TailnetTransportRef
   }
   // A peer that states nothing readable gets its own sentence: "speaks version
   // undefined" would read as a bug here rather than as a fact about that machine.
-  const seenClause = Number.isInteger(seen)
-    ? `That machine speaks transport version ${seen as number}`
-    : 'That machine did not state a transport version this build could read'
   return {
     code: 'unsupported_transport_version',
-    message: `${seenClause}; this build speaks ${supportedTransportVersions()}. Update whichever of the two is older.`,
+    message: copy.main.automation.tailnet.tailnetRoutes.transportVersionMismatch(
+      Number.isInteger(seen) ? (seen as number) : null,
+      supportedTransportVersions(),
+    ),
   }
 }

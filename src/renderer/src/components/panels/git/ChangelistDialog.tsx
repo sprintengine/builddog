@@ -141,7 +141,7 @@ export function ChangelistDialog({
           {copy.panels.git.changelistDialog.cancel}
         </ModalButton>
         <ModalButton type="button" variant="primary" onClick={submit} disabled={!canSubmit}>
-          {mode === 'new' ? 'Create' : 'Save'}
+          {mode === 'new' ? copy.panels.git.changelistDialog.create : copy.panels.git.changelistDialog.save}
         </ModalButton>
       </ModalFooter>
     </Modal>

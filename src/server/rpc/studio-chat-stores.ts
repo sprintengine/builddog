@@ -5,6 +5,7 @@ import type {
   StudioHandlerOf,
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `usageLimits.*`, `usageLimitResumes.*`,
 // `scheduledMessages.*`, `usage.report`, `usage.rows` and `conversationImport.*`: each
@@ -32,7 +33,10 @@ export type StudioChatStoresHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioChatStoresMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioChatStores.thisBuildDogDoesNotServe(method) },
+  }) as const
 
 function ok<T>(result: T): { ok: true; result: T } {
   return { ok: true, result }

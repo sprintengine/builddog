@@ -17,7 +17,7 @@ const line = (t, html = '&nbsp;', cls = '') => `<div class="tl ${cls}" data-t="$
 
 function claudeTuiHtml() {
   return `
-    ${line(0, `<div class="t-box">${C.claude('✻')} ${C.b('Welcome to Claude Code')}<br>${C.dim('  /help for help')}<br>${C.dim('  cwd: /Users/dev/orbit')}</div>`)}
+    ${line(0, `<div class="t-box">${C.claude('✻')} ${C.b('Welcome to Claude Code')}<br>${C.dim('  /help for help')}<br>${C.dim('  cwd: /workspace/orbit')}</div>`)}
     ${line(0)}
     ${line(0.6, `${C.dim('&gt;')} <span class="t-type" data-text="Add a test that fails when a frame takes longer than 16.7 ms"></span>`)}
     ${line(3.2)}

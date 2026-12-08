@@ -45,9 +45,9 @@ import { copy } from '../../../../shared/copy'
 // NEVER auto-sends — callers prefill their input and keep the caret.
 
 const SOURCE_LABEL: Record<WorkspaceSkillSource, string> = {
-  builtin: 'Built-in',
-  custom: 'Custom',
-  plugin: 'Plugin',
+  builtin: copy.ui.skillPickerPopover.builtIn,
+  custom: copy.ui.skillPickerPopover.custom,
+  plugin: copy.ui.skillPickerPopover.plugin,
 }
 
 export type SkillInventoryState = {
@@ -100,13 +100,13 @@ async function loadInventory(workspaceRoot: string | null, pluginId: string | nu
   const capabilities = await agentSkillsApi.agentCapabilities({ workspaceRoot, pluginId, includeGlobal: true })
   if (!capabilities.ok) return { skills: [], error: capabilities.message }
   if (capabilities.support === 'unsupported') {
-    return { skills: [], error: 'This agent does not read workspace skills.' }
+    return { skills: [], error: copy.ui.skillPickerPopover.thisAgentDoesNotRead }
   }
   // A path that failed to read must never render as an empty list. Only the
   // skills half is this list's business: an unparseable MCP config is a real
   // fault, but not a reason to stop showing the skills that did read.
   const [failed] = capabilities.diagnostics.filter((diagnostic) => diagnostic.capability === 'skills')
-  if (failed) return { skills: [], error: `Could not read ${failed.path} — ${failed.message}` }
+  if (failed) return { skills: [], error: copy.ui.skillPickerPopover.couldNotRead(failed.path, failed.message) }
 
   const reachable = capabilities.skills.map((skill) => reachableRow(skill, capabilities.harnessId))
   const reachableIds = new Set(reachable.map((skill) => skill.id))
@@ -229,7 +229,7 @@ export function useWorkspaceSkills(
         setState({
           skills: [],
           loading: false,
-          error: error instanceof Error ? error.message : 'Unable to list workspace skills.',
+          error: error instanceof Error ? error.message : copy.ui.skillPickerPopover.unableToListWorkspaceSkills,
         })
       })
     return () => {
@@ -380,7 +380,7 @@ function SkillList({
   if (groups.flat.length === 0) {
     return (
       <div className="px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
-        {query.trim() ? `No skills match “${query.trim()}”` : 'No skills yet'}
+        {query.trim() ? copy.ui.skillPickerPopover.noSkillsMatch(query.trim()) : copy.ui.skillPickerPopover.noSkillsYet}
       </div>
     )
   }
@@ -409,8 +409,8 @@ function SkillList({
     // above and the footer below draw no rules, and the list's edges fade
     // while skills are scrolled past them.
     <ScrollArea ref={listRef} className="flex-1 py-1">
-      {renderGroup('Installed', groups.installed, 0)}
-      {renderGroup('Available to install', groups.available, groups.installed.length)}
+      {renderGroup(copy.ui.skillPickerPopover.installed, groups.installed, 0)}
+      {renderGroup(copy.ui.skillPickerPopover.availableToInstall, groups.available, groups.installed.length)}
     </ScrollArea>
   )
 }

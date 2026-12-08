@@ -257,6 +257,7 @@ export function emitTokensCss(document: unknown): EmitTokensCssResult {
   const problems: string[] = []
   const tokens = collectTokens(document, [], [])
   if (tokens.length === 0) {
+    // not-copy: only the number of problems is shown, so no window renders this text.
     return { css: '', problems: ['foundations/tokens.tokens.json contains no tokens'] }
   }
   const tokenPaths = new Set(tokens.map((token) => token.path))
@@ -266,6 +267,7 @@ export function emitTokensCss(document: unknown): EmitTokensCssResult {
       const alias = EMIT_ALIAS_PATTERN.exec(value)
       if (alias) {
         if (!tokenPaths.has(alias[1])) {
+          // not-copy: only the number of problems is shown, so no window renders this text.
           problems.push(`${tokenPath}: alias ${value} resolves to no token`)
           return null
         }
@@ -278,6 +280,7 @@ export function emitTokensCss(document: unknown): EmitTokensCssResult {
       const parts: string[] = []
       for (const item of value) {
         if (typeof item !== 'string') {
+          // not-copy: only the number of problems is shown, so no window renders this text.
           problems.push(`${tokenPath}: fontFamily entries must be strings`)
           return null
         }
@@ -285,6 +288,7 @@ export function emitTokensCss(document: unknown): EmitTokensCssResult {
       }
       return parts.join(', ')
     }
+    // not-copy: only the number of problems is shown, so no window renders this text.
     problems.push(`${tokenPath}: unsupported $value form`)
     return null
   }
@@ -292,16 +296,19 @@ export function emitTokensCss(document: unknown): EmitTokensCssResult {
   const darkOverrides: Array<{ token: CollectedToken; darkValue: unknown }> = []
   for (const token of tokens) {
     if (typeof token.node.$type !== 'string' || token.node.$type.length === 0) {
+      // not-copy: only the number of problems is shown, so no window renders this text.
       problems.push(`${token.path}: missing explicit $type`)
     }
     if (token.node.$value === undefined) problems.push(`${token.path}: missing $value`)
     const modes = modesOf(token)
     if (!modes) continue
     if (!('light' in modes) || !('dark' in modes)) {
+      // not-copy: only the number of problems is shown, so no window renders this text.
       problems.push(`${token.path}: modes must declare exactly light and dark`)
       continue
     }
     if (JSON.stringify(modes.light) !== JSON.stringify(token.node.$value)) {
+      // not-copy: only the number of problems is shown, so no window renders this text.
       problems.push(`${token.path}: modes.light must equal $value (light is the default mode)`)
     }
     if (JSON.stringify(modes.dark) !== JSON.stringify(modes.light)) {

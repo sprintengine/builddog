@@ -89,7 +89,7 @@ const COMPONENT_LIMITS_IN_READER = 5000
  * checks the worker's calls against while it handles the viewer's action.
  */
 export type SurfaceInvoker = {
-  /** `owner` for the person's own windows on this machine, else the paired client's id. */
+  /** `owner` for every client that holds the person's own grant, a browser tab included, else the client's own id. */
   clientId: string
   /** The paired device's name, when the client is one. */
   deviceName?: string

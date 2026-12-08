@@ -66,7 +66,7 @@ export function ProjectScopePicker({
   onBrowse,
   onClone,
   importFromGit = true,
-  ariaLabel = 'Project this agent runs in',
+  ariaLabel = copy.workspace.agentComposer.projectScopePicker.projectThisAgentRunsIn,
   color,
   unfiled,
   identities,

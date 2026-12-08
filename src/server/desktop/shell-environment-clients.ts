@@ -9,6 +9,7 @@ import { routeStudioClient } from '../../shared/machine-studio-client'
 import { portDuplex } from '../ipc/port-duplex'
 import type { MessagePortLike } from '../ipc/port-duplex'
 import { lineTransport, readTicket } from '../wsl/studio-door'
+import { copy } from '../../shared/copy'
 
 // Another environment's Studio for the desktop's server when it runs as a
 // process of its own. Main holds each SSH
@@ -55,7 +56,7 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
       await new Promise((resolve) => setTimeout(resolve, 20))
       port = deps.takePort(clientId)
     }
-    if (!port) throw new Error(`The connection to ${label} did not arrive from the app.`)
+    if (!port) throw new Error(copy.server.desktop.shellEnvironmentClients.theConnectionToDidNot(label))
     return { stream: portDuplex(port), label }
   }
 
@@ -105,14 +106,18 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
     async clientFor(route, capability: StudioCapability | null = null) {
       const parsed = parseEnvironmentRoute(route)
       if (parsed?.kind !== 'ssh')
-        return { ok: false, code: 'unsupported_route', message: 'That machine cannot be reached from this computer.' }
+        return {
+          ok: false,
+          code: 'unsupported_route',
+          message: copy.server.desktop.shellEnvironmentClients.thatMachineCannotBeReached,
+        }
       try {
         const owner = await ownerOf(route)
         if (capability && !owner.client.supports(capability))
           return {
             ok: false,
             code: 'outdated',
-            message: `The BuildDog server on ${owner.label} is older than this app. Update it in Settings › Machines.`,
+            message: copy.server.desktop.shellEnvironmentClients.theBuildDogServerOnIs(owner.label),
           }
         return { ok: true, client: routeStudioClient(owner.client, route), name: owner.label }
       } catch (error) {
@@ -120,7 +125,9 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
         return {
           ok: false,
           code: 'unavailable',
-          message: `That SSH machine is not connected: ${error instanceof Error ? error.message : String(error)}`,
+          message: copy.server.desktop.shellEnvironmentClients.thatSSHMachineIsNot(
+            error instanceof Error ? error.message : String(error),
+          ),
         }
       }
     },

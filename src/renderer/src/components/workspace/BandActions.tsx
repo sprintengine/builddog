@@ -142,7 +142,7 @@ export function BandActions({
                     <rect x="9" y="10" width="5" height="4" rx="1" stroke="currentColor" strokeWidth="1.4" />
                   </svg>
                   <span className="hidden text-meta font-semibold min-[1000px]:inline">
-                    {activeWorkspaceViews?.label ?? 'View'}
+                    {activeWorkspaceViews?.label ?? copy.workspace.bandActions.view}
                   </span>
                   <svg
                     className={`hidden icon-xs transition-transform min-[1000px]:block ${viewMenuOpen ? 'rotate-180' : ''}`}
@@ -169,7 +169,7 @@ export function BandActions({
                   state, never an accent-filled box per row. */}
             <div onKeyDown={(event) => roveMenuFocus(event, viewMenuSurfaceRef.current)}>
               <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1`}>
-                {activeWorkspaceViews?.label ?? 'View'} panels
+                {copy.workspace.bandActions.panels(activeWorkspaceViews?.label ?? copy.workspace.bandActions.view)}
               </div>
               {(activeWorkspaceViews?.views ?? []).map((view) => {
                 void viewMenuTick

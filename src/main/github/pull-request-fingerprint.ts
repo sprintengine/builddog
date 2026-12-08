@@ -50,6 +50,7 @@ export const FINGERPRINT_PULL_REQUESTS_PER_QUERY = 20
 /** How many of a pull request's latest reviews and review threads the fingerprint looks at. */
 const FINGERPRINT_RECENT = 50
 
+// not-copy: These are the GraphQL fields that the query asks GitHub for.
 const FINGERPRINT_FIELDS = [
   'number title state isDraft createdAt mergedAt closedAt headRefName baseRefName headRefOid',
   'mergeable mergeStateStatus reviewDecision autoMergeRequest{enabledAt}',

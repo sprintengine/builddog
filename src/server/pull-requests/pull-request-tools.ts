@@ -3,6 +3,7 @@ import { classifyPullRequestUrl, parsePullRequestUrl } from '../../shared/git/pr
 import { toolError, toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import { gatewayConversation } from '../tools/client-tool-gateway'
 import type { NoteOpenedOutcome, PullRequestConversationKey, WatchOutcome } from './pull-request-record'
+import { copy } from '../../shared/copy'
 
 // The gateway's pull request tool: how an agent says "I opened this" (owner
 // ruling 2026-10-04). The server notices the common create commands on its own
@@ -55,12 +56,7 @@ async function refuseUnknownGitHubHost(deps: PullRequestToolsDeps, url: string):
   if (!parsed || 'unsupported' in parsed || parsed.host === 'github.com') return null
   const host = parsed.port ? `${parsed.host}:${parsed.port}` : parsed.host
   if (await deps.isSignedInGitHubHost(host).catch(() => false)) return null
-  return toolError(
-    'unknown_github_host',
-    `${host} is not github.com, and the GitHub CLI is not signed in to it on this machine, so BuildDog does not ` +
-      `read pull requests there. If it is your company's GitHub, sign in with \`gh auth login --hostname ${host}\` ` +
-      'and link it again.',
-  )
+  return toolError('unknown_github_host', copy.server.pullRequests.pullRequestTools.isNotGitHubComAndThe(host))
 }
 
 const PULL_REQUEST_ARGUMENT = {
@@ -80,13 +76,22 @@ type Target = { ok: true; url: string } | { ok: false; code: string; message: st
 function resolveTarget(value: unknown, mine: readonly BranchPullRequest[]): Target {
   const github = mine.filter((pr) => !pr.forge)
   if (typeof value === 'string' && /^\s*https?:\/\//i.test(value)) {
-    if (value.length > 2048) return { ok: false, code: 'invalid_arguments', message: '"pullRequest" is too long.' }
+    if (value.length > 2048)
+      return {
+        ok: false,
+        code: 'invalid_arguments',
+        message: copy.server.pullRequests.pullRequestTools.pullRequestIsTooLong,
+      }
     return { ok: true, url: value.trim() }
   }
   const number =
     typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim().replace(/^#/, '')) : NaN
   if (value !== undefined && !(Number.isInteger(number) && number > 0)) {
-    return { ok: false, code: 'invalid_arguments', message: '"pullRequest" is a pull request number or URL.' }
+    return {
+      ok: false,
+      code: 'invalid_arguments',
+      message: copy.server.pullRequests.pullRequestTools.pullRequestIsAPullRequest,
+    }
   }
   if (value !== undefined) {
     const found = github.filter((pr) => pr.number === number)
@@ -95,7 +100,7 @@ function resolveTarget(value: unknown, mine: readonly BranchPullRequest[]): Targ
       return {
         ok: false,
         code: 'not_found',
-        message: `No pull request #${number} is this chat's on record. Pass its URL, which records it too.`,
+        message: copy.server.pullRequests.pullRequestTools.noPullRequestIsThis(number),
       }
     return { ok: true, url: pick.url }
   }
@@ -106,12 +111,15 @@ function resolveTarget(value: unknown, mine: readonly BranchPullRequest[]): Targ
     return {
       ok: false,
       code: 'not_found',
-      message: 'This chat has no open GitHub pull request on record. Open one (`gh pr create`), or pass its URL.',
+      message: copy.server.pullRequests.pullRequestTools.thisChatHasNoOpen,
     }
   return {
     ok: false,
     code: 'invalid_arguments',
-    message: `This chat has ${candidates.length} open pull requests (${candidates.map((pr) => `#${pr.number}`).join(', ')}); say which.`,
+    message: copy.server.pullRequests.pullRequestTools.thisChatHasOpenPull(
+      candidates.length,
+      candidates.map((pr) => `#${pr.number}`).join(', '),
+    ),
   }
 }
 
@@ -151,15 +159,14 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
         if (!conversation) {
           return toolError(
             'not_a_conversation',
-            'Only an agent BuildDog started can link a pull request: it is recorded as that ' +
-              "agent's conversation's.",
+            copy.server.pullRequests.pullRequestTools.onlyAnAgentBuildDogStartedCanLink,
           )
         }
         if (typeof args.url !== 'string' || !args.url.trim() || args.url.length > 2048) {
-          return toolError('invalid_arguments', '"url" is the pull request\'s web URL.')
+          return toolError('invalid_arguments', copy.server.pullRequests.pullRequestTools.urlIsThePullRequests)
         }
         if (args.title !== undefined && typeof args.title !== 'string') {
-          return toolError('invalid_arguments', '"title" must be a string when provided.')
+          return toolError('invalid_arguments', copy.server.pullRequests.pullRequestTools.titleMustBeAString)
         }
         const unknownHost = await refuseUnknownGitHubHost(deps, args.url.trim())
         if (unknownHost) return unknownHost
@@ -210,16 +217,12 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
         if (!conversation) {
           return toolError(
             'not_a_conversation',
-            'Only an agent BuildDog started can have a pull request watched: the watch wakes that ' + "agent's chat.",
+            copy.server.pullRequests.pullRequestTools.onlyAnAgentBuildDogStartedCanHave,
           )
         }
         const key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }
         if (!deps.isChat(key)) {
-          return toolError(
-            'not_a_chat',
-            'BuildDog wakes a chat with a watch’s news, and this agent runs in a terminal, which BuildDog does not ' +
-              'type into. Check the pull request with `gh pr checks` and `gh pr view` when you need to.',
-          )
+          return toolError('not_a_chat', copy.server.pullRequests.pullRequestTools.buildDogWakesAChatWith)
         }
         const target = resolveTarget(args.pullRequest, deps.pullRequestsOf(key))
         if (!target.ok) return toolError(target.code, target.message)
@@ -232,7 +235,7 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
           watching: true,
           alreadyWatching: outcome.alreadyWatching,
           pullRequest: { url: pullRequest.url, number: pullRequest.number, repository: pullRequest.repoKey },
-          next: 'End your turn now. BuildDog wakes this chat when the pull request needs you.',
+          next: copy.server.pullRequests.pullRequestTools.endYourTurnNowBuildDog,
         })
       },
     },
@@ -251,10 +254,7 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
       handler: async (args, context) => {
         const conversation = gatewayConversation(context)
         if (!conversation) {
-          return toolError(
-            'not_a_conversation',
-            'Only an agent BuildDog started can stop a watch: a watch is its chat’s.',
-          )
+          return toolError('not_a_conversation', copy.server.pullRequests.pullRequestTools.onlyAnAgentBuildDogStarted)
         }
         const key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }
         const mine = deps.pullRequestsOf(key)

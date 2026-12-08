@@ -1,4 +1,5 @@
 import type { RegisteredWorkspaceTypeDefinition } from './renderer-host'
+import { copy } from '../../../shared/copy'
 
 /** Shell-owned marker, separated from each type's own application data. */
 export function firstWorkspaceOpenedKey(typeId: string): string {
@@ -29,10 +30,10 @@ export function createWorkspaceOpener(ports: WorkspaceOpenerPorts) {
       await ports.ready
       const type = ports.types().find((entry) => entry.id === typeId)
       if (!type || !ports.enabled(type.moduleId)) {
-        throw new Error(`Workspace type "${typeId}" is unavailable or disabled.`)
+        throw new Error(copy.modules.workspaceOpener.workspaceTypeIsUnavailableOr(typeId))
       }
       if (type.creationStep || type.createWorkspace) {
-        throw new Error(`Workspace type "${typeId}" requires setup and cannot be opened without configuration.`)
+        throw new Error(copy.modules.workspaceOpener.workspaceTypeRequiresSetupAnd(typeId))
       }
       const id = ports.findWorkspace(typeId) ?? ports.createWorkspace(type)
       ports.focusWorkspace(id)

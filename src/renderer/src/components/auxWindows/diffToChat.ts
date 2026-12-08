@@ -1,5 +1,6 @@
 import { DIFF_TO_CHAT_MAX_CHARS } from '../../../../shared/ipc/window'
 import { quoteAsMarkdown } from '../panels/agentChat/quoteSelection'
+import { copy } from '../../../../shared/copy'
 
 // "Add to chat" in the diff viewer: lines of a changed file, carried to the
 // composer of the workspace's chat as a quote that says where they are from.
@@ -47,7 +48,7 @@ export function diffSelectionQuote(selection: DiffChatSelection, note = ''): Dif
   const fence = fenceFor(code)
   const where =
     selection.side === 'original'
-      ? `\`${diffSelectionReference(selection)}\` (before the change)`
+      ? copy.auxWindows.diffToChat.beforeTheChange(diffSelectionReference(selection))
       : `\`${diffSelectionReference(selection)}\``
   const quote = quoteAsMarkdown(`${where}\n${fence}${selection.language}\n${code}\n${fence}`)
   const words = note.trim()

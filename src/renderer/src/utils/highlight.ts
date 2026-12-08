@@ -29,6 +29,7 @@ const swatches: Record<HighlightColor, HighlightSwatch> = {
     border: 'border-l-[#ff5a5f]',
     bg: 'highlight-bg-red',
     dimBg: 'highlight-bg-dim-red',
+    // not-copy: a CSS class name, which no person reads.
     text: 'highlight-text-red',
     shadow: 'shadow-[inset_0_0_0_1px_rgba(255,90,95,0.24),0_0_10px_-6px_rgba(255,90,95,0.20)]',
     collapsedShadow: 'shadow-[inset_0_0_0_1px_rgba(255,90,95,0.22),0_0_6px_-4px_rgba(255,90,95,0.14)]',
@@ -42,6 +43,7 @@ const swatches: Record<HighlightColor, HighlightSwatch> = {
     border: 'border-l-[#ff8c42]',
     bg: 'highlight-bg-orange',
     dimBg: 'highlight-bg-dim-orange',
+    // not-copy: a CSS class name, which no person reads.
     text: 'highlight-text-orange',
     shadow: 'shadow-[inset_0_0_0_1px_rgba(255,140,66,0.24),0_0_10px_-6px_rgba(255,140,66,0.18)]',
     collapsedShadow: 'shadow-[inset_0_0_0_1px_rgba(255,140,66,0.22),0_0_6px_-4px_rgba(255,140,66,0.13)]',
@@ -55,6 +57,7 @@ const swatches: Record<HighlightColor, HighlightSwatch> = {
     border: 'border-l-[#ffbf2f]',
     bg: 'highlight-bg-amber',
     dimBg: 'highlight-bg-dim-amber',
+    // not-copy: a CSS class name, which no person reads.
     text: 'highlight-text-amber',
     shadow: 'shadow-[inset_0_0_0_1px_rgba(255,191,47,0.22),0_0_10px_-6px_rgba(255,191,47,0.18)]',
     collapsedShadow: 'shadow-[inset_0_0_0_1px_rgba(255,191,47,0.22),0_0_6px_-4px_rgba(255,191,47,0.13)]',
@@ -68,6 +71,7 @@ const swatches: Record<HighlightColor, HighlightSwatch> = {
     border: 'border-l-[#30d158]',
     bg: 'highlight-bg-green',
     dimBg: 'highlight-bg-dim-green',
+    // not-copy: a CSS class name, which no person reads.
     text: 'highlight-text-green',
     shadow: 'shadow-[inset_0_0_0_1px_rgba(48,209,88,0.24),0_0_10px_-6px_rgba(48,209,88,0.18)]',
     collapsedShadow: 'shadow-[inset_0_0_0_1px_rgba(48,209,88,0.22),0_0_6px_-4px_rgba(48,209,88,0.13)]',
@@ -81,6 +85,7 @@ const swatches: Record<HighlightColor, HighlightSwatch> = {
     border: 'border-l-[#5c7cff]',
     bg: 'highlight-bg-blue',
     dimBg: 'highlight-bg-dim-blue',
+    // not-copy: a CSS class name, which no person reads.
     text: 'highlight-text-blue',
     shadow: 'shadow-[inset_0_0_0_1px_rgba(92,124,255,0.26),0_0_10px_-6px_rgba(92,124,255,0.20)]',
     collapsedShadow: 'shadow-[inset_0_0_0_1px_rgba(92,124,255,0.24),0_0_6px_-4px_rgba(92,124,255,0.14)]',
@@ -94,6 +99,7 @@ const swatches: Record<HighlightColor, HighlightSwatch> = {
     border: 'border-l-[#a78bfa]',
     bg: 'highlight-bg-purple',
     dimBg: 'highlight-bg-dim-purple',
+    // not-copy: a CSS class name, which no person reads.
     text: 'highlight-text-purple',
     shadow: 'shadow-[inset_0_0_0_1px_rgba(167,139,250,0.28),0_0_10px_-6px_rgba(167,139,250,0.22)]',
     collapsedShadow: 'shadow-[inset_0_0_0_1px_rgba(167,139,250,0.26),0_0_6px_-4px_rgba(167,139,250,0.16)]',
@@ -107,6 +113,7 @@ const swatches: Record<HighlightColor, HighlightSwatch> = {
     border: 'border-l-[#ff7eb3]',
     bg: 'highlight-bg-pink',
     dimBg: 'highlight-bg-dim-pink',
+    // not-copy: a CSS class name, which no person reads.
     text: 'highlight-text-pink',
     shadow: 'shadow-[inset_0_0_0_1px_rgba(255,126,179,0.26),0_0_10px_-6px_rgba(255,126,179,0.20)]',
     collapsedShadow: 'shadow-[inset_0_0_0_1px_rgba(255,126,179,0.24),0_0_6px_-4px_rgba(255,126,179,0.14)]',

@@ -60,11 +60,12 @@ import {
   type VisualTheme,
 } from "../../../shared/visual/visual-document";
 import { typography, type Theme, type ThemeColors } from "../../../theme/tokens";
+import { copy } from "../../../../../src/shared/copy";
 
 export { MAX_VISUAL_SOURCE, VISUAL_EMPTY, VISUAL_FRAME_MAX_HEIGHT, VISUAL_TOO_LARGE };
 
 /** Shown, after "Shown as source: ", when a frame never says how tall it is. */
-export const VISUAL_DID_NOT_DRAW = "the visual did not draw";
+export const VISUAL_DID_NOT_DRAW = copy.phone.components.document.rich.visualFrame.theVisualDidNotDraw;
 
 /** How long a page has, once it has loaded, to report its height before its source is shown instead. */
 export const VISUAL_DRAW_TIMEOUT_MS = 10_000;
@@ -138,6 +139,7 @@ const BODY_MARK = "<!--sprintengine-visual-body-->";
 
 // The desktop's `REMOVED_ELEMENTS`: elements that only load, frame, refresh
 // or re-base a document. The regression suite holds the two lists together.
+// not-copy: this is a CSS selector list that the page's script removes elements by, which no person reads.
 export const VISUAL_REMOVED_ELEMENTS = "meta, base, link, iframe, frame, frameset, object, embed, portal";
 
 // What a static visual's links look like: the text they are.
@@ -377,6 +379,6 @@ export function visualTitle(source: string): string {
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!text) return "Visual";
+  if (!text) return copy.phone.components.document.rich.visualFrame.visual;
   return text.length > 120 ? `${text.slice(0, 119)}…` : text;
 }

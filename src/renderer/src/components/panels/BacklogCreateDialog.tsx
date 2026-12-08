@@ -115,7 +115,7 @@ export function BacklogCreateDialog({
             {copy.panels.backlogCreateDialog.cancel}
           </ModalButton>
           <ModalButton type="submit" variant="primary" disabled={!canSubmit}>
-            {busy ? 'Creating…' : 'Create item'}
+            {busy ? copy.panels.backlogCreateDialog.creating : copy.panels.backlogCreateDialog.createItem}
           </ModalButton>
         </ModalFooter>
       </form>

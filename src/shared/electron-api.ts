@@ -1,5 +1,6 @@
 import type { ClientCapability } from './client-capabilities'
 import type { AttachedFileBytes, AttachedFilePreview } from './attached-files'
+import type { AppMenuBarId } from './app-menu-bar'
 import type { ChatLink } from './deep-link'
 import type { ExtensionInstallLink } from './extension-install-link'
 import type { AgentNotificationMode } from './agent-notifications'
@@ -601,7 +602,8 @@ export type ElectronApi = {
   openProjectIconFile: (options?: { defaultPath?: string }) => Promise<string | null>
   /** This computer's open dialog for any one file; null when it was cancelled. */
   openFileDialog?: (options?: { defaultPath?: string }) => Promise<string | null>
-  showMenubarMenu: (label: string, position?: { x?: number; y?: number }) => Promise<boolean>
+  /** Opens a top-level menu of the application menu, found by its id. */
+  showMenubarMenu: (menuId: AppMenuBarId, position?: { x?: number; y?: number }) => Promise<boolean>
   clipboardReadText: () => Promise<string>
   clipboardWriteText: (text: string) => Promise<void>
   /**
@@ -642,11 +644,6 @@ export type ElectronApi = {
   // Renderer → main mirror of `appSettings.keepRunningInBackground`.
   // Main reads it inside `window-all-closed`, when no renderer is left to ask.
   setBackgroundMode: (enabled: boolean) => Promise<void>
-  // Renderer → main mirror of `appSettings.telemetryEnabled`. Main reads it on
-  // every event it records, including ones emitted with no window open. This is
-  // the whole renderer-facing telemetry surface — there is no channel for the
-  // renderer to send an event, only this one to stop main sending them.
-  setTelemetryEnabled: (enabled: boolean) => Promise<void>
   // "Ask before quitting while agents are working", which main owns: the quit
   // dialog's "Don't ask again" turns it off with no renderer involved. Both
   // answer with the value main now holds; null from a client with no quit of

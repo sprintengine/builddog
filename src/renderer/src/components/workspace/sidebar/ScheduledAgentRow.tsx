@@ -17,8 +17,8 @@ import { copy } from '../../../../../shared/copy'
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
-const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WEEKDAY_SHORT = copy.workspace.sidebar.scheduledAgentRow.weekdaysShort
+const MONTH_SHORT = copy.workspace.sidebar.scheduledAgentRow.monthsShort
 
 /**
  * When a scheduled agent runs next, in the seat where a chat's card says when
@@ -62,13 +62,15 @@ export function scheduledAgentStatusLine(
   runInProgress: 'working' | 'needs-input' | null,
   now: number = Date.now(),
 ): { text: string; tone: 'default' | 'error' } {
-  if (runInProgress === 'working') return { text: 'Run in progress', tone: 'default' }
-  if (runInProgress === 'needs-input') return { text: 'Run waiting on you', tone: 'default' }
+  if (runInProgress === 'working')
+    return { text: copy.workspace.sidebar.scheduledAgentRow.runInProgress, tone: 'default' }
+  if (runInProgress === 'needs-input')
+    return { text: copy.workspace.sidebar.scheduledAgentRow.runWaitingOnYou, tone: 'default' }
   const failure = scheduledAgentFailureUnseen(agent)
-  if (failure) return { text: `Last run failed — ${failure}`, tone: 'error' }
+  if (failure) return { text: copy.workspace.sidebar.scheduledAgentRow.lastRunFailed(failure), tone: 'error' }
   if (agent.pausedAt !== undefined) return { text: pausedSinceWords(agent.pausedAt, now), tone: 'default' }
   // Its machine lacks something it needs: its times pass without a run until then.
-  if (agent.waiting) return { text: `Waiting: ${agent.waiting}`, tone: 'default' }
+  if (agent.waiting) return { text: copy.workspace.sidebar.scheduledAgentRow.waiting(agent.waiting), tone: 'default' }
   return { text: scheduledAgentScheduleWords(agent.schedule) ?? agent.schedule.cron, tone: 'default' }
 }
 
@@ -137,12 +139,14 @@ export function ScheduledAgentRow({
   const paused = ownPause || pausedAll
   const next = paused ? null : nextRunLabel(agent.nextRunAt, now)
   const nextFull = agent.nextRunAt === null ? null : new Date(agent.nextRunAt).toLocaleString()
-  const pauseLabel = ownPause ? 'Resume schedule' : 'Pause schedule'
+  const pauseLabel = ownPause
+    ? copy.workspace.sidebar.scheduledAgentRow.resumeSchedule
+    : copy.workspace.sidebar.scheduledAgentRow.pauseSchedule
   const pauseTip = ownPause
     ? pausedAll
-      ? 'Resume — it runs again once scheduled agents are no longer all paused'
-      : 'Resume — it runs next at its next time; times missed while paused are not made up'
-    : 'Pause — no runs at its times until resumed; a run already going carries on'
+      ? copy.workspace.sidebar.scheduledAgentRow.resumeItRunsAgainOnce
+      : copy.workspace.sidebar.scheduledAgentRow.resumeItRunsNextAt
+    : copy.workspace.sidebar.scheduledAgentRow.pauseNoRunsAtIts
   const select = (action: ScheduledAgentRowAction) => {
     setMenu(null)
     if (action === 'open') onOpen?.()
@@ -182,10 +186,7 @@ export function ScheduledAgentRow({
           <Tooltip content={copy.workspace.sidebar.scheduledAgentRow.nextRun(nextFull)}>
             <span className="text-meta tabular-nums text-[color:var(--text-muted)]">
               <span aria-hidden="true">{next}</span>
-              <span className="sr-only">
-                {copy.workspace.sidebar.scheduledAgentRow.runsNext}
-                {nextFull}
-              </span>
+              <span className="sr-only">{copy.workspace.sidebar.scheduledAgentRow.runsNext(nextFull)}</span>
             </span>
           </Tooltip>
         ) : null}
@@ -244,10 +245,10 @@ export function ScheduledAgentRow({
       aria-label={copy.workspace.sidebar.scheduledAgentRow.scheduledAgentIn(
         title,
         project.name,
-        machine ? copy.workspace.sidebar.scheduledAgentRow.on(machine.name) : '',
+        machine ? machine.name : null,
         words,
-        status.text === words ? '' : ` ${status.text}.`,
-        paused && !ownPause ? copy.workspace.sidebar.scheduledAgentRow.allScheduledAgentsPaused : '',
+        status.text === words ? null : status.text,
+        paused && !ownPause,
       )}
       data-scheduled-agent={agent.id}
       data-paused={paused ? 'true' : undefined}
@@ -315,7 +316,9 @@ export function ScheduledAgentRow({
               onClick={() => select('toggle-pause')}
               icon={ownPause ? <PlayGlyph className="icon-sm" /> : <PauseGlyph className="icon-sm" />}
             >
-              {ownPause ? 'Resume schedule' : 'Pause schedule'}
+              {ownPause
+                ? copy.workspace.sidebar.scheduledAgentRow.resumeSchedule
+                : copy.workspace.sidebar.scheduledAgentRow.pauseSchedule}
             </MenuItem>
           ) : null}
           {onClose ? (

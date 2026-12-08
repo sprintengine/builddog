@@ -20,18 +20,18 @@
 //   - Plan mode and Goal are not offered: the conversation protocol the phone
 //     speaks does not carry them yet.
 
-/** How a launch starts. The phone's protocol starts a conversation and nothing else. */
 import { copy } from "../../../../src/shared/copy";
 
+/** How a launch starts. The phone's protocol starts a conversation and nothing else. */
 export type StartAs = "conversation" | "terminal-agent" | "terminal";
 
 /** What the phone may start. */
 export const PHONE_START_AS: readonly StartAs[] = ["conversation"];
 
 export const START_AS_LABELS: Record<StartAs, string> = {
-  conversation: "Conversation",
-  "terminal-agent": "Terminal agent",
-  terminal: "Terminal",
+  conversation: copy.phone.conversations.composerOptions.conversation,
+  "terminal-agent": copy.phone.conversations.composerOptions.terminalAgent,
+  terminal: copy.phone.conversations.composerOptions.terminal,
 };
 
 export type AttachSource = "library" | "camera" | "file";
@@ -42,9 +42,9 @@ export type ComposerOption =
   | { kind: "schedule"; label: string; on: boolean; disabledReason: string | null };
 
 export const ATTACH_LABELS: Record<AttachSource, string> = {
-  library: "Choose photos",
-  camera: "Take a photo",
-  file: "Choose a file",
+  library: copy.phone.conversations.composerOptions.choosePhotos,
+  camera: copy.phone.conversations.composerOptions.takeAPhoto,
+  file: copy.phone.conversations.composerOptions.chooseAFile,
 };
 
 /**
@@ -92,15 +92,14 @@ export function composerOptions(input: {
   }
   if (input.attach) {
     const { held, max, busy, pictures = true, files = false } = input.attach;
-    const things = files ? "attachments" : "pictures";
     const disabledReason = input.schedule?.on
-      ? "A scheduled run starts from words alone."
+      ? copy.phone.conversations.composerOptions.aScheduledRunStartsFrom
       : busy
       ? files
-        ? "Adding the last attachment…"
-        : "Adding the last picture…"
+        ? copy.phone.conversations.composerOptions.addingTheLastAttachment
+        : copy.phone.conversations.composerOptions.addingTheLastPicture
       : held >= max
-        ? `${max} ${things} is the most one message takes.`
+        ? copy.phone.conversations.composerOptions.mostOneMessageTakes(max, files)
         : null;
     const sources: AttachSource[] = [...(pictures ? (["library", "camera"] as const) : []), ...(files ? (["file"] as const) : [])];
     for (const source of sources) {
@@ -113,9 +112,9 @@ export function composerOptions(input: {
     const disabledReason = on
       ? null
       : busy
-        ? "Wait for the last attachment."
+        ? copy.phone.conversations.composerOptions.waitForTheLastAttachment
         : held > 0
-          ? "Each run starts from words alone: remove the attachments to schedule it."
+          ? copy.phone.conversations.composerOptions.eachRunStartsFromWords
           : null;
     rows.push({ kind: "schedule", label: copy.phone.conversations.composerOptions.schedule, on, disabledReason });
   }
@@ -128,14 +127,14 @@ export function composerOptions(input: {
  * sheet's own title does.
  */
 export function composerOptionsLabel(rows: readonly ComposerOption[]): string {
-  if (rows.some((row) => row.kind === "start-as")) return "Options";
+  if (rows.some((row) => row.kind === "start-as")) return copy.phone.conversations.composerOptions.options;
   const scheduled = rows.some((row) => row.kind === "schedule");
-  if (scheduled && !rows.some((row) => row.kind === "attach")) return "Schedule";
-  if (scheduled) return "Attach or schedule";
+  if (scheduled && !rows.some((row) => row.kind === "attach")) return copy.phone.conversations.composerOptions.schedule;
+  if (scheduled) return copy.phone.conversations.composerOptions.attachOrSchedule;
   const sources = rows.flatMap((row) => (row.kind === "attach" ? [row.source] : []));
   const photos = sources.some((source) => source !== "file");
   const files = sources.includes("file");
-  return photos && files ? "Attach a photo or file" : files ? "Attach a file" : "Attach a photo";
+  return photos && files ? copy.phone.conversations.composerOptions.attachAPhotoOrFile : files ? copy.phone.conversations.composerOptions.attachAFile : copy.phone.conversations.composerOptions.attachAPhoto;
 }
 
 /** Whether the composer draws a "+" at all: only when its sheet would hold a row. */

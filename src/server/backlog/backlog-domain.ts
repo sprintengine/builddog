@@ -34,6 +34,7 @@ import type {
   BacklogItemStatusPayload,
   BacklogTypePayload,
 } from '../../shared/electron-api'
+import { copy } from '../../shared/copy'
 
 // What a client away from the desktop reads of the projects a Studio holds,
 // and the little it changes there: each project's backlog (`backlog.*`), the
@@ -131,7 +132,7 @@ export function createStudioPhoneReads(deps: StudioPhoneReadsDeps): StudioPhoneR
     try {
       // A token only: a client never names a folder on this machine.
       if (!isWorkspaceIdToken(token))
-        return { ok: false, code: 'not_found', message: 'That project is not on this machine.' }
+        return { ok: false, code: 'not_found', message: copy.server.backlog.backlogDomain.thatProjectIsNotOn }
       root = await validateMobileWorkspacePath({ workspacePath: token, allowedWorkspaceRoots: roots })
       relativePath = assertBacklogRelativePath(change.relativePath)
     } catch (error) {

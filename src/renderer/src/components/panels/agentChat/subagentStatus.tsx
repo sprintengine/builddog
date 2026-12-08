@@ -62,13 +62,14 @@ export function laneDurationMs(tool: TranscriptToolEntry): number | undefined {
 export function laneOutcomeWords(tool: TranscriptToolEntry): string | undefined {
   const state = laneAgentState(tool)
   if (state === 'working') return undefined
-  if (state === 'unknown') return 'Ran in the background'
+  const words = copy.panels.agentChat.subagentStatus
+  if (state === 'unknown') return words.ranInTheBackground
   const duration = laneDurationMs(tool)
   const took = duration !== undefined ? formatStepDuration(duration) : undefined
-  if (tool.outputStatus === 'declined') return 'Declined'
-  if (state === 'failed') return took ? `Failed after ${took}` : 'Failed'
-  if (state === 'stopped') return took ? `Stopped after ${took}` : 'Stopped'
-  return took ? `Done in ${took}` : 'Done'
+  if (tool.outputStatus === 'declined') return words.declined
+  if (state === 'failed') return words.failed(took)
+  if (state === 'stopped') return words.stopped(took)
+  return words.done(took)
 }
 
 /**
@@ -110,9 +111,9 @@ export function useStopSubagent(): ((laneId: string) => Promise<boolean>) | null
 // Said for the agents every Claude session has, when the session has not (yet)
 // described them itself.
 const BUILT_IN_AGENT_TYPES: Record<string, string> = {
-  Explore: 'A read-only helper that searches the code and reports back.',
-  Plan: 'A read-only helper that works out an approach before anything changes.',
-  'general-purpose': 'A helper that takes on part of the task in parallel, with the same tools as the main agent.',
+  Explore: copy.panels.agentChat.subagentStatus.aReadOnlyHelperThat,
+  Plan: copy.panels.agentChat.subagentStatus.aReadOnlyHelperThat2,
+  'general-purpose': copy.panels.agentChat.subagentStatus.aHelperThatTakesOn,
 }
 
 /** What an agent of this type is for, in a sentence, when anything says. */
@@ -140,7 +141,9 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
   const description = useSubagentTypeDescription(tool.subagentType)
   const task = laneTask(tool)
   const outcome = laneOutcomeWords(tool)
-  const now = tool.agent?.progressSummary ?? (tool.agent?.lastToolName ? `Using ${tool.agent.lastToolName}` : undefined)
+  const now =
+    tool.agent?.progressSummary ??
+    (tool.agent?.lastToolName ? copy.panels.agentChat.subagentStatus.using(tool.agent.lastToolName) : undefined)
   const steps = tool.agent?.usage?.toolUses ?? flattenToolEntries(tool.children ?? []).length
   const tokens = tool.agent?.usage?.totalTokens
   // What it was asked to run on leads, when the call set it: the lane's own
@@ -155,7 +158,7 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
   return (
     <>
       <span className="block font-medium text-[color:var(--text-strong)]">
-        {subagentLaneLabel(tool)} · {running ? 'Working' : outcome}
+        {subagentLaneLabel(tool)} · {running ? copy.panels.agentChat.subagentStatus.working : outcome}
       </span>
       {task ? <span className="block text-[color:var(--text-default)]">{task}</span> : null}
       {description ? <span className="block">{description}</span> : null}
@@ -206,7 +209,9 @@ export function LaneStatus({ lane }: { lane: TranscriptToolEntry }): JSX.Element
 export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.Element {
   const running = lane.status === 'running'
   const task = laneTask(lane)
-  const now = lane.agent?.progressSummary ?? (lane.agent?.lastToolName ? `Using ${lane.agent.lastToolName}` : '')
+  const now =
+    lane.agent?.progressSummary ??
+    (lane.agent?.lastToolName ? copy.panels.agentChat.subagentStatus.using(lane.agent.lastToolName) : '')
   const detail = running ? now : lane.agent?.error || subagentResultPreview(lane.output)
   // What the agent has spent so far, live while it works, under its status so
   // agents can be compared down the list, after the model and effort the call

@@ -97,6 +97,7 @@ import type { ConversationLaunchRequest, ConversationLaunchResult } from '../con
 import { clampToInvoker } from './extension-invocation'
 import type { UsageLimitResumer } from '../usage-limits/resume'
 import { usageLimitCliOf } from './module-usage-limits'
+import { copy } from '../../shared/copy'
 
 /** A workspace as the service reads it: its folder and its agent records. */
 export type ModuleConversationWorkspace = {
@@ -276,7 +277,10 @@ function isAttachmentList(value: unknown): value is ModuleConversationImageAttac
 }
 
 function badCommandId(): Failure {
-  return failure('invalid_input', `"commandId" must be a string of 1 to ${MAX_COMMAND_ID_CHARS} characters.`)
+  return failure(
+    'invalid_input',
+    copy.main.moduleHost.moduleConversationService.commandIdMustBeAString(MAX_COMMAND_ID_CHARS),
+  )
 }
 
 /** A follow's cursor as the session API takes it, or why it is not one. */
@@ -284,19 +288,20 @@ function followCursor(
   options: ModuleConversationFollowOptions | undefined,
 ): { afterSeq?: number; generation?: string; turnLimit?: number } | string {
   if (options === undefined) return {}
-  if (typeof options !== 'object' || options === null) return 'follow takes an object of options, or none.'
+  if (typeof options !== 'object' || options === null)
+    return copy.main.moduleHost.moduleConversationService.followTakesAnObjectOf
   if (options.afterSeq !== undefined && !isNonNegativeInteger(options.afterSeq))
-    return '"afterSeq" must be a sequence number.'
+    return copy.main.moduleHost.moduleConversationService.afterSeqMustBeASequence
   if (
     options.generation !== undefined &&
     (typeof options.generation !== 'string' || !options.generation || options.generation.length > 200)
   )
-    return '"generation" must be the generation a snapshot or fence named.'
+    return copy.main.moduleHost.moduleConversationService.generationMustBeTheGeneration
   if (
     options.turnLimit !== undefined &&
     !(isNonNegativeInteger(options.turnLimit) && options.turnLimit >= 1 && options.turnLimit <= 100)
   )
-    return '"turnLimit" must be between 1 and 100.'
+    return copy.main.moduleHost.moduleConversationService.turnLimitMustBeBetween1
   return {
     ...(options.afterSeq === undefined ? {} : { afterSeq: options.afterSeq }),
     ...(options.generation === undefined ? {} : { generation: options.generation }),
@@ -334,8 +339,8 @@ export function replyOf(
     return failure(
       'no_reply',
       turnId === undefined
-        ? 'This conversation has no finished turn yet.'
-        : `Turn "${turnId}" has not finished in this conversation.`,
+        ? copy.main.moduleHost.moduleConversationService.thisConversationHasNoFinished
+        : copy.main.moduleHost.moduleConversationService.turnHasNotFinishedIn(turnId),
     )
   }
   if (typeof completed.payload?.text === 'string') return { ok: true, turnId: id, text: completed.payload.text }
@@ -399,7 +404,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
   function notOwned(ref: ModuleConversationRef): Failure {
     return failure(
       'not_owned',
-      `No conversation "${ref.agentId}" in workspace "${ref.workspaceId}" was started by this module.`,
+      copy.main.moduleHost.moduleConversationService.noConversationInWorkspaceWas(ref.agentId, ref.workspaceId),
     )
   }
 
@@ -434,7 +439,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
   async function startSession(ref: ModuleConversationRef, owned: OwnedChat): Promise<string | Failure> {
     const conversation = owned.agent.conversation
     if (!owned.workingRoot || !conversation) {
-      return failure('workspace_folder_missing', `Workspace "${ref.workspaceId}" has no project folder.`)
+      return failure(
+        'workspace_folder_missing',
+        copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId),
+      )
     }
     const cliRuntimes = deps.getCliRuntimes?.()
     const started = await deps.runtime
@@ -481,7 +489,9 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
   function usageLimitNotices(moduleId: string): Map<string, ModuleConversationUsageLimit> {
     const notices = new Map<string, ModuleConversationUsageLimit>()
     if (!deps.getModulePermissions(moduleId)?.includes('limits:read')) return notices
-    for (const notice of deps.usageLimitResumes?.state().notices ?? [])
+    for (const notice of deps.usageLimitResumes?.state().notices ?? []) {
+      // A restart's notice is not a usage limit's, and says nothing of a plan.
+      if (notice.provider === null) continue
       notices.set(refKey(notice), {
         cli: usageLimitCliOf(notice.provider),
         limit: notice.limit,
@@ -490,6 +500,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         resumeAt: notice.resumeAt,
         ...(notice.failure ? { failure: notice.failure } : {}),
       })
+    }
     return notices
   }
 
@@ -540,35 +551,35 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     launchCommandId?: string,
   ): Promise<ModuleConversationResult<{ conversation: ModuleConversationSummary }>> {
     if (typeof input.workspaceId !== 'string' || !input.workspaceId.trim()) {
-      return failure('invalid_input', '"workspaceId" is required.')
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.workspaceIdIsRequired)
     }
     for (const key of ['cli', 'model', 'effort', 'prompt', 'name'] as const) {
       if (input[key] !== undefined && typeof input[key] !== 'string') {
-        return failure('invalid_input', `"${key}" must be a string when provided.`)
+        return failure('invalid_input', copy.main.moduleHost.moduleConversationService.mustBeAStringWhen(key))
       }
     }
     if (input.effort !== undefined && !input.effort.trim()) {
       return failure('invalid_input', '"effort" must name one of the CLI\'s effort levels, such as "high".')
     }
     if (input.skills !== undefined && !isStringList(input.skills)) {
-      return failure('invalid_input', '"skills" must be a list of skill ids.')
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.skillsMustBeAList)
     }
     if (input.attachments !== undefined && !isAttachmentList(input.attachments)) {
-      return failure('invalid_input', '"attachments" must be a list of images.')
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.attachmentsMustBeAList)
     }
     if (input.permissionPreset !== undefined && !isPermissionPreset(input.permissionPreset)) {
-      return failure('invalid_input', '"permissionPreset" must be "none", "manual", "auto" or "bypass".')
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.permissionPresetMustBeNoneManual)
     }
     if (input.permissionMode !== undefined && !parseCliPermissionModeId(input.permissionMode)) {
-      return failure('invalid_input', '"permissionMode" must be one of the CLI\'s own mode ids.')
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.permissionModeMustBeOneOf)
     }
     if (input.allowedTools !== undefined && !isConversationAllowedTools(input.allowedTools)) {
-      return failure('invalid_input', '"allowedTools" must be a list of at most 64 tool names.')
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.allowedToolsMustBeAList)
     }
     if (input.allowedTools?.length && !mayAllowTools(moduleId)) {
       return failure(
         'not_permitted',
-        `Extension "${moduleId}" must be approved for "conversation:bypass" to let a chat use tools without asking.`,
+        copy.main.moduleHost.moduleConversationService.extensionMustBeApprovedFor(moduleId),
       )
     }
     const worktree = input.worktree
@@ -581,7 +592,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     ) {
       return failure(
         'invalid_input',
-        `"worktree" takes an optional "name" of at most ${MAX_WORKTREE_NAME_CHARS} characters.`,
+        copy.main.moduleHost.moduleConversationService.worktreeTakesAnOptionalName(MAX_WORKTREE_NAME_CHARS),
       )
     }
     const permissionPreset = capped(moduleId, input.permissionPreset)
@@ -673,7 +684,8 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     answers?: Record<string, string>,
   ): Promise<ModuleConversationResult> {
     const live = liveSession(ref)
-    if (!live) return failure('runtime_refused', 'The conversation has no live session to answer.')
+    if (!live)
+      return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoLive)
     return deps.runtime
       .respondToRequest({
         sessionId: live.sessionId,
@@ -782,7 +794,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     const owned = findOwned(moduleId, ref)
     if (!owned) return notOwned(ref)
     if (!owned.workingRoot) {
-      return failure('workspace_folder_missing', `Workspace "${ref.workspaceId}" has no project folder.`)
+      return failure(
+        'workspace_folder_missing',
+        copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId),
+      )
     }
     const read = await deps.runtime
       .readTranscript({ workspaceRoot: owned.workingRoot, workspaceId: ref.workspaceId, agentId: ref.agentId })
@@ -799,7 +814,8 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
   function forModule(moduleId: string): ModuleConversationService {
     return {
       async create(input: ModuleConversationCreateInput) {
-        if (typeof input !== 'object' || input === null) return failure('invalid_input', 'create takes an object.')
+        if (typeof input !== 'object' || input === null)
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.createTakesAnObject)
         if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
         if (input.commandId === undefined) return createNow(moduleId, input)
         // A retry while the first attempt is still starting the chat shares
@@ -820,15 +836,16 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       },
 
       async send(ref, input) {
-        if (!isRef(ref)) return failure('invalid_input', 'A conversation ref names its workspaceId and agentId.')
+        if (!isRef(ref))
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
         if (typeof input?.message !== 'string' || (!input.message.trim() && !input.attachments?.length)) {
-          return failure('invalid_input', '"message" is required.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.messageIsRequired)
         }
         if (input.skills !== undefined && !isStringList(input.skills)) {
-          return failure('invalid_input', '"skills" must be a list of skill ids.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.skillsMustBeAList)
         }
         if (input.attachments !== undefined && !isAttachmentList(input.attachments)) {
-          return failure('invalid_input', '"attachments" must be a list of images.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.attachmentsMustBeAList)
         }
         if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
         const owned = findOwned(moduleId, ref)
@@ -874,21 +891,22 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
 
       async respondToApproval(ref, input) {
         if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        if (typeof input?.requestId !== 'string') return failure('invalid_input', '"requestId" is required.')
+        if (typeof input?.requestId !== 'string')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
         if (input.decision !== undefined && !APPROVAL_DECISIONS.has(input.decision)) {
-          return failure('invalid_input', '"decision" must be "once", "conversation" or "deny".')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.decisionMustBeOnceConversation)
         }
         if (input.approved !== undefined && typeof input.approved !== 'boolean') {
-          return failure('invalid_input', '"approved" must be true or false when provided.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.approvedMustBeTrueOr)
         }
         if (input.decision === undefined && input.approved === undefined) {
-          return failure('invalid_input', 'An answer needs "decision" (or the older "approved").')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.anAnswerNeedsDecisionOr)
         }
         if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
         // The older boolean reads as the narrowest answer it can mean.
         const decision: ModuleConversationApprovalDecision = input.decision ?? (input.approved ? 'once' : 'deny')
         if (input.approved !== undefined && input.approved !== (decision !== 'deny')) {
-          return failure('invalid_input', '"approved" and "decision" disagree.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.approvedAndDecisionDisagree)
         }
         if (
           input.answers !== undefined &&
@@ -896,10 +914,11 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
             input.answers === null ||
             !Object.values(input.answers).every((answer) => typeof answer === 'string'))
         ) {
-          return failure('invalid_input', '"answers" maps each question to a string.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.answersMapsEachQuestionTo)
         }
         const live = liveSession(ref)
-        if (!live) return failure('runtime_refused', 'The conversation has no live session to answer.')
+        if (!live)
+          return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoLive)
         // Never a permanent rule: a module answers this request, or allows
         // its kind for the rest of this conversation. A rule that outlives the
         // conversation is the person's to make.
@@ -919,9 +938,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
 
       async answerQuestion(ref, input) {
         if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        if (typeof input?.requestId !== 'string') return failure('invalid_input', '"requestId" is required.')
+        if (typeof input?.requestId !== 'string')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
         if (!isAnswers(input.answers)) {
-          return failure('invalid_input', '"answers" maps each question to a string, within the message limit.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.answersMapsEachQuestionTo2)
         }
         if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
         return answer(moduleId, ref, input.requestId, 'question', true, input.commandId, input.answers)
@@ -929,9 +949,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
 
       async resolvePlan(ref, input) {
         if (!isRef(ref) || !findOwned(moduleId, ref)) return notOwned(ref)
-        if (typeof input?.requestId !== 'string') return failure('invalid_input', '"requestId" is required.')
+        if (typeof input?.requestId !== 'string')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.requestIdIsRequired)
         if (input.decision !== 'approve' && input.decision !== 'reject') {
-          return failure('invalid_input', '"decision" must be "approve" or "reject".')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.decisionMustBeApproveOr)
         }
         if (input.commandId !== undefined && !isCommandId(input.commandId)) return badCommandId()
         return answer(moduleId, ref, input.requestId, 'plan', input.decision === 'approve', input.commandId)
@@ -940,19 +961,22 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       async setPermissionPreset(ref, preset, options) {
         if (!isRef(ref)) return notOwned(ref)
         if (!isPermissionPreset(preset)) {
-          return failure('invalid_input', 'The preset must be "none", "manual", "auto" or "bypass".')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.thePresetMustBeNone)
         }
         if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
         const requestedMode = options?.permissionMode
         if (requestedMode !== undefined && !parseCliPermissionModeId(requestedMode)) {
-          return failure('invalid_input', '"permissionMode" must be one of the CLI\'s own mode ids.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.permissionModeMustBeOneOf)
         }
         const owned = findOwned(moduleId, ref)
         if (!owned) return notOwned(ref)
         const permissionPreset = capped(moduleId, preset) ?? preset
         const cli = cliForConversationProvider(liveSession(ref)?.providerId ?? owned.agent.conversation?.providerId)
         if (requestedMode !== undefined && !conversationPermissionModes(cli).includes(requestedMode)) {
-          return failure('invalid_input', `This conversation's agent has no mode "${requestedMode}".`)
+          return failure(
+            'invalid_input',
+            copy.main.moduleHost.moduleConversationService.thisConversationsAgentHasNo(requestedMode),
+          )
         }
         // A mode belongs to the preset asked for: one lowered to the ceiling
         // runs that preset's own mode.
@@ -981,7 +1005,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
           cliPermissionMode: permissionMode,
         })
         if (!written.ok) {
-          return failure('agent_write_failed', written.message ?? 'The conversation could not be saved.')
+          return failure(
+            'agent_write_failed',
+            written.message ?? copy.main.moduleHost.moduleConversationService.theConversationCouldNotBe,
+          )
         }
         return {
           ok: true,
@@ -993,20 +1020,29 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
 
       async setModel(ref, modelId, options) {
         if (!isRef(ref)) return notOwned(ref)
-        if (typeof modelId !== 'string' || !modelId.trim()) return failure('invalid_input', 'A model id is required.')
+        if (typeof modelId !== 'string' || !modelId.trim())
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.aModelIdIsRequired)
         if (options?.commandId !== undefined && !isCommandId(options.commandId)) return badCommandId()
         const owned = findOwned(moduleId, ref)
         if (!owned) return notOwned(ref)
         const id = modelId.trim()
         const providerId = liveSession(ref)?.providerId ?? owned.agent.conversation?.providerId
-        if (!providerId) return failure('runtime_refused', 'The conversation has no engine to switch.')
+        if (!providerId)
+          return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoEngine)
         // The rows the person's own picker offers for the chat's CLI, and the
         // CLI's default: a switch never leaves the CLI.
         if (deps.modelCatalog) {
           const catalog = await deps.modelCatalog(providerId).catch(() => null)
-          if (!catalog) return failure('runtime_refused', "This conversation's model cannot be changed.")
+          if (!catalog)
+            return failure(
+              'runtime_refused',
+              copy.main.moduleHost.moduleConversationService.thisConversationsModelCannotBe,
+            )
           if (id !== CONVERSATION_DEFAULT_MODEL_ID && !catalog.options.some((option) => option.id === id)) {
-            return failure('invalid_input', `${catalog.cliLabel} does not offer the model "${id}".`)
+            return failure(
+              'invalid_input',
+              copy.main.moduleHost.moduleConversationService.doesNotOfferTheModel(catalog.cliLabel, id),
+            )
           }
         }
         // A chat with no live session is started again, as a send starts it:
@@ -1035,7 +1071,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       },
 
       subscribe(ref, cb) {
-        if (!isRef(ref)) throw new Error('A conversation ref names its workspaceId and agentId.')
+        if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
         // Attached whether or not the chat is known yet: at startup a saved
         // chat's workspace may not be loaded, and a subscribe made then would
         // otherwise be refused for a chat that is the module's. Nothing leaks
@@ -1057,11 +1093,12 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       },
 
       follow(ref, options, onFrame) {
-        if (!isRef(ref)) throw new Error('A conversation ref names its workspaceId and agentId.')
+        if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
         const cursor = followCursor(options)
         if (typeof cursor === 'string') throw new Error(cursor)
         const owned = findOwned(moduleId, ref)
-        if (owned && !owned.workingRoot) throw new Error(`Workspace "${ref.workspaceId}" has no project folder.`)
+        if (owned && !owned.workingRoot)
+          throw new Error(copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId))
         const followed = { workspaceId: ref.workspaceId, agentId: ref.agentId }
         let open = true
         const deliver = (frame: ModuleConversationStreamFrame) => {
@@ -1082,7 +1119,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         const start = (chat: OwnedChat) => {
           if (!chat.workingRoot) {
             close()
-            deliver({ type: 'error', message: `Workspace "${ref.workspaceId}" has no project folder.` })
+            deliver({
+              type: 'error',
+              message: copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId),
+            })
             return
           }
           handle = deps.follow(
@@ -1096,7 +1136,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
               // the stream with a sentence.
               if (!findOwned(moduleId, followed)) {
                 close()
-                deliver({ type: 'error', message: 'This conversation is no longer readable by this module.' })
+                deliver({
+                  type: 'error',
+                  message: copy.main.moduleHost.moduleConversationService.thisConversationIsNoLonger,
+                })
                 return
               }
               deliver(redactFrame(frame))
@@ -1131,7 +1174,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
 
       async reply(ref, turnId) {
         if (turnId !== undefined && (typeof turnId !== 'string' || !turnId.trim())) {
-          return failure('invalid_input', '"turnId" must be a turn id when provided.')
+          return failure('invalid_input', copy.main.moduleHost.moduleConversationService.turnIdMustBeATurn)
         }
         const read = await transcriptFor(moduleId, ref)
         if (!read.ok) return read

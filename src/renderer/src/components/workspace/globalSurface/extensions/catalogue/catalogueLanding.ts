@@ -19,6 +19,7 @@ import type { ScanResult, SkillSource } from '../../../../../../../shared/skills
 import type { SkillScanLoad, SkillSourcesLoad } from '../skills/skillsSurfaceModel'
 import type { ExtensionsSurfaceTarget } from '../extensionsSurfaceTarget'
 import { catalogueTabLabel, INSTALLED_TAB_ID } from './catalogueTabs'
+import { copy } from '../../../../../../../shared/copy'
 
 /**
  * What one catalogue owes a deep link: a source to stand on ('' when the link
@@ -75,7 +76,9 @@ export function resolveCatalogueLanding(input: {
   if (input.sourcesLoad.status === 'error') {
     return {
       status: 'missed',
-      notice: `Your sources could not be read, so ${landing.itemId ?? 'that source'} could not be opened.`,
+      notice: copy.workspace.globalSurface.extensions.catalogue.catalogueLanding.yourSourcesCouldNotBeRead(
+        landing.itemId,
+      ),
     }
   }
 
@@ -84,7 +87,11 @@ export function resolveCatalogueLanding(input: {
   // plugin, and it never triggers a read — a source nobody has opened is not
   // searched, the same rule the search box keeps.
   if (landing.sourceId === '') {
-    if (!landing.itemId) return { status: 'missed', notice: 'That link named nothing to open.' }
+    if (!landing.itemId)
+      return {
+        status: 'missed',
+        notice: copy.workspace.globalSurface.extensions.catalogue.catalogueLanding.thatLinkNamedNothingToOpen,
+      }
     let pending = false
     for (const source of input.sources) {
       const load = input.scans[source.id]
@@ -94,7 +101,13 @@ export function resolveCatalogueLanding(input: {
       }
     }
     if (pending) return { status: 'waiting' }
-    return { status: 'missed', notice: `No source that has been read lists a ${noun} called ${landing.itemId}.` }
+    return {
+      status: 'missed',
+      notice: copy.workspace.globalSurface.extensions.catalogue.catalogueLanding.noSourceThatHasBeenReadLists(
+        noun,
+        landing.itemId,
+      ),
+    }
   }
 
   const source = input.sources.find((candidate) => candidate.id === landing.sourceId) ?? null
@@ -102,8 +115,10 @@ export function resolveCatalogueLanding(input: {
     return {
       status: 'missed',
       notice: landing.itemId
-        ? `The source ${landing.itemId} came from is not in your list any more, so it could not be opened.`
-        : 'That source is not in your list any more.',
+        ? copy.workspace.globalSurface.extensions.catalogue.catalogueLanding.theSourceItCameFromIsNotInYourList(
+            landing.itemId,
+          )
+        : copy.workspace.globalSurface.extensions.catalogue.catalogueLanding.thatSourceIsNotInYourList,
     }
   }
   if (!landing.itemId) return { status: 'landed', source, itemId: null }
@@ -115,12 +130,22 @@ export function resolveCatalogueLanding(input: {
   // waiting for that, not forever.
   if (!load || load.status === 'loading') return { status: 'waiting' }
   if (load.status === 'error') {
-    return { status: 'missed', notice: `${label} could not be read, so ${landing.itemId} could not be opened.` }
+    return {
+      status: 'missed',
+      notice: copy.workspace.globalSurface.extensions.catalogue.catalogueLanding.couldNotBeReadSoCouldNotBeOpened(
+        label,
+        landing.itemId,
+      ),
+    }
   }
   if (!input.has(load.scan, landing.itemId)) {
     return {
       status: 'missed',
-      notice: `${label} no longer lists a ${noun} called ${landing.itemId}. It may have been renamed or removed.`,
+      notice: copy.workspace.globalSurface.extensions.catalogue.catalogueLanding.noLongerListsA(
+        label,
+        noun,
+        landing.itemId,
+      ),
     }
   }
   return { status: 'landed', source, itemId: landing.itemId }

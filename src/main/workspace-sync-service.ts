@@ -32,6 +32,7 @@ import { isRemovalRecorded, type WorkspaceRegistryActor } from '../shared/worksp
 import type { AgentState, Workspace, WorkspaceId } from '../shared/workspace'
 import { isRecord } from '../shared/records'
 import { isConversationHighlightColor } from '../../packages/conversation-protocol/src/public'
+import { copy } from '../shared/copy'
 
 const MAX_REPLAY_EVENTS = 500
 
@@ -122,7 +123,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
   function dispatch(input: DispatchInput): WorkspaceSyncCommandResult {
     const sourceWindowId = normalizeId(input.sourceWindowId)
     if (!sourceWindowId) {
-      return failure('invalid_source_window', 'Workspace sync dispatch requires a source window id.')
+      return failure('invalid_source_window', copy.main.workspaceSyncService.workspaceSyncDispatchRequiresA)
     }
 
     const validation = validateCommand(input.command, state(), sourceWindowId, registry.addressing)
@@ -193,7 +194,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       return {
         ok: false,
         reason: 'registry_commit_failed',
-        message: `Workspace "${prepared.workspace.id}" was accepted but is not readable from the registry.`,
+        message: copy.main.workspaceSyncService.workspaceWasAcceptedButIs(prepared.workspace.id),
       }
     }
     return { ok: true, result: { ...prepared, workspace: committed } }
@@ -233,7 +234,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
   /** Remove a workspace and tombstone its id so a lagging edit cannot resurrect it. */
   function removeWorkspace(workspaceId: WorkspaceId, actor: WorkspaceMutationActor): WorkspaceSyncCommandResult {
     if (!registry.getRecord(workspaceId)) {
-      return failure('unknown_workspace', `Workspace "${workspaceId}" is not in the registry.`)
+      return failure('unknown_workspace', copy.main.workspaceSyncService.workspaceIsNotInThe(workspaceId))
     }
     return emit(
       { type: 'workspace.remove', payload: { workspaceId } },
@@ -257,7 +258,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     removalId?: string,
   ): WorkspaceSyncCommandResult {
     if (removalId && isRemovalRecorded(registry.getRemovedEnvironments(), removalId))
-      return failure('already_recorded', `The removal "${removalId}" is recorded already.`)
+      return failure('already_recorded', copy.main.workspaceSyncService.theRemovalIsRecordedAlready(removalId))
     const validation = validateForget({ route, environmentIds: [...environmentIds], removalId })
     if (!validation.ok) return failure(validation.reason, validation.message)
     return emit(validation.command, registry.getState().primaryWorkspaceWindowId, actor)
@@ -274,7 +275,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     actor: WorkspaceMutationActor,
   ): WorkspaceSyncCommandResult {
     if (patch.visitRewoundAt !== undefined) {
-      return failure('field_not_editable', 'The visit clock goes back only through Mark unread (rewindVisit).')
+      return failure('field_not_editable', copy.main.workspaceSyncService.theVisitClockGoesBack)
     }
     return emit(
       { type: 'workspace.update_fields', payload: { workspaceId, patch, editedAt: now() } },
@@ -296,10 +297,10 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     actor: WorkspaceMutationActor,
   ): WorkspaceSyncCommandResult {
     if (!Number.isFinite(lastVisitedAt)) {
-      return failure('invalid_field_value', 'A visit clock goes back to a time, never to nothing.')
+      return failure('invalid_field_value', copy.main.workspaceSyncService.aVisitClockGoesBack)
     }
     if (!registry.getRecord(workspaceId)) {
-      return failure('unknown_workspace', `Workspace "${workspaceId}" is not in the registry.`)
+      return failure('unknown_workspace', copy.main.workspaceSyncService.workspaceIsNotInThe(workspaceId))
     }
     const patch: WorkspaceFieldsPatch = { lastVisitedAt, visitRewoundAt: now() }
     return emit(
@@ -328,8 +329,8 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     editedAt?: number,
   ): WorkspaceSyncCommandResult {
     const record = registry.getRecord(workspaceId)
-    if (!record) return failure('unknown_workspace', `Workspace "${workspaceId}" is not in the registry.`)
-    if (!name.trim()) return failure('invalid_workspace_name', 'A workspace name cannot be empty.')
+    if (!record) return failure('unknown_workspace', copy.main.workspaceSyncService.workspaceIsNotInThe(workspaceId))
+    if (!name.trim()) return failure('invalid_workspace_name', copy.main.workspaceSyncService.aWorkspaceNameCannotBe)
     return emit(
       {
         type: 'workspace.rename',
@@ -401,7 +402,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     created?: WorkspaceCreatedEventPayload,
   ): WorkspaceSyncCommandResult {
     if (command.type === 'workspace.created' && !created)
-      return failure('invalid_workspace', 'A workspace creation needs its view.')
+      return failure('invalid_workspace', copy.main.workspaceSyncService.aWorkspaceCreationNeedsIts)
     const event: WorkspaceSyncEvent = {
       id: `workspace-sync-${nextSequence}`,
       type: eventTypeForCommand(command),
@@ -414,7 +415,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     } as WorkspaceSyncEvent
 
     if (!registry.applyEvent(event, actor)) {
-      return failure('event_apply_failed', 'Workspace sync command could not be applied to the registry.')
+      return failure('event_apply_failed', copy.main.workspaceSyncService.workspaceSyncCommandCouldNot)
     }
 
     nextSequence += 1
@@ -448,7 +449,7 @@ function validateCommand(
   addressing: ChatViewAddressing,
 ): ValidationResult {
   if (!isRecord(input) || typeof input.type !== 'string' || !isRecord(input.payload)) {
-    return reject('invalid_command', 'Workspace sync command must include a type and payload.')
+    return reject('invalid_command', copy.main.workspaceSyncService.workspaceSyncCommandMustInclude)
   }
 
   switch (input.type) {
@@ -486,7 +487,7 @@ function validateCommand(
     case 'chat_view.close':
       return validateClose(input.payload, state, sourceWindowId, addressing)
     default:
-      return reject('unknown_command_type', `Workspace sync command type "${input.type}" is not supported.`)
+      return reject('unknown_command_type', copy.main.workspaceSyncService.workspaceSyncCommandTypeIs(input.type))
   }
 }
 
@@ -497,25 +498,25 @@ function validateSetActive(
   addressing: ChatViewAddressing,
 ): ValidationResult {
   const windowId = normalizeId(payload.windowId)
-  if (!windowId) return reject('invalid_window_id', 'Active workspace commands require a window id.')
+  if (!windowId) return reject('invalid_window_id', copy.main.workspaceSyncService.activeWorkspaceCommandsRequireA)
   if (windowId !== sourceWindowId) {
     return reject(
       'window_authority_mismatch',
-      `Window "${sourceWindowId}" cannot change active workspace for window "${windowId}".`,
+      copy.main.workspaceSyncService.windowCannotChangeActiveWorkspace(sourceWindowId, windowId),
     )
   }
   const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
-  if (!windowState) return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
+  if (!windowState) return reject('unknown_window', copy.main.workspaceSyncService.windowIsNotKnownTo(windowId))
   const named = payload.chat === null ? null : normalizeId(payload.chat)
   if (payload.chat !== null && !named) {
-    return reject('invalid_chat', 'Active chat commands require a chat view key or null.')
+    return reject('invalid_chat', copy.main.workspaceSyncService.activeChatCommandsRequireA)
   }
   // A key this window had before the registry re-keyed the view reaches it, never another window's view.
   const resolved = named === null ? null : resolveChatViewKey(state, named, addressing, sourceWindowId)
-  if (resolved && !resolved.ok) return reject(resolved.reason, `Chat "${named}" is not one view this window holds.`)
+  if (resolved && !resolved.ok) return reject(resolved.reason, copy.main.workspaceSyncService.chatIsNotOneView(named))
   const chat = resolved ? resolved.key : null
   if (chat && !windowState.chats.includes(chat)) {
-    return reject('chat_not_in_window', `Chat "${chat}" is not held by window "${windowId}".`)
+    return reject('chat_not_in_window', copy.main.workspaceSyncService.chatIsNotHeldBy(chat, windowId))
   }
   return { ok: true, command: { type: 'workspace_window.set_active', payload: { windowId, chat } } }
 }
@@ -532,22 +533,22 @@ function validateMoveToWindow(
   const toWindowId = normalizeId(payload.toWindowId)
   const fromWindowId = payload.fromWindowId === null ? null : normalizeId(payload.fromWindowId)
   if (!chat || !toWindowId || (payload.fromWindowId !== null && !fromWindowId)) {
-    return reject('invalid_move_payload', 'Move commands require a chat, and source and target window ids.')
+    return reject('invalid_move_payload', copy.main.workspaceSyncService.moveCommandsRequireAChat)
   }
   if (!findChatView(state, chat)) {
-    return reject('unknown_chat_view', `Chat "${chat}" is not held by any window.`)
+    return reject('unknown_chat_view', copy.main.workspaceSyncService.chatIsNotHeldBy2(chat))
   }
   if (fromWindowId && fromWindowId !== sourceWindowId) {
     return reject(
       'window_authority_mismatch',
-      `Window "${sourceWindowId}" cannot move a chat from window "${fromWindowId}".`,
+      copy.main.workspaceSyncService.windowCannotMoveAChat(sourceWindowId, fromWindowId),
     )
   }
   const sourceWindow = state.workspaceWindows.find((windowState) => windowState.id === sourceWindowId)
   if (!sourceWindow)
-    return reject('unknown_source_window', `Source window "${sourceWindowId}" is not known to workspace sync.`)
+    return reject('unknown_source_window', copy.main.workspaceSyncService.sourceWindowIsNotKnown(sourceWindowId))
   if (!sourceWindow.chats.includes(chat)) {
-    return reject('chat_not_in_source_window', `Chat "${chat}" is not held by source window "${sourceWindowId}".`)
+    return reject('chat_not_in_source_window', copy.main.workspaceSyncService.chatIsNotHeldBy3(chat, sourceWindowId))
   }
   return {
     ok: true,
@@ -564,22 +565,22 @@ function validatePlacement(
   sourceWindowId: string,
 ): ValidationResult {
   const windowId = normalizeId(payload.windowId)
-  if (!windowId) return reject('invalid_window_id', 'Placement commands require a window id.')
+  if (!windowId) return reject('invalid_window_id', copy.main.workspaceSyncService.placementCommandsRequireAWindow)
   if (windowId !== sourceWindowId) {
     return reject(
       'window_authority_mismatch',
-      `Window "${sourceWindowId}" cannot update placement for window "${windowId}".`,
+      copy.main.workspaceSyncService.windowCannotUpdatePlacementFor(sourceWindowId, windowId),
     )
   }
   if (!state.workspaceWindows.some((candidate) => candidate.id === windowId)) {
-    return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
+    return reject('unknown_window', copy.main.workspaceSyncService.windowIsNotKnownTo(windowId))
   }
   const bounds = payload.bounds
   if (bounds !== null && !isBounds(bounds)) {
-    return reject('invalid_bounds', 'Placement commands require finite bounds or null.')
+    return reject('invalid_bounds', copy.main.workspaceSyncService.placementCommandsRequireFiniteBounds)
   }
   if (payload.displayId !== null && payload.displayId !== undefined && !isFiniteNumber(payload.displayId)) {
-    return reject('invalid_display_id', 'Placement display id must be a finite number or null.')
+    return reject('invalid_display_id', copy.main.workspaceSyncService.placementDisplayIdMustBe)
   }
   return {
     ok: true,
@@ -603,19 +604,22 @@ function validateWindowClose(
   const windowId = normalizeId(payload.windowId)
   const fallbackWindowId = normalizeId(payload.fallbackWindowId)
   if (!windowId || !fallbackWindowId) {
-    return reject('invalid_close_payload', 'Close commands require a window id and fallback window id.')
+    return reject('invalid_close_payload', copy.main.workspaceSyncService.closeCommandsRequireAWindow)
   }
   if (windowId !== sourceWindowId) {
-    return reject('window_authority_mismatch', `Window "${sourceWindowId}" cannot close window "${windowId}".`)
+    return reject(
+      'window_authority_mismatch',
+      copy.main.workspaceSyncService.windowCannotCloseWindow(sourceWindowId, windowId),
+    )
   }
   if (windowId === state.primaryWorkspaceWindowId) {
-    return reject('cannot_close_primary_window', 'Workspace sync cannot close the primary window.')
+    return reject('cannot_close_primary_window', copy.main.workspaceSyncService.workspaceSyncCannotCloseThe)
   }
   if (!state.workspaceWindows.some((candidate) => candidate.id === windowId)) {
-    return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
+    return reject('unknown_window', copy.main.workspaceSyncService.windowIsNotKnownTo(windowId))
   }
   if (!state.workspaceWindows.some((candidate) => candidate.id === fallbackWindowId)) {
-    return reject('unknown_fallback_window', `Fallback window "${fallbackWindowId}" is not known to workspace sync.`)
+    return reject('unknown_fallback_window', copy.main.workspaceSyncService.fallbackWindowIsNotKnown(fallbackWindowId))
   }
   return { ok: true, command: { type: 'workspace_window.close', payload: { windowId, fallbackWindowId } } }
 }
@@ -626,50 +630,47 @@ function validateWorkspaceCreated(
   sourceWindowId: string,
 ): ValidationResult {
   if (!isRecord(payload.workspace)) {
-    return reject('invalid_workspace', 'Workspace creation commands require a workspace object.')
+    return reject('invalid_workspace', copy.main.workspaceSyncService.workspaceCreationCommandsRequireA)
   }
   const workspaceId = normalizeId(payload.workspace.id)
   const windowId = normalizeId(payload.windowId)
   if (!workspaceId || !windowId) {
-    return reject('invalid_workspace_created_payload', 'Workspace creation commands require workspace and window ids.')
+    return reject('invalid_workspace_created_payload', copy.main.workspaceSyncService.workspaceCreationCommandsRequire)
   }
   if (windowId !== sourceWindowId) {
     return reject(
       'window_authority_mismatch',
-      `Window "${sourceWindowId}" cannot create a workspace in window "${windowId}".`,
+      copy.main.workspaceSyncService.windowCannotCreateAWorkspace(sourceWindowId, windowId),
     )
   }
   if (!state.workspaceWindows.some((candidate) => candidate.id === windowId)) {
-    return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
+    return reject('unknown_window', copy.main.workspaceSyncService.windowIsNotKnownTo(windowId))
   }
   // A same-id create is a duplicate, full stop. The placeholder exception this
   // check used to carry ("accept a re-offer over a restart placeholder to heal
   // the mode main lost") is gone with the placeholder: main never loses the
   // mode now, so there is nothing to heal and a duplicate is only ever a bug.
   if (state.workspaces.some((workspace) => workspace.id === workspaceId)) {
-    return reject('workspace_already_exists', `Workspace "${workspaceId}" already exists.`)
+    return reject('workspace_already_exists', copy.main.workspaceSyncService.workspaceAlreadyExists(workspaceId))
   }
   if (!isRecord(payload.workspace.agents)) {
-    return reject('invalid_workspace', 'Workspace creation commands require a renderer-compatible workspace payload.')
+    return reject('invalid_workspace', copy.main.workspaceSyncService.workspaceCreationCommandsRequireA2)
   }
   // Another machine's chat is opened by its address (`chat_view.open`), never
   // made here as a record standing for it. A create an older window queued
   // before that (a paired chat's attached record) is refused, not given a view.
   if (payload.workspace.remoteOrigin !== undefined && payload.workspace.remoteOrigin !== null) {
-    return reject(
-      'remote_origin_retired',
-      'A chat on another machine is opened here by its address; no record here stands for it.',
-    )
+    return reject('remote_origin_retired', copy.main.workspaceSyncService.aChatOnAnotherMachine)
   }
   if (!isRecord(payload.insert) || payload.insert.kind !== 'folder_head') {
-    return reject('invalid_insert', 'Workspace creation commands require a folder_head insert descriptor.')
+    return reject('invalid_insert', copy.main.workspaceSyncService.workspaceCreationCommandsRequireA3)
   }
   if (
     payload.insert.folderPath !== null &&
     payload.insert.folderPath !== undefined &&
     typeof payload.insert.folderPath !== 'string'
   ) {
-    return reject('invalid_insert', 'Workspace creation folder path must be a string or null.')
+    return reject('invalid_insert', copy.main.workspaceSyncService.workspaceCreationFolderPathMust)
   }
   const folderPath = payload.insert.folderPath === null ? null : normalizeOptionalString(payload.insert.folderPath)
   return {
@@ -699,14 +700,16 @@ function withoutRetiredFields(workspace: Record<string, unknown>): Record<string
 
 function validateRename(payload: Record<string, unknown>): ValidationResult {
   const workspaceId = normalizeId(payload.workspaceId)
-  if (!workspaceId) return reject('invalid_workspace_id', 'Rename commands require a workspace id.')
+  if (!workspaceId)
+    return reject('invalid_workspace_id', copy.main.workspaceSyncService.renameCommandsRequireAWorkspace)
   if (typeof payload.name !== 'string' || !payload.name.trim()) {
-    return reject('invalid_workspace_name', 'Rename commands require a non-empty name.')
+    return reject('invalid_workspace_name', copy.main.workspaceSyncService.renameCommandsRequireANon)
   }
   const editedAt = editedAtOf(payload.editedAt)
-  if (editedAt === null) return reject('invalid_edited_at', 'Rename commands require a numeric editedAt stamp.')
+  if (editedAt === null)
+    return reject('invalid_edited_at', copy.main.workspaceSyncService.renameCommandsRequireANumeric)
   if (payload.titleLocked !== undefined && typeof payload.titleLocked !== 'boolean') {
-    return reject('invalid_title_locked', 'Rename command field "titleLocked" must be boolean when provided.')
+    return reject('invalid_title_locked', copy.main.workspaceSyncService.renameCommandFieldTitleLockedMust)
   }
   return {
     ok: true,
@@ -729,15 +732,16 @@ function validateUpdateLayout(
   addressing: ChatViewAddressing,
 ): ValidationResult {
   const named = normalizeId(payload.chat)
-  if (!named) return reject('invalid_chat', 'Layout commands require a chat view key.')
+  if (!named) return reject('invalid_chat', copy.main.workspaceSyncService.layoutCommandsRequireAChat)
   const resolved = resolveChatViewKey(state, named, addressing, sourceWindowId)
-  if (!resolved.ok) return reject(resolved.reason, `Chat "${named}" is not one view this window holds.`)
+  if (!resolved.ok) return reject(resolved.reason, copy.main.workspaceSyncService.chatIsNotOneView(named))
   const chat = resolved.key
   if (!isRecord(payload.layoutModel)) {
-    return reject('invalid_layout_model', 'Layout commands require a FlexLayout model object.')
+    return reject('invalid_layout_model', copy.main.workspaceSyncService.layoutCommandsRequireAFlexLayout)
   }
   const editedAt = editedAtOf(payload.editedAt)
-  if (editedAt === null) return reject('invalid_edited_at', 'Layout commands require a numeric editedAt stamp.')
+  if (editedAt === null)
+    return reject('invalid_edited_at', copy.main.workspaceSyncService.layoutCommandsRequireANumeric)
   return {
     ok: true,
     command: {
@@ -803,23 +807,24 @@ function fieldValueIsWellFormed(key: string, value: unknown): boolean {
 
 function validateUpdateFields(payload: Record<string, unknown>): ValidationResult {
   const workspaceId = normalizeId(payload.workspaceId)
-  if (!workspaceId) return reject('invalid_workspace_id', 'Field commands require a workspace id.')
-  if (!isRecord(payload.patch)) return reject('invalid_patch', 'Field commands require a patch object.')
+  if (!workspaceId) return reject('invalid_workspace_id', copy.main.workspaceSyncService.fieldCommandsRequireAWorkspace)
+  if (!isRecord(payload.patch))
+    return reject('invalid_patch', copy.main.workspaceSyncService.fieldCommandsRequireAPatch)
   const editedAt = editedAtOf(payload.editedAt)
-  if (editedAt === null) return reject('invalid_edited_at', 'Field commands require a numeric editedAt stamp.')
+  if (editedAt === null) return reject('invalid_edited_at', copy.main.workspaceSyncService.fieldCommandsRequireANumeric)
   const patch: WorkspaceFieldsPatch = {}
   for (const [key, value] of Object.entries(payload.patch)) {
     if (value === undefined) continue
     if (!(EDITABLE_FIELDS as readonly string[]).includes(key)) {
-      return reject('field_not_editable', `Workspace field "${key}" is not editable through workspace sync.`)
+      return reject('field_not_editable', copy.main.workspaceSyncService.workspaceFieldIsNotEditable(key))
     }
     if (!fieldValueIsWellFormed(key, value)) {
-      return reject('invalid_field_value', `Workspace field "${key}" was sent a value of the wrong shape.`)
+      return reject('invalid_field_value', copy.main.workspaceSyncService.workspaceFieldWasSentA(key))
     }
     ;(patch as Record<string, unknown>)[key] = clone(value)
   }
   if (Object.keys(patch).length === 0) {
-    return reject('empty_patch', 'Field commands require at least one field to change.')
+    return reject('empty_patch', copy.main.workspaceSyncService.fieldCommandsRequireAtLeast)
   }
   return { ok: true, command: { type: 'workspace.update_fields', payload: { workspaceId, patch, editedAt } } }
 }
@@ -828,14 +833,14 @@ function validateUpdateAgent(payload: Record<string, unknown>): ValidationResult
   const workspaceId = normalizeId(payload.workspaceId)
   const agentId = normalizeId(payload.agentId)
   if (!workspaceId || !agentId) {
-    return reject('invalid_agent_payload', 'Agent commands require workspace and agent ids.')
+    return reject('invalid_agent_payload', copy.main.workspaceSyncService.agentCommandsRequireWorkspaceAnd)
   }
   if (payload.patch !== null && !isRecord(payload.patch)) {
-    return reject('invalid_patch', 'Agent commands require a patch object or null to remove the agent.')
+    return reject('invalid_patch', copy.main.workspaceSyncService.agentCommandsRequireAPatch)
   }
   const configEditedAt = editedAtOf(payload.configEditedAt)
   if (configEditedAt === null) {
-    return reject('invalid_edited_at', 'Agent commands require a numeric configEditedAt stamp.')
+    return reject('invalid_edited_at', copy.main.workspaceSyncService.agentCommandsRequireANumeric)
   }
   return {
     ok: true,
@@ -853,9 +858,9 @@ function validateUpdateAgent(payload: Record<string, unknown>): ValidationResult
 
 function validatePlace(payload: Record<string, unknown>): ValidationResult {
   const route = typeof payload.route === 'string' ? parseEnvironmentRoute(payload.route) : null
-  if (!route) return reject('invalid_route', 'Placing views requires the route that answered.')
+  if (!route) return reject('invalid_route', copy.main.workspaceSyncService.placingViewsRequiresTheRoute)
   if (!isEnvironmentId(payload.environmentId))
-    return reject('invalid_environment_id', 'Placing views requires the environment id the route answered as.')
+    return reject('invalid_environment_id', copy.main.workspaceSyncService.placingViewsRequiresTheEnvironment)
   return {
     ok: true,
     command: {
@@ -867,7 +872,7 @@ function validatePlace(payload: Record<string, unknown>): ValidationResult {
 
 function validateForget(payload: Record<string, unknown>): ValidationResult {
   const route = typeof payload.route === 'string' ? parseEnvironmentRoute(payload.route) : null
-  if (!route) return reject('invalid_route', 'Forgetting views requires the route of the machine forgotten.')
+  if (!route) return reject('invalid_route', copy.main.workspaceSyncService.forgettingViewsRequiresTheRoute)
   // A name that is not an environment id is dropped, never the whole forget:
   // the route still goes, with the Studios that are named properly.
   const named = Array.isArray(payload.environmentIds) ? payload.environmentIds : []
@@ -892,20 +897,20 @@ function validateOpen(
   addressing: ChatViewAddressing,
 ): ValidationResult {
   const windowId = normalizeId(payload.windowId)
-  if (!windowId) return reject('invalid_window_id', 'Opening a chat requires the window it opens in.')
+  if (!windowId) return reject('invalid_window_id', copy.main.workspaceSyncService.openingAChatRequiresThe)
   // A window closed before the open arrived is not brought back; only Move to
   // New Window, which says so, has the registry make the window.
   const newWindow = payload.newWindow === true
   if (!newWindow && !state.workspaceWindows.some((windowState) => windowState.id === windowId))
-    return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
+    return reject('unknown_window', copy.main.workspaceSyncService.windowIsNotKnownTo(windowId))
   const chat = isRecord(payload.chat) ? payload.chat : null
   const chatId = chat ? normalizeId(chat.chatId) : ''
-  if (!chat || !chatId) return reject('invalid_chat', 'Opening a chat requires its chat id.')
+  if (!chat || !chatId) return reject('invalid_chat', copy.main.workspaceSyncService.openingAChatRequiresIts)
   const route = chat.route === null ? null : typeof chat.route === 'string' ? parseEnvironmentRoute(chat.route) : null
   if (chat.route !== null && !route)
-    return reject('invalid_route', 'Opening a chat requires the route it is reached by, or none for this Studio’s own.')
+    return reject('invalid_route', copy.main.workspaceSyncService.openingAChatRequiresThe2)
   if (chat.environmentId !== null && chat.environmentId !== undefined && !isEnvironmentId(chat.environmentId))
-    return reject('invalid_environment_id', 'A chat’s environment id must be one, or null while it waits.')
+    return reject('invalid_environment_id', copy.main.workspaceSyncService.aChatsEnvironmentIdMust)
   const target = {
     chatId,
     route: route ? formatEnvironmentRoute(route) : null,
@@ -917,7 +922,7 @@ function validateOpen(
   // or not a record here stands for it (a paired desktop's never has one).
   const view = chatViewToOpen(state, target, addressing)
   if (target.route === null && !state.workspaces.some((record) => viewIsOfRecord(view, record, addressing)))
-    return reject('no_chat_record', `No chat here is "${view.key}"; it was removed.`)
+    return reject('no_chat_record', copy.main.workspaceSyncService.noChatHereIsIt(view.key))
   return {
     ok: true,
     command: {
@@ -947,17 +952,18 @@ function validateClose(
   addressing: ChatViewAddressing,
 ): ValidationResult {
   const named = normalizeId(payload.chat)
-  if (!named) return reject('invalid_chat', 'Closing a chat requires its view key.')
+  if (!named) return reject('invalid_chat', copy.main.workspaceSyncService.closingAChatRequiresIts)
   // A chat deleted on its machine closes from any window; a guessed key only reaches this window's view.
   const resolved = resolveChatViewKey(state, named, addressing, sourceWindowId, { anyWindow: true })
-  if (!resolved.ok) return reject(resolved.reason, `Chat "${named}" is not one view this window holds.`)
+  if (!resolved.ok) return reject(resolved.reason, copy.main.workspaceSyncService.chatIsNotOneView(named))
   const chat = resolved.key
   return { ok: true, command: { type: 'chat_view.close', payload: { chat } } }
 }
 
 function validateRemove(payload: Record<string, unknown>): ValidationResult {
   const workspaceId = normalizeId(payload.workspaceId)
-  if (!workspaceId) return reject('invalid_workspace_id', 'Remove commands require a workspace id.')
+  if (!workspaceId)
+    return reject('invalid_workspace_id', copy.main.workspaceSyncService.removeCommandsRequireAWorkspace)
   return { ok: true, command: { type: 'workspace.remove', payload: { workspaceId } } }
 }
 
@@ -972,10 +978,7 @@ function validateAssignSession(
   const sessionId = normalizeId(payload.sessionId)
   const cli = normalizeId(payload.cli)
   if (!workspaceId || !agentId || !sessionId || !cli) {
-    return reject(
-      'invalid_terminal_session_payload',
-      'Terminal session commands require workspace, agent, session, and cli ids.',
-    )
+    return reject('invalid_terminal_session_payload', copy.main.workspaceSyncService.terminalSessionCommandsRequire)
   }
   const ownership = validateSourceWindowOwnsWorkspace(state, sourceWindowId, workspaceId, addressing)
   if (!ownership.ok) return ownership
@@ -994,7 +997,7 @@ function validateLaunchState(
   const workspaceId = normalizeId(payload.workspaceId)
   const agentId = normalizeId(payload.agentId)
   if (!workspaceId || !agentId) {
-    return reject('invalid_terminal_launch_payload', 'Terminal launch state commands require workspace and agent ids.')
+    return reject('invalid_terminal_launch_payload', copy.main.workspaceSyncService.terminalLaunchStateCommandsRequire)
   }
   const ownership = validateSourceWindowOwnsWorkspace(state, sourceWindowId, workspaceId, addressing)
   if (!ownership.ok) return ownership
@@ -1006,7 +1009,7 @@ function validateLaunchState(
     if (payload.cliSessionId !== null && !normalizeId(payload.cliSessionId)) {
       return reject(
         'invalid_terminal_launch_payload',
-        'Terminal launch state field "cliSessionId" must be a non-empty string or null when provided.',
+        copy.main.workspaceSyncService.terminalLaunchStateFieldCliSessionId,
       )
     }
     commandPayload.cliSessionId = payload.cliSessionId === null ? null : normalizeId(payload.cliSessionId)
@@ -1016,7 +1019,7 @@ function validateLaunchState(
       if (typeof payload[key] !== 'boolean') {
         return reject(
           'invalid_terminal_launch_payload',
-          `Terminal launch state field "${key}" must be boolean when provided.`,
+          copy.main.workspaceSyncService.terminalLaunchStateFieldMust(key),
         )
       }
       commandPayload[key] = payload[key]
@@ -1033,16 +1036,16 @@ function validateSourceWindowOwnsWorkspace(
 ): ValidationResult {
   const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
   if (!record) {
-    return reject('unknown_workspace', `Workspace "${workspaceId}" is not known to workspace sync.`)
+    return reject('unknown_workspace', copy.main.workspaceSyncService.workspaceIsNotKnownTo(workspaceId))
   }
   const sourceWindow = state.workspaceWindows.find((windowState) => windowState.id === sourceWindowId)
   if (!sourceWindow)
-    return reject('unknown_source_window', `Source window "${sourceWindowId}" is not known to workspace sync.`)
+    return reject('unknown_source_window', copy.main.workspaceSyncService.sourceWindowIsNotKnown(sourceWindowId))
   // The window holds the chat's view (this Studio's, or a copy's at its machine).
   if (!chatViewsOfRecord(state, record, addressing).some((view) => sourceWindow.chats.includes(view.key))) {
     return reject(
       'workspace_not_in_source_window',
-      `Workspace "${workspaceId}" is not assigned to source window "${sourceWindowId}".`,
+      copy.main.workspaceSyncService.workspaceIsNotAssignedTo(workspaceId, sourceWindowId),
     )
   }
   return {

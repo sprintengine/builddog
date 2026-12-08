@@ -11,7 +11,9 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/u
 
 /** A path on an SSH machine as this computer spells it. */
 export function machinePath(id: string, path: string): string {
+  // not-copy: callers pass the id of a saved machine, which already passed this pattern, so only a programming mistake throws this.
   if (!ID.test(id)) throw new Error(`Not a machine id: ${JSON.stringify(id)}`)
+  // not-copy: callers pass a path that a machine reported as absolute, so only a programming mistake throws this.
   if (!path.startsWith('/')) throw new Error(`A path on a machine is absolute: ${JSON.stringify(path)}`)
   return `${PREFIX}${id}${path}`
 }

@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 
 import { bytesFromBase64, pictureTypeOf, type PickedImage } from "./composerOptions";
 import { librarySelection, readPickedImages } from "./photoPicks";
+import { copy } from "../../../../src/shared/copy";
 
 /**
  * Pictures for a chat, from the library or the camera, as New and the chat
@@ -34,7 +35,11 @@ export async function pickChatImages(
     ? await ImagePicker.requestCameraPermissionsAsync()
     : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new Error(camera ? "Camera access is required to take a photo." : "Photo access is required to attach an image.");
+    throw new Error(
+      camera
+        ? copy.phone.conversations.pickChatImage.cameraAccessIsRequiredTo
+        : copy.phone.conversations.pickChatImage.photoAccessIsRequiredTo,
+    );
   }
   const result = camera
     ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 })
@@ -50,7 +55,7 @@ export async function pickChatImages(
   if (!assets.length) return null;
   const picks = await Promise.all(assets.map(async (asset) => ({ asset, inspected: await inspectFile(asset.uri) })));
   const read = readPickedImages(picks, maxBytes, selection.selectionLimit);
-  if (!read.images.length) throw new Error(read.problem ?? "The picture could not be added.");
+  if (!read.images.length) throw new Error(read.problem ?? copy.phone.conversations.pickChatImage.thePictureCouldNotBe);
   return read;
 }
 

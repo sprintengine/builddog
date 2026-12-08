@@ -257,7 +257,7 @@ function LegendRow({ segment, name, detail, tokens, share, level, outside = fals
       ) : null}
       <span className="min-w-2 flex-1" />
       <span className={`${TOKENS_CLASS} text-[color:var(--text-subtle)]`}>
-        {outside ? 'not loaded' : formatTokenCount(tokens)}
+        {outside ? copy.panels.agentChat.contextBreakdown.notLoaded : formatTokenCount(tokens)}
       </span>
       {/* Empty below the top level, and still there, so the tokens stay in their column. */}
       <span className={SHARE_CLASS}>{level === 0 ? (share ?? '') : ''}</span>
@@ -347,10 +347,10 @@ function groupRows(group: ContextGroup, breakdown: ConversationContextBreakdown,
 }
 
 const GROUP_TITLES: Record<ContextGroup, string> = {
-  mcp: 'MCP servers',
-  skills: 'Skills',
-  memory: 'Memory files',
-  agents: 'Custom agents',
+  mcp: copy.panels.agentChat.contextBreakdown.mCPServers,
+  skills: copy.panels.agentChat.contextBreakdown.skills,
+  memory: copy.panels.agentChat.contextBreakdown.memoryFiles,
+  agents: copy.panels.agentChat.contextBreakdown.customAgents,
 }
 
 /**
@@ -430,9 +430,11 @@ export function ContextBreakdownView({ breakdown }: { breakdown: ConversationCon
 
 /** "Claude Code's estimate · 3:12 PM", and that it is the last reading where the agent is not running now. */
 export function contextReadingNote(breakdown: ConversationContextBreakdown, stale: boolean, agentName: string): string {
-  const source = breakdown.estimated ? `${agentName}’s estimate` : `Counted by ${agentName}`
+  const source = breakdown.estimated
+    ? `${agentName}’s estimate`
+    : copy.panels.agentChat.contextBreakdown.countedBy(agentName)
   const at = formatTimeOfDay(new Date(breakdown.measuredAt))
-  return stale ? `${source} · last read at ${at}` : `${source} · ${at}`
+  return stale ? copy.panels.agentChat.contextBreakdown.lastReadAt(source, at) : `${source} · ${at}`
 }
 
 /** The panel the ring opens: the window's totals, and the breakdown where the agent gives one. */
@@ -455,7 +457,7 @@ export function ContextBreakdownPanel({
   const used = breakdown?.usedTokens ?? context.used
   const total = breakdown?.windowTokens ?? context.total
   const percent = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0
-  const agentName = source?.agentName ?? 'This agent'
+  const agentName = source?.agentName ?? copy.panels.agentChat.contextBreakdown.thisAgent
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3" data-context-breakdown="">
       <div className="flex items-center gap-3">
@@ -463,8 +465,8 @@ export function ContextBreakdownPanel({
           {copy.panels.agentChat.contextBreakdown.contextWindow}
         </h3>
         <span className="ml-auto shrink-0 tabular-nums text-meta text-[color:var(--text-subtle)]">
-          <span className="font-medium text-[color:var(--text-strong)]">{percent}%</span> · {formatTokenCount(used)} of{' '}
-          {formatTokenCount(total)}
+          <span className="font-medium text-[color:var(--text-strong)]">{percent}%</span> ·{' '}
+          {copy.panels.agentChat.contextBreakdown.usedOfTotal(formatTokenCount(used), formatTokenCount(total))}
         </span>
         {/* Always here while there is an agent to ask, busy while it
             answers: the one control the dialog is sure to hold, so focus

@@ -2,6 +2,7 @@ import type { Duplex } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
 
 import type { StudioTransport } from '../../../packages/client-runtime/src/public'
+import { copy } from '../../shared/copy'
 
 // A Studio protocol connection over an admitted `studio` front-door stream
 // (a WSL server's door, or an SSH machine's through its relay): the door says
@@ -55,7 +56,7 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
       if (error) reject(error)
       else resolve(ticket!)
     }
-    const onClose = () => done(new Error('The BuildDog server closed the connection before it gave a ticket.'))
+    const onClose = () => done(new Error(copy.server.wsl.studioDoor.theBuildDogServerClosedThe))
     const onReadable = () => {
       let chunk: Buffer | null
       while ((chunk = stream.read() as Buffer | null) !== null) {
@@ -66,15 +67,16 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
         if (rest.length > 0) stream.unshift(rest)
         try {
           const line = JSON.parse(buffer.subarray(0, newline).toString('utf8')) as { t?: unknown; ticket?: unknown }
+          // not-copy: The catch just below replaces this with words of its own.
           if (line.t !== 'ticket' || typeof line.ticket !== 'string') throw new Error('no ticket')
           done(null, line.ticket)
         } catch {
-          done(new Error('The BuildDog server did not give a ticket.'))
+          done(new Error(copy.server.wsl.studioDoor.theBuildDogServerDidNot))
         }
         return
       }
     }
-    const timer = setTimeout(() => done(new Error('The BuildDog server gave no ticket in time.')), timeoutMs)
+    const timer = setTimeout(() => done(new Error(copy.server.wsl.studioDoor.theBuildDogServerGaveNo)), timeoutMs)
     timer.unref?.()
     stream.on('readable', onReadable)
     stream.once('close', onClose)

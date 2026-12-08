@@ -237,7 +237,11 @@ const InlineMentionPicker = forwardRef<
           {loading || error || rows.length === 0 ? (
             <p role="status" className="px-3 py-2 text-meta text-[color:var(--text-muted)]">
               {error ??
-                (loading ? 'Searching files…' : query ? 'No matching workspace files.' : 'Type a file or folder name.')}
+                (loading
+                  ? copy.panels.agentChat.composerContextPicker.searchingFiles
+                  : query
+                    ? copy.panels.agentChat.composerContextPicker.noMatchingWorkspaceFiles
+                    : copy.panels.agentChat.composerContextPicker.typeAFileOrFolder)}
             </p>
           ) : null}
           {rows.map((row, index) => (
@@ -249,7 +253,7 @@ const InlineMentionPicker = forwardRef<
               onPointerDown={(event) => event.preventDefault()}
               onMouseMove={() => setActiveIndex(index)}
               onClick={() => onPick(row)}
-              trailing={row.kind === 'folder' ? 'Folder' : undefined}
+              trailing={row.kind === 'folder' ? copy.panels.agentChat.composerContextPicker.folder : undefined}
             >
               {row.path}
             </MenuOption>
@@ -469,7 +473,10 @@ export function SkillContextChip({
           <p className="font-medium">{skill.name}</p>
           {skill.description ? <p>{skill.description}</p> : null}
           <p className="text-[color:var(--text-muted)]">
-            {skill.source} · {skill.installState === 'available' ? 'Available to install' : 'Installed'}
+            {skill.source} ·{' '}
+            {skill.installState === 'available'
+              ? copy.panels.agentChat.composerContextPicker.availableToInstall
+              : copy.panels.agentChat.composerContextPicker.installed}
           </p>
           <LinkButton
             onClick={() => {

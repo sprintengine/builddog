@@ -8,6 +8,7 @@ import { useConversationDisclosure } from './conversationViewState'
 import { useLiveRowMotion } from './liveVisibility'
 import { ChevronRightGlyph, ThoughtGlyph } from './toolRows/ToolKindGlyph'
 import { reasoningPreview } from './conversationTimeline'
+import { copy } from '../../../../../shared/copy'
 
 // The closed header previews the first line of the reasoning as plain words,
 // enough to tell one block from the next without opening it; the timeline's
@@ -49,7 +50,7 @@ export const ReasoningBox = memo(function ReasoningBox({
     body.scrollTop = body.scrollHeight
   }, [count, newest, open])
   if (newest === undefined) return null
-  const label = 'Reasoning'
+  const label = copy.panels.agentChat.reasoningBlock.reasoning
   return (
     // As the quiet rows: how the answer was reached, left out of a copy.
     <div
@@ -147,7 +148,8 @@ export const ReasoningBlock = memo(function ReasoningBlock({
     if (!live || !open || !body || !atEndRef.current) return
     body.scrollTop = body.scrollHeight
   }, [text, live, open])
-  const label = live ? 'Thinking' : duration ? `Thought for ${duration}` : 'Thought'
+  const words = copy.panels.agentChat.reasoningBlock
+  const label = live ? words.thinking : duration ? words.thoughtFor(duration) : words.thought
   const preview = open ? '' : reasoningPreview(text)
   return (
     // How the model reached its answer, not the answer: a copied transcript

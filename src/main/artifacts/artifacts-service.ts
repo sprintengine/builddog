@@ -23,6 +23,7 @@ import {
 import type { ArtifactsGit } from './artifacts-store'
 import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from '../git-head-branch'
 import { resolveArtifactsHost, type ArtifactsHost, type ArtifactsHostDeps } from './artifacts-hosts'
+import { copy } from '../../shared/copy'
 
 // What the `artifacts.*` tools do, on whichever host Settings ▸ Artifacts
 // names. A publish gathers the page and what it references
@@ -210,16 +211,20 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         return {
           ok: false,
           code: 'invalid_arguments',
-          message: '"thumbnail" is an absolute path to a PNG, JPEG or WebP picture.',
+          message: copy.main.artifacts.artifactsService.thumbnailIsAnAbsolutePath,
         }
       }
       if (info.size > MAX_THUMBNAIL_BYTES)
-        return { ok: false, code: 'invalid_arguments', message: 'The thumbnail is over 5 MB.' }
+        return {
+          ok: false,
+          code: 'invalid_arguments',
+          message: copy.main.artifacts.artifactsService.theThumbnailIsOver5,
+        }
       if (input.roots && !(await isInsideArtifactRoots(input.thumbnail, input.roots))) {
         return {
           ok: false,
           code: 'invalid_arguments',
-          message: 'The thumbnail is outside the folders this chat may publish from (its project, its worktree).',
+          message: copy.main.artifacts.artifactsService.theThumbnailIsOutsideThe,
         }
       }
       given = { bytes: await readFile(input.thumbnail), type }
@@ -228,7 +233,11 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
     for (const file of bundle.files) {
       if (!isContainedPath(file.path)) {
         await rm(dir, { recursive: true, force: true })
-        return { ok: false, code: 'invalid_page', message: `${file.path} would be written outside the artifact.` }
+        return {
+          ok: false,
+          code: 'invalid_page',
+          message: copy.main.artifacts.artifactsService.wouldBeWrittenOutsideThe(file.path),
+        }
       }
       const target = join(dir, ...file.path.split('/'))
       await mkdir(dirname(target), { recursive: true })
@@ -294,15 +303,15 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       settings.provider === 'github-pages'
         ? settings.github.repositoryUrl
         : settings.cloudflare.repositoryUrl ||
-          `Cloudflare Pages project ${settings.cloudflare.projectName || 'studio-artifacts'}`
+          copy.main.artifacts.artifactsService.cloudflarePagesProject(settings.cloudflare.projectName)
     await finishSiteTree(root, await deps.siteTemplate(), { repository, siteUrl: active.siteUrl() })
   }
 
   function liveNote(active: ArtifactsHost, notLive: string | undefined): string {
     if (notLive) return notLive
     return active.kind === 'github-pages'
-      ? 'Pushed to main; GitHub Pages usually shows it within a minute or two.'
-      : 'Uploaded to Cloudflare Pages.'
+      ? copy.main.artifacts.artifactsService.pushedToMainGitHubPages
+      : copy.main.artifacts.artifactsService.uploadedToCloudflarePages
   }
 
   return {
@@ -313,7 +322,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       const active = resolved.host
       const changed = await active.change(async (root) => {
         await finishTree(root, active)
-        return { message: 'Set up the artifacts site', value: true }
+        return { message: copy.main.artifacts.artifactsService.setUpTheArtifactsSite, value: true }
       })
       if (!changed.ok) return { ok: false, code: 'publish_failed', message: changed.message }
       return { ok: true, commit: changed.commit, siteUrl: active.siteUrl(), note: liveNote(active, changed.notLive) }
@@ -324,7 +333,11 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       if (!resolved.ok) return resolved
       const active = resolved.host
       if (input.slug !== undefined && !SLUG_PATTERN.test(input.slug)) {
-        return { ok: false as const, code: 'invalid_arguments', message: `"${input.slug}" is not an artifact slug.` }
+        return {
+          ok: false as const,
+          code: 'invalid_arguments',
+          message: copy.main.artifacts.artifactsService.isNotAnArtifactSlug(input.slug),
+        }
       }
       const staged = await stage(input)
       if (!staged.ok) return staged
@@ -376,12 +389,17 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
           await writeArtifactRecord(root, next)
           await finishTree(root, active)
           return {
-            message: `Publish ${next.slug} v${next.version}: ${next.title}`,
+            message: copy.main.artifacts.artifactsService.publishV(next.slug, next.version, next.title),
             value: { record: next, created },
           }
         })
         if (!changed.ok) return { ok: false as const, code: 'publish_failed', message: changed.message }
-        if (!changed.value) return { ok: false as const, code: 'publish_failed', message: 'Nothing was published.' }
+        if (!changed.value)
+          return {
+            ok: false as const,
+            code: 'publish_failed',
+            message: copy.main.artifacts.artifactsService.nothingWasPublished,
+          }
         const { record, created } = changed.value
         return {
           ok: true as const,
@@ -404,15 +422,22 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       if (!resolved.ok) return resolved
       const active = resolved.host
       if (!SLUG_PATTERN.test(input.slug)) {
-        return { ok: false as const, code: 'invalid_arguments', message: `"${input.slug}" is not an artifact slug.` }
+        return {
+          ok: false as const,
+          code: 'invalid_arguments',
+          message: copy.main.artifacts.artifactsService.isNotAnArtifactSlug(input.slug),
+        }
       }
       const staged = input.path ? await stage({ ...input, path: input.path }) : null
       if (staged && !staged.ok) return staged
       try {
         const sourced = staged?.ok ? await sourceOf(resolve(input.path as string), input) : null
+        // The change may run more than once, so each run says afresh whether the artifact was missing.
+        let missing = false
         const changed = await active.change(async (root) => {
           const record = await readArtifactRecord(root, input.slug)
-          if (!record) return { failure: `There is no artifact "${input.slug}". artifacts.list names them.` }
+          missing = !record
+          if (!record) return { failure: copy.main.artifacts.artifactsService.thereIsNoArtifactArtifacts(input.slug) }
           const at = now().toISOString()
           let next: ArtifactRecord = {
             ...record,
@@ -426,7 +451,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
             next = await writeVersion(root, next, staged, sourced.source, at)
             what.push(`v${next.version}`)
           } else if (input.thumbnail) {
-            return { failure: 'A new thumbnail comes with a new version: pass "path" as well.' }
+            return { failure: copy.main.artifacts.artifactsService.aNewThumbnailComesWith }
           }
           if (input.title !== undefined && input.title !== record.title) what.push('title')
           if (input.description !== undefined && input.description !== record.description) what.push('description')
@@ -435,20 +460,31 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
           if (!what.length) {
             // Nothing to change; the host still puts live anything an earlier change left behind.
             await finishTree(root, active)
-            return { message: `Refresh the artifacts site`, value: { record, changed: [] as string[] } }
+            return {
+              message: copy.main.artifacts.artifactsService.refreshTheArtifactsSite,
+              value: { record, changed: [] as string[] },
+            }
           }
           if (!staged) next = { ...next, updatedAt: at }
           await writeArtifactRecord(root, next)
           await finishTree(root, active)
-          return { message: `Update ${next.slug}: ${what.join(', ')}`, value: { record: next, changed: what } }
+          return {
+            message: copy.main.artifacts.artifactsService.update(next.slug, what.join(', ')),
+            value: { record: next, changed: what },
+          }
         })
         if (!changed.ok)
           return {
             ok: false as const,
-            code: changed.message.startsWith('There is no artifact') ? 'unknown_artifact' : 'publish_failed',
+            code: missing ? 'unknown_artifact' : 'publish_failed',
             message: changed.message,
           }
-        if (!changed.value) return { ok: false as const, code: 'publish_failed', message: 'Nothing was changed.' }
+        if (!changed.value)
+          return {
+            ok: false as const,
+            code: 'publish_failed',
+            message: copy.main.artifacts.artifactsService.nothingWasChanged,
+          }
         return {
           ok: true as const,
           changed: changed.value.changed,
@@ -468,22 +504,29 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       if (!resolved.ok) return resolved
       const active = resolved.host
       if (!SLUG_PATTERN.test(slug))
-        return { ok: false as const, code: 'invalid_arguments', message: `"${slug}" is not an artifact slug.` }
+        return {
+          ok: false as const,
+          code: 'invalid_arguments',
+          message: copy.main.artifacts.artifactsService.isNotAnArtifactSlug(slug),
+        }
+      // The change may run more than once, so each run says afresh whether the artifact was missing.
+      let missing = false
       const changed = await active.change(async (root) => {
         const record = await readArtifactRecord(root, slug)
-        if (!record) return { failure: `There is no artifact "${slug}". artifacts.list names them.` }
+        missing = !record
+        if (!record) return { failure: copy.main.artifacts.artifactsService.thereIsNoArtifactArtifacts(slug) }
         // Removed from the tree; the folder is only ever the slug's own.
         const folder = join(root, ARTIFACTS_DIR, slug)
         if (!folder.startsWith(`${join(root, ARTIFACTS_DIR)}${sep}`))
-          return { failure: `"${slug}" is not an artifact slug.` }
+          return { failure: copy.main.artifacts.artifactsService.isNotAnArtifactSlug(slug) }
         await rm(folder, { recursive: true, force: true })
         await finishTree(root, active)
-        return { message: `Remove ${slug}: ${record.title}`, value: record }
+        return { message: copy.main.artifacts.artifactsService.remove(slug, record.title), value: record }
       })
       if (!changed.ok) {
         return {
           ok: false as const,
-          code: changed.message.startsWith('There is no artifact') ? 'unknown_artifact' : 'publish_failed',
+          code: missing ? 'unknown_artifact' : 'publish_failed',
           message: changed.message,
         }
       }
@@ -493,7 +536,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         commit: changed.commit,
         live: !changed.notLive,
         note: changed.commit
-          ? `Removed from the site; it stays in the repository’s history (${changed.commit.slice(0, 12)} and before).`
+          ? copy.main.artifacts.artifactsService.removedFromTheSiteIt(changed.commit.slice(0, 12))
           : liveNote(active, changed.notLive),
       }
     },
@@ -531,9 +574,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         total: matching.length,
         artifacts: matching.slice(0, limit).map((record) => viewOf(active.siteUrl(), record)),
         siteUrl: active.siteUrl(),
-        ...(read.stale
-          ? { note: `Could not reach ${active.label}; this is the list as this machine last saw it.` }
-          : {}),
+        ...(read.stale ? { note: copy.main.artifacts.artifactsService.couldNotReachThisIs(active.label) } : {}),
       }
     },
 
@@ -542,14 +583,18 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       if (!resolved.ok) return resolved
       const active = resolved.host
       if (!SLUG_PATTERN.test(slug))
-        return { ok: false as const, code: 'invalid_arguments', message: `"${slug}" is not an artifact slug.` }
+        return {
+          ok: false as const,
+          code: 'invalid_arguments',
+          message: copy.main.artifacts.artifactsService.isNotAnArtifactSlug(slug),
+        }
       const read = await active.read((root) => readArtifactRecord(root, slug))
       if (!read.ok) return { ok: false as const, code: 'unavailable', message: read.message }
       if (!read.value)
         return {
           ok: false as const,
           code: 'unknown_artifact',
-          message: `There is no artifact "${slug}". artifacts.list names them.`,
+          message: copy.main.artifacts.artifactsService.thereIsNoArtifactArtifacts(slug),
         }
       const record = read.value
       return {
@@ -562,9 +607,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
             pageUrl: siteUrlFor(active.siteUrl(), `${ARTIFACTS_DIR}/${record.slug}/${entry.entry}`),
           })),
         },
-        ...(read.stale
-          ? { note: `Could not reach ${active.label}; this is the record as this machine last saw it.` }
-          : {}),
+        ...(read.stale ? { note: copy.main.artifacts.artifactsService.couldNotReachThisIs2(active.label) } : {}),
       }
     },
   }

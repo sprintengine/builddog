@@ -3,6 +3,8 @@
 // templates (packages/extension-sdk/src/scaffold.ts). Renderer-safe: types and
 // pure helpers only.
 
+import { copy } from './copy'
+
 /**
  * The template every project starts from, in New chat's "Build an extension"
  * and in the `extension.create` tool when the agent names none: a surface
@@ -45,12 +47,12 @@ export function extensionIdFromName(name: string, options: { typing?: boolean } 
  * rather than after it.
  */
 export function extensionIdProblem(id: string): string | null {
-  if (id === '') return 'Name the extension.'
+  if (id === '') return copy.shared.extensionScaffold.nameTheExtension
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || id.length > 63) {
-    return 'Use lowercase letters, digits and hyphens, starting with a letter or digit.'
+    return copy.shared.extensionScaffold.useLowercaseLettersDigitsAnd
   }
   if (id.startsWith('studio-') || id.startsWith('sprintengine-')) {
-    return `Ids starting "studio-" or "sprintengine-" are BuildDog’s own; choose another name.`
+    return copy.shared.extensionScaffold.idsStartingStudioOrSprintengine
   }
   return null
 }
@@ -73,6 +75,7 @@ export function extensionBriefMarkdown(id: string, request: string): string {
     .split(/\r?\n/)
     .map((line) => (line.trim() ? `> ${line}` : '>'))
     .join('\n')
+  // not-copy-block: this is the brief that the agent reads first as its input.
   return [
     `# ${extensionDisplayName(id)}`,
     '',

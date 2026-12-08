@@ -5,6 +5,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { windowStudioClient, windowStudioIsAnotherMachine, windowStudioWelcome } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // What runs on the window's Studio, changed from Settings: switching a module
 // on or off, installing an extension from a folder, approving it, and
@@ -59,7 +60,7 @@ export async function sendModuleLifecycle<M extends Lifecycle>(
   params: Params<M>,
 ): Promise<Result<M>> {
   if (!client.supports(STUDIO_EXTENSION_HOST_CAPABILITY))
-    return refused('This copy of BuildDog does not run extensions.')
+    return refused(copy.studio.moduleLifecycle.thisCopyOfBuildDogDoes)
   try {
     return await client.request(method, { ...params, commandId: commandId() } as StudioModulesMethodMap[M]['params'])
   } catch (error) {

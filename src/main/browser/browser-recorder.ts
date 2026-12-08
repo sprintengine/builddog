@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { BrowserRecordingStart, BrowserRecordingState } from '../../shared/browser'
 import { slugify } from '../../shared/paths'
+import { copy } from '../../shared/copy'
 
 // Recording a browser tab to video, for an agent: the lifecycle around one
 // recording per tab (start, the limits that end it, stop, the file it leaves).
@@ -286,12 +287,13 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
     const durationMs = Math.max(0, Math.round(recording.encoderDurationMs ?? endedAt - recording.startedAt))
     if (recording.bytes === 0 || recording.writeError) {
       await recording.output.discard().catch(() => undefined)
-      if (recording.writeError) return fail('write_failed', `The recording could not be saved: ${recording.writeError}`)
+      if (recording.writeError)
+        return fail('write_failed', copy.main.browser.browserRecorder.theRecordingCouldNotBe(recording.writeError))
       return fail(
         'empty',
         recording.encoderError
-          ? `The recording captured nothing: ${recording.encoderError}`
-          : 'The recording captured nothing: the tab showed no frames.',
+          ? copy.main.browser.browserRecorder.theRecordingCapturedNothing(recording.encoderError)
+          : copy.main.browser.browserRecorder.theRecordingCapturedNothingThe,
       )
     }
     let bytes: number
@@ -299,7 +301,7 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
       bytes = (await recording.output.finish(durationMs)).bytes
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      return fail('write_failed', `The recording could not be saved: ${message}`)
+      return fail('write_failed', copy.main.browser.browserRecorder.theRecordingCouldNotBe2(message))
     }
     const result: FinishedRecording = {
       ok: true,
@@ -363,15 +365,12 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
         return fail(
           'already_recording',
           running.owner === input.owner
-            ? 'This tab is already being recorded; browser.record_stop ends it.'
-            : 'Another agent is recording this tab.',
+            ? copy.main.browser.browserRecorder.thisTabIsAlreadyBeing
+            : copy.main.browser.browserRecorder.anotherAgentIsRecordingThis,
         )
       }
       if (byTab.size >= limits.maxConcurrent) {
-        return fail(
-          'busy',
-          `${limits.maxConcurrent} tabs are being recorded already; stop one before starting another.`,
-        )
+        return fail('busy', copy.main.browser.browserRecorder.tabsAreBeingRecordedAlready(limits.maxConcurrent))
       }
       const seconds = Math.min(limits.maxSeconds, Math.max(1, Math.round(input.maxSeconds ?? limits.defaultSeconds)))
       const startedAtDate = new Date(now())
@@ -384,8 +383,8 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
       if (byTab.has(input.tabId) || byTab.size >= limits.maxConcurrent) {
         await created.output.discard().catch(() => undefined)
         return byTab.has(input.tabId)
-          ? fail('already_recording', 'This tab is already being recorded.')
-          : fail('busy', `${limits.maxConcurrent} tabs are being recorded already; stop one before starting another.`)
+          ? fail('already_recording', copy.main.browser.browserRecorder.thisTabIsAlreadyBeing2)
+          : fail('busy', copy.main.browser.browserRecorder.tabsAreBeingRecordedAlready(limits.maxConcurrent))
       }
       const recording: Recording = {
         id: newId(),
@@ -428,7 +427,7 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
           }),
           new Promise<RecordingFailure>((resolve) => {
             const timer = setTimer(
-              () => resolve(fail('timeout', 'The tab did not start recording in time.')),
+              () => resolve(fail('timeout', copy.main.browser.browserRecorder.theTabDidNotStart)),
               limits.startTimeoutMs,
             )
             cancelStartTimer = () => timer.cancel()
@@ -442,7 +441,10 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
       // Capture may have ended before its start was answered (the tab closed
       // under it): that is a failed start, and nothing is left running.
       if (started.ok && (recording.ended || recording.finishing)) {
-        started = fail('capture_failed', recording.encoderError ?? 'The tab stopped recording as it started.')
+        started = fail(
+          'capture_failed',
+          recording.encoderError ?? copy.main.browser.browserRecorder.theTabStoppedRecordingAs,
+        )
       }
       if (!started.ok) {
         byTab.delete(recording.tabId)
@@ -481,9 +483,9 @@ export function createBrowserRecorder(deps: BrowserRecorderDeps) {
       reason: RecordingStopReason
     }): Promise<FinishedRecording | RecordingFailure> {
       const recording = byTab.get(input.tabId)
-      if (!recording) return fail('not_recording', 'This tab is not being recorded.')
+      if (!recording) return fail('not_recording', copy.main.browser.browserRecorder.thisTabIsNotBeing)
       if (input.owner !== null && recording.owner !== input.owner) {
-        return fail('not_yours', 'Another agent is recording this tab; it ends when that agent stops it.')
+        return fail('not_yours', copy.main.browser.browserRecorder.anotherAgentIsRecordingThis2)
       }
       return finish(recording, input.reason)
     },

@@ -239,6 +239,7 @@ export function codexTextInvocation(input: CodexTextInvocationInput): ChatTitleI
  * marked off from the prompt they govern.
  */
 export function codexTextPrompt(system: string, prompt: string): string {
+  // not-copy: This is the prompt that Codex reads as its input.
   return `Instructions for this task:\n${system}\n\n---\n\n${prompt}`
 }
 

@@ -25,6 +25,7 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { loadedTypesetter, loadTypesetter, onTypesetterLoaded, typesetMath } from '../lib/math/typesetMath'
+import { copy } from '../../../shared/copy'
 
 // Reading the delimiters is shared with a chat's export, so it lives beside the
 // conversation's other parsers.
@@ -43,7 +44,7 @@ function useTypesetter(wanted: boolean) {
 
 /** A formula's first line of complaint, for the note under its source. */
 function mathError(message: string): string {
-  return `Shown as source: ${message.split('\n', 1)[0].replace(/^KaTeX parse error:\s*/u, '')}`
+  return copy.utils.markdownMath.shownAsSource(message.split('\n', 1)[0].replace(/^KaTeX parse error:\s*/u, ''))
 }
 
 /**

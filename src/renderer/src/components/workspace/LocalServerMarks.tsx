@@ -46,11 +46,12 @@ export function localServersStripCopy(
   }
   const running = servers.filter((server) => server.state === 'running').length
   const starting = servers.filter((server) => server.state === 'starting').length
-  const parts = [running > 0 ? `${running} running` : null, starting > 0 ? `${starting} starting` : null].filter(
-    (part): part is string => part !== null,
-  )
-  const state = parts.length > 0 ? parts.join(', ') : 'all stopped'
-  const label = `${servers.length} servers`
+  const parts = [
+    running > 0 ? appCopy.workspace.localServerMarks.running(running) : null,
+    starting > 0 ? appCopy.workspace.localServerMarks.starting(starting) : null,
+  ].filter((part): part is string => part !== null)
+  const state = parts.length > 0 ? parts.join(', ') : appCopy.workspace.localServerMarks.allStopped
+  const label = appCopy.workspace.localServerMarks.servers(servers.length)
   return { label, state, ariaLabel: appCopy.workspace.localServerMarks.localServers(servers.length, state) }
 }
 
@@ -66,10 +67,11 @@ export function localServersRowMarkCopy(
   if (live.length === 0) return null
   const running = live.filter((server) => server.state === 'running').length
   const starting = live.length - running
-  const words = [running > 0 ? `${running} running` : null, starting > 0 ? `${starting} starting` : null].filter(
-    (part): part is string => part !== null,
-  )
-  const title = `${live.length === 1 ? 'Local server' : 'Local servers'}: ${words.join(', ')}`
+  const words = [
+    running > 0 ? appCopy.workspace.localServerMarks.running(running) : null,
+    starting > 0 ? appCopy.workspace.localServerMarks.starting(starting) : null,
+  ].filter((part): part is string => part !== null)
+  const title = appCopy.workspace.localServerMarks.localServersTitle(live.length, words.join(', '))
   const lines = servers.map((server) => `${server.title} — ${localServerStateWord(server.state)}`)
   return { count: live.length, title, lines, ariaLabel: appCopy.workspace.localServerMarks.showLocalServers(title) }
 }

@@ -62,6 +62,7 @@ export function CanvasExportDialog({ open, boardName, pending, error, onCancel, 
           <DescribedCheckRow
             id={`${rowId}-png`}
             title={appCopy.workspace.pane.canvas.canvasExportDialog.pNGImage}
+            // not-copy: the name of the file that the export writes, which is data and not words.
             description={<span className="font-mono">{`${boardName}.png`}</span>}
             checked={formats.png}
             disabled={pending}
@@ -70,6 +71,7 @@ export function CanvasExportDialog({ open, boardName, pending, error, onCancel, 
           <DescribedCheckRow
             id={`${rowId}-svg`}
             title={appCopy.workspace.pane.canvas.canvasExportDialog.sVGImage}
+            // not-copy: the name of the file that the export writes, which is data and not words.
             description={<span className="font-mono">{`${boardName}.svg`}</span>}
             checked={formats.svg}
             disabled={pending}
@@ -91,7 +93,9 @@ export function CanvasExportDialog({ open, boardName, pending, error, onCancel, 
           {appCopy.workspace.pane.canvas.canvasExportDialog.cancel}
         </ModalButton>
         <ModalButton type="button" variant="primary" onClick={() => onExport(formats)} disabled={pending} autoFocus>
-          {pending ? 'Exporting…' : 'Choose folder and export'}
+          {pending
+            ? appCopy.workspace.pane.canvas.canvasExportDialog.exporting
+            : appCopy.workspace.pane.canvas.canvasExportDialog.chooseFolderAndExport}
         </ModalButton>
       </ModalFooter>
     </Modal>
