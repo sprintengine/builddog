@@ -1005,6 +1005,15 @@ and stop programs on the BuildDog's machine) and `textGeneration.chatTitle` and
 `settings:write`, none of which a device holds. `settings:write` is a new scope, so an older BuildDog
 drops it from a grant it does not know, and keeps its owner-only rule on the
 methods that need it. A client asks `studioGrantAllows`, never `grant.owner`.
+`access:manage` (2026-12-08) is the scope of everything that decides who else
+reaches a BuildDog: `tailnet.*`, `mesh.*`, `webDevices.*`, `mcpHttp.*`,
+`localApps.*` and `gateway.status`, with their streams, which needed
+`settings:write` before. Each is still an owner's, and the ones that let
+someone in are still the desktop's own windows' (`window`). An owner's
+credential on the machine and an owner's browser hold it; an owner's paired
+device does not, so it can use the machine fully and still cannot pair,
+approve or revoke anything. An older BuildDog drops the name and keeps
+`settings:write` on those methods.
 `terminals` (2026-11-12) adds the terminals on the BuildDog's machine:
 `terminal.list`, `terminal.status`, `terminal.open`, `terminal.resume`,
 `terminal.write`, `terminal.ack`, `terminal.resize`, `terminal.setVisible`,

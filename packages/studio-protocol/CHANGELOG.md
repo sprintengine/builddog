@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (who may let others in)
+
+- Scope and permission `access:manage`, which `tailnet.*`, `mesh.*`,
+  `webDevices.*`, `mcpHttp.*`, `localApps.*` and `gateway.status`, with their
+  streams, now need in place of `settings:write`. They stay owner-only, and the
+  ones marked `window` stay with the desktop's own windows. A grant can now be
+  an owner's and still not manage access: an owner's paired device is such a
+  grant.
+
 ### Changed (what a browser is offered)
 
 - A browser's welcome offers `terminals` and `session-terminal-handoff`
