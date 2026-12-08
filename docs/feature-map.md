@@ -456,7 +456,10 @@ that `useLaunchableCliOptions` gives the composer), the Chart, Stat, Sparkline a
 drawn with the shared `src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`,
 which the workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too). The
 catalogue and its limits in `packages/extension-sdk/src/components/catalog.ts`, and the tree check in `tree.ts`.
-Guide `packages/extension-sdk/guide/components.md`. Tests:
+Guide `packages/extension-sdk/guide/components.md`. The design system's Catalogue tab draws each component's example
+(`packages/extension-sdk/src/components/examples.ts`) with these controls, through
+`src/renderer/src/components/extensions/components/catalogueExamples.test.tsx`, into
+`design-system/surfaces/catalogue.json`, which `design-system/scripts/build-catalog.mjs` builds into the catalog. Tests:
 `packages/extension-sdk/test/components-tree.test.ts`,
 `src/renderer/src/components/extensions/components/componentGestures.test.ts`,
 `src/renderer/src/components/extensions/components/componentsBoard.test.tsx`,

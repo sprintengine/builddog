@@ -100,6 +100,13 @@ are built, not edited. Change the `component.md` or the token source and rebuild
 with `node design-system/scripts/build-catalog.mjs`. A hand-edit survives review
 looking correct and is silently reverted by the next build.
 
+The catalog's Catalogue tab comes from `design-system/surfaces/catalogue.json`,
+which the window's own controls draw from the components catalogue and its
+examples. A change to the catalogue, its examples or the way the window draws
+one of its components shows in that file: rewrite it, and the catalog with it,
+with `UPDATE_EXTENSION_REFERENCE=1 npx vitest run
+src/renderer/src/components/extensions/components/catalogueExamples.test.tsx`.
+
 ## Warnings: a toast, a chat's own warning row, or the log
 
 No notice strip runs across the workspace or over where people work with

@@ -17,6 +17,14 @@ Do not invent styles this system already defines.
 (`node scripts/build-catalog.mjs`) — a hand-edit of a generated file reads as
 correct in review and is reverted by the next build.
 
+`surfaces/catalogue.json` is generated too. It holds the Catalogue tab: every
+component that extensions and agents draw surfaces from, with its props and
+its example as BuildDog's window draws it. It is written from the components
+catalogue and the examples beside it
+(`packages/extension-sdk/src/components/examples.ts`) by
+`UPDATE_EXTENSION_REFERENCE=1 npx vitest run src/renderer/src/components/extensions/components/catalogueExamples.test.tsx`,
+which builds the catalog as well.
+
 A `component.md` is prose that ships publicly: the naming rules in the root
 `AGENTS.md` apply to it in full. No competitor product names, and no real
 machine names, tailnet ids, emails or home paths in an example.
