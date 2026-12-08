@@ -8,8 +8,8 @@ import { copy } from '../../../../shared/copy'
 // as a 14px circle filled clockwise from twelve
 // (design-system/components/context-ring).
 //
-// The shape is borrowed rather than invented: Claude Code, Cursor and ChatGPT
-// all draw this ring for this fact, so it arrives already legible. Which is
+// The shape is borrowed rather than invented: agent tools commonly draw a ring
+// like this for this fact, so it arrives already legible. Which is
 // also why it is a ring and not a bar or a number — a number has to be read,
 // and this sits beside a title at 14px with no room to read one. The number is
 // still there, in the tooltip and in the accessible name, for anyone who wants
