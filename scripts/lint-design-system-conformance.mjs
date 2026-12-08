@@ -1345,6 +1345,10 @@ function readRootBlocks(source, kinds) {
       themes: parts
         .map((part) => part.match(/\[data-theme="([\w-]+)"\]/)?.[1] ?? null)
         .filter((theme) => theme !== null),
+      // A `[data-mode="light"]` block is the base under every light theme.
+      modes: parts
+        .map((part) => part.match(/\[data-mode="(light|dark)"\]/)?.[1] ?? null)
+        .filter((mode) => mode !== null),
       appliesToAllThemes: parts.some((part) => part === ':root'),
     })
   }
@@ -1806,7 +1810,7 @@ const rootBlocks = readRootBlocks(appCss, appCssKinds)
 
 const baseBlock = rootBlocks.find((block) => block.appliesToAllThemes && block.themes.includes('dark'))
 const lightBlock = rootBlocks.find(
-  (block) => !block.appliesToAllThemes && block.themes.length === 1 && block.themes[0] === 'light',
+  (block) => !block.appliesToAllThemes && block.themes.length === 0 && block.modes.includes('light'),
 )
 
 if (!baseBlock || !lightBlock) {
@@ -1844,7 +1848,7 @@ for (const block of rootBlocks) {
       // A theme block holds its own literal palette — that is the design, and
       // specificity keeps it winning. What it must not do is alias, or be a
       // second all-themes block shadowing the mapping.
-      if (block.appliesToAllThemes || block.themes.length === 0) {
+      if (block.appliesToAllThemes || (block.themes.length === 0 && block.modes.length === 0)) {
         pushAt(
           'app-token-restates-bundle',
           APP_CSS_PATH,
@@ -1891,18 +1895,43 @@ for (const block of rootBlocks) {
   }
 }
 
+// The themes that are files (src/shared/themes/<id>.json): a scheme, and
+// colours that the window sets on <html> above every block in the stylesheet.
+// Their names map to variables through the table in the extension SDK.
+const THEMES_DIR = 'src/shared/themes'
+const themeColorTable = Object.fromEntries(
+  [
+    ...(
+      /export const THEME_COLOR_VARIABLES = \{([\s\S]*?)\} as const/u.exec(
+        readFileSync(resolve(repoRoot, 'packages/extension-sdk/src/content-themes.ts'), 'utf8'),
+      )?.[1] ?? ''
+    ).matchAll(/(\w+): '(--[\w-]+)'/gu),
+  ].map((match) => [match[1], match[2]]),
+)
+const themeFiles = new Map(
+  readdirSync(resolve(repoRoot, THEMES_DIR))
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => {
+      const path = `${THEMES_DIR}/${name}`
+      const text = readFileSync(resolve(repoRoot, path), 'utf8')
+      return [name.slice(0, -'.json'.length), { path, text, theme: JSON.parse(text) }]
+    }),
+)
+
 // Ramp + contrast, per theme. A theme resolves against every preceding block
-// that applies to it, exactly as the cascade does.
-const themeIds = new Set()
-for (const block of rootBlocks) for (const theme of block.themes) themeIds.add(theme)
+// that applies to it, exactly as the cascade does, and a theme that is a file
+// then takes its own colours above them all.
+const themeIds = new Set(['dark', 'light', ...themeFiles.keys()])
 
 const disabledContrastBaseline = readDisabledContrastBaseline()
 const toleratedDisabledContrast = []
 
 for (const theme of [...themeIds].sort()) {
+  const file = themeFiles.get(theme)
+  const scheme = file ? file.theme.scheme : theme
   const resolved = new Map()
   for (const block of rootBlocks) {
-    if (!block.appliesToAllThemes && !block.themes.includes(theme)) continue
+    if (!block.appliesToAllThemes && !block.themes.includes(theme) && !block.modes.includes(scheme)) continue
     // The base block applies to every theme, but its `var(--sem-…)` aliases
     // only resolve for the mode that block IS. A light-family theme falling
     // through to a base alias would read the wrong mode's value, so its mode
@@ -1911,6 +1940,20 @@ for (const theme of [...themeIds].sort()) {
       block === baseBlock && theme === 'dark' ? 'dark' : block === lightBlock && theme === 'light' ? 'light' : null
     for (const [name, declaration] of readDeclarations(appCss, appCssKinds, block, bundleMode)) {
       resolved.set(name, declaration)
+    }
+  }
+  if (file) {
+    const starts = lineStarts(file.text)
+    for (const [name, value] of Object.entries(file.theme.colors ?? {})) {
+      const variable = themeColorTable[name]
+      if (variable)
+        resolved.set(variable, {
+          value,
+          index: file.text.indexOf(`"${name}"`),
+          bundleMode: null,
+          path: file.path,
+          starts,
+        })
     }
   }
   const surfaces = DISABLED_CONTRAST_SURFACES.map((name) => {
@@ -1944,8 +1987,8 @@ for (const theme of [...themeIds].sort()) {
     for (const step of unresolved) {
       pushAt(
         'theme-ramp-contrast',
-        APP_CSS_PATH,
-        step.declaration ? lineOf(appCssStarts, step.declaration.index) : 1,
+        step.declaration?.path ?? APP_CSS_PATH,
+        step.declaration ? lineOf(step.declaration.starts ?? appCssStarts, step.declaration.index) : 1,
         `theme "${theme}": ${step.name} (${step.declaration?.value ?? 'undeclared'}) does not ` +
           'resolve to an opaque colour, so the ramp cannot be checked',
       )
@@ -1961,8 +2004,8 @@ for (const theme of [...themeIds].sort()) {
     const declaration = ramp[i].declaration
     pushAt(
       'theme-ramp-contrast',
-      APP_CSS_PATH,
-      lineOf(appCssStarts, declaration.index),
+      declaration.path ?? APP_CSS_PATH,
+      lineOf(declaration.starts ?? appCssStarts, declaration.index),
       `theme "${theme}": ${ramp[i].name} (${ramp[i].value}) inverts against ` +
         `${ramp[i - 1].name} (${ramp[i - 1].value})`,
     )
@@ -1980,8 +2023,8 @@ for (const theme of [...themeIds].sort()) {
     }
     pushAt(
       'theme-ramp-contrast',
-      APP_CSS_PATH,
-      lineOf(appCssStarts, disabled.declaration.index),
+      disabled.declaration.path ?? APP_CSS_PATH,
+      lineOf(disabled.declaration.starts ?? appCssStarts, disabled.declaration.index),
       `theme "${theme}": --text-disabled (${disabled.value}) is ` +
         `${ratio.toFixed(2)}:1 on ${surface.name} (${surface.value}), under the ${DISABLED_CONTRAST_FLOOR}:1 floor`,
     )

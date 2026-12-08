@@ -1,10 +1,5 @@
 import React, { useCallback, useRef } from 'react'
-import {
-  APP_THEMES,
-  colorSchemeForResolvedTheme,
-  type AppTheme,
-  type ThemeSwatches,
-} from '../../../../shared/app-theme'
+import { APP_THEMES, type AppTheme, type ThemeSwatches } from '../../../../shared/app-theme'
 import { CardButton, TruncatedText } from '../ui'
 import { copy } from '../../../../shared/copy'
 
@@ -80,7 +75,7 @@ function AppThemePicker({ value, onChange }: AppThemePickerProps) {
     >
       {themes.map((theme, index) => {
         const isSelected = value === theme.id
-        const scheme = theme.resolved ? colorSchemeForResolvedTheme(theme.resolved) : null
+        const scheme = theme.scheme ?? null
         return (
           <CardButton
             key={theme.id}

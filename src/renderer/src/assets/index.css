@@ -16,8 +16,9 @@
    The bundle's bare :root is its LIGHT tier and its dark tier keys off
    `[data-mode="dark"]` — the inverse of this file's dark-default :root — so
    <html> must always carry `data-mode` alongside `data-theme`. Both are
-   stamped together by applyThemeAttributes() in src/renderer/src/hooks/
-   useAppTheme.ts, and pre-paint by the boot script in src/renderer/index.html. */
+   stamped together by applyThemeColors() in src/renderer/src/hooks/
+   useAppTheme.ts, and pre-paint by the boot script in
+   src/renderer/public/boot-theme.js. */
 @import '../../../../design-system/foundations/tokens.css';
 /* Diff tours: the classes Monaco hangs on its own nodes while a tour plays. */
 @import './tours.css';
@@ -137,17 +138,18 @@
  * every module surface the SDK hands them to. Existing tool-identity / theme variables are kept
  * intact below; these tokens add a semantic layer that primitives consume.
  *
- * Themes attach as `data-theme="<id>"` on <html>. The bare :root block below
- * is the default Dark theme; explicit data-theme blocks for `light` and
- * `conifer` follow it. Surface, text, border, accent-soft, and scrollbar
- * tokens vary per theme; semantic tones, tool-identity dots, type/icon/
- * radius/motion scales stay constant.
+ * Themes attach as `data-theme="<id>"` and `data-mode="light|dark"` on <html>.
+ * The bare :root block below is the default Dark theme, and the
+ * `data-mode="light"` block after it is Light and the base under every light
+ * theme. Every other theme is a file of colours that the window sets as
+ * variables on <html>, above both. Surface, text, border, accent-soft, and
+ * scrollbar tokens vary per theme; semantic tones, tool-identity dots,
+ * type/icon/radius/motion scales stay constant.
  *
  * Color literals live here intentionally — the design-token lint guard scopes
  * forbidden inline hex usage to the four target panel files, not this file.
  * In the base dark block and the light block, a literal now means the bundle
- * has no counterpart for that variable; everything it does name is aliased.
- * The seventeen other theme blocks stay literal throughout. */
+ * has no counterpart for that variable; everything it does name is aliased. */
 :root,
 :root[data-theme="dark"] {
   /* Anti-dither baseline: every solid hex channel value is a multiple of 4
@@ -660,11 +662,12 @@
   --focus-ring: none;
 }
 
-/* Light theme — paper-warm whites, dark ink text. References: Vercel Light,
-   Stripe Light. Surface, text, border, accent-soft,
-   tone-soft, and scrollbar tokens override; semantic tone hexes, tool
-   identity dots, accent hue, and structural scales stay constant. */
-:root[data-theme="light"] {
+/* Light, and the base under every light theme: paper-warm whites and dark
+   ink, keyed on data-mode so that a light theme from a file sets only what it
+   changes. Surface, text, border, accent-soft, tone-soft and scrollbar tokens
+   override the dark base; semantic tone hexes, tool identity dots, the accent
+   hue and the structural scales stay constant. */
+:root[data-mode="light"] {
   /* Anti-dither baseline (multiples of 4); pure white #ffffff and pure
      black are kept as-is — every panel renders the extremes natively. */
   /* App is a touch greyer than the white card surfaces so panels/cards read as
@@ -716,13 +719,6 @@
   /* Light theme uses a deeper red than the shared clay, so its danger ink
      flips to white (near-black would be illegible on #a14036). */
   --tone-error-ink: #ffffff;
-  /* On-tint chip labels (flagship light). The clay error ink is deep enough
-     to be its own label (5.3:1 over its 12% fill). The raw warn tone lands just
-     under AA on near-white (4.42:1 at 11px), so it takes a crisper hand-tuned
-     ink that clears it (5.24:1) where the base mix-toward-ink formula reads
-     muddier. The fill stays --tone-warn, so only the label darkens. */
-  --tone-error-on-tint: var(--tone-error);
-  --tone-warn-on-tint: #8a5600;
 
   --tone-neutral-soft: var(--sem-color-status-neutral-soft);
   --tone-accent-soft: rgba(47, 106, 74, 0.14);
@@ -742,812 +738,26 @@
   --terminal-fg: #202428;
 }
 
-/* ── Theme catalogue ────────────────────────────────────────────────────────
-   Every theme below restates the full ink ramp for its own surfaces. Two
-   invariants hold in all of them, and `scripts/lint-design-system-conformance.mjs`
-   (rule `theme-ramp-contrast`) fails the build when one breaks:
-
-     1. --text-strong → default → muted → subtle → disabled decreases in
-        contrast against that theme's --bg-surface, and never inverts.
-     2. --text-disabled clears 3:1 on every surface it is painted on —
-        --bg-surface, --bg-surface-raised and --bg-app (WCAG 2.1 AA-large).
-        Raised chrome is where disabled ink most often lands: the CLI listbox,
-        the command palette, the confirm dialog.
-
-   Steps are spaced at least 1.10x apart in contrast so each reads as its own
-   rung — the bundle, which is the authority, runs its own bottom step at
-   1.23x (dark) and 1.16x (light). A ramp step under AA for body text is by
-   design: subtle and disabled carry metadata, never prose. Retone on the
-   ink's own hue/chroma line so a fix never shifts a theme's identity. */
-
-/* Slate uses a neutral grey ramp, lighter than the default ink scale so
-   adjacent editor surfaces remain distinct. The accent stays brand blue.
-   Anti-dither baseline. */
-:root[data-theme="slate"] {
-  --bg-app: #202020;
-  --bg-surface: #242424;
-  --bg-surface-raised: #2c2c30;
-  --bg-hover: #38383c;
-  --bg-active: #44444c;
-  --bg-selected: #505058;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(20, 20, 20, 0.68);
-
-  --text-strong: #e8e8e8;
-  --text-default: #cccccc;
-  --text-muted: #9c9c9c;
-  --text-subtle: #808080;
-  --text-disabled: #787878;
-  --text-on-accent: #ffffff;
-
-  --border-subtle: rgba(252, 252, 252, 0.07);
-  --border-default: rgba(252, 252, 252, 0.1);
-  --border-strong: rgba(252, 252, 252, 0.16);
-  --border-focus: #5c7cfc;
-
-  --accent-primary: #5c7cfc;
-  --accent-primary-hover: #7090fc;
-  --accent-primary-soft: rgba(92, 124, 252, 0.16);
-  --accent-primary-soft-strong: rgba(92, 124, 252, 0.24);
-
-  --scrollbar-thumb: #4c4c50;
-  --scrollbar-thumb-hover: #5c5c60;
-  --skeleton-shimmer-low: rgba(252, 252, 252, 0.03);
-  --skeleton-shimmer-high: rgba(252, 252, 252, 0.07);
-
-  --terminal-bg: #141418;
-  --terminal-fg: #e8e8e8;
+/* Light alone. On-tint chip labels: the clay error ink is deep enough to be
+   its own label (5.3:1 over its 12% fill). The raw warn tone lands just under
+   AA on near-white (4.42:1 at 11px), so it takes a crisper hand-tuned ink that
+   clears it (5.24:1) where the base mix-toward-ink formula reads muddier. The
+   fill stays --tone-warn, so only the label darkens. The other light themes
+   keep the mix, which their own tones were tuned against. */
+:root[data-theme="light"] {
+  --tone-error-on-tint: var(--tone-error);
+  --tone-warn-on-tint: #8a5600;
 }
 
-/* Tokyo Night — Folke's iconic theme. Cool muted purple-blue base
-   with crisp cyan accents. Premium "night coding" aesthetic. Anti-dither
-   baseline. */
-:root[data-theme="tokyo-night"] {
-  --bg-app: #181824;
-  --bg-surface: #1c1c28;
-  --bg-surface-raised: #24283c;
-  --bg-hover: #2c3048;
-  --bg-active: #383c58;
-  --bg-selected: #444868;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(12, 12, 20, 0.72);
-
-  --text-strong: #c0c8dc;
-  --text-default: #a0a8c0;
-  --text-muted: #8088a8;
-  --text-subtle: #787c9c;
-  --text-disabled: #707490;
-  --text-on-accent: #181824;
-
-  --border-subtle: rgba(192, 200, 220, 0.06);
-  --border-default: rgba(192, 200, 220, 0.1);
-  --border-strong: rgba(192, 200, 220, 0.16);
-  --border-focus: #7cb4fc;
-
-  --accent-primary: #7cb4fc;
-  --accent-primary-hover: #94c4fc;
-  --accent-primary-soft: rgba(124, 180, 252, 0.14);
-  --accent-primary-soft-strong: rgba(124, 180, 252, 0.22);
-
-  --tone-accent: #7cb4fc;
-  --tone-accent-soft: rgba(124, 180, 252, 0.16);
-
-  --scrollbar-thumb: #383c58;
-  --scrollbar-thumb-hover: #444868;
-  --skeleton-shimmer-low: rgba(192, 200, 220, 0.03);
-  --skeleton-shimmer-high: rgba(192, 200, 220, 0.07);
-
-  --terminal-bg: #10101c;
-  --terminal-fg: #c0c8dc;
-}
-
-/* The four community palettes below — Nord, Dracula and Catppuccin's Mocha and
-   Latte — are each someone else's published colour scheme, so each block maps
-   the palette's own roles onto ours rather than inventing a look: the
-   palette's base is the conversation's paper, its darker shades are the cards
-   and the canvas behind them, its surface tones are the hover / active /
-   selected rungs, and its accents become the accent, the status tones, the
-   code highlighting and the terminal's sixteen ANSI colours.
-
-   Two rules bend the published values, and only by as much as they demand.
-   The anti-dither baseline snaps every channel to the nearest multiple of 4;
-   where a value sits exactly between two, it rounds the way that keeps the
-   palette's hue lean (a cool shade stays as blue as it was). And every ink
-   has to clear the floors the rest of the catalogue clears: body and secondary
-   text 4.5:1 on all three surfaces (and 4.5:1 for body text at the chat's
-   85% contrast floor), disabled 3:1, code tokens 4.5:1 on the conversation.
-   Where a published colour misses a floor it is moved along its own oklab
-   lightness, hue and chroma held, to the first step that clears; each block
-   names the ones it moved.
-
-   Unlike the rest of the catalogue these blocks also restate the code
-   highlighting (`--sem-syntax-*`, read by the shiki theme in
-   lib/highlight/codeHighlight.ts) and the terminal ANSI palette
-   (`--terminal-ansi-*`, read by utils/terminalTheme.ts): for these palettes
-   the code colours ARE the identity, and a Dracula whose strings were not
-   yellow would not be Dracula. */
-
-/* Nord — the arctic, north-bluish palette (nordtheme.com): Polar Night for the
-   surfaces, Snow Storm for the ink, Frost for the accent (nord8) and the code,
-   Aurora for the status tones. nord0 is the conversation's paper, as it is
-   Nord's editor background; the cards and canvas step under it on the same
-   blue-grey line, and nord1–nord3 are the hover / active / selected rungs.
-   Moved to clear a floor: nord11 (#bf616a) is lifted to #cc7078 so the
-   danger button's Polar Night label clears 4.5:1 on it; the comment ink is
-   nord3's brightened comment shade (#616e88) lifted to #8c9cb8, since the
-   published one is 2.5:1 on nord0. */
-:root[data-theme="nord"] {
-  --bg-app: #242c38;
-  --bg-surface: #283040;
-  --bg-surface-raised: #2c3440;
-  --bg-hover: #3c4454;
-  --bg-active: #444c60;
-  --bg-selected: #4c586c;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(20, 24, 32, 0.72);
-
-  /* Snow Storm: nord6 → nord4, then three rungs down toward nord3. */
-  --text-strong: #ecf0f4;
-  --text-default: #d8e0e8;
-  --text-muted: #b4bccc;
-  --text-subtle: #9ca8bc;
-  --text-disabled: #8c98ac;
-  --text-on-accent: #242c38;
-
-  --border-subtle: rgba(236, 240, 244, 0.07);
-  --border-default: rgba(236, 240, 244, 0.11);
-  --border-strong: rgba(236, 240, 244, 0.18);
-  --border-focus: #88c0d0;
-
-  /* nord8, the Frost cyan Nord itself calls its primary accent. */
-  --accent-primary: #88c0d0;
-  --accent-primary-hover: #9cccd8;
-  --accent-primary-soft: rgba(136, 192, 208, 0.14);
-  --accent-primary-soft-strong: rgba(136, 192, 208, 0.22);
-
-  /* Aurora: nord14 good, nord13 warn, nord11 (lifted, see above) error. */
-  --tone-neutral: #8c98ac;
-  --tone-accent: #88c0d0;
-  --tone-good: #a4c08c;
-  --tone-warn: #eccc8c;
-  --tone-error: #cc7078;
-  --tone-error-ink: #1c2430;
-  --tone-neutral-soft: rgba(140, 152, 172, 0.16);
-  --tone-accent-soft: rgba(136, 192, 208, 0.16);
-  --tone-good-soft: rgba(164, 192, 140, 0.18);
-  --tone-warn-soft: rgba(236, 204, 140, 0.18);
-  --tone-error-soft: rgba(204, 112, 120, 0.18);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. */
-  --sem-color-diff-added: #a4c08c;
-  --sem-color-diff-removed: #cc7078;
-
-  /* Nord's own syntax roles: nord9 keywords, nord14 strings, nord15 numbers,
-     nord8 functions, nord7 types. */
-  --sem-syntax-foreground: #d8e0e8;
-  --sem-syntax-comment: #8c9cb8;
-  --sem-syntax-keyword: #80a0c0;
-  --sem-syntax-string: #a4c08c;
-  --sem-syntax-number: #b490ac;
-  --sem-syntax-function: #88c0d0;
-  --sem-syntax-type: #90bcbc;
-
-  --scrollbar-thumb: #3c4454;
-  --scrollbar-thumb-hover: #4c586c;
-  --skeleton-shimmer-low: rgba(236, 240, 244, 0.03);
-  --skeleton-shimmer-high: rgba(236, 240, 244, 0.07);
-
-  /* One step under the canvas on the same Polar Night line; ANSI as Nord's
-     own terminal ports assign it (nord1 black, nord5 white, the brightened
-     nord3 for bright black, nord7 for bright cyan). */
-  --terminal-bg: #1c2430;
-  --terminal-fg: #d8e0e8;
-  --terminal-ansi-black: #3c4454;
-  --terminal-ansi-red: #c0606c;
-  --terminal-ansi-green: #a4c08c;
-  --terminal-ansi-yellow: #eccc8c;
-  --terminal-ansi-blue: #80a0c0;
-  --terminal-ansi-magenta: #b490ac;
-  --terminal-ansi-cyan: #88c0d0;
-  --terminal-ansi-white: #e4e8f0;
-  --terminal-ansi-bright-black: #606c88;
-  --terminal-ansi-bright-red: #c0606c;
-  --terminal-ansi-bright-green: #a4c08c;
-  --terminal-ansi-bright-yellow: #eccc8c;
-  --terminal-ansi-bright-blue: #80a0c0;
-  --terminal-ansi-bright-magenta: #b490ac;
-  --terminal-ansi-bright-cyan: #90bcbc;
-  --terminal-ansi-bright-white: #ecf0f4;
-}
-
-/* Dracula — the dark violet palette with neon accents (draculatheme.com).
-   Background (#282a36) is the conversation's paper; the cards and canvas take
-   the two darker shades Dracula's editor themes use for their side panels
-   (#21222c, #191a21), and the hover / active rungs are its lighter panel shade
-   and Current Line (#343746, #44475a). Pink is the accent — the colour
-   Dracula spends on keywords and its own highlights, and the one that tells it
-   apart from Catppuccin's mauve beside it in the picker. The ink ramp runs
-   from Foreground down toward Comment. Moved to clear a floor: Comment
-   (#6272a4) is 3.0:1 on Background, so code comments are lifted to #7c90c4;
-   it stays as published for the terminal's bright black. */
-:root[data-theme="dracula"] {
-  --bg-app: #181820;
-  --bg-surface: #20202c;
-  --bg-surface-raised: #282838;
-  --bg-hover: #343848;
-  --bg-active: #44485c;
-  --bg-selected: #505470;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(12, 12, 16, 0.72);
-
-  --text-strong: #f8f8f0;
-  --text-default: #e0e0e8;
-  --text-muted: #b8bcd4;
-  --text-subtle: #9ca4cc;
-  --text-disabled: #8490c0;
-  --text-on-accent: #20202c;
-
-  --border-subtle: rgba(248, 248, 240, 0.07);
-  --border-default: rgba(248, 248, 240, 0.11);
-  --border-strong: rgba(248, 248, 240, 0.18);
-  --border-focus: #fc78c4;
-
-  --accent-primary: #fc78c4;
-  --accent-primary-hover: #fc90d0;
-  --accent-primary-soft: rgba(252, 120, 196, 0.14);
-  --accent-primary-soft-strong: rgba(252, 120, 196, 0.22);
-
-  /* Green good, Orange warn, Red error, as Dracula's own diagnostics use them. */
-  --tone-neutral: #8490c0;
-  --tone-accent: #fc78c4;
-  --tone-good: #50f87c;
-  --tone-warn: #fcb86c;
-  --tone-error: #fc5454;
-  --tone-error-ink: #181820;
-  --tone-neutral-soft: rgba(132, 144, 192, 0.16);
-  --tone-accent-soft: rgba(252, 120, 196, 0.16);
-  --tone-good-soft: rgba(80, 248, 124, 0.16);
-  --tone-warn-soft: rgba(252, 184, 108, 0.18);
-  --tone-error-soft: rgba(252, 84, 84, 0.18);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. */
-  --sem-color-diff-added: #50f87c;
-  --sem-color-diff-removed: #fc5454;
-
-  /* Dracula's syntax roles: pink keywords, yellow strings, purple numbers,
-     green functions, cyan types. */
-  --sem-syntax-foreground: #f8f8f0;
-  --sem-syntax-comment: #7c90c4;
-  --sem-syntax-keyword: #fc78c4;
-  --sem-syntax-string: #f0f88c;
-  --sem-syntax-number: #bc94f8;
-  --sem-syntax-function: #50f87c;
-  --sem-syntax-type: #8ce8fc;
-
-  --scrollbar-thumb: #343848;
-  --scrollbar-thumb-hover: #44485c;
-  --skeleton-shimmer-low: rgba(248, 248, 240, 0.03);
-  --skeleton-shimmer-high: rgba(248, 248, 240, 0.07);
-
-  /* One step under the canvas; ANSI is Dracula's own terminal specification. */
-  --terminal-bg: #101018;
-  --terminal-fg: #f8f8f0;
-  --terminal-ansi-black: #20202c;
-  --terminal-ansi-red: #fc5454;
-  --terminal-ansi-green: #50f87c;
-  --terminal-ansi-yellow: #f0f88c;
-  --terminal-ansi-blue: #bc94f8;
-  --terminal-ansi-magenta: #fc78c4;
-  --terminal-ansi-cyan: #8ce8fc;
-  --terminal-ansi-white: #f8f8f0;
-  --terminal-ansi-bright-black: #6474a4;
-  --terminal-ansi-bright-red: #fc6c6c;
-  --terminal-ansi-bright-green: #68fc94;
-  --terminal-ansi-bright-yellow: #fcfca4;
-  --terminal-ansi-bright-blue: #d4acfc;
-  --terminal-ansi-bright-magenta: #fc90e0;
-  --terminal-ansi-bright-cyan: #a4fcfc;
-  --terminal-ansi-bright-white: #ffffff;
-}
-
-/* Catppuccin Mocha — the darkest flavour of Catppuccin's pastel palette
-   (catppuccin.com/palette), laid out the way its own style guide stacks it:
-   Base is the conversation's paper, Mantle the cards, Crust the canvas;
-   Surface 0 is the hover rung and Surface 1 the selection, with the active
-   rung halfway between them; Text, Subtext 1 and 0, then
-   Overlay 2 and 1 are the ink ramp, as published. Mauve is the accent — the
-   default accent of Catppuccin's own ports. Nothing here needed moving past
-   the anti-dither snap. */
-:root[data-theme="catppuccin-mocha"] {
-  --bg-app: #10101c;
-  --bg-surface: #181824;
-  --bg-surface-raised: #1c1c2c;
-  --bg-hover: #303044;
-  --bg-active: #3c3c50;
-  --bg-selected: #444858;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(8, 8, 16, 0.72);
-
-  --text-strong: #ccd4f4;
-  --text-default: #b8c0dc;
-  --text-muted: #a8acc8;
-  --text-subtle: #9498b4;
-  --text-disabled: #80849c;
-  --text-on-accent: #1c1c2c;
-
-  --border-subtle: rgba(204, 212, 244, 0.07);
-  --border-default: rgba(204, 212, 244, 0.11);
-  --border-strong: rgba(204, 212, 244, 0.18);
-  --border-focus: #cca8f8;
-
-  --accent-primary: #cca8f8;
-  --accent-primary-hover: #d8bcfc;
-  --accent-primary-soft: rgba(204, 168, 248, 0.14);
-  --accent-primary-soft-strong: rgba(204, 168, 248, 0.22);
-
-  /* Green, Yellow and Red, as the style guide assigns success, warning and
-     error. */
-  --tone-neutral: #9498b4;
-  --tone-accent: #cca8f8;
-  --tone-good: #a8e4a0;
-  --tone-warn: #f8e0b0;
-  --tone-error: #f48ca8;
-  --tone-error-ink: #10101c;
-  --tone-neutral-soft: rgba(148, 152, 180, 0.16);
-  --tone-accent-soft: rgba(204, 168, 248, 0.16);
-  --tone-good-soft: rgba(168, 228, 160, 0.16);
-  --tone-warn-soft: rgba(248, 224, 176, 0.16);
-  --tone-error-soft: rgba(244, 140, 168, 0.18);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. */
-  --sem-color-diff-added: #a8e4a0;
-  --sem-color-diff-removed: #f48ca8;
-
-  /* The style guide's syntax roles: Mauve keywords, Green strings, Peach
-     numbers, Blue functions, Yellow types, Overlay 2 comments. */
-  --sem-syntax-foreground: #ccd4f4;
-  --sem-syntax-comment: #9498b4;
-  --sem-syntax-keyword: #cca8f8;
-  --sem-syntax-string: #a8e4a0;
-  --sem-syntax-number: #fcb488;
-  --sem-syntax-function: #88b4f8;
-  --sem-syntax-type: #f8e0b0;
-
-  --scrollbar-thumb: #303044;
-  --scrollbar-thumb-hover: #444858;
-  --skeleton-shimmer-low: rgba(204, 212, 244, 0.03);
-  --skeleton-shimmer-high: rgba(204, 212, 244, 0.07);
-
-  /* One step under Crust; ANSI as Catppuccin's terminal ports assign it
-     (Surface 1 / 2 for black, Subtext 1 / 0 for white, Pink magenta, Teal
-     cyan). */
-  --terminal-bg: #0c0c14;
-  --terminal-fg: #ccd4f4;
-  --terminal-ansi-black: #444858;
-  --terminal-ansi-red: #f48ca8;
-  --terminal-ansi-green: #a8e4a0;
-  --terminal-ansi-yellow: #f8e0b0;
-  --terminal-ansi-blue: #88b4f8;
-  --terminal-ansi-magenta: #f4c4e8;
-  --terminal-ansi-cyan: #94e0d4;
-  --terminal-ansi-white: #b8c0dc;
-  --terminal-ansi-bright-black: #585c70;
-  --terminal-ansi-bright-red: #f48ca8;
-  --terminal-ansi-bright-green: #a8e4a0;
-  --terminal-ansi-bright-yellow: #f8e0b0;
-  --terminal-ansi-bright-blue: #88b4f8;
-  --terminal-ansi-bright-magenta: #f4c4e8;
-  --terminal-ansi-bright-cyan: #94e0d4;
-  --terminal-ansi-bright-white: #a8acc8;
-}
-
-/* Catppuccin Latte — the light flavour, stacked as Mocha is: Base is the
-   conversation's paper, Mantle the cards, Crust the canvas, Surface 0 the
-   selection. Latte is a soft palette and several of its published values
-   sit under the floors on its own paper, so this block moves more than the
-   others, each along its own lightness line:
-     - Text (#4c4f69) one step deeper, to #484c64, with the next rung between
-       it and Subtext 1 at #505470, so body text keeps 4.5:1 at the chat's 85%
-       contrast floor; Subtext 1 (#5c5f77) is then the secondary ink, subtle
-       sits a step under Subtext 0 and disabled between Subtext 0 and Overlay
-       2, so disabled clears 3:1 on Crust.
-     - Green, Yellow, Peach, Teal, Pink, Blue and Overlay 2 are tuned to read
-       as accents on Base, not as text: each is deepened to the first step
-       that clears 4.5:1 there (green #40a02b → #147c00, yellow #df8e1d →
-       #a85800, Overlay 2 → #6c6c80 for comments), for the status tones, the
-       code and the terminal alike. Mauve and Red clear as published. */
-:root[data-theme="catppuccin-latte"] {
-  --bg-app: #dce0e8;
-  --bg-surface: #e4e8f0;
-  --bg-surface-raised: #f0f0f4;
-  --bg-hover: #e0e4ec;
-  --bg-active: #d4d8e0;
-  --bg-selected: #ccd0dc;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(32, 36, 52, 0.4);
-
-  --text-strong: #484c64;
-  --text-default: #505470;
-  --text-muted: #5c6078;
-  --text-subtle: #686c84;
-  --text-disabled: #747890;
-  /* Base on Mauve, as Catppuccin's own buttons draw it. */
-  --text-on-accent: #f0f0f4;
-
-  --border-subtle: rgba(72, 76, 100, 0.12);
-  --border-default: rgba(72, 76, 100, 0.2);
-  --border-strong: rgba(72, 76, 100, 0.3);
-  --border-focus: #8838f0;
-
-  --accent-primary: #8838f0;
-  --accent-primary-hover: #7428e0;
-  --accent-primary-soft: rgba(136, 56, 240, 0.12);
-  --accent-primary-soft-strong: rgba(136, 56, 240, 0.2);
-
-  --tone-neutral: #747890;
-  --tone-accent: #8838f0;
-  --tone-good: #147c00;
-  --tone-warn: #a85800;
-  --tone-error: #d01038;
-  /* Red flips its ink to white, as every light theme's deep red does. */
-  --tone-error-ink: #ffffff;
-  --tone-neutral-soft: rgba(116, 120, 144, 0.16);
-  --tone-accent-soft: rgba(136, 56, 240, 0.14);
-  --tone-good-soft: rgba(20, 124, 0, 0.16);
-  --tone-warn-soft: rgba(168, 88, 0, 0.16);
-  --tone-error-soft: rgba(208, 16, 56, 0.12);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. */
-  --sem-color-diff-added: #147c00;
-  --sem-color-diff-removed: #d01038;
-
-  /* Mocha's syntax roles in Latte's (deepened) colours. */
-  --sem-syntax-foreground: #505470;
-  --sem-syntax-comment: #6c6c80;
-  --sem-syntax-keyword: #8838f0;
-  --sem-syntax-string: #147c00;
-  --sem-syntax-number: #cc3400;
-  --sem-syntax-function: #1860f0;
-  --sem-syntax-type: #a85800;
-
-  --scrollbar-thumb: #bcc0cc;
-  --scrollbar-thumb-hover: #acb0bc;
-  --skeleton-shimmer-low: rgba(72, 76, 100, 0.04);
-  --skeleton-shimmer-high: rgba(72, 76, 100, 0.09);
-
-  --shadow-drawer: 0 1px 3px rgba(32, 36, 52, 0.07), 0 8px 24px -6px rgba(32, 36, 52, 0.12);
-
-  /* Base: the terminal is a working card, as on Herbarium. ANSI as Mocha's,
-     in the deepened colours, with Subtext 1 black, Subtext 0 white, and the
-     strongest ink for bright white — which agents use for bold text and must
-     not vanish on a light screen. */
-  --terminal-bg: #f0f0f4;
-  --terminal-fg: #484c64;
-  --terminal-ansi-black: #5c6078;
-  --terminal-ansi-red: #d01038;
-  --terminal-ansi-green: #147c00;
-  --terminal-ansi-yellow: #a85800;
-  --terminal-ansi-blue: #1860f0;
-  --terminal-ansi-magenta: #b04098;
-  --terminal-ansi-cyan: #007880;
-  --terminal-ansi-white: #6c7084;
-  --terminal-ansi-bright-black: #747890;
-  --terminal-ansi-bright-red: #d01038;
-  --terminal-ansi-bright-green: #147c00;
-  --terminal-ansi-bright-yellow: #a85800;
-  --terminal-ansi-bright-blue: #1860f0;
-  --terminal-ansi-bright-magenta: #b04098;
-  --terminal-ansi-bright-cyan: #007880;
-  --terminal-ansi-bright-white: #484c64;
-}
-
-/* Vellum — warm vintage-parchment light theme, drawn from an antique
-   natural-history butterfly plate: aged cream paper carrying jewel specimens.
-   The surface ramp is warm parchment (not the cool near-white of the Light
-   theme); ink flips to espresso browns; the single accent is the plate's
-   rust-terracotta (the boldest recurring wing band). Like the Light theme it
-   overrides the semantic tones — the dark catalogue's luminous-on-dark tones
-   wash out on cream — and flips error ink to white over the deep red. Anti-
-   dither baseline (channels in multiples of 4); pure white #ffffff exempt. */
-:root[data-theme="vellum"] {
-  /* App is a touch deeper than the card surfaces so panels read as elevated
-     paper against the canvas (same step as Light), warm throughout. */
-  --bg-app: #e8e0d0;
-  --bg-surface: #f4ece0;
-  --bg-surface-raised: #fcf4e8;
-  --bg-hover: #ece4d4;
-  --bg-active: #e0d8c4;
-  --bg-selected: #d8ccb4;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(40, 32, 24, 0.42);
-
-  --text-strong: #2c2418;
-  --text-default: #4c4030;
-  --text-muted: #6c6048;
-  --text-subtle: #7c6c54;
-  /* Disabled deepened to clear AA-large (3:1) on the warm canvas, not just on
-     the lighter surface — empty-state hints sit on both. */
-  --text-disabled: #887c64;
-  --text-on-accent: #ffffff;
-
-  /* Warm-ink hairlines (rgb 44,36,24) lifted so structure reads on parchment:
-     subtle divider → clear hairline → structural separator. */
-  --border-subtle: rgba(44, 36, 24, 0.1);
-  --border-default: rgba(44, 36, 24, 0.2);
-  --border-strong: rgba(44, 36, 24, 0.3);
-  --border-focus: #b04428;
-
-  --accent-primary: #b04428;
-  --accent-primary-hover: #9c3c20;
-  --accent-primary-soft: rgba(176, 68, 40, 0.12);
-  --accent-primary-soft-strong: rgba(176, 68, 40, 0.2);
-
-  /* Semantic tones overridden for light, drawn from the plate: forest-teal
-     swallowtail (good), mustard gold (warn), a cooler crimson (error) kept
-     deliberately distinct in hue from the terracotta accent so it never reads
-     as a second accent. All carry white badge text at >=5:1 on the dot. */
-  --tone-neutral: #786c54;
-  --tone-accent: #b04428;
-  --tone-good: #2c6c54;
-  --tone-warn: #986400;
-  --tone-error: #c42424;
-  /* Deep red flips its ink to white (warm near-black would be illegible). */
-  --tone-error-ink: #ffffff;
-
-  --tone-neutral-soft: rgba(120, 108, 84, 0.16);
-  --tone-accent-soft: rgba(176, 68, 40, 0.14);
-  --tone-good-soft: rgba(44, 108, 84, 0.18);
-  --tone-warn-soft: rgba(152, 100, 0, 0.18);
-  --tone-error-soft: rgba(196, 36, 36, 0.14);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. Without this the ink came from
-     the bundle's default palette and the wash from here, two hues for one
-     idea. */
-  --sem-color-diff-added: #2c6c54;
-  --sem-color-diff-removed: #c42424;
-
-  --scrollbar-thumb: #d4ccb8;
-  --scrollbar-thumb-hover: #c0b49c;
-  --skeleton-shimmer-low: rgba(44, 36, 24, 0.04);
-  --skeleton-shimmer-high: rgba(44, 36, 24, 0.09);
-
-  --shadow-drawer: 0 1px 3px rgba(40, 32, 20, 0.07), 0 8px 24px -6px rgba(40, 32, 20, 0.12);
-
-  --terminal-bg: #f8f0e4;
-  --terminal-fg: #2c2418;
-}
-
-/* Herbarium — green-forward light sibling of Vellum, pulling the sage/olive of
-   the plate's camo moth out of the cream and into the chrome. The fix for
-   "Vellum reads like a tinted Light theme" is structural: the canvas (where the
-   sidebar and tab chrome sit) becomes sage-olive while the working cards stay
-   warm parchment, so cards genuinely float on a cool field instead of being a
-   lighter rectangle. The single accent stays Vellum's rust-terracotta — the
-   terracotta-on-sage complementary pairing is what makes the palette feel alive
-   and is faithful to the plate, where the red specimens pop hardest among the
-   greens. Like Light/Vellum it overrides the semantic tones (dark-catalogue
-   luminous tones wash out on light) and flips error ink to white. Shares the
-   light-surface git-lane / pill / highlight legibility overrides below.
-   Anti-dither baseline: channels in multiples of 4; pure white #ffffff exempt. */
-:root[data-theme="herbarium"] {
-  /* Sage-olive chrome canvas (G >= R > B) vs warm-parchment cards — the
-     warm/cool split is the whole identity. App is the sage the sidebar wears. */
-  --bg-app: #d4dcc0;
-  --bg-surface: #f4ece0;
-  --bg-surface-raised: #fcf4e8;
-  /* State tints stay in the parchment family, not the sage (owner ruling
-     2026-07-23): sage is the chrome canvas's identity only — a
-     hovered or selected row is a working surface, so it darkens neutrally. */
-  --bg-hover: #ece4d4;
-  --bg-active: #e0d8c8;
-  --bg-selected: #d4ccb8;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(32, 36, 24, 0.42);
-
-  /* Olive-espresso ink flipped from the parchment; deepened from Vellum's
-     browns so secondary text still clears AA on the slightly darker sage
-     canvas (text-muted 4.8:1, text-disabled 3.2:1 AA-large on #d4dcc0). */
-  --text-strong: #242818;
-  --text-default: #444830;
-  --text-muted: #586040;
-  --text-subtle: #686c48;
-  --text-disabled: #74785c;
-  --text-on-accent: #ffffff;
-
-  /* Olive-ink hairlines (rgb 36,40,24), one alpha step above Vellum's so
-     structure still reads against the lower-contrast sage canvas. */
-  --border-subtle: rgba(36, 40, 24, 0.12);
-  --border-default: rgba(36, 40, 24, 0.22);
-  --border-strong: rgba(36, 40, 24, 0.32);
-  --border-focus: #b04428;
-
-  /* Rust-terracotta accent, unchanged from Vellum — the warm spark on the
-     green room. */
-  --accent-primary: #b04428;
-  --accent-primary-hover: #9c3c20;
-  --accent-primary-soft: rgba(176, 68, 40, 0.12);
-  --accent-primary-soft-strong: rgba(176, 68, 40, 0.2);
-
-  /* Semantic tones from the plate; good is brightened toward the jewel
-     swallowtail's emerald (Vellum's was a deeper forest-teal). All kept
-     distinct in hue from both the terracotta accent and the sage chrome. */
-  --tone-neutral: #6c7050;
-  --tone-accent: #b04428;
-  --tone-good: #2c7c5c;
-  --tone-warn: #986400;
-  --tone-error: #c42424;
-  --tone-error-ink: #ffffff;
-
-  --tone-neutral-soft: rgba(108, 112, 80, 0.16);
-  --tone-accent-soft: rgba(176, 68, 40, 0.14);
-  --tone-good-soft: rgba(44, 124, 92, 0.18);
-  --tone-warn-soft: rgba(152, 100, 0, 0.18);
-  --tone-error-soft: rgba(196, 36, 36, 0.14);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. Without this the ink came from
-     the bundle's default palette and the wash from here, two hues for one
-     idea. */
-  --sem-color-diff-added: #2c7c5c;
-  --sem-color-diff-removed: #c42424;
-
-  --scrollbar-thumb: #d0c8b4;
-  --scrollbar-thumb-hover: #bcb4a0;
-  --skeleton-shimmer-low: rgba(36, 40, 24, 0.04);
-  --skeleton-shimmer-high: rgba(36, 40, 24, 0.09);
-
-  --shadow-drawer: 0 1px 3px rgba(24, 32, 16, 0.07), 0 8px 24px -6px rgba(24, 32, 16, 0.14);
-
-  /* Warm parchment (= --bg-surface-raised), not sage: the terminal is a working
-     card, so it floats warm on the cool sage canvas like every other card
-     rather than joining the chrome family. */
-  --terminal-bg: #fcf4e8;
-  --terminal-fg: #242818;
-}
-
-/* Paper — the product's signature light theme: warm cream canvas, sage
-   panel chrome, single green accent. Coordinated 1:1 with the marketing site
-   (sprintengine-website globals.css: paper #f4f1e8, sage #d9dec9, accent #2f6a4a).
-   A green-accented, warm-light sibling of Herbarium, but cream-dominant (vs
-   Herbarium's sage-dominant canvas) so the green accent pops on cream rather
-   than muddying on sage. Shares the light-theme legibility overrides below. */
-:root[data-theme="paper"] {
-  --bg-app: #f4f1e8; /* cream canvas — matches the website body */
-  --bg-surface: #fbf9f2; /* warm near-white panel/card, elevated above cream */
-  --bg-surface-raised: #fdfcf7;
-  --bg-hover: #ece9dc;
-  /* Neutral cream steps, not sage (owner ruling 2026-07-23): the
-     website sage stays chrome identity; selection darkens the cream neutrally. */
-  --bg-active: #e3dfd0;
-  --bg-selected: #d9d4c4;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(25, 22, 19, 0.42);
-
-  /* Warm near-black ink flipped from the cream, mirroring the website ink
-     scale (#191613 / #545449 / #67685a). Secondary steps darkened so they
-     clear AA body on the cream surfaces. */
-  --text-strong: #191613;
-  --text-default: #3a382e;
-  --text-muted: #545449;
-  --text-subtle: #67685a;
-  --text-disabled: #8a8b7a;
-  --text-on-accent: #f4f1e8; /* cream label on the green accent, as on the site */
-
-  /* Warm ink-alpha hairlines (rgb 28,32,22), mirroring the website hairlines. */
-  --border-subtle: rgba(28, 32, 22, 0.1);
-  --border-default: rgba(28, 32, 22, 0.18);
-  --border-strong: rgba(28, 32, 22, 0.28);
-  --border-focus: #2f6a4a;
-
-  /* Forest-green accent — the single accent, deep enough to pop on cream. */
-  --accent-primary: #2f6a4a;
-  --accent-primary-hover: #275842;
-  --accent-primary-soft: rgba(47, 106, 74, 0.12);
-  --accent-primary-soft-strong: rgba(47, 106, 74, 0.2);
-
-  /* Semantic tones tuned for the cream surfaces (luminous-on-dark hues wash
-     out here). `good` and `error` are the house light sage and clay, the
-     same as the light theme's; `good` is kept distinct from the forest accent
-     by brightness; the earned-status rule keeps the two greens apart in
-     practice (done renders no mark). */
-  --tone-neutral: #6c6e5c;
-  --tone-accent: #2f6a4a;
-  --tone-good: #467c58;
-  --tone-warn: #9a6000;
-  --tone-error: #a14036;
-  --tone-error-ink: #ffffff;
-
-  --tone-neutral-soft: rgba(108, 110, 92, 0.16);
-  --tone-accent-soft: rgba(47, 106, 74, 0.14);
-  --tone-good-soft: rgba(70, 124, 88, 0.18);
-  --tone-warn-soft: rgba(154, 96, 0, 0.18);
-  --tone-error-soft: rgba(161, 64, 54, 0.14);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. Without this the ink came from
-     the bundle's default palette and the wash from here, two hues for one
-     idea. */
-  --sem-color-diff-added: #467c58;
-  --sem-color-diff-removed: #a14036;
-
-  --scrollbar-thumb: #d2d6c4;
-  --scrollbar-thumb-hover: #bcc0ae;
-  --skeleton-shimmer-low: rgba(28, 32, 22, 0.04);
-  --skeleton-shimmer-high: rgba(28, 32, 22, 0.09);
-
-  --shadow-drawer: 0 1px 3px rgba(24, 22, 16, 0.06), 0 8px 24px -6px rgba(24, 22, 16, 0.12);
-
-  --terminal-bg: #f0ede2;
-  --terminal-fg: #191613;
-}
-
-/* Sage — mid-tone muted gray-green ("slate, but green"). Desaturated relative
-   to Fernery so the chrome stays calm and recedes, with the terracotta accent
-   carrying the only saturation. Green tint preserved by keeping G >= R > B.
-   Anti-dither baseline. */
-:root[data-theme="sage"] {
-  --bg-app: #20241c;
-  --bg-surface: #282c20;
-  --bg-surface-raised: #303428;
-  --bg-hover: #3c4030;
-  --bg-active: #44483c;
-  --bg-selected: #444c30;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(12, 16, 8, 0.72);
-
-  --text-strong: #e8e8d4;
-  --text-default: #ccccb0;
-  --text-muted: #a0a084;
-  --text-subtle: #888868;
-  --text-disabled: #7c8064;
-  --text-on-accent: #ffffff;
-
-  --border-subtle: rgba(232, 232, 212, 0.07);
-  --border-default: rgba(232, 232, 212, 0.11);
-  --border-strong: rgba(232, 232, 212, 0.18);
-  /* One step brighter than this theme's --accent-primary. Sage carries the
-     lightest raised surface of the three moss themes (#303428), and the accent
-     rust only reaches 2.98:1 against it — under the 3:1 a focus ring has to
-     clear. #d4603c reads 3.36:1 there and 4.16:1 on --bg-app. */
-  --border-focus: #d4603c;
-
-  --accent-primary: #c85838;
-  --accent-primary-hover: #d46844;
-  --accent-primary-soft: rgba(200, 88, 56, 0.16);
-  --accent-primary-soft-strong: rgba(200, 88, 56, 0.24);
-
-  --tone-neutral: #8c9470;
-  --tone-accent: #c85838;
-  --tone-good: #44a87c;
-  --tone-warn: #cc9c40;
-  --tone-error: #d85850;
-  --tone-error-ink: #ffffff;
-  --tone-neutral-soft: rgba(140, 148, 112, 0.16);
-  --tone-accent-soft: rgba(200, 88, 56, 0.16);
-  --tone-good-soft: rgba(68, 168, 124, 0.18);
-  --tone-warn-soft: rgba(204, 156, 64, 0.18);
-  --tone-error-soft: rgba(216, 88, 80, 0.16);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. Without this the ink came from
-     the bundle's default palette and the wash from here, two hues for one
-     idea. */
-  --sem-color-diff-added: #44a87c;
-  --sem-color-diff-removed: #d85850;
-
-  --scrollbar-thumb: #3c4030;
-  --scrollbar-thumb-hover: #484c3c;
-  --skeleton-shimmer-low: rgba(232, 232, 212, 0.03);
-  --skeleton-shimmer-high: rgba(232, 232, 212, 0.07);
-
-  --terminal-bg: #181c14;
-  --terminal-fg: #e8e8d4;
-}
+/* ── The other themes ───────────────────────────────────────────────────────
+   Dark (the bare :root block) and Light (the data-mode="light" block above)
+   are the two bases. Every other theme is a file of colours
+   (src/shared/themes/<id>.json for the built-in ones, or a file that an
+   extension contributes), which the window sets as variables on <html> on top
+   of the base for its scheme (applyThemeColors in hooks/useAppTheme.ts). The
+   ink ramp of each file is held to the floors that
+   scripts/lint-design-system-conformance.mjs checks (rule
+   `theme-ramp-contrast`). */
 
 
 * {
@@ -1611,11 +821,7 @@ samp,
 /* Light-surface themes already render a legible dark glyph — inverting it there
  * would wash it out. (sage/fernery/greenhouse are dark mid-greens, so they keep
  * the inverted glyph above.) */
-:root[data-theme="light"] .time-control::-webkit-calendar-picker-indicator,
-:root[data-theme="vellum"] .time-control::-webkit-calendar-picker-indicator,
-:root[data-theme="catppuccin-latte"] .time-control::-webkit-calendar-picker-indicator,
-:root[data-theme="herbarium"] .time-control::-webkit-calendar-picker-indicator,
-:root[data-theme="paper"] .time-control::-webkit-calendar-picker-indicator {
+:root[data-mode="light"] .time-control::-webkit-calendar-picker-indicator{
   filter: none;
   opacity: 0.7;
 }
@@ -1876,11 +1082,7 @@ samp,
 /* Light-theme legibility: deepen lane strokes and pull pill labels to
  * majority-ink, same fix as the highlight palette. Shared by every light-
  * surface theme (Light, Vellum). */
-:root[data-theme="light"],
-:root[data-theme="vellum"],
-:root[data-theme="catppuccin-latte"],
-:root[data-theme="herbarium"],
-:root[data-theme="paper"] {
+:root[data-mode="light"]{
   /* The composer's one step above the conversation's raised paper (see
      --composer-surface in :root). Pure white, which the anti-dither rule
      exempts. Light's raised paper is already white, so there the composer is
@@ -1904,60 +1106,28 @@ samp,
   --git-lane-7: color-mix(in oklab, var(--text-strong) 35%, #ff5a5f);
 }
 
-:root[data-theme="light"] .git-ref-pill-0,
-:root[data-theme="herbarium"] .git-ref-pill-0,
-:root[data-theme="paper"] .git-ref-pill-0,
-:root[data-theme="vellum"] .git-ref-pill-0,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-0 {
+:root[data-mode="light"] .git-ref-pill-0{
   color: color-mix(in oklab, var(--text-strong) 52%, #5c7cff);
 }
-:root[data-theme="light"] .git-ref-pill-1,
-:root[data-theme="herbarium"] .git-ref-pill-1,
-:root[data-theme="paper"] .git-ref-pill-1,
-:root[data-theme="vellum"] .git-ref-pill-1,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-1 {
+:root[data-mode="light"] .git-ref-pill-1{
   color: color-mix(in oklab, var(--text-strong) 52%, #a78bfa);
 }
-:root[data-theme="light"] .git-ref-pill-2,
-:root[data-theme="herbarium"] .git-ref-pill-2,
-:root[data-theme="paper"] .git-ref-pill-2,
-:root[data-theme="vellum"] .git-ref-pill-2,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-2 {
+:root[data-mode="light"] .git-ref-pill-2{
   color: color-mix(in oklab, var(--text-strong) 55%, #30d158);
 }
-:root[data-theme="light"] .git-ref-pill-3,
-:root[data-theme="herbarium"] .git-ref-pill-3,
-:root[data-theme="paper"] .git-ref-pill-3,
-:root[data-theme="vellum"] .git-ref-pill-3,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-3 {
+:root[data-mode="light"] .git-ref-pill-3{
   color: color-mix(in oklab, var(--text-strong) 55%, #ff8c42);
 }
-:root[data-theme="light"] .git-ref-pill-4,
-:root[data-theme="herbarium"] .git-ref-pill-4,
-:root[data-theme="paper"] .git-ref-pill-4,
-:root[data-theme="vellum"] .git-ref-pill-4,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-4 {
+:root[data-mode="light"] .git-ref-pill-4{
   color: color-mix(in oklab, var(--text-strong) 55%, #ff7eb3);
 }
-:root[data-theme="light"] .git-ref-pill-5,
-:root[data-theme="herbarium"] .git-ref-pill-5,
-:root[data-theme="paper"] .git-ref-pill-5,
-:root[data-theme="vellum"] .git-ref-pill-5,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-5 {
+:root[data-mode="light"] .git-ref-pill-5{
   color: color-mix(in oklab, var(--text-strong) 55%, #2dd4bf);
 }
-:root[data-theme="light"] .git-ref-pill-6,
-:root[data-theme="herbarium"] .git-ref-pill-6,
-:root[data-theme="paper"] .git-ref-pill-6,
-:root[data-theme="vellum"] .git-ref-pill-6,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-6 {
+:root[data-mode="light"] .git-ref-pill-6{
   color: color-mix(in oklab, var(--text-strong) 58%, #ffbf2f);
 }
-:root[data-theme="light"] .git-ref-pill-7,
-:root[data-theme="herbarium"] .git-ref-pill-7,
-:root[data-theme="paper"] .git-ref-pill-7,
-:root[data-theme="vellum"] .git-ref-pill-7,
-:root[data-theme="catppuccin-latte"] .git-ref-pill-7 {
+:root[data-mode="light"] .git-ref-pill-7{
   color: color-mix(in oklab, var(--text-strong) 55%, #ff5a5f);
 }
 /* design-tokens-allow-end */
@@ -1971,195 +1141,83 @@ samp,
  * label, and the tab fills/borders are deepened so the coloured tab registers
  * against white. Higher specificity wins regardless of source order.
  * design-tokens-allow-block: user-chosen highlight palette, hue literals */
-:root[data-theme="light"] .highlight-text-red,
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="herbarium"] .highlight-text-red,
-:root[data-theme="paper"] .highlight-text-red,
-:root[data-theme="vellum"] .highlight-text-red,
-:root[data-theme="catppuccin-latte"] .highlight-text-red,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-red {
+:root[data-mode="light"] .highlight-text-red,
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-red{
   color: color-mix(in oklab, var(--text-strong) 55%, #ff5a5f);
 }
-:root[data-theme="light"] .highlight-text-orange,
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="herbarium"] .highlight-text-orange,
-:root[data-theme="paper"] .highlight-text-orange,
-:root[data-theme="vellum"] .highlight-text-orange,
-:root[data-theme="catppuccin-latte"] .highlight-text-orange,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-orange {
+:root[data-mode="light"] .highlight-text-orange,
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-orange{
   color: color-mix(in oklab, var(--text-strong) 55%, #ff8c42);
 }
-:root[data-theme="light"] .highlight-text-amber,
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="herbarium"] .highlight-text-amber,
-:root[data-theme="paper"] .highlight-text-amber,
-:root[data-theme="vellum"] .highlight-text-amber,
-:root[data-theme="catppuccin-latte"] .highlight-text-amber,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-amber {
+:root[data-mode="light"] .highlight-text-amber,
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-amber{
   color: color-mix(in oklab, var(--text-strong) 55%, #ffbf2f);
 }
-:root[data-theme="light"] .highlight-text-green,
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="herbarium"] .highlight-text-green,
-:root[data-theme="paper"] .highlight-text-green,
-:root[data-theme="vellum"] .highlight-text-green,
-:root[data-theme="catppuccin-latte"] .highlight-text-green,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-green {
+:root[data-mode="light"] .highlight-text-green,
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-green{
   color: color-mix(in oklab, var(--text-strong) 55%, #30d158);
 }
-:root[data-theme="light"] .highlight-text-blue,
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="herbarium"] .highlight-text-blue,
-:root[data-theme="paper"] .highlight-text-blue,
-:root[data-theme="vellum"] .highlight-text-blue,
-:root[data-theme="catppuccin-latte"] .highlight-text-blue,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-blue {
+:root[data-mode="light"] .highlight-text-blue,
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-blue{
   color: color-mix(in oklab, var(--text-strong) 52%, #5c7cff);
 }
-:root[data-theme="light"] .highlight-text-purple,
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="herbarium"] .highlight-text-purple,
-:root[data-theme="paper"] .highlight-text-purple,
-:root[data-theme="vellum"] .highlight-text-purple,
-:root[data-theme="catppuccin-latte"] .highlight-text-purple,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-purple {
+:root[data-mode="light"] .highlight-text-purple,
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-purple{
   color: color-mix(in oklab, var(--text-strong) 52%, #a78bfa);
 }
-:root[data-theme="light"] .highlight-text-pink,
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="herbarium"] .highlight-text-pink,
-:root[data-theme="paper"] .highlight-text-pink,
-:root[data-theme="vellum"] .highlight-text-pink,
-:root[data-theme="catppuccin-latte"] .highlight-text-pink,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-pink {
+:root[data-mode="light"] .highlight-text-pink,
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-pink{
   color: color-mix(in oklab, var(--text-strong) 55%, #ff7eb3);
 }
 
 /* Deepen the tab fill/border so the coloured tab itself reads on white. */
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-red,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-red {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-red{
   background: rgba(255, 90, 95, 0.16);
   border-color: rgba(255, 90, 95, 0.52);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected{
   background: rgba(255, 90, 95, 0.28);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-orange,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-orange {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-orange{
   background: rgba(255, 140, 66, 0.16);
   border-color: rgba(255, 140, 66, 0.52);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected{
   background: rgba(255, 140, 66, 0.28);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-amber,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-amber {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-amber{
   background: rgba(255, 191, 47, 0.18);
   border-color: rgba(255, 191, 47, 0.52);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected{
   background: rgba(255, 191, 47, 0.3);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-green,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-green {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-green{
   background: rgba(48, 209, 88, 0.16);
   border-color: rgba(48, 209, 88, 0.52);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected{
   background: rgba(48, 209, 88, 0.28);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-blue,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-blue {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-blue{
   background: rgba(92, 124, 255, 0.16);
   border-color: rgba(92, 124, 255, 0.55);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected{
   background: rgba(92, 124, 255, 0.28);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-purple,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-purple {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-purple{
   background: rgba(167, 139, 250, 0.16);
   border-color: rgba(167, 139, 250, 0.55);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected{
   background: rgba(167, 139, 250, 0.28);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-pink,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-pink {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-pink{
   background: rgba(255, 126, 179, 0.16);
   border-color: rgba(255, 126, 179, 0.55);
 }
-:root[data-theme="light"] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected,
-:root[data-theme="herbarium"] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected,
-:root[data-theme="paper"] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected,
-:root[data-theme="vellum"] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected,
-:root[data-theme="catppuccin-latte"] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected {
+:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected{
   background: rgba(255, 126, 179, 0.28);
 }
 /* design-tokens-allow-end */
