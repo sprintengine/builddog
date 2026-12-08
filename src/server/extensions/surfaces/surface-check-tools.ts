@@ -60,7 +60,15 @@ const MAX_UNANSWERED = STUDIO_SURFACE_LIMITS.waitingActions / 2
 /** How long the viewer waits after an answer for what the panel sends next. */
 const QUIET_MS = 150
 const MAX_STEPS = 20
+// What the tool answers is bounded, whatever the panel draws or says: a panel is the author's code.
 const MAX_OUTLINE_LINES = 400
+const MAX_OUTLINE_CHARS = 32_000
+/** A text or a prop in the outline is cut to this many characters. */
+const MAX_QUOTED = 200
+/** The refusals, errors, warnings and openings listed, each; the answer counts the rest. */
+const MAX_LISTED = 20
+/** One refusal, error, warning or opening is cut to this many characters. */
+const MAX_ENTRY = 500
 const STEP_ACTIONS = ['press', 'type', 'toggle', 'select', 'choose', 'move', 'submit', 'dismiss', 'confirm'] as const
 type StepAction = (typeof STEP_ACTIONS)[number]
 
@@ -194,12 +202,32 @@ function runStep(controls: PanelControls, step: Step): Promise<void> {
 
 const OUTLINE_PROPS = ['label', 'title', 'text', 'value', 'placeholder', 'description', 'laneId', 'cardId'] as const
 
-/** The drawn tree as indented lines: each component's type, its key, its text and the props that say what it is. */
+/** `text` cut to `max` characters, with an ellipsis when it was longer, and never in the middle of a character. */
+function cut(text: string, max: number): string {
+  if (text.length <= max) return text
+  // A character past U+FFFF is two code units; the first of them alone is no character.
+  const high = text.charCodeAt(max - 1)
+  const end = high >= 0xd800 && high <= 0xdbff ? max - 1 : max
+  return `${text.slice(0, end)}…`
+}
+
+/** A value as the outline quotes it: a string cut to `MAX_QUOTED` characters. */
+const quoted = (value: string | number | boolean): string =>
+  JSON.stringify(typeof value === 'string' ? cut(value, MAX_QUOTED) : value)
+
+/**
+ * The drawn tree as indented lines: each component's type, its key, its text
+ * and the props that say what it is. Each quoted value is cut to
+ * `MAX_QUOTED` characters, and the whole is cut at `MAX_OUTLINE_LINES` lines
+ * or `MAX_OUTLINE_CHARS` characters, with a last line that says so.
+ */
 export function outlinePanel(tree: PanelTreeNode | null): string[] {
   if (!tree) return []
   const lines: string[] = []
+  let chars = 0
+  let full = false
   const walk = (node: PanelTreeNode, depth: number): void => {
-    if (lines.length >= MAX_OUTLINE_LINES) return
+    if (full) return
     const text = node.children
       .filter((child): child is string => typeof child === 'string')
       .join(' ')
@@ -207,18 +235,41 @@ export function outlinePanel(tree: PanelTreeNode | null): string[] {
     const said = OUTLINE_PROPS.flatMap((key) => {
       const value = node.props[key]
       return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-        ? [`${key}: ${JSON.stringify(value)}`]
+        ? [`${key}: ${quoted(value)}`]
         : []
     })
-    lines.push(
-      `${'  '.repeat(depth)}${node.type}${node.key ? ` #${node.key}` : ''}${text ? ` ${JSON.stringify(text)}` : ''}${said.length > 0 ? ` (${said.join(', ')})` : ''}`,
-    )
+    const line = `${'  '.repeat(depth)}${node.type}${node.key ? ` #${cut(node.key, MAX_QUOTED)}` : ''}${text ? ` ${quoted(text)}` : ''}${said.length > 0 ? ` (${said.join(', ')})` : ''}`
+    if (lines.length >= MAX_OUTLINE_LINES || chars + line.length > MAX_OUTLINE_CHARS) {
+      full = true
+      return
+    }
+    lines.push(line)
+    chars += line.length
     for (const child of node.children) if (typeof child !== 'string') walk(child, depth + 1)
   }
   walk(tree, 0)
-  if (lines.length >= MAX_OUTLINE_LINES)
-    lines.push(`… more than ${MAX_OUTLINE_LINES} components; the rest is left out.`)
+  if (full)
+    lines.push(
+      `… the outline stops at ${MAX_OUTLINE_LINES} components or ${MAX_OUTLINE_CHARS.toLocaleString('en')} characters; the rest is left out.`,
+    )
   return lines
+}
+
+/**
+ * Each list as the answer carries it: at most `MAX_LISTED` entries, each cut
+ * to `MAX_ENTRY` characters, and how many entries of each list were left out.
+ */
+export function boundedLists<K extends string>(
+  lists: Record<K, readonly string[]>,
+): { lists: Record<K, string[]>; leftOut: Partial<Record<K, number>> } {
+  const bounded = {} as Record<K, string[]>
+  const leftOut: Partial<Record<K, number>> = {}
+  for (const key of Object.keys(lists) as K[]) {
+    const list = lists[key]
+    bounded[key] = list.slice(0, MAX_LISTED).map((entry) => cut(entry, MAX_ENTRY))
+    if (list.length > MAX_LISTED) leftOut[key] = list.length - MAX_LISTED
+  }
+  return { lists: bounded, leftOut }
 }
 
 export type ExtensionDevPanelToolDeps = {
@@ -489,16 +540,19 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
           }
           done.push(step.action)
         }
+        const { lists, leftOut } = boundedLists({ refusals, errors, warnings: [...warnings], opened })
         return toolSuccess({
           moduleId,
           panel: panel.id,
           workspaceId,
           ...(steps.length > 0 ? { stepsDone: done.length } : {}),
           outline: outlinePanel(window.controls.tree()),
-          refusals,
-          errors,
-          warnings: [...warnings],
-          ...(opened.length > 0 ? { opened } : {}),
+          refusals: lists.refusals,
+          errors: lists.errors,
+          warnings: lists.warnings,
+          ...(opened.length > 0 ? { opened: lists.opened } : {}),
+          // How many entries of each list above were left out, when any were.
+          ...(Object.keys(leftOut).length > 0 ? { leftOut } : {}),
         })
       } finally {
         subscription.close()

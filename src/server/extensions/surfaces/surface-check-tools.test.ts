@@ -16,7 +16,7 @@ import type { ModuleLifecycle } from '../../../main/modules/module-lifecycle'
 import { tailnetDeviceStudioScopes } from '../../../shared/tailnet'
 import type { McpConnectionContext, McpToolResult } from '../../../shared/modules/mcp-tools'
 import { createSurfacePanelHub, type SurfaceWorkerPort } from './surface-hub'
-import { createExtensionDevPanelTool } from './surface-check-tools'
+import { boundedLists, createExtensionDevPanelTool, outlinePanel } from './surface-check-tools'
 
 const MODULE_ID = 'local.notes'
 
@@ -163,4 +163,39 @@ test('a caller whose client BuildDog cannot name is refused, rather than given a
   )
   assert.equal(nameless.isError, true)
   assert.equal(nameless.data.error.code, 'not_permitted')
+})
+
+test('the outline cuts each text and prop, and stops at a bound in characters as well as in components', () => {
+  const long = 'x'.repeat(5_000)
+  const [line] = outlinePanel({ type: 'Text', props: { label: long }, children: [long] })
+  assert.ok(line!.length < 500, `one line stays short: ${line!.length} characters`)
+  assert.ok(line!.includes(`"${'x'.repeat(200)}…"`), line)
+
+  // Few components, each as long as a line gets: the characters run out before the components do.
+  const wide = {
+    type: 'Stack',
+    props: {},
+    children: Array.from({ length: 300 }, (_, at) => ({
+      type: 'Text',
+      key: `t${at}`,
+      props: { label: long, title: long, description: long },
+      children: [long],
+    })),
+  }
+  const outline = outlinePanel(wide)
+  assert.ok(outline.length < 300, `${outline.length} lines`)
+  assert.ok(outline.join('\n').length <= 33_000, `${outline.join('\n').length} characters`)
+  assert.match(outline.at(-1)!, /the rest is left out/u)
+  // A character past U+FFFF is never cut in half.
+  const [emoji] = outlinePanel({ type: 'Text', props: {}, children: [`${'a'.repeat(199)}\u{1F600}`.repeat(2)] })
+  assert.ok(!/[\uD800-\uDBFF]…/u.test(emoji!), emoji)
+})
+
+test('the refusals, errors, warnings and openings are listed up to a bound each, with a count of the rest', () => {
+  const many = Array.from({ length: 45 }, (_, at) => `refusal ${at}`)
+  const { lists, leftOut } = boundedLists({ refusals: many, errors: ['e'.repeat(2_000)], warnings: [], opened: [] })
+  assert.equal(lists.refusals.length, 20)
+  assert.equal(lists.refusals[0], 'refusal 0')
+  assert.deepEqual(leftOut, { refusals: 25 })
+  assert.ok(lists.errors[0]!.length <= 501)
 })
