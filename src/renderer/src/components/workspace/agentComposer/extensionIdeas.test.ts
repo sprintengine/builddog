@@ -17,6 +17,9 @@ test('one idea for each SDK template, the first ones each a different surface', 
   assert.deepEqual(EXTENSION_IDEAS.map((idea) => idea.id).sort(), templates)
   const first = EXTENSION_IDEAS.slice(0, EXTENSION_IDEAS_FIRST).map((idea) => idea.surface)
   assert.equal(new Set(first).size, first.length)
+  // The first idea is the one that most extensions start from: a surface panel, which every window draws.
+  assert.equal(EXTENSION_IDEAS[0]!.id, 'surface-panel')
+  assert.match(EXTENSION_IDEAS[0]!.prompt, /surface panel/)
   for (const idea of EXTENSION_IDEAS) {
     assert.ok(!idea.prompt.startsWith('-'), `${idea.id}: a prompt that starts with - reads as a flag`)
   }
