@@ -1,0 +1,254 @@
+import type { StudioClient } from '../../client-runtime/src/public.js'
+import {
+  STUDIO_SURFACE_LIMITS,
+  parseStudioSurfaceDown,
+  studioUtf8Bytes,
+  type StudioSurfacePanelRef,
+  type StudioSurfacePush,
+} from '../../studio-protocol/src/public.js'
+import type { SurfaceFileTarget } from './functions.js'
+import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './reader.js'
+
+// One surface panel as a client draws it, over the Studio that runs its
+// extension: the `surfaces.panel` subscription, the surface reader that
+// holds the panel, and the actions that go back up. Every client draws a
+// surface panel through this, whatever its screen: a desktop window, a
+// window paired to another machine, a browser tab and the phone alike. It
+// holds no React and no words of its own; each client draws what it says,
+// and hands it the sentences it shows in that client's words.
+//
+// Everything that comes down is hostile: an envelope is measured before
+// anything reads it and read for its shape before the reader takes it. The
+// Studio may end a viewer and make another under a new id (the panel started
+// again, the client fell behind, the worker restarted, the connection came
+// back); the first envelope under the new id is a snapshot, which the reader
+// takes as a fresh start, and an envelope under a new id that is not one is
+// refused. An action names the viewer of the newest envelope that was
+// applied, so the Studio drops one from before a fresh start. A panel that
+// stopped is tried again by subscribing afresh (`retry`).
+
+/** What a surface panel session needs of a Studio client. */
+export type SurfacePanelClient = Pick<StudioClient, 'subscribe' | 'request'>
+
+/** What the client draws. */
+export type SurfacePanelState = {
+  /** The surface as a checked tree; null before the first snapshot. */
+  view: SurfaceView | null
+  /** Bumped whenever something drawn may have changed. */
+  revision: number
+  /** The viewer whose snapshot the reader holds: a new one starts the client's count of edits again. */
+  run: string
+  /** Why the panel cannot be drawn now, in one sentence; null while it can. */
+  unavailable: string | null
+  /** The newest refusal of one of this viewer's actions, in the panel's own words; null when none. */
+  refused: string | null
+  /** The edits that the tree draws ahead of the worker, by number, until it deals with them. */
+  pendingEdits: readonly number[]
+}
+
+export type SurfacePanelSession = {
+  state(): SurfacePanelState
+  subscribe(listener: () => void): () => void
+  /** A press or an edit from the drawn tree, with the client's gesture grant for this press. */
+  dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  /** The panel was opened again with new `args`: sent now, or once the panel can be drawn. */
+  reopen(args: unknown): void
+  /** Subscribe afresh, with the newest args: the person's way back to a panel that stopped. */
+  retry(): void
+  close(): void
+}
+
+/** The sentences that a session shows, in the client's own words. */
+export type SurfacePanelWords = {
+  /** An action that is too large to send. */
+  actionTooLarge: string
+  /** An envelope that is larger than a client draws. */
+  tooLarge: string
+  /** The subscription ended without saying why. */
+  ended: string
+  /** An envelope that could not be read. */
+  unreadable: string
+}
+
+export type SurfacePanelSessionOptions = {
+  client: SurfacePanelClient
+  panel: StudioSurfacePanelRef
+  /** The client's own handlers, which the reader calls only from a granted press. */
+  openUrl(url: string): void
+  openChat(id: string): void
+  openFile(file: SurfaceFileTarget): void
+  words: SurfacePanelWords
+  /** A fresh command id for each action, which names it in the server's audit. */
+  commandId(): string
+  locale?: string
+  timeZone?: string
+  warn?: (message: string) => void
+}
+
+export function createSurfacePanelSession(options: SurfacePanelSessionOptions): SurfacePanelSession {
+  const { words } = options
+  const listeners = new Set<() => void>()
+  let state: SurfacePanelState = {
+    view: null,
+    revision: 0,
+    run: '',
+    unavailable: null,
+    refused: null,
+    pendingEdits: [],
+  }
+  // The viewer whose envelopes the reader holds now; null until the first, and while the panel cannot be drawn.
+  let viewer: string | null = null
+  let closed = false
+  // An opening that came while no viewer was there, sent to the next one.
+  let opening: { args: unknown } | null = null
+  // The newest args: what a fresh subscription opens with, and what a viewer that the Studio made again is sent.
+  let args: { value: unknown } | null = options.panel.args === undefined ? null : { value: options.panel.args }
+  let reopened = false
+
+  function change(next: Partial<SurfacePanelState>): void {
+    state = { ...state, ...next, revision: state.revision + 1 }
+    for (const listener of [...listeners]) listener()
+  }
+
+  const reader: SurfaceReader = createSurfaceReader({
+    send(up) {
+      const to = viewer
+      if (closed || to === null) return
+      if (studioUtf8Bytes(JSON.stringify(up)) > STUDIO_SURFACE_LIMITS.upBytes) {
+        change({ refused: words.actionTooLarge })
+        return
+      }
+      // Answered in an envelope; a refusal of the request itself has nothing to tell the person.
+      void options.client
+        .request('surfaces.act', { viewer: to, up, commandId: options.commandId() })
+        .catch((error: unknown) => {
+          options.warn?.(`an action was not sent: ${error instanceof Error ? error.message : String(error)}`)
+        })
+    },
+    openUrl: (url) => options.openUrl(url),
+    openChat: (id) => options.openChat(id),
+    openFile: (file) => options.openFile(file),
+    ...(options.locale ? { locale: options.locale } : {}),
+    ...(options.timeZone ? { timeZone: options.timeZone } : {}),
+  })
+  const stopReading = reader.subscribe(() => {
+    if (!closed) change({ view: reader.view(), pendingEdits: reader.pendingEdits })
+  })
+
+  function heard(payload: StudioSurfacePush): void {
+    if (closed) return
+    if (payload.type === 'unavailable') {
+      viewer = null
+      change({ unavailable: String(payload.message).slice(0, STUDIO_SURFACE_LIMITS.refusalChars) })
+      return
+    }
+    // Measured before anything reads it, then read for its shape.
+    const text = JSON.stringify(payload.down)
+    if (text === undefined || studioUtf8Bytes(text) > STUDIO_SURFACE_LIMITS.downBytes) {
+      viewer = null
+      change({ unavailable: words.tooLarge })
+      return
+    }
+    const down = parseStudioSurfaceDown(payload.down)
+    if (!down || typeof payload.viewer !== 'string') {
+      options.warn?.('an envelope was not one, so it was dropped')
+      return
+    }
+    // A new viewer starts with its snapshot; until the reader has taken it, nothing is sent under it.
+    const fresh = payload.viewer !== viewer
+    if (fresh && !down.messages?.some((message) => 'createSurface' in message)) {
+      viewer = null
+      options.warn?.('an envelope under a new viewer was not a snapshot, so it was refused')
+      change({ unavailable: words.unreadable })
+      return
+    }
+    const received = reader.receive(down)
+    if (!received.ok) {
+      options.warn?.(`an envelope was refused: ${received.error}`)
+      if (fresh) {
+        viewer = null
+        change({ unavailable: words.unreadable })
+        return
+      }
+    }
+    viewer = payload.viewer
+    if (fresh && (opening || (reopened && args))) {
+      // A viewer that the Studio made again opened with the args that its subscription began with.
+      const next = opening ? opening.args : args!.value
+      opening = null
+      sendReopen(next)
+    }
+    change({
+      view: reader.view(),
+      unavailable: null,
+      run: payload.viewer,
+      ...(fresh ? { refused: null } : {}),
+      ...(received.refused ? { refused: received.refused } : {}),
+    })
+  }
+
+  function sendReopen(next: unknown): void {
+    args = { value: next }
+    reopened = true
+    const to = viewer
+    if (closed || to === null) {
+      opening = { args: next }
+      return
+    }
+    void options.client
+      .request('surfaces.reopen', { viewer: to, ...(next === undefined ? {} : { args: next }) })
+      .catch(() => undefined)
+  }
+
+  function subscribe(): () => void {
+    const { args: _first, ...panel } = options.panel
+    return options.client.subscribe(
+      'surfaces.panel',
+      { ...panel, ...(args === null ? {} : { args: args.value }) },
+      {
+        onPayload: heard,
+        onEnd: (error) => {
+          if (closed) return
+          viewer = null
+          change({ unavailable: error?.message ?? words.ended })
+        },
+      },
+    )
+  }
+  let unsubscribe = subscribe()
+
+  return {
+    state: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    dispatch(callback, args, extra) {
+      if (closed || viewer === null) return
+      // A new action leaves the last refusal behind.
+      if (state.refused !== null) change({ refused: null })
+      reader.dispatch(callback, args, extra)
+    },
+    reopen: sendReopen,
+    retry() {
+      if (closed) return
+      unsubscribe()
+      viewer = null
+      opening = null
+      // The new subscription opens with the newest args itself.
+      reopened = false
+      change({ unavailable: null, refused: null })
+      unsubscribe = subscribe()
+    },
+    close() {
+      if (closed) return
+      closed = true
+      unsubscribe()
+      stopReading()
+      reader.dispose()
+      listeners.clear()
+    },
+  }
+}
