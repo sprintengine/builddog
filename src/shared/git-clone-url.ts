@@ -18,9 +18,9 @@
  * embedded whitespace is rejected outright — this string reaches a git argv.
  */
 
-/** Which kind of server a URL points at, for the preview's mark and the sign-in hint. */
 import { copy } from './copy'
 
+/** Which kind of server a URL points at, for the preview's mark and the sign-in hint. */
 export type GitHostProvider = 'github' | 'gitlab' | 'bitbucket' | 'azure' | 'gitea' | 'sourcehut' | 'git'
 
 export type CloneUrlValidation =

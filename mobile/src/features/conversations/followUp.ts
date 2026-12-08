@@ -7,9 +7,9 @@
 // first the only way to reach the agent at once was to stop it and send
 // again.
 
-/** The default for a message sent while an agent is working. */
 import { copy } from "../../../../src/shared/copy";
 
+/** The default for a message sent while an agent is working. */
 export type FollowUpBehavior = "queue" | "steer";
 
 /** What the send does now: a plain send, or one of the two mid-turn kinds. */

@@ -40,9 +40,9 @@
 // Its `turn` is `BROWSER_QUOTE_TURN`, so a reader from before page quotes
 // still reads it as a quote of its passage and comment.
 
-/** The scheme a quote's address is written in. */
 import { copy } from './copy'
 
+/** The scheme a quote's address is written in. */
 export const QUOTE_SCHEME = 'sprintengine-quote:'
 
 /** The token format's version, written as `v`. A reader takes any token whose fields it can read. */

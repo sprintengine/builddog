@@ -9,9 +9,9 @@
 // (`desktopStudio.ts`, `chatOffers.ts`). A desktop from before transport 3
 // serves no Studio protocol, which the phone's connection says in words.
 
-/** What a gateway declared, as stored on the session. Absent means a Studio that declared nothing. */
 import { copy } from "../../../src/shared/copy";
 
+/** What a gateway declared, as stored on the session. Absent means a Studio that declared nothing. */
 export interface TailnetTransportDeclaration {
   transportVersion: number | null;
 }

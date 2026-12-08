@@ -3,14 +3,14 @@
 // templates (packages/extension-sdk/src/scaffold.ts). Renderer-safe: types and
 // pure helpers only.
 
+import { copy } from './copy'
+
 /**
  * The template every project starts from. The person describes the extension
  * in their own words, and the extension guide has the agent add the surfaces
  * that needs (its `surfaces` topic), so the start is the smallest project that
  * runs.
  */
-import { copy } from './copy'
-
 export const EXTENSION_START_TEMPLATE_ID = 'blank'
 
 export type {

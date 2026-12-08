@@ -2,9 +2,9 @@
 // the chat's Create PR push and the Git panel's Push, so both send a branch
 // cut from `origin/main` to its own name rather than wherever it tracks.
 
-/** A git command's trimmed output, or null when it failed. */
 import { copy } from '../shared/copy'
 
+/** A git command's trimmed output, or null when it failed. */
 export type GitOutput = (cwd: string, args: string[]) => Promise<string | null>
 
 export type GitPushTarget = { ok: true; remote: string; setUpstream: boolean } | { ok: false; message: string }

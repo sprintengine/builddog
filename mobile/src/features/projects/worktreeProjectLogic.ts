@@ -14,9 +14,9 @@
 // which holds for every worktree the desktop cuts itself, and takes the
 // recorded root too should a desktop send it.
 
-/** The directory every worktree container sits under, as the desktop names it. */
 import { copy } from "../../../../src/shared/copy";
 
+/** The directory every worktree container sits under, as the desktop names it. */
 export const WORKTREE_CONTAINER_DIR = ".sprintengine-worktrees";
 
 /**

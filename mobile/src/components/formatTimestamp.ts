@@ -1,3 +1,5 @@
+import { copy } from "../../../src/shared/copy";
+
 /**
  * The app's one timestamp formatter. Four screens each carried their own copy,
  * and each invented a different fallback word ("recently", "Unknown",
@@ -10,8 +12,6 @@
  * *broken* ("Unknown"). Neither is "recently" — that claims a fact the snapshot
  * does not carry. A future timestamp (clock skew) reads as "just now".
  */
-import { copy } from "../../../src/shared/copy";
-
 export function formatTimestamp(value?: string | null, now: number = Date.now()): string {
   if (!value) {
     return copy.phone.components.formatTimestamp.unavailable;

@@ -5,9 +5,9 @@
 // than EPERM or "Operation not permitted" — which reads as the CLI's fault.
 // When that is the likely cause, the failure says what to change and where.
 
-/** Said after the CLI's own failure, so the error's words stay first. */
 import { copy } from '../copy'
 
+/** Said after the CLI's own failure, so the error's words stay first. */
 export const MACOS_PRIVACY_FOLDER_HINT = copy.shared.conversation.macosPrivacyFolders.macOSMayBeBlockingAccess
 
 /** System Settings, open on Privacy & Security › Files and Folders. The one non-web link the app opens. */

@@ -9,9 +9,9 @@
 // Pure and React-free: the draw is a function of a seed, so a test can pin it
 // and a re-render cannot reshuffle what someone is reading.
 
-/** Grouping used to keep one draw from being eight flavours of the same idea. */
 import { copy as appCopy } from '../../../../../shared/copy'
 
+/** Grouping used to keep one draw from being eight flavours of the same idea. */
 export type SuggestionCategory =
   'review' | 'design' | 'performance' | 'security' | 'tests' | 'backlog' | 'docs' | 'deps'
 

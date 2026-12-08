@@ -11,9 +11,9 @@
 // The picker is expo-file-system's own (`File.pickFileAsync`), already in the
 // app, so no new native module and no new build: pickChatFile.ts.
 
-/** The largest file a desktop takes with a message, as its upload route caps it. */
 import { copy as appCopy } from "../../../../src/shared/copy";
 
+/** The largest file a desktop takes with a message, as its upload route caps it. */
 export const CHAT_FILE_MAX_BYTES = 25 * 1024 * 1024;
 
 /** A file the picker handed back, before it is uploaded. */

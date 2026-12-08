@@ -1,3 +1,5 @@
+import { copy } from "../../../../src/shared/copy";
+
 /**
  * Whether a chat's writes to the phone's cache have failed for long enough to
  * tell the person.
@@ -13,8 +15,6 @@
  * takes the line away again. It is said once for a run of failures:
  * dismissed, it stays away until the writes have recovered and failed again.
  */
-import { copy } from "../../../../src/shared/copy";
-
 export const CACHE_SAVE_NOTICE =
   copy.phone.conversations.cacheSaveHealth.thisChatCouldNotBe;
 

@@ -20,9 +20,9 @@
 //   - Plan mode and Goal are not offered: the conversation protocol the phone
 //     speaks does not carry them yet.
 
-/** How a launch starts. The phone's protocol starts a conversation and nothing else. */
 import { copy } from "../../../../src/shared/copy";
 
+/** How a launch starts. The phone's protocol starts a conversation and nothing else. */
 export type StartAs = "conversation" | "terminal-agent" | "terminal";
 
 /** What the phone may start. */
