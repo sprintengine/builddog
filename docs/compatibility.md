@@ -1034,7 +1034,13 @@ local tab. An owner's browser that paired over the tailnet does not hold it,
 and neither does an owner's paired device: the pairing controls are simply
 not offered to them. Which of the two a browser is comes from how its session
 paired (`route`, recorded since the listener first shipped); a stored session
-that does not record it is read as paired over the tailnet. An owner's
+that does not record it is read as paired over the tailnet. A pairing is
+on loopback only when its request names a loopback address and carries none
+of the headers that Tailscale Serve sets on what it forwards
+(`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` and
+its `Tailscale-*` identity headers). Serve replaces whatever a client sent
+under those names, so a request from the tailnet cannot arrive without them,
+and a local program that sends them only pairs as the tailnet. An owner's
 browser takes its scopes from the build it talks to, not from the list saved
 when it paired, so a scope added later reaches it at once. An older BuildDog
 drops the name and keeps `settings:write` on those methods.

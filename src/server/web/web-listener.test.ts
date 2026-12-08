@@ -376,22 +376,18 @@ test('pairing by approval: asked from the page’s own origin only, collected on
 
 test('a pairing request through tailscale serve is labelled by its route, never by a login a header claims', async () => {
   const serveOrigin = 'https://mac-mini.tail1234.ts.net'
-  const askVia = (host: string, origin: string) =>
+  const askVia = (host: string, origin: string, forwarded: Record<string, string> = {}) =>
     ask('/pair/request', {
       method: 'POST',
-      headers: {
-        Host: host,
-        Origin: origin,
-        'Content-Type': 'application/json',
-        'Tailscale-User-Login': 'dev@example.com',
-      },
+      headers: { Host: host, Origin: origin, 'Content-Type': 'application/json', ...forwarded },
       body: JSON.stringify({ name: 'Phone' }),
     })
+  const viaServe = { 'X-Forwarded-Host': 'mac-mini.tail1234.ts.net', 'Tailscale-User-Login': 'dev@example.com' }
   // Before serve is set up, its name is no host of this listener.
-  expect((await askVia('mac-mini.tail1234.ts.net', serveOrigin)).status).toBe(421)
+  expect((await askVia('mac-mini.tail1234.ts.net', serveOrigin, viaServe)).status).toBe(421)
   listener.addTailscaleServeOrigin(serveOrigin)
   expect(listener.origins()).toContain(serveOrigin)
-  expect((await askVia('mac-mini.tail1234.ts.net', serveOrigin)).status).toBe(200)
+  expect((await askVia('mac-mini.tail1234.ts.net', serveOrigin, viaServe)).status).toBe(200)
   expect((await askVia(`127.0.0.1:${port}`, own())).status).toBe(200)
   // The listener is on loopback, so the first request may be a local program
   // sending serve's name and any login: neither card names an account.
@@ -399,6 +395,49 @@ test('a pairing request through tailscale serve is labelled by its route, never 
   expect(pending.map((request) => request.route)).toEqual(['tailnet', 'loopback'])
   expect(pending.every((request) => !('tailnetLogin' in request))).toBe(true)
   expect(() => listener.addTailscaleServeOrigin('http://mac-mini.tail1234.ts.net')).toThrow(/HTTPS/u)
+})
+
+test('a request that names loopback but says it was forwarded pairs as the tailnet', async () => {
+  // What a request through `tailscale serve` carries, whatever Host it names.
+  const forwarded = {
+    Host: `127.0.0.1:${port}`,
+    Origin: own(),
+    'Content-Type': 'application/json',
+    'X-Forwarded-For': '100.64.0.7',
+    'X-Forwarded-Host': `127.0.0.1:${port}`,
+  }
+  const requested = await ask('/pair/request', {
+    method: 'POST',
+    headers: forwarded,
+    body: JSON.stringify({ name: 'Phone' }),
+  })
+  expect(requested.status).toBe(200)
+  expect(pairRequests.pending().map((request) => request.route)).toEqual(['tailnet'])
+
+  // Each header alone is enough: the code was minted on loopback, and the browser that spends it was forwarded.
+  for (const header of ['X-Forwarded-For', 'X-Forwarded-Host', 'Forwarded', 'Tailscale-User-Login']) {
+    const { code } = sessions.mintPairingCode()
+    const exchanged = await ask('/pair/exchange', {
+      method: 'POST',
+      headers: { Host: `127.0.0.1:${port}`, Origin: own(), 'Content-Type': 'application/json', [header]: 'x' },
+      body: JSON.stringify({ code }),
+    })
+    expect(exchanged.status).toBe(200)
+    const { session } = JSON.parse(exchanged.body) as { session: { route: string; scopes: string[] } }
+    expect(session.route).toBe('tailnet')
+    expect(session.scopes).not.toContain('access:manage')
+  }
+
+  // Nothing forwarded: the owner at the machine.
+  const { code } = sessions.mintPairingCode()
+  const local = await ask('/pair/exchange', {
+    method: 'POST',
+    headers: { Host: `127.0.0.1:${port}`, Origin: own(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  })
+  const { session } = JSON.parse(local.body) as { session: { route: string; scopes: string[] } }
+  expect(session.route).toBe('loopback')
+  expect(session.scopes).toContain('access:manage')
 })
 
 test('an owner browser uploads a dropped file and is answered its path; nobody else can', async () => {
