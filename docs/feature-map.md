@@ -498,9 +498,11 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 `src/server/extensions/surfaces/surface-hub.ts`; who acts, built from the connection's grant, in
 `src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
 `src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
-`SurfacePanelPane.tsx`). Tests: `packages/studio-protocol/test/surfaces.test.ts`,
+`SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
+to, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
-`src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`, and the end-to-end test in
+`src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
+`src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`, and the end-to-end test in
 `src/server/studio-server.extensions.test.ts`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the

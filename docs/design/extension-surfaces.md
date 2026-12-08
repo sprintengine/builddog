@@ -679,10 +679,15 @@ extensions:
   `{ type: 'down', viewer, down: SurfaceDown }` or
   `{ type: 'unavailable', message }`, the one sentence that says why the panel
   cannot be drawn now.
-- `surfaces.act` takes `{ viewer, up: SurfaceUp }` and answers `{}`. The
-  answer to the action itself comes down in an envelope.
+- `surfaces.act` takes `{ viewer, up: SurfaceUp, commandId }` and answers
+  `{}`. The answer to the action itself comes down in an envelope. It is a
+  mutation: the audit names the extension, the panel and the workspace, and a
+  command id that is sent again is answered from the first time rather than
+  acted on twice.
 - `surfaces.reopen` takes `{ viewer, args? }` and answers `{}`. The panel was
-  opened again while it shows, so its view starts again from the new args.
+  opened again while it shows, so its view starts again from the new args. It
+  stays a read, because it changes nothing but what this viewer looks at, and
+  sending it twice does no harm.
 
 Subscribing and unsubscribing are the topic's own, not methods of their own.
 The topic machinery already ends a subscription with its connection, checks
@@ -698,6 +703,21 @@ starts again. The first envelope under the new id is a snapshot, which the
 reader takes as a fresh start, so the client's subscription stays as it is.
 An action or a reopen that names a viewer which is not this connection's
 current one is dropped without an answer.
+
+A subscription's actions reach the worker one at a time, in the order that
+they came, so a quick second press never overtakes the first. At most 64 wait
+behind the one that is running. Past that the viewer ends and a fresh one
+starts, as for a client that cannot keep up.
+
+A subscription names a workspace or `null`. The hub refuses a workspace that
+does not exist on this server with a sentence. It adds no rule about which
+workspaces a grant may see, since a panel's data is the extension's and not a
+workspace's. The panel keeps one room for each workspace that it has been
+viewed in, so the rooms of one panel are bounded by the number of workspaces
+on the server. A room is not forgotten when its last viewer leaves. The SDK
+never drops a room's model by itself, and a panel that writes outside its
+handlers, or that has no `load`, would lose what it wrote. Forgetting a room
+would need the panel to say that it can rebuild it.
 
 **The worker's side of the wire** (`worker-protocol.ts`, `worker-entry.ts`,
 `worker-manager.ts`). `registerPanels` in the worker checks
@@ -723,15 +743,21 @@ the subscriptions and the workers, and applies the limits in section 10.
 surface panel through: a desktop window, a window paired to another machine,
 and a browser tab. It subscribes, measures each envelope and reads its shape
 before the reader takes it, and sends each action under the viewer id of the
-newest envelope that it applied. It checks an action against 64 KiB before
-sending it, queues a reopen that comes while there is no viewer, and resubscribes
-through the client after a lost connection. `SurfacePanelView.tsx` draws the
+newest envelope that it applied, with a command id of its own. It checks an
+action against 64 KiB before sending it, keeps the newest args of a reopen
+that comes while there is no viewer and subscribes with them, and
+resubscribes through the client after a lost connection. The first envelope
+under a new viewer must create the surface. When it does not, or when the
+reader refuses it, the session lets the viewer go and shows the panel as
+unavailable. From that state the person can try again, which subscribes
+afresh. `SurfacePanelView.tsx` draws the
 reader's tree with the window's own controls, passes the window's gesture
 grant with the press that it was granted to, shows a refusal where the panel
 is with no label, and says in one sentence when the panel cannot be drawn.
 `SurfacePanelPane.tsx` picks the Studio: the pane's chat's machine, through
 the client that the window holds to it, or the window's own Studio for its
-own chats. A browser tab's chats are its server's.
+own chats. A browser tab's chats are its server's. The add-tab menu of a pane
+lists the panels of that same machine (`machinePanelRows.ts`).
 
 ## 10. Authority, and limits
 
@@ -748,10 +774,12 @@ Authority (built):
   (`src/server/rpc/extension-invokers.ts`), never from what the client says.
   The panel sees `owner` for the person's own windows on that machine, and any
   other client by its id and its name, with the permissions that its grant
-  holds now. An action needs `extension:operate` unless it comes from the
-  owner's window, so a browser tab, an owner's included, and an app paired to
-  read the extensions may look at a panel, and their actions are refused with
-  a sentence that names them.
+  holds now. An action needs `extensions:operate`.
+- It does not matter whether a client is a window, a browser tab or a paired
+  device. A browser tab holds every scope that a window holds, on this machine
+  and over the tailnet. A device paired to read the chats may view a panel,
+  and a device paired to operate them may also act on it. A device paired
+  only to read is refused an action with a sentence that names it.
 - Approval is given on the machine that runs the worker, by its owner, and the
   dialog names the machine.
 
@@ -777,12 +805,16 @@ Limits:
 | 32 surface panels followed by one connection. One window draws a panel for each pane tab that shows one, and no layout shows this many | `subscriptionsPerConnection` | Built |
 | 64 viewers of one panel, over every connection and workspace. The worker works out each change once for each viewer, so this bounds its work for one change | `viewersPerPanel` | Built |
 | 32 envelopes or 2 MiB waiting for one viewer. Past either, what waits is dropped and the viewer starts again from a fresh snapshot, so a slow client never holds more than a snapshot's worth | `queuedEnvelopes`, `queuedBytes` | Built |
-| A panel that starts its viewer again more than 8 times in 60 seconds is stopped with a sentence rather than looped | `surface-hub.ts` | Built |
+| A panel that ends its own viewer more than 8 times in 60 seconds is stopped with a sentence rather than looped. Only the panel's own closes count. It starts again once 60 seconds have passed, or when the person tries again | `surface-hub.ts` | Built |
+| A connection's own queue: a fresh viewer starts only while the connection holds less than half of its 1,024 frames and 4 MiB, with room for a full envelope. An envelope that would pass half ends the viewer and starts a fresh one when there is room, before the connection would have to start again itself | `surface-hub.ts`, `backlog()` in `studio-rpc-connection.ts` | Built |
+| 64 actions waiting behind the running one, for one viewer | `waitingActions` | Built |
+| Capped lists, with a lane stating its real count | the author caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is a rule for authors, in the guide |
 
 An envelope that is too large, or that is not one, ends the viewer, and the
 client is told in one sentence. The subscription then waits until the worker
-starts again.
-| Capped lists, with a lane stating its real count | the author caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is a rule for authors, in the guide |
+starts again, or until the person tries again. When a subscribe fails or runs
+out of time, the hub tells the worker that the viewer has gone, unless the
+worker has stopped.
 
 A message is measured before the A2UI package validates it because that
 validation runs on zod 3.25, which has a published advisory about exhausting
@@ -972,34 +1004,31 @@ Settled:
   fresh start finds no viewer to reach.
 - **An envelope crosses the IPC as text.** Node's advanced serialization
   would rebuild an object before the server could measure it, so the worker
-  sends the JSON text, and the server measures it, then parses it.
+  sends the JSON text, and the server measures it, then parses it. The IPC
+  message that carries the text is itself rebuilt by Node before the server
+  sees it. That is accepted: a worker is the extension's own process, which
+  the owner approved, and Node bounds what one message may hold.
 - **The template is offered.** The New chat door's ideas and the
   `extension.create` tool offer `surface-panel` again.
 - **The proof.** `src/server/studio-server.extensions.test.ts` scaffolds the
   template on a standalone server and draws its panel from two owner windows,
-  a browser tab and a paired app. It covers a move seen in both windows, a
-  refusal, the browser and the app refused with a sentence, an action and an
-  envelope that are too large, and a switch off and on and a killed worker,
-  each followed by a fresh snapshot. `SurfacePanelView.test.tsx` draws a real
+  a browser tab and two apps that hold the scopes of paired devices. It covers
+  a move seen in both windows, a move from the tab and one from the device
+  that may operate the chats, each seen in the other window, a refusal, the
+  device that may only read refused with a sentence, a workspace that does not
+  exist, an action and an envelope that are too large, and a switch off and on
+  and a killed worker, each followed by a fresh snapshot. `SurfacePanelView.test.tsx` draws a real
   panel through the session that every client uses.
 
 Open:
 
-- **A browser tab may only look.** A browser holds no `extensions:operate`,
-  so the owner's own browser tab cannot tick a box in a panel. Giving
-  browsers that permission for panels alone is the owner's decision on
-  security, and it is not made here.
-- **A paired device cannot view.** A device paired over the tailnet holds no
-  extension scope, so a window paired to another machine is refused
-  `surfaces.panel` with `scope_required`. Widening the device scopes is the
-  same kind of decision.
-- **The add-tab menu** of a pane lists the panels of the window's own Studio,
-  not those of the machine that the pane's chat belongs to.
+- **A paired device cannot change which extensions run.** Installing,
+  approving, switching and removing an extension are for the owner's own
+  windows and browser tabs. Approval runs a third party's code on the
+  machine, so opening it to a device needs a pairing choice of its own.
 - **Images.** A surface panel's own images are not drawn yet: the window's
   `readImage` answers nothing for a surface.
 - **A remote extension that this window does not run.** Its press that opens a
   chat or a file does nothing, since the window has no host of the extension
   to route it through.
-- **A refused envelope stops the viewer** until the worker starts again. The
-  panel cannot be started again from the client by hand.
 - **The phone** does not draw surface panels yet (section 11).

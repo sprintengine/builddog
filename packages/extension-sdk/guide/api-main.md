@@ -323,9 +323,9 @@ does, and so does the testing kit's `openSurface`.
 
 BuildDog shows a surface panel to every client of the machine that runs your
 worker which may read its extensions: the person's windows, a browser tab and
-a paired app. An action of a client that may not operate extensions, such as
-a browser tab or an app paired only to read them, is refused with a sentence
-that names it before your handler runs. When your worker stops, each viewer
+a paired device or app. An action of a client that may not operate
+extensions, such as a device paired only to read the chats, is refused with a
+sentence that names it before your handler runs. When your worker stops, each viewer
 is told in a sentence, and when it starts again, each gets a fresh snapshot.
 
 ## Opening your panel

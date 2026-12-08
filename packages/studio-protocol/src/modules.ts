@@ -55,9 +55,9 @@ import type {
 //   and running here, and the methods it declares.
 // - `extension.setEnabled`, `extension.install`, `extension.approve`,
 //   `extension.uninstall`: what runs here. Each is an owner's
-//   (`STUDIO_MODULES_OWNER`), and refused to a browser, an owner's tab
-//   included, as the terminals are. Each is a mutation under the client's `commandId`, and
-//   answers the server's own outcome as its result. Installing, approving and
+//   (`STUDIO_MODULES_OWNER`): the app's own windows and the owner's browser
+//   tabs, never a paired device or a local app. Each is a mutation under the
+//   client's `commandId`, and answers the server's own outcome as its result. Installing, approving and
 //   uninstalling change what the server loads at its next start; switching a
 //   module on or off applies at once where its main half can load live.
 //   An extension beyond content runs only once the person approved it as it is
