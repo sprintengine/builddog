@@ -79,6 +79,9 @@ const machinePageId = (route: string): string => `machine:${route}`
  * (`folders`), with a field to type one, so the machine and where on it are
  * picked together rather than in a second step on the strip.
  *
+ * Without `folders`, every machine is one click (Settings ▸ Extensions, which
+ * picks only the machine).
+ *
  * A row that cannot be picked now (`reasonOf`: not answering, refused this
  * computer, a Studio this app cannot speak to, a folder it cannot open) stays
  * in the list, dimmed, with the reason as its second line.
@@ -92,6 +95,7 @@ export function MachineScopePicker({
   onOpen,
   projectName,
   folders,
+  ariaLabel = appCopy.workspace.agentComposer.machineScopePicker.machineThisChatRunsOn,
 }: {
   /** Every machine to offer, in `orderEnvironmentsForPicking` order. */
   environments: readonly EnvironmentEntry[]
@@ -109,7 +113,9 @@ export function MachineScopePicker({
    * Another machine's page: where on it the chat runs. `close` closes the
    * menu, for the pick that ends it.
    */
-  folders: (environment: EnvironmentEntry, close: () => void) => React.ReactNode
+  folders?: (environment: EnvironmentEntry, close: () => void) => React.ReactNode
+  /** What the menu is for, in words: the machine a chat runs on, unless said. */
+  ariaLabel?: string
 }) {
   const [open, setOpen] = React.useState(false)
   // The popover's own close, which hands focus back to the trigger: a pick
@@ -130,7 +136,7 @@ export function MachineScopePicker({
     const state = availability?.(environment) ?? { state: 'none' as const }
     // A machine without the project in hand slides to its folders all the
     // same: a folder picked there is the answer the one-click row could not give.
-    const slides = !environmentOnThisComputer(environment)
+    const slides = folders !== undefined && !environmentOnThisComputer(environment)
     const refused = Boolean(reason) || state.state === 'unreachable'
     const pickable = !refused && (slides || state.state !== 'lacks')
     const isSelected = route === selectedRoute
@@ -190,7 +196,7 @@ export function MachineScopePicker({
   }
   const page = (id: string): SlidingMenuPage | null => {
     const environment = away.find((entry) => machinePageId(environmentRouteOf(entry)) === id)
-    if (!environment) return null
+    if (!environment || !folders) return null
     return {
       title: environment.displayName,
       icon: <MachineSlot machine={environment.machine} className="icon-sm shrink-0" />,
@@ -204,7 +210,7 @@ export function MachineScopePicker({
         setOpen(next)
         if (next) onOpen?.()
       }}
-      ariaLabel={appCopy.workspace.agentComposer.machineScopePicker.machineThisChatRunsOn}
+      ariaLabel={ariaLabel}
       popupRole="menu"
       placement="bottom-start"
       surfaceClassName={`w-[300px] max-w-[calc(100vw-16px)] ${MENU_LIST_CLASS}`}

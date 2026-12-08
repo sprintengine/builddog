@@ -2,38 +2,51 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
-import { extensionCatalogueApi } from '../../studio/extensionCatalogue'
-import { windowCatalogueLifecycle } from '../../studio/moduleLifecycle'
+import { extensionCatalogueApi, type ExtensionCatalogueApi } from '../../studio/extensionCatalogue'
+import { windowCatalogueLifecycle, type ModuleLifecycleClient } from '../../studio/moduleLifecycle'
 
 // The catalogues Browse lists: their last copies at once, then read again from
 // where they live. Adding and removing one is the owner's, from any window
 // with a Studio (a browser tab too), and the page asks the person before it
-// adds one.
+// adds one. Given another machine, its catalogues, and its owner's lifecycle
+// where this window's grant there holds it.
 
-export function useExtensionCatalogues(active: boolean) {
+export function useExtensionCatalogues(
+  active: boolean,
+  far: { api: ExtensionCatalogueApi; lifecycle: ModuleLifecycleClient | null } | null = null,
+) {
   const [catalogues, setCatalogues] = useState<StudioCatalogueView[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [lifecycle] = useState(() => windowCatalogueLifecycle())
-  const fetchedOnce = useRef(false)
+  const [ownLifecycle] = useState(() => windowCatalogueLifecycle())
+  const lifecycle = far ? far.lifecycle : ownLifecycle
+  const api = far ? far.api : extensionCatalogueApi
+  const fetchedFor = useRef<ExtensionCatalogueApi | null>(null)
 
-  const load = useCallback(async (refresh: boolean) => {
-    setLoading(true)
-    try {
-      setCatalogues(await extensionCatalogueApi.catalogues(refresh))
-      setError(null)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const load = useCallback(
+    async (refresh: boolean) => {
+      setLoading(true)
+      try {
+        const listed = await api.catalogues(refresh)
+        // Another machine's answer, after the page moved on, is not this one's.
+        if (fetchedFor.current !== api) return
+        setCatalogues(listed)
+        setError(null)
+      } catch (caught) {
+        if (fetchedFor.current === api) setError(caught instanceof Error ? caught.message : String(caught))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [api],
+  )
 
   useEffect(() => {
-    if (!active || fetchedOnce.current) return
-    fetchedOnce.current = true
+    if (!active || fetchedFor.current === api) return
+    fetchedFor.current = api
+    setCatalogues([])
     void load(false).then(() => load(true))
-  }, [active, load])
+  }, [active, api, load])
 
   const add = useCallback(
     async (url: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> => {

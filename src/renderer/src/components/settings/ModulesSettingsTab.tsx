@@ -23,7 +23,11 @@ import {
   roveMenuFocus,
 } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
-import { ExtensionCatalogueBrowse, ExtensionCataloguePage } from './ExtensionCatalogueBrowse'
+import {
+  ExtensionCatalogueApiContext,
+  ExtensionCatalogueBrowse,
+  ExtensionCataloguePage,
+} from './ExtensionCatalogueBrowse'
 import { onExtensionPageRequest, takeExtensionPageRequest, type ExtensionPageRequest } from './extensionPageRequest'
 import { useExtensionCatalogues } from './useExtensionCatalogues'
 import { GitInstallDialog, type GitInstallRequest } from './GitInstallDialog'
@@ -57,6 +61,10 @@ import {
 } from './ThirdPartyModuleList'
 import { ApprovalReviewDialog } from './ApprovalReviewDialog'
 import { useThirdPartyExtensions } from './useThirdPartyExtensions'
+import { extensionsMachineReason, useExtensionsMachines, useMachineExtensions } from './useMachineExtensions'
+import { MachineScopePicker } from '../workspace/agentComposer/MachineScopePicker'
+import { environmentRouteOf } from '../../../../shared/environments'
+import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // Settings → Extensions (route id `modules`, kept so every deep link still
@@ -67,6 +75,14 @@ import { copy as appCopy } from '../../../../shared/copy'
 // person installed — the ones that need review before anything else, then the
 // approved ones with their one switch — and the built-in modules folded away
 // below. Short, factual labels and nothing explaining the page to itself.
+//
+// In a window that reaches other machines, the machine chip in the header
+// picks whose extensions the page shows: this computer's, or a WSL
+// distribution's, an SSH machine's, a container's or a paired desktop's.
+// Installing, approving, switching, updating, removing and an extension's
+// declared settings all happen on the machine picked, over the window's
+// connection to it, as far as that connection's grant allows. The built-in
+// modules are this app's own, so they are listed for this computer only.
 
 // "Later" holds for the rest of the session, for the extensions it was
 // pressed on. One that starts waiting afterwards brings the line back.
@@ -233,10 +249,18 @@ function BuiltInRow({
 }
 
 export function ModulesSettingsTab(): JSX.Element {
-  const overrides = useWorkspaceStore((state) => state.appSettings.modules)
+  const windowOverrides = useWorkspaceStore((state) => state.appSettings.modules)
   const studioModules = useStudioModules()
   const setModuleEnabled = studioModules.switchModule
-  const extensions = useThirdPartyExtensions(setModuleEnabled)
+  const machines = useExtensionsMachines()
+  const [machineTarget, setMachineTarget] = useState<EnvironmentTarget | null>(null)
+  // A machine that the list no longer holds (a pairing forgotten, an SSH machine removed) is left.
+  const machineListed =
+    machineTarget !== null && machines.some((entry) => environmentRouteOf(entry) === machineTarget.route)
+  const far = useMachineExtensions(machineListed ? machineTarget : null)
+  const extensions = useThirdPartyExtensions(setModuleEnabled, far)
+  // Another machine's switches are that machine's; this window's copy is for its own Studio.
+  const overrides = extensions.farSwitches ?? windowOverrides
 
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ExtensionFilter>('all')
@@ -265,7 +289,11 @@ export function ModulesSettingsTab(): JSX.Element {
   const [view, setView] = useState<'installed' | 'browse'>('installed')
   const [catalogueTab, setCatalogueTab] = useState('official')
   const [page, setPage] = useState<ExtensionPageRequest | null>(null)
-  const catalogueState = useExtensionCatalogues(view === 'browse')
+  const catalogueState = useExtensionCatalogues(
+    view === 'browse',
+    far ? { api: far.catalogue, lifecycle: extensions.installFrom ? far.lifecycle : null } : null,
+  )
+  const catalogueApi = far?.catalogue ?? extensionCatalogueApi
   const { confirm: confirmDialog, prompt: promptDialog } = useConfirmDialog()
   const addCatalogue = catalogueState.add
   // Adding a catalogue asks first: Studio reads it from then on, and labels
@@ -304,7 +332,7 @@ export function ModulesSettingsTab(): JSX.Element {
       // Studio now: a link that opened Settings comes before its first list.
       const known = async () => {
         try {
-          return (await extensionCatalogueApi.catalogues()).some((candidate) => candidate.id === catalogue)
+          return (await catalogueApi.catalogues()).some((candidate) => candidate.id === catalogue)
         } catch {
           return catalogueState.catalogues.some((candidate) => candidate.id === catalogue)
         }
@@ -317,7 +345,7 @@ export function ModulesSettingsTab(): JSX.Element {
       setCatalogueTab(catalogue)
       setPage({ catalogue, id: request.id })
     },
-    [askToAddCatalogue, catalogueState.catalogues],
+    [askToAddCatalogue, catalogueApi, catalogueState.catalogues],
   )
   useEffect(() => {
     const take = () => {
@@ -349,7 +377,8 @@ export function ModulesSettingsTab(): JSX.Element {
   const enabledFor = useCallback((module: ThirdPartyModuleView) => resolveModuleEnabled(overrides, module), [overrides])
 
   // ── Restart ──
-  const waiting = useMemo(() => modulesAwaitingRestart(modules, enabledFor), [modules, enabledFor])
+  // Restarting this app starts nothing on another machine.
+  const waiting = useMemo(() => (far ? [] : modulesAwaitingRestart(modules, enabledFor)), [far, modules, enabledFor])
   const waitingKey = waiting
     .map((module) => module.manifest.id)
     .sort()
@@ -377,7 +406,7 @@ export function ModulesSettingsTab(): JSX.Element {
   const builtInOpen = builtInExpanded || (searching && builtInVisible.length > 0)
   const nothingInstalled = extensions.loaded && modules.length === 0
   const showInstalledGroup = filter !== 'review' && (visibleInstalled.length > 0 || (nothingInstalled && !searching))
-  const showBuiltIn = filter !== 'review' && builtInVisible.length > 0
+  const showBuiltIn = !far && filter !== 'review' && builtInVisible.length > 0
   const nothingMatches =
     extensions.loaded &&
     visibleReview.length === 0 &&
@@ -430,6 +459,8 @@ export function ModulesSettingsTab(): JSX.Element {
       onDetailsOpenChange={(open) =>
         setDetailsFor((current) => (open ? rowId(module) : current === rowId(module) ? null : current))
       }
+      farSettings={extensions.farSettings}
+      manages={far === null || extensions.manages}
     />
   )
 
@@ -441,6 +472,20 @@ export function ModulesSettingsTab(): JSX.Element {
         title={appCopy.settings.modulesSettingsTab.extensions}
         actions={
           <>
+            {machines.length > 1 ? (
+              <MachineScopePicker
+                environments={machines}
+                selectedRoute={machineListed ? machineTarget.route : WINDOW_STUDIO_ROUTE}
+                onSelect={(entry) => {
+                  const route = environmentRouteOf(entry)
+                  setDetailsFor(null)
+                  setReviewing(null)
+                  setMachineTarget(route === WINDOW_STUDIO_ROUTE ? null : { route, name: entry.displayName })
+                }}
+                reasonOf={extensionsMachineReason}
+                ariaLabel={appCopy.settings.modulesSettingsTab.machineExtensionsRunOn}
+              />
+            ) : null}
             <GhostButton
               onClick={() => {
                 setPage(null)
@@ -483,7 +528,7 @@ export function ModulesSettingsTab(): JSX.Element {
       />
 
       {view === 'browse' ? (
-        <>
+        <ExtensionCatalogueApiContext.Provider value={catalogueApi}>
           <ActionResultMessage message={extensions.message} />
           {page ? (
             <ExtensionCataloguePage
@@ -556,7 +601,7 @@ export function ModulesSettingsTab(): JSX.Element {
               }
             />
           )}
-        </>
+        </ExtensionCatalogueApiContext.Provider>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
