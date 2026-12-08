@@ -47,7 +47,7 @@ export const en = {
     confirmTitle: (version: string | null) => (version ? `Update to ${version}?` : 'Install the update?'),
     confirmBody: (requiresAdmin: boolean) =>
       requiresAdmin
-        ? 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most. Windows will ask for administrator permission.'
+        ? 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most. Windows asks for administrator permission at that point.'
         : 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most.',
     confirmLabel: 'Restart to update',
     checkFailedToast: 'Couldn’t check for updates',

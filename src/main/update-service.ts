@@ -684,6 +684,13 @@ export class SprintEngineUpdateService {
    * there are (status `waiting`). "Update now" ends the wait; the chats it
    * interrupts are resumed by the server after the restart. With nothing
    * working, it does not wait at all.
+   *
+   * On Windows, the request for administrator permission comes after this
+   * wait, not before it. Windows grants that permission only to the process
+   * that it starts, which is the installer, and the installer waits for the
+   * app to exit for a minute at most (build/installer.nsh) before it closes
+   * the app itself. Started before the wait, it would close the app on the
+   * agents that the wait is for.
    */
   private async waitForAgents(): Promise<void> {
     let agents = await this.countWorkingAgents()

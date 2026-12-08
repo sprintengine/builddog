@@ -110,7 +110,7 @@ test('the restart is asked first, and says Windows will ask when it will', () =>
   })
   assert.match(
     appUpdateInstallConfirmation({ updateVersion: null, installRequiresAdmin: true }).body,
-    /Windows will ask for administrator permission\.$/,
+    /Windows asks for administrator permission at that point\.$/,
   )
 })
 
