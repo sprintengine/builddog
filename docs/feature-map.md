@@ -409,7 +409,9 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 **Where extensions run** (every server hosts its own): the kernel and the workers on a server,
 `src/server/extensions/server-modules.ts`, composed by `src/server/desktop/desktop-server.ts` and
 `src/server/studio-server.ts` (a standalone, WSL or SSH server, which keeps them in its data directory's
-`installed-extensions`). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
+`installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
+own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
+a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
 `extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
@@ -637,8 +639,12 @@ as an `open` event (`src/renderer/src/modules/extension-frame-host.ts`,
 `packages/extension-sdk/test/panels.test.ts`, `src/main/module-host/main-host.open-panel.test.ts`,
 `src/main/modules/extension-panel-open.test.ts`, `src/renderer/src/modules/extension-panel-args.test.ts`,
 `src/server/extensions/frames/frame-open-args.test.ts`.
-Agents' tools: `src/main/automation/extension-dev-tools.ts` (`extension.dev.*`, held to their caller by
-`bindDevToolsToCaller`, bound in `src/server/core/studio-gateway.ts`) and
+Agents' tools, composed for every server by `src/server/extensions/extension-agent-tools.ts`:
+`src/main/automation/extension-dev-tools.ts` (`extension.dev.*`, held to their caller by
+`bindDevToolsToCaller`, bound in `src/server/core/studio-gateway.ts`),
+`src/server/extensions/surfaces/surface-check-tools.ts` (`extension.dev.panel`, a surface panel drawn headlessly on
+the server), `extension.list` and `extension.status` (`createExtensionReadTools` in
+`src/main/automation/automation-tools.ts`), and the desktop shell's
 `src/main/automation/extension-shot-tool.ts` (`visual.extension_shot`), drawn by
 `src/main/extension-frames/extension-shot.ts`. Wire: `extension.devFolders`, `extension.devLoad`,
 `extension.devUnload` (an owner's), a contribution's `revision`, an installed view's `development`

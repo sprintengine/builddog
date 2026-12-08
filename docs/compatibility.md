@@ -11,13 +11,13 @@ a private data structure, and changing one is not a local edit.**
 
 ## What is versioned
 
-| Wire                                                                                      | Version                                 | Window                                           | Declared in                                        |
-| ----------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
-| Tailnet transport — a paired phone or BuildDog reaching this one                          | `TAILNET_TRANSPORT_VERSION` (integer)   | current only (3)                                 | `src/main/automation/tailnet/tailnet-routes.ts`    |
-| MCP                                                                                       | dated strings, newest first             | every entry in the list                          | `src/shared/mcp/protocol.ts`                       |
-| Extension manifest — an installed extension's `extension.json`                            | `engines.studio` (`>=x.y.z`)            | every manifest up to `BUILDDOG_EXTENSION_VERSION`  | `packages/extension-sdk/src/extension-manifest.ts` |
-| BuildDog protocol — a client on BuildDog's owner socket (`@builddog/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current       | `packages/studio-protocol/src/handshake.ts`        |
-| Embed `postMessage` — a page framing an embedded conversation (`se.embed`)                | `EMBED_PROTOCOL_VERSION` (integer, `v`) | current only (one version of slack when 2 ships) | `src/renderer/src/web/embed/embedProtocol.ts`      |
+| Wire                                                                                  | Version                                 | Window                                            | Declared in                                        |
+| ------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------- | -------------------------------------------------- |
+| Tailnet transport — a paired phone or BuildDog reaching this one                      | `TAILNET_TRANSPORT_VERSION` (integer)   | current only (3)                                  | `src/main/automation/tailnet/tailnet-routes.ts`    |
+| MCP                                                                                   | dated strings, newest first             | every entry in the list                           | `src/shared/mcp/protocol.ts`                       |
+| Extension manifest — an installed extension's `extension.json`                        | `engines.studio` (`>=x.y.z`)            | every manifest up to `BUILDDOG_EXTENSION_VERSION` | `packages/extension-sdk/src/extension-manifest.ts` |
+| BuildDog protocol — a client on BuildDog's owner socket (`@builddog/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current        | `packages/studio-protocol/src/handshake.ts`        |
+| Embed `postMessage` — a page framing an embedded conversation (`se.embed`)            | `EMBED_PROTOCOL_VERSION` (integer, `v`) | current only (one version of slack when 2 ships)  | `src/renderer/src/web/embed/embedProtocol.ts`      |
 
 One more version number is near these and is **not** a wire window: the
 backlog item schema version is a file format, and is not negotiated with a peer.
@@ -610,12 +610,24 @@ setting and storage folder that an extension keeps there is the desktop's.
 Its chats and launches are handed none of the MCP servers, skills and
 providers that the directory keeps projected for the desktop's chats.
 A server with no window of its own refuses
-`extension.reportRegistry`. The desktop relays none of its extensions to the
-agents in its WSL distributions: not the tools that its extensions add, and
-not its `extension.list` and `extension.status`, which describe the
-extensions that run on Windows (`src/server/wsl/wsl-tool-relay.ts`). A
-distribution's agents get the tools of the extensions installed in that
-distribution, from its own server. A desktop window paired with the desktop draws that
+`extension.reportRegistry`. Every server that hosts extensions offers its own
+agents the app's tools for them (`src/server/extensions/extension-agent-tools.ts`):
+`extension.list` and `extension.status`, `extension.create` and
+`extension.guide`, the dev loop (`extension.dev.*`, with `extension.dev.panel`,
+which draws a surface panel headlessly on that server), `extension.install`
+and `extension.update`. Each acts on that server's own extensions, its own
+development folders and its own disk, and none of them approves anything: an
+install or a development folder that runs code waits for the person, who
+approves it over the owner-only lifecycle methods, as on the desktop. On a
+server with no window of its own, `extension.list` reads the modules that its
+kernel resolved, since no window reports a registry there.
+`extension.open` is offered only by the desktop's server, which has a window
+to show a panel in (see below). The desktop relays none of its extensions to
+the agents in its WSL distributions: not the tools that its extensions add,
+and not its own `extension.*` tools, which describe and make the extensions
+that run on Windows (`src/server/wsl/wsl-tool-relay.ts`). A distribution's
+agents get the tools of the extensions installed in that distribution, and
+the `extension.*` tools, from its own server. A desktop window paired with the desktop draws that
 desktop's extensions. A browser tab, an owner's included, holds every scope
 of its grant, and is refused only the terminals
 (`src/server/rpc/studio-browser-reach.ts`). It lists, installs, approves,
@@ -625,14 +637,16 @@ as a window does.
 
 Not built in this platform, and not offered by the SDK:
 
-- the app's own `extension.*` agent tools (list, status, install and the
-  development loop) on any server but the desktop app's own: an agent on a
-  standalone, WSL or SSH server gets the tools that the extensions installed
-  there add, and none of the tools that list, inspect or develop extensions;
-
+- opening a panel on a screen from a server with no window of its own:
+  `extension.open` is offered only by the desktop's server, and an
+  extension's own `openPanel` opens nothing on a standalone, WSL or SSH
+  server. `visual.extension_shot`, which draws a frame in a hidden window, is
+  the desktop shell's; an agent anywhere sees a surface panel with
+  `extension.dev.panel`;
+- the CLI's dev loop (`npm run dev`) finding a server other than the
+  desktop's by itself: it needs `--data-dir` or `SPRINTENGINE_USER_DATA_DIR`
+  naming that server's data directory;
 - the components runtime (host-drawn controls an extension declares);
-- `install`, `update` and `open` of a published extension from the CLI or an
-  agent: they are the person's, in Settings;
 - a command that `replaces` a built-in action: commands bind to the fixed
   list of BuildDog actions;
 - signed official lists: the official catalogue, its kill list, owner records

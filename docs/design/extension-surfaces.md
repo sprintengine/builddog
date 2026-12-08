@@ -50,14 +50,14 @@ A2UI 1.0 gives:
 
 It does not give, and we add:
 
-| Missing from A2UI 1.0 | What we add | State |
-| --- | --- | --- |
-| List items are keyed by position. | A template names a `key`, and the reader keys items by it. | Built |
-| No function to set a path, and no conditional visibility. | `set`, `toggle` and `clear`, and `visible` on every component. | Built |
-| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7). | Built in the reader and the worker |
-| No array insert or move. | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors |
-| Nothing about several clients viewing one surface. | The shared model and the view model (section 6). | Built in the reader and the worker |
-| No React Native renderer. | The phone's renderer is ours (section 11). | Not yet built |
+| Missing from A2UI 1.0                                                    | What we add                                                                                    | State                              |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------- |
+| List items are keyed by position.                                        | A template names a `key`, and the reader keys items by it.                                     | Built                              |
+| No function to set a path, and no conditional visibility.                | `set`, `toggle` and `clear`, and `visible` on every component.                                 | Built                              |
+| No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7).                                                      | Built in the reader and the worker |
+| No array insert or move.                                                 | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors                 |
+| Nothing about several clients viewing one surface.                       | The shared model and the view model (section 6).                                               | Built in the reader and the worker |
+| No React Native renderer.                                                | The phone's renderer is ours (section 11).                                                     | Not yet built                      |
 
 ## 3. The catalogue in its data form (built)
 
@@ -109,7 +109,7 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
   references `#/$defs/ChildList`: the ids of other components in order, or one
   template. Text, Heading and BoardCard take both, and the text comes first.
 - **Templates.** A template is `{"componentId": "row", "path": "/tasks",
-  "key": "id"}`. All three fields are required and there are no others. `key`
+"key": "id"}`. All three fields are required and there are no others. `key`
   is a path, relative to the item, whose value (a string or a number)
   identifies the item. Two items with the same key, or an item with no key,
   are left out with a warning.
@@ -127,26 +127,26 @@ from the same table by `packages/extension-sdk/src/components/surface-catalog.ts
   (`allowedCallers: "rendererOnly"`). They keep the argument names of the A2UI
   basic catalogue.
 
-| Function | Arguments | Returns |
-| --- | --- | --- |
-| `set` | `path`, `value` | nothing; writes the viewer's own copy of the data |
-| `toggle` | `path` | nothing; flips a boolean, and a missing value becomes true |
-| `clear` | `path` | nothing; removes the value |
-| `required` | `value` | a check: not null, not empty text, not an empty list |
-| `regex` | `value`, `pattern` | a check: the whole value matches a pattern of the safe subset (section 10) |
-| `length` | `value`, `min?`, `max?` | a check |
-| `numeric` | `value`, `min?`, `max?` | a check |
-| `email` | `value` | a check |
-| `and`, `or` | `values`, at most 64 | a boolean |
-| `not` | `value` | a boolean |
-| `formatString` | `value` | text with each `${path}` replaced by a text, a number or a boolean; a call, an object or a list is left empty |
-| `formatNumber` | `value`, `decimals?`, `grouping?` | text in the viewer's language |
-| `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?` | text in the viewer's language |
-| `formatDate` | `value`, `format` | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts |
-| `pluralize` | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text |
-| `openUrl` | `url` | nothing; opens an https, http or mailto address, and only from a press |
-| `openChat` | `id` | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press |
-| `openFile` | `path`, `line?`, `column?` | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
+| Function         | Arguments                                                 | Returns                                                                                                                                                                                              |
+| ---------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set`            | `path`, `value`                                           | nothing; writes the viewer's own copy of the data                                                                                                                                                    |
+| `toggle`         | `path`                                                    | nothing; flips a boolean, and a missing value becomes true                                                                                                                                           |
+| `clear`          | `path`                                                    | nothing; removes the value                                                                                                                                                                           |
+| `required`       | `value`                                                   | a check: not null, not empty text, not an empty list                                                                                                                                                 |
+| `regex`          | `value`, `pattern`                                        | a check: the whole value matches a pattern of the safe subset (section 10)                                                                                                                           |
+| `length`         | `value`, `min?`, `max?`                                   | a check                                                                                                                                                                                              |
+| `numeric`        | `value`, `min?`, `max?`                                   | a check                                                                                                                                                                                              |
+| `email`          | `value`                                                   | a check                                                                                                                                                                                              |
+| `and`, `or`      | `values`, at most 64                                      | a boolean                                                                                                                                                                                            |
+| `not`            | `value`                                                   | a boolean                                                                                                                                                                                            |
+| `formatString`   | `value`                                                   | text with each `${path}` replaced by a text, a number or a boolean; a call, an object or a list is left empty                                                                                        |
+| `formatNumber`   | `value`, `decimals?`, `grouping?`                         | text in the viewer's language                                                                                                                                                                        |
+| `formatCurrency` | `value`, `currency`, `decimals?`, `grouping?`             | text in the viewer's language                                                                                                                                                                        |
+| `formatDate`     | `value`, `format`                                         | text, by a pattern of y, M, d, E, H, h, m, s and a, at most 64 characters and 32 parts                                                                                                               |
+| `pluralize`      | `value`, `other`, and `zero`, `one`, `two`, `few`, `many` | text                                                                                                                                                                                                 |
+| `openUrl`        | `url`                                                     | nothing; opens an https, http or mailto address, and only from a press                                                                                                                               |
+| `openChat`       | `id`                                                      | nothing; brings a chat of the surface's workspace to the front, by its agent id, and only from a press                                                                                               |
+| `openFile`       | `path`, `line?`, `column?`                                | nothing; brings a file of the surface's workspace to the front, by its path there, with its editor at a line and a column (whole numbers from 1; a column only beside a line), and only from a press |
 
 `openChat` and `openFile` take what the window's `tabs.focus` takes, so a
 client brings a chat or a file forward as a code panel does today. The reader
@@ -182,22 +182,22 @@ plain TypeScript.
 
 ```ts
 const reader = createSurfaceReader({
-  send(up) {},            // a SurfaceUp for the worker: an action, with its number
-  openUrl(url) {},        // after a press only
-  openChat(id) {},        // after a press only
-  openFile({ path, line, column }) {},  // after a press only
-  locale: 'en',           // for the format functions
-  timeZone: undefined,    // the machine's own
-  now: Date.now,          // stamps each action
+  send(up) {}, // a SurfaceUp for the worker: an action, with its number
+  openUrl(url) {}, // after a press only
+  openChat(id) {}, // after a press only
+  openFile({ path, line, column }) {}, // after a press only
+  locale: 'en', // for the format functions
+  timeZone: undefined, // the machine's own
+  now: Date.now, // stamps each action
 })
-reader.receive(down)      // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence, refused? }
-reader.apply(messages)    // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
-reader.view()             // the tree for ComponentsView, already checked by parseComponentTree
-reader.dispatch(callback, args, { edit, gesture })  // ComponentsView's dispatch, and the window's grant
-reader.read('/path')      // the data as it is drawn
-reader.revision           // the revision that the last envelope carried
-reader.pendingEdits       // the numbers of the edits that wait for the worker
-reader.subscribe(listener)  // called after anything that changes the view
+reader.receive(down) // a SurfaceDown: { ok: true, refused? } or { ok: false, error: sentence, refused? }
+reader.apply(messages) // A2UI messages with no envelope, one or a list: { ok: true } or { ok: false, error }
+reader.view() // the tree for ComponentsView, already checked by parseComponentTree
+reader.dispatch(callback, args, { edit, gesture }) // ComponentsView's dispatch, and the window's grant
+reader.read('/path') // the data as it is drawn
+reader.revision // the revision that the last envelope carried
+reader.pendingEdits // the numbers of the edits that wait for the worker
+reader.subscribe(listener) // called after anything that changes the view
 reader.surfaceId
 reader.dispose()
 ```
@@ -270,7 +270,7 @@ What it does:
   render tags the control's `$edit` with the newest edit it has applied.
 - **An event becomes one action message** for the worker:
   `{"version": "1.0", "action": {"name", "surfaceId", "sourceComponentId",
-  "timestamp", "context", "userMessage"?}}`, with the context resolved against
+"timestamp", "context", "userMessage"?}}`, with the context resolved against
   the data at the item where it was pressed, sent as a `SurfaceUp` with the
   revision that the viewer had and the action's number.
   What a control itself reports (a Board's move, a Table's sort, a Tree's
@@ -330,21 +330,21 @@ through unchanged. The host passes the translator the sentences that are drawn
 in place of what cannot be mapped (`BasicCatalogCopy`), from
 `copy.extensions.basicCatalog` in `src/shared/copy/en.ts`.
 
-| Basic | Ours |
-| --- | --- |
-| `Text` | `Text`; `caption` is muted small text; a literal text that starts with `#`, `##` or `###` is a `Heading` |
-| `Row` | `Row`; `spaceBetween` is `between` |
-| `Column` | `Stack` |
-| `List` | `Stack`, or `Row` when it is horizontal |
-| `Card` | `Card`, its `child` as its children |
-| `Tabs` | `Tabs`, with a `Tab` for each tab |
-| `Divider` | `Separator` |
-| `Button` | `Button` with its child Text's text; `IconButton` when its child is an Icon; `primary` is solid and accent, `borderless` is ghost |
-| `TextField` | `Input`, or `Textarea` for `longText`; `obscured` is a password |
-| `CheckBox` | `Checkbox` |
-| `ChoicePicker` with one choice | `RadioGroup` |
-| `Slider` | `Slider`, its `steps` as a `step` |
-| `Icon` | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark |
+| Basic                          | Ours                                                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `Text`                         | `Text`; `caption` is muted small text; a literal text that starts with `#`, `##` or `###` is a `Heading`                          |
+| `Row`                          | `Row`; `spaceBetween` is `between`                                                                                                |
+| `Column`                       | `Stack`                                                                                                                           |
+| `List`                         | `Stack`, or `Row` when it is horizontal                                                                                           |
+| `Card`                         | `Card`, its `child` as its children                                                                                               |
+| `Tabs`                         | `Tabs`, with a `Tab` for each tab                                                                                                 |
+| `Divider`                      | `Separator`                                                                                                                       |
+| `Button`                       | `Button` with its child Text's text; `IconButton` when its child is an Icon; `primary` is solid and accent, `borderless` is ghost |
+| `TextField`                    | `Input`, or `Textarea` for `longText`; `obscured` is a password                                                                   |
+| `CheckBox`                     | `Checkbox`                                                                                                                        |
+| `ChoicePicker` with one choice | `RadioGroup`                                                                                                                      |
+| `Slider`                       | `Slider`, its `steps` as a `step`                                                                                                 |
+| `Icon`                         | `Icon`, by `BASIC_ICONS`; any other name in our spelling, which draws the neutral mark                                            |
 
 What cannot be mapped is drawn as a muted line of text that says so:
 
@@ -605,14 +605,14 @@ A panel is data, so it cannot script a gesture. Each interactive component has
 its behaviour defined once in the catalogue and built once in each renderer,
 and it works on the reader's data with no round trip.
 
-| Component | What the person does | What changes at once | What is sent, and when |
-| --- | --- | --- | --- |
-| Board | drags a card and drops it; Alt and an arrow key; "Move to" a lane in the card's context menu | the card in the reader's copy, as a pending edit, with the bound counts of the two lanes | one action on the drop, the key or the menu item, with the move as `$event` and the edit's number; nothing while dragging |
-| Drawer, Dialog | closes it: Escape, the scrim, its close or cancel button | its `open` path under `/view` | nothing |
-| Dialog | confirms | its `open` path, closed | the confirm's action |
-| Menu with a button | opens it, chooses an item, presses outside | its `open` path under `/view`, when it has one | the item's action, if it has one |
-| Input, Textarea, Select, RadioGroup, Checkbox, DateTimeInput, AgentPicker | types, picks, ticks | the bound path | nothing; the values go with the next action that names them in its context |
-| Button, IconButton, MenuItem, Link with `openUrl`, `openChat` or `openFile` | presses | nothing | nothing; the host opens the link, the chat or the file |
+| Component                                                                   | What the person does                                                                         | What changes at once                                                                     | What is sent, and when                                                                                                    |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Board                                                                       | drags a card and drops it; Alt and an arrow key; "Move to" a lane in the card's context menu | the card in the reader's copy, as a pending edit, with the bound counts of the two lanes | one action on the drop, the key or the menu item, with the move as `$event` and the edit's number; nothing while dragging |
+| Drawer, Dialog                                                              | closes it: Escape, the scrim, its close or cancel button                                     | its `open` path under `/view`                                                            | nothing                                                                                                                   |
+| Dialog                                                                      | confirms                                                                                     | its `open` path, closed                                                                  | the confirm's action                                                                                                      |
+| Menu with a button                                                          | opens it, chooses an item, presses outside                                                   | its `open` path under `/view`, when it has one                                           | the item's action, if it has one                                                                                          |
+| Input, Textarea, Select, RadioGroup, Checkbox, DateTimeInput, AgentPicker   | types, picks, ticks                                                                          | the bound path                                                                           | nothing; the values go with the next action that names them in its context                                                |
+| Button, IconButton, MenuItem, Link with `openUrl`, `openChat` or `openFile` | presses                                                                                      | nothing                                                                                  | nothing; the host opens the link, the chat or the file                                                                    |
 
 - **Board.** Its lanes and cards come from data through keyed templates. While
   a card is dragged, only the window's drawing changes (the card in flight,
@@ -794,30 +794,30 @@ Authority (built):
 
 Limits:
 
-| Limit | Where | State |
-| --- | --- | --- |
-| One message: 512 KiB measured, 50,000 objects and lists, 128 deep | `SURFACE_MESSAGE_LIMITS` in `messages.ts`, before anything else reads it; each value is charged before it is queued | Built |
-| 5,000 components in a surface, for `createSurface` and `updateComponents` | `reader.ts` | Built |
-| Every path in a message (a binding, a template's path and key, the path of `set`, `toggle` and `clear`, an update's path): at most 1,024 characters and 32 segments | `PATH_LIMITS` in `messages.ts`, when a message is applied | Built |
-| 500,000 steps of work for one view or one action | `SURFACE_DRAW_BUDGET` in `reader.ts` | Built |
-| `and` and `or` take at most 64 values; a date pattern is at most 64 characters and 32 parts | the catalogue's function schemas, and `functions.ts` for a bound pattern | Built |
-| A `regex` pattern: at most 256 code points, written out, with no group and no `|`, of the safe subset; the tested text at most 2,000 characters | `patterns.ts`, when a message is applied | Built |
-| 50 levels deep | the A2UI package's own limit | Built |
-| The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB) | `parseComponentTree` | Built |
-| The data that a viewer holds: 512 KiB measured, 50,000 objects and lists, 128 deep | `reader.ts`, after each envelope | Built |
-| A shared model of 448 KiB measured, 40,000 objects and lists, 100 deep; a view of 32 KiB; one envelope to each viewer every 50 ms, of at most 256 messages | `SURFACE_PANEL_LIMITS` in `panel.ts` | Built |
-| At most 64 pending edits | `reader.ts` | Built |
-| One envelope down: 1 MiB of JSON, measured as text before it is parsed, in the server and again in the client. A full snapshot (a 448 KiB model, a 32 KiB view and the layout) fits | `STUDIO_SURFACE_LIMITS.downBytes`; `surface-hub.ts`, `surfacePanelSession.ts` | Built |
-| One action up: 64 KiB of JSON, refused at the door as `too_large`. An action carries a name and a small context, never a document | `STUDIO_SURFACE_LIMITS.upBytes`; the method's params | Built |
-| A refusal's sentence: 1,024 characters. Messages in one envelope: 256, the reader's own limit | `STUDIO_SURFACE_LIMITS` | Built |
-| `args`: 8 KiB of JSON and 32 deep, what `openPanel` takes | `STUDIO_SURFACE_LIMITS.argsBytes` | Built |
-| 32 surface panels followed by one connection. One window draws a panel for each pane tab that shows one, and no layout shows this many | `subscriptionsPerConnection` | Built |
-| 64 viewers of one panel, over every connection and workspace. The worker works out each change once for each viewer, so this bounds its work for one change | `viewersPerPanel` | Built |
-| 32 envelopes or 2 MiB waiting for one viewer. Past either, what waits is dropped and the viewer starts again from a fresh snapshot, so a slow client never holds more than a snapshot's worth | `queuedEnvelopes`, `queuedBytes` | Built |
-| A panel that ends its own viewer more than 8 times in 60 seconds is stopped with a sentence rather than looped. Only the panel's own closes count. It starts again once 60 seconds have passed, or when the person tries again | `surface-hub.ts` | Built |
-| A connection's own queue: a fresh viewer starts only while the connection holds less than half of its 1,024 frames and 4 MiB, with room for a full envelope. An envelope that would pass half ends the viewer and starts a fresh one when there is room, before the connection would have to start again itself. While the fresh one waits for room, the client is told in a sentence | `surface-hub.ts`, `backlog()` in `studio-rpc-connection.ts` | Built |
-| 64 actions waiting behind the running one, for one viewer | `waitingActions` | Built |
-| Capped lists, with a lane stating its real count | the author caps a list; a Lane binds `count`, which a move keeps right | Built in the reader; the cap is a rule for authors, in the guide |
+| Limit                                                                                                                                                                                                                                                                                                                                                                                 | Where                                                                                                               | State                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| One message: 512 KiB measured, 50,000 objects and lists, 128 deep                                                                                                                                                                                                                                                                                                                     | `SURFACE_MESSAGE_LIMITS` in `messages.ts`, before anything else reads it; each value is charged before it is queued | Built                                                            |
+| 5,000 components in a surface, for `createSurface` and `updateComponents`                                                                                                                                                                                                                                                                                                             | `reader.ts`                                                                                                         | Built                                                            |
+| Every path in a message (a binding, a template's path and key, the path of `set`, `toggle` and `clear`, an update's path): at most 1,024 characters and 32 segments                                                                                                                                                                                                                   | `PATH_LIMITS` in `messages.ts`, when a message is applied                                                           | Built                                                            |
+| 500,000 steps of work for one view or one action                                                                                                                                                                                                                                                                                                                                      | `SURFACE_DRAW_BUDGET` in `reader.ts`                                                                                | Built                                                            |
+| `and` and `or` take at most 64 values; a date pattern is at most 64 characters and 32 parts                                                                                                                                                                                                                                                                                           | the catalogue's function schemas, and `functions.ts` for a bound pattern                                            | Built                                                            |
+| A `regex` pattern: at most 256 code points, written out, with no group and no `                                                                                                                                                                                                                                                                                                       | `, of the safe subset; the tested text at most 2,000 characters                                                     | `patterns.ts`, when a message is applied                         | Built |
+| 50 levels deep                                                                                                                                                                                                                                                                                                                                                                        | the A2UI package's own limit                                                                                        | Built                                                            |
+| The drawn tree's limits (5,000 nodes, 64 deep, 512 KiB)                                                                                                                                                                                                                                                                                                                               | `parseComponentTree`                                                                                                | Built                                                            |
+| The data that a viewer holds: 512 KiB measured, 50,000 objects and lists, 128 deep                                                                                                                                                                                                                                                                                                    | `reader.ts`, after each envelope                                                                                    | Built                                                            |
+| A shared model of 448 KiB measured, 40,000 objects and lists, 100 deep; a view of 32 KiB; one envelope to each viewer every 50 ms, of at most 256 messages                                                                                                                                                                                                                            | `SURFACE_PANEL_LIMITS` in `panel.ts`                                                                                | Built                                                            |
+| At most 64 pending edits                                                                                                                                                                                                                                                                                                                                                              | `reader.ts`                                                                                                         | Built                                                            |
+| One envelope down: 1 MiB of JSON, measured as text before it is parsed, in the server and again in the client. A full snapshot (a 448 KiB model, a 32 KiB view and the layout) fits                                                                                                                                                                                                   | `STUDIO_SURFACE_LIMITS.downBytes`; `surface-hub.ts`, `surfacePanelSession.ts`                                       | Built                                                            |
+| One action up: 64 KiB of JSON, refused at the door as `too_large`. An action carries a name and a small context, never a document                                                                                                                                                                                                                                                     | `STUDIO_SURFACE_LIMITS.upBytes`; the method's params                                                                | Built                                                            |
+| A refusal's sentence: 1,024 characters. Messages in one envelope: 256, the reader's own limit                                                                                                                                                                                                                                                                                         | `STUDIO_SURFACE_LIMITS`                                                                                             | Built                                                            |
+| `args`: 8 KiB of JSON and 32 deep, what `openPanel` takes                                                                                                                                                                                                                                                                                                                             | `STUDIO_SURFACE_LIMITS.argsBytes`                                                                                   | Built                                                            |
+| 32 surface panels followed by one connection. One window draws a panel for each pane tab that shows one, and no layout shows this many                                                                                                                                                                                                                                                | `subscriptionsPerConnection`                                                                                        | Built                                                            |
+| 64 viewers of one panel, over every connection and workspace. The worker works out each change once for each viewer, so this bounds its work for one change                                                                                                                                                                                                                           | `viewersPerPanel`                                                                                                   | Built                                                            |
+| 32 envelopes or 2 MiB waiting for one viewer. Past either, what waits is dropped and the viewer starts again from a fresh snapshot, so a slow client never holds more than a snapshot's worth                                                                                                                                                                                         | `queuedEnvelopes`, `queuedBytes`                                                                                    | Built                                                            |
+| A panel that ends its own viewer more than 8 times in 60 seconds is stopped with a sentence rather than looped. Only the panel's own closes count. It starts again once 60 seconds have passed, or when the person tries again                                                                                                                                                        | `surface-hub.ts`                                                                                                    | Built                                                            |
+| A connection's own queue: a fresh viewer starts only while the connection holds less than half of its 1,024 frames and 4 MiB, with room for a full envelope. An envelope that would pass half ends the viewer and starts a fresh one when there is room, before the connection would have to start again itself. While the fresh one waits for room, the client is told in a sentence | `surface-hub.ts`, `backlog()` in `studio-rpc-connection.ts`                                                         | Built                                                            |
+| 64 actions waiting behind the running one, for one viewer                                                                                                                                                                                                                                                                                                                             | `waitingActions`                                                                                                    | Built                                                            |
+| Capped lists, with a lane stating its real count                                                                                                                                                                                                                                                                                                                                      | the author caps a list; a Lane binds `count`, which a move keeps right                                              | Built in the reader; the cap is a rule for authors, in the guide |
 
 An envelope that is too large, or that is not one, ends the viewer, and the
 client is told in one sentence. The subscription then waits until the worker
@@ -895,7 +895,7 @@ Nobody uses extensions yet, so there is no transition.
   or nothing, and an overlay with a bound `open` inside a template's item.
 - **The panel.** `definePanel({ id, layout, load, view, actions })` answers
   `{ id, server, model(workspaceId), setLayout(layout), view(viewerId),
-  views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
+views(workspaceId), viewers(), settled(), forget(workspaceId) }`.
   `forget` drops the model of a workspace that nobody views, and the panel
   never drops one by itself. A model has `read`,
   `write(path, value)`, `remove(path)`, `replace(value)`, `update(recipe)`
@@ -1028,6 +1028,21 @@ Settled:
   exist, an action and an envelope that are too large, and a switch off and on
   and a killed worker, each followed by a fresh snapshot. `SurfacePanelView.test.tsx` draws a real
   panel through the session that every client uses.
+- **The app's tools for extensions are every server's.** `extension.list`,
+  `extension.status`, `extension.create`, `extension.guide`, the dev loop
+  (`extension.dev.*`), `extension.install` and `extension.update` are composed
+  by the module kernel of each server that hosts extensions
+  (`src/server/extensions/extension-agent-tools.ts`), over that server's own
+  extensions, development folders and disk. The desktop's server uses the same
+  composition. An agent sees a surface panel with `extension.dev.panel`
+  (`src/server/extensions/surfaces/surface-check-tools.ts`): a headless viewer
+  on the server, through the surface hub, the surface reader and the SDK's
+  headless window, which needs no window and acts as the caller. The proof is
+  the last test in `src/server/studio-server.extensions.test.ts`: an agent on
+  a standalone server creates a project from `surface-panel`, loads it from
+  its folder, is refused the panel until the person approves it, draws and
+  changes the panel, and installs the extension, which then waits for the
+  person.
 
 Open:
 
@@ -1041,3 +1056,16 @@ Open:
   chat or a file does nothing, since the window has no host of the extension
   to route it through.
 - **The phone** does not draw surface panels yet (section 11).
+- **Opening a panel on a screen from a server with no window.** `extension.open`
+  and an extension's own `openPanel` show a panel in a window of the machine
+  that the server runs on, which only the desktop's server has. A standalone,
+  WSL or SSH server does not offer `extension.open`, and an extension's
+  `openPanel` there opens nothing. Asking the clients that follow that server
+  to open the tab needs a push that a client answers, and a rule for which
+  client opens it.
+- **The CLI's dev loop on a server that is not the desktop's.** `npm run dev`
+  in a project finds BuildDog by `--data-dir`, by
+  `SPRINTENGINE_USER_DATA_DIR`, or by the desktop app's own data folder, so on
+  another server it needs the server's data directory named. The agent's own
+  `extension.dev.*` tools need nothing: a save in a registered folder is read
+  again by the server that watches it.
