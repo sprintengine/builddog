@@ -134,7 +134,11 @@ export type AgentSurfacesDeps = {
    * its turn ends, at once when none runs. `source` names the press, so the
    * same press is held once.
    */
-  deliver(chat: AgentSurfaceChat, text: string, source: string): { ok: true; id?: string } | { ok: false; reason: string }
+  deliver(
+    chat: AgentSurfaceChat,
+    text: string,
+    source: string,
+  ): { ok: true; id?: string } | { ok: false; reason: string }
   /** Take back a held message, unless it went already or holds more than `text`. */
   withdraw?(id: string, text: string): void
   /** Whether the chat's agent is in a turn now. */
