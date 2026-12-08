@@ -155,7 +155,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             'What the project starts as. "surface-panel" (the default) is a panel that the worker owns as data ' +
             '(`definePanel`, `"ui": "surface"`) and that every client draws with BuildDog’s own controls: the ' +
             'desktop’s window, a paired window and a browser tab. Start there for any panel. The others: blank ' +
-            '(the smallest project that runs: a command), panel (a desktop-only panel that draws its own page ' +
+            '(a desktop-only panel that says hello: the smallest project that draws its own page), panel (a desktop-only panel that draws its own page ' +
             'in a frame, `"ui": "html"`, shown only in the desktop’s own window: choose it only when the panel ' +
             'must own its pixels), door (a desktop-only page of its own, opened from the Extensions page), ' +
             'editor (a desktop-only custom editor for a file type), chat-companion (an agent working in chats ' +
