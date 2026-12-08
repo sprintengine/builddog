@@ -145,6 +145,13 @@ export function createSurfacePanelHub(options: {
    * then bounded by the server's workspaces. Absent, every id is taken.
    */
   workspaceExists?: (workspaceId: string) => boolean
+  /**
+   * Whether the extension installed here declares `panelId` as a panel that
+   * draws its own page (`"ui": "html"`), which only the desktop's own window
+   * shows. Such a panel is refused with a sentence that says so, not one
+   * that says the extension has no such panel.
+   */
+  drawsOwnPage?: (extensionId: string, panelId: string) => boolean
   log?: (message: string) => void
   now?: () => number
   setTimer?: (run: () => void, ms: number) => () => void
@@ -384,6 +391,8 @@ export function createSurfacePanelHub(options: {
         }
       if (ofPanel >= STUDIO_SURFACE_LIMITS.viewersPerPanel)
         return { ok: false, code: 'busy', message: surfaces.tooManyViewers(STUDIO_SURFACE_LIMITS.viewersPerPanel) }
+      if (options.drawsOwnPage?.(extensionId, panelId) === true)
+        return { ok: false, code: 'not_found', message: surfaces.desktopOnly }
       const standing = options.workers()?.surfaceStanding(extensionId, panelId) ?? 'absent'
       if (standing === 'undeclared')
         return { ok: false, code: 'not_found', message: surfaces.notDeclared(extensionId, panelId) }

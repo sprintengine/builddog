@@ -367,13 +367,13 @@ nothing keeps the in-window mount). The frame's document is built by the
 BuildDog (`extension.frame`, under the new capability `extension-frames`): its
 policy (no network, `sandbox allow-scripts`), the theme's tokens and BuildDog's
 kit, a bootstrap that builds `studio`, and the extension's verified entry
-with the modules it imports, transpiled as written. A
-browser loads it from the BuildDog's `/ext-frame/<hash>`, inside the BuildDog's
-wrapper document `/ext-frame-host/<hash>` on the same origin, whose policy
-(`frame-src` naming that one document, no script) keeps the frame from being
-navigated anywhere else; a desktop window,
-local or paired, stages it with its shell and loads it from
-`studio-ext://frame/<hash>`. The frame speaks an envelope
+with the modules it imports, transpiled as written. Only the desktop's own
+window draws it: the window stages it with its shell and loads it from
+`studio-ext://frame/<hash>`. The BuildDog builds the document only for that
+window and for the desktop's shell, and refuses `extension.frame` to every
+other connection, a browser tab and a paired window included. A browser tab
+once loaded the document from `/ext-frame/<hash>` inside a wrapper document at
+`/ext-frame-host/<hash>`; both routes are gone. The frame speaks an envelope
 (`{ se: 1, kind, … }`, `src/shared/extension-frames.ts`) to the window, which
 holds it to the frame's budget (64 KiB a message, 120 messages in 10 s) and
 passes each host call to the BuildDog as `extension.call`, checked there as the
@@ -549,8 +549,7 @@ brings that chat forward in that window alone, only once the chat or file
 tab is found, and only while the person can see the surface that asked.
 Anything else answers `{ focused: false }`. Before any of that, the window
 refuses a call that no press of the person's set off (`not_permitted`): a
-components panel spends a gesture, and a frame that draws itself needs the
-person's activation while it holds the keyboard, and is admitted once and
+frame needs the person's activation while it holds the keyboard, and is admitted once and
 then not again for a second (`LINK_OPEN_COOLDOWN_MS`), as a sealed visual's
 link is. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,
@@ -1491,8 +1490,8 @@ and `extension.call` (a frame's host call, once per command id, naming the
 frame document it came from as `frame`), under
 `extensions:read`, each call held to the extension's approval, the approval
 its document was built under (`frame_outdated` when that is less), and the
-connection's own grant. A browser draws the frame inside
-`/ext-frame-host/<hash>`. Offered with `extension-host`. A client draws no
+connection's own grant. Only the desktop's own window and its shell are
+given a document. Offered with `extension-host`. A client draws no
 extension surface without it.
 `extension-host` (2026-11-18) is the `modules` capability renamed, with
 everything it offered: modules are called extensions everywhere a person or a

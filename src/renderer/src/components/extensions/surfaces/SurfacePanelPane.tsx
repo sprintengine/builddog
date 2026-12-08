@@ -8,6 +8,8 @@ import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { usePaneChat } from '../../panels/agentChat/paneChat'
+import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
+import { createExtensionOpener, type ExtensionOpener } from '../extensionOpener'
 import { createSurfacePanelSession, type SurfacePanelSession } from './surfacePanelSession'
 import { SurfacePanelView } from './SurfacePanelView'
 
@@ -16,8 +18,8 @@ import { SurfacePanelView } from './SurfacePanelView'
 // window's own Studio for its own chats, and the chat's machine for a chat on
 // another machine, reached through the client that the window holds to it.
 // A browser tab's chats are its server's, so it draws that server's panels.
-
-const MAILTO = /^mailto:/iu
+// A web address that the panel opens is asked of the person first
+// (extensionOpener.ts).
 
 export function SurfacePanelPane({
   extensionKey,
@@ -25,6 +27,7 @@ export function SurfacePanelPane({
   workspaceId,
   paneTabId,
   host,
+  extensionName,
 }: {
   extensionKey: string
   panelId: string
@@ -33,6 +36,8 @@ export function SurfacePanelPane({
   paneTabId?: string
   /** The extension's host in this window, when this window's Studio runs it: where a press opens a link, a chat or a file. */
   host?: InternalRendererHost
+  /** The extension's name, as the question before opening a link gives it; absent, its key. */
+  extensionName?: string
 }): ReactElement {
   const chat = usePaneChat(workspaceId)
   const route = chat.environment?.route ?? null
@@ -42,6 +47,10 @@ export function SurfacePanelPane({
   // What the tab was last opened with. Taking it hands it over once, so it is kept here for a session that the
   // effect makes again while the tab shows (the chat's machine or the window's host changed).
   const openArgs = useRef<{ tab: string; args: unknown } | null>(null)
+  const dialogs = useOptionalConfirmDialog()
+  const dialogsRef = useRef(dialogs)
+  dialogsRef.current = dialogs
+  const opener = useRef<ExtensionOpener>(async () => false)
 
   useEffect(() => {
     let ended = false
@@ -55,10 +64,19 @@ export function SurfacePanelPane({
       release = () => hold.release()
       client = hold.client
     } else client = windowStudioClient()
-    const openUrl = (url: string): void => {
-      if (MAILTO.test(url)) window.open(url, '_blank', 'noopener,noreferrer')
-      else void host?.openExternal(url)
-    }
+    // Closing the panel withdraws a question about a link that is still open.
+    const closing = new AbortController()
+    opener.current = createExtensionOpener({
+      extensionKey,
+      extensionName: extensionName ?? extensionKey,
+      dialog: () => dialogsRef.current,
+      // A pane whose extension runs on another machine has no host here: the window's own link path opens it.
+      openWeb: async (url) =>
+        host ? (await host.openExternal(url)).ok : ((await window.api?.openExternal?.(url))?.ok ?? false),
+      openMail: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
+      signal: closing.signal,
+    })
+    const openUrl = (url: string): void => void opener.current(url)
     void client.then(
       (studio) => {
         if (ended) return
@@ -108,11 +126,12 @@ export function SurfacePanelPane({
       : null
     return () => {
       ended = true
+      closing.abort()
       stopOpens?.()
       made?.close()
       release()
     }
-  }, [extensionKey, panelId, workspaceId, paneTabId, route, machineName, chat.chatId, host])
+  }, [extensionKey, extensionName, panelId, workspaceId, paneTabId, route, machineName, chat.chatId, host])
 
   if (failure) {
     return (
@@ -123,12 +142,6 @@ export function SurfacePanelPane({
   }
   if (!session) return <div className="h-full" aria-busy="true" />
   return (
-    <SurfacePanelView
-      session={session}
-      openLink={(href) =>
-        MAILTO.test(href) ? window.open(href, '_blank', 'noopener,noreferrer') : void host?.openExternal(href)
-      }
-      locale={navigator.language}
-    />
+    <SurfacePanelView session={session} openLink={(href) => void opener.current(href)} locale={navigator.language} />
   )
 }

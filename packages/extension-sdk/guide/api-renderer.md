@@ -1,13 +1,18 @@
-# The surface's `studio`
+# A frame's `studio`: the desktop-only kind
 
-Each panel, door, settings section and custom editor in extension.json names an `entry`: a
-module exporting `mount` (`.ts`, `.tsx`, `.js`, … loaded as written, with the
-files it imports by relative paths; the `rules` topic). BuildDog draws the surface in a sandboxed frame of
-its own, on the desktop app and a desktop window paired with it, loads the
-entry there and calls `mount` with the
-frame's root element and a `studio` object. (An extension runs on the
-BuildDog server that it is installed on, which may be another machine's than
-the desktop's.)
+This topic is about frames: a panel with `"ui": "html"`, a door, a settings
+section and a custom editor. A frame runs the extension's code in the
+desktop's own window, and only there: a browser tab, a desktop window paired
+with the machine and the phone do not show it. A panel that a paired window
+and a browser tab should draw too is a surface panel, which runs no code in any window (the
+`panels` topic). Choose a frame only for what must own its pixels at the
+desktop, such as a custom editor.
+
+Each frame in extension.json names an `entry`: a module exporting `mount`
+(`.ts`, `.tsx`, `.js`, … loaded as written, with the files it imports by
+relative paths; the `rules` topic). BuildDog draws the surface in a sandboxed
+frame of its own, loads the entry there and calls `mount` with the frame's
+root element and a `studio` object.
 
 ```ts
 import type { ExtensionMount } from '@builddog/extension-sdk'
@@ -40,8 +45,7 @@ you inject yourself as inline `<script>` text or an inline `on*=` handler
 with `addEventListener`. A frame you make runs no script. Everything the
 surface needs from BuildDog it asks for with `studio.host.call`, and BuildDog
 checks every call twice: against the permissions the person approved for the
-extension, and against what the person, device or browser that opened the
-surface may do themselves. A frame sends at most 120 messages in any 10
+extension, and against what whoever opened the surface may do themselves. A frame sends at most 120 messages in any 10
 seconds, each at most 64 KiB.
 
 ## `studio`

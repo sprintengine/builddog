@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { build, type Plugin } from 'esbuild'
+import { build } from 'esbuild'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import { EXTENSION_MANIFEST_SINCE } from '../src/extension-manifest.js'
@@ -24,22 +24,7 @@ beforeAll(async () => {
   const sdk = join(workDir, 'sdk')
   mkdirSync(sdk, { recursive: true })
   copyFileSync(join(SOURCE, 'package.json'), join(sdk, 'package.json'))
-  const ownRuntime: Plugin = {
-    name: 'components-runtime',
-    setup(on) {
-      on.onResolve({ filter: /^\.\/components\/index\.js$/ }, () => ({ path: './components/index.js', external: true }))
-    },
-  }
-  for (const entry of [
-    'cli',
-    'check-worker',
-    'check-panel',
-    'test-register',
-    'index',
-    'testing',
-    'source-modules',
-    'components/index',
-  ])
+  for (const entry of ['cli', 'check-worker', 'check-panel', 'test-register', 'index', 'testing', 'source-modules'])
     await build({
       entryPoints: [join(SOURCE, 'src', `${entry}.ts`)],
       bundle: true,
@@ -47,7 +32,6 @@ beforeAll(async () => {
       format: 'esm',
       outfile: join(sdk, 'dist', `${entry}.js`),
       external: ['react', 'react-dom', 'react-dom/*'],
-      ...(entry === 'components/index' ? {} : { plugins: [ownRuntime] }),
       banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
       logLevel: 'silent',
     })

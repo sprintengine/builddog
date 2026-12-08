@@ -12,7 +12,6 @@ import { createModuleLifecycle, liveModuleIds, summarizeModules, type ModuleLife
 import { createModuleRegistryMirror } from './registry-mirror'
 import { extensionManifest, HELLO_MOUNT_SOURCE, writeExtensionFolder } from '../../../tests/extension-folder'
 import { EXTENSION_FRAME_THEMES } from '../../shared/extension-frame-themes.generated'
-import { extensionFrameDocuments } from '../../server/extensions/frames/frame-cache'
 import { extensionFrameHash } from '../../server/extensions/frames/frame-document'
 import {
   createExtensionApprovalReader,
@@ -206,7 +205,6 @@ test('an approved extension’s surface is drawn from its verified entry, in the
   const frame = await lifecycle.frame({ moduleId: 'local.deck', point: 'doors', id: 'deck', theme: 'nord' })
   assert.ok(frame.ok)
   assert.equal(frame.hash, extensionFrameHash(frame.html))
-  assert.equal(extensionFrameDocuments.get(frame.hash), frame.html)
   // Its calls are held to what the approval held when it was built.
   const discovery = createExtensionDiscovery({ moduleRoot: () => root, dataDir })
   const grant = createExtensionFrameGrant({

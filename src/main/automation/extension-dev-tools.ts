@@ -440,7 +440,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
     {
       name: 'extension.dev.request',
       description:
-        'Call one of an extension worker’s methods (`studio.registerMethods`) the way its frame’s ' +
+        'Call one of an extension worker’s methods (`studio.registerMethods`) the way a desktop-only frame’s ' +
         '`studio.methods().read/operate` does, starting the worker if it is not running, and answer what it answered.',
       inputSchema: {
         type: 'object',
@@ -523,7 +523,9 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
       name: 'extension.dev.emit',
       description:
         'Send an extension’s open frames a push (`studio.on("push")`), as its worker’s `studio.emit` would: to ' +
-        'test how a panel reacts without making the worker send it.',
+        'test how a desktop-only frame (a panel with "ui": "html", a door, a settings section) reacts without ' +
+        'making the worker send it. A surface panel has no frame and hears nothing here; drive it with ' +
+        '`extension.dev.panel`, or in a test with the testing kit’s `openSurface`.',
       inputSchema: {
         type: 'object',
         properties: { ...target, topic: { type: 'string' }, payload: {} },

@@ -25,22 +25,27 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   {
     id: 'start',
     summary:
-      'Read first: what an extension is, the project layout, the first steps, the no-build dev loop (npm run dev, approve once, save and read what came back), testing without BuildDog, and what done means.',
+      'Read first: what an extension is, the project layout, the first steps toward a surface panel, the no-build dev loop (npm run dev, approve once, save and read what came back), testing without BuildDog, and what done means.',
+  },
+  {
+    id: 'panels',
+    summary:
+      'A panel that the worker owns and every BuildDog client draws: the manifest, definePanel, the shared model and each viewer’s `/view`, actions and refusals, moves on a board, limits, testing with openSurface and check scenarios, and loading it from a folder while you write it.',
+  },
+  {
+    id: 'components',
+    summary:
+      'The catalogue of components that a surface panel is made of, with an example of each family: layout, text, actions, inputs, lists, tables and trees, boards, menus, dialogs and drawers, moments, choosing an agent, and their limits.',
   },
   {
     id: 'dev-loop',
     summary:
-      'The builddog-extension commands (validate, inspect, test, check, dev load/watch/…, shot): every flag, the --json answers, the watch events, error and exit codes.',
+      'The builddog-extension commands (validate, inspect, test, check, dev load, dev watch and the other dev commands, shot): every flag, the --json answers, the watch events, and the error and exit codes.',
   },
   {
     id: 'surfaces',
     summary:
       'Which contribution or API adds what to BuildDog (panel, door, command, menu, MCP tool, chat, …), and its tier and permission.',
-  },
-  {
-    id: 'components',
-    summary:
-      'Components panels: a panel drawn with BuildDog’s own controls from the tree its module renders. Atoms and persistence, setup, talking to BuildDog, hot reload, testing with mountPanel, check scenarios, the catalogue and its limits.',
   },
   { id: 'manifest', summary: 'extension.json, field by field: tiers, contributions, ids, versions, paths.' },
   { id: 'permissions', summary: 'Every permission, what it allows, and which the host enforces.' },
@@ -51,7 +56,8 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   },
   {
     id: 'api-renderer',
-    summary: 'The `studio` a surface’s mount is handed in its frame: host calls, worker methods, events, ready().',
+    summary:
+      'The desktop-only kind: the `studio` that a frame’s mount is handed (an html panel, a door, a settings section, a custom editor), with its host calls, worker methods, events and ready().',
   },
   {
     id: 'api-main',
@@ -71,7 +77,8 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   { id: 'brokers', summary: 'API keys and GitHub through the host, never a token in the extension.' },
   {
     id: 'styling',
-    summary: 'Drawing a surface in its frame: plain DOM or JSX, the theme properties, BuildDog’s kit, your own CSS.',
+    summary:
+      'The desktop-only kind: drawing a frame of your own with plain DOM or JSX, the theme properties, BuildDog’s kit and your own CSS.',
   },
   {
     id: 'troubleshooting',

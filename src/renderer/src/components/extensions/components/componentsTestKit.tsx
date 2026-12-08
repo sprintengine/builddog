@@ -11,12 +11,12 @@ import type { ComponentsTree, ComponentsViewProps } from './componentsViewTypes'
 
 export type Sent = { callback: string; args: unknown[]; edit?: number }
 
-/** A node on the wire, as the runtime sends it. */
+/** A node of a tree, as the surface reader makes it. */
 export function n(type: string, props: Record<string, unknown> = {}, children: unknown[] = [], key?: string) {
   return { type, ...(key === undefined ? {} : { key }), props, children }
 }
 
-/** A callback prop, as the runtime sends a handler. */
+/** A callback prop, as the surface reader makes one. */
 export const cb = (id: string) => ({ $callback: id })
 
 export function checked(raw: unknown): ComponentsTree {

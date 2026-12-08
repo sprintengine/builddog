@@ -1,4 +1,4 @@
-// The stationary rule for a components panel's presses. A press on one of
+// The stationary rule for a surface panel's presses. A press on one of
 // Studio's own controls (a Button, IconButton, ListItem, Link or MenuItem) grants the
 // panel one gesture-gated call, such as opening a URL, but only when that
 // control has stood still for 500 ms: the same place in the tree, the same

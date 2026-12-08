@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A components panel's DateTimeInput: the schedule editor's day and time
+// A surface panel's DateTimeInput: the schedule editor's day and time
 // fields, showing an instant in this machine's zone and sending one back.
 
 import { act } from 'react'

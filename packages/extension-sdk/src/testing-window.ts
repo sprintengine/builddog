@@ -4,11 +4,8 @@
 // app), shows only what BuildDog would show (the selected tab, an open
 // Collapsible, an open overlay), and turns a press, a typed character, a
 // chosen menu item or a moved card into the callback that the tree names.
-//
-// Both kinds of panel that BuildDog draws with its own controls use it: a
-// components panel (testing-components.ts), whose tree its module renders,
-// and a surface panel (testing-surfaces.ts), whose tree the surface reader
-// builds from what the worker sends.
+// A surface panel under test (testing-surfaces.ts) draws here the tree that
+// the surface reader builds from what the worker sends.
 
 import { COMPONENT_EDIT_PROP, componentValueControl } from './components/catalog.js'
 import type { ComponentChild, ComponentNode } from './components/tree.js'

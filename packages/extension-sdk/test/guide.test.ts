@@ -8,7 +8,8 @@ import { join } from 'node:path'
 
 import { test } from 'vitest'
 
-import { COMPONENT_CATALOG, COMPONENT_EDIT_PROP, COMPONENT_LIMITS } from '../src/components/catalog.js'
+import { COMPONENT_CATALOG, COMPONENT_LIMITS } from '../src/components/catalog.js'
+import { componentsCatalogDocument } from '../src/components/surface-catalog.js'
 import {
   EXTENSION_GUIDE_TOPICS,
   defaultGuideRoot,
@@ -52,19 +53,40 @@ test('the topics a topic names exist, and none links a file or names the old ski
   }
 })
 
-test('the components topic lists every component of the catalogue, with each of its props', () => {
+test('the components topic lists every component of the catalogue, with each of its props as a panel writes them', () => {
   const text = readExtensionGuideTopic('components') ?? ''
-  for (const [name, entry] of Object.entries(COMPONENT_CATALOG)) {
+  const document = componentsCatalogDocument() as {
+    components: Record<string, { description: string; allOf: Array<{ properties?: object; required?: string[] }> }>
+  }
+  assert.deepEqual(Object.keys(document.components).sort(), Object.keys(COMPONENT_CATALOG).sort())
+  for (const [name, entry] of Object.entries(document.components)) {
     const row = text.split('\n').find((line) => line.startsWith(`| \`${name}\` |`))
     assert.ok(row, `the catalogue table has no row for ${name}`)
-    assert.ok(row.includes(` | ${entry.since} | `), `${name} arrived in catalogue ${entry.since}`)
-    for (const [prop, spec] of Object.entries(entry.props)) {
-      if (prop === COMPONENT_EDIT_PROP) continue
-      assert.ok(row.includes(`\`${prop}${spec.required ? '' : '?'}: `), `${name}'s row leaves out ${prop}`)
+    const since = /catalogue (\d+)/u.exec(entry.description)![1]
+    assert.ok(row.includes(` | ${since} | `), `${name} arrived in catalogue ${since}`)
+    const own = entry.allOf.find((part) => part.properties)!
+    const required = new Set(own.required ?? [])
+    for (const prop of Object.keys(own.properties!)) {
+      if (['component', 'visible', 'text', 'children'].includes(prop)) continue
+      assert.ok(row.includes(`\`${prop}${required.has(prop) ? '' : '?'}: `), `${name}'s row leaves out ${prop}`)
     }
   }
   assert.ok(text.includes(`| \`Select\` options | ${COMPONENT_LIMITS.maxSelectOptions}:`), 'the Select cap')
   assert.ok(text.includes(`| Nodes (components and texts) | ${COMPONENT_LIMITS.maxNodes} |`), 'the node cap')
+})
+
+test('every example in the components topic is a layout that the catalogue takes', async () => {
+  const { transform } = await import('sucrase')
+  const surfaces = await import('../src/surfaces/index.js')
+  const text = readExtensionGuideTopic('components') ?? ''
+  const blocks = [...text.matchAll(/```ts\n([\s\S]*?)```/gu)].map((found) => found[1]!)
+  assert.ok(blocks.length >= 10)
+  for (const block of blocks) {
+    const body = block.replace(/^import [^\n]*\n/gmu, '').trim()
+    const { code } = transform(`return (${body})`, { transforms: ['typescript'] })
+    const layout = new Function(...Object.keys(surfaces), code)(...Object.values(surfaces))
+    assert.doesNotThrow(() => surfaces.compileLayout(layout), body.slice(0, 80))
+  }
 })
 
 test('every npx command that is served to agents runs the project’s own CLI and never fetches one', () => {
@@ -97,31 +119,108 @@ test('every npx command that is served to agents runs the project’s own CLI an
   assert.ok(commands > 10, 'the guide and the tools name the CLI')
 })
 
-test("the components topic's surface panel runs: a viewer opened with no argument and with one subscribes", async () => {
+/** The first fenced block of `language` after `heading` in a topic. */
+function blockAfter(topic: string, heading: string, language: string): string {
+  const text = readFileSync(join(GUIDE, `${topic}.md`), 'utf8')
+  const at = text.indexOf(heading)
+  assert.ok(at >= 0, `${topic}.md has no "${heading}"`)
+  const found = new RegExp(`\`\`\`${language}\n([\\s\\S]*?)\`\`\``, 'u').exec(text.slice(at))
+  assert.ok(found, `${topic}.md has no ${language} block after "${heading}"`)
+  return found[1]!
+}
+
+/** Runs a block of TypeScript as a CommonJS module whose imports are the ones given. */
+async function runBlock(code: string, modules: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { transform } = await import('sucrase')
+  const compiled = transform(code, { transforms: ['typescript', 'imports'] }).code
+  const exports: Record<string, unknown> = {}
+  const require = (name: string) => {
+    assert.ok(Object.hasOwn(modules, name), `the block imports ${name}, which the test does not provide`)
+    return modules[name]
+  }
+  new Function('require', 'exports', compiled)(require, exports)
+  return exports
+}
+
+test("the panels topic's worked example runs: its manifest, its worker and its tests", async () => {
+  const sdk = await import('../src/index.js')
+  const surfaces = await import('../src/surfaces/index.js')
+  const testing = await import('../src/testing.js')
+  const validated = sdk.validateExtensionManifest(JSON.parse(blockAfter('panels', '## The manifest', 'json')), {
+    authoring: true,
+  })
+  assert.ok(validated.ok, JSON.stringify(validated))
+  const worker = await runBlock(blockAfter('panels', '## The whole worker', 'ts'), {
+    '@builddog/extension-sdk/surfaces': surfaces,
+    '@builddog/extension-sdk': sdk,
+  })
+  const cases: Array<[string, () => Promise<void>]> = []
+  await runBlock(blockAfter('panels', '## Testing with the headless viewer', 'ts'), {
+    'node:assert/strict': assert,
+    'node:test': { test: (name: string, run: () => Promise<void>) => void cases.push([name, run]) },
+    '@builddog/extension-sdk/testing': testing,
+    '../extension/src/main': worker,
+    './manifest': { manifest: validated.manifest },
+  })
+  assert.ok(cases.length >= 3)
+  for (const [name, run] of cases) {
+    try {
+      await run()
+    } catch (error) {
+      throw new Error(
+        `the panels topic's test "${name}" fails: ${String(error instanceof Error ? error.stack : error)}`,
+      )
+    }
+  }
+})
+
+test("the panels topic's check scenarios are what defineSurfaceCheck takes", async () => {
+  const testing = await import('../src/testing.js')
+  const scenarios = await runBlock(blockAfter('panels', '### Check scenarios', 'ts'), {
+    '@builddog/extension-sdk/testing': testing,
+  })
+  assert.deepEqual(Object.keys(scenarios.default as object), ['empty', 'with two entries'])
+})
+
+test("the panels topic's drawer and board are layouts that the catalogue takes, and its move handler places a card", async () => {
   const { transform } = await import('sucrase')
   const surfaces = await import('../src/surfaces/index.js')
-  const text = readFileSync(join(GUIDE, 'components.md'), 'utf8')
-  const start = text.indexOf('### Defining the panel')
-  const block = /```ts\n([\s\S]*?)```/u.exec(text.slice(start))![1]!
-  // The example's own code, with its import taken from the source and its panel handed back.
-  const body = block
-    .replace(/^import \{([^}]*)\} from '@builddog\/extension-sdk\/surfaces'$/mu, 'const {$1} = surfaces')
-    .replace('export function activate', 'function activate')
-  const { code } = transform(`${body}\nreturn tasks`, { transforms: ['typescript'] })
-  const tasks = new Function('surfaces', code)(surfaces) as import('../src/surfaces/index.js').SurfacePanel
-  for (const [id, args] of [
-    ['v1', undefined],
-    ['v2', 't-1'],
-  ] as const) {
-    const got: unknown[] = []
-    await tasks.server.subscribe({
-      id,
-      workspaceId: 'ws-1',
-      ...(args === undefined ? {} : { args }),
-      invoker: { clientId: 'owner', grants: [] },
-      send: (down) => void got.push(down),
-      close: () => undefined,
-    })
-    assert.equal(got.length, 2, id)
-  }
+  const run = (body: string) =>
+    new Function(...Object.keys(surfaces), transform(body, { transforms: ['typescript'] }).code)(
+      ...Object.values(surfaces),
+    )
+  const drawer = run(`${blockAfter('panels', '## Drawers, dialogs and the chosen item', 'ts')}\nreturn layout`)
+  surfaces.compileLayout(drawer)
+  const text = readFileSync(join(GUIDE, 'panels.md'), 'utf8')
+  const board = text.slice(text.indexOf('## Moves on a board'))
+  const [layout, handler] = [...board.matchAll(/```ts\n([\s\S]*?)```/gu)].map((found) => found[1]!)
+  const actions = run(`return {${handler}}`) as Record<string, surfaces.SurfaceActionHandler>
+  const panel = surfaces.definePanel({
+    id: 'board',
+    layout: run(`return (${layout!.trim()})`),
+    load: () => ({
+      lanes: [
+        {
+          key: 'todo',
+          title: 'To do',
+          total: 2,
+          cards: [
+            { key: 'a', title: 'A' },
+            { key: 'b', title: 'B' },
+          ],
+        },
+        { key: 'done', title: 'Done', total: 0, cards: [] },
+      ],
+    }),
+    actions,
+  })
+  const testing = await import('../src/testing-surfaces.js')
+  const view = await testing.openSurface(panel)
+  await view.move({ type: 'BoardCard', label: 'B' }, { toLaneId: 'done', index: 0 })
+  assert.deepEqual(view.refusals, [])
+  assert.deepEqual(
+    (view.read('/lanes') as Array<{ cards: Array<{ key: string }> }>).map((lane) => lane.cards.map((card) => card.key)),
+    [['a'], ['b']],
+  )
+  await view.close()
 })

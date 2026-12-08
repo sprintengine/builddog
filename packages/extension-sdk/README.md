@@ -28,7 +28,7 @@ alone. Node 22.15 or newer.
 ## Quick start
 
 ```sh
-npx -p @builddog/extension-sdk builddog-extension init my-extension --template panel
+npx -p @builddog/extension-sdk builddog-extension init my-extension --template surface-panel
 cd my-extension
 npm install
 npm run dev          # load extension/ into BuildDog; it reloads on every save
@@ -42,13 +42,12 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 
 | Template | What it starts you with | Tier |
 | --- | --- | --- |
-| `blank` | One small panel: the smallest extension that draws something | `ui` |
-| `panel` | A notes panel, saved in the extension's app state | `ui` |
-| `components` | A checklist panel drawn with BuildDog's own controls (`"ui": "components"`), kept for each workspace, with its tests and `check` scenarios | `ui` |
 | `surface-panel` | A small task board that the worker owns and every BuildDog client draws (`"ui": "surface"`): a layout and data, moves that the worker answers, a drawer and a dialog for each viewer, with its tests and `check` scenarios | `worker` |
-| `door` | A full-window door listing the open workspaces | `ui` |
+| `blank` | One small desktop-only panel (`"ui": "html"`): the smallest extension that draws its own page | `ui` |
+| `panel` | A desktop-only notes panel, saved in the extension's app state | `ui` |
+| `door` | A desktop-only full-window door listing the open workspaces | `ui` |
 | `editor` | A custom editor for `.kv` files: a form of keys and values BuildDog opens, saves and keeps in step with disk | `ui` |
-| `chat-companion` | A worker that starts and follows chats of its own, and a panel to drive it | `worker` |
+| `chat-companion` | A worker that starts and follows chats of its own, and a desktop-only panel to drive it | `worker` |
 | `top-bar-item` | A top bar button opening a focus-timer door | `ui` |
 | `settings-section` | A section in Settings, and a command that opens Settings | `ui` |
 | `backlog-action` | A Backlog item menu command whose worker starts a planning chat per item | `worker` |
@@ -84,14 +83,18 @@ made it. Commit `vendor/` with the project.
 
 ### The extension guide
 
-The working method for an agent building an extension — the project layout,
-which contribution or API to reach for, choosing a tier and permissions, the
-check / side-load loop, signing, and what "waits for approval", "tampered" and "needs
-a newer BuildDog" mean — is a set of topics in the package's `guide/` folder
-(`start`, `surfaces`, `manifest`, `permissions`, `rules`, `api-renderer`,
-`api-main`, `conversations`, `brokers`, `styling`, `troubleshooting`,
-`publishing`), listed by `EXTENSION_GUIDE_TOPICS` in
-`@builddog/extension-sdk/guide`.
+The working method for an agent building an extension is a set of topics in
+the package's `guide/` folder, listed by `EXTENSION_GUIDE_TOPICS` in
+`@builddog/extension-sdk/guide`. It covers the project layout, a panel that the
+worker owns and that the desktop window, a paired window and a browser tab
+draw (`panels`), the catalogue of components
+(`components`), which contribution or API to reach for, choosing a tier and
+permissions, the loop of checking and loading from a folder, signing, and
+what "waits for approval", "tampered" and "needs a newer BuildDog" mean. The
+topics are `start`, `panels`, `components`, `dev-loop`, `surfaces`,
+`manifest`, `permissions`, `rules`, `api-renderer`, `api-main`, `hooks`,
+`events`, `conversations`, `brokers`, `styling`, `troubleshooting`,
+`publishing` and `catalogue`.
 
 An agent BuildDog serves reads them with BuildDog's `extension.guide` tool, and
 `extension.create` makes a new project the way `init` does, answering with the
@@ -269,9 +272,13 @@ const html = await renderToHtml(createElement(Notes, { studio }))
 
 A scaffolded project's tests are TypeScript: `npm test` runs every
 `*.test.ts` with `node --test`, TypeScript loaded as written, as BuildDog loads
-it. `builddog-extension check` validates extension.json, builds each
-surface's modules and checks its `mount` export, and activates the worker
-against the fake main host, saying where anything fails at its file and line.
+it. `builddog-extension check` validates extension.json, activates the worker
+against the fake main host, opens each surface panel in a headless viewer once
+for each scenario of its `<panel id>.check.ts`, and builds each frame's
+modules and checks its `mount` export, saying where anything fails at its file
+and line. `openSurface` from the testing kit opens a surface panel in a
+headless viewer in your own tests: open two to see one viewer's change reach
+the other.
 
 ## What the host provides
 
@@ -464,10 +471,8 @@ in its composer as a **draft** the person reads and sends. Declare
 `chat:draft`. A chat the extension drives itself is the worker's (above).
 `tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column? }`)
 brings a chat or a file to the front, and a file's editor to a 1-based line
-and column. It needs the person's press in the surface, as
-`shell.openExternal` does. In a frame that draws itself, that means the
-person's recent activation while the frame has the keyboard, and one call a
-second at most.
+and column. It needs the person's press in the frame: their recent
+activation while the frame has the keyboard, and one call a second at most.
 
 A runtime's `id` (`claude-code`, `codex`, `cursor`, `opencode`, `grok`) is the
 one id every API takes for it: a conversation's and a scheduled agent's
@@ -660,8 +665,10 @@ when a launch token or the tailnet proved who is calling
 
 ## A surface's `studio`
 
-A panel, door or settings section runs in a sandboxed frame of its own, on
-every client: no Node, no network, and nothing of BuildDog's window. Its
+A panel with `"ui": "html"`, a door or a settings section runs in a
+sandboxed frame of its own, in the desktop's own window only: no Node, no
+network, and nothing of BuildDog's window. A browser tab, a paired window and
+the phone do not show it. Its
 `mount(root, studio)` is handed the frame's root and an `ExtensionMountContext`:
 
 - **`surface`**: `{ point, id, workspaceId?, args? }`, which contribution this

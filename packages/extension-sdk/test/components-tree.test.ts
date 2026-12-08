@@ -1,5 +1,5 @@
-// What Studio checks of a components panel's tree before it draws it: the
-// whole-render limits refuse it (the last good tree stays), a component over
+// What Studio checks of a tree before it draws it (the surface reader builds
+// one from each surface): the whole-render limits refuse it, a component over
 // its own cap is a placeholder, unknown props and components degrade with a
 // warning, and structure is held to the catalogue.
 
@@ -8,7 +8,6 @@ import { test } from 'vitest'
 
 import { COMPONENT_CATALOG, COMPONENT_LIMITS as L, componentPropNames } from '../src/components/catalog.js'
 import { parseComponentTree, type ComponentNode } from '../src/components/tree.js'
-import * as module from '../src/components/index.js'
 
 const node = (type: string, props: Record<string, unknown> = {}, children: unknown[] = [], key?: string) => ({
   type,
@@ -29,15 +28,8 @@ function drawn(tree: unknown) {
   return result as Extract<typeof result, { ok: true }>
 }
 
-test('every catalogue component is exported by the module, named as itself', () => {
-  for (const name of Object.keys(COMPONENT_CATALOG)) {
-    assert.equal((module as Record<string, unknown>)[name], name, name)
-  }
-  assert.equal(module.ui.catalog, 7)
-  assert.ok(module.ui.has('Table', 'onLoadMore'))
-  assert.ok(module.ui.has('Table', 'visible'))
-  assert.ok(!module.ui.has('Table', '$edit'))
-  assert.ok(!module.ui.has('Carousel'))
+test('a component’s prop names are the catalogue’s, with the common ones', () => {
+  assert.ok(Object.keys(COMPONENT_CATALOG).includes('Table'))
   assert.deepEqual(componentPropNames('Badge'), ['tone', 'visible'])
 })
 

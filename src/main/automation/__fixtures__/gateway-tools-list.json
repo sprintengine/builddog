@@ -150,7 +150,7 @@
     },
     {
       "name": "visual.extension_shot",
-      "sha256": "71a4b75539c61564af1d357552dd0ab3369d1a91c84767b6cbefe60d2d60538d"
+      "sha256": "7fe7a3f03110f65d227ca41a1ce768f5804a7f907952e12d833b97e2e2a33bf5"
     },
     {
       "name": "conversation.create",
@@ -406,11 +406,11 @@
     },
     {
       "name": "extension.create",
-      "sha256": "66db5d5d03e5089e5b9274340a5e4f402f8425fff4025cbf16ea178d62705bac"
+      "sha256": "cd24016e0a04db9e1c773b572a383a7092253ba59c4fdc89b4dbae853ce0df52"
     },
     {
       "name": "extension.guide",
-      "sha256": "c00ffa7b6058fcad6482f7048542a9c25e6287eae35e0e0f61e96e81f53154bb"
+      "sha256": "db96b491619015684d83e03aee47ee3c9f75335e69006e4df4d28fabd4d835e5"
     },
     {
       "name": "extension.dev.load",
@@ -430,7 +430,7 @@
     },
     {
       "name": "extension.dev.request",
-      "sha256": "298b384d04967a42d362638cbd06a01be69962fc066f6551c23fb1c8a952ed1c"
+      "sha256": "676a318ddf10420436bc64b95da6cd238088dc226aeb7d81cfd3f756480ff9c6"
     },
     {
       "name": "extension.dev.hook",
@@ -438,7 +438,7 @@
     },
     {
       "name": "extension.dev.emit",
-      "sha256": "3ee1f6d838846924b3441bbecc9af531bbf0bdea9f1ffc9be51f42160e25b35c"
+      "sha256": "af3e81aa99c5569c2f8bd5d0a295b8a740de850638707f0e2bd05b2325c2773f"
     },
     {
       "name": "extension.dev.studioEvent",
@@ -652,7 +652,7 @@
     },
     {
       "name": "visual.extension_shot",
-      "sha256": "71a4b75539c61564af1d357552dd0ab3369d1a91c84767b6cbefe60d2d60538d"
+      "sha256": "7fe7a3f03110f65d227ca41a1ce768f5804a7f907952e12d833b97e2e2a33bf5"
     },
     {
       "name": "conversation.create",
@@ -908,11 +908,11 @@
     },
     {
       "name": "extension.create",
-      "sha256": "66db5d5d03e5089e5b9274340a5e4f402f8425fff4025cbf16ea178d62705bac"
+      "sha256": "cd24016e0a04db9e1c773b572a383a7092253ba59c4fdc89b4dbae853ce0df52"
     },
     {
       "name": "extension.guide",
-      "sha256": "c00ffa7b6058fcad6482f7048542a9c25e6287eae35e0e0f61e96e81f53154bb"
+      "sha256": "db96b491619015684d83e03aee47ee3c9f75335e69006e4df4d28fabd4d835e5"
     },
     {
       "name": "extension.dev.load",
@@ -932,7 +932,7 @@
     },
     {
       "name": "extension.dev.request",
-      "sha256": "298b384d04967a42d362638cbd06a01be69962fc066f6551c23fb1c8a952ed1c"
+      "sha256": "676a318ddf10420436bc64b95da6cd238088dc226aeb7d81cfd3f756480ff9c6"
     },
     {
       "name": "extension.dev.hook",
@@ -940,7 +940,7 @@
     },
     {
       "name": "extension.dev.emit",
-      "sha256": "3ee1f6d838846924b3441bbecc9af531bbf0bdea9f1ffc9be51f42160e25b35c"
+      "sha256": "af3e81aa99c5569c2f8bd5d0a295b8a740de850638707f0e2bd05b2325c2773f"
     },
     {
       "name": "extension.dev.studioEvent",

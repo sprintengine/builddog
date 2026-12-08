@@ -1,6 +1,6 @@
 // The effort levels that each chat provider runs, which its capabilities
 // report as `reasoningEfforts`. A CLI's manifest can declare more levels than
-// its chat runs: the rest run only in its terminal. A components panel's
+// its chat runs: the rest run only in its terminal. A surface panel's
 // AgentPicker offers only these, the extension SDK's testing kit mirrors
 // them, and a drift test ties the two together.
 

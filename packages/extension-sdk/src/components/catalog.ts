@@ -1,8 +1,8 @@
-// The components catalogue: every component a components panel may draw, the
+// The components catalogue: every component a surface panel may draw, the
 // props each takes, what it may hold, and the limits on one render. Shared by
-// Studio's window (which checks each tree before it draws it), the guest
-// runtime (`ui.has`, `ui.catalog`) and the CLI's `check`, so what an author
-// checks and what Studio draws cannot disagree.
+// the surface reader (which checks each tree before a window draws it), the
+// worker's layout builders and the testing kit, so what an author checks and
+// what Studio draws cannot disagree.
 //
 // Props are semantic only: tones, sizes and gaps, never classes, styles or
 // colours. A prop Studio does not know, or a value it refuses, is dropped with
@@ -14,7 +14,7 @@
 // same table writes the catalogue's A2UI document (surface-catalog.ts) and the
 // document cannot disagree with the checker.
 //
-// Plain TypeScript with no dependencies: the guest runtime bundles parts of it.
+// Plain TypeScript with no dependencies: every client's reader imports it.
 
 /** Caps on one render. Generous for a panel, small enough to check on every render. */
 export const COMPONENT_LIMITS = {
@@ -705,7 +705,8 @@ export const COMPONENT_CATALOG = {
           min: 1,
           max: 512,
           check: isComponentImagePath,
-          checkSays: 'A PNG, JPEG or WebP file inside the extension, by a relative path: never a URL.',
+          checkSays:
+            'A PNG, JPEG or WebP file inside the extension, by a relative path, never a URL. A surface panel does not draw the file yet: it shows an empty frame in its place, which a screen reader names by `alt`.',
         }),
       ),
       alt: req(label),
@@ -910,7 +911,7 @@ export function isComponentName(name: unknown): name is ComponentName {
   return typeof name === 'string' && Object.hasOwn(COMPONENT_CATALOG, name)
 }
 
-/** Each component's prop names, the common ones included, for `ui.has(component, prop)`. */
+/** Each component's prop names, the common ones included. */
 export function componentPropNames(name: ComponentName): string[] {
   return [
     ...Object.keys(COMPONENT_CATALOG[name].props).filter((prop) => prop !== COMPONENT_EDIT_PROP),
@@ -984,8 +985,8 @@ export type ComponentBoardMove = { cardId: string; fromLaneId: string; toLaneId:
 
 /**
  * Controls whose value Studio owns while the person edits: the prop holding
- * the value and the callback reporting each edit. The runtime tags their
- * renders with the edits it has handled (`$edit`), so the window can tell an
+ * the value and the callback reporting each edit. The surface reader tags
+ * the tree with the edits that it has (`$edit`), so the window can tell an
  * echo of what the person typed from a deliberate reset.
  */
 export const COMPONENT_VALUE_CONTROLS = {
@@ -1010,10 +1011,9 @@ export function componentValueControl(type: string): { value: string; change: st
 }
 
 /**
- * The callback whose events the runtime counts and reports back as `$edit`:
- * a value control's change, an AgentPicker's choice, and a Board's `onMove`. A board draws each move
- * ahead of the panel until a render says that the panel has handled it, so the
- * window lets a move go by its number, never by where the card is drawn.
+ * The callback whose events the surface reader counts and reports back as
+ * `$edit`: a value control's change, an AgentPicker's choice, and a Board's
+ * `onMove`.
  */
 export function componentEditCallback(type: string): string | null {
   if (type === 'Board') return 'onMove'

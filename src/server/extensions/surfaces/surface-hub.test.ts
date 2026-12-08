@@ -11,7 +11,11 @@ const snapshot = JSON.stringify({ surface: 'tasks', revision: 1, appliedEdit: 0,
 
 type Backlog = ReturnType<SurfaceSubscriber['backlog']>
 
-function harness(standing: 'absent' | 'undeclared' | 'declared' = 'declared', workspaces?: string[]) {
+function harness(
+  standing: 'absent' | 'undeclared' | 'declared' = 'declared',
+  workspaces?: string[],
+  drawsOwnPage?: (extensionId: string, panelId: string) => boolean,
+) {
   const calls: WorkerSurfaceCall[] = []
   const left: string[] = []
   let failNext: Error | null = null
@@ -44,6 +48,7 @@ function harness(standing: 'absent' | 'undeclared' | 'declared' = 'declared', wo
       }
     },
     ...(workspaces ? { workspaceExists: (id: string) => workspaces.includes(id) } : {}),
+    ...(drawsOwnPage ? { drawsOwnPage } : {}),
   })
   const subscriber = (connectionId = 'c1', workspaceId: string | null = null) => {
     const pushed: StudioSurfacePush[] = []
@@ -191,6 +196,20 @@ test('a panel that refuses the viewer says why, and one not declared as a surfac
   const undeclared = harness('undeclared')
   const refused = undeclared.hub.open(undeclared.subscriber().made)
   assert.equal(refused.ok ? null : refused.code, 'not_found')
+})
+
+test('a panel that draws its own page is refused with a sentence that says only the desktop window shows it', () => {
+  // An extension whose panels all draw their own page runs no worker, so it stands absent.
+  const ownPage = harness(
+    'absent',
+    undefined,
+    (extensionId, panelId) => extensionId === 'acme.tasks' && panelId === 'tasks',
+  )
+  const refused = ownPage.hub.open(ownPage.subscriber().made)
+  assert.deepEqual(refused.ok ? null : { code: refused.code, message: refused.message }, {
+    code: 'not_found',
+    message: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
+  })
 })
 
 test('a connection and a panel each hold a bounded number of subscriptions', () => {

@@ -1,4 +1,4 @@
-// A components panel's Menu: the app's own menu (design-system/components/menu
+// A surface panel's Menu: the app's own menu (design-system/components/menu
 // and menu-option), never a list of the panel's making.
 //
 // A Menu opens from the one Button or IconButton it holds. That button is drawn

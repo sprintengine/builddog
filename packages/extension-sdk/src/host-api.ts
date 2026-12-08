@@ -96,8 +96,10 @@ export type HostCapability =
   | 'terminals'
   // `studio.events.on(event, handler)`: the events extension.json lists.
   | 'events'
-  // `studio.openPanel({ panel, workspaceId, args })`, and the argument a panel
-  // reads (`studio.surface.args`, `ctx.args`) and hears again (`open`).
+  // `studio.openPanel({ panel, workspaceId, args })`, and the argument that a
+  // panel reads. A surface panel reads it in `view({ args })`, whose view
+  // model starts again when it is opened again. A frame that draws itself
+  // reads `studio.surface.args` and hears a new one as `open`.
   | 'open-panel'
   // `studio.registerPanels([...])`: panels that the worker owns as A2UI
   // surfaces (`@builddog/extension-sdk/surfaces`).

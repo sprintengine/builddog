@@ -43,7 +43,7 @@ export type SafeMarkdownProps = {
   className?: string
   /**
    * Where a link goes when the surface opens it itself: an extension's
-   * components panel, whose links open only through Studio's own checks.
+   * surface panel, whose links open only after a press on a still control.
    * Given, an `https:`, `http:` or `mailto:` link is a link button calling it,
    * and `links` is not consulted; any other scheme is still its label.
    */

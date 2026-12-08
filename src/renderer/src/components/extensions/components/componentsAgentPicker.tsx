@@ -1,4 +1,4 @@
-// A components panel's AgentPicker: the app's own agent and model picker
+// A surface panel's AgentPicker: the app's own agent and model picker
 // (ui/CliModelPicker, design-system/components/cli-model-picker), the one the
 // composer's engine chip opens, never a copy of it.
 //

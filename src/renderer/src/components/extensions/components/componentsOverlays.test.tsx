@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A components panel's Dialog: the app's modal over the panel, closed by the
+// A surface panel's Dialog: the app's modal over the panel, closed by the
 // person at once and kept closed until the panel has handled it, with focus
 // handed back once to what opened it.
 
@@ -166,7 +166,7 @@ test('in the panel’s overlay layer it covers the panel alone and leaves the wi
 })
 
 /**
- * A panel's host as ComponentsPanelHost lays it out: the panel's content with a
+ * A panel's host as SurfacePanelView lays it out: the panel's content with a
  * control in it, and the overlay layer beside the content.
  */
 function panelHost() {

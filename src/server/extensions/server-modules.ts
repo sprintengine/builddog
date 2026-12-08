@@ -10,7 +10,6 @@ import { createModuleLifecycle, liveModuleIds } from '../../main/modules/module-
 import { openExtensionPanel } from '../../main/modules/extension-panel-open'
 import type { PanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import type { ExtensionOpener } from '../../shared/extension-open'
-import { readSurfaceImage } from '../../main/modules/extension-surface-entries'
 import { bundledRegistryIds } from '../../main/plugin-registry-instance'
 import type { ExtensionRunView } from '../../main/modules/third-party-module-view'
 import { scheduledAgentsSwitchModule } from '../../main/modules/scheduled-agents-switch'
@@ -159,6 +158,14 @@ export function createServerModules(deps: {
     workers: () => workers,
     // A panel keeps a model for each workspace that it is opened in: only this server's workspaces are taken.
     workspaceExists: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId) !== null,
+    drawsOwnPage: (extensionId, panelId) =>
+      discovery
+        .current()
+        .modules.some(
+          (installed) =>
+            installed.key === extensionId &&
+            installed.extension.contributes.panels.some((panel) => panel.id === panelId && panel.ui !== 'surface'),
+        ),
     log: (message) => deps.log(`[extensions] ${message}`),
   })
   hub.serveSurfacesFrom(surfaces)
@@ -434,11 +441,6 @@ export function createServerModules(deps: {
         frameFileExclusions: () => [dataDir, moduleRoot()],
         // A save in a custom text editor meets the save hooks as one in Studio's text editor does.
         frameEditorSaveHooks: ({ invoker, ...event }) => editorSaveDecision(core.extensionHooks, event, invoker),
-        frameOwnImage: (moduleId, path) =>
-          readSurfaceImage(
-            discovery.current().modules.find((module) => module.key === moduleId),
-            path,
-          ),
         ineligible: plan.ineligible,
         launchErrors: plan.launchErrors,
         deliverModuleEvent: (event) => hub.deliverEvent(event),

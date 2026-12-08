@@ -1,7 +1,7 @@
-// Checking a tree a components panel rendered, before Studio draws it. The
-// tree comes from the extension's own code, so it is untrusted: this returns a
-// fresh copy holding only known fields. Structure and the limits refuse a
-// render (the last good one stays on screen); an unknown prop or value is
+// Checking a tree that the surface reader built from a worker's surface,
+// before Studio draws it. The surface comes from the extension's own code, so
+// it is untrusted: this returns a fresh copy holding only known fields.
+// Structure and the limits refuse a render; an unknown prop or value is
 // dropped with a warning; an unknown component, one missing a required prop,
 // or one whose data is over its own cap is drawn as a placeholder.
 //

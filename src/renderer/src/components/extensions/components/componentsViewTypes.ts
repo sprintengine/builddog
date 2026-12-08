@@ -1,5 +1,5 @@
-// What the window's drawing of a components panel's tree (ComponentsView)
-// needs from the panel's host (ComponentsPanelHost): the checked tree, where
+// What the window's drawing of a surface panel's tree (ComponentsView)
+// needs from the panel's host (SurfacePanelView): the checked tree, where
 // a press or an edit goes, and the window's own services for the few things
 // a panel cannot do itself (opening a link, reading one of its images).
 
@@ -35,9 +35,9 @@ export type ComponentsViewProps = {
   /** Studio's language, for relative times and numbers. */
   locale: string
   /**
-   * The run that drew the tree (its guest's document id). A new run counts
-   * its edits from nothing, so the window's count of what it sent starts
-   * over with it; what was typed carries over only in the panel's atoms.
+   * The run that drew the tree (the surface's snapshot). A fresh snapshot
+   * counts its edits from nothing, so the window's count of what it sent
+   * starts over with it.
    */
   run?: string
   /**
@@ -48,4 +48,10 @@ export type ComponentsViewProps = {
   agentRuntimes?: ReadonlyArray<CliRuntimeOption>
   /** The layer over the panel's frame that a Dialog or a Drawer is drawn in; none covers the window. */
   overlayRoot?: HTMLElement | null
+  /**
+   * The edits that the tree draws ahead of the worker (the reader's
+   * `pendingEdits`). Absent, the view does not know when an edit settles,
+   * and a board does not follow a keyboard move past its first render.
+   */
+  pendingEdits?: readonly number[]
 }

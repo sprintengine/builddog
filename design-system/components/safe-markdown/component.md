@@ -130,7 +130,7 @@ What a web link does is set by `links`:
   shared toast. It has no `href`.
 - **`none`**: the label as plain text, with no control at all.
 
-A surface that opens links through its own checks (an extension's components
+A surface that opens links through its own checks (an extension's surface
 panel) passes `openLink` instead. Then an `https:`, `http:` or `mailto:` link
 is a link button that calls it, and `links` is not consulted. A surface that
 can show a picture safely (the extension's own file) passes `image`, and that

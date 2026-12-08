@@ -19,7 +19,30 @@
   test window that `mountPanel` drew in is shared, as `PanelControls`.
 - `check` opens each surface panel once per scenario in `<panel id>.check.ts`
   beside the worker (`defineSurfaceCheck`).
-- A new template, `surface-panel`.
+- A new template, `surface-panel`, which `extension.create` starts from when
+  no template is named.
+
+### Panels are surfaces; a frame is desktop-only
+
+- The components panel kind (`"ui": "components"`) is gone, with the
+  `@builddog/extension-sdk/components` entry and its JSX runtime, the frame
+  methods `atoms.read`, `atoms.write`, `assets.image` and
+  `shell.openExternal`, `mountPanel`, `defineCheck` and `shot --scenario` in
+  the testing kit and the CLI, and the `components` template. A panel that
+  every client draws is a surface panel. The catalogue's types stay, as the
+  `Surface*` types of `@builddog/extension-sdk/surfaces`.
+- A panel with `"ui": "html"`, a door, a settings section and a custom editor
+  draw in a frame in the desktop's own window only: a browser tab, a paired
+  window and the phone do not show them. `validate` says so for each panel
+  with `"ui": "html"`, and the `blank` and `panel` templates declare it.
+- `shot` pictures a frame only; it refuses a surface panel, which has no frame
+  to picture, and `dev watch --shot` takes no picture of an extension that has
+  no frame.
+- `test` compiles a test's JSX for the surfaces builders when the file
+  imports `@builddog/extension-sdk/surfaces`, and for the classic `h()`
+  otherwise.
+- The guide teaches the surface panel first (the new `panels` topic), and the
+  `components` topic is now the catalogue that a surface panel draws with.
 
 ### Breaking: a new name
 
@@ -30,16 +53,13 @@
   them is now `@builddog/extension-sdk`.
 - BuildDog keeps loading an extension that imports the old name. A worker
   whose extension does not carry the SDK gets the app's copy under both names,
-  with their subpaths. A components panel may import
-  `@sprintengine/extension-sdk/components` or
-  `@builddog/extension-sdk/components`, and both are the one module that
-  BuildDog provides. `test` and `check` resolve the components module and
+  with their subpaths. `test` and `check` resolve `/surfaces` and
   `/testing` to the SDK's own files under both names. In `check`, and in
   `test` when it runs without the project's own Vitest, code that imports a
   name that its project does not have installed gets the CLI's own copy of
   the SDK, under either name, as a worker in BuildDog does. The `/source`
   subpath is the exception, as it is in BuildDog. Under the project's own
-  Vitest, only `/components` and `/testing` are mapped under both names, so
+  Vitest, only `/surfaces` and `/testing` are mapped under both names, so
   any other import of the SDK resolves from the project's node_modules.
 - The CLI is `builddog-extension`. The package also installs
   `sprintengine-extension`, the same file, which is deprecated and will be

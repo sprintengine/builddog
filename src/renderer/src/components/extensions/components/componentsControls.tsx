@@ -1,4 +1,4 @@
-// Buttons, lists and form controls of a components panel, drawn with Studio's
+// Buttons, lists and form controls of a surface panel, drawn with Studio's
 // own controls. Each value control follows the edit protocol (componentValue.ts):
 // Studio owns what the person types, so a render never drops characters.
 

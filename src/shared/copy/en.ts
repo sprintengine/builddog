@@ -734,8 +734,8 @@ export const en = {
             : 'Alt and an arrow key move this card: up and down in its lane, left and right to the next lane.',
         moved: (title: unknown, lane: unknown, position: number, total: number) =>
           `${title} moved to ${lane}, ${position} of ${total}`,
-        isAt: (title: unknown, lane: unknown, position: number, total: number) =>
-          `${title} is in ${lane}, ${position} of ${total}`,
+        isNowIn: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} is now in ${lane}, ${position} of ${total}`,
         moveTo: (lane: unknown) => `Move to ${lane}`,
         agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
         outsideBoard: 'A Lane is drawn outside its Board.',
@@ -749,20 +749,6 @@ export const en = {
         day: (label: unknown) => `${label}, day`,
         time: (label: unknown) => `${label}, time`,
         clear: (label: unknown) => `Clear ${label}`,
-      },
-      // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
-      componentsPanelHost: {
-        hitAnError: (name: unknown) => `${name} hit an error`,
-        couldNotLoad: 'This panel could not load',
-        loadingThePanel: 'Loading the panel',
-        dismiss: 'Dismiss',
-        saveDidNotLoad: 'This save did not load; the last version that did is shown',
-        panelStopped: 'This panel stopped; the last view it drew is shown',
-        reloaded: 'Reloaded',
-      },
-      // src/renderer/src/components/extensions/components/ComponentsShotApp.tsx
-      componentsShotApp: {
-        couldNotLoad: 'This panel could not load',
       },
     },
     // src/renderer/src/components/extensions/ExtensionSettingsForm.tsx
@@ -779,6 +765,7 @@ export const en = {
       notAvailableHere: 'This extension is not available here',
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
+      desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
     },
     // src/renderer/src/components/extensions/surfaces: a surface panel, drawn from what its extension's worker sends.
     surfacePanel: {
@@ -790,11 +777,11 @@ export const en = {
       unreadable: 'The panel sent something that this window could not read.',
       tryAgain: 'Try again',
     },
-    // src/renderer/src/components/extensions/extensionOpener.ts
+    // src/renderer/src/components/extensions/extensionOpener.ts: the question before a panel opens a web address.
     extensionOpener: {
-      wantsToOpen: (name: unknown, host: unknown) => `${name} wants to open ${host}`,
+      wantsToOpen: (name: string, host: string) => `${name} wants to open ${host}`,
       open: 'Open',
-      alwaysAllow: (host: unknown) => `Always allow ${host}`,
+      alwaysAllow: (host: string) => `Always allow ${host}`,
       cancel: 'Cancel',
     },
   },
@@ -906,17 +893,14 @@ export const en = {
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
-      openingNeedsAPress: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',
       documentTooLarge: 'A document is at most 1 MiB of text or 768 KiB of bytes.',
-      persistedWriteTooLarge: (kib: unknown) => `A persisted write is at most ${kib} KiB.`,
       messageTooLarge: 'A message from a frame is at most 64 KiB.',
       tooManyMessages: 'This frame sent too many messages; try again shortly.',
       onlyCustomEditor: 'Only a custom editor has a document.',
       focusPositionNotWhole: '"tabs.focus" takes a line and a column as whole numbers from 1.',
       focusPositionForChat: '"tabs.focus" takes a line and a column only for a file.',
       focusColumnWithoutLine: '"tabs.focus" takes a column only beside a line.',
-      focusNeedsAPress:
-        'Bringing a chat or a file to the front needs a press: on one of BuildDog’s controls in a components panel, or inside the frame.',
+      focusNeedsAPress: 'Bringing a chat or a file to the front needs a press inside the frame.',
     },
     // src/renderer/src/modules/extension-editor-session.ts
     extensionEditorSession: {
@@ -5401,6 +5385,7 @@ export const en = {
     },
     // src/server/rpc/studio-rpc-router.ts
     studioRpcRouter: {
+      framesDesktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
     },
@@ -5487,6 +5472,7 @@ export const en = {
         notInstalled: 'This panel’s extension is not running on this machine.',
         notDeclared: (extensionId: string, panelId: string) =>
           `Extension "${extensionId}" has no surface panel "${panelId}" on this machine.`,
+        desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
         tooManyHere: (limit: number) =>
           `This window already shows ${limit} extension panels, the most it draws at once.`,
         tooManyViewers: (limit: number) =>
@@ -6218,10 +6204,8 @@ export const en = {
         openPRsAndCIStatus: 'Open PRs and CI status across projects.',
         breakItDown: 'Break it down',
         splitABacklogItemInto: 'Split a Backlog item into smaller ones.',
-        projectScratchpad: 'Project scratchpad',
-        perProjectNotesThatPersist: 'Per-project notes that persist.',
-        featureFlagSwitches: 'Feature flag switches',
-        turnThisProjectsFlagsOnAndOff: 'Turn this project’s flags on and off.',
+        sketchPad: 'Sketch pad',
+        drawDiagramsOnThisDesktop: 'Draw quick diagrams in this desktop’s window.',
         sharedReleaseChecklist: 'Shared release checklist',
         aChecklistEveryWindowSees: 'A checklist that every window and browser tab sees.',
         explainThisFile: 'Explain this file',

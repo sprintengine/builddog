@@ -9,7 +9,6 @@ import { dirname, join } from 'node:path'
 import { test } from 'vitest'
 
 import { buildSurfaceModules } from '../../../packages/extension-sdk/src/source-modules'
-import { COMPONENTS_RUNTIME_SOURCE } from '../../server/extensions/frames/components-runtime.generated'
 import { buildExtensionFrameDocument, frameDocumentCsp } from '../../server/extensions/frames/frame-document'
 import { desktopExtensionFrameUrl, EXTENSION_FRAME_CSP, extensionFrameHeaderCsp } from '../../shared/extension-frames'
 import { EXTENSION_FRAME_THEMES } from '../../shared/extension-frame-themes.generated'
@@ -43,45 +42,38 @@ test('the scheme answers a staged document with the frame’s policy and sandbox
   assert.equal((await handler!(new Request(`studio-ext://other/${hash}`))).status, 404)
 })
 
-// A components panel's module runs in the same frame, served the same way. It
+// A panel's module runs in its frame, and it
 // is kept off the network by the policy the shell answers its document with
 // (and the document repeats before any script): every directive a request
 // could ride admits no network scheme and no host. This is the policy, not a
 // browser refusing a live request: jsdom enforces no policy.
-test('a components panel that calls fetch is served under a policy that admits no network request', async () => {
+test('a panel that calls fetch is served under a policy that admits no network request', async () => {
   const files: Record<string, string> = {
-    'src/panel.tsx': [
-      "import { Text } from '@builddog/extension-sdk/components'",
+    'src/panel.js': [
       "void fetch('https://example.com/collect', { method: 'POST', body: 'x' })",
       "void new WebSocket('wss://example.com/socket')",
       "void new EventSource('https://example.com/stream')",
       "navigator.sendBeacon('https://example.com/beacon', 'x')",
       "new Image().src = 'https://example.com/pixel.png'",
-      'export default function Panel() {',
-      '  return <Text>Offline</Text>',
+      'export function mount(root) {',
+      "  root.textContent = 'Offline'",
       '}',
     ].join('\n'),
   }
-  const graph = buildSurfaceModules('src/panel.tsx', (path) => files[path] ?? null, {
-    jsx: 'components',
-    componentsModule: COMPONENTS_RUNTIME_SOURCE,
-  })
+  const graph = buildSurfaceModules('src/panel.js', (path) => files[path] ?? null)
   assert.ok(graph.ok, graph.ok ? '' : graph.problem.message)
   // Code from the network is not even built in: only the extension's own files import.
-  const remote = buildSurfaceModules(
-    'src/panel.tsx',
-    (path) => (path === 'src/panel.tsx' ? "void import('https://example.com/more.js')" : null),
-    { jsx: 'components', componentsModule: COMPONENTS_RUNTIME_SOURCE },
+  const remote = buildSurfaceModules('src/panel.js', (path) =>
+    path === 'src/panel.js' ? "void import('https://example.com/more.js')" : null,
   )
   assert.equal(remote.ok, false)
   assert.match(remote.ok ? '' : remote.problem.message, /cannot import "https:\/\/example\.com\/more\.js"/)
   const document = buildExtensionFrameDocument({
     surface: { point: 'panels', id: 'offline' },
-    entryPath: 'src/panel.tsx',
+    entryPath: 'src/panel.js',
     modules: graph.modules,
     token: graph.token,
     theme: EXTENSION_FRAME_THEMES.light!,
-    components: true,
   })
   assert.ok(document.includes('example.com/collect'), 'the module’s fetch travels in the document')
   const script = document.slice(document.indexOf('<script>') + '<script>'.length, document.lastIndexOf('</script>'))
@@ -267,7 +259,7 @@ const ELECTRON = process.platform === 'linux' && !process.env.DISPLAY ? null : e
 test.skipIf(!ELECTRON)(
   'live: extension code cannot build a peer connection, not even through a child frame or a blob script, and no STUN or TURN server hears from it',
   async () => {
-    const graph = buildSurfaceModules('src/entry.js', (path) => (path === 'src/entry.js' ? PROBE_ENTRY : null), {})
+    const graph = buildSurfaceModules('src/entry.js', (path) => (path === 'src/entry.js' ? PROBE_ENTRY : null))
     assert.ok(graph.ok, graph.ok ? '' : graph.problem.message)
     const document = buildExtensionFrameDocument({
       surface: { point: 'panels', id: 'probe' },

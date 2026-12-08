@@ -1,7 +1,7 @@
 {
   "id": "settings-section",
   "title": "Settings section",
-  "summary": "A section in Settings, and a command that opens Settings.",
+  "summary": "A desktop-only section in Settings, and a command that opens Settings.",
   "permissions": [
     "settings:own"
   ],

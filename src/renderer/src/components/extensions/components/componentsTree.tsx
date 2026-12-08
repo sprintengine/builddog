@@ -1,4 +1,4 @@
-// A components panel's Tree: items as data, walked with the keyboard as a tree
+// A surface panel's Tree: items as data, walked with the keyboard as a tree
 // is everywhere (Up and Down move, Right opens or goes to the first child,
 // Left closes or goes to the parent, Home and End jump, Space selects, Enter
 // acts). Studio keeps which items are open, seeded by `defaultExpanded`,

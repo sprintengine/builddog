@@ -98,14 +98,13 @@ const MAX_DISPLAY_NAME = 64
 // manifest validates the moment it is written.
 const EXTENSION_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
-// The picker order: the smallest starting point first, then the surfaces a
-// person is most likely to be asking for. A template missing here sorts after
-// these.
+// The picker order: a panel that every window draws first, then the smallest
+// starting point, then the surfaces a person is most likely to be asking for.
+// A template missing here sorts after these.
 const TEMPLATE_ORDER = [
+  'surface-panel',
   'blank',
   'panel',
-  'components',
-  'surface-panel',
   'door',
   'editor',
   'chat-companion',

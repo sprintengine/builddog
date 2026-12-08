@@ -1,4 +1,4 @@
-// The edit protocol for a components panel's value controls: Studio owns what
+// The edit protocol for a surface panel's value controls: Studio owns what
 // the person types, so a render never drops characters.
 //
 // Each edit goes to the panel with an increasing number, and each render tags
@@ -7,9 +7,9 @@
 // a reset to the same value it showed before ('' after a submit); one that
 // lags the person's typing is an echo, and leaves what is shown alone.
 //
-// The count belongs to one run of the panel: a new run (a development
-// folder's save, a reload) has handled none of this window's edits, so the
-// count starts over with it, and its first render is the panel's word.
+// The count belongs to one run of the panel: a fresh snapshot (the viewer
+// subscribed again) has handled none of this window's edits, so the count
+// starts over with it, and its first render is the panel's word.
 
 import { useContext, useState } from 'react'
 

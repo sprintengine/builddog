@@ -72,8 +72,6 @@ for (const subpath of [
   './scaffold',
   './guide',
   './testing',
-  './components',
-  './components/jsx-runtime',
   './surfaces',
   './surfaces/jsx-runtime',
   './catalogue',
@@ -86,7 +84,7 @@ for (const subpath of [
 }
 // An extension bundles its own UI: the host-bridged kit and its testing
 // stand-ins are gone, and must not come back by accident.
-for (const subpath of ['./ui', './surface', './testing/kit', './testing/register']) {
+for (const subpath of ['./ui', './surface', './testing/kit', './testing/register', './components']) {
   if (installedManifest.exports?.[subpath]) {
     throw new Error(`packed @builddog/extension-sdk still exports "${subpath}", which the SDK no longer has.`)
   }

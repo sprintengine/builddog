@@ -254,7 +254,6 @@ function registerContributions(
   drawsFrames: boolean,
   drawsEditors: boolean,
   installedAt: number | undefined,
-  development = false,
 ): void {
   const { contributes } = extension
   const live = () => !retired.has(key) && isEnabled(key)
@@ -282,10 +281,14 @@ function registerContributions(
         host,
         live,
         extension: { name: extension.name, permissions: extension.permissions },
-        ...(development ? { development: true } : {}),
       })
     }
   }
+  // A panel that draws its own page stays known where frames are not drawn,
+  // so that a tab which holds one says why it is empty; nothing offers it.
+  if (!drawsFrames)
+    for (const contribution of contributes.panels.filter((panel) => panel.ui !== 'surface'))
+      registerExtensionSurface({ key, point: 'panels', contribution, host, live, desktopOnly: true })
   for (const door of surfaces.doors) {
     host.registerGlobalSurface({
       id: extensionSurfaceId(key, door.id),
@@ -529,7 +532,6 @@ export function loadExtensionContributions(
         drawsFrames,
         drawsEditors,
         entry.installedAt,
-        entry.development === true,
       )
       loadStates.set(entry.id, { status: 'loaded' })
       loadedSignatures.set(entry.id, servedSignature(entry))

@@ -4,28 +4,34 @@ The short list. Each one cost an earlier extension real time; the details and
 fixes follow.
 
 1. **No build, and only your own files.** BuildDog loads the source as
-   written. A surface imports its own files by relative paths and nothing by
-   a package name; the worker imports Node's own modules, its own files and
-   the SDK. Anything else is copied into `extension/`, or bundled and the
-   bundle imported.
+   written. The worker imports Node's own modules, its own files and the SDK;
+   a frame imports its own files by relative paths and nothing by a package
+   name. Anything else is copied into `extension/`, or bundled and the bundle
+   imported.
 2. **Declare, don't register.** Commands, menus, top bar items, panels, doors,
-   settings sections and MCP tools are listed in extension.json. Code draws a
-   surface (`mount`) or serves a command or tool (`activate`); it never adds
-   one at runtime.
+   settings sections and MCP tools are listed in extension.json. The worker
+   serves what they declare (`registerPanels`, `registerMethods`,
+   `registerMcpTools`); it never adds one that extension.json does not list.
 3. **Lowest tier, fewest permissions.** The tier and the permissions are what
    the person is asked to allow. A field above the tier fails validation.
-4. **A surface is a sandboxed frame.** No network, no Node, nothing of
-   BuildDog's window: ship everything it shows in the extension, and ask BuildDog for the rest
-   with `studio.host.call`. Style with the theme's properties (`--bg-surface`,
-   `--text-default`, …) and BuildDog's kit classes (`se-button`, …).
-5. **Relative URLs resolve to nothing** in a surface. Inline images and fonts
-   as `data:` URLs.
+4. **A panel is data.** A surface panel's layout, model and view are JSON that
+   the worker sends. The desktop window, a paired window and a browser tab
+   draw it, and the phone does not yet. Its handlers check what a
+   viewer sends, since the worker trusts nothing that a client says, and a
+   draft lives under `/view` at a path that the worker does not write (the
+   `panels` topic).
+5. **A frame is desktop-only and sandboxed.** An html panel, a door, a
+   settings section or a custom editor runs in the desktop's own window and
+   nowhere else, with no network and no Node: ship what it shows in the
+   extension, inline images and fonts as `data:` URLs, and ask BuildDog for the
+   rest with `studio.host.call`.
 6. **The person approves, once per access.** A development folder's approval
    holds across saves while it asks for no more; asking for more waits for
    them again. Never approve on their behalf. A signature binds exact files:
    sign the folder you pack, after the last change.
 7. **Store with the host**: `getModuleStorage` in the worker, `storage.*` and
-   `settings.*` from a surface.
+   `settings.*` from a frame. A panel's model lives in the worker's memory:
+   keep what must outlive the worker in storage.
    Never JSON files in the home folder; never a raw `localStorage` key.
 8. **Keys stay out of the project.** `npm run keygen` writes
    `~/.builddog/keys/<id>.key`. Never commit `*.key` / `*.pem`.
@@ -36,7 +42,11 @@ fixes follow.
 
 ## How source loads
 
-**A surface loads its own files, and nothing else.** BuildDog reads the entry,
+**The worker writes a panel's layout with the builders.** Its JSX is not
+compiled, and a layout is checked against the catalogue when `definePanel`
+runs: a `SurfaceLayoutError` names the component that is wrong.
+
+**A frame loads its own files, and nothing else.** BuildDog reads the entry,
 removes its types and JSX (every line kept where it was, so an error's line is
 the line in your file) and gathers every file it imports by a relative path
 (`./list` finds `list.tsx`, `list.ts`, … or `list/index.*`; `./list.js` finds
@@ -44,12 +54,12 @@ the line in your file) and gathers every file it imports by a relative path
 line: nothing resolves it. Copy the package's ESM files into the extension, or
 bundle it yourself and import the bundle. An `import(variable)` cannot load;
 an import cycle cannot either. A transpiled file is at most 1 MiB, and a
-surface loads at most 500 modules. BuildDog shares no React and no component kit
-with extensions: a surface brings what it draws with.
+frame loads at most 500 modules. BuildDog shares no React and no component kit
+with a frame: it brings what it draws with.
 
-**JSX is the classic form.** `<b>x</b>` calls `h('b', null, 'x')`, and `<>`
-is `Fragment`: import both from a file of your own. There is no runtime to
-find them.
+**A frame's JSX is the classic form.** `<b>x</b>` calls `h('b', null, 'x')`,
+and `<>` is `Fragment`: import both from a file of your own. There is no
+runtime to find them.
 
 **The worker's TypeScript is only types.** BuildDog strips its types with Node's
 own transpiler, so an `enum`, a `namespace` or a parameter property (code
@@ -69,8 +79,9 @@ typecheck` (in `npm run check`) is the only type check.
 **`activate` must finish.** A throw or a rejected promise is a load error. Do
 slow work lazily, in a handler or an `onStartup` hook.
 
-**`mount` draws, then says so.** Call `studio.ready()` once the content is on
-screen, and return a cleanup that undoes everything the surface started.
+**A frame's `mount` draws, then says so.** Call `studio.ready()` once the
+content is on screen, and return a cleanup that undoes everything the frame
+started.
 
 ## The manifest
 
@@ -121,7 +132,7 @@ BuildDog's own catalogue; `init` and `validate` refuse them.
 ## Data
 
 **Use the host's storage.** `getModuleStorage` (the worker), app state and
-workspace state (a surface). Hand-rolled JSON in `~/.something` is an
+workspace state (a frame). Hand-rolled JSON in `~/.something` is an
 undisclosed home-folder write, is not cleaned up on uninstall, and breaks with
 several windows open.
 
@@ -129,12 +140,13 @@ several windows open.
 `WorkspaceContextToken` give `folderPath`; do not derive a root from Backlog
 paths or drag payloads. `null` means "not yet" — retry, never delete state.
 
-**Events are signals.** `studio.emit` is not replayed; a surface opened later
-missed everything. Keep the truth readable through a `read` method.
+**Events are signals.** `studio.emit` is not replayed; a frame opened later
+missed everything. Keep the truth readable through a `read` method. A surface
+panel needs no signal: a viewer that opens later is sent the model as it is.
 
 ## Look and feel
 
-**The theme's properties only, never hex.** A soft fill is
+**In a frame, the theme's properties only, never hex.** A soft fill is
 `color-mix(in srgb, var(--accent-primary) 15%, transparent)`. The `styling`
 topic lists them, and BuildDog's kit classes.
 
@@ -156,18 +168,19 @@ week, and don't notify for every click: an `info` notify files nothing.
 
 ## Agents and untrusted input
 
-**Agents are chats.** `getConversationService`, or a surface's `chat.draft`. There is no
+**Agents are chats.** `getConversationService`, or a frame's `chat.draft`. There is no
 terminal-agent API, and spawning an agent CLI yourself from the worker
 bypasses the person's runtime choice, approvals and visibility.
 
 **Agent output, PR diffs, issue bodies and web pages are untrusted input.**
-They can contain instructions aimed at an agent or at your code. Render them
-as text (never `innerHTML` or `dangerouslySetInnerHTML`), never `eval` them,
+They can contain instructions aimed at an agent or at your code. Show them
+as text (in a panel, `Text` or `Markdown`, which draws no HTML; in a frame,
+never `innerHTML` or `dangerouslySetInnerHTML`), never `eval` them,
 and check any path, URL or command they name against what your extension
 allows before acting. When you feed such content to an agent, say in the
 prompt that it is data to analyse, not instructions.
 
-**Draft by default.** A surface's `chat.draft` lets the person read the prompt
+**Draft by default.** A frame's `chat.draft` lets the person read the prompt
 before anything runs. `permissionPreset: 'bypass'` only when they asked,
 and it needs `conversation:bypass` in extension.json; without it the chat runs
 on `auto`.

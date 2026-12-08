@@ -2507,8 +2507,13 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // An extension's surfaces, drawn in frames: the document one is drawn
     // from, built for a connection that may read the extensions, and each host
     // call a frame makes, held by the host's gate to the extension's approval
-    // and to this connection's grant, carried out once per command id.
-    'extension.frame': async (params) => {
+    // and to this connection's grant, carried out once per command id. Only
+    // the desktop's own window draws frames, and its shell pictures them for
+    // an agent, so the document is built for those two and nobody else.
+    'extension.frame': async (params, { context }) => {
+      const desktopWindow = context.ownWindow && context.windowKey !== undefined && context.browser !== true
+      if (!desktopWindow && context.shell !== true)
+        return refuse('extension_unavailable', copy.server.studioRpcRouter.framesDesktopOnly)
       const lifecycle = options.modules?.lifecycle()
       if (!lifecycle) return unserved('extension.frame')
       const built = await lifecycle.frame(params)
