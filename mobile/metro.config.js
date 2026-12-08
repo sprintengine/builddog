@@ -7,9 +7,15 @@ const config = getDefaultConfig(__dirname);
 // `packages/` folder, as source: Metro watches it, and the packages' NodeNext
 // `.js` specifiers name TypeScript files there.
 const packages = path.resolve(__dirname, "../packages");
-// The app's words live in one file the desktop shares (src/shared/copy).
-const copy = path.resolve(__dirname, "../src/shared/copy");
-config.watchFolders = [...(config.watchFolders ?? []), packages, copy];
+// The app's words live in one file the desktop shares (src/shared/copy), and a
+// surface panel's agent picker reads the effort levels that each chat runs
+// from the same folder (src/shared/chat-reasoning-efforts.ts).
+const shared = path.resolve(__dirname, "../src/shared");
+config.watchFolders = [...(config.watchFolders ?? []), packages, shared];
+// A package's own dependencies (the surface reader's `@a2ui/web_core`) are
+// installed in the phone's `node_modules`, which is not above `packages/`, so
+// Metro looks there too.
+config.resolver.nodeModulesPaths = [...(config.resolver.nodeModulesPaths ?? []), path.resolve(__dirname, "node_modules")];
 const resolve = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const resolveNext = resolve ?? context.resolveRequest;
