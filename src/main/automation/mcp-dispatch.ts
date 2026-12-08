@@ -15,6 +15,7 @@ import type {
 } from '../../shared/modules/mcp-tools'
 import {
   bindGatewayConversation,
+  gatewayCallView,
   gatewayConversation,
   gatewayLaunchEnded,
   runGatewayCall,
@@ -82,6 +83,12 @@ export type McpDispatchIo = {
   notify?: (message: Record<string, unknown>) => void
   /** The caller's connection, while it lasts: when it ends, the call is cancelled as a cancel would. */
   signal?: AbortSignal
+  /**
+   * The metadata this one dispatch runs under, when the transport sets it
+   * per request: a tool call keeps it for as long as it runs, whatever the
+   * connection's metadata becomes meanwhile (`gatewayCallView`).
+   */
+  metadata?: McpConnectionMetadata
 }
 
 export type McpDispatcher = {
@@ -219,8 +226,10 @@ export function createMcpDispatcher(options: {
           }
           const args = isRecord(params.arguments) ? params.arguments : {}
           const refusal = gate?.authorizeToolCall?.(name)
+          // The call's own view of the connection, fixed for as long as it runs.
+          const callContext = io?.metadata ? gatewayCallView(context, io.metadata) : context
           if (refusal) {
-            options.onToolCall?.({ context, tool: name, args, durationMs: 0, result: refusal })
+            options.onToolCall?.({ context: callContext, tool: name, args, durationMs: 0, result: refusal })
             return { kind: 'result', value: refusal as unknown as Record<string, unknown> }
           }
           // Tool-domain failures (unknown workspace, malformed payload) come back
@@ -228,7 +237,7 @@ export function createMcpDispatcher(options: {
           const undeclared = undeclaredArguments(tool.inputSchema, args)
           if (undeclared.length > 0) {
             const result = undeclaredArgumentsResult(name, tool.inputSchema, undeclared)
-            options.onToolCall?.({ context, tool: name, args, durationMs: 0, result })
+            options.onToolCall?.({ context: callContext, tool: name, args, durationMs: 0, result })
             return { kind: 'result', value: result as unknown as Record<string, unknown> }
           }
           const startedAt = Date.now()
@@ -272,9 +281,9 @@ export function createMcpDispatcher(options: {
               : {}),
           }
           try {
-            const result = await runGatewayCall(scope, () => tool.handler(args, context))
+            const result = await runGatewayCall(scope, () => tool.handler(args, callContext))
             options.onToolCall?.({
-              context,
+              context: callContext,
               tool: name,
               args,
               durationMs: Date.now() - startedAt,
@@ -283,7 +292,13 @@ export function createMcpDispatcher(options: {
             })
             return { kind: 'result', value: result as unknown as Record<string, unknown> }
           } catch (error) {
-            options.onToolCall?.({ context, tool: name, args, durationMs: Date.now() - startedAt, error })
+            options.onToolCall?.({
+              context: callContext,
+              tool: name,
+              args,
+              durationMs: Date.now() - startedAt,
+              error,
+            })
             throw error
           } finally {
             io?.signal?.removeEventListener('abort', connectionEnded)

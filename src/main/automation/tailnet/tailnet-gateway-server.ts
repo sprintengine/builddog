@@ -980,8 +980,13 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     const id = jsonRpcIdOf(parsed)
     const isNotification = id === null && !('id' in parsed)
     // A session's context outlives the pairing it was opened under: whether the
-    // device is the owner's own is read from the pairing as it stands now.
-    if (context.metadata.kind === 'remote-tailnet') context.metadata.ownersDevice = tailnetDeviceIsOwners(device.scopes)
+    // device is the owner's own is read from the pairing as it stands now, into
+    // a copy of the metadata for this dispatch alone. A call in flight keeps the
+    // copy it was dispatched with; the connection's own is replaced, not
+    // changed, so the next list and call read the new answer.
+    if (context.metadata.kind === 'remote-tailnet')
+      context.metadata = { ...context.metadata, ownersDevice: tailnetDeviceIsOwners(device.scopes) }
+    const metadata = { ...context.metadata }
     const params = isRecord(parsed.params) ? parsed.params : {}
     const declared = declaredProtocolVersion(params, protocolHeader)
     if (declared.kind === 'unsupported') {
@@ -993,15 +998,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       return jsonRpcErrorResponse(id, JSONRPC_INVALID_PARAMS, detail)
     }
     try {
-      const outcome = await dispatcher.dispatch(
-        parsed.method,
-        params,
-        context,
-        gateFor(device),
-        requestId === undefined && signal === undefined
-          ? undefined
-          : { ...(requestId === undefined ? {} : { requestId }), ...(signal ? { signal } : {}) },
-      )
+      const outcome = await dispatcher.dispatch(parsed.method, params, context, gateFor(device), {
+        metadata,
+        ...(requestId === undefined ? {} : { requestId }),
+        ...(signal ? { signal } : {}),
+      })
       if (isNotification) return null
       if (outcome.kind === 'no_response') return { jsonrpc: '2.0', id, result: {} }
       if (outcome.kind === 'error') return jsonRpcErrorResponse(id, outcome.code, outcome.errorMessage)
