@@ -24,6 +24,9 @@
 - `openSurface` in `@builddog/extension-sdk/testing` opens one in a headless
   viewer that runs BuildDog's own surface reader, bundled in the package. The
   test window that `mountPanel` drew in is shared, as `PanelControls`.
+  A viewer's action runs as its `invoker`, with the work that it sets going,
+  and a call into BuildDog from that work after the action has answered is
+  refused with `invocation_ended`, as BuildDog refuses it.
 - `check` opens each surface panel once per scenario in `<panel id>.check.ts`
   beside the worker (`defineSurfaceCheck`).
 - A new template, `surface-panel`, which `extension.create` starts from when

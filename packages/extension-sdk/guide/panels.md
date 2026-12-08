@@ -658,6 +658,13 @@ panel itself (what `definePanel` answers) instead of the fake host, and
 `workspaceId`, `args`, `invoker`, `locale` and `timeZone`. Without a
 `workspaceId`, it opens the panel in the fake host's first workspace, `ws-app`.
 
+A viewer's action runs as its `invoker`, as BuildDog runs it, and so does the
+work that the action sets going, such as a timer. A call into BuildDog that
+needs something that the invoker does not hold is refused. A call from that
+work after the action has answered is refused too: it rejects with an error
+whose `code` is `invocation_ended`, as it does in BuildDog. Work that no action
+set going, such as what `activate` starts, runs as the person at the machine.
+
 `createFakeMainHost` takes `manifest` and, among others, `workspaces` (each
 `{ id, name, folderPath, mode: 'standard' }`; the default is `ws-app` alone)
 and `storage`, what the store holds when the worker starts:
