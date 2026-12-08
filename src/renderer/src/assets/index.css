@@ -465,7 +465,7 @@
      --tone-good-soft / --tone-error-soft, so ink and wash would arrive from
      two different palettes and disagree in hue. So every theme that overrides
      --tone-good / --tone-error with its own literals (vellum, herbarium,
-     paper, sage, herbarium-dark) re-points --sem-color-diff-added /
+     paper and sage) re-points --sem-color-diff-added /
      --sem-color-diff-removed at those same two values, and its diff reads in
      one palette. A theme with no such override inherits the bundle's, which is
      the default this paragraph describes. */
@@ -799,53 +799,6 @@
   --terminal-fg: #e8e8e8;
 }
 
-/* Lantern — low blue light dark theme. Surfaces shift R>G>B (warm bias),
-   accent shifts from cool blue to warm amber, focus ring follows. Designed
-   for late-night work / circadian-friendly use. Total blue emission is
-   minimized across surfaces, text, accent, and focus chrome. Family
-   reference: f.lux, Apple Night Shift, incandescent bulb. Anti-dither
-   baseline (channel values are multiples of 4; warm R>G>B tint preserved
-   by rounding direction where a half-step would have flipped it). */
-:root[data-theme="lantern"] {
-  --bg-app: #181408;
-  --bg-surface: #1c1810;
-  --bg-surface-raised: #242018;
-  --bg-hover: #2c2820;
-  --bg-active: #383024;
-  --bg-selected: #44382c;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(12, 8, 4, 0.72);
-
-  --text-strong: #f4e8c8;
-  --text-default: #d8c4a0;
-  --text-muted: #a89870;
-  --text-subtle: #84745c;
-  --text-disabled: #7c6c58;
-  --text-on-accent: #181408;
-
-  --border-subtle: rgba(244, 232, 200, 0.06);
-  --border-default: rgba(244, 232, 200, 0.1);
-  --border-strong: rgba(244, 232, 200, 0.16);
-  --border-focus: #e8a850;
-
-  /* Warm amber accent — already on multiples of 4. */
-  --accent-primary: #e8a850;
-  --accent-primary-hover: #f0b864;
-  --accent-primary-soft: rgba(232, 168, 80, 0.14);
-  --accent-primary-soft-strong: rgba(232, 168, 80, 0.22);
-
-  --tone-accent: #e8a850;
-  --tone-accent-soft: rgba(232, 168, 80, 0.16);
-
-  --scrollbar-thumb: #383028;
-  --scrollbar-thumb-hover: #4c4034;
-  --skeleton-shimmer-low: rgba(244, 232, 200, 0.03);
-  --skeleton-shimmer-high: rgba(244, 232, 200, 0.07);
-
-  --terminal-bg: #0c0804;
-  --terminal-fg: #f4e8c8;
-}
-
 /* Tokyo Night — Folke's iconic theme. Cool muted purple-blue base
    with crisp cyan accents. Premium "night coding" aesthetic. Anti-dither
    baseline. */
@@ -886,47 +839,6 @@
 
   --terminal-bg: #10101c;
   --terminal-fg: #c0c8dc;
-}
-
-/* Rose Pine — soft mauve-lavender base with muted rose accent. Designer-
-   coded "thoughtful" palette (rosepinetheme.com). Anti-dither baseline. */
-:root[data-theme="rose-pine"] {
-  --bg-app: #181420;
-  --bg-surface: #1c1828;
-  --bg-surface-raised: #241c34;
-  --bg-hover: #2c243c;
-  --bg-active: #382c48;
-  --bg-selected: #443454;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(12, 8, 16, 0.72);
-
-  --text-strong: #e0d4dc;
-  --text-default: #c4b4bc;
-  --text-muted: #9c8c98;
-  --text-subtle: #84707c;
-  --text-disabled: #786870;
-  --text-on-accent: #181420;
-
-  --border-subtle: rgba(224, 212, 220, 0.06);
-  --border-default: rgba(224, 212, 220, 0.1);
-  --border-strong: rgba(224, 212, 220, 0.16);
-  --border-focus: #d488a0;
-
-  --accent-primary: #d488a0;
-  --accent-primary-hover: #dc98ac;
-  --accent-primary-soft: rgba(212, 136, 160, 0.14);
-  --accent-primary-soft-strong: rgba(212, 136, 160, 0.22);
-
-  --tone-accent: #d488a0;
-  --tone-accent-soft: rgba(212, 136, 160, 0.16);
-
-  --scrollbar-thumb: #382c48;
-  --scrollbar-thumb-hover: #443454;
-  --skeleton-shimmer-low: rgba(224, 212, 220, 0.03);
-  --skeleton-shimmer-high: rgba(224, 212, 220, 0.07);
-
-  --terminal-bg: #100c18;
-  --terminal-fg: #e0d4dc;
 }
 
 /* The four community palettes below — Nord, Dracula and Catppuccin's Mocha and
@@ -1637,82 +1549,6 @@
   --terminal-fg: #e8e8d4;
 }
 
-/* Herbarium Dark — the dark counterpart of Herbarium. Where Herbarium puts sage
-   in the chrome and a terracotta spark on top, this flips the room: a calm,
-   near-neutral dark slate (a faint sage breath kept by holding G >= R > B, so it
-   reads as the green room with the lights off, not pure grey), with sage green
-   itself promoted to the single accent — the spark on the dark field. The
-   terminal punches in darker than the canvas, near-black. The semantic `good`
-   is pushed to a saturated teal-emerald so it never reads as a second sage next
-   to the muted accent (green lives in the accent + canvas; success separates by
-   saturation + hue). Anti-dither baseline: channel values are multiples of 4. */
-:root[data-theme="herbarium-dark"] {
-  /* Dark sage-slate ramp; faint olive tint preserved by keeping G >= R > B.
-     Calmer and greyer than the saturated Sage/Fernery chrome so the sage accent
-     carries the identity, not the surfaces. App sits a step under the cards. */
-  --bg-app: #181c14;
-  --bg-surface: #1c2018;
-  --bg-surface-raised: #242820;
-  --bg-hover: #30342c;
-  --bg-active: #3c4034;
-  --bg-selected: #484c3c;
-  --bg-selected-resting: var(--bg-active);
-  --surface-overlay-backdrop: rgba(8, 12, 8, 0.72);
-
-  /* Cream-sage ink flipped up from the dark canvas; warm-sage at the muted end. */
-  --text-strong: #e4e8d8;
-  --text-default: #c4ccb4;
-  --text-muted: #9ca48c;
-  --text-subtle: #7c8470;
-  --text-disabled: #68785c;
-  /* Sage accent carries dark ink (a light label would wash out on it). */
-  --text-on-accent: #181c14;
-
-  /* Cream-ink hairlines so structure reads on the dark sage-slate. */
-  --border-subtle: rgba(228, 232, 216, 0.06);
-  --border-default: rgba(228, 232, 216, 0.1);
-  --border-strong: rgba(228, 232, 216, 0.16);
-  --border-focus: #d4dcc0;
-
-  /* Sage green is the single accent here — Herbarium's exact canvas sage
-     (#d4dcc0) brought forward as the spark on the dark field. Pale enough that
-     it carries dark ink at high contrast; hover brightens further. */
-  --accent-primary: #d4dcc0;
-  --accent-primary-hover: #e0e8cc;
-  --accent-primary-soft: rgba(212, 220, 192, 0.16);
-  --accent-primary-soft-strong: rgba(212, 220, 192, 0.24);
-
-  /* Semantic tones tuned luminous-on-dark. `good` is a saturated teal-emerald,
-     pushed off the pale sage accent in both hue and saturation so the two
-     greens never compete; warn/error stay distinct from both. */
-  --tone-neutral: #909878;
-  --tone-accent: #d4dcc0;
-  --tone-good: #34b48c;
-  --tone-warn: #d8b048;
-  --tone-error: #e46058;
-  --tone-neutral-soft: rgba(144, 152, 120, 0.16);
-  --tone-accent-soft: rgba(212, 220, 192, 0.16);
-  --tone-good-soft: rgba(52, 180, 140, 0.18);
-  --tone-warn-soft: rgba(216, 176, 72, 0.18);
-  --tone-error-soft: rgba(228, 96, 88, 0.18);
-
-  /* Diff ink follows this theme's own good/error, so it agrees with the
-     --tone-*-soft washes drawn behind it. Without this the ink came from
-     the bundle's default palette and the wash from here, two hues for one
-     idea. */
-  --sem-color-diff-added: #34b48c;
-  --sem-color-diff-removed: #e46058;
-
-  --scrollbar-thumb: #30342c;
-  --scrollbar-thumb-hover: #3c4034;
-  --skeleton-shimmer-low: rgba(228, 232, 216, 0.03);
-  --skeleton-shimmer-high: rgba(228, 232, 216, 0.07);
-
-  /* Terminal punches in near-black, deeper than --bg-app — the dark screen the
-     brief asks for. */
-  --terminal-bg: #080c08;
-  --terminal-fg: #e4e8d8;
-}
 
 * {
   box-sizing: border-box;
@@ -1926,7 +1762,7 @@ samp,
  * for machine-written trees.
  *
  * Mixed against --bg-surface rather than stated as a hex, because the app
- * ships twelve themes and four of them are light: a wash tuned on the dark
+ * ships twelve themes and five of them are light: a wash tuned on the dark
  * default washes out on Vellum and muddies Paper. Same color-mix recipe as
  * .chip-text-* above, one step weaker - a whole row is a lot of area, and this has to read
  * as a tint rather than a fill.

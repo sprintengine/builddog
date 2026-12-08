@@ -84,7 +84,7 @@ Browse plugin and skill marketplaces and install from one place, or describe an 
 
 ### Themes
 
-Eleven themes, light and dark, all drawn from the same design system.
+Twelve themes, light and dark, all drawn from the same design system.
 
 ![The same chat in four themes](docs/images/readme/themes.png)
 

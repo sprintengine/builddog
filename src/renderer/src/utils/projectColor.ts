@@ -14,7 +14,7 @@
 //    `sprintengine` blue on one Mac and teal on the next.
 //  * THE WHOLE HUE WHEEL, AT ONE LIGHTNESS AND CHROMA. Yellow, green, pink —
 //    every hue — at the same `--sem-color-mark-project-lightness` and
-//    `-chroma`, which differ per mode so every hue reads on all eleven themes
+//    `-chroma`, which differ per mode so every hue reads on every theme
 //    (assets/index.css). Chroma is never zero, so a project is never black,
 //    white or grey: those are the row's own inks and would read as "no
 //    project". The owner ruled yellow and green in on 2026-09-11, overriding
