@@ -96,9 +96,12 @@ run them only on code you trust.
   `.mjs`) under the folder, leaving out `node_modules`, `dist` and dotted
   folders. With the project's own Vitest when it has one installed (with a
   config `test` writes to `.sprintengine/test/`), else with `node --test`;
-  either way TypeScript and JSX load as BuildDog loads a frame's (JSX in the
-  classic form, `h()` and `Fragment`), and `@builddog/extension-sdk/testing`
-  is the SDK's own copy. Answers
+  either way TypeScript and JSX load as BuildDog loads them. A file that
+  imports `@builddog/extension-sdk/surfaces` compiles its JSX for that
+  module's builders, so a surface panel's layout may be written in JSX. Any
+  other file compiles it in the classic form (`h()` and `Fragment`) that a
+  frame which draws itself uses. `@builddog/extension-sdk/surfaces` and
+  `@builddog/extension-sdk/testing` are the SDK's own copies. Answers
   `runner` (`vitest` or `node:test`), `code`, `files`. A project's `npm test`.
 - **`check [dir]`**: `validate`, then the worker activated against the SDK's
   fake host in a child process (at most 15 seconds), then each surface panel
@@ -173,7 +176,7 @@ JSON object per line, each with a `type`:
 | `waiting` | It waits for the person's approval in BuildDog | `key`, `path`, `growth?` |
 | `approved` | The person approved it; the watch goes on | `key`, `path` |
 | `reloaded` | BuildDog read it again after a save: the worker restarted, each viewer of its surface panels was sent a fresh copy, and its frames redraw | `key`, `message` |
-| `check` | With `--check`, at the start and after each reload | `key`, `ok`, `offline` (`{ ok, worker, surfaces }` as `check` answers, or `error` and `issues`), `live` (`{ ok, status, message? }`: how BuildDog runs it now) |
+| `check` | With `--check`, at the start and after each reload | `key`, `ok`, `offline` (`{ ok, worker, surfaces, panels }` as `check` answers, `panels` only when the extension has surface panels, or `error` and `issues`), `live` (`{ ok, status, message? }`: how BuildDog runs it now) |
 | `shot` | With `--shot`, at the start and after each reload | `key`, `path`, `width`, `height`, `theme`, `settled`, `pendingRequests`, `errors` |
 | `shot_failed` | The picture could not be taken | `key`, `message` |
 | `log` | A line its worker or a frame printed | `key`, `source` (`worker`, `frame`, `studio`), `level`, `message` |

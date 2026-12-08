@@ -470,10 +470,8 @@ in its composer as a **draft** the person reads and sends. Declare
 `chat:draft`. A chat the extension drives itself is the worker's (above).
 `tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column? }`)
 brings a chat or a file to the front, and a file's editor to a 1-based line
-and column. It needs the person's press in the surface, as
-`shell.openExternal` does. In a frame that draws itself, that means the
-person's recent activation while the frame has the keyboard, and one call a
-second at most.
+and column. It needs the person's press in the frame: their recent
+activation while the frame has the keyboard, and one call a second at most.
 
 A runtime's `id` (`claude-code`, `codex`, `cursor`, `opencode`, `grok`) is the
 one id every API takes for it: a conversation's and a scheduled agent's
