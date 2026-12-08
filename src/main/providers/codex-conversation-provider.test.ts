@@ -25,7 +25,7 @@ import { resolveGatewayLaunchToken } from '../../server/core/gateway-launch-toke
 import { conversationCommandsFor } from '../conversation-commands/registry'
 import { onUsageLimitHit, resetUsageLimitsStore, usageLimitsStore, usageRateLimit } from '../usage-limits/store'
 import type { UsageLimitHit } from '../../shared/usage-limits'
-import { VISUALS_INSTRUCTION } from './visuals-guidance'
+import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
 
 function fixture(
   setup: {
@@ -2101,7 +2101,7 @@ test('a Codex chat with the gateway in a git checkout starts its thread told to 
     await runTurn(f, [])
     expect(f.calls.find((call) => call.method === 'config/read')?.params).toEqual({ cwd: root })
     expect(f.calls.find((call) => call.method === 'thread/start')?.params).toMatchObject({
-      developerInstructions: `${LEASE_LINE}\n\n${VISUALS_INSTRUCTION}`,
+      developerInstructions: `${LEASE_LINE}\n\n${VISUALS_INSTRUCTION}\n\n${SURFACES_INSTRUCTION}`,
     })
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -2118,7 +2118,7 @@ test("a Codex chat keeps the person's own developer instructions ahead of Studio
     f.input.workspaceRoot = root
     await runTurn(f, [])
     expect(f.calls.find((call) => call.method === 'thread/start')?.params).toMatchObject({
-      developerInstructions: `Answer in British English.\n\n${LEASE_LINE}\n\n${VISUALS_INSTRUCTION}`,
+      developerInstructions: `Answer in British English.\n\n${LEASE_LINE}\n\n${VISUALS_INSTRUCTION}\n\n${SURFACES_INSTRUCTION}`,
     })
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -2151,9 +2151,10 @@ test('a Codex chat without the gateway, or outside a git checkout, is told nothi
     const outside = fixture({ resolveStudioMcpServer: async () => GATEWAY })
     await runTurn(outside, [])
     for (const f of [withoutGateway, outside]) {
-      // Only how to show a chart, which every chat is told.
+      // Only how to show a chart, which every chat is told, and with the gateway how to draw a surface.
       expect(f.calls.find((call) => call.method === 'thread/start')?.params).toMatchObject({
-        developerInstructions: VISUALS_INSTRUCTION,
+        developerInstructions:
+          f === outside ? `${VISUALS_INSTRUCTION}\n\n${SURFACES_INSTRUCTION}` : VISUALS_INSTRUCTION,
       })
     }
   } finally {

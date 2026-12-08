@@ -17,3 +17,15 @@ export const VISUALS_INSTRUCTION = [
   'Give each SVG a fixed pixel height (width="100%" with a viewBox is fine). No vh units, page background, card or outer padding.',
   'Give it a short title and a one-line caption; keep tables to a few rows. Do not restate it in prose afterwards.',
 ].join('\n')
+
+/**
+ * How an agent with BuildDog's tools shows the person something to act on:
+ * a surface in its chat (`surface.show`, `surface.ask`,
+ * agent-surface-tools.ts), whose tools say the format and the components.
+ * Sent only where the agent has those tools, and short, because it ships
+ * with every chat.
+ */
+export const SURFACES_INSTRUCTION = [
+  'To show the person something to act on, or something that changes as you work (a plan to approve, choices, a form, a checklist, progress), draw a surface in the chat with the surface.show tool, or ask with surface.ask and wait for the press. A ```visual block is for a picture that is only looked at.',
+  'surface.check lists what a component takes and checks a surface without showing it.',
+].join('\n')

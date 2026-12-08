@@ -1077,3 +1077,55 @@ Open:
   another server it needs the server's data directory named. The agent's own
   `extension.dev.*` tools need nothing: a save in a registered folder is read
   again by the server that watches it.
+
+## 16. Surfaces that a chat's agent draws (built)
+
+A chat's agent draws a surface in its own chat with BuildDog's MCP tools
+(`src/server/agent-surfaces/agent-surface-tools.ts`), which every server
+composes, so an agent on a WSL distribution or an SSH machine draws in its
+chat there:
+
+- `surface.show` draws a surface. Each press on it is held for the agent as
+  its next message, through the chat's scheduled messages: sent once its turn
+  ends, at once when it is not in one, and starting a turn in a chat that has
+  ended.
+- `surface.ask` draws a surface and waits for the first press, which answers
+  it. The call returns the action's name, its context and the pressed
+  control's text. It waits for five minutes by default and ten at most. Given
+  only the surface's id, it waits again. An answer that comes after the agent
+  stopped waiting reaches it as its next message.
+- `surface.update` replaces components by id, and replaces or patches the data.
+- `surface.close` stops a surface taking presses. It stays readable.
+- `surface.check` checks a surface without showing it, and lists the props of
+  the components that it names.
+
+A surface is the same A2UI 1.0 as a panel's, for the same catalogue, and it is
+checked by the same reader that every client draws it with
+(`agent-surface-check.ts`). Its data is held to the limits of a panel's shared
+model. Nothing checks it a second way. A refusal names the component and the
+prop, and adds what the catalogue has: its components for an unknown one, and
+a component's props for a prop that it does not take. The tools' descriptions
+carry the format and the components' names, and a chat that has BuildDog's
+tools is told in one line of its instructions when to draw a surface rather
+than a ```visual block (`SURFACES_INSTRUCTION`).
+
+The surface is a record of its chat, kept in the data folder's database
+(`agent_surfaces`, one row per surface by the chat and the id that the agent
+gave it, the newest 2,000 kept). Every client that follows the chat draws the
+same surface, after a reconnect, on a paired machine and in a browser tab. A
+client follows one with `agentSurfaces.surface` (`conversation:read`) and
+presses it with `agentSurfaces.act` (`conversation:operate`, as a send in the
+chat is). The envelopes are a panel's, and a `state` push beside them says
+whether the surface takes presses. A client that may only read the chat sees
+the surface still.
+
+In the transcript the call is a card (`AgentSurfaceCard.tsx`), drawn from the
+registry of what a transcript draws for the person (`transcriptCards.tsx`).
+The card finds its surface by the id in the call's input, so it is drawn while
+the call still runs, and a surface that the Studio does not have yet is drawn
+as soon as it does. The phone draws the call as its plain step.
+
+Not built: a picture of a surface before it is shown (`surface.check` answers
+with a text outline, which every server can give, rather than a picture, which
+needs a window), a shorter nested form for writing a surface, and a measure of
+how often an agent's first surface is drawn on the first try.
