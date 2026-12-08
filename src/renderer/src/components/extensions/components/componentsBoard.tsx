@@ -1,4 +1,4 @@
-// A components panel's board: a Board of Lanes of BoardCards, drawn with the
+// A surface panel's board: a Board of Lanes of BoardCards, drawn with the
 // app's own lane (ui/BoardLane) and card (ui/TaskCard), the same two the
 // workflow board draws with, and the marks a card carries (Icon, AgentIcon)
 // and the StackedProgress bar a board's header shows.
@@ -11,17 +11,10 @@
 // cards, and sends one `onMove` too. So a move never floods the panel, and
 // nothing is left unsent to lose.
 //
-// A surface's reader draws a move at once, as a pending edit, so its tree
-// already shows the card where the person put it. A code panel draws it only
-// once its module has run, so the board draws the moves sent and not yet
-// handled, in order, over the panel's newest tree. A move is let go by its
-// number, never by where the card is drawn: each move goes out counted (the
-// edit protocol's `edit`), and each render says the newest one that the panel
-// had handled (`$edit` on the Board), so every move up to that number is let
-// go. A tree with no count lets go of every move sent before it arrived. No
-// timer lets a move go: the panel answers every move it is sent. When moves
-// are let go and the panel has a card somewhere other than where the person
-// put it, the board says where the card is.
+// The board draws the tree that it is given and keeps no moves of its own.
+// Each move goes out counted (the edit protocol's `edit`), and the surface's
+// reader draws it at once, as a pending edit, so its tree already shows the
+// card where the person put it before the worker answers.
 
 import {
   createContext,
@@ -48,15 +41,7 @@ import { TaskCard, TaskCardFooterText } from '../../ui/TaskCard'
 import { Tooltip } from '../../ui/Tooltip'
 import { ComponentIcon } from './componentIcons'
 import { CONTEXT_MENU_SHORTCUT, useContextMenu, withoutContextMenu } from './componentsMenu'
-import {
-  callbackOf,
-  ColumnContext,
-  editAckOf,
-  isMac,
-  QuietTextContext,
-  toneInk,
-  useComponents,
-} from './componentsContext'
+import { callbackOf, ColumnContext, isMac, QuietTextContext, toneInk, useComponents } from './componentsContext'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -66,32 +51,6 @@ const t = copy.extensions.components.componentsBoard
 export type BoardMoveArgs = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
 
 type Drag = { cardId: string; fromLaneId: string; overLaneId: string | null; rawIndex: number }
-/**
- * A move sent and not yet handled by the panel: `seq` is its number on the
- * wire, `run` the panel's run that it went to, and `tree` the panel's tree on
- * screen when it went, for a runtime that does not count moves.
- */
-type Outstanding = BoardMoveArgs & { seq: number; run: string; tree: ComponentNode }
-
-/**
- * The moves that a tree has not yet handled, in order. A tree that counts moves
- * (`$edit`) has handled every move up to its count; one that does not has
- * handled every move sent before it arrived. A new run has handled none of the
- * old run's moves, and never will.
- */
-function stillOutstanding(moves: readonly Outstanding[], board: ComponentNode, run: string): Outstanding[] {
-  const handled = editAckOf(board)
-  return moves.filter((move) =>
-    move.run !== run ? false : handled === undefined ? move.tree === board : move.seq > handled,
-  )
-}
-
-/** Where a card is drawn, as one comparable string: its lane and its place there. */
-function placeOf(lanes: ComponentNode[], id: string): string | null {
-  const at = locate(lanes, id)
-  return at ? `${laneId(at.lane)}#${at.index}` : null
-}
-
 const isNode = (child: ComponentChild, type: string): child is ComponentNode =>
   typeof child === 'object' && child.type === type
 
@@ -114,8 +73,8 @@ function locate(lanes: ComponentNode[], id: string): { lane: ComponentNode; inde
   return null
 }
 
-/** The lanes with a move applied, as the window draws them before the panel has. */
-export function applyBoardMove(lanes: ComponentNode[], move: BoardMoveArgs): ComponentNode[] {
+/** The lanes with a move applied: where the card lands, for saying so. */
+function applyBoardMove(lanes: ComponentNode[], move: BoardMoveArgs): ComponentNode[] {
   const from = locate(lanes, move.cardId)
   if (!from || !lanes.some((lane) => laneId(lane) === move.toLaneId)) return lanes
   const card = cardsOf(from.lane)[from.index]!
@@ -160,21 +119,12 @@ export function BoardView({ node, path }: Props): JSX.Element {
   const hintId = useId()
   const container = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  // The moves sent and not yet handled by the panel, oldest first.
-  const [sent, setSent] = useState<Outstanding[]>([])
   const [said, setSaid] = useState('')
   // The card that a keyboard move just moved, focused again once, on the render that moves it.
   const focusCard = useRef<string | null>(null)
   const seq = useRef(0)
   const onMove = callbackOf(node.props.onMove)
-  const run = view.run
-
-  const treeLanes = useMemo(() => lanesOf(node), [node])
-  // Never replay a move that the tree has handled: the tree already shows it.
-  const outstanding = useMemo(() => stillOutstanding(sent, node, run), [sent, node, run])
-  const lanes = useMemo(() => outstanding.reduce(applyBoardMove, treeLanes), [treeLanes, outstanding])
-  // What the person saw last, for saying where a card went when its moves are let go.
-  const shown = useRef(lanes)
+  const lanes = useMemo(() => lanesOf(node), [node])
 
   const say = useCallback((lanesNow: ComponentNode[], id: string, words: typeof t.moved) => {
     const card = locate(lanesNow, id)
@@ -183,24 +133,6 @@ export function BoardView({ node, path }: Props): JSX.Element {
     setSaid(words(title, String(card.lane.props.title ?? ''), card.index + 1, cardsOf(card.lane).length))
   }, [])
 
-  /** Moves were let go: say where a card is when the panel has it somewhere other than where it was drawn. */
-  const sayWhereMoved = useCallback(
-    (released: readonly Outstanding[], before: ComponentNode[], after: ComponentNode[]) => {
-      for (const id of new Set(released.map((move) => move.cardId)))
-        if (placeOf(before, id) !== placeOf(after, id)) say(after, id, t.isAt)
-    },
-    [say],
-  )
-
-  // A tree that has handled moves lets them go; the state follows what is drawn.
-  useLayoutEffect(() => {
-    if (outstanding.length !== sent.length) {
-      const released = sent.filter((move) => !outstanding.includes(move))
-      sayWhereMoved(released, shown.current, lanes)
-      setSent(outstanding)
-    }
-    shown.current = lanes
-  }, [outstanding, sent, lanes, sayWhereMoved])
   // Focus follows a card that the keyboard moved. Moving its element in the
   // lane, or drawing it afresh in another lane, drops its focus, so the render
   // that moves it gives the focus back. Only that render: focus that the person
@@ -218,8 +150,8 @@ export function BoardView({ node, path }: Props): JSX.Element {
   /**
    * Send a move that the person made against the lanes as drawn. A move to
    * where the card is drawn is no move. Otherwise it is sent, even when it
-   * takes the card back to where the panel's tree still has it: the panel
-   * handles moves in order, and has yet to handle the one that this undoes.
+   * takes the card back to where the worker still has it: the worker handles
+   * moves in order, and has yet to handle the one that this undoes.
    */
   const send = useCallback(
     (move: BoardMoveArgs) => {
@@ -232,12 +164,10 @@ export function BoardView({ node, path }: Props): JSX.Element {
         toLaneId: move.toLaneId,
         index: move.index,
       }
-      const number = ++seq.current
-      setSent([...outstanding, { ...args, seq: number, run, tree: node }])
-      view.send(onMove, [args], number)
+      view.send(onMove, [args], ++seq.current)
       return true
     },
-    [lanes, outstanding, node, run, onMove, view],
+    [lanes, onMove, view],
   )
 
   const value = useMemo<BoardContextValue>(

@@ -204,8 +204,10 @@ test('a board drawn from data moves a card at once, before the worker answers, a
     )
   expect(cardsIn('todo')).toEqual(['a'])
 
+  act(() => host.querySelector<HTMLElement>('[data-board-card="a"]')!.focus())
   key(host.querySelector('[data-board-card="a"]')!, 'ArrowRight', { altKey: true })
-  // The worker has not answered: the reader's own tree already has the card in Doing.
+  // The worker has not answered: the reader's own tree already has the card in Doing, and it keeps the focus.
+  expect(document.activeElement).toBe(host.querySelector('[data-board-card="a"]'))
   expect(viewer.up).toHaveLength(1)
   expect(viewer.up[0]!.edit).toBe(1)
   expect(reader.pendingEdits).toEqual([1])

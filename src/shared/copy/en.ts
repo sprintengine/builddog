@@ -734,8 +734,6 @@ export const en = {
             : 'Alt and an arrow key move this card: up and down in its lane, left and right to the next lane.',
         moved: (title: unknown, lane: unknown, position: number, total: number) =>
           `${title} moved to ${lane}, ${position} of ${total}`,
-        isAt: (title: unknown, lane: unknown, position: number, total: number) =>
-          `${title} is in ${lane}, ${position} of ${total}`,
         moveTo: (lane: unknown) => `Move to ${lane}`,
         agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
         outsideBoard: 'A Lane is drawn outside its Board.',
