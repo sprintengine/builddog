@@ -337,14 +337,6 @@
       "sha256": "ef32987256e537ad60421e313310ef5b0316133be6de9a4d5ef0187f12c81525"
     },
     {
-      "name": "extension.list",
-      "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
-    },
-    {
-      "name": "extension.status",
-      "sha256": "7bc099fae4fab32c9732df661098aa3694a488c086a8633ae5a293fbfaa678e3"
-    },
-    {
       "name": "marketplace.list",
       "sha256": "02c043927c31d57cfb7903fb0f45266af46ea83ab166f7ef850332891d4f2962"
     },
@@ -405,6 +397,14 @@
       "sha256": "bf0cf483eccb6e8a045573c2e085f0586fc7de765597ac3695d860d2d12c28b5"
     },
     {
+      "name": "extension.list",
+      "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
+    },
+    {
+      "name": "extension.status",
+      "sha256": "7bc099fae4fab32c9732df661098aa3694a488c086a8633ae5a293fbfaa678e3"
+    },
+    {
       "name": "extension.create",
       "sha256": "66db5d5d03e5089e5b9274340a5e4f402f8425fff4025cbf16ea178d62705bac"
     },
@@ -443,6 +443,10 @@
     {
       "name": "extension.dev.studioEvent",
       "sha256": "faa4f2fa52ddbe600184563b0a4cad62373198acb8556277e0262660b471e1ec"
+    },
+    {
+      "name": "extension.dev.panel",
+      "sha256": "0ecd5bc3dd3878a99a52b5c128b5c8eb902b99b086ee13318623c2c7755c3644"
     },
     {
       "name": "extension.install",
@@ -835,14 +839,6 @@
       "sha256": "ef32987256e537ad60421e313310ef5b0316133be6de9a4d5ef0187f12c81525"
     },
     {
-      "name": "extension.list",
-      "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
-    },
-    {
-      "name": "extension.status",
-      "sha256": "7bc099fae4fab32c9732df661098aa3694a488c086a8633ae5a293fbfaa678e3"
-    },
-    {
       "name": "marketplace.list",
       "sha256": "02c043927c31d57cfb7903fb0f45266af46ea83ab166f7ef850332891d4f2962"
     },
@@ -903,6 +899,14 @@
       "sha256": "bf0cf483eccb6e8a045573c2e085f0586fc7de765597ac3695d860d2d12c28b5"
     },
     {
+      "name": "extension.list",
+      "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
+    },
+    {
+      "name": "extension.status",
+      "sha256": "7bc099fae4fab32c9732df661098aa3694a488c086a8633ae5a293fbfaa678e3"
+    },
+    {
       "name": "extension.create",
       "sha256": "66db5d5d03e5089e5b9274340a5e4f402f8425fff4025cbf16ea178d62705bac"
     },
@@ -941,6 +945,10 @@
     {
       "name": "extension.dev.studioEvent",
       "sha256": "faa4f2fa52ddbe600184563b0a4cad62373198acb8556277e0262660b471e1ec"
+    },
+    {
+      "name": "extension.dev.panel",
+      "sha256": "0ecd5bc3dd3878a99a52b5c128b5c8eb902b99b086ee13318623c2c7755c3644"
     },
     {
       "name": "extension.install",
@@ -1041,14 +1049,6 @@
       "sha256": "2dcb766630dfa031942a509792f2e029c3c9512a1e510c653641f7f1bbae9377"
     },
     {
-      "name": "extension.list",
-      "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
-    },
-    {
-      "name": "extension.status",
-      "sha256": "7bc099fae4fab32c9732df661098aa3694a488c086a8633ae5a293fbfaa678e3"
-    },
-    {
       "name": "marketplace.list",
       "sha256": "02c043927c31d57cfb7903fb0f45266af46ea83ab166f7ef850332891d4f2962"
     },
@@ -1063,6 +1063,14 @@
     {
       "name": "artifacts.get",
       "sha256": "75ac416f44c41e9d13be525899be3d6c6f433dd64497d1f107791a11612ca31a"
+    },
+    {
+      "name": "extension.list",
+      "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
+    },
+    {
+      "name": "extension.status",
+      "sha256": "7bc099fae4fab32c9732df661098aa3694a488c086a8633ae5a293fbfaa678e3"
     }
   ]
 }

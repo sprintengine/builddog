@@ -5469,6 +5469,11 @@ export const en = {
         'This server shares the desktop app’s data directory, so it runs no extensions: the ones kept there are the desktop’s, and they run in the desktop app.',
       noWindowToReport:
         'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed in Settings, Extensions.',
+      // src/server/extensions/server-modules.ts: why `extension.list` reports a module off, on a server with no window.
+      switchedOffHere: (id: string) => `Extension "${id}" is switched off on this BuildDog.`,
+      // src/main/automation/automation-tools.ts: why `extension.list` and `extension.status` cannot answer yet,
+      // on any server: a window has not reported its registry, or the server has not loaded its extensions.
+      registryNotResolved: 'This BuildDog has not resolved its extensions yet. Try again in a moment.',
       // src/server/extensions/workers/worker-manager.ts and src/server/extensions/surfaces/surface-hub.ts:
       // why a surface panel was refused, or why a client cannot draw it now.
       surfaces: {

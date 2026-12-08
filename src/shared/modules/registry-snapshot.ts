@@ -23,7 +23,9 @@ import type {
   ModuleRegistrySnapshot,
   ModuleAbsence,
 } from '../../../packages/studio-protocol/src/public'
+import type { ExtensionContributions } from '../../../packages/extension-sdk/src/extension-manifest'
 import { isRecord } from '../records'
+import { extensionSurfaceId } from './extension-ids'
 
 export type {
   ModuleAbsence,
@@ -43,6 +45,41 @@ export const EMPTY_MODULE_SURFACES: ModuleContributedSurfaces = {
   commands: [],
   topBarItems: [],
   backlogItemActions: [],
+}
+
+/**
+ * What an extension's `contributes` adds, under the ids that a window
+ * registers it with (extension-contributions.tsx): its doors, its settings
+ * sections (and the section of its declared settings), its commands, the
+ * Backlog items' actions of its menus, and its top bar and status bar items.
+ * A server with no window reports this for each extension it hosts, so an
+ * agent there sees what each one contributes. The keys that a window binds
+ * for another command's condition are left out: they are the window's.
+ */
+export function extensionContributedSurfaces(
+  key: string,
+  contributes: Pick<
+    ExtensionContributions,
+    'doors' | 'settingsSections' | 'settings' | 'commands' | 'menus' | 'topBarItems' | 'statusBarItems'
+  >,
+): ModuleContributedSurfaces {
+  return {
+    ...EMPTY_MODULE_SURFACES,
+    globalSurfaces: contributes.doors.map((door) => extensionSurfaceId(key, door.id)),
+    settingsSections: [
+      ...contributes.settingsSections.map((section) => extensionSurfaceId(key, section.id)),
+      ...(contributes.settings.length > 0 ? [extensionSurfaceId(key, 'settings')] : []),
+    ],
+    // The window files a module's command under the module's id (renderer-host.ts).
+    commands: contributes.commands.map((command) => `${key}.${command.id}`),
+    backlogItemActions: contributes.menus
+      .filter((menu) => menu.where === 'backlog.item')
+      .map((menu) => extensionSurfaceId(key, menu.command)),
+    topBarItems: [
+      ...contributes.topBarItems.map((item) => extensionSurfaceId(key, item.id)),
+      ...contributes.statusBarItems.map((item) => extensionSurfaceId(key, `status.${item.id}`)),
+    ],
+  }
 }
 
 // The upper bound `new Date(ms).toISOString()` accepts (ECMAScript time range).

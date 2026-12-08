@@ -39,6 +39,10 @@ import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
 import type { StudioPlatform } from '../platform/platform'
 import { copy } from '../../shared/copy'
+import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { EMPTY_MODULE_SURFACES, extensionContributedSurfaces } from '../../shared/modules/registry-snapshot'
+import { createExtensionScaffoldHandlers, resolveScaffoldRoots } from '../../main/extension-scaffold'
+import { createExtensionAgentTools } from './extension-agent-tools'
 
 // The module kernel in a Studio server (phase 6 spec, 12.2): every module's
 // server half, its MCP tools on the server's gateway, its events and bell rows
@@ -66,6 +70,11 @@ export type ServerModules = {
   scheduledAgents(): ScheduledAgentsService | null
   /** What the extension dev loop's tools reach (extension-dev-tools.ts); null before the kernel loads. */
   devBackend(): ExtensionDevBackend | null
+  /**
+   * The app's own `extension.*` tools, over this server's extensions and its
+   * own disk (extension-agent-tools.ts), for the gateway to serve its agents.
+   */
+  readonly agentTools: McpToolRegistration[]
   startup(): void
   shutdownBegin(): Promise<void>
   shutdown(): Promise<void>
@@ -272,6 +281,76 @@ export function createServerModules(deps: {
     }
   }
 
+  /**
+   * The registry that `extension.list` and `extension.status` read: the one
+   * a window of this server reported, or, on a server with no window of its
+   * own, the modules that its kernel resolved, each with what its
+   * extension.json contributes. A window's registry carries the window's own
+   * modules too; a server with none runs only what its kernel holds.
+   */
+  const agentRegistry = (): ModuleRegistrySnapshot | null => {
+    if (deps.windows) return registry.read()
+    if (!load) return null
+    const summaries = lifecycle.list()
+    // What each extension's extension.json contributes, as a window would register it.
+    const contributes = new Map(
+      discovery.current().modules.map((module) => [module.manifest.id, module.extension.contributes] as const),
+    )
+    return {
+      capturedAt: Date.now(),
+      channel: platform.paths.isPackaged() ? 'production' : 'development',
+      modules: manifests.map((manifest) => {
+        const on = summaries.find((summary) => summary.id === manifest.id)?.enabled ?? false
+        const declared = contributes.get(manifest.id)
+        return {
+          id: manifest.id,
+          manifest,
+          source: manifest.source === 'third-party' ? 'third-party' : 'bundled',
+          enabled: on,
+          absence: on ? null : { reason: 'disabled', message: copy.server.extensions.switchedOffHere(manifest.id) },
+          surfaces: declared ? extensionContributedSurfaces(manifest.id, declared) : EMPTY_MODULE_SURFACES,
+        }
+      }),
+    }
+  }
+
+  const devBackend = (): ExtensionDevBackend | null => {
+    const current = load
+    if (!current) return null
+    return {
+      lifecycle: () => lifecycle,
+      callModuleMethod: (request) => current.kernel.callModuleMethod(request),
+      runHook: async (moduleId, point, event, invoker) => {
+        await workers.startForHook(moduleId)
+        return workers.runHook(moduleId, point as ExtensionHookPoint, event, invoker, 10_000)
+      },
+      emit: (moduleId, topic, payload) =>
+        hub.deliverEvent({ sourceModuleId: moduleId, topic, payload, emittedAt: Date.now() }),
+      studioEvent: (moduleId, event, payload, invoker) =>
+        core.extensionEvents.emitTo(moduleId, event, payload as never, invoker),
+      surfaces: () => surfaces,
+    }
+  }
+
+  // The app's own `extension.*` tools, over what this server hosts. The
+  // scaffold makes a project on this machine, and refuses a name that an
+  // extension installed on this server already has.
+  const agentTools = createExtensionAgentTools({
+    backend: devBackend,
+    scaffold: createExtensionScaffoldHandlers({ moduleRoot }),
+    guideRoot: () => resolveScaffoldRoots().guideRoot,
+    read: {
+      getModuleRegistrySnapshot: agentRegistry,
+      listInstalledThirdPartyModules: () => lifecycle.installed(),
+      listModuleContributedTools: () =>
+        (load?.kernel.mcpToolRegistrations() ?? []).map((tool) => ({
+          moduleId: tool.moduleId,
+          toolName: tool.registration.name,
+        })),
+    },
+    ...(deps.extensionOpener ? { openInWindow: deps.extensionOpener } : {}),
+  })
+
   const recompute = (overrides: Record<string, boolean>): void => {
     const { order } = resolveModuleEnablement(manifests, overrides)
     enabled.clear()
@@ -400,22 +479,8 @@ export function createServerModules(deps: {
     mcpTools: () => load?.kernel.mcpToolRegistrations() ?? [],
     isEnabled: (moduleId) => enabled.has(moduleId),
     scheduledAgents: () => load?.kernel.hostFor('@host').getService(ScheduledAgentsServiceToken) ?? null,
-    devBackend: () => {
-      const current = load
-      if (!current) return null
-      return {
-        lifecycle: () => lifecycle,
-        callModuleMethod: (request) => current.kernel.callModuleMethod(request),
-        runHook: async (moduleId, point, event, invoker) => {
-          await workers.startForHook(moduleId)
-          return workers.runHook(moduleId, point as ExtensionHookPoint, event, invoker, 10_000)
-        },
-        emit: (moduleId, topic, payload) =>
-          hub.deliverEvent({ sourceModuleId: moduleId, topic, payload, emittedAt: Date.now() }),
-        studioEvent: (moduleId, event, payload, invoker) =>
-          core.extensionEvents.emitTo(moduleId, event, payload as never, invoker),
-      }
-    },
+    devBackend,
+    agentTools,
     startup() {
       const current = load
       if (current) void current.ready.then(() => current.kernel.runStartup())

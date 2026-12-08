@@ -24,6 +24,7 @@ import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission
 import type { ModuleMethodCallOutcome, ModuleMethodCallRequest } from '../module-host/main-host'
 import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
+import type { SurfacePanelHub } from '../../server/extensions/surfaces/surface-hub'
 
 // The extension dev loop, as tools on the Studio's gateway: what
 // `builddog-extension dev …` calls over the local socket, and what an
@@ -85,6 +86,8 @@ export type ExtensionDevBackend = {
     payload: unknown,
     invoker: ExtensionInvoker,
   ): { worker: string | null; surfaces: number; surfacesWithheld?: string }
+  /** The viewers of this server's surface panels, which `extension.dev.panel` views a panel through. */
+  surfaces?(): Pick<SurfacePanelHub, 'open' | 'act'>
 }
 
 export type ExtensionDevToolsDeps = {
@@ -173,7 +176,12 @@ function refusedRemote(context: McpConnectionContext | undefined): McpToolResult
  * event's queue); its surfaces, which answer as the person, are not told for a
  * caller narrower than the person (extension-events.ts `emitTo`).
  */
-const RUN_AS_CALLER = new Set(['extension.dev.request', 'extension.dev.hook', 'extension.dev.studioEvent'])
+const RUN_AS_CALLER = new Set([
+  'extension.dev.request',
+  'extension.dev.hook',
+  'extension.dev.studioEvent',
+  'extension.dev.panel',
+])
 /**
  * Answered by the desktop shell over its own connection, which holds no
  * caller: refused to a capped one. A shot runs the surface's calls as the
@@ -311,6 +319,9 @@ async function moduleIdOf(lifecycle: ModuleLifecycle, args: Record<string, unkno
   if (found.waiting) return waiting(found)
   return found.moduleId
 }
+
+/** The same, for the dev loop's tools that live beside the surfaces they reach (`extension.dev.panel`). */
+export const devModuleIdOf = moduleIdOf
 
 export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolRegistration[] {
   const events = deps.events ?? extensionDevEvents

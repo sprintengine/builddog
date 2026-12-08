@@ -94,6 +94,7 @@ import { installProjection } from './conversation-tools'
 import type { TerminalOutputTail } from '../terminal-output-tail'
 import { terminalPlainText } from './terminal-plain-text'
 import type { MachineSchedule, MachineScheduleAction, MachineSchedules } from '../../shared/machine-schedules'
+import { copy } from '../../shared/copy'
 
 // The automation tool surface: agent.launch / agent.status, the terminals,
 // the backlog, scheduled agents and the extensions this desktop runs. (The
@@ -256,22 +257,6 @@ export type AutomationBackends = {
     cli?: string,
     hostId?: string | null,
   ): Promise<boolean>
-  /**
-   * The module registry as the renderer resolves it, mirrored into
-   * main. Null until a window has pushed one — the module tools report that
-   * explicitly rather than answering from main's own half of the universe,
-   * which knows nothing about renderer-only modules (Backlog, Design, Git, …).
-   */
-  getModuleRegistrySnapshot(): ModuleRegistrySnapshot | null
-  /**
-   * Installed third-party modules with the trust + launch readiness only main
-   * can compute (signature verification and the trust store live here). An
-   * untrusted module never reaches the renderer registry, so this is also how
-   * `extension.list` sees that it is installed at all.
-   */
-  listInstalledThirdPartyModules(): Promise<ThirdPartyModuleListResult>
-  /** Gateway tools contributed by capability modules, by owner. */
-  listModuleContributedTools(): ReadonlyArray<{ moduleId: string; toolName: string }>
   /**
    * The marketplace registry index through the same client, cache, and
    * bundled-first policy the Extensions storefront reads (`marketplace.read`)
@@ -1497,151 +1482,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     },
   }
 
-  // module.* / marketplace.*. Read-only by decision: install,
-  // uninstall, and enable/disable mutate trust, and belong to the item that
-  // models that permission question — not to the surface that reports state.
-  //
-  // The registry answered from is the renderer's mirrored universe: main sees
-  // only its own modules, so a main-derived list would silently omit every
-  // renderer-only module (Backlog, Design, Git, Memory, Dev tools). It is
-  // widened with third-party modules installed on disk that never reached the
-  // renderer — an untrusted or tampered module loads nowhere, and "what is
-  // installed" has to include it or the answer is wrong in the case that
-  // matters most.
-  async function collectModuleRecords(): Promise<
-    { snapshot: ModuleRegistrySnapshot; records: ModuleRecord[]; thirdPartyUnavailable?: string } | McpToolResult
-  > {
-    const snapshot = backends.getModuleRegistrySnapshot()
-    if (!snapshot) {
-      return failure(
-        'module_registry_unavailable',
-        'The running app has not reported its module registry yet (no window has finished starting). ' +
-          'Retry once the app window is up.',
-      )
-    }
-    let installed: ThirdPartyModuleListResult | null = null
-    let thirdPartyUnavailable: string | undefined
-    try {
-      installed = await backends.listInstalledThirdPartyModules()
-    } catch (error) {
-      // The bundled half of the answer is still exact; say what is missing
-      // rather than pretending no third-party module is installed.
-      thirdPartyUnavailable =
-        error instanceof Error ? error.message : 'The installed extension folder could not be read.'
-    }
-    const installedById = new Map((installed?.modules ?? []).map((module) => [module.manifest.id, module] as const))
-    const records: ModuleRecord[] = snapshot.modules.map((entry) => {
-      const view = installedById.get(entry.id)
-      installedById.delete(entry.id)
-      return {
-        id: entry.id,
-        source: entry.source,
-        enabled: entry.enabled,
-        manifest: entry.manifest,
-        entry,
-        report: registeredModuleReport(entry, view),
-      }
-    })
-    for (const view of installedById.values()) {
-      records.push({
-        id: view.manifest.id,
-        source: 'third-party',
-        enabled: false,
-        manifest: view.manifest,
-        entry: null,
-        report: installedOnlyModuleReport(view),
-      })
-    }
-    return { snapshot, records, ...(thirdPartyUnavailable ? { thirdPartyUnavailable } : {}) }
-  }
-
-  const moduleList: McpToolRegistration = {
-    name: 'extension.list',
-    description:
-      'List the extensions this app has, as the user sees them: built-in and third-party, each with its ' +
-      'source, version, whether it is enabled, and why it is not when it is off. Extensions that ship only in ' +
-      'development builds are absent from a packaged build entirely — never reported as present-but-disabled. ' +
-      'A third-party extension that is installed but untrusted appears here (installed) even though it loads nowhere. ' +
-      'Read-only: enabling, installing, and trusting are not on this surface.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        source: { type: 'string', enum: ['bundled', 'third-party'], description: 'Only extensions from this source.' },
-        enabled: { type: 'boolean', description: 'Only extensions in this enablement state.' },
-      },
-      additionalProperties: false,
-    },
-    handler: async (args) => {
-      if (args.source !== undefined && args.source !== 'bundled' && args.source !== 'third-party') {
-        return failure('invalid_arguments', '"source" must be "bundled" or "third-party" when provided.')
-      }
-      if (args.enabled !== undefined && typeof args.enabled !== 'boolean') {
-        return failure('invalid_arguments', '"enabled" must be a boolean when provided.')
-      }
-      const collected = await collectModuleRecords()
-      if ('content' in collected) return collected
-      const modules = collected.records
-        .filter((record) => args.source === undefined || record.source === args.source)
-        .filter((record) => args.enabled === undefined || record.enabled === args.enabled)
-        .map((record) => record.report)
-      return success({
-        channel: collected.snapshot.channel,
-        capturedAt: new Date(collected.snapshot.capturedAt).toISOString(),
-        modules,
-        ...(collected.thirdPartyUnavailable ? { thirdPartyUnavailable: collected.thirdPartyUnavailable } : {}),
-      })
-    },
-  }
-
-  const moduleStatus: McpToolRegistration = {
-    name: 'extension.status',
-    description:
-      'Read one extension: its manifest, the permissions it declares, the surfaces it contributes ' +
-      '(workspace types, doors, settings sections, commands, …), the gateway tools it adds, and — when it is ' +
-      'not active — why. An extension that ships only in development builds reports module_not_in_build on a ' +
-      'packaged build rather than appearing disabled.',
-    inputSchema: {
-      type: 'object',
-      properties: { id: { type: 'string', description: 'Extension id from extension.list, e.g. "automations".' } },
-      required: ['id'],
-      additionalProperties: false,
-    },
-    handler: async (args) => {
-      const id = requireString(args, 'id')
-      if (typeof id !== 'string') return id
-      const collected = await collectModuleRecords()
-      if ('content' in collected) return collected
-      const record = collected.records.find((candidate) => candidate.id === id)
-      if (!record) {
-        if (BUNDLED_MODULE_IDS.includes(id)) {
-          return failure(
-            'module_not_in_build',
-            isDevOnlyModule(id) && collected.snapshot.channel === 'production'
-              ? `Extension "${id}" ships only in development builds; this build does not contain it, so it is absent rather than disabled.`
-              : `Extension "${id}" is a known module id but is not part of this ${collected.snapshot.channel} build.`,
-          )
-        }
-        return failure('unknown_module', `Extension "${id}" is not installed in the running app.`)
-      }
-      const contributedTools = backends
-        .listModuleContributedTools()
-        .filter((tool) => tool.moduleId === id)
-        .map((tool) => tool.toolName)
-      return success({
-        channel: collected.snapshot.channel,
-        capturedAt: new Date(collected.snapshot.capturedAt).toISOString(),
-        module: {
-          ...record.report,
-          manifest: record.manifest,
-          permissions: record.manifest.permissions ?? [],
-          dependsOn: record.manifest.dependsOn ?? [],
-          surfaces: record.entry?.surfaces ?? null,
-          contributedTools,
-        },
-        ...(collected.thirdPartyUnavailable ? { thirdPartyUnavailable: collected.thirdPartyUnavailable } : {}),
-      })
-    },
-  }
+  // marketplace.*. Read-only by decision: installing is a trust decision and
+  // belongs to the surface that models it, not to the one that reports state.
 
   const marketplaceList: McpToolRegistration = {
     name: 'marketplace.list',
@@ -2551,8 +2393,6 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     backlogRepair,
     backlogAssign,
     backlogWork,
-    moduleList,
-    moduleStatus,
     marketplaceList,
     scheduledAgentList,
     scheduledAgentCreate,
@@ -2562,6 +2402,179 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     scheduledAgentPause,
     scheduledAgentResume,
   ]
+}
+
+/**
+ * What `extension.list` and `extension.status` read: the registry a window
+ * reported (or, on a server with no window of its own, the one its kernel
+ * resolved), the extensions installed on this server, and the tools that they
+ * hand agents. Every server that hosts extensions serves them
+ * (src/server/extensions/server-modules.ts).
+ */
+export type ExtensionReadBackends = {
+  /**
+   * The module registry as the renderer resolves it, mirrored into
+   * main. Null until a window has pushed one — the module tools report that
+   * explicitly rather than answering from main's own half of the universe,
+   * which knows nothing about renderer-only modules (Backlog, Design, Git, …).
+   */
+  getModuleRegistrySnapshot(): ModuleRegistrySnapshot | null
+  /**
+   * Installed third-party modules with the trust + launch readiness only main
+   * can compute (signature verification and the trust store live here). An
+   * untrusted module never reaches the renderer registry, so this is also how
+   * `extension.list` sees that it is installed at all.
+   */
+  listInstalledThirdPartyModules(): Promise<ThirdPartyModuleListResult>
+  /** Gateway tools contributed by capability modules, by owner. */
+  listModuleContributedTools(): ReadonlyArray<{ moduleId: string; toolName: string }>
+}
+
+/** `extension.list` and `extension.status`. */
+export function createExtensionReadTools(backends: ExtensionReadBackends): McpToolRegistration[] {
+  // extension.list and extension.status. Read-only by decision: install,
+  // uninstall, and enable/disable mutate trust, and belong to the item that
+  // models that permission question — not to the surface that reports state.
+  //
+  // The registry answered from is the renderer's mirrored universe: main sees
+  // only its own modules, so a main-derived list would silently omit every
+  // renderer-only module (Backlog, Design, Git, Memory, Dev tools). It is
+  // widened with third-party modules installed on disk that never reached the
+  // renderer — an untrusted or tampered module loads nowhere, and "what is
+  // installed" has to include it or the answer is wrong in the case that
+  // matters most.
+  async function collectModuleRecords(): Promise<
+    { snapshot: ModuleRegistrySnapshot; records: ModuleRecord[]; thirdPartyUnavailable?: string } | McpToolResult
+  > {
+    const snapshot = backends.getModuleRegistrySnapshot()
+    if (!snapshot) {
+      return failure('module_registry_unavailable', copy.server.extensions.registryNotResolved)
+    }
+    let installed: ThirdPartyModuleListResult | null = null
+    let thirdPartyUnavailable: string | undefined
+    try {
+      installed = await backends.listInstalledThirdPartyModules()
+    } catch (error) {
+      // The bundled half of the answer is still exact; say what is missing
+      // rather than pretending no third-party module is installed.
+      thirdPartyUnavailable =
+        error instanceof Error ? error.message : 'The installed extension folder could not be read.'
+    }
+    const installedById = new Map((installed?.modules ?? []).map((module) => [module.manifest.id, module] as const))
+    const records: ModuleRecord[] = snapshot.modules.map((entry) => {
+      const view = installedById.get(entry.id)
+      installedById.delete(entry.id)
+      return {
+        id: entry.id,
+        source: entry.source,
+        enabled: entry.enabled,
+        manifest: entry.manifest,
+        entry,
+        report: registeredModuleReport(entry, view),
+      }
+    })
+    for (const view of installedById.values()) {
+      records.push({
+        id: view.manifest.id,
+        source: 'third-party',
+        enabled: false,
+        manifest: view.manifest,
+        entry: null,
+        report: installedOnlyModuleReport(view),
+      })
+    }
+    return { snapshot, records, ...(thirdPartyUnavailable ? { thirdPartyUnavailable } : {}) }
+  }
+
+  const moduleList: McpToolRegistration = {
+    name: 'extension.list',
+    description:
+      'List the extensions this app has, as the user sees them: built-in and third-party, each with its ' +
+      'source, version, whether it is enabled, and why it is not when it is off. Extensions that ship only in ' +
+      'development builds are absent from a packaged build entirely — never reported as present-but-disabled. ' +
+      'A third-party extension that is installed but untrusted appears here (installed) even though it loads nowhere. ' +
+      'Read-only: enabling, installing, and trusting are not on this surface.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string', enum: ['bundled', 'third-party'], description: 'Only extensions from this source.' },
+        enabled: { type: 'boolean', description: 'Only extensions in this enablement state.' },
+      },
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      if (args.source !== undefined && args.source !== 'bundled' && args.source !== 'third-party') {
+        return failure('invalid_arguments', '"source" must be "bundled" or "third-party" when provided.')
+      }
+      if (args.enabled !== undefined && typeof args.enabled !== 'boolean') {
+        return failure('invalid_arguments', '"enabled" must be a boolean when provided.')
+      }
+      const collected = await collectModuleRecords()
+      if ('content' in collected) return collected
+      const modules = collected.records
+        .filter((record) => args.source === undefined || record.source === args.source)
+        .filter((record) => args.enabled === undefined || record.enabled === args.enabled)
+        .map((record) => record.report)
+      return success({
+        channel: collected.snapshot.channel,
+        capturedAt: new Date(collected.snapshot.capturedAt).toISOString(),
+        modules,
+        ...(collected.thirdPartyUnavailable ? { thirdPartyUnavailable: collected.thirdPartyUnavailable } : {}),
+      })
+    },
+  }
+
+  const moduleStatus: McpToolRegistration = {
+    name: 'extension.status',
+    description:
+      'Read one extension: its manifest, the permissions it declares, the surfaces it contributes ' +
+      '(workspace types, doors, settings sections, commands, …), the gateway tools it adds, and — when it is ' +
+      'not active — why. An extension that ships only in development builds reports module_not_in_build on a ' +
+      'packaged build rather than appearing disabled.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Extension id from extension.list, e.g. "automations".' } },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      const id = requireString(args, 'id')
+      if (typeof id !== 'string') return id
+      const collected = await collectModuleRecords()
+      if ('content' in collected) return collected
+      const record = collected.records.find((candidate) => candidate.id === id)
+      if (!record) {
+        if (BUNDLED_MODULE_IDS.includes(id)) {
+          return failure(
+            'module_not_in_build',
+            isDevOnlyModule(id) && collected.snapshot.channel === 'production'
+              ? `Extension "${id}" ships only in development builds; this build does not contain it, so it is absent rather than disabled.`
+              : `Extension "${id}" is a known module id but is not part of this ${collected.snapshot.channel} build.`,
+          )
+        }
+        return failure('unknown_module', `Extension "${id}" is not installed in the running app.`)
+      }
+      const contributedTools = backends
+        .listModuleContributedTools()
+        .filter((tool) => tool.moduleId === id)
+        .map((tool) => tool.toolName)
+      return success({
+        channel: collected.snapshot.channel,
+        capturedAt: new Date(collected.snapshot.capturedAt).toISOString(),
+        module: {
+          ...record.report,
+          manifest: record.manifest,
+          permissions: record.manifest.permissions ?? [],
+          dependsOn: record.manifest.dependsOn ?? [],
+          surfaces: record.entry?.surfaces ?? null,
+          contributedTools,
+        },
+        ...(collected.thirdPartyUnavailable ? { thirdPartyUnavailable: collected.thirdPartyUnavailable } : {}),
+      })
+    },
+  }
+
+  return [moduleList, moduleStatus]
 }
 
 // One terminal session as terminal.list reports it: enough to choose one and

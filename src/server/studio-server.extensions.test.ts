@@ -903,3 +903,177 @@ test('a surface panel of a standalone server is drawn and changed by every clien
     await stopServed(served)
   }
 }, 180_000)
+
+/** One tool's answer to an agent: what it says, or a failure naming the tool and why. */
+async function callTool(
+  session: Awaited<ReturnType<typeof mcpSession>>,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<{ isError: boolean; data: Record<string, any> }> {
+  const called = await session.call('tools/call', { name, arguments: args })
+  assert.ok(called.result, `${name} answered no result: ${JSON.stringify(called)}`)
+  return {
+    isError: called.result.isError === true,
+    data: (called.result.structuredContent ?? {}) as Record<string, any>,
+  }
+}
+
+test('an agent on a standalone server builds, checks and installs an extension there with the app’s own tools', async () => {
+  const home = join(scratch, 'agent-home')
+  const dataDir = join(scratch, 'agent-data')
+  const projects = join(scratch, 'agent-projects')
+  mkdirSync(projects, { recursive: true })
+  // The catalogue's lists, moved to a folder on this machine, and git allowed to read a repository there, as a
+  // development BuildDog reads them (catalogue-fetch.ts): the kill list is read before any install.
+  const catalogue = join(scratch, 'agent-catalogue')
+  mkdirSync(catalogue, { recursive: true })
+  writeFileSync(
+    join(catalogue, 'kill-list.json'),
+    JSON.stringify({ killListVersion: 1, generatedAt: '2026-12-01T00:00:00Z', extensions: [] }),
+  )
+  const env = {
+    ...isolatedEnv(home),
+    SPRINTENGINE_EXTENSION_CATALOGUE_BASE: `file://${catalogue}`,
+    SPRINTENGINE_EXTENSION_GIT_FILE_URLS: '1',
+  }
+  const served = serve(dataDir, env)
+  let owner: StudioClient | null = null
+  let mcp: Awaited<ReturnType<typeof mcpSession>> | null = null
+  try {
+    const { ready } = await served.next()
+    assert.ok(ready?.gatewaySocket, `the gateway is up; stderr:\n${served.stderr()}`)
+    mcp = await mcpSession(ready.gatewaySocket)
+    const agent = mcp
+    await agent.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
+
+    // The server's own agents are offered the app's tools for extensions, over this server's machine. A panel is
+    // opened on a screen only where the server has a window of its own, which this one has not.
+    const names = await agent.toolNames()
+    for (const name of [
+      'extension.list',
+      'extension.status',
+      'extension.create',
+      'extension.guide',
+      'extension.dev.load',
+      'extension.dev.list',
+      'extension.dev.events',
+      'extension.dev.panel',
+      'extension.install',
+      'extension.update',
+    ])
+      assert.ok(names.includes(name), `${name} is offered; listed: ${names.join(', ')}`)
+    assert.equal(names.includes('extension.open'), false, 'a server with no window does not offer to open a panel')
+    assert.equal(names.includes('visual.extension_shot'), false, 'nor a picture drawn in a window')
+
+    // A new project from the surface-panel template, in a folder on the server's machine, with the guide's start.
+    const created = await callTool(agent, 'extension.create', {
+      name: 'tasks',
+      template: 'surface-panel',
+      parentDir: projects,
+      brief: 'A board of tasks for this machine.',
+    })
+    assert.equal(created.isError, false, JSON.stringify(created.data))
+    const project = join(projects, 'tasks')
+    assert.equal(created.data.folder, project)
+    assert.ok(existsSync(join(project, 'extension', 'extension.json')), 'the project is on the server’s disk')
+    assert.ok(String(created.data.guide).length > 0, 'the answer carries the guide’s start, read on this server')
+    const guide = await callTool(agent, 'extension.guide', { topic: 'dev-loop' })
+    assert.equal(guide.isError, false, JSON.stringify(guide.data))
+
+    // Loaded from its folder while it is written: nothing of it runs until the person approves it.
+    const loaded = await callTool(agent, 'extension.dev.load', { path: join(project, 'extension') })
+    assert.equal(loaded.isError, false, JSON.stringify(loaded.data))
+    const moduleId = String(loaded.data.moduleId)
+    assert.equal(moduleId, 'local.tasks')
+    assert.equal(loaded.data.approval.state, 'pending')
+    const refusedApproval = await callTool(agent, 'extension.dev.load', {
+      path: join(project, 'extension'),
+      approve: true,
+    })
+    assert.equal(refusedApproval.isError, true, 'nothing over an agent’s connection approves an extension')
+    const unapproved = await callTool(agent, 'extension.dev.panel', { moduleId })
+    assert.equal(unapproved.isError, true)
+    assert.equal(unapproved.data.error.code, 'approval_required', JSON.stringify(unapproved.data))
+
+    // The person approves it as it was shown, in a window of this server, and switches it on.
+    owner = await ownerOf(served)
+    const studio = owner
+    const listed = await studio.request('extension.installed', {})
+    const view = listed.modules.find((module) => module.manifest.id === moduleId)
+    assert.equal(view?.approval.state, 'pending', JSON.stringify(view?.approval))
+    const fingerprint = view?.approval.state === 'pending' ? view.approval.fingerprint : ''
+    const approved = await studio.request('extension.approve', { moduleId, fingerprint, commandId: 'approve-dev' })
+    assert.equal(approved.ok, true, JSON.stringify(approved))
+    const enabled = await studio.request('extension.setEnabled', { moduleId, enabled: true, commandId: 'on-dev' })
+    assert.equal(enabled.ok, true, JSON.stringify(enabled))
+
+    // The panel answers: drawn on the server by the surface reader, with no window, then changed as a person would.
+    let first: Awaited<ReturnType<typeof callTool>> | null = null
+    await eventually(
+      async () => {
+        first = await callTool(agent, 'extension.dev.panel', { moduleId })
+        return !first.isError
+      },
+      'the panel draws',
+      40_000,
+    )
+    const drawn = first!.data
+    assert.equal(drawn.panel, 'tasks')
+    assert.ok(
+      (drawn.outline as string[]).some((line) => line.trim().startsWith('Board')),
+      drawn.outline.join('\n'),
+    )
+    assert.deepEqual(drawn.errors, [])
+    const changed = await callTool(agent, 'extension.dev.panel', {
+      moduleId,
+      steps: [
+        { action: 'type', target: { label: 'New task' }, text: 'Ship it' },
+        { action: 'press', target: { role: 'button', text: 'Add' } },
+        { action: 'press', target: { role: 'button', text: 'Add' } },
+      ],
+    })
+    assert.equal(changed.isError, false, JSON.stringify(changed.data))
+    assert.equal(changed.data.stepsDone, 3, JSON.stringify(changed.data))
+    assert.ok(
+      (changed.data.outline as string[]).some((line) => line.includes('BoardCard') && line.includes('Ship it')),
+      changed.data.outline.join('\n'),
+    )
+    assert.deepEqual(changed.data.refusals, ['A task needs a title.'], 'the empty task is refused in a sentence')
+    // The panel's model is the worker's: a second viewer sees the task.
+    const again = await callTool(agent, 'extension.dev.panel', { moduleId })
+    assert.ok((again.data.outline as string[]).some((line) => line.includes('Ship it')))
+
+    // Published to a repository on this machine as an author pushes one, and installed from there by the agent.
+    const repository = join(scratch, 'agent-repos', 'acme', 'tasks')
+    mkdirSync(dirname(repository), { recursive: true })
+    execFileSync('cp', ['-R', join(project, 'extension'), repository])
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repository, stdio: 'pipe' })
+    git('init', '--quiet', '--initial-branch=main')
+    git('config', 'user.email', 'dev@example.com')
+    git('config', 'user.name', 'Dev')
+    git('add', '-A')
+    git('commit', '--quiet', '-m', 'Tasks')
+    const installed = await callTool(agent, 'extension.install', { source: `file://${repository}` })
+    assert.equal(installed.isError, false, JSON.stringify(installed.data))
+    assert.equal(installed.data.moduleId, 'acme.tasks')
+    assert.equal(installed.data.approval.state, 'pending', 'an install that runs code waits for the person')
+    assert.ok(existsSync(join(dataDir, 'installed-extensions', 'acme.tasks', 'extension.json')))
+    const status = await callTool(agent, 'extension.list', { source: 'third-party' })
+    assert.equal(status.isError, false, JSON.stringify(status.data))
+    const rows = status.data.modules as Array<{ id: string; approval?: string }>
+    assert.equal(rows.find((row) => row.id === 'acme.tasks')?.approval, 'pending', JSON.stringify(rows))
+    assert.ok(
+      rows.some((row) => row.id === moduleId),
+      JSON.stringify(rows),
+    )
+    // The person is asked: the installed list marks it for their review, as the desktop's window marks one.
+    const waiting = (await studio.request('extension.installed', {})).modules.find(
+      (module) => module.manifest.id === 'acme.tasks',
+    )
+    assert.equal(waiting?.reviewAsked, true, JSON.stringify(waiting))
+  } finally {
+    mcp?.close()
+    owner?.close()
+    await stopServed(served)
+  }
+}, 180_000)

@@ -424,6 +424,13 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
       content: [{ type: 'text' as const, text: `the schedules, for ${context?.metadata.kind}` }],
     }),
   }
+  // The Windows side's dev loop, which answers so that an agent in WSL would know it reached Windows.
+  const windowsDevList = {
+    name: 'extension.dev.list',
+    description: 'The development folders.',
+    inputSchema: { type: 'object' },
+    handler: async () => ({ content: [{ type: 'text' as const, text: 'the folders on Windows' }] }),
+  }
   const relay = relayShellToolsets({
     onConnected: (listener) => listeners.push(listener),
     registry,
@@ -433,6 +440,8 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
       ...parts.core,
       ...parts.automation.map((tool) => (tool.name === 'schedule.list' ? scheduleList : tool)),
       ...parts.tailnet,
+      // Its extension tools, extension.open among them, since the Windows side has a window.
+      ...parts.extension.map((tool) => (tool.name === 'extension.dev.list' ? windowsDevList : tool)),
     ]),
   })
   cleanups.push(() => relay.close())
@@ -463,9 +472,19 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   for (const name of ['editor.open', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
     assert.ok(names.includes(name), `${name} is listed; listed: ${names.join(', ')}`)
   for (const name of ['backlog.work', 'schedule.list']) assert.ok(names.includes(name), `${name} is listed`)
+  // Its extension tools are the distribution's own Studio's, over the extensions that run there: the Windows
+  // side's, which describe and make the extensions that run on Windows, are not relayed.
+  for (const name of [
+    'extension.list',
+    'extension.create',
+    'extension.dev.load',
+    'extension.dev.panel',
+    'extension.install',
+  ])
+    assert.ok(names.includes(name), `${name} is the WSL server's own`)
   assert.ok(
-    !names.some((name) => name.startsWith('extension.')),
-    'the extensions that run on Windows are not described to an agent in WSL',
+    !names.includes('extension.open'),
+    'the Windows side’s open is not relayed, and the distribution has no window to show a panel in',
   )
   // Its workspaces and CLIs are the distribution's own Studio's, not relayed from Windows.
   for (const name of ['workspace.list', 'workspace.checkout', 'cli.runtime.list'])
@@ -480,7 +499,12 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   await agent.call('tools/list')
   const called = await agent.call('tools/call', { name: 'schedule.list', arguments: {} })
   const own = await agent.call('tools/call', { name: 'workspace.list', arguments: {} })
+  const devFolders = await agent.call('tools/call', { name: 'extension.dev.list', arguments: {} })
   agent.close()
+  assert.ok(
+    !JSON.stringify(devFolders).includes('on Windows'),
+    `the dev loop is the WSL server's own: ${JSON.stringify(devFolders)}`,
+  )
   assert.equal(called.result?.content?.[0]?.text, 'the schedules, for external-local', JSON.stringify(called))
   assert.ok(Array.isArray(own.result?.structuredContent?.workspaces), JSON.stringify(own))
 }, 60_000)
