@@ -14,6 +14,7 @@ import type { TranscriptToolEntry } from '../conversationProjection'
 import { useConversationTransport, type ConversationTransport } from '../conversationTransport'
 import { chatFileToOpen, useShellReach } from '../shellReach'
 import { agentSurfaceIdOf, agentSurfaceLine } from './agentSurfaceModel'
+import { holdAgentSurface } from './agentSurfaceSessions'
 import type { ConversationKey } from '../../../../../../shared/conversation-runtime'
 
 // A surface that the chat's agent drew in its chat (Studio's `surface.show`
@@ -56,6 +57,7 @@ export const AgentSurfaceCard = memo(function AgentSurfaceCard({
       transport={transport}
       running={tool.status !== 'done'}
       cwd={link.cwd}
+      viewKey={link.viewKey}
       fallback={fallback}
     />
   )
@@ -67,6 +69,7 @@ function AgentSurfaceFrame({
   transport,
   running,
   cwd,
+  viewKey,
   fallback,
 }: {
   chatKey: ConversationKey
@@ -75,40 +78,32 @@ function AgentSurfaceFrame({
   /** The call still runs: until the Studio has the surface, the card waits rather than saying it is gone. */
   running: boolean
   cwd: string | undefined
+  /** The chat view that the session lasts as long as (agentSurfaceSessions.ts). */
+  viewKey: string
   fallback: React.ReactNode
 }): React.ReactNode {
-  const [session, setSession] = useState<SurfacePanelSession | null>(null)
-  const [surfaceState, setSurfaceState] = useState<StudioAgentSurfaceState | null>(null)
-  const [canPress, setCanPress] = useState(false)
-  const [stopped, setStopped] = useState<string | null>(null)
   const reach = useShellReach()
   const route = transport.environment.route
   const where = useRef({ reach, route, cwd })
   where.current = { reach, route, cwd }
   const { workspaceId, agentId, workspaceRoot } = chatKey
-
-  useEffect(() => {
-    let ended = false
-    setStopped(null)
-    const made = createSurfaceSession({
+  // Kept outside this row, so a row that scrolls away and back keeps what the person typed.
+  const held = holdAgentSurface(viewKey, JSON.stringify([workspaceId, agentId, surfaceId]), (set) =>
+    createSurfaceSession({
       channel: {
         subscribe: (_args, on) =>
           transport.followAgentSurface!(
             { key: { workspaceId, agentId, workspaceRoot }, surfaceId },
             {
-              onAccess: (allowed) => {
-                if (!ended) setCanPress(allowed)
-              },
+              onAccess: (allowed) => set({ canPress: allowed }),
               onPayload: (payload) => {
-                if (ended) return
                 if (payload.type === 'state') {
                   const { type: _type, ...state } = payload
-                  setSurfaceState(state)
+                  set({ surface: state })
                 } else on.onPayload(payload)
               },
               onEnd: (message) => {
-                if (ended) return
-                if (message === t.needsNewerStudio) setStopped(message)
+                if (message === t.needsNewerStudio) set({ stopped: message })
                 on.onEnd(message)
               },
             },
@@ -134,22 +129,17 @@ function AgentSurfaceFrame({
       },
       locale: navigator.language,
       warn: (message) => console.warn(`[agent surface] ${surfaceId}: ${message}`),
-    })
-    setSession(made)
-    return () => {
-      ended = true
-      made.close()
-    }
-  }, [transport, workspaceId, agentId, workspaceRoot, surfaceId])
+    }),
+  )
+  const extra = useSyncExternalStore(held.subscribe, held.read, held.read)
 
   // A Studio from before surfaces in a chat: the call stays its tool row.
-  if (stopped) return fallback
-  if (!session) return null
+  if (extra.stopped) return fallback
   return (
     <AgentSurfaceBody
-      session={session}
-      surfaceState={surfaceState}
-      canPress={canPress && transport.capabilities.operate && transport.actOnAgentSurface !== undefined}
+      session={held.session}
+      surfaceState={extra.surface}
+      canPress={extra.canPress && transport.capabilities.operate && transport.actOnAgentSurface !== undefined}
       running={running}
     />
   )

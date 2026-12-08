@@ -46,6 +46,7 @@ function asking(surfaceId: string, status: TranscriptToolEntry['status'] = 'runn
 /** The chat's transport over a Studio's surfaces, as one connection: its grant may press, or may only read. */
 function studioSurfaces(canPress: boolean) {
   const delivered: string[] = []
+  const follows = { opened: 0, closed: 0 }
   const surfaces = createAgentSurfaces({
     database: testDatabaseAt(mkdtempSync(join(tmpdir(), 'agent-surface-card-'))),
     deliver: (_chat, text) => {
@@ -59,6 +60,7 @@ function studioSurfaces(canPress: boolean) {
     capabilities: { ...base.capabilities, operate: true },
     followAgentSurface: ({ surfaceId }, follower) => {
       follower.onAccess(canPress)
+      follows.opened += 1
       const opened = surfaces.open({
         connectionId: 'c1',
         chat: CHAT,
@@ -66,11 +68,14 @@ function studioSurfaces(canPress: boolean) {
         invoker: () => ({ name: null, mayAnswer: canPress }),
         push: (payload) => follower.onPayload(payload),
       })
-      return opened.ok ? opened.close : () => undefined
+      return () => {
+        follows.closed += 1
+        if (opened.ok) opened.close()
+      }
     },
     actOnAgentSurface: async ({ viewer, up }) => surfaces.act('c1', viewer, up),
   }
-  return { surfaces, transport, delivered }
+  return { surfaces, transport, delivered, follows }
 }
 
 let container: HTMLDivElement
@@ -88,12 +93,12 @@ afterEach(() => {
   container.remove()
 })
 
-async function render(tool: TranscriptToolEntry, transport: ConversationTransport): Promise<void> {
+async function render(tool: TranscriptToolEntry | null, transport: ConversationTransport): Promise<void> {
   await act(async () =>
     root.render(
       <ConversationTransportProvider value={transport}>
         <ConversationLinkProvider viewKey="view" {...CHAT} cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
-          <AgentSurfaceCard tool={tool} fallback={<div>tool row</div>} />
+          {tool ? <AgentSurfaceCard tool={tool} fallback={<div>tool row</div>} /> : null}
         </ConversationLinkProvider>
       </ConversationTransportProvider>,
     ),
@@ -153,4 +158,19 @@ test('the line under a surface says what came of a press', () => {
     'Sent “Go”. The agent sees it when it finishes.',
   )
   expect(agentSurfaceLine({ state: 'closed' })).toBe('The agent closed this.')
+})
+
+test('a card that scrolls out of view and back keeps its session, which ends with the chat’s view', async () => {
+  const studio = studioSurfaces(true)
+  await studio.surfaces.show(CHAT, { surfaceId: 'kept', components: COMPONENTS, data: {}, mode: 'show' })
+  await render(asking('kept', 'done'), studio.transport)
+  await until(() => deploy() !== undefined)
+  // The transcript unmounts the row, and draws it again when it scrolls back.
+  await render(null, studio.transport)
+  await render(asking('kept', 'done'), studio.transport)
+  expect(deploy()).toBeDefined()
+  expect(studio.follows).toEqual({ opened: 1, closed: 0 })
+  act(() => root.unmount())
+  expect(studio.follows).toEqual({ opened: 1, closed: 1 })
+  root = createRoot(container)
 })

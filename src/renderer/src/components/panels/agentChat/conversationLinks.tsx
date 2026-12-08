@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { classifyLinkToken, type LinkTokenContext } from '../../../../../shared/links/classifyLinkToken'
 import { ChipButton, LinkButton, Tooltip } from '../../ui'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
+import { closeAgentSurfaces } from './agentSurface/agentSurfaceSessions'
 import { TerminalLinkMenu } from '../../terminal/TerminalLinkMenu'
 import { openFileSurface } from '../../../utils/openFileSurface'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -42,6 +43,8 @@ export function ConversationLinkProvider({
     () => ({ workspaceId, cwd, workspaceRoot, agentId, providerId, viewKey }),
     [workspaceId, cwd, workspaceRoot, agentId, providerId, viewKey],
   )
+  // The sessions of the surfaces that the view drew end with the view.
+  useEffect(() => () => closeAgentSurfaces(viewKey), [viewKey])
   return <LinkContext.Provider value={stable}>{children}</LinkContext.Provider>
 }
 export function useConversationLinkContext() {
