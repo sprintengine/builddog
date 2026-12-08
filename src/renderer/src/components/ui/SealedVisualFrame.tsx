@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { readVisualTheme } from '../../lib/visual/visualDocument'
+import { rememberedVisualHeight, rememberVisualHeight } from '../../lib/visual/visualHeights'
 import { clampVisualHeight, linkToOpen, readSealedVisualMessage } from '../../lib/visual/sealedVisualMessages'
 import { SEALED_VISUAL_CHANNEL } from '../../../../shared/sealed-visual'
 import { VISUAL_FRAME_MAX_HEIGHT } from './VisualFrame'
@@ -60,7 +61,9 @@ export function SealedVisualFrame({
   const lastOpenedAt = useRef<number | null>(null)
   // Without an observer to say otherwise, the frame is made at once.
   const [near, setNear] = useState(() => typeof IntersectionObserver !== 'function')
-  const [height, setHeight] = useState<number | null>(null)
+  // A box made again for a document already drawn starts at the height that
+  // its frame last reported, so the reply does not move while the frame loads.
+  const [height, setHeight] = useState<number | null>(() => rememberedVisualHeight(url))
 
   useEffect(() => {
     const host = hostRef.current
@@ -99,7 +102,9 @@ export function SealedVisualFrame({
       if (!message) return
       if (message.type === 'height') {
         const next = clampVisualHeight(message.height, maxHeight)
-        if (next !== null) setHeight((current) => (current !== null && Math.abs(current - next) <= 1 ? current : next))
+        if (next === null) return
+        rememberVisualHeight(url, next)
+        setHeight((current) => (current !== null && Math.abs(current - next) <= 1 ? current : next))
         return
       }
       const now = Date.now()
@@ -116,7 +121,7 @@ export function SealedVisualFrame({
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [near, maxHeight, onOpenLink])
+  }, [near, maxHeight, onOpenLink, url])
 
   const boxHeight = Math.min(height ?? RESERVED_HEIGHT, maxHeight)
   return (

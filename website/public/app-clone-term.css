@@ -22,6 +22,10 @@
   --term-input-border: #5a5a5a;
 }
 
+/* Tokyo Night's terminal: its own ground and ink, with the dark ANSI
+   colours above. */
+.ac[data-mode='tokyo'] { --term-bg: #10101c; --term-fg: #c0c8dc; --term-bold: #dfe4f2; --term-dim: #787c9c; --term-input-border: #444868; }
+
 /* The app's light terminal: the app's own surface, with the darkened ANSI
    palette that holds its contrast on white. */
 .ac[data-mode='light'] {
