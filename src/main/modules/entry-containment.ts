@@ -40,7 +40,7 @@ export function resolveContainedPath(moduleRoot: string, candidate: string, fiel
 export function resolveModuleSkillDirectory(
   moduleRoot: string | null | undefined,
   sourceDir: string,
-  field = 'skill sourceDir',
+  field = copy.main.modules.entryContainment.skillSourceDir,
 ): string {
   if (!sourceDir || sourceDir.includes('\0')) {
     throw new Error(copy.main.modules.entryContainment.mustBeANonEmpty(field))

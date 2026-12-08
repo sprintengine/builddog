@@ -5185,7 +5185,7 @@ function ConversationChatBodyAt({
             {sideQuestionApi || sideQuestionDrawerShown ? (
               <SideQuestionDrawer
                 state={sideQuestion}
-                chatName={agent?.name || 'this chat'}
+                chatName={agent?.name || appCopy.panels.agentChatView.thisChat}
                 canAsk={sideQuestionApi !== null}
                 kept={transport.capabilities.keepsSideQuestions}
                 continueInChat={sideQuestionApi ? continueSideQuestion : undefined}
@@ -5607,7 +5607,7 @@ function ConversationChatBodyAt({
                     sendNow={null}
                     shortcutLabel={sendNowShortcutLabel}
                     onSendNow={() => undefined}
-                    status="Queuing"
+                    status={appCopy.panels.agentChatView.queuing}
                     statusHint={appCopy.panels.agentChatView.onItsWayToSends(hostQueue.machineName)}
                   />
                 ) : null}
@@ -5633,7 +5633,11 @@ function ConversationChatBodyAt({
                     onSendNow={() => sendHostQueuedNow(message)}
                     {...(operate && transport.cancelQueued ? { onEdit: () => void takeBackHostQueued(message) } : {})}
                     failed={message.failure !== undefined}
-                    status={message.failure !== undefined ? `Couldn't send: ${message.failure}` : 'Queued'}
+                    status={
+                      message.failure !== undefined
+                        ? appCopy.panels.agentChatView.couldntSend(message.failure)
+                        : appCopy.panels.agentChatView.queued
+                    }
                     statusHint={
                       message.failure !== undefined
                         ? appCopy.panels.agentChatView.couldnTSendIt(hostQueue.machineName)
@@ -5733,7 +5737,7 @@ function ConversationChatBodyAt({
                     busy={respondingRequestId !== null || !operate}
                     // Said only when something is waiting, so nobody retypes a
                     // message they believe the card replaced.
-                    footnote={draftHeld ? 'Your draft is kept for after you answer' : null}
+                    footnote={draftHeld ? appCopy.panels.agentChatView.yourDraftIsKeptFor : null}
                   />
                 </div>
               ) : null}
@@ -6009,6 +6013,7 @@ function ConversationChatBodyAt({
                       size="sm"
                       onClick={submitComposer}
                       disabled={!draft.trim()}
+                      // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
                       aria-keyshortcuts="Enter"
                       data-composer-schedule-send="true"
                       className="shrink-0 gap-1.5 pl-3 pr-2.5"

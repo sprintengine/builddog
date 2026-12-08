@@ -1718,6 +1718,7 @@ function TerminalViewOnThisComputer({
  */
 export default function TerminalView(props: Props) {
   const reach = usePaneReach(props.workspaceId)
-  if (!reach.terminal && reach.machine) return <NotOnMachineYet what="Terminals" machine={reach.machine} />
+  if (!reach.terminal && reach.machine)
+    return <NotOnMachineYet what={appCopy.panels.terminalView.terminals} machine={reach.machine} />
   return <TerminalViewOnThisComputer {...props} />
 }

@@ -49,7 +49,7 @@ export function AutomationServerSettings() {
             status.running && status.socketPath ? (
               <span className="break-all font-mono text-meta">{status.socketPath}</span>
             ) : (
-              'Not running'
+              appCopy.settings.automationServerSettings.notRunning
             )
           }
         >

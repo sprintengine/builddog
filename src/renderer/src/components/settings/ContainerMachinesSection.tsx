@@ -654,13 +654,16 @@ export function ContainerMachineDetail({
             {containerHostWords(container.host, machines)}
           </span>
         </SettingsRow>
-        <SettingsRow label={copy.settings.containerMachinesSection.dockerName} help={`Image ${container.image}`}>
+        <SettingsRow
+          label={copy.settings.containerMachinesSection.dockerName}
+          help={copy.settings.containerMachinesSection.image2(container.image)}
+        >
           <span className="font-mono text-body text-[color:var(--text-default)]">{container.name}</span>
         </SettingsRow>
         {outdated ? (
           <SettingsRow
             label={copy.settings.containerMachinesSection.image}
-            help="The agents set up in BuildDog have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins."
+            help={copy.settings.containerMachinesSection.theAgentsSetUpIn}
           >
             <OutlineButton size="sm" disabled={busy !== null} onClick={() => void rebuild()}>
               {busy === 'rebuilding'

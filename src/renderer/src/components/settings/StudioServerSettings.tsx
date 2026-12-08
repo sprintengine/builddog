@@ -44,8 +44,8 @@ export function SshMachinesPreviewSwitch() {
         helpId={SSH_TOGGLE_HELP_ID}
         help={
           status.fromEnvironment
-            ? 'Set for this launch by SPRINTENGINE_SSH_MACHINES.'
-            : 'This is still being built, so some views do not work for SSH machines yet.'
+            ? copy.settings.studioServerSettings.setForThisLaunchBy
+            : copy.settings.studioServerSettings.thisIsStillBeingBuilt
         }
       >
         <Switch
@@ -122,8 +122,12 @@ export function StudioServerSettings() {
           label={PHASE_WORDS[status.phase]}
           help={
             info
-              ? `Process ${info.pid}, up ${uptimeWords(info.uptimeMs)}, ${info.rssMb} MB` +
-                (status.restarts > 0 ? `, restarted ${status.restarts} time${status.restarts === 1 ? '' : 's'}` : '')
+              ? copy.settings.studioServerSettings.processUp(
+                  info.pid,
+                  uptimeWords(info.uptimeMs),
+                  info.rssMb,
+                  status.restarts,
+                )
               : status.reason
           }
         >

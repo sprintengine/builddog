@@ -737,6 +737,7 @@ function PlainTerminalPanelOnThisComputer({
  */
 export default function PlainTerminalPanel(props: Props) {
   const reach = usePaneReach(props.workspaceId)
-  if (!reach.terminal && reach.machine) return <NotOnMachineYet what="Terminals" machine={reach.machine} />
+  if (!reach.terminal && reach.machine)
+    return <NotOnMachineYet what={appCopy.panels.plainTerminalPanel.terminals} machine={reach.machine} />
   return <PlainTerminalPanelOnThisComputer {...props} />
 }

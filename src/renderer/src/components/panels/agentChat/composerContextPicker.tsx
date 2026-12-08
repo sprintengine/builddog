@@ -253,7 +253,7 @@ const InlineMentionPicker = forwardRef<
               onPointerDown={(event) => event.preventDefault()}
               onMouseMove={() => setActiveIndex(index)}
               onClick={() => onPick(row)}
-              trailing={row.kind === 'folder' ? 'Folder' : undefined}
+              trailing={row.kind === 'folder' ? copy.panels.agentChat.composerContextPicker.folder : undefined}
             >
               {row.path}
             </MenuOption>

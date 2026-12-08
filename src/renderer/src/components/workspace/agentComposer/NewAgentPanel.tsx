@@ -3373,6 +3373,7 @@ export default function NewAgentPanel({
                   onClick={() => launch(prompt)}
                   disabled={!canLaunch}
                   busy={scheduleBusy}
+                  // not-copy: a key name that assistive tech reads as a shortcut, not a word that is shown.
                   aria-keyshortcuts="Enter"
                   className="shrink-0 gap-1.5 pl-3 pr-2.5"
                 >
@@ -3390,6 +3391,7 @@ export default function NewAgentPanel({
                   onClick={() => launch(prompt)}
                   disabled={!canLaunch}
                   aria-label={appCopy.workspace.agentComposer.newAgentPanel.openTerminal}
+                  // not-copy: a key name that assistive tech reads as a shortcut, not a word that is shown.
                   aria-keyshortcuts="Enter"
                   className="shrink-0 gap-1.5 pl-3 pr-2.5"
                 >
@@ -3402,6 +3404,7 @@ export default function NewAgentPanel({
                   onClick={() => launch(prompt)}
                   disabled={!canLaunch || !extensionReady || !chatHasMessage(prompt)}
                   aria-label={appCopy.workspace.agentComposer.newAgentPanel.startAgent}
+                  // not-copy: a key name that assistive tech reads as a shortcut, not a word that is shown.
                   aria-keyshortcuts="Enter"
                   className="w-control-sm shrink-0 px-0"
                 >

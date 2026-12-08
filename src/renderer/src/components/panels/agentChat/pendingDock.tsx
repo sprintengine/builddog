@@ -470,7 +470,7 @@ export function ConversationPermissionCard({
   return (
     <DockShell
       tone="warn"
-      eyebrow={`Permission · ${permissionActionLabel(entry.action)}${origin ? ` · from ${origin}` : ''}`}
+      eyebrow={copy.panels.agentChat.pendingDock.permissionEyebrow(permissionActionLabel(entry.action), origin)}
       containerRef={containerRef}
       onKeyDown={handleKeyDown}
       ariaLabel={copy.panels.agentChat.pendingDock.permissionRequest}
@@ -590,7 +590,7 @@ export function ConversationPlanCard({
   return (
     <DockShell
       tone="warn"
-      eyebrow="Plan · Review & approve"
+      eyebrow={copy.panels.agentChat.pendingDock.planReviewApprove}
       containerRef={containerRef}
       onKeyDown={handleKeyDown}
       ariaLabel={copy.panels.agentChat.pendingDock.planApproval}

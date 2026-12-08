@@ -25,7 +25,8 @@
 // message (`new …Error(…, '…')`, the `errorMessage(e, '…')` fallback), and
 // the argument of a helper that refuses or fails (`refuse(…)`, `notFound(…)`).
 // Where a string's place does not say that it is shown (a returned value, a
-// constant, a list's item, a map's value, any other call's argument), it
+// constant, a default value, a class field, a list's item, a map's value, any
+// other JSX attribute, any other call's argument), it
 // counts when it reads as a sentence or a capitalised word rather than code.
 // A string joined with `+` counts as one piece of text. Not
 // counted: what goes only to a log (`console.*`, `logger.*`, `deps.log(…)`,
@@ -127,6 +128,9 @@ const REFUSES =
 // Calls that compare or take text apart, not show it.
 const READS_TEXT =
   /^(includes|startsWith|endsWith|indexOf|lastIndexOf|match|matchAll|test|replace|replaceAll|split|search|localeCompare|querySelector|querySelectorAll|getElementById|addEventListener|removeEventListener|setAttribute|getAttribute|removeAttribute|getItem|setItem|removeItem|createElement|require|get|has|delete|getPropertyValue|setProperty)$/
+// JSX attributes that never hold words, whatever their value looks like.
+const NOT_WORDS_ATTRIBUTES =
+  /^(className|class|style|id|key|ref|href|src|srcSet|type|name|role|rel|target|method|action|accept|autoComplete|inputMode|pattern|htmlFor|lang|dir|form|d|viewBox|fill|stroke|transform|xmlns|sandbox|allow|referrerPolicy|loading|decoding|testId|data-.*)$/
 // Names of values that hold code, a query, a pattern or a prompt rather than words.
 const NOT_SENTENCE_NAMES =
   /(prompt|command|cmd|sql|query|script|pattern|selector|url|href|path|cwd|args|style|css|className|font|mime|contentType|accept|regex|html|markdown|instructions)$/i
@@ -465,8 +469,8 @@ function notCopyRanges(program, comments, source) {
 
 // The inline words in one file's source, and those that a `not-copy:` marker covers.
 // The shapes that hold words without saying so by where they sit: a refusal's
-// argument, a returned value, a constant, a list's item, a map's value and a
-// function's argument. Except for refusals, only text that reads as a
+// argument, a returned value, a constant, a default value, a class field, a
+// list's item, a map's value, any JSX attribute and a function's argument. Except for refusals, only text that reads as a
 // sentence or a capitalised word counts.
 function sentenceShapes(node, lit, add) {
   const name = node.type === 'CallExpression' || node.type === 'NewExpression' ? (calleeName(node.callee) ?? '') : ''
@@ -485,6 +489,14 @@ function sentenceShapes(node, lit, add) {
   } else if (node.type === 'AssignmentExpression') {
     const target = node.left?.type === 'Identifier' ? node.left.name : (calleeName(node.left) ?? '')
     if (!NOT_SENTENCE_NAMES.test(target)) for (const hit of lit(node.right)) add('assigned', hit, false, true)
+  } else if (node.type === 'AssignmentPattern') {
+    for (const hit of lit(node.right)) add('default', hit, false, true)
+  } else if (node.type === 'PropertyDefinition' && node.value) {
+    for (const hit of lit(node.value)) add('field', hit, false, true)
+  } else if (node.type === 'JSXAttribute' && node.name?.type === 'JSXIdentifier') {
+    const attribute = node.name.name
+    if (!isCopyKey(attribute) && !NOT_WORDS_ATTRIBUTES.test(attribute))
+      for (const hit of lit(node.value)) add('attribute', hit, false, true)
   } else if (node.type === 'ArrayExpression') {
     for (const element of node.elements) for (const hit of lit(element)) add('listed', hit, false, true)
   } else if (node.type === 'Property' && !node.computed) {

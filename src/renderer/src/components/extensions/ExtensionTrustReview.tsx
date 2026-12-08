@@ -84,7 +84,10 @@ export function ExtensionTrustReview(props: ExtensionTrustReviewProps): JSX.Elem
       {props.keyFingerprint ? (
         <ReviewFact label={appCopy.extensions.extensionTrustReview.signingKey} value={props.keyFingerprint} mono />
       ) : props.classification === 'unsigned' ? (
-        <ReviewFact label={appCopy.extensions.extensionTrustReview.signingKey} value="None — not signed" />
+        <ReviewFact
+          label={appCopy.extensions.extensionTrustReview.signingKey}
+          value={appCopy.extensions.extensionTrustReview.noneNotSigned}
+        />
       ) : null}
 
       {props.files?.length ? null : (

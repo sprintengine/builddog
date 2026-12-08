@@ -204,7 +204,7 @@ export function LocalAppsSettings() {
             <SettingsRow
               key={app.id}
               label={app.name}
-              help={`${seen} · chats up to ${PRESET_CHIP_LABEL[app.ceiling]}`}
+              help={copy.settings.localAppsSettings.chatsUpTo(seen, PRESET_CHIP_LABEL[app.ceiling])}
               stacked
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -242,7 +242,9 @@ export function LocalAppsSettings() {
           <SettingsRow
             key={offer.id}
             label={offer.name}
-            help={`Waiting to pair · the code expires ${relativeFromNow(Date.parse(offer.expiresAt), now)}`}
+            help={copy.settings.localAppsSettings.waitingToPairTheCode(
+              relativeFromNow(Date.parse(offer.expiresAt), now),
+            )}
           >
             <GhostButton onClick={() => void accessApi.studioLocalAppsCancelOffer(offer.id).then(setStatus)}>
               {copy.settings.localAppsSettings.cancel}
@@ -252,7 +254,7 @@ export function LocalAppsSettings() {
         {empty ? (
           <SettingsRow
             label={copy.settings.localAppsSettings.noAppsArePaired}
-            help="When a script or app built with @builddog/agent-sdk pairs with BuildDog, it will be listed here."
+            help={copy.settings.localAppsSettings.whenAScriptOrApp}
           >
             <span className="text-body text-[color:var(--text-muted)]">
               {status.running ? copy.settings.localAppsSettings.ready : copy.settings.localAppsSettings.off}
@@ -265,7 +267,7 @@ export function LocalAppsSettings() {
         <SettingCard>
           <SettingsRow
             label={copy.settings.localAppsSettings.pairingCodeFor(minted.offer.name)}
-            help="Give it to the app as its pairing code. It works once, for ten minutes, and is not shown again."
+            help={copy.settings.localAppsSettings.giveItToTheApp}
             stacked
           >
             <div className="flex items-center gap-2">

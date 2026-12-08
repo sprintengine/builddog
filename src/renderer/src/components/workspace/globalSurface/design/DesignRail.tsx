@@ -173,7 +173,7 @@ export function DesignRail({
       }
       // The lens is narrower than the systems behind it. Say so, rather than
       // letting a filtered-empty rail read as "you have no design systems".
-      emptyNotice={entries.length > 0 ? 'No design systems match.' : undefined}
+      emptyNotice={entries.length > 0 ? copy.workspace.globalSurface.design.designRail.noDesignSystemsMatch : undefined}
     />
   )
 }

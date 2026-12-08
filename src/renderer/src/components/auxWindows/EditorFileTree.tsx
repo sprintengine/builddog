@@ -68,7 +68,7 @@ export function EditorFileTree({
   onOpenFile,
   onReturnFocus,
   onPathMoved,
-  outsideLabel = 'Outside this workspace',
+  outsideLabel = appCopy.auxWindows.editorFileTree.outsideThisWorkspace,
 }: Props): JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null)
   const treeRef = useRef<FileExplorerTreeHandle>(null)

@@ -394,7 +394,7 @@ export function RemoteTailnetSettingsTab() {
           // Turning it OFF stays available whatever the state; only turning it
           // ON is refused, and only when there is no tailnet to bind to.
           disabled={busy || (!enabled && !readiness.canTurnOn)}
-          requirement={readiness.canTurnOn ? undefined : 'Needs Tailscale'}
+          requirement={readiness.canTurnOn ? undefined : appCopy.settings.remoteTailnetSettingsTab.needsTailscale}
         />
       </SettingCard>
 

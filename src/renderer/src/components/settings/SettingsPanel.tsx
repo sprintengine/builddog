@@ -1377,7 +1377,7 @@ export default function SettingsPanel({
                   // outlive the session — and it appears only when true.
                   help={
                     githubTokenStatus && !githubTokenStatus.encryptionAvailable
-                      ? 'Secure storage is unavailable, so this is kept for the current session only.'
+                      ? appCopy.settings.settingsPanel.secureStorageIsUnavailableSo
                       : undefined
                   }
                   htmlFor={githubTokenInputVisible ? 'github-token-input' : undefined}

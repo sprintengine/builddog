@@ -45,7 +45,7 @@ export function VisualBlock({ source, language, ready }: { source: string; langu
   const note = failed?.source === source ? failed.note : null;
   const fail = useCallback((reason: string) => setFailed({ source, note: reason }), [source]);
   if (!ready) return <SourceBlock content={source} copyable={false} header={header} language="visual" />;
-  if (note) return <SourceBlock content={source} header={header} language="visual" note={`Shown as source: ${note}`} />;
+  if (note) return <SourceBlock content={source} header={header} language="visual" note={appCopy.phone.components.document.rich.visualBlock.shownAsSource(note)} />;
   if (showSource) {
     return (
       <SourceBlock

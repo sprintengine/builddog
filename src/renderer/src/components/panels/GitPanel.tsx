@@ -1370,7 +1370,10 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   // composer. It does NOT commit: the message is still unwritten, and a menu
   // item that committed on the strength of a right-click would be the one
   // irreversible thing in this menu.
-  const handleCommitFiles = async (rows: GitChangeRow[], label = 'Staging files'): Promise<void> => {
+  const handleCommitFiles = async (
+    rows: GitChangeRow[],
+    label = appCopy.panels.gitPanel.stagingFiles,
+  ): Promise<void> => {
     if (rows.length === 0) return
     // A guest row is staged a hunk at a time and a whole file with `git add`;
     // `stageRows` is the one place that knows which is which. A fully staged

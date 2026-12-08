@@ -75,7 +75,7 @@ export function workspaceModuleAbsence(
 export function ModuleNotInstalledSurface({
   label,
   installed = false,
-  actionLabel = 'Find it in Plugins',
+  actionLabel = appCopy.workspace.moduleAbsenceSurfaces.findItInPlugins,
   onOpenMarketplace,
 }: {
   label: string

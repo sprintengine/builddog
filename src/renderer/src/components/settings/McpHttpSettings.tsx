@@ -88,7 +88,11 @@ export function McpHttpSettings() {
           <SettingsRow
             key={client.id}
             label={client.name}
-            help={client.lastUsedAt ? `Last used ${formatRelativeMsAgo(client.lastUsedAt, now)}` : 'Not used yet'}
+            help={
+              client.lastUsedAt
+                ? copy.settings.mcpHttpSettings.lastUsed(formatRelativeMsAgo(client.lastUsedAt, now))
+                : copy.settings.mcpHttpSettings.notUsedYet
+            }
           >
             <GhostButton tone="danger" onClick={() => void revoke(client.id, client.name)}>
               {copy.settings.mcpHttpSettings.revoke2}

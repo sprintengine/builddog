@@ -1,6 +1,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { CloseIconButton } from './Buttons'
 import { PanelHeader } from './PanelHeader'
+import { copy } from '../../../../shared/copy'
 
 // A full-height workspace surface: an identity row, an optional category rail,
 // and a scrolling body. It drew its OWN title band at `px-4 py-3` with a
@@ -31,7 +32,7 @@ export const WorkspacePanel = forwardRef<WorkspacePanelHandle, Props>(function W
     title,
     titleId,
     onClose,
-    closeLabel = 'Close',
+    closeLabel = copy.ui.workspacePanel.close,
     sidebar,
     children,
     bodyClassName,

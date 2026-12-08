@@ -611,9 +611,9 @@ export function WorktreesSettingsTab({
         title={appCopy.settings.worktreesSettingsTab.worktrees}
         meta={
           measuring
-            ? 'Measuring…'
+            ? appCopy.settings.worktreesSettingsTab.measuring
             : inventory?.measuredAt
-              ? `Sizes measured ${formatRelativeMsAgo(inventory.measuredAt, now)}`
+              ? appCopy.settings.worktreesSettingsTab.sizesMeasured(formatRelativeMsAgo(inventory.measuredAt, now))
               : undefined
         }
         actions={
@@ -669,21 +669,25 @@ export function WorktreesSettingsTab({
                 totals.chats
                   ? `by ${totals.chats} chat${totals.chats === 1 ? '' : 's'}`
                   : totals.inUse
-                    ? 'by chats and agents'
-                    : 'none right now'
+                    ? appCopy.settings.worktreesSettingsTab.byChatsAndAgents
+                    : appCopy.settings.worktreesSettingsTab.noneRightNow
               }
             />
             <Stat
               label={appCopy.settings.worktreesSettingsTab.readyToReuse}
               swatch={USAGE_SEGMENTS[1].color}
               value={String(totals.ready)}
-              sub="kept for reuse"
+              sub={appCopy.settings.worktreesSettingsTab.keptForReuse}
             />
             <Stat
               label={appCopy.settings.worktreesSettingsTab.holdingWork}
               swatch={USAGE_SEGMENTS[2].color}
               value={String(totals.held)}
-              sub={totals.held ? 'needs you' : 'nothing waiting'}
+              sub={
+                totals.held
+                  ? appCopy.settings.worktreesSettingsTab.needsYou
+                  : appCopy.settings.worktreesSettingsTab.nothingWaiting
+              }
             />
             <Stat
               label={appCopy.settings.worktreesSettingsTab.onDisk}

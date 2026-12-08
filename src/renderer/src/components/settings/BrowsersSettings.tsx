@@ -151,7 +151,7 @@ export function BrowsersSettings() {
       <SettingCard>
         <SettingsRow
           label={copy.settings.browsersSettings.pairAnotherBrowser}
-          help={`Open ${status.origins[0] ?? 'this server'} in it and ask to pair; it shows six digits to type here. Or run studio-server pair on this machine.`}
+          help={copy.settings.browsersSettings.openThisServerToPair(status.origins[0])}
         >
           {null}
         </SettingsRow>

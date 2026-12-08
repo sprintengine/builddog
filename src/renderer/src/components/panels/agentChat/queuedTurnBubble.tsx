@@ -92,9 +92,9 @@ export function QueuedTurnRow({
   shortcutLabel,
   onSendNow,
   onEdit,
-  editHint = 'Take it back into the composer',
-  status = 'Queued',
-  statusHint = 'Sends when this turn ends',
+  editHint = copy.panels.agentChat.queuedTurnBubble.takeItBackIntoThe,
+  status = copy.panels.agentChat.queuedTurnBubble.queued,
+  statusHint = copy.panels.agentChat.queuedTurnBubble.sendsWhenThisTurnEnds,
   failed = false,
 }: {
   text: string

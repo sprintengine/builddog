@@ -609,7 +609,11 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                   />
                   <DashboardCard
                     label={appCopy.diagnostics.diagnosticsContent.rendering}
-                    value={frameStats.fps !== null ? `${frameStats.fps} fps last` : 'paused'}
+                    value={
+                      frameStats.fps !== null
+                        ? appCopy.diagnostics.diagnosticsContent.fpsLast(frameStats.fps)
+                        : 'paused'
+                    }
                     detail={appCopy.diagnostics.diagnosticsContent.openRenderingTabToSample}
                   />
                   <DashboardCard

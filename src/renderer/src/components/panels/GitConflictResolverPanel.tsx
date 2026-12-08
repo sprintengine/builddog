@@ -193,13 +193,13 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
             title={labels.ours}
             content={state.conflict.ours ?? ''}
             language={language}
-            empty="This side has no version of the file."
+            empty={copy.panels.gitConflictResolverPanel.thisSideHasNoVersion}
           />
           <ConflictReadOnlyPane
             title={labels.theirs}
             content={state.conflict.theirs ?? ''}
             language={language}
-            empty="This side has no version of the file."
+            empty={copy.panels.gitConflictResolverPanel.thisSideHasNoVersion}
           />
         </div>
 

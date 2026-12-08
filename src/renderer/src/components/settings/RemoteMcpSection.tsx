@@ -63,7 +63,7 @@ export function RemoteMcpSection({
           enabled={https?.enabled ?? false}
           onChange={onSetHttps}
           disabled={busy || !status?.running || https?.state === 'starting'}
-          requirement={status?.running ? undefined : 'Needs remote control on'}
+          requirement={status?.running ? undefined : copy.settings.remoteMcpSection.needsRemoteControlOn}
         />
         {/* A registration is a signed client id, held by the client and not
             here, so the only way to take them back is to stop honouring all

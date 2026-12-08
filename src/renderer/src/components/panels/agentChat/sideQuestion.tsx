@@ -345,6 +345,7 @@ export function SideQuestionDrawer({
             <PrimaryButton
               size="sm"
               disabled={!draft.trim() || pendingId !== null}
+              // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
               aria-keyshortcuts="Enter"
               data-side-question-ask="true"
               onClick={submit}

@@ -337,7 +337,7 @@ export function ChatPage({
                   first
                   glyph={<BrowserGlyph size={iconSize.md} tone={activity.browser?.live ? "markViolet" : "textMuted"} />}
                   label={activity.browser?.url ?? copy.phone.conversations.chatPage.aPageInTheDesktop}
-                  meta={activity.browser?.live ? "Agent here" : null}
+                  meta={activity.browser?.live ? copy.phone.conversations.chatPage.agentHere : null}
                   metaTone="live"
                 />
               </Group>
@@ -350,7 +350,7 @@ export function ChatPage({
                   first
                   glyph={<CanvasGlyph size={iconSize.md} tone={activity.canvas?.live ? "markViolet" : "textMuted"} />}
                   label={activity.canvas?.board ?? copy.phone.conversations.chatPage.aBoardOnTheDesktop}
-                  meta={activity.canvas?.live ? "Drawing" : null}
+                  meta={activity.canvas?.live ? copy.phone.conversations.chatPage.drawing : null}
                   metaTone="live"
                 />
               </Group>

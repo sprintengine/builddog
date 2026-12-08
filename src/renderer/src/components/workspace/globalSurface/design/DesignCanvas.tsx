@@ -289,7 +289,7 @@ function ComponentsPanel({
       <MissingEntries declared={group?.entries ?? []} present={rendered.map((component) => component.name)} />
       <SpecimenPager
         tab="components"
-        noun="Components"
+        noun={copy.workspace.globalSurface.design.designCanvas.components}
         systemName={view.identity.name}
         total={rendered.length}
         page={page}
@@ -399,7 +399,7 @@ function PatternsPanel({
       <MissingEntries declared={group?.entries ?? []} present={rendered.map((pattern) => pattern.name)} />
       <SpecimenPager
         tab="patterns"
-        noun="Patterns"
+        noun={copy.workspace.globalSurface.design.designCanvas.patterns}
         systemName={view.identity.name}
         total={rendered.length}
         page={page}

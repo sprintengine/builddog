@@ -197,6 +197,7 @@ export const en = {
       filesIn: (rootName: unknown) => `Files in ${rootName}`,
       files: 'Files',
       findingTheFolder: 'Finding the folder…',
+      outsideThisWorkspace: 'Outside this workspace',
     },
     // src/renderer/src/components/auxWindows/ExternalEditorWindow.tsx
     externalEditorWindow: {
@@ -371,6 +372,8 @@ export const en = {
         remaining === 1
           ? '1 more item matches. Type more to narrow the list.'
           : `${remaining} more items match. Type more to narrow the list.`,
+      searchByIDOrName: 'Search by ID or name…',
+      noItemsAvailable: 'No items available.',
     },
     // src/renderer/src/components/backlog/BacklogLinksSection.tsx
     backlogLinksSection: {
@@ -747,6 +750,7 @@ export const en = {
       idleSuspend: 'idle suspend',
       idleDispose: 'idle dispose',
       staleDispose: 'stale dispose',
+      fpsLast: (fps: unknown) => `${fps} fps last`,
     },
     // src/renderer/src/components/diagnostics/DiagnosticsOverlay.tsx
     diagnosticsOverlay: {
@@ -860,6 +864,7 @@ export const en = {
       verified: 'Verified',
       community: 'Community',
       unsigned: 'Unsigned',
+      noneNotSigned: 'None — not signed',
     },
     // src/renderer/src/components/extensions/ExtensionsPage.tsx
     extensionsPage: {
@@ -1709,6 +1714,7 @@ export const en = {
         isNotThePersonAt: (label: unknown) => `${label} is not the person at this machine`,
         runsOnAndAsksBefore: (label: unknown, ceiling: unknown) =>
           `${label} runs on ${ceiling}, and asks before it runs a command`,
+        someoneBuildDogNoLongerKnows: 'someone BuildDog no longer knows',
       },
       // src/main/module-host/extension-panel-atoms.ts
       extensionPanelAtoms: {
@@ -1743,6 +1749,7 @@ export const en = {
         mustResolveInsideTheModule: (field: unknown) => `${field} must resolve inside the module root.`,
         mustBeANonEmpty: (field: unknown) => `${field} must be a non-empty path.`,
         mustBeAnAbsolutePath: (field: unknown) => `${field} must be an absolute path for a module with no module root.`,
+        skillSourceDir: 'skill sourceDir',
       },
       // src/main/modules/extension-approvals.ts
       extensionApprovals: {
@@ -7134,6 +7141,8 @@ export const en = {
       installing: 'Installing',
       notNow: 'Not now',
       install: 'Install',
+      installingVia: (methodLabel: string | null | undefined) =>
+        `Installing${methodLabel ? ` via ${methodLabel}` : ''}…`,
     },
     // src/renderer/src/components/onboarding/useConversationImportScan.ts
     useConversationImportScan: {
@@ -7561,6 +7570,7 @@ export const en = {
         typeAFileOrFolder: 'Type a file or folder name.',
         availableToInstall: 'Available to install',
         installed: 'Installed',
+        folder: 'Folder',
       },
       // src/renderer/src/components/panels/agentChat/composerControls.tsx
       composerControls: {
@@ -7568,6 +7578,7 @@ export const en = {
         cut: 'Cut',
         copy: 'Copy',
         paste: 'Paste',
+        enter: 'Enter',
       },
       // src/renderer/src/components/panels/agentChat/ComposerDropOverlay.tsx
       composerDropOverlay: {
@@ -7859,6 +7870,9 @@ export const en = {
         theAgentAskedAQuestion: 'The agent asked a question. Shift+Tab from the message box to answer it.',
         questionOf: (header: string | undefined, step: number, total: number) =>
           `Question${header ? ` · ${header}` : ''} · ${step} of ${total}`,
+        permissionEyebrow: (action: string, origin: string | null | undefined) =>
+          `Permission · ${action}${origin ? ` · from ${origin}` : ''}`,
+        planReviewApprove: 'Plan · Review & approve',
       },
       // src/renderer/src/components/panels/agentChat/pendingFirstMessage.tsx
       pendingFirstMessage: {
@@ -7990,6 +8004,9 @@ export const en = {
         theTurnIsStillStarting: 'The turn is still starting.',
         giveThisToTheAgent: (shortcutLabel: unknown) => `Give this to the agent while it works (${shortcutLabel})`,
         stopTheReplyAndSend: (shortcutLabel: unknown) => `Stop the reply and send this instead (${shortcutLabel})`,
+        takeItBackIntoThe: 'Take it back into the composer',
+        queued: 'Queued',
+        sendsWhenThisTurnEnds: 'Sends when this turn ends',
       },
       // src/renderer/src/components/panels/agentChat/quoteHighlights.tsx
       quoteHighlights: {
@@ -8604,6 +8621,11 @@ export const en = {
       couldNotCopyToThe: 'Could not copy to the clipboard.',
       permissions: (label: string) => `Permissions: ${label}`,
       couldNotStopWatchingThe: (message: unknown) => `Could not stop watching the pull request: ${message}`,
+      thisChat: 'this chat',
+      queuing: 'Queuing',
+      couldntSend: (failure: unknown) => `Couldn't send: ${failure}`,
+      queued: 'Queued',
+      yourDraftIsKeptFor: 'Your draft is kept for after you answer',
     },
     // src/renderer/src/components/panels/AgentPanel.tsx
     agentPanel: {
@@ -9094,6 +9116,7 @@ export const en = {
       useBoth: 'Use both',
       saving: 'Saving…',
       saveMarkResolved: 'Save & mark resolved',
+      thisSideHasNoVersion: 'This side has no version of the file.',
     },
     // src/renderer/src/components/panels/GitGraphView.tsx
     gitGraphView: {
@@ -9434,6 +9457,7 @@ export const en = {
       worktreeMissingBanner: (folder: string | null | undefined) =>
         `[worktree missing — opened in main checkout: ${folder ?? 'the workspace folder'}]`,
       thisIsAPlainTerminal: 'This is a plain terminal. Drop a skill onto an agent instead.',
+      terminals: 'Terminals',
     },
     // src/renderer/src/components/panels/TerminalView.tsx
     terminalView: {
@@ -9463,6 +9487,7 @@ export const en = {
       session: (sessionId: unknown) => `Session: ${sessionId}`,
       cLIPermissions: (cliPermissionPreset: unknown) => `CLI permissions: ${cliPermissionPreset}`,
       worktreePath: (worktreePath: unknown) => `Worktree path: ${worktreePath}`,
+      terminals: 'Terminals',
     },
   },
   phone: {
@@ -9788,6 +9813,7 @@ export const en = {
             cancel: 'Cancel',
             openHost: (host: string) => `Open ${host}?`,
             open: 'Open',
+            shownAsSource: (note: string) => `Shown as source: ${note}`,
           },
           // mobile/src/components/document/rich/richRenderer.ts
           richRenderer: {
@@ -9961,6 +9987,18 @@ export const en = {
         unavailable: 'Unavailable',
         unknown: 'Unknown',
         justNow: 'just now',
+      },
+      // mobile/src/components/Popover.tsx
+      popover: {
+        closeMenu: 'Close menu',
+      },
+      // mobile/src/components/Skeleton.tsx
+      skeleton: {
+        loading: 'Loading',
+      },
+      // mobile/src/components/WorkingMark.tsx
+      workingMark: {
+        working: 'Working',
       },
     },
     conversations: {
@@ -11356,6 +11394,8 @@ export const en = {
         chats: 'chats',
         chatsReading: 'chats (reading)',
         backlog: 'backlog',
+        encryptedOnThisDevice: 'Encrypted on this device',
+        protocolVersionAndScopes: (version: unknown, scopes: string) => `BuildDog ${version} · ${scopes}`,
       },
       // mobile/src/features/settings/DesktopsScreen.tsx
       desktopsScreen: {
@@ -11794,6 +11834,7 @@ export const en = {
       copyTheBridgeCommand: 'Copy the bridge command',
       alwaysOn: 'Always on',
       off: 'Off',
+      notRunning: 'Not running',
     },
     // src/renderer/src/components/settings/BrowseStorefront.tsx
     browseStorefront: {
@@ -11833,6 +11874,8 @@ export const en = {
       typeTheSixDigitsItShows: 'type the six digits it shows',
       lastSeen: (when: string) => `last seen ${when}`,
       pairingEnds: (when: string) => `pairing ends ${when}`,
+      openThisServerToPair: (origin: string | undefined) =>
+        `Open ${origin ?? 'this server'} in it and ask to pair; it shows six digits to type here. Or run studio-server pair on this machine.`,
     },
     // src/renderer/src/components/settings/ChatAppearanceRows.tsx
     chatAppearanceRows: {
@@ -12001,6 +12044,9 @@ export const en = {
       thisPC: 'this PC',
       thisComputer: 'this computer',
       anSSHMachineNoLongerSaved: 'an SSH machine no longer saved',
+      image2: (image: unknown) => `Image ${image}`,
+      theAgentsSetUpIn:
+        'The agents set up in BuildDog have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins.',
     },
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {
@@ -12278,6 +12324,11 @@ export const en = {
       lastSeen: (when: string) => `Last seen ${when}`,
       connected: 'Connected',
       notConnectedYet: 'Not connected yet',
+      chatsUpTo: (seen: unknown, ceiling: unknown) => `${seen} · chats up to ${ceiling}`,
+      waitingToPairTheCode: (expiresIn: unknown) => `Waiting to pair · the code expires ${expiresIn}`,
+      whenAScriptOrApp:
+        'When a script or app built with @builddog/agent-sdk pairs with BuildDog, it will be listed here.',
+      giveItToTheApp: 'Give it to the app as its pairing code. It works once, for ten minutes, and is not shown again.',
     },
     // src/renderer/src/components/settings/MachineGhRow.tsx
     machineGhRow: {
@@ -12365,6 +12416,8 @@ export const en = {
       editor: 'editor',
       copiedTheURLAndA: (copied: unknown) =>
         `Copied the URL and a token for ${copied}. Paste it into that client's MCP settings; the token is not shown again.`,
+      lastUsed: (when: unknown) => `Last used ${when}`,
+      notUsedYet: 'Not used yet',
     },
     // src/renderer/src/components/settings/modelDiscoveryLine.ts
     modelDiscoveryLine: {
@@ -12559,6 +12612,7 @@ export const en = {
       on: (lastPeerNode: unknown) => `On ${lastPeerNode}`,
       notUsedYet: 'Not used yet',
       scopes: (count: number) => (count === 1 ? '1 scope' : `${count} scopes`),
+      needsRemoteControlOn: 'Needs remote control on',
     },
     // src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx
     remoteTailnetSettingsTab: {
@@ -12602,6 +12656,7 @@ export const en = {
       pairingWithThatMachine: 'Pairing with that machine.',
       grantingMachineOperateTo: (name: string) => `Granting machine:operate to ${name}.`,
       takingMachineOperateBackFrom: (name: string) => `Taking machine:operate back from ${name}.`,
+      needsTailscale: 'Needs Tailscale',
     },
     // src/renderer/src/components/settings/RestartBanner.tsx
     restartBanner: {
@@ -12714,6 +12769,7 @@ export const en = {
       saved: 'Saved',
       environment: 'Environment',
       notSet: 'Not set',
+      secureStorageIsUnavailableSo: 'Secure storage is unavailable, so this is kept for the current session only.',
     },
     // src/renderer/src/components/settings/settingsRegistry.ts
     settingsRegistry: {
@@ -12830,6 +12886,11 @@ export const en = {
       reconnecting: 'Reconnecting',
       stopped: 'Stopped',
       stopping: 'Stopping',
+      processUp: (pid: number, uptime: string, rssMb: number, restarts: number) =>
+        `Process ${pid}, up ${uptime}, ${rssMb} MB` +
+        (restarts > 0 ? `, restarted ${restarts} time${restarts === 1 ? '' : 's'}` : ''),
+      setForThisLaunchBy: 'Set for this launch by SPRINTENGINE_SSH_MACHINES.',
+      thisIsStillBeingBuilt: 'This is still being built, so some views do not work for SSH machines yet.',
     },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
     systemThemeRows: {
@@ -12882,6 +12943,7 @@ export const en = {
       commitAndPullRequestStyle: 'Commit and pull request style',
       yourStyleGuide: 'Your style guide',
       eGPastTenseSubject: 'E.g. past-tense subject, area first, a body only when needed',
+      needsClaudeCodeOrCodex: 'Needs Claude Code or Codex',
     },
     // src/renderer/src/components/settings/ThirdPartyModuleList.tsx
     thirdPartyModuleList: {
@@ -13255,6 +13317,13 @@ export const en = {
       kept: 'Kept',
       forksFrom: (defaultRef: unknown) => `Forks from ${defaultRef}`,
       fetched: (when: string) => `Fetched ${when}`,
+      measuring: 'Measuring…',
+      sizesMeasured: (ago: string) => `Sizes measured ${ago}`,
+      byChatsAndAgents: 'by chats and agents',
+      noneRightNow: 'none right now',
+      keptForReuse: 'kept for reuse',
+      needsYou: 'needs you',
+      nothingWaiting: 'nothing waiting',
     },
     // src/renderer/src/components/settings/cliModelListEdit.ts
     cliModelListEdit: {
@@ -16874,6 +16943,7 @@ export const en = {
       automatic: 'Automatic',
       projectColor: (label: unknown) => `Project color ${label}`,
       noColor: 'No color',
+      projectColorRow: 'Project color',
     },
     // src/renderer/src/components/ui/CursorErrorPopover.tsx
     cursorErrorPopover: {
@@ -17069,6 +17139,7 @@ export const en = {
       findingRunningAgents: 'Finding running agents…',
       noRunningAgents: 'No running agents',
       newAgent: 'New agent…',
+      useInAgent: 'Use in agent',
     },
     // src/renderer/src/components/ui/KbdChord.tsx
     kbdChord: {
@@ -17112,6 +17183,7 @@ export const en = {
     confirmDialog: {
       cancel: 'Cancel',
       continue: 'Continue',
+      confirm: 'Confirm',
     },
     // src/renderer/src/components/ui/CopyGlyphButton.tsx
     copyGlyphButton: {
@@ -17162,6 +17234,30 @@ export const en = {
         reindeer: 'Reindeer',
         present: 'Present',
       },
+    },
+    // src/renderer/src/components/ui/AgentPresence.tsx
+    agentPresence: {
+      agent: 'Agent',
+    },
+    // src/renderer/src/components/ui/InboxSearchInput.tsx
+    inboxSearchInput: {
+      clearSearch: 'Clear search',
+    },
+    // src/renderer/src/components/ui/NewChip.tsx
+    newChip: {
+      new: 'New',
+    },
+    // src/renderer/src/components/ui/Select.tsx
+    select: {
+      select: 'Select…',
+    },
+    // src/renderer/src/components/ui/SuspenseFallback.tsx
+    suspenseFallback: {
+      loading: 'Loading',
+    },
+    // src/renderer/src/components/ui/WorkspacePanel.tsx
+    workspacePanel: {
+      close: 'Close',
     },
   },
   usage: {
@@ -17683,6 +17779,10 @@ export const en = {
     markdownMath: {
       shownAsSource: (replace: unknown) => `Shown as source: ${replace}`,
     },
+    // src/renderer/src/utils/modelRegistry.ts
+    modelRegistry: {
+      terminal: 'Terminal',
+    },
   },
   web: {
     canvas: {
@@ -18057,6 +18157,7 @@ export const en = {
         couldNotCreateTheProject: 'Could not create the project.',
         created: (label: unknown) => `Created ${label}`,
         createdAndPublishedIt: (label: unknown) => `Created ${label} and published it`,
+        projectThisAgentRunsIn: 'Project this agent runs in',
       },
       // src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx
       projectSourceMenu: {
@@ -18504,6 +18605,7 @@ export const en = {
           searchYourDesignSystems: 'Search your design systems',
           filterDesignSystems: 'Filter design systems',
           new2: (newCount: unknown) => `${newCount} new`,
+          noDesignSystemsMatch: 'No design systems match.',
         },
         // src/renderer/src/components/workspace/globalSurface/design/designRailState.ts
         designRailState: {
@@ -19645,6 +19747,10 @@ export const en = {
       // src/renderer/src/components/workspace/pane/WorkspacePaneColumn.tsx
       workspacePaneColumn: {
         workspacePane: 'Workspace pane',
+      },
+      // src/renderer/src/components/workspace/pane/WorkspacePaneAddMenu.tsx
+      workspacePaneAddMenu: {
+        openInThePane: 'Open in the pane',
       },
     },
     // src/renderer/src/components/workspace/promptCacheState.ts

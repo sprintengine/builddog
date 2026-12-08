@@ -222,6 +222,21 @@ probe("a function's argument counts when it reads as words, unless the call comp
   assert.deepEqual(words(file, "logger.info('Saved the file.')"), [], 'a log line')
 })
 
+probe('a default value, a class field and any JSX attribute count when they read as words', () => {
+  const file = 'src/renderer/src/Probe.tsx'
+  assert.deepEqual(words(file, "function f(lead = 'These sub-agents did not finish:') {}"), [
+    'These sub-agents did not finish:',
+  ])
+  assert.deepEqual(words(file, "const { label = 'Open in the pane' } = props"), ['Open in the pane'])
+  assert.deepEqual(words(file, "class A { private readonly empty = 'No items available.' }"), ['No items available.'])
+  assert.deepEqual(words(file, 'const e = <Row help="Needs remote control on" sub={`Last used ${when}`} />'), [
+    'Needs remote control on',
+    'Last used ${when}',
+  ])
+  assert.deepEqual(words(file, 'const e = <a className="px-2 text-sm" href="Docs Page" data-kind="Big Thing" />'), [])
+  assert.deepEqual(words(file, "function f(mode = 'auto', size = 12) {}"), [], 'a code value')
+})
+
 probe('a sentence joined with + is one piece of text', () => {
   const file = 'src/renderer/src/Probe.ts'
   assert.deepEqual(words(file, "notify('The file ' + name + ' was saved.')"), ["'The file ' + name + ' was saved.'"])

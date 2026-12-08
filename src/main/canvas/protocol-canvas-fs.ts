@@ -42,7 +42,11 @@ export function protocolCanvasLocation(path: string): { root: StudioFileRoot; pa
   return { root: { kind, workspaceId }, path: rest.filter(Boolean).join('/') }
 }
 
-function enoent(path: string, message = 'no such file or directory'): NodeJS.ErrnoException {
+function enoent(
+  path: string,
+  // not-copy: this is the wording of Node's own file system error, which callers recognise by its code.
+  message = 'no such file or directory',
+): NodeJS.ErrnoException {
   // not-copy: this copies the form of the error that Node's own file system raises, and callers recognise it by its code.
   const error = new Error(`ENOENT: ${message}, '${path}'`) as NodeJS.ErrnoException
   error.code = 'ENOENT'
